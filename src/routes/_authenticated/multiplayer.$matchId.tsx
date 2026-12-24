@@ -167,7 +167,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   }, []);
 
   const {
-    match, state, status, terminal, myColor, amPlayer, catchUp,
+    match, state, status, terminal, myColor, amPlayer, catchUp, cutOff,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
     pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     incomingDrawOffer, myPendingDrawOffer, sendDrawOffer, respondToDraw,
@@ -272,6 +272,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   // Waiting for a friend: show the link to send, right on the board.
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const waiting = match.status === "open" && meId === match.host_id;
+  const inLobby = match.visibility === "public";
   useEffect(() => {
     if (!waiting) return;
     inviteLinkFn({ data: { matchId } })
@@ -304,6 +305,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       </PageBar>
 
       <main className="flex flex-1 flex-col items-center gap-3 p-3">
+        {cutOff && !terminal && (
+          <p role="status" className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 text-center text-sm">
+            Your connection dropped, so the board may be behind. Trying again.
+          </p>
+        )}
         {incomingDrawOffer && amPlayer && (
           <div className="w-full board-width prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm">
@@ -332,11 +338,15 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {waiting && (
           <div className="w-full board-width prism-panel rounded-xl border p-4 space-y-3">
             <div className="text-center space-y-1">
-              <h2 className="title-card">Send this link to your friend</h2>
-              <p className="text-xs text-muted-foreground">They tap it and play. You can close this page and come back.</p>
+              <h2 className="title-card">{inLobby ? "Looking for a player" : "Send this link to your friend"}</h2>
+              <p className="text-xs text-muted-foreground">
+                {inLobby
+                  ? "Your game is in the lobby, and anyone can take it. Or send a friend this link."
+                  : "They tap it and play. You can close this page and come back."}
+              </p>
             </div>
             {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} />}
-            <Button variant="ghost" className="w-full" onClick={handleCancelInvite}>Cancel this invite</Button>
+            <Button variant="ghost" className="w-full" onClick={handleCancelInvite}>{inLobby ? "Stop looking" : "Cancel this invite"}</Button>
           </div>
         )}
         <PlayerStrip

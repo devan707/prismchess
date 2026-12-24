@@ -32,6 +32,7 @@ export interface MatchSnapshot {
   design_name: string;
   ready_w: boolean;
   ready_b: boolean;
+  visibility?: string;
 }
 
 export interface UseMultiplayerGameOpts {
@@ -91,9 +92,12 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   // the tab comes back, and now and then while waiting on the other player.
   const movesPlayed = useRef(moves.length);
   movesPlayed.current = moves.length;
+  // Their connection dropped: the board on screen may be behind, so say so.
+  const [cutOff, setCutOff] = useState(false);
   const catchUp = useCallback(async () => {
     try {
       const fresh = await fetchMatch({ data: { matchId } });
+      setCutOff(false);
       const serverMoves = (fresh.moves ?? []).map((m) => m.move as unknown as Move);
       // A move went through while this was on its way: this copy is out of date.
       if (serverMoves.length < movesPlayed.current) return;
@@ -105,23 +109,26 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
         return added.length ? [...prev, ...added] : prev;
       });
     } catch {
-      /* offline: the next try catches up */
+      setCutOff(true); // the next try catches up
     }
   }, [fetchMatch, matchId]);
   const waitingOnThem = match.status === "open" || match.status === "ready_check" || (match.status === "active" && match.turn !== myColor);
   useEffect(() => {
     const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
     document.addEventListener("visibilitychange", onShow);
+    const onOffline = () => setCutOff(true);
     window.addEventListener("online", onShow);
+    window.addEventListener("offline", onOffline);
     // On your own turn too, because the other player can resign or offer a draw.
-    const every = match.status === "active" ? (waitingOnThem ? 10_000 : 20_000) : waitingOnThem ? 4_000 : 0;
+    const every = cutOff ? 3_000 : match.status === "active" ? (waitingOnThem ? 10_000 : 20_000) : waitingOnThem ? 4_000 : 0;
     const timer = every ? window.setInterval(onShow, every) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener("online", onShow);
+      window.removeEventListener("offline", onOffline);
       if (timer) window.clearInterval(timer);
     };
-  }, [catchUp, waitingOnThem, match.status]);
+  }, [catchUp, waitingOnThem, match.status, cutOff]);
 
   // Realtime subscriptions
   useEffect(() => {
@@ -165,7 +172,10 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
           }
         },
       )
-      .subscribe((state) => { if (state === "SUBSCRIBED") void catchUp(); });
+      .subscribe((state) => {
+        // A dropped line shows up here first, so ask the server right away if it's still there.
+        if (state === "SUBSCRIBED" || state === "CHANNEL_ERROR" || state === "TIMED_OUT") void catchUp();
+      });
     return () => { supabase.removeChannel(channel); };
   }, [matchId, meId, catchUp]);
 
@@ -276,10 +286,12 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
         .catch((err: Error) => {
           // Rollback
           setMoves((prev) => prev.slice(0, expectedPly));
-          toast.error(err.message || "Move rejected");
+          const noLine = err instanceof TypeError || !navigator.onLine;
+          toast.error(noLine ? "Your move didn't go through. Try it again in a moment." : err.message || "That move wasn't accepted");
+          void catchUp(); // it may have arrived even though the answer didn't
         });
     },
-    [moves.length, submitFn, matchId],
+    [moves.length, submitFn, matchId, catchUp],
   );
 
   const tryMove = useCallback(
@@ -370,6 +382,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
   return {
     catchUp,
+    cutOff,
     match,
     moves,
     state,
