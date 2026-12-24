@@ -187,9 +187,16 @@ export interface GameState {
    *  has. Filled in by `applyMove` in rules.ts. The third time is a draw. */
   seen?: Record<string, number>;
   repeats?: number;
+  /** Set for normal chess only. Turns on the draw rules that count on it. */
+  standard?: true;
+  /** Normal chess: moves by either side since a pawn moved or a piece was taken. */
+  quietPlies?: number;
 }
 
-export type Difficulty = "easy" | "medium" | "hard";
+/** Normal chess has all six. Other variants use the middle three. */
+export type Difficulty = "beginner" | "easy" | "medium" | "hard" | "expert" | "master";
+/** The levels of the game's own engine, which plays every variant. */
+export type VariantDifficulty = Extract<Difficulty, "easy" | "medium" | "hard">;
 
 /** Designer-level configuration. */
 export interface Placement {

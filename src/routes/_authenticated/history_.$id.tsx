@@ -3,11 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home } from "@/components/icons";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home, Brain } from "@/components/icons";
 import { Board } from "@/components/chess/Board";
+import { GameReview } from "@/components/chess/review/GameReview";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { getSoloGame, type SoloGameDetail } from "@/lib/history.functions";
 import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
+import { isStandardChess } from "@/game/standard";
+import { levelName } from "@/game/chess/levels";
 import { fmtMove } from "@/lib/api/analyze-game.functions";
 import type { MoveTarget, Square } from "@/game/types";
 import { LookSheet } from "@/components/looks/LookSheet";
@@ -43,6 +46,8 @@ function HistoryDetail() {
   const [game, setGame] = useState<SoloGameDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewIndex, setViewIndex] = useState(0);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const standard = useMemo(() => !!game && isStandardChess(game.design), [game]);
 
   useEffect(() => {
     setError(null);
@@ -119,7 +124,7 @@ function HistoryDetail() {
 
       <main className="max-w-3xl mx-auto px-3 py-4 space-y-3">
         <div className="text-xs text-muted-foreground">
-          vs Computer · {game.difficulty} · {END_REASON_LABEL[game.resultReason] ?? game.resultReason} · {when}
+          vs Computer · {levelName(game.difficulty)} · {END_REASON_LABEL[game.resultReason] ?? game.resultReason} · {when}
         </div>
 
         <div className="rounded-lg border bg-card p-3 space-y-2">
@@ -159,7 +164,24 @@ function HistoryDetail() {
           </div>
         </div>
 
+        {standard && total > 0 && (
+          <Button className="h-11 w-full" onClick={() => setReviewOpen(true)}>
+            <Brain /> Review the game
+          </Button>
+        )}
+
         <MoveHistory state={displayed} />
+        <GameReview
+          open={reviewOpen}
+          onOpenChange={setReviewOpen}
+          history={game.moves}
+          side={game.humanColor}
+          names={{
+            w: game.humanColor === "w" ? "You" : "Computer",
+            b: game.humanColor === "b" ? "You" : "Computer",
+          }}
+          result={`${outcomeLabel} ${END_REASON_LABEL[game.resultReason] ?? ""}`.trim()}
+        />
       </main>
     </div>
     </VariantLooks>
