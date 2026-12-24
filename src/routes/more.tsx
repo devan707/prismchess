@@ -1,11 +1,11 @@
 import { endArtPass } from "@/lib/art.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { supabase } from "@/integrations/supabase/client";
+import { useAccountName } from "@/hooks/useAccountName";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelMyOpenChallenges } from "@/lib/push.functions";
@@ -56,15 +56,8 @@ function More() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
-  const [email, setEmail] = useState<string | null>(null);
+  const name = useAccountName();
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setEmail(session?.user?.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
 
   const signOut = async () => {
     try { await cancelOpenFn({}); } catch { /* noop */ }
@@ -80,14 +73,14 @@ function More() {
       <div className="space-y-6">
         <h1 className="font-display text-2xl font-bold px-1">More</h1>
 
-        {email ? (
+        {name ? (
           <Link to="/profile" className="block">
             <Card className="p-4 flex items-center gap-3 hover:border-primary transition">
               <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                 <UserIcon className="h-6 w-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-semibold truncate">{email}</div>
+                <div className="font-semibold truncate">{name}</div>
                 <div className="text-xs text-muted-foreground">View profile</div>
               </div>
               <ChevronRight className="h-5 w-5 text-muted-foreground" />
@@ -155,7 +148,7 @@ function More() {
           </Card>
         </section>
 
-        {email && (
+        {name && (
           <section>
             <Card>
               <Row onClick={signOut} icon={LogOut} label="Sign out" destructive />

@@ -47,7 +47,7 @@ def art():
         im = Image.open(f); wide = im.width > im.height * 1.5
         # The whole file ships inside the server, so only the everyday set gets more detail.
         gallery = f.parent.parent.name == "looks"
-        size, colours = (96, 64) if f.parent.name == "emerald" else (64, 16) if gallery else (80, 32)
+        size, colours = (96, 64) if f.parent.name == "emerald" else (64, 16) if gallery else (72, 24)
         index["art"][f"art:{f.parent.name}/{f.stem}"] = sprite(im, size * 2 if wide else size, size, colours)
     for f in sorted(root.glob("src/assets/boards/*.webp")):
         index["board"][f.stem] = sprite(Image.open(f), 64, 64, 32)

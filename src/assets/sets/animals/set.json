@@ -1,0 +1,20 @@
+{
+  "id": "animals",
+  "name": "Animal kingdom",
+  "author": "Prism Chess",
+  "order": 13,
+  "board": "stone",
+  "extends": "marble",
+  "wears": {
+    "K": "animals/lion",
+    "Q": "animals/peacock",
+    "R": "animals/elephant-front",
+    "B": "animals/owl",
+    "N": "animals/stag",
+    "P": "animals/hare"
+  },
+  "finish": {
+    "white": { "line": "#14181d", "rim": "#8b94a3", "fill": "linear-gradient(160deg, #d5dae2, #9099a8)" },
+    "black": { "line": "#b9c2cf", "rim": "#5d6673", "fill": "linear-gradient(160deg, #343a42, #15191d)" }
+  }
+}

@@ -2,7 +2,7 @@
   "id": "marble",
   "name": "Marble",
   "author": "Prism Chess",
-  "order": 4,
+  "order": 3,
   "board": "stone",
   "finish": {
     "white": { "line": "#14181d", "rim": "#8b94a3", "fill": "linear-gradient(160deg, #d5dae2, #9099a8)" },

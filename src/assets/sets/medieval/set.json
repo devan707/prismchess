@@ -1,0 +1,18 @@
+{
+  "id": "medieval",
+  "name": "Medieval court",
+  "author": "Prism Chess",
+  "order": 12,
+  "board": "marble",
+  "extends": "marble",
+  "wears": {
+    "R": "medieval-and-war/watchtower",
+    "N": "medieval-and-war/mounted-knight",
+    "B": "medieval-and-war/monk",
+    "P": "medieval-and-war/shield-bearer"
+  },
+  "finish": {
+    "white": { "line": "#14181d", "rim": "#8b94a3", "fill": "linear-gradient(160deg, #d5dae2, #9099a8)" },
+    "black": { "line": "#b9c2cf", "rim": "#5d6673", "fill": "linear-gradient(160deg, #343a42, #15191d)" }
+  }
+}

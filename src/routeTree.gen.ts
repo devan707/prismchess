@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ChessRouteImport } from './routes/chess'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
@@ -22,6 +23,7 @@ import { Route as PlayRouteImport } from './routes/play'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as VariantsRouteImport } from './routes/variants'
 import { Route as AuthenticatedForumRouteImport } from './routes/_authenticated/forum'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
@@ -73,6 +75,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChessRoute = ChessRouteImport.update({
+  id: '/chess',
+  path: '/chess',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreateRoute = CreateRouteImport.update({
   id: '/create',
   path: '/create',
@@ -121,6 +128,11 @@ const SandboxRoute = SandboxRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VariantsRoute = VariantsRouteImport.update({
+  id: '/variants',
+  path: '/variants',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedForumRoute = AuthenticatedForumRouteImport.update({
@@ -319,6 +331,7 @@ const ApiPublicShareImgSplatRoute = ApiPublicShareImgSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
@@ -329,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/sandbox': typeof SandboxRoute
   '/terms': typeof TermsRoute
+  '/variants': typeof VariantsRoute
   '/forum': typeof AuthenticatedForumRouteWithChildren
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
@@ -369,6 +383,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
@@ -379,6 +394,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sandbox': typeof SandboxRoute
   '/terms': typeof TermsRoute
+  '/variants': typeof VariantsRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
@@ -418,6 +434,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
@@ -428,6 +445,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/sandbox': typeof SandboxRoute
   '/terms': typeof TermsRoute
+  '/variants': typeof VariantsRoute
   '/_authenticated/forum': typeof AuthenticatedForumRouteWithChildren
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
@@ -470,6 +488,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/chess'
     | '/create'
     | '/discover'
     | '/email'
@@ -480,6 +499,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sandbox'
     | '/terms'
+    | '/variants'
     | '/forum'
     | '/friends'
     | '/history'
@@ -520,6 +540,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/chess'
     | '/create'
     | '/discover'
     | '/email'
@@ -530,6 +551,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sandbox'
     | '/terms'
+    | '/variants'
     | '/friends'
     | '/history'
     | '/onboarding'
@@ -568,6 +590,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/chess'
     | '/create'
     | '/discover'
     | '/email'
@@ -578,6 +601,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sandbox'
     | '/terms'
+    | '/variants'
     | '/_authenticated/forum'
     | '/_authenticated/friends'
     | '/_authenticated/history'
@@ -620,6 +644,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ChessRoute: typeof ChessRoute
   CreateRoute: typeof CreateRoute
   DiscoverRoute: typeof DiscoverRoute
   EmailRoute: typeof EmailRoute
@@ -630,6 +655,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SandboxRoute: typeof SandboxRoute
   TermsRoute: typeof TermsRoute
+  VariantsRoute: typeof VariantsRoute
   GSlugRoute: typeof GSlugRoute
   PiecesSlugRoute: typeof PiecesSlugRoute
   PiecesNewRoute: typeof PiecesNewRoute
@@ -665,6 +691,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chess': {
+      id: '/chess'
+      path: '/chess'
+      fullPath: '/chess'
+      preLoaderRoute: typeof ChessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/create': {
@@ -735,6 +768,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/variants': {
+      id: '/variants'
+      path: '/variants'
+      fullPath: '/variants'
+      preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/forum': {
@@ -1085,6 +1125,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ChessRoute: ChessRoute,
   CreateRoute: CreateRoute,
   DiscoverRoute: DiscoverRoute,
   EmailRoute: EmailRoute,
@@ -1095,6 +1136,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SandboxRoute: SandboxRoute,
   TermsRoute: TermsRoute,
+  VariantsRoute: VariantsRoute,
   GSlugRoute: GSlugRoute,
   PiecesSlugRoute: PiecesSlugRoute,
   PiecesNewRoute: PiecesNewRoute,

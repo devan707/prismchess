@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanPieceArt } from "@/lib/art-url";
 import type { PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
 
 const UuidSchema = z.string().uuid();
 const PieceDefJson = z.record(z.string(), z.unknown());
@@ -29,9 +30,10 @@ const EmojiInput = z.object({
 export const suggestPieceEmoji = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => EmojiInput.parse(i))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: "AI is not configured." };
+    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
+    if (!(await claimAiCall(context.userId))) return { ok: false as const, error: AI_RESTING };
     try {
       const gateway = createLovableAiGatewayProvider(key);
       const { text } = await generateText({
@@ -50,7 +52,7 @@ export const suggestPieceEmoji = createServerFn({ method: "POST" })
       return { ok: true as const, emoji };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: "AI credits exhausted." };
+      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
       if (/429/.test(msg)) return { ok: false as const, error: "AI rate-limited. Try again shortly." };
       return { ok: false as const, error: "Couldn't pick an emoji right now." };
     }
@@ -61,9 +63,11 @@ export const suggestPieceEmoji = createServerFn({ method: "POST" })
 async function generateMovementSummaryFromDef(opts: {
   name: string;
   def: unknown;
+  userId: string;
 }): Promise<string | null> {
   const key = process.env.LOVABLE_API_KEY;
-  if (!key) return null;
+  // The summary is an extra: past the day's share, the piece saves without one.
+  if (!key || !(await claimAiCall(opts.userId))) return null;
   try {
     const gateway = createLovableAiGatewayProvider(key);
     const { text } = await generateText({
@@ -105,6 +109,7 @@ export const savePiece = createServerFn({ method: "POST" })
     const movementSummary = await generateMovementSummaryFromDef({
       name: data.name,
       def: data.def,
+      userId: context.userId,
     });
     const defWithSummary = movementSummary
       ? { ...cleanPieceArt(data.def), movementSummary }
@@ -179,6 +184,7 @@ export const updatePiece = createServerFn({ method: "POST" })
     const movementSummary = await generateMovementSummaryFromDef({
       name: data.name,
       def: defWithImage,
+      userId: context.userId,
     });
     const defWithSummary = movementSummary
       ? { ...defWithImage, movementSummary }
