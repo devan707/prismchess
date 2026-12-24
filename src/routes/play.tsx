@@ -40,6 +40,7 @@ import { toast } from "sonner";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { LookSheet } from "@/components/looks/LookSheet";
+import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
 
 
@@ -347,7 +348,12 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
             <Info className="h-4 w-4" />
           </Button>
 
-          <LookSheet art={design.art} />
+          <LookSheet
+            art={design.art}
+            rows={design.rows}
+            cols={design.cols}
+            board={<StillBoard state={displayedState} flipped={flipped} />}
+          />
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Move history">

@@ -12,6 +12,8 @@ import {
 } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
+import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { GameTutorial } from "@/game/tutorials";
 import { useNavigate } from "@tanstack/react-router";
@@ -81,6 +83,30 @@ function HelpPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 pb-16 space-y-10">
+        <section>
+          <h2 className="font-display text-xl font-semibold mb-3">Three things to try</h2>
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {INTRO_STEPS.map((step, i) => (
+              <li key={step.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+                <IntroPicture step={step} />
+                <div className="flex-1">
+                  <h3 className="font-display font-semibold">{i + 1}. {step.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{step.line}</p>
+                </div>
+                {step.id === "play" && (
+                  <Button asChild variant="outline" className="min-h-11"><Link to="/lobby">See the games</Link></Button>
+                )}
+                {step.id === "looks" && (
+                  <LookSheet trigger={<Button variant="outline" className="min-h-11">Choose a look</Button>} />
+                )}
+                {step.id === "invent" && (
+                  <Button asChild variant="outline" className="min-h-11"><Link to="/pieces/new">Make a piece</Link></Button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+
         <section>
           <h2 className="font-display text-xl font-semibold mb-3">Getting started</h2>
           <div className="rounded-xl border bg-card p-4 text-sm space-y-2 text-foreground/90">

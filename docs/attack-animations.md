@@ -50,7 +50,7 @@ A variant with different animations is not a different variant: `rulesOf` in
 
 ## The player's switch
 
-`<AnimationSwitch />` sits in the game settings, in the pieces and board panel
+`<AnimationSwitch />` sits in the game settings, in the looks panel
 (solo, online and history) and on the profile. It is kept on the device. Until
 someone touches it, it follows the device's reduce motion setting. Off means no
 pictures are loaded and pieces change squares at once.
