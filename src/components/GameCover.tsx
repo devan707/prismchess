@@ -32,19 +32,20 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
   position?: string;
 }) {
   // Castle Siege is a shared game with a picture of ours.
-  const picture = src ?? (/castle siege/i.test(name) ? menuPicture("castle-siege") : undefined);
+  const ours = !src && /castle siege/i.test(name) ? menuPicture("castle-siege") : undefined;
+  const picture = src || ours;
   return (
     <span
       className={cn("@container relative block overflow-hidden bg-black", className)}
       style={picture ? undefined : { background: glowFor(id) }}
     >
       {picture ? (
-        <img src={picture} alt="" loading="lazy" className={cn("absolute inset-0 h-full w-full object-cover", position)} />
+        <img src={picture} alt="" loading="lazy" className={cn("absolute inset-0 h-full w-full object-cover", ours ? "object-[50%_30%]" : position)} />
       ) : (
         <span aria-hidden className="cover-squares absolute inset-0" />
       )}
       {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white">{corner}</span>}
-      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 via-55% to-transparent px-[5cqw] pb-[4cqw] pt-[12cqw]">
+      <span className="absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]">
         <Name
           className="cover-name w-full break-words"
           style={{ fontSize: `min(${coverNameSize(name, lines)}cqw, 2.75rem)`, WebkitLineClamp: lines + 1 }}
