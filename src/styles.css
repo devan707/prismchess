@@ -4,7 +4,11 @@
 
 @custom-variant dark (&:is(.dark *));
 /* Room for a board next to its settings: a computer, or a phone on its side. */
-@custom-variant beside (@media (min-width: 1024px), (min-width: 560px) and (orientation: landscape));
+@custom-variant beside {
+  @media (min-width: 1024px), (min-width: 560px) and (orientation: landscape) {
+    @slot;
+  }
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 1px);
