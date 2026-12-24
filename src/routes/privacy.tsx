@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
 import { PRIVACY_VERSION } from "@/lib/legal";
 
 export const Route = createFileRoute("/privacy")({
@@ -24,14 +24,8 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-3xl mx-auto px-4 pt-6">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Back
-        </Link>
-      </header>
-      <main className="max-w-3xl mx-auto px-4 py-8 prose prose-invert prose-sm md:prose-base max-w-none">
-        <h1 className="font-display text-3xl md:text-4xl font-bold">Privacy Policy</h1>
+    <AppShell title="Privacy Policy" back="/more" actions={<span />}>
+      <article className="prose-page">
         <p className="text-sm text-muted-foreground">
           Last updated: {PRIVACY_VERSION} · Version {PRIVACY_VERSION}
         </p>
@@ -203,7 +197,7 @@ function PrivacyPage() {
         <p className="text-xs text-muted-foreground">
           See also our <Link to="/terms" className="underline">Terms of Service</Link>.
         </p>
-      </main>
-    </div>
+      </article>
+    </AppShell>
   );
 }

@@ -11,11 +11,14 @@ import {
   cancelChallenge,
 } from "@/lib/multiplayer.functions";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
-import { Home, Swords, Users, Plus, Trash2, Clock, Hourglass, Zap } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ChevronRight, Plus, Clock, Hourglass, Zap } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/multiplayer/")({
-  head: () => ({ meta: [{ title: "Multiplayer lobby — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Online games — Prism Chess" }] }),
   component: LobbyPage,
 });
 
@@ -49,7 +52,7 @@ function LobbyPage() {
       setOpen(o);
       setMine(m);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to load lobby");
+      toast.error(e instanceof Error ? e.message : "Couldn't load the games");
     } finally {
       setLoading(false);
     }
@@ -75,7 +78,7 @@ function LobbyPage() {
   const onCancel = async (id: string) => {
     try {
       await cancel({ data: { matchId: id } });
-      toast.success("Challenge cancelled");
+      toast.success("Game canceled");
       refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed");
@@ -87,86 +90,58 @@ function LobbyPage() {
   const finishedMine = mine.filter((m) => m.status === "finished" || m.status === "aborted");
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="px-3 py-2 border-b flex items-center justify-between">
-        <Link to="/">
-          <Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button>
-        </Link>
-        <h1 className="font-display font-semibold text-base flex items-center gap-2">
-          <Swords className="h-4 w-4" /> Multiplayer
-        </h1>
-        <CreateChallengeButton onCreated={refresh} />
-      </header>
+    <AppShell title="Online games" back="/lobby" actions={<CreateChallengeButton onCreated={refresh} />}>
+      <div className="space-y-6">
+        {activeMine.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="title-section">Your games</h2>
+            {readyMine.length > 0 && <p className="px-1 text-sm text-muted-foreground">Someone is waiting to play you. Open the game and tap Ready.</p>}
+            {activeMine.map((m) => <MyMatchRow key={m.id} m={m} />)}
+          </section>
+        )}
 
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-8">
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display text-lg font-semibold flex items-center gap-2">
-              <Users className="h-4 w-4" /> Open challenges
-            </h2>
-            <Button variant="ghost" size="sm" onClick={refresh}>Refresh</Button>
-          </div>
+        <section className="space-y-2">
+          <h2 className="title-section">Players looking for a game</h2>
           {loading ? (
-            <div className="text-sm text-muted-foreground">Loading…</div>
+            <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
           ) : open.length === 0 ? (
-            <div className="rounded-xl border border-dashed bg-card/40 p-6 text-center text-sm text-muted-foreground">
-              No open challenges. Create one to get the lobby going.
-            </div>
+            <EmptyState art="nothing" title="Nobody is waiting right now" line="Start a game, and the next player here can join you." />
           ) : (
-            <ul className="space-y-2">
-              {open.map((c) => (
-                <li key={c.id} className="rounded-lg border bg-card p-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-display font-semibold truncate">{c.design_name}</div>
-                    <div className="text-xs text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
-                      <span>by {c.host?.display_name ?? c.host?.username ?? "Anonymous"}</span>
-                      <TimeControlLabel tc={c.time_control} />
-                      <span>Host plays {c.host_color === "w" ? "White" : "Black"}</span>
+            <Card>
+              <ul className="divide-y">
+                {open.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 p-3">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="title-card truncate">{c.design_name}</h3>
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span>{c.is_mine ? "Your game" : `with ${c.host?.display_name ?? c.host?.username ?? "a guest"}`}</span>
+                        <TimeControlLabel tc={c.time_control} />
+                        <span>{c.is_mine === (c.host_color === "w") ? "You play White" : "You play Black"}</span>
+                      </div>
                     </div>
-                  </div>
-                  {c.is_mine ? (
-                    <Button size="sm" variant="ghost" onClick={() => onCancel(c.id)}>
-                      <Trash2 className="h-3 w-3 mr-1" /> Cancel
-                    </Button>
-                  ) : (
-                    <Button size="sm" onClick={() => onAccept(c.id)}>Accept</Button>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    {c.is_mine ? (
+                      <Button variant="ghost" onClick={() => onCancel(c.id)}>Cancel</Button>
+                    ) : (
+                      <Button onClick={() => onAccept(c.id)}>Play</Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
           )}
         </section>
 
-        <section>
-          <h2 className="font-display text-lg font-semibold mb-3">Your games</h2>
-          {readyMine.length > 0 && (
-            <p className="text-sm text-muted-foreground mb-3">
-              Someone is waiting to play you. Open the game and tap Ready to start the clock.
-            </p>
-          )}
-          {activeMine.length === 0 && finishedMine.length === 0 ? (
-            <div className="rounded-xl border border-dashed bg-card/40 p-6 text-center text-sm text-muted-foreground">
-              You haven't played any multiplayer games yet.
+        {finishedMine.length > 0 && (
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="title-section">Finished</h2>
+              <Link to="/history" className="inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-primary">All <ChevronRight className="h-4 w-4" /></Link>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {activeMine.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">In progress</div>
-                  {activeMine.map((m) => <MyMatchRow key={m.id} m={m} />)}
-                </div>
-              )}
-              {finishedMine.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">Finished</div>
-                  {finishedMine.slice(0, 10).map((m) => <MyMatchRow key={m.id} m={m} />)}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-      </main>
-    </div>
+            {finishedMine.slice(0, 5).map((m) => <MyMatchRow key={m.id} m={m} />)}
+          </section>
+        )}
+      </div>
+    </AppShell>
   );
 }
 
@@ -183,7 +158,7 @@ function MyMatchRow({ m }: { m: MyMatch }) {
       : m.status === "aborted"
         ? "Not played"
       : m.status === "open"
-        ? "Waiting for opponent"
+        ? "Waiting"
       : m.status === "ready_check"
         ? "Ready to start"
         : (m.turn === myColor ? "Your move" : "Their move");
@@ -191,18 +166,18 @@ function MyMatchRow({ m }: { m: MyMatch }) {
     <Link
       to="/multiplayer/$matchId"
       params={{ matchId: m.id }}
-      className={`block rounded-lg border bg-card p-3 hover:border-primary transition ${m.status === "ready_check" ? "prism-edge" : ""}`}
+      className={`prism-panel block rounded-xl border p-3 transition hover:border-foreground/40 ${m.status === "ready_check" ? "prism-edge" : ""}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-display font-semibold truncate">{m.design_name}</div>
+          <h3 className="title-card truncate">{m.design_name}</h3>
           <div className="text-xs text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
-            <span>vs {opponent?.display_name ?? opponent?.username ?? "—"}</span>
+            <span>vs {opponent?.display_name ?? opponent?.username ?? "nobody yet"}</span>
             <TimeControlLabel tc={m.time_control} />
-            <span>You: {myColor === "w" ? "White" : "Black"}</span>
+            <span>You play {myColor === "w" ? "White" : "Black"}</span>
           </div>
         </div>
-        <div className="text-xs text-right shrink-0">{resultLabel}</div>
+        <div className="shrink-0 text-right text-sm font-medium">{resultLabel}</div>
       </div>
     </Link>
   );
@@ -212,7 +187,7 @@ function CreateChallengeButton({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" /> New challenge</Button>
+      <Button size="sm" className="h-11" onClick={() => setOpen(true)}><Plus /> New game</Button>
       <CreateChallengeDialog open={open} onOpenChange={setOpen} onCreated={onCreated} />
     </>
   );
