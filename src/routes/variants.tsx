@@ -152,14 +152,20 @@ function GameRow({ name, rows, cols, line, picture, signature, onPlay }: {
 }) {
   return (
     <button type="button" onClick={onPlay} className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-3 text-left transition hover:bg-muted/50">
-      {picture && <img src={picture} alt="" loading="lazy" width={64} height={48} className="h-12 w-16 shrink-0 rounded-sm object-cover" />}
+      {picture ? (
+        <img src={picture} alt="" loading="lazy" width={64} height={48} className="h-12 w-16 shrink-0 rounded-sm object-cover" />
+      ) : (
+        <span aria-hidden className="prism-glass flex h-12 w-16 shrink-0 items-center justify-center rounded-sm font-display text-xl font-bold">
+          {name.charAt(0).toUpperCase()}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="title-card flex flex-wrap items-center gap-x-2">
           {name}
           {rows && cols && <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-xs font-normal text-muted-foreground">{rows}×{cols}</span>}
           {signature && <span className="rounded bg-primary/10 px-1.5 py-0.5 font-sans text-xs font-semibold text-primary">Signature</span>}
         </span>
-        {line && <span className="line-clamp-1 text-sm text-muted-foreground">{line}</span>}
+        {line && <span className="line-clamp-2 text-sm text-muted-foreground">{line}</span>}
       </span>
       <Play aria-hidden className="h-4 w-4 shrink-0 text-primary" />
     </button>
