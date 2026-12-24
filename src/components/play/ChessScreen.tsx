@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { Difficulty } from "@/game/types";
+import { CHESS_LEVELS, chessLevel } from "@/game/chess/levels";
 import { DEFAULT_SETUP, loadSetup, saveSetup, type ChessSetup, type Opponent } from "@/lib/chess-setup";
 import { LooksRow } from "./LooksRow";
 import { Tiles } from "./Tiles";
@@ -16,11 +16,7 @@ const OPPONENTS: { value: Opponent; label: string; icon: typeof Bot }[] = [
   { value: "friend", label: "Friend", icon: UserPlus },
   { value: "online", label: "Online", icon: Users },
 ];
-const LEVELS: { value: Difficulty; label: string }[] = [
-  { value: "easy", label: "Easy" },
-  { value: "medium", label: "Medium" },
-  { value: "hard", label: "Hard" },
-];
+const LEVELS = CHESS_LEVELS.map((l) => ({ value: l.id, label: l.name }));
 const MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 180];
 const BONUS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];
 const withCurrent = (list: number[], n: number) => (list.includes(n) ? list : [...list, n].sort((a, b) => a - b));
@@ -58,7 +54,18 @@ export function ChessScreen() {
         onChange={(opponent) => change({ opponent })}
         options={OPPONENTS.map(({ icon: Icon, ...o }) => ({ ...o, icon: <Icon aria-hidden className="h-6 w-6" /> }))}
       />
-      {!person && <Tiles title="How strong?" value={setup.level} onChange={(level) => change({ level })} options={LEVELS} />}
+      {!person && (
+        <div className="space-y-2">
+          <Tiles
+            title="How strong?"
+            value={setup.level}
+            onChange={(level) => change({ level })}
+            options={LEVELS}
+            columns={3}
+          />
+          <p aria-live="polite" className="px-1 text-sm text-muted-foreground">{chessLevel(setup.level).hint}</p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <Tiles<Speed>

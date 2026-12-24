@@ -1,0 +1,26 @@
+# Third-party notices
+
+Prism Chess is under the MIT license (see `LICENSE`). One program shipped with it is not:
+
+## Stockfish 19 (GNU GPL v3)
+
+- **What:** the chess engine behind normal chess, in `public/engine/`. It's the
+  `lite-single` build of [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19.0.2,
+  copied from npm without changes.
+- **License:** GPL v3, in `public/engine/COPYING.txt`.
+- **Source:** `public/engine/stockfish.js-19.0.2-source.tar.gz`, served from the same
+  place as the engine.
+- **Credit:** the Stockfish developers, Nathan Rugg and Chess.com. Names are in
+  `public/engine/AUTHORS.txt`. Players see the credit on the Help page and in the
+  game analysis.
+
+### Keeping it separate
+
+The engine runs in its own worker, and `src/game/chess/stockfish.ts` only exchanges
+lines of text with it (the UCI protocol). None of its code is imported or bundled
+into the game. Please keep it that way:
+
+- Don't copy Stockfish code into `src/`, and don't add it to `package.json`.
+- If you replace the engine, replace the source archive with the matching version and
+  update `public/engine/README.txt`.
+- If you change the engine, publish your changed source too.

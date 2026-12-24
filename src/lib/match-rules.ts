@@ -7,6 +7,9 @@
  */
 import { applyMove, gameStatus, initialStateFromDesign, replayMoves, type GameStatus } from "@/game/rules";
 import { allLegalMoves, legalMovesFrom } from "@/game/moves";
+import { canStillMate } from "@/game/chess/material";
+import { isStandardChess } from "@/game/standard";
+import { parseTimeControl } from "@/lib/chess-setup";
 import type { Color, Design, GameState, Move } from "@/game/types";
 
 /** The parts of a move the player chooses. Everything else follows from the rules. */
@@ -69,6 +72,33 @@ export function refereeMove(design: Design, moves: Move[], sent: Move, mover: Co
 }
 
 export { outcomeOf } from "@/game/rules";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What a time control gives each player. null when it isn't one. */
+export function timeBudget(tc: string): { startMs: number; bonusMs: number; perMove: boolean } | null {
+  const t = parseTimeControl(tc);
+  if (!t) return null;
+  if (t.minutes === null) return { startMs: 3 * DAY_MS, bonusMs: 0, perMove: true };
+  return { startMs: t.minutes * 60_000, bonusMs: t.increment * 1000, perMove: false };
+}
+
+/** How a game ends when `flagged` runs out of time. Only normal chess can still be a draw. */
+export function timeoutOutcome(
+  design: Design,
+  moves: Move[],
+  flagged: Color,
+): { result: Color | "draw"; reason: "timeout" | "timeout_draw" } {
+  const winner: Color = flagged === "w" ? "b" : "w";
+  if (isStandardChess(design)) {
+    try {
+      if (!canStillMate(currentState(design, moves).board, winner)) return { result: "draw", reason: "timeout_draw" };
+    } catch {
+      // A game that can't be replayed still ends on time.
+    }
+  }
+  return { result: winner, reason: "timeout" };
+}
 
 const MAX_SIDE = 16;
 

@@ -90,4 +90,4 @@ Ideas, bug reports and pull requests are welcome. See [`CONTRIBUTING.md`](./CONT
 
 ## License
 
-MIT. See [`LICENSE`](./LICENSE).
+MIT. See [`LICENSE`](./LICENSE). The Stockfish engine in `public/engine` is a separate program under the GPL v3. See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

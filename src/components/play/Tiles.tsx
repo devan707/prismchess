@@ -1,12 +1,14 @@
 import { useId, type ReactNode } from "react";
 
 /** One question with a few large answers in a row. */
-export function Tiles<T extends string>({ title, value, onChange, options }: {
+export function Tiles<T extends string>({ title, value, onChange, options, columns }: {
   title: string;
   /** null when none of the answers is the one in use. */
   value: T | null;
   onChange: (v: T) => void;
   options: { value: T; label: string; hint?: string; icon?: ReactNode }[];
+  /** For more answers than fit in one row. */
+  columns?: number;
 }) {
   const id = useId();
   return (
@@ -16,7 +18,7 @@ export function Tiles<T extends string>({ title, value, onChange, options }: {
         role="radiogroup"
         aria-labelledby={id}
         className="grid gap-2"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}
       >
         {options.map((o) => (
           <button
