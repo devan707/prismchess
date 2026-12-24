@@ -15,18 +15,18 @@ export function LooksRow() {
   const start = useMemo(() => initialStateFromDesign(standardDesign()), []);
   return (
     <section className="space-y-2">
-      <h2 className="px-1 font-display text-base font-semibold">How does it look?</h2>
+      <h2 className="title-section">How does it look?</h2>
       <Card className="flex items-center gap-4 p-3">
         <MiniBoard className="w-32 shrink-0" />
         <div className="min-w-0 space-y-3">
           <div>
-            <div className="text-sm font-semibold">{set.name} set</div>
+            <div className="title-card">{set.name} set</div>
             <div className="text-sm text-muted-foreground">{board.name} board</div>
           </div>
           <LookSheet
             board={<StillBoard state={start} />}
             trigger={
-              <Button variant="outline" className="min-h-11">
+              <Button variant="outline">
                 <Palette className="mr-1 h-4 w-4" /> Change
               </Button>
             }
