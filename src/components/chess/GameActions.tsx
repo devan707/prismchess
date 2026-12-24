@@ -33,7 +33,7 @@ export function GameActions({ over, onTakeBack, hideTakeBack, canOfferDraw, offe
     else toast.message(DRAW_WORDS[answer]);
   };
   return (
-    <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+    <div className="flex w-full board-width gap-2">
       {!hideTakeBack && (
         <Button variant="outline" className="h-11 flex-1 px-2" onClick={onTakeBack} disabled={!onTakeBack}>
           <Undo /> Take back

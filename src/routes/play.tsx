@@ -422,14 +422,14 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
         )}
 
         {!standard && !terminal && (
-          <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+          <div className="flex w-full board-width gap-2">
             <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>
             <Button variant="outline" className="flex-1" onClick={handleResign}><Flag /> Resign</Button>
           </div>
         )}
 
         {terminal && !showEndModal && endSeen && (
-          <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+          <div className="flex w-full board-width gap-2">
             <Button className="flex-1" onClick={handleNewGame}><RefreshCw /> New game</Button>
             <Button variant="outline" className="flex-1" onClick={() => setReviewOpen(true)}><Brain /> Review</Button>
           </div>
@@ -469,7 +469,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
 
         {tipsOn && (
           <div
-            className="w-full max-w-[min(92vw,640px)] prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
+            className="w-full board-width prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
             style={{ minHeight: "9rem", maxHeight: "20rem" }}
           >
             {selectedDef && selectedPiece ? (
@@ -567,7 +567,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           <SheetContent className="overflow-y-auto">
             <SheetHeader><SheetTitle>Moves</SheetTitle></SheetHeader>
             <div className="mt-4 space-y-3">
-              <MoveHistory state={state} />
+              <MoveHistory state={state} bare />
               <Captured state={state} />
             </div>
           </SheetContent>

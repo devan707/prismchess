@@ -435,15 +435,27 @@ export const adminGetStats = createServerFn({ method: "GET" })
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
-      sb.from("variant_plays").select("variant_key, plays").order("plays", { ascending: false }).limit(10),
+      sb.from("variant_play_stats").select("variant_key, total_plays").order("total_plays", { ascending: false }).limit(10),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
     ]);
+    // A play is counted under a key: "builtin:mini-6", "published:<id>", "saved:<id>", or a bare id.
+    const { BUILTIN_GAMES } = await import("@/game/library");
+    const played: { variant_key: string | null; total_plays: number | null }[] = topVariants.data ?? [];
+    const idOf = (key: string | null) => (key ?? "").split(":").pop() ?? "";
+    const ids = played.map((v) => idOf(v.variant_key)).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const shared = ids.length ? (await sb.from("published_games").select("id, name").in("id", ids)).data ?? [] : [] as { id: string; name: string }[];
+    const nameOf = (key: string | null) => {
+      const id = idOf(key);
+      return shared.find((g: { id: string; name: string }) => g.id === id)?.name
+        ?? BUILTIN_GAMES.find((g) => g.id === id)?.name
+        ?? (key?.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(id) ? "A game no longer shared" : id);
+    };
     return {
       users: users.count ?? 0,
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,
-      topVariants: topVariants.data ?? [],
+      topVariants: played.map((v) => ({ key: v.variant_key ?? "", name: nameOf(v.variant_key), plays: v.total_plays ?? 0 })),
       topPieces: topPieces.data ?? [],
     };
   });

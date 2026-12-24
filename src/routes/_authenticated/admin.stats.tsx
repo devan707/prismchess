@@ -37,22 +37,22 @@ function StatsPage() {
   return (
     <AppShell title="Numbers" back="/more" width="wide"><div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Users" value={s.users} />
-        <Stat label="Signups (7d)" value={s.signups7} />
-        <Stat label="Active matches" value={s.activeMatches} />
-        <Stat label="Finished (7d)" value={s.finished7} />
+        <Stat label="Players" value={s.users} />
+        <Stat label="New this week" value={s.signups7} />
+        <Stat label="Online games now" value={s.activeMatches} />
+        <Stat label="Finished this week" value={s.finished7} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="prism-panel rounded-xl border p-3">
-          <h2 className="title-card mb-2">Top variants</h2>
+          <h2 className="title-card mb-2">Most played games</h2>
           <ul className="space-y-1 text-sm">
-            {s.topVariants.map((v: any) => (
-              <li key={v.variant_key} className="flex justify-between"><span className="truncate">{v.variant_key}</span><span className="tabular-nums text-muted-foreground">{v.plays}</span></li>
+            {s.topVariants.map((v) => (
+              <li key={v.key} className="flex justify-between gap-3"><span className="truncate">{v.name}</span><span className="tabular-nums text-muted-foreground">{v.plays}</span></li>
             ))}
           </ul>
         </div>
         <div className="prism-panel rounded-xl border p-3">
-          <h2 className="title-card mb-2">Top custom pieces</h2>
+          <h2 className="title-card mb-2">Most liked pieces</h2>
           <ul className="space-y-1 text-sm">
             {s.topPieces.map((p: any) => (
               <li key={p.id} className="flex justify-between"><span className="truncate">{p.name}</span><span className="tabular-nums text-muted-foreground">♥ {p.like_count}</span></li>

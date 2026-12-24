@@ -31,15 +31,15 @@ export function PlayPrefsForm({ value, onChange, compact, standard }: Props) {
       </div>
       <div className="flex items-center justify-between gap-3 rounded-md border p-2.5">
         <div className="min-w-0">
-          <Label className="text-sm">Show move possibilities</Label>
-          <p className="text-xs text-muted-foreground">Highlight legal squares when you select one of your pieces.</p>
+          <Label className="text-sm">Show where a piece can go</Label>
+          <p className="text-xs text-muted-foreground">Lights up its squares when you tap it.</p>
         </div>
         <Switch checked={value.showHints} onCheckedChange={(v) => set("showHints", v)} />
       </div>
       <div className="flex items-center justify-between gap-3 rounded-md border p-2.5">
         <div className="min-w-0">
-          <Label className="text-sm">Show piece info window</Label>
-          <p className="text-xs text-muted-foreground">Show the description panel when a piece is selected.</p>
+          <Label className="text-sm">Piece tips</Label>
+          <p className="text-xs text-muted-foreground">What the piece you tap does, under the board.</p>
         </div>
         <Switch checked={value.showTips} onCheckedChange={(v) => set("showTips", v)} />
       </div>

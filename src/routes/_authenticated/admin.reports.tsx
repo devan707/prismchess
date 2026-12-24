@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { AppShell } from "@/components/shell/AppShell";
 import { RefreshCw } from "@/components/icons";
 export const Route = createFileRoute("/_authenticated/admin/reports")({
@@ -93,7 +94,7 @@ function ReportsPage() {
 
       {tab === "reports" && (
         <>
-          {!loading && rows.length === 0 ? <p className="text-sm text-muted-foreground">No reports.</p> : null}
+          {!loading && rows.length === 0 ? <EmptyState title="No reports" /> : null}
           <ul className="space-y-2">
             {rows.map((r) => (
               <li key={r.id} className="prism-panel rounded-xl border p-3 text-sm">
@@ -129,7 +130,7 @@ function ReportsPage() {
 
       {tab === "support" && (
         <>
-          {!loading && support.length === 0 ? <p className="text-sm text-muted-foreground">No support messages.</p> : null}
+          {!loading && support.length === 0 ? <EmptyState title="No support messages" /> : null}
           <ul className="space-y-2">
             {support.map((m) => (
               <li key={m.id} className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
@@ -163,7 +164,7 @@ function ReportsPage() {
 
       {tab === "abilities" && (
         <>
-          {!loading && abilities.length === 0 ? <p className="text-sm text-muted-foreground">No ability requests.</p> : null}
+          {!loading && abilities.length === 0 ? <EmptyState title="No requests" /> : null}
           <ul className="space-y-2">
             {abilities.map((r) => (
               <AbilityRow
