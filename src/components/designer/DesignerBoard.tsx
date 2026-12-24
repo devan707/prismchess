@@ -92,6 +92,8 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
         aspectRatio: `${cols} / ${rows}`,
+        containerType: "inline-size",
+        fontSize: `${60 / cols}cqw`,
       }}
     >
       {rowOrder.map((r) =>

@@ -37,3 +37,13 @@ export function resetTutorialSeen(gameId: string) {
     // ignore
   }
 }
+
+/** True once this device has opened a game or read a game's tutorial. */
+export function hasPlayedBefore(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return read().length > 0 || localStorage.getItem("designer:currentMeta") !== null;
+  } catch {
+    return false;
+  }
+}

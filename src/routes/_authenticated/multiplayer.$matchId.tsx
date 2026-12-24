@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { LookSheet } from "@/components/looks/LookSheet";
+import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
 import { adminCancelMatch } from "@/lib/admin.functions";
 import { Shield } from "lucide-react";
@@ -261,7 +262,12 @@ function ActiveGameView({ matchId, meId, shareToken, initialMatch, initialMoves,
         </Link>
         <div className="text-sm font-display truncate">{banner}</div>
         <div className="flex items-center gap-1">
-          <LookSheet art={match.design.art} />
+          <LookSheet
+            art={match.design.art}
+            rows={state.rows}
+            cols={state.cols}
+            board={<StillBoard state={state} flipped={flipped} />}
+          />
           {opponentId && amPlayer && (
             <Button variant="ghost" size="icon" aria-label="Add friend" title="Add opponent as friend" onClick={handleAddFriend}>
               <UserPlus className="h-4 w-4" />
