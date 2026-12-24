@@ -6,7 +6,6 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 
 export type AdminAction = {
