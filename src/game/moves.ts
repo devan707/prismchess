@@ -821,6 +821,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
 
 
 
+  const wide = boardIsWide(board);
   if (def.options && def.options.length > 0) {
     const onStartingSquare = !state.history.some(
       (m) =>
@@ -834,7 +835,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       if (compiled.error) continue;
       const mode: "move" | "capture" | "both" =
         opt.kind === "move-only" ? "move" : opt.kind === "capture-only" ? "capture" : "both";
-      const targets = emitFromSpec(board, state.registry, from, piece, compiled.spec, mode);
+      const targets = emitFromSpec(board, state.registry, from, piece, turnedToFace(compiled.spec, def, piece.color, wide), mode);
       for (const t of targets) {
         const k = `${t.r},${t.c}`;
         const occ = board[t.r][t.c];
@@ -846,8 +847,8 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       }
     }
   } else if (def.movement || def.capture) {
-    const moveSpec = def.movement ?? {};
-    const captureSpec = def.capture ?? moveSpec;
+    const moveSpec = turnedToFace(def.movement ?? {}, def, piece.color, wide);
+    const captureSpec = def.capture ? turnedToFace(def.capture, def, piece.color, wide) : moveSpec;
     const moveTargets = emitFromSpec(board, state.registry, from, piece, moveSpec, "move");
     const captureTargets = emitFromSpec(board, state.registry, from, piece, captureSpec, "capture");
     for (const t of moveTargets) {
@@ -872,7 +873,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   // Custom ranged capture (Archer-style): capture an enemy on a matching
   // square without relocating. Arrows fly over intervening pieces.
   if (def.rangedCapture) {
-    for (const off of def.rangedCapture.spec.leaps ?? []) {
+    for (const off of turnedToFace(def.rangedCapture.spec, def, piece.color, wide).leaps ?? []) {
       const to = { r: from.r + off.dr, c: from.c + off.dc };
       if (!inBoardBounds(board, to)) continue;
       const t = board[to.r][to.c];
@@ -1727,6 +1728,18 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
     }
   }
   return filtered;
+}
+
+/** Turn a custom piece's movement so that "up" in the piece builder points at
+ *  the opponent: up the board for each side, or across it on wide boards. */
+function turnedToFace(spec: MovementSpec, def: PieceDef, color: Color, wide: boolean): MovementSpec {
+  if (!def.facesForward) return spec;
+  const dir = color === "w" ? 1 : -1;
+  const turn = <T extends Offset>(o: T): T => {
+    const ahead = -o.dr * dir, right = o.dc * dir;
+    return wide ? { ...o, dr: -right, dc: ahead } : { ...o, dr: ahead, dc: right };
+  };
+  return { ...spec, leaps: spec.leaps?.map(turn), slides: spec.slides?.map(turn) };
 }
 
 const rangedMoveKinds = new Set<Move["kind"]>(["archerShoot", "dragonAttack"]);
