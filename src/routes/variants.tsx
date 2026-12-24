@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AppShell } from "@/components/shell/AppShell";
+import { GameCover } from "@/components/GameCover";
 import { menuPicture } from "@/components/menuPicture";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved, type GameType, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listDiscoveryGames, getPublishedGame } from "@/lib/social.functions";
-import { Swords, Bot, Users, Play, ChevronRight, UserPlus } from "@/components/icons";
+import { Swords, Bot, Users, ChevronRight, UserPlus } from "@/components/icons";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 
 export const Route = createFileRoute("/variants")({
@@ -60,23 +61,23 @@ function Variants() {
   };
 
   const list = (
-    <Card className="divide-y">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => (
-        <GameRow key={g.id} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} onPlay={() => playBuiltin(g)} />
+        <GameTile key={g.id} id={g.id} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} onPlay={() => playBuiltin(g)} />
       ))}
       {featured.map((g) => (
-        <GameRow key={g.id} name={g.name} rows={g.rows} cols={g.cols} line={g.description} signature onPlay={() => playFeatured(g)} />
+        <GameTile key={g.id} id={g.id} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={g.cover_url} onPlay={() => playFeatured(g)} />
       ))}
-    </Card>
+    </div>
   );
   const mine = saved.length > 0 && (
     <section className="space-y-2">
       <h2 className="title-section">Your saved games</h2>
-      <Card className="divide-y">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {saved.map((g) => (
-          <GameRow key={g.id} name={g.name} rows={g.design.rows} cols={g.design.cols} onPlay={() => playSaved(g)} />
+          <GameTile key={g.id} id={`saved:${g.id}`} name={g.name} rows={g.design.rows} cols={g.design.cols} onPlay={() => playSaved(g)} />
         ))}
-      </Card>
+      </div>
     </section>
   );
 
@@ -140,34 +141,22 @@ function Way({ icon: Icon, name, line }: { icon: typeof Bot; name: string; line:
   );
 }
 
-/** One game to start against the computer. */
-function GameRow({ name, rows, cols, line, picture, signature, onPlay }: {
+/** One game to start against the computer. The whole tile starts it. */
+function GameTile({ id, name, rows, cols, line, picture, onPlay }: {
+  id: string;
   name: string;
   rows?: number | null;
   cols?: number | null;
   line?: string | null;
-  picture?: string;
-  signature?: boolean;
+  picture?: string | null;
   onPlay: () => void;
 }) {
   return (
-    <button type="button" onClick={onPlay} className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-3 text-left transition hover:bg-muted/50">
-      {picture ? (
-        <img src={picture} alt="" loading="lazy" width={64} height={48} className="h-12 w-16 shrink-0 rounded-sm object-cover" />
-      ) : (
-        <span aria-hidden className="prism-glass flex h-12 w-16 shrink-0 items-center justify-center rounded-sm font-display text-xl font-bold">
-          {name.charAt(0).toUpperCase()}
-        </span>
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="title-card flex flex-wrap items-center gap-x-2">
-          {name}
-          {rows && cols && <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-xs font-normal text-muted-foreground">{rows}×{cols}</span>}
-          {signature && <span className="rounded bg-primary/10 px-1.5 py-0.5 font-sans text-xs font-semibold text-primary">Signature</span>}
-        </span>
-        {line && <span className="line-clamp-2 text-sm text-muted-foreground">{line}</span>}
-      </span>
-      <Play aria-hidden className="h-4 w-4 shrink-0 text-primary" />
+    <button type="button" onClick={onPlay} className="block w-full cursor-pointer rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Card className="flex h-full flex-col overflow-hidden transition hover:border-foreground/40">
+        <GameCover name={name} id={id} src={picture} as="span" lines={3} className="aspect-[4/3]" corner={rows && cols ? `${rows}×${cols}` : undefined} />
+        {line && <span className="p-3 text-sm text-muted-foreground"><span className="line-clamp-3">{line}</span></span>}
+      </Card>
     </button>
   );
 }
