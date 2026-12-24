@@ -21,6 +21,7 @@ import { FirstVisitIntro } from "@/components/intro/Intro";
 import { Card } from "@/components/ui/card";
 import { Play, ChevronRight, Swords, Hammer, Crown } from "@/components/icons";
 import logoUrl from "@/assets/logo-small.webp";
+import { GameCover } from "@/components/GameCover";
 import { menuPicture } from "@/components/menuPicture";
 
 export const Route = createFileRoute("/")({
@@ -45,27 +46,6 @@ interface LastVariant {
   description?: string;
 }
 
-// Quiet colors, so the pieces stand out and the page stays calm.
-const SIG_PALETTE = [20, 55, 85, 155, 200, 250, 300, 345].map((hue) => `oklch(0.5 0.07 ${hue})`);
-
-function colorForString(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return SIG_PALETTE[h % SIG_PALETTE.length];
-}
-
-const glow = (color: string) => `radial-gradient(circle at 50% 45%, ${color} 0%, #0b1012 95%)`;
-
-const tileGlow = (id: string) => glow(colorForString(id));
-
-// Wide checkerboard overlay for rectangular tiles: 8 columns x 4 rows of near-square cells.
-// The container is ~11:6, so 8x4 gives cells that are visually close to perfect squares.
-const CHESSBOARD_OVERLAY_STYLE_WIDE: React.CSSProperties = {
-  backgroundImage:
-    "conic-gradient(rgba(255,255,255,0.13) 25%, transparent 0 50%, rgba(255,255,255,0.13) 0 75%, transparent 0)",
-  backgroundSize: "25% 50%",
-};
-
 function readLastVariant(): LastVariant | null {
   if (typeof window === "undefined") return null;
   try {
@@ -82,6 +62,15 @@ function readLastVariant(): LastVariant | null {
 function pickFeatured(): GameType {
   // Always feature Menagerie on the main menu.
   return BUILTIN_GAMES.find((g) => g.id === "menagerie-8") ?? BUILTIN_GAMES[0];
+}
+
+function SignatureCard({ id, name, src, line }: { id: string; name: string; src?: string | null; line?: string | null }) {
+  return (
+    <Card className="flex h-full flex-col overflow-hidden transition hover:border-foreground/40">
+      <GameCover name={name} id={id} src={src} lines={3} className="aspect-[4/3]" />
+      <p className="line-clamp-2 p-3 text-sm text-muted-foreground">{line}</p>
+    </Card>
+  );
 }
 
 function Home() {
@@ -187,17 +176,14 @@ function Home() {
           <h2 className="title-section">Featured game</h2>
           <Card className="p-4">
             <div className="gap-4 sm:flex sm:items-center">
-              <img
+              <GameCover
+                name={featured.name}
+                id={featured.id}
                 src={menuPicture(featured.id)}
-                alt=""
-                width={600}
-                height={450}
-                className="mb-3 aspect-video w-full rounded-md object-cover object-[50%_40%] sm:mb-0 sm:aspect-[4/3] sm:w-56"
+                position="object-[50%_40%]"
+                className="mb-3 aspect-video w-full rounded-md sm:mb-0 sm:w-80"
               />
-              <div className="flex-1 min-w-0">
-                <h3 className="title-card">{featured.name}</h3>
-                <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{featured.description}</p>
-              </div>
+              <p className="min-w-0 flex-1 text-sm text-muted-foreground">{featured.description}</p>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
               <Button variant="secondary" className="col-span-2 sm:flex-1" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
@@ -225,60 +211,15 @@ function Home() {
           </div>
           <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 relative overflow-x-auto">
             <div className="flex gap-3 pb-2 snap-x">
-              {(discovery?.featured ?? []).map((g) => {
-                const nameLower = (g.name ?? "").toLowerCase();
-                const isCastleSiege = nameLower.includes("castle siege");
-                const initial = (g.name ?? "?").charAt(0).toUpperCase();
-                return (
-                  <Link
-                    key={`feat-${g.id}`}
-                    to="/g/$slug"
-                    params={{ slug: g.slug }}
-                    className="w-44 shrink-0 snap-start text-left block"
-                  >
-                    <Card className="flex h-full flex-col overflow-hidden p-3 transition hover:border-foreground/40">
-                      <div
-                        className="relative aspect-[4/3] -mx-3 -mt-3 mb-2 flex items-center justify-center overflow-hidden"
-                        style={{ background: tileGlow(`pub:${g.id}`) }}
-                      >
-                        <div aria-hidden className="absolute inset-0 pointer-events-none" style={CHESSBOARD_OVERLAY_STYLE_WIDE} />
-                        {g.cover_url ? (
-                          <img src={g.cover_url} alt="" loading="lazy" className="absolute inset-0 z-10 h-full w-full object-cover" />
-                        ) : isCastleSiege ? (
-                          <img src={menuPicture("castle-siege")} alt="" loading="lazy" className="absolute inset-0 z-10 h-full w-full object-cover" />
-                        ) : (
-                          <span className="relative z-10 font-display font-black text-5xl text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                            {initial}
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="title-card truncate">{g.name}</h3>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{g.description}</p>
-                    </Card>
-                  </Link>
-                );
-              })}
+              {(discovery?.featured ?? []).map((g) => (
+                <Link key={`feat-${g.id}`} to="/g/$slug" params={{ slug: g.slug }} className="block w-52 shrink-0 snap-start text-left">
+                  <SignatureCard id={`pub:${g.id}`} name={g.name} src={g.cover_url} line={g.description} />
+                </Link>
+              ))}
               {BUILTIN_GAMES.map((g) => (
-                  <Link
-                    key={g.id}
-                    to="/v/$id"
-                    params={{ id: g.id }}
-                    className="w-44 shrink-0 snap-start text-left block"
-                  >
-                    <Card className="flex h-full flex-col overflow-hidden p-3 transition hover:border-foreground/40">
-                      <img
-                        src={menuPicture(g.id)}
-                        alt=""
-                        loading="lazy"
-                        width={600}
-                        height={450}
-                        className="-mx-3 -mt-3 mb-2 aspect-[4/3] w-[calc(100%+1.5rem)] max-w-none object-cover"
-                      />
-                      <h3 className="title-card truncate">{g.name}</h3>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{g.description}</p>
-                    </Card>
-                  </Link>
+                <Link key={g.id} to="/v/$id" params={{ id: g.id }} className="block w-52 shrink-0 snap-start text-left">
+                  <SignatureCard id={g.id} name={g.name} src={menuPicture(g.id)} line={g.description} />
+                </Link>
               ))}
             </div>
           </div>

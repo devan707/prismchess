@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Heart, MessageSquare, Play } from "@/components/icons";
+import { GameCover } from "@/components/GameCover";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { Button } from "@/components/ui/button";
@@ -23,12 +24,9 @@ export function GameCard({ game: g, staff, className = "" }: { game: SharedGame;
   return (
     <Card className={`flex flex-col overflow-hidden transition hover:border-foreground/40 ${className}`}>
       <Link to="/g/$slug" params={{ slug: g.slug }} className="block flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="h-auto w-full" />}
+        <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="aspect-[2/1]"
+          corner={g.rows && g.cols ? `${g.rows}×${g.cols}` : undefined} />
         <div className="px-3 pt-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="title-card truncate">{g.name}</h3>
-            {g.rows && g.cols && <span className="shrink-0 text-xs text-muted-foreground">{g.rows}×{g.cols}</span>}
-          </div>
           <p className="flex items-center gap-3 text-xs text-muted-foreground">
             {by && <span className="min-w-0 truncate">by {by}</span>}
             <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" aria-hidden /> {g.like_count}<span className="sr-only"> likes</span></span>
