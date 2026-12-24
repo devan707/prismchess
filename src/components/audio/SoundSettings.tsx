@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { Volume2, VolumeX } from "@/components/icons";
 import { HAS_MUSIC } from "@/audio/music";
 import { saveSound, useSoundPrefs, type SoundPrefs } from "@/audio/prefs";
 import { Button } from "@/components/ui/button";
+import { GameTool } from "@/components/shell/GameTools";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -18,28 +20,40 @@ export function SoundSettings() {
   );
 }
 
-/** The same settings behind a speaker icon, for a game's top bar. */
-export function SoundButton() {
-  const { effects, music } = useSoundPrefs();
-  const silent = !effects.on && !(HAS_MUSIC && music.on);
+function SoundPopover({ trigger, side }: { trigger: ReactNode; side?: "top" }) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title="Sound"
-          aria-label={silent ? "Sound, off" : "Sound"}
-        >
-          {silent ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64">
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent side={side} align={side ? "center" : "end"} className="w-64">
         <SoundSettings />
       </PopoverContent>
     </Popover>
   );
+}
+
+function useSilent() {
+  const { effects, music } = useSoundPrefs();
+  return !effects.on && !(HAS_MUSIC && music.on);
+}
+
+/** The same settings behind a speaker icon. */
+export function SoundButton() {
+  const silent = useSilent();
+  return (
+    <SoundPopover
+      trigger={
+        <Button type="button" variant="ghost" size="icon" title="Sound" aria-label={silent ? "Sound, off" : "Sound"}>
+          {silent ? <VolumeX /> : <Volume2 />}
+        </Button>
+      }
+    />
+  );
+}
+
+/** The same settings in the bar under a game. */
+export function SoundTool() {
+  const silent = useSilent();
+  return <SoundPopover side="top" trigger={<GameTool icon={silent ? VolumeX : Volume2} label="Sound" aria-label={silent ? "Sound, off" : "Sound"} />} />;
 }
 
 function Channel(props: { which: keyof SoundPrefs; name: string; onTry?: () => void }) {

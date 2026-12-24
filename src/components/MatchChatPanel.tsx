@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MessageCircle, Send, X } from "@/components/icons";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { GameTool } from "@/components/shell/GameTools";
+import { MessageCircle, Send } from "@/components/icons";
 import { listMatchMessages, sendMatchMessage } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -10,6 +12,7 @@ import { toast } from "sonner";
 interface Props { matchId: string; meId: string }
 interface Msg { id: string; sender_id: string; body: string; created_at: string }
 
+/** The chat button in a game's bar, and the messages it opens. */
 export function MatchChatPanel({ matchId, meId }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -57,43 +60,39 @@ export function MatchChatPanel({ matchId, meId }: Props) {
 
   return (
     <>
-      <div className="fixed bottom-4 right-4 z-40">
-        {!open ? (
-          <Button onClick={() => setOpen(true)} size="icon" className="rounded-full shadow-lg relative">
-            <MessageCircle className="h-5 w-5" />
-            {unread > 0 && (
-              <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] rounded-full h-5 w-5 flex items-center justify-center">
-                {unread}
-              </span>
-            )}
-          </Button>
-        ) : (
-          <div className="w-[min(92vw,360px)] h-[480px] rounded-xl border bg-card shadow-xl flex flex-col">
-            <div className="px-3 py-2 border-b flex items-center justify-between">
-              <span className="font-display font-semibold text-sm">Match chat</span>
-              <Button size="icon" variant="ghost" onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
-              {messages.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">No messages yet. Say good luck 🍀</p>}
-              {messages.map((m) => {
-                const mine = m.sender_id === meId;
-                return (
-                  <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[75%] rounded-2xl px-3 py-1.5 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-                      {m.body}
-                    </div>
-                  </div>
-                );
-              })}
-              <div ref={endRef} />
-            </div>
-            <form onSubmit={submit} className="border-t p-2 flex gap-2">
-              <Input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Message…" maxLength={2000} disabled={busy} />
-              <Button type="submit" size="icon" disabled={busy || !input.trim()}><Send className="h-4 w-4" /></Button>
-            </form>
-          </div>
+      <GameTool icon={MessageCircle} label="Chat" aria-label={unread ? `Chat, ${unread} new` : "Chat"} onClick={() => setOpen(true)}>
+        {unread > 0 && (
+          <span aria-hidden className="absolute left-1/2 top-1.5 ml-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+            {unread}
+          </span>
         )}
-      </div>
+      </GameTool>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="mx-auto flex h-[70dvh] max-w-3xl flex-col gap-0 p-0">
+          <SheetHeader className="border-b px-4 py-3">
+            <SheetTitle>Chat</SheetTitle>
+            <SheetDescription className="sr-only">Messages between you and your opponent</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-2 overflow-y-auto p-3">
+            {messages.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No messages yet. Say hello.</p>}
+            {messages.map((m) => {
+              const mine = m.sender_id === meId;
+              return (
+                <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[75%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+                    {m.body}
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={endRef} />
+          </div>
+          <form onSubmit={submit} className="flex gap-2 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <Input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message" placeholder="Write a message" maxLength={2000} disabled={busy} />
+            <Button type="submit" size="icon" aria-label="Send" disabled={busy || !input.trim()}><Send /></Button>
+          </form>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

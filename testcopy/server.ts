@@ -169,7 +169,7 @@ ${link("out", "Signed out", "a visitor with no account")}
 
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
 // Add tall=1 to see whole pages, click=text to press a button by its words first, theme=light for the light theme.
-const sheet = (u: URL) => new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Screens</title><style>body{margin:0;background:#444;font:600 13px system-ui;color:#fff}#a{display:flex;flex-wrap:wrap;gap:10px;padding:8px;align-items:flex-start}iframe{border:0;display:block;background:#000}</style><div id="a"></div><script>
+const sheet = (u: URL) => new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Screens</title><style>body{margin:0;background:#444;font:600 13px system-ui;color:#fff}#a{display:flex;flex-wrap:wrap;gap:10px;padding:8px;align-items:flex-start}iframe{border:0;display:block;background:#000}</style><div id="a" aria-hidden="true"></div><script>
 const q=new URLSearchParams(location.search),w=+(q.get("w")||390),h=+(q.get("h")||844),z=+(q.get("z")||1),tall=q.get("tall"),steps=q.getAll("click");
 if(q.get("theme"))localStorage.setItem("play:theme",q.get("theme"));
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));let left=0;

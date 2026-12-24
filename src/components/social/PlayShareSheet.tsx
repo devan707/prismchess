@@ -33,26 +33,26 @@ export function PlayShareSheet({ design }: { design: Design }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Invite or share"><Share2 className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Invite or share"><Share2 /></Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-80">
+      <SheetContent>
         <SheetHeader><SheetTitle>{name}</SheetTitle></SheetHeader>
         <div className="mt-4 flex flex-col gap-2 text-sm">
-          <InviteButton name={name} design={design} size="default" variant="default" className="w-full h-11" />
+          <InviteButton name={name} design={design} size="default" variant="default" className="w-full" />
           {path ? (
-            <ShareGameButton path={path} name={name} size="default" className="w-full h-11" />
+            <ShareGameButton path={path} name={name} size="default" className="w-full" />
           ) : (
             <>
-              <Button variant="outline" className="w-full h-11" onClick={() => navigate({ to: "/sandbox" })}>
-                <Pencil className="h-4 w-4 mr-2" /> Publish it to share
+              <Button variant="outline" className="w-full" onClick={() => navigate({ to: "/sandbox" })}>
+                <Pencil /> Publish it to share
               </Button>
               <p className="text-xs text-muted-foreground">
-                This game is only on your device. Publish it from the sandbox and it gets a page anyone can open.
+                This game is only on your device. Publish it and it gets a page anyone can open.
               </p>
             </>
           )}
-          <Button variant="outline" className="w-full h-11" onClick={postToForum}>
-            <MessagesSquare className="h-4 w-4 mr-2" /> Post to the forum
+          <Button variant="outline" className="w-full" onClick={postToForum}>
+            <MessagesSquare /> Post to the community
           </Button>
         </div>
       </SheetContent>

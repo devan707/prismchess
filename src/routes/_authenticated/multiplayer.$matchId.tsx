@@ -2,16 +2,18 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { AppShell } from "@/components/shell/AppShell";
+import { GameTool, GameTools } from "@/components/shell/GameTools";
+import { PageBar } from "@/components/shell/PageBar";
+import { ask } from "@/components/ui/ask";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
-import { Home, Flag, RefreshCw, Handshake, UserPlus, Brain } from "@/components/icons";
+import { Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { sendFriendRequest } from "@/lib/social.functions";
 import {
@@ -30,28 +32,27 @@ import { END_REASON_LABEL } from "@/game/rules";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
-import { SoundButton } from "@/components/audio/SoundSettings";
+import { SoundTool } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
 import { adminCancelMatch } from "@/lib/admin.functions";
-import { Shield } from "@/components/icons";
 
 function AdminCancelMatchButton({ matchId }: { matchId: string }) {
   const { isModOrAdmin } = useIsAdmin();
   const cancel = useServerFn(adminCancelMatch);
   if (!isModOrAdmin) return null;
   const onClick = async () => {
-    const reason = window.prompt("Cancel this match. Reason (optional):") ?? "";
+    const reason = window.prompt("Cancel this match. Reason (optional):");
     if (reason === null) return;
     try {
       await cancel({ data: { matchId, reason: reason || undefined } });
-      toast.success("Match cancelled");
+      toast.success("Match canceled");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
   return (
     <Button variant="ghost" size="icon" aria-label="Admin cancel match" title="Cancel (admin)" onClick={onClick}>
-      <Shield className="h-4 w-4 text-red-500" />
+      <Shield className="text-destructive" />
     </Button>
   );
 }
@@ -76,14 +77,19 @@ function MatchPage() {
 
   if (loadError) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 text-center">
-        <p className="text-sm text-muted-foreground">{loadError}</p>
-        <Link to="/multiplayer"><Button size="sm" variant="outline">Back to lobby</Button></Link>
-      </div>
+      <AppShell title="Online game" back="/multiplayer">
+        <EmptyState art="offline" title="Couldn't open this game" line={loadError}>
+          <Button asChild><Link to="/multiplayer">Your online games</Link></Button>
+        </EmptyState>
+      </AppShell>
     );
   }
   if (!bootstrap) {
-    return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading match…</div>;
+    return (
+      <AppShell title="Online game" back="/multiplayer">
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">Setting up the board…</p>
+      </AppShell>
+    );
   }
 
   return <Game matchId={matchId} bootstrap={bootstrap} onFriendJoined={load} />;
@@ -224,9 +230,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   let banner: string;
   if (match.status === "open") {
-    banner = "Waiting for opponent…";
+    banner = "Waiting for your opponent";
   } else if (match.status === "ready_check") {
-    banner = myReady ? (oppReady ? "Starting…" : "Waiting for opponent to ready up") : "Tap Ready to start";
+    banner = myReady ? (oppReady ? "Starting…" : "Waiting for your opponent") : "Tap Ready to start";
   } else if (match.status === "aborted") {
     banner = "This game was never started";
   } else if (match.status === "finished") {
@@ -235,13 +241,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     const reasonLabel = END_REASON_LABEL[match.result_reason ?? ""] ?? "";
     banner = `${winnerLabel} ${reasonLabel}`.trim();
   } else if (!amPlayer) {
-    banner = "Spectating";
+    banner = "Watching";
   } else if (check && match.turn === myColor) {
     banner = "You're in check";
   } else if (match.turn === myColor) {
     banner = "Your move";
   } else {
-    banner = "Opponent's move";
+    banner = "Your opponent's move";
   }
 
   const hasReserves = useMemo(
@@ -255,7 +261,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
+  const offerDraw = async () => {
+    if (await ask({ title: "Offer a draw?", line: "If your opponent says yes, nobody wins.", yes: "Offer a draw", no: "Keep playing" })) sendDrawOffer();
+  };
   const handleResign = async () => {
+    if (!(await ask({ title: "Resign this game?", line: "Your opponent gets the win.", yes: "Resign", no: "Keep playing", danger: true }))) return;
     try { await resignFn({ data: { matchId } }); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
@@ -273,7 +283,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const handleCancelInvite = async () => {
     try {
       await cancelFn({ data: { matchId } });
-      toast.success("Invite cancelled");
+      toast.success("Invite canceled");
       navigate({ to: "/" });
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't cancel"); }
   };
@@ -285,92 +295,48 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   }, [seatTaken, guestName, onFriendJoined]);
 
   return (
-    <div className="min-h-screen text-foreground flex flex-col">
-      <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
-        <Link to={playingAsGuest ? "/" : "/multiplayer"}>
-          <Button variant="ghost" size="icon" aria-label={playingAsGuest ? "Home" : "Lobby"}><Home className="h-4 w-4" /></Button>
-        </Link>
-        <div className="text-sm font-display truncate">{banner}</div>
-        <div className="flex items-center gap-1">
-          <SoundButton />
-          <LookSheet
-            art={match.design.art}
-            rows={state.rows}
-            cols={state.cols}
-            board={<StillBoard state={state} flipped={flipped} />}
-          />
-          {opponentId && amPlayer && !playingAsGuest && (
-            <Button variant="ghost" size="icon" aria-label="Add friend" title="Add opponent as friend" onClick={handleAddFriend}>
-              <UserPlus className="h-4 w-4" />
-            </Button>
-          )}
-          {match.status === "active" && amPlayer && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Offer draw"
-                title={myPendingDrawOffer ? "Draw offer sent — waiting" : "Offer a draw"}
-                disabled={!!myPendingDrawOffer || !!incomingDrawOffer}
-                onClick={sendDrawOffer}
-              >
-                <Handshake className={`h-4 w-4 ${myPendingDrawOffer ? "text-primary" : ""}`} />
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Resign"><Flag className="h-4 w-4" /></Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Resign this game?</AlertDialogTitle>
-                    <AlertDialogDescription>Your opponent will be awarded the win.</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Keep playing</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleResign}>Resign</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          )}
-          <AdminCancelMatchButton matchId={matchId} />
-        </div>
-      </header>
+    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground">
+      <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
+        <AdminCancelMatchButton matchId={matchId} />
+        {opponentId && amPlayer && !playingAsGuest && (
+          <Button variant="ghost" size="icon" aria-label="Add your opponent as a friend" title="Add your opponent as a friend" onClick={handleAddFriend}><UserPlus /></Button>
+        )}
+      </PageBar>
 
-      <main className="flex-1 flex flex-col items-center gap-3 p-3">
+      <main className="flex flex-1 flex-col items-center gap-3 p-3">
         {incomingDrawOffer && amPlayer && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-2">
+          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm">
               <Handshake className="h-4 w-4 text-primary" />
-              <span>Opponent offers a draw</span>
+              <span>Your opponent offers a draw</span>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => respondToDraw(false)}>Decline</Button>
-              <Button size="sm" onClick={() => respondToDraw(true)}>Accept</Button>
+              <Button variant="outline" onClick={() => respondToDraw(false)}>No</Button>
+              <Button onClick={() => respondToDraw(true)}>Accept</Button>
             </div>
           </div>
         )}
         {myPendingDrawOffer && amPlayer && !incomingDrawOffer && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card/50 px-3 py-1.5 text-xs text-muted-foreground text-center">
-            Draw offer sent — waiting for opponent
+          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
+            You offered a draw. Waiting for an answer.
           </div>
         )}
         {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-2 text-sm">
+          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-sm">
             <span>Your opponent ran out of time for this move.</span>
-            <Button size="sm" onClick={() => claimFn({ data: { matchId } }).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
+            <Button onClick={() => claimFn({ data: { matchId } }).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
               Claim win
             </Button>
           </div>
         )}
         {waiting && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 space-y-3">
+          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border p-4 space-y-3">
             <div className="text-center space-y-1">
-              <div className="font-display font-semibold">Send this link to your friend</div>
+              <h2 className="title-card">Send this link to your friend</h2>
               <p className="text-xs text-muted-foreground">They tap it and play. You can close this page and come back.</p>
             </div>
             {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} />}
-            <Button variant="ghost" size="sm" className="w-full" onClick={handleCancelInvite}>Cancel this invite</Button>
+            <Button variant="ghost" className="w-full" onClick={handleCancelInvite}>Cancel this invite</Button>
           </div>
         )}
         <PlayerStrip
@@ -382,21 +348,19 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
 
         {match.status === "ready_check" && amPlayer && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-2">
-            <div className="font-display font-semibold">Both players present</div>
-            <div className="text-xs text-muted-foreground">
-              The clock won't start until you both tap Ready.
-            </div>
-            <div className="flex items-center justify-center gap-3 text-xs">
+          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border p-4 text-center space-y-2">
+            <h2 className="title-card">You're both here</h2>
+            <p className="text-sm text-muted-foreground">The clock starts when you both tap Ready.</p>
+            <div className="flex items-center justify-center gap-4 text-sm">
               <span className={oppReady ? "text-primary" : "text-muted-foreground"}>
-                Opponent: {oppReady ? "Ready ✓" : "Not ready"}
+                Opponent: {oppReady ? "ready" : "not yet"}
               </span>
               <span className={myReady ? "text-primary" : "text-muted-foreground"}>
-                You: {myReady ? "Ready ✓" : "Not ready"}
+                You: {myReady ? "ready" : "not yet"}
               </span>
             </div>
-            <Button onClick={handleReady} disabled={myReady || readyBusy} size="sm" className="w-full">
-              {myReady ? "Waiting for opponent…" : readyBusy ? "…" : "I'm ready"}
+            <Button onClick={handleReady} disabled={myReady || readyBusy} className="w-full">
+              {myReady ? "Waiting for your opponent" : readyBusy ? "One moment…" : "Ready"}
             </Button>
           </div>
         )}
@@ -432,34 +396,29 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           lowAt={match.time_control === "3day" ? 0 : 30_000}
         />
 
-        <div className="w-full max-w-[min(92vw,640px)] space-y-3">
-          <MoveHistory state={state} />
-          <Captured state={state} />
-        </div>
-
         {match.status === "finished" && (
-          <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3 ${match.result === myColor ? "prism-edge" : ""}`}>
-            <div className="font-display font-semibold">{banner}</div>
+          <div className={`w-full max-w-[min(92vw,640px)] prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
+            {amPlayer && <ResultPicture outcome={match.result === "draw" ? "draw" : match.result === myColor ? "win" : "loss"} />}
+            <div className="space-y-3 p-4">
+            <h2 className="font-display text-xl font-bold">{banner}</h2>
             {canReview && (
-              <Button className="h-11 w-full" onClick={() => setReviewOpen(true)}>
+              <Button variant="secondary" className="w-full" onClick={() => setReviewOpen(true)}>
                 <Brain /> Review the game
               </Button>
             )}
             {amPlayer && incomingRematchOffer && (
-              <div className="rounded-md border bg-background p-3 flex items-center justify-between gap-2">
+              <div className="rounded-md border p-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm text-left">
                   <RefreshCw className="h-4 w-4 text-primary" />
-                  <span>Opponent wants a rematch</span>
+                  <span>Your opponent wants a rematch</span>
                 </div>
                 <div className="flex gap-2">
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={rematchBusy}
                     onClick={async () => { setRematchBusy(true); try { await respondToRematch(false); } finally { setRematchBusy(false); } }}
-                  >Decline</Button>
+                  >No</Button>
                   <Button
-                    size="sm"
                     disabled={rematchBusy}
                     onClick={async () => {
                       setRematchBusy(true);
@@ -473,20 +432,15 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               </div>
             )}
             {amPlayer && myPendingRematchOffer && !incomingRematchOffer && (
-              <div className="text-xs text-muted-foreground">Rematch offer sent — waiting for opponent…</div>
+              <p className="text-sm text-muted-foreground">Waiting for your opponent to say yes.</p>
             )}
             {amPlayer && rematchDeclined && !myPendingRematchOffer && !incomingRematchOffer && (
-              <div className="text-xs text-muted-foreground">Rematch declined.</div>
+              <p className="text-sm text-muted-foreground">Your opponent doesn't want a rematch.</p>
             )}
-            <div className="flex gap-2 justify-center flex-wrap">
-              {!playingAsGuest && (
-                <Link to="/multiplayer">
-                  <Button size="sm" variant="outline"><Home className="h-3 w-3 mr-1" /> Lobby</Button>
-                </Link>
-              )}
+            <div className="flex flex-wrap justify-center gap-2">
               {amPlayer && !incomingRematchOffer && (
                 <Button
-                  size="sm"
+                  className="flex-1"
                   disabled={rematchBusy || !!myPendingRematchOffer}
                   onClick={async () => {
                     setRematchBusy(true);
@@ -496,15 +450,20 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                     } finally { setRematchBusy(false); }
                   }}
                 >
-                  <RefreshCw className="h-3 w-3 mr-1" />
-                  {myPendingRematchOffer ? "Rematch offered" : "Rematch"}
+                  <RefreshCw /> {myPendingRematchOffer ? "Asked for a rematch" : "Rematch"}
                 </Button>
               )}
-              <Button size="sm" variant="outline" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>New game</Button>
+              <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
+            </div>
             </div>
           </div>
         )}
         {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
+
+        <div className="w-full max-w-[min(92vw,640px)] space-y-3">
+          <MoveHistory state={state} />
+          <Captured state={state} />
+        </div>
       </main>
 
       {canReview && (
@@ -526,9 +485,25 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           onChoose={(p) => { confirmPromotion(p); cancelPromotion(); }}
         />
       )}
-      {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
-        <MatchChatPanel matchId={matchId} meId={meId} />
-      )}
+      <GameTools>
+        <LookSheet
+          art={match.design.art}
+          rows={state.rows}
+          cols={state.cols}
+          board={<StillBoard state={state} flipped={flipped} />}
+          trigger={<GameTool icon={Palette} label="Looks" />}
+        />
+        <SoundTool />
+        {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
+          <MatchChatPanel matchId={matchId} meId={meId} />
+        )}
+        {match.status === "active" && amPlayer && (
+          <>
+            <GameTool icon={Handshake} label={myPendingDrawOffer ? "Asked" : "Draw"} aria-label={myPendingDrawOffer ? "Draw offered" : "Offer a draw"} disabled={!!myPendingDrawOffer || !!incomingDrawOffer} onClick={offerDraw} />
+            <GameTool icon={Flag} label="Resign" onClick={handleResign} />
+          </>
+        )}
+      </GameTools>
     </div>
   );
 }

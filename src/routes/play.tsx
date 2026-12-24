@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Board } from "@/components/chess/Board";
@@ -9,11 +9,7 @@ import { Graveyard } from "@/components/chess/Graveyard";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -44,10 +40,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "@/components/icons";
-import { toast } from "sonner";
+import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "@/components/icons";
+import { GameTool, GameTools } from "@/components/shell/GameTools";
+import { PageBar } from "@/components/shell/PageBar";
+import { ask } from "@/components/ui/ask";
+import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
-import { SoundButton } from "@/components/audio/SoundSettings";
+import { SoundTool } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
@@ -93,7 +92,7 @@ function PlayRoute() {
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} setup={meta?.setup} onAskingSettings={setAskingSettings} />
+      <Play design={design} name={meta?.name ?? `${design.rows}×${design.cols} game`} setup={meta?.setup} onAskingSettings={setAskingSettings} />
       {meta && tutorial && (
         <TutorialDialog
           gameId={meta.id}
@@ -109,7 +108,7 @@ function PlayRoute() {
   );
 }
 
-function Play({ design, setup, onAskingSettings }: { design: Design; setup?: ChessSetup; onAskingSettings: (open: boolean) => void }) {
+function Play({ design, name, setup, onAskingSettings }: { design: Design; name: string; setup?: ChessSetup; onAskingSettings: (open: boolean) => void }) {
   const [humanColor, setHumanColor] = useState<Color>(() => (setup ? drawColor(setup.color) : "w"));
   // Initialise from saved defaults so the user's profile prefs apply on first render.
   const initialPrefs = useMemo(() => loadDefaultPrefs(), []);
@@ -156,6 +155,7 @@ function Play({ design, setup, onAskingSettings }: { design: Design; setup?: Che
         showHints={showHints}
         tipsOn={tipsOn}
         design={designMemo}
+        name={name}
         flipped={flipped}
         setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); if (!setup) openPreGame(); }}
         setDifficulty={setDifficulty}
@@ -169,14 +169,14 @@ function Play({ design, setup, onAskingSettings }: { design: Design; setup?: Che
           <DialogHeader>
             <DialogTitle>Ready to play?</DialogTitle>
             <DialogDescription>
-              Confirm your settings for this game. These start from your profile defaults — hit OK to continue or tweak them just for this match.
+              Change anything you like for this game.
             </DialogDescription>
           </DialogHeader>
           <div className="mt-2">
             <PlayPrefsForm value={pendingPrefs} onChange={setPendingPrefs} standard={standard} />
           </div>
           <DialogFooter className="mt-4">
-            <Button onClick={confirmPreGame}>OK, start game</Button>
+            <Button className="w-full sm:w-auto" onClick={confirmPreGame}>Start</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -191,6 +191,8 @@ interface GVProps {
   showHints: boolean;
   tipsOn: boolean;
   design: Design;
+  /** What the game is called. */
+  name: string;
   flipped: boolean;
   setHumanColor: (c: Color) => void;
   setDifficulty: (d: Difficulty) => void;
@@ -200,13 +202,13 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tipsOn, design, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
   const game = useGame({ humanColor, difficulty, design, clock: clockSetting });
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
-    undo, takeback, pendingPromotion, promotionOptions, confirmPromotion,
+    takeback, pendingPromotion, promotionOptions, confirmPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
     gameOver: terminal, outcome, clock, canTakeBack, resign, offerDraw, offering, canOfferDraw,
   } = game;
@@ -217,12 +219,6 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
   const [reviewOpen, setReviewOpen] = useState(false);
   // tipsOn and showHints come from the parent (driven by profile defaults / pre-game dialog).
 
-  const [takebackOn, setTakebackOn] = useState<boolean>(() => {
-    try { return localStorage.getItem("play:takeback") === "1"; } catch { return false; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem("play:takeback", takebackOn ? "1" : "0"); } catch {}
-  }, [takebackOn]);
   const [enemyInspect, setEnemyInspect] = useState<boolean>(() => {
     try { return localStorage.getItem("play:enemyInspect") !== "0"; } catch { return true; }
   });
@@ -282,14 +278,15 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
 
   const statusLabel =
     endTitle
-    ?? (check ? `${state.turn === "w" ? "White" : "Black"} in check`
-    : `${state.turn === "w" ? "White" : "Black"} to move`);
+    ?? (humanTurn ? (check ? "You're in check" : "Your move")
+    : (check ? "The computer is in check" : "The computer's move"));
 
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
+  const [endSeen, setEndSeen] = useState(false);
   useEffect(() => {
-    if (!terminal) { setShowEndModal(false); return; }
-    const t = setTimeout(() => setShowEndModal(true), 2200);
+    if (!terminal) { setShowEndModal(false); setEndSeen(false); return; }
+    const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
   }, [terminal]);
 
@@ -319,7 +316,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
         if (!auth.user) return;
         await recordSoloFn({
           data: {
-            designName: standard ? STANDARD_NAME : `${design.rows}×${design.cols} Custom`,
+            designName: standard ? STANDARD_NAME : name.slice(0, 120),
             design: design as unknown as Record<string, unknown>,
             difficulty,
             humanColor,
@@ -332,195 +329,42 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
         // Non-fatal; the player can still review the game.
       }
     })();
-  }, [outcome, standard, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
+  }, [outcome, standard, name, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
 
   const dropTargets = selectedDrop ? legalDropSquares(selectedDrop) : [];
   const hasReserves = Object.values(state.reserves.w).some((n) => n > 0) ||
                       Object.values(state.reserves.b).some((n) => n > 0);
 
   useMusic();
-  const handleQuit = () => navigate({ to: "/" });
-  const handleNewGame = () => onNewGame();
+  const underWay = state.history.length > 0 && !terminal;
+  // A game against the computer isn't saved, so ask before any way out of it,
+  // the phone's own back button included.
+  useBlocker({
+    disabled: !underWay,
+    enableBeforeUnload: false,
+    shouldBlockFn: async () =>
+      !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
+  });
+  const handleQuit = () => navigate({ to: "/lobby" });
+  const handleNewGame = async () => {
+    if (underWay && !(await ask({ title: "Start a new game?", line: "This one ends here.", yes: "New game", no: "Keep playing" }))) return;
+    onNewGame();
+  };
+  const changeSide = async (c: Color) => {
+    if (underWay && !(await ask({ title: `Play ${c === "w" ? "White" : "Black"}?`, line: "This starts a new game.", yes: "New game", no: "Keep playing" }))) return;
+    setHumanColor(c);
+  };
+  const handleResign = async () => {
+    if (await ask({ title: "Resign this game?", line: "The computer gets the win.", yes: "Resign", no: "Keep playing", danger: true })) resign();
+  };
 
   return (
-    <div className="min-h-screen text-foreground flex flex-col">
-      {/* Minimal top bar */}
-      <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
-        <Link to="/">
-          <Button variant="ghost" size="icon" aria-label="Home">
-            <Home className="h-4 w-4" />
-          </Button>
-        </Link>
-        <div className="text-sm font-display truncate">{statusLabel}</div>
-        <div className="flex items-center gap-1">
-          <Button
-            variant={tipsOn ? "secondary" : "ghost"}
-            size="icon"
-            aria-label={tipsOn ? "Hide piece tips" : "Show piece tips"}
-            aria-pressed={tipsOn}
-            onClick={() => setTipsOn(!tipsOn)}
-          >
-            <Info className="h-4 w-4" />
-          </Button>
-          <SoundButton />
-          <LookSheet
-            art={design.art}
-            rows={design.rows}
-            cols={design.cols}
-            board={<StillBoard state={displayedState} flipped={flipped} />}
-          />
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Move history">
-                <ScrollText className="h-4 w-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-80 overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>Move history</SheetTitle>
-              </SheetHeader>
-              <div className="mt-4 space-y-3">
-                <MoveHistory state={state} />
-                <Captured state={state} />
-              </div>
-            </SheetContent>
-          </Sheet>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Game settings">
-                <Settings2 className="h-4 w-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-80">
-              <SheetHeader>
-                <SheetTitle>Game</SheetTitle>
-              </SheetHeader>
-              <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-xs text-muted-foreground">Play as</label>
-                    <Select value={humanColor} onValueChange={(v) => setHumanColor(v as Color)}>
-                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="w">White</SelectItem>
-                        <SelectItem value="b">Black</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Difficulty</label>
-                    <Select value={difficulty} onValueChange={(v) => setDifficulty(v as Difficulty)}>
-                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {CHESS_LEVELS.filter((l) => standard || variantLevel(l.id) === l.id).map((l) => (
-                          <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button onClick={handleNewGame} size="sm" className="flex-1">
-                    <RefreshCw className="h-4 w-4 mr-1" /> New game
-                  </Button>
-                  <Button onClick={undo} size="sm" variant="outline" className="flex-1" disabled={!canTakeBack}>
-                    <RotateCcw className="h-4 w-4 mr-1" /> Undo
-                  </Button>
-                </div>
-                <div className="flex gap-2">
-                  <Button onClick={takeback} size="sm" variant="outline" className="flex-1" disabled={!canTakeBack}>
-                    <Undo className="h-4 w-4 mr-1" /> Take back last move
-                  </Button>
-                  <Button
-                    onClick={() => setTakebackOn((v) => !v)}
-                    size="sm"
-                    variant={takebackOn ? "secondary" : "outline"}
-                    aria-pressed={takebackOn}
-                  >
-                    {takebackOn ? "On-board: On" : "On-board: Off"}
-                  </Button>
-                </div>
-                <div className="flex gap-2">
-                  <Button onClick={() => setFlipped(!flipped)} variant="outline" size="sm" className="flex-1">
-                    <FlipVertical2 className="h-4 w-4 mr-1" /> Flip board
-                  </Button>
-                </div>
-                <div>
-                  <Button
-                    onClick={() => setEnemyInspect((v) => !v)}
-                    size="sm"
-                    variant={enemyInspect ? "secondary" : "outline"}
-                    aria-pressed={enemyInspect}
-                    className="w-full"
-                  >
-                    {enemyInspect ? "Inspect enemy moves: On" : "Inspect enemy moves: Off"}
-                  </Button>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Click an opponent piece to preview its moves and attack pattern.
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-md border p-2.5">
-                  <div className="min-w-0">
-                    <Label className="text-sm">Show move possibilities</Label>
-                    <p className="text-[11px] text-muted-foreground">Highlight legal squares for the piece you select.</p>
-                  </div>
-                  <Switch checked={showHints} onCheckedChange={setShowHints} />
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-md border p-2.5">
-                  <div className="min-w-0">
-                    <Label className="text-sm">Show piece info window</Label>
-                    <p className="text-[11px] text-muted-foreground">Show the description panel below the board.</p>
-                  </div>
-                  <Switch checked={tipsOn} onCheckedChange={setTipsOn} />
-                </div>
-                <AnimationSwitch />
-                <div className="border-t pt-3 space-y-2">
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline" size="sm" className="w-full" disabled={terminal}>
-                        <Flag className="h-4 w-4 mr-1" /> Resign
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Resign this game?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Your opponent will be awarded the win. You can start a new game right after.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Keep playing</AlertDialogCancel>
-                        <AlertDialogAction onClick={resign}>Resign</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="sm" className="w-full">
-                        <DoorOpen className="h-4 w-4 mr-1" /> Quit to menu
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogTitle>Leave this game?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Your current progress will be lost.
-                      </AlertDialogDescription>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Stay</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleQuit}>Quit</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-              </div>
-            </SheetContent>
-          </Sheet>
-          <PlayShareSheet design={design} />
-        </div>
-      </header>
+    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground">
+      <PageBar title={name} note={<span className="text-foreground">{statusLabel}</span>} back="/lobby">
+        <PlayShareSheet design={design} />
+      </PageBar>
 
-      {/* Board fills the rest */}
-      <main className="flex-1 flex flex-col items-center justify-center gap-3 p-3 relative">
+      <main className="relative flex flex-1 flex-col items-center gap-3 p-3 sm:justify-center">
         {hasReserves && (
           <ReservesPanel
             state={displayedState}
@@ -577,39 +421,42 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           </>
         )}
 
-        {takebackOn && !standard && canTakeBack && !viewingPast && (
-          <Button
-            onClick={takeback}
-            size="sm"
-            variant="secondary"
-            className="h-7 px-2 text-xs"
-          >
-            <Undo className="h-3.5 w-3.5 mr-1" /> Take back
-          </Button>
+        {!standard && !terminal && (
+          <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+            <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>
+            <Button variant="outline" className="flex-1" onClick={handleResign}><Flag /> Resign</Button>
+          </div>
+        )}
+
+        {terminal && !showEndModal && endSeen && (
+          <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+            <Button className="flex-1" onClick={handleNewGame}><RefreshCw /> New game</Button>
+            <Button variant="outline" className="flex-1" onClick={() => setReviewOpen(true)}><Brain /> Review</Button>
+          </div>
         )}
 
         {/* History scrubber */}
         {state.history.length > 0 && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1 text-sm text-muted-foreground">
             <Button variant="ghost" size="icon" aria-label="Jump to start"
               onClick={() => setViewIndex(0)} disabled={viewIndex === 0}>
-              <ChevronsLeft className="h-4 w-4" />
+              <ChevronsLeft />
             </Button>
             <Button variant="ghost" size="icon" aria-label="Step back"
               onClick={() => setViewIndex((i) => Math.max(0, i - 1))} disabled={viewIndex === 0}>
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft />
             </Button>
             <span className="tabular-nums min-w-[5rem] text-center">
-              {viewingPast ? `Move ${viewIndex} / ${state.history.length}` : `Move ${state.history.length}`}
+              {viewingPast ? `Move ${viewIndex} of ${state.history.length}` : `Move ${state.history.length}`}
             </span>
             <Button variant="ghost" size="icon" aria-label="Step forward"
               onClick={() => setViewIndex((i) => Math.min(state.history.length, i + 1))}
               disabled={!viewingPast}>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight />
             </Button>
             <Button variant="ghost" size="icon" aria-label="Jump to latest"
               onClick={() => setViewIndex(state.history.length)} disabled={!viewingPast}>
-              <ChevronsRight className="h-4 w-4" />
+              <ChevronsRight />
             </Button>
           </div>
         )}
@@ -622,32 +469,27 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
 
         {tipsOn && (
           <div
-            className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 text-sm shadow-sm overflow-y-auto"
+            className="w-full max-w-[min(92vw,640px)] prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
             style={{ minHeight: "9rem", maxHeight: "20rem" }}
           >
             {selectedDef && selectedPiece ? (
               <div className="flex items-start gap-3">
                 <div className="shrink-0 flex flex-col items-center gap-2">
-                  <div className="h-10 w-10 rounded-md bg-background border flex items-center justify-center">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-md bg-piece-tile">
                     <PieceById id={selectedPiece.id} color={selectedPiece.color} def={selectedDef} className="h-7 w-7" />
                   </div>
                   <MoveDiagram id={selectedPiece.id as PieceId} color={selectedPiece.color} maxSize={130} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
-                    <div className="font-display font-semibold text-foreground text-sm">
-                      {selectedPiece.color === "w" ? "White" : "Black"} {selectedDef.name}
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-snug mt-1.5">
+                  <h2 className="title-card">{selectedPiece.color === "w" ? "White" : "Black"} {selectedDef.name}</h2>
+                  <p className="mt-1 text-sm leading-snug text-muted-foreground">
                     {selectedDescription}
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="h-full flex items-center justify-center text-xs text-muted-foreground italic py-8">
-                Click any piece to see how it moves.
+              <div className="flex h-full items-center justify-center py-10 text-sm text-muted-foreground">
+                Tap a piece to see how it moves.
               </div>
             )}
           </div>
@@ -664,26 +506,26 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div className={`bg-popover border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3 ${winner && winner === humanColor ? "prism-edge" : ""}`}>
-            <div>
-              <div className="font-display text-xl font-bold">{statusLabel}</div>
-              {endReason && <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
-            </div>
-            {askEmail && (
-              <div className="rounded-lg border p-3">
-                <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
+          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`w-full max-w-sm rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
+            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl" />
+            <div className="space-y-3 p-5">
+              <div>
+                <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
+                {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
-            )}
-            <div className="flex flex-col gap-2">
-              <Button onClick={() => setReviewOpen(true)} variant="secondary">
-                <Brain className="h-4 w-4 mr-1" /> {standard ? "Review the game" : "Review with AI"}
-              </Button>
-              <Button onClick={handleNewGame}>
-                <RefreshCw className="h-4 w-4 mr-1" /> New game
-              </Button>
-              <Button variant="outline" onClick={handleQuit}>
-                <Home className="h-4 w-4 mr-1" /> Back to menu
-              </Button>
+              {askEmail && (
+                <div className="rounded-lg border p-3">
+                  <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
+                <Button className="col-span-2" onClick={() => setReviewOpen(true)} variant="secondary">
+                  <Brain /> {standard ? "Review the game" : "Review with AI"}
+                </Button>
+                <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
+                <Button variant="outline" onClick={handleQuit}>Leave</Button>
+              </div>
             </div>
           </div>
         </div>,
@@ -715,8 +557,72 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           : winner === humanColor ? "aiLost"
           : "aiWon"
         }
-        designName={`${design.rows}×${design.cols} Custom`}
+        designName={name}
       />
+
+      <GameTools>
+        <GameTool icon={Info} label="Tips" on={tipsOn} onClick={() => setTipsOn(!tipsOn)} />
+        <Sheet>
+          <SheetTrigger asChild><GameTool icon={ScrollText} label="Moves" /></SheetTrigger>
+          <SheetContent className="overflow-y-auto">
+            <SheetHeader><SheetTitle>Moves</SheetTitle></SheetHeader>
+            <div className="mt-4 space-y-3">
+              <MoveHistory state={state} />
+              <Captured state={state} />
+            </div>
+          </SheetContent>
+        </Sheet>
+        <LookSheet
+          art={design.art}
+          rows={design.rows}
+          cols={design.cols}
+          board={<StillBoard state={displayedState} flipped={flipped} />}
+          trigger={<GameTool icon={Palette} label="Looks" />}
+        />
+        <SoundTool />
+        <Sheet>
+          <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
+          <SheetContent className="overflow-y-auto">
+            <SheetHeader><SheetTitle>Options</SheetTitle></SheetHeader>
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                <SheetClose asChild><Button variant="outline" onClick={handleNewGame}><RefreshCw /> New game</Button></SheetClose>
+                <SheetClose asChild><Button variant="outline" onClick={() => setFlipped(!flipped)}><FlipVertical2 /> Turn board</Button></SheetClose>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <Label id="play-as">You play</Label>
+                  <Select value={humanColor} onValueChange={(v) => void changeSide(v as Color)}>
+                    <SelectTrigger aria-labelledby="play-as"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="w">White</SelectItem>
+                      <SelectItem value="b">Black</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label id="play-level">Computer</Label>
+                  <Select value={difficulty} onValueChange={(v) => setDifficulty(v as Difficulty)}>
+                    <SelectTrigger aria-labelledby="play-level"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {CHESS_LEVELS.filter((l) => standard || variantLevel(l.id) === l.id).map((l) => (
+                        <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="divide-y border-y">
+                <Toggle id="opt-hints" label="Show where a piece can go" line="Lights up its squares when you tap it." checked={showHints} onChange={setShowHints} />
+                <Toggle id="opt-inspect" label="Look at the other side's moves" line="Tap one of their pieces to see where it can go." checked={enemyInspect} onChange={setEnemyInspect} />
+                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, under the board." checked={tipsOn} onChange={setTipsOn} />
+                <AnimationSwitch />
+              </div>
+              <Button variant="ghost" className="w-full" onClick={handleQuit}><DoorOpen /> Leave the game</Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </GameTools>
 
       <PromotionDialog
         open={!!pendingPromotion}
@@ -735,6 +641,18 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
       {isAiDebugEnabled() && (
         <AiDebugPanel stats={aiStats} thinking={aiThinking} />
       )}
+    </div>
+  );
+}
+
+function Toggle({ id, label, line, checked, onChange }: { id: string; label: string; line: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+      <div className="min-w-0">
+        <Label htmlFor={id} className="text-sm">{label}</Label>
+        <p className="text-xs text-muted-foreground">{line}</p>
+      </div>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
     </div>
   );
 }

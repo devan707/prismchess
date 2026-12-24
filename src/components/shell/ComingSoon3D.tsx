@@ -1,54 +1,48 @@
-import { useRef, useState } from "react";
-import { Play } from "@/components/icons";
-import { Card } from "@/components/ui/card";
+import { useEffect, useRef, useState } from "react";
+import tallClip from "@/assets/teaser/3d-tall.mp4";
+import tallStill from "@/assets/teaser/3d-tall.webp";
+import wideClip from "@/assets/teaser/3d-wide.mp4";
+import wideStill from "@/assets/teaser/3d-wide.webp";
+import { useAnimations } from "@/fx/prefs";
 
-// Drop 3d.webp (the still) and 3d.mp4 (the short clip, no sound) in
-// src/assets/teaser. With no still there, nothing shows.
-const files = import.meta.glob<string>("../../assets/teaser/3d.{webp,mp4}", { eager: true, query: "?url", import: "default" });
-const still = files["../../assets/teaser/3d.webp"];
-const clip = files["../../assets/teaser/3d.mp4"];
-
-/** A small look at 3D chess, which isn't in the game yet. */
+/** A look at 3D chess on Home. It isn't in the game yet, so nothing here says it is.
+ *  The clip loads when it scrolls into view and stops when it leaves. Anyone who
+ *  asked for less motion sees the still picture. */
 export function ComingSoon3D() {
+  const box = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  if (!still) return null;
-  const media = "aspect-video w-full object-cover";
+  const animations = useAnimations();
+  const [clip, setClip] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!animations || !box.current || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setClip(null);
+      return;
+    }
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setClip((c) => c ?? (matchMedia("(min-width: 640px)").matches ? wideClip : tallClip));
+        void video.current?.play().catch(() => {});
+      } else {
+        video.current?.pause();
+      }
+    }, { threshold: 0.35 });
+    seen.observe(box.current);
+    return () => seen.disconnect();
+  }, [animations]);
+
+  const fill = "absolute inset-0 h-full w-full object-cover object-[50%_25%]";
   return (
-    <section aria-label="3D chess, coming soon">
-      <Card className="overflow-hidden">
-        <div className="relative">
-          {clip ? (
-            <video
-              ref={video}
-              src={clip}
-              poster={still}
-              preload="none"
-              muted
-              playsInline
-              aria-label="One chess piece captures another on a 3D board"
-              className={media}
-              onEnded={() => { setPlaying(false); video.current?.load(); }}
-            />
-          ) : (
-            <img src={still} alt="A chess game on a 3D board" loading="lazy" width={960} height={540} className={media} />
-          )}
-          {clip && !playing && (
-            <button
-              type="button"
-              aria-label="Play the clip"
-              onClick={() => { setPlaying(true); video.current?.play().catch(() => setPlaying(false)); }}
-              className="absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              <span className="prism-glass flex h-14 w-14 items-center justify-center rounded-full"><Play className="h-6 w-6" /></span>
-            </button>
-          )}
-        </div>
-        <div className="flex items-baseline justify-between gap-3 border-t px-4 py-3">
-          <h2 className="title-card">3D chess</h2>
-          <p className="text-sm text-muted-foreground">Coming soon</p>
-        </div>
-      </Card>
+    <section ref={box} aria-labelledby="soon-3d" className="relative aspect-[4/5] overflow-hidden rounded-xl border bg-black sm:aspect-video">
+      <picture>
+        <source media="(min-width: 640px)" srcSet={wideStill} />
+        <img src={tallStill} alt="A crystal king falls as its square of the board crumbles" loading="lazy" className={fill} />
+      </picture>
+      {clip && <video ref={video} src={clip} autoPlay muted loop playsInline aria-hidden tabIndex={-1} className={fill} />}
+      <div className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent px-4 pb-4 pt-16 text-white">
+        <h2 id="soon-3d" className="font-display text-2xl font-bold">3D chess</h2>
+        <p className="text-sm font-medium text-white/85">Coming soon</p>
+      </div>
     </section>
   );
 }
