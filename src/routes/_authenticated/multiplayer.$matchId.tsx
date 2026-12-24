@@ -25,6 +25,8 @@ import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useMusic } from "@/audio/music";
+import { SoundButton } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -136,6 +138,7 @@ interface AGV {
 }
 
 function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, onFriendJoined }: AGV) {
+  useMusic();
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -287,6 +290,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         </Link>
         <div className="text-sm font-display truncate">{banner}</div>
         <div className="flex items-center gap-1">
+          <SoundButton />
           <LookSheet
             art={match.design.art}
             rows={state.rows}
@@ -420,7 +424,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         </div>
 
         {match.status === "finished" && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3">
+          <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3 ${match.result === myColor ? "prism-edge" : ""}`}>
             <div className="font-display font-semibold">{banner}</div>
             {amPlayer && incomingRematchOffer && (
               <div className="rounded-md border bg-background p-3 flex items-center justify-between gap-2">
@@ -503,7 +507,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 function PlayerStrip({ name, time, isTurn, tc }: { name: string; time: number; isTurn: boolean; tc: string }) {
   const low = time < 30_000 && tc !== "3day";
   return (
-    <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between ${isTurn ? "ring-2 ring-primary/60" : ""}`}>
+    <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between ${isTurn ? "prism-edge" : ""}`}>
       <div className="font-display font-semibold truncate">{name}</div>
       <div className={`flex items-center gap-1 font-mono text-sm tabular-nums ${low ? "text-destructive" : ""}`}>
         <Clock className="h-3 w-3" /> {formatClock(time)}

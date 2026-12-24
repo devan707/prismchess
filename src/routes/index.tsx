@@ -239,17 +239,19 @@ function Home() {
               </div>
             </div>
             <div className="mt-3 flex gap-2">
-              <Link to="/v/$id" params={{ id: featured.id }} className="flex-1">
-                <button className="prism-border prism-border-hover w-full inline-flex items-center justify-center h-10 text-sm font-semibold tracking-wide">
-                  View
-                </button>
-              </Link>
               <button
                 onClick={() => playBuiltin(featured)}
-                className="rounded-sm h-10 px-3 inline-flex items-center justify-center text-sm font-semibold border border-input bg-background hover:bg-accent"
+                className="prism-glass flex-1 rounded-sm inline-flex items-center justify-center h-10 text-sm font-semibold tracking-wide"
               >
                 <Play className="h-4 w-4 mr-1" /> Play
               </button>
+              <Link
+                to="/v/$id"
+                params={{ id: featured.id }}
+                className="rounded-sm h-10 px-4 inline-flex items-center justify-center text-sm font-semibold border border-input bg-background hover:bg-accent"
+              >
+                View
+              </Link>
               <InviteButton
                 name={featured.name}
                 design={() => Promise.resolve(featured.build())}

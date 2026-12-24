@@ -191,7 +191,7 @@ function MyMatchRow({ m }: { m: MyMatch }) {
     <Link
       to="/multiplayer/$matchId"
       params={{ matchId: m.id }}
-      className={`block rounded-lg border bg-card p-3 hover:border-primary transition ${m.status === "ready_check" ? "border-primary ring-1 ring-primary" : ""}`}
+      className={`block rounded-lg border bg-card p-3 hover:border-primary transition ${m.status === "ready_check" ? "prism-edge" : ""}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

@@ -24,7 +24,7 @@ import { initialStateFromDesign, replayMoves } from "@/game/rules";
 import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { MoveDiagram } from "@/components/chess/MoveDiagram";
-import { sfx } from "@/lib/sfx";
+import { useMusic } from "@/audio/music";
 import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
 import { AiThinkingIndicator } from "@/components/chess/AiThinkingIndicator";
 import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
@@ -37,9 +37,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, Volume2, VolumeX, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
+import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
+import { SoundButton } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
@@ -106,7 +107,6 @@ function Play({ design }: { design: Design }) {
   const [showHints, setShowHints] = useState<boolean>(initialPrefs.showHints);
   const [tipsOn, setTipsOn] = useState<boolean>(initialPrefs.showTips);
   const [flipped, setFlipped] = useState(false);
-  const [muted, setMuted] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   // Pre-game settings dialog — shown each time a fresh game starts.
   const [preGameOpen, setPreGameOpen] = useState(true);
@@ -134,13 +134,11 @@ function Play({ design }: { design: Design }) {
         tipsOn={tipsOn}
         design={designMemo}
         flipped={flipped}
-        muted={muted}
         setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); openPreGame(); }}
         setDifficulty={setDifficulty}
         setShowHints={setShowHints}
         setTipsOn={setTipsOn}
         setFlipped={setFlipped}
-        setMuted={(m) => { sfx.setMuted(m); setMuted(m); }}
         onNewGame={() => { setResetKey((k) => k + 1); openPreGame(); }}
       />
       <Dialog open={preGameOpen} onOpenChange={setPreGameOpen}>
@@ -170,17 +168,15 @@ interface GVProps {
   tipsOn: boolean;
   design: Design;
   flipped: boolean;
-  muted: boolean;
   setHumanColor: (c: Color) => void;
   setDifficulty: (d: Difficulty) => void;
   setShowHints: (v: boolean) => void;
   setTipsOn: (v: boolean) => void;
   setFlipped: (f: boolean) => void;
-  setMuted: (m: boolean) => void;
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, muted, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, setMuted, onNewGame }: GVProps) {
+function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
   const game = useGame({ humanColor, difficulty, design });
   const {
@@ -336,6 +332,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
   const hasReserves = Object.values(state.reserves.w).some((n) => n > 0) ||
                       Object.values(state.reserves.b).some((n) => n > 0);
 
+  useMusic();
   const handleResign = () => setResignedBy(humanColor);
   const handleQuit = () => navigate({ to: "/" });
   const handleNewGame = () => { setResignedBy(null); onNewGame(); };
@@ -360,7 +357,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
           >
             <Info className="h-4 w-4" />
           </Button>
-
+          <SoundButton />
           <LookSheet
             art={design.art}
             rows={design.rows}
@@ -441,10 +438,6 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
                 <div className="flex gap-2">
                   <Button onClick={() => setFlipped(!flipped)} variant="outline" size="sm" className="flex-1">
                     <FlipVertical2 className="h-4 w-4 mr-1" /> Flip board
-                  </Button>
-                  <Button onClick={() => setMuted(!muted)} variant="outline" size="sm" className="flex-1">
-                    {muted ? <VolumeX className="h-4 w-4 mr-1" /> : <Volume2 className="h-4 w-4 mr-1" />}
-                    {muted ? "Unmute" : "Mute"}
                   </Button>
                 </div>
                 <div>
@@ -637,7 +630,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div className="bg-card border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3">
+          <div className={`bg-popover border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3 ${winner && winner === humanColor ? "prism-edge" : ""}`}>
             <div className="font-display text-xl font-bold">{statusLabel}</div>
             {askEmail && (
               <div className="rounded-lg border p-3">

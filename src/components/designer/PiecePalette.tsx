@@ -49,7 +49,7 @@ export function PiecePalette({
         <button
           type="button"
           onClick={() => onSelectPiece(selectedPiece === "erase" ? null : "erase")}
-          className={`relative rounded-md border bg-background hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 ${selectedPiece === "erase" ? "ring-2 ring-primary" : ""}`}
+          className={`relative rounded-md border bg-background hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 ${selectedPiece === "erase" ? "prism-edge" : ""}`}
           title="Empty — clears the chosen square"
         >
           <Eraser className="h-7 w-7 text-muted-foreground" />
@@ -62,7 +62,7 @@ export function PiecePalette({
           return (
             <div
               key={def.id}
-              className={`relative rounded-md border bg-background hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 cursor-pointer ${isSelected ? "ring-2 ring-primary" : ""}`}
+              className={`relative rounded-md border bg-background hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 cursor-pointer ${isSelected ? "prism-edge" : ""}`}
               draggable
               onClick={() => onSelectPiece(isSelected ? null : def.id)}
               onDragStart={(e) => {

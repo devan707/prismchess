@@ -1,7 +1,8 @@
 // Run with: bun test tests
 import { describe, expect, test } from "bun:test";
-import { CAPTURE_CHOICES, captureFx, FX, SHOT_CHOICES, shotFx } from "../src/fx/catalog";
-import { planMove, type Cue } from "../src/fx/plan";
+import { SOUNDS } from "../src/audio/sounds";
+import { CAPTURE_CHOICES, captureFx, FX, SHOT_CHOICES, shotFx, soundsFor } from "../src/fx/catalog";
+import { planMove, soundsOf, type Cue } from "../src/fx/plan";
 import type { AttackFx } from "../src/fx/types";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { allLegalMoves, legalMovesFrom } from "../src/game/moves";
@@ -104,6 +105,7 @@ describe("a capture by moving", () => {
     expect(take()).toEqual({
       cues: [],
       motion: { "1,5": { kind: "slide", from: { r: 1, c: 1 }, delay: 0, ms: 160 } },
+      sounds: [{ name: "capture", delay: 110 }],
       ms: 0,
     });
   });
@@ -202,3 +204,54 @@ test("random games on every built-in board: nothing breaks, and the rules never 
   }
   expect(attacks).toBeGreaterThan(50);
 }, 20000);
+
+describe("sounds", () => {
+  const files = Object.keys(SOUNDS);
+  const board = (def: PieceDef) =>
+    setup(8, 8, [...KINGS, ["u:test", "w", 1, 1], ["N", "b", 4, 4], ["N", "b", 1, 4]], [def]);
+  const from = { r: 1, c: 1 };
+  const to = { r: 4, c: 4 };
+  test("a shot is heard when it leaves and when it lands", () => {
+    for (const shot of SHOT_CHOICES) {
+      const { plan } = go(board(shooter({ shot })), from, to);
+      const { shot: flies, hit } = FX[shot];
+      expect(plan.sounds.every((x) => files.includes(x.name))).toBe(true);
+      if (!flies || !hit) continue;
+      const [launch, landing] = plan.sounds;
+      const fly = plan.cues.find((c) => c.t === "fly") as Cue & { t: "fly" };
+      expect(plan.sounds).toHaveLength(2);
+      // A trebuchet creaks before it lets go, so its sound starts with the arm.
+      expect(launch).toEqual({ name: flies.sound!, delay: 0 });
+      expect(landing).toEqual({ name: hit.sound, delay: fly.delay + fly.ms });
+    }
+  });
+  test("a captured piece leaves about when its attack is heard", () => {
+    for (const capture of CAPTURE_CHOICES) {
+      const { plan } = go(board(shooter({ capture })), from, { r: 1, c: 4 });
+      expect(plan.sounds, capture).toHaveLength(1);
+      expect(plan.sounds[0].delay).toBeLessThan(plan.ms || 200);
+    }
+  });
+  test("with animations off there is one sound, at once", () => {
+    const s = board(shooter({ shot: "cannonball" }));
+    const { next, plan } = go(s, from, to);
+    expect(soundsOf(s, next, plan, false)).toEqual([{ name: "explosion", delay: 0 }]);
+  });
+  test("an undo, a reload or several moves at once are silent", () => {
+    const s = board(shooter());
+    const { next, plan } = go(s, from, to);
+    const later = { ...next, history: [...next.history, next.history[0], next.history[0]] };
+    expect(soundsOf(next, s, null, true)).toBeNull();
+    expect(soundsOf(next, next, null, true)).toBeNull();
+    expect(soundsOf(next, later, null, true)).toBeNull();
+    expect(soundsOf(s, next, plan, true)).toHaveLength(2);
+  });
+  test("a game loads every sound its pieces can make", () => {
+    for (const shot of SHOT_CHOICES) {
+      const def = shooter({ shot });
+      const { plan } = go(board(def), from, to);
+      const known = [...soundsFor(def), "move", "capture"];
+      for (const x of plan.sounds) expect(known).toContain(x.name);
+    }
+  });
+});

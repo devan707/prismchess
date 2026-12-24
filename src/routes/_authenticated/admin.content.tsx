@@ -211,7 +211,7 @@ function PieceTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: Ro
             <Button size="sm" variant="outline" onClick={() => onArchive(r)} title={r.is_hidden ? "Unarchive" : "Archive"}>
               <EyeOff className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-red-600 hover:text-red-700">
+            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -245,7 +245,7 @@ function VariantTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: 
             <Button size="sm" variant="outline" onClick={() => onArchive(r)} title={r.is_hidden ? "Unarchive" : "Archive"}>
               <EyeOff className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-red-600 hover:text-red-700">
+            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>

@@ -41,7 +41,7 @@ export function AdminMenu({ show, label = "Admin", actions }: { show: boolean; l
           variant="outline"
           size="sm"
           disabled={busy}
-          className="h-7 gap-1 border-red-500/40 bg-red-500/5 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
+          className="h-7 gap-1 border-red-500/40 bg-red-500/5 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 dark:text-red-400"
           onClick={(e) => e.stopPropagation()}
         >
           <Shield className="h-3 w-3" />
@@ -56,7 +56,7 @@ export function AdminMenu({ show, label = "Admin", actions }: { show: boolean; l
           <DropdownMenuItem
             key={i}
             onSelect={(e) => { e.preventDefault(); void run(a); }}
-            className={a.destructive ? "text-red-600 focus:text-red-600 dark:text-red-400" : ""}
+            className={a.destructive ? "text-red-600 focus:text-red-600 dark:focus:text-red-400 dark:text-red-400" : ""}
           >
             {a.label}
           </DropdownMenuItem>
