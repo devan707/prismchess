@@ -16,6 +16,7 @@ import { Route as PlayRouteImport } from './routes/play'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as LobbyRouteImport } from './routes/lobby'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as EmailRouteImport } from './routes/email'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -38,6 +39,7 @@ import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedForumIndexRouteImport } from './routes/_authenticated/forum.index'
 import { Route as PiecesSlugEditRouteImport } from './routes/pieces.$slug.edit'
 import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.join.$token'
+import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as AuthenticatedUUsernameRouteImport } from './routes/_authenticated/u.$username'
 import { Route as AuthenticatedMultiplayerMatchIdRouteImport } from './routes/_authenticated/multiplayer.$matchId'
 import { Route as AuthenticatedMessagesThreadIdRouteImport } from './routes/_authenticated/messages.$threadId'
@@ -52,6 +54,7 @@ import { Route as AuthenticatedAdminContentRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin.announcements'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
+import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
 
 const TermsRoute = TermsRouteImport.update({
@@ -87,6 +90,11 @@ const LobbyRoute = LobbyRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmailRoute = EmailRouteImport.update({
+  id: '/email',
+  path: '/email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DiscoverRoute = DiscoverRouteImport.update({
@@ -201,6 +209,11 @@ const MultiplayerJoinTokenRoute = MultiplayerJoinTokenRouteImport.update({
   path: '/multiplayer/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicUnsubscribeRoute = ApiPublicUnsubscribeRouteImport.update({
+  id: '/api/public/unsubscribe',
+  path: '/api/public/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedUUsernameRoute = AuthenticatedUUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -278,6 +291,12 @@ const ApiPublicPieceImgSplatRoute = ApiPublicPieceImgSplatRouteImport.update({
   path: '/api/public/piece-img/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksPlayNoticesRoute =
+  ApiPublicHooksPlayNoticesRouteImport.update({
+    id: '/api/public/hooks/play-notices',
+    path: '/api/public/hooks/play-notices',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCleanupStaleChallengesRoute =
   ApiPublicHooksCleanupStaleChallengesRouteImport.update({
     id: '/api/public/hooks/cleanup-stale-challenges',
@@ -290,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
+  '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/lobby': typeof LobbyRoute
   '/more': typeof MoreRoute
@@ -322,12 +342,14 @@ export interface FileRoutesByFullPath {
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
   '/forum/': typeof AuthenticatedForumIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
+  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
 }
 export interface FileRoutesByTo {
@@ -335,6 +357,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
+  '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/lobby': typeof LobbyRoute
   '/more': typeof MoreRoute
@@ -364,12 +387,14 @@ export interface FileRoutesByTo {
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
   '/forum': typeof AuthenticatedForumIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
+  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
 }
 export interface FileRoutesById {
@@ -379,6 +404,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
+  '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/lobby': typeof LobbyRoute
   '/more': typeof MoreRoute
@@ -411,12 +437,14 @@ export interface FileRoutesById {
   '/_authenticated/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/_authenticated/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
   '/_authenticated/u/$username': typeof AuthenticatedUUsernameRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
   '/_authenticated/forum/': typeof AuthenticatedForumIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
+  '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
 }
 export interface FileRouteTypes {
@@ -426,6 +454,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/create'
     | '/discover'
+    | '/email'
     | '/help'
     | '/lobby'
     | '/more'
@@ -458,12 +487,14 @@ export interface FileRouteTypes {
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
     | '/u/$username'
+    | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
     | '/forum/'
     | '/messages/'
     | '/multiplayer/'
     | '/api/public/hooks/cleanup-stale-challenges'
+    | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -471,6 +502,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/create'
     | '/discover'
+    | '/email'
     | '/help'
     | '/lobby'
     | '/more'
@@ -500,12 +532,14 @@ export interface FileRouteTypes {
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
     | '/u/$username'
+    | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
     | '/forum'
     | '/messages'
     | '/multiplayer'
     | '/api/public/hooks/cleanup-stale-challenges'
+    | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
   id:
     | '__root__'
@@ -514,6 +548,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/create'
     | '/discover'
+    | '/email'
     | '/help'
     | '/lobby'
     | '/more'
@@ -546,12 +581,14 @@ export interface FileRouteTypes {
     | '/_authenticated/messages/$threadId'
     | '/_authenticated/multiplayer/$matchId'
     | '/_authenticated/u/$username'
+    | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
     | '/_authenticated/forum/'
     | '/_authenticated/messages/'
     | '/_authenticated/multiplayer/'
     | '/api/public/hooks/cleanup-stale-challenges'
+    | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
   fileRoutesById: FileRoutesById
 }
@@ -561,6 +598,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   CreateRoute: typeof CreateRoute
   DiscoverRoute: typeof DiscoverRoute
+  EmailRoute: typeof EmailRoute
   HelpRoute: typeof HelpRoute
   LobbyRoute: typeof LobbyRoute
   MoreRoute: typeof MoreRoute
@@ -573,8 +611,10 @@ export interface RootRouteChildren {
   PiecesNewRoute: typeof PiecesNewRoute
   VIdRoute: typeof VIdRoute
   PiecesIndexRoute: typeof PiecesIndexRoute
+  ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   MultiplayerJoinTokenRoute: typeof MultiplayerJoinTokenRoute
   ApiPublicHooksCleanupStaleChallengesRoute: typeof ApiPublicHooksCleanupStaleChallengesRoute
+  ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
 }
 
@@ -627,6 +667,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/email': {
+      id: '/email'
+      path: '/email'
+      fullPath: '/email'
+      preLoaderRoute: typeof EmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/discover': {
@@ -783,6 +830,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MultiplayerJoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/unsubscribe': {
+      id: '/api/public/unsubscribe'
+      path: '/api/public/unsubscribe'
+      fullPath: '/api/public/unsubscribe'
+      preLoaderRoute: typeof ApiPublicUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/u/$username': {
       id: '/_authenticated/u/$username'
       path: '/u/$username'
@@ -879,6 +933,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/piece-img/$'
       fullPath: '/api/public/piece-img/$'
       preLoaderRoute: typeof ApiPublicPieceImgSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/play-notices': {
+      id: '/api/public/hooks/play-notices'
+      path: '/api/public/hooks/play-notices'
+      fullPath: '/api/public/hooks/play-notices'
+      preLoaderRoute: typeof ApiPublicHooksPlayNoticesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/cleanup-stale-challenges': {
@@ -1005,6 +1066,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   CreateRoute: CreateRoute,
   DiscoverRoute: DiscoverRoute,
+  EmailRoute: EmailRoute,
   HelpRoute: HelpRoute,
   LobbyRoute: LobbyRoute,
   MoreRoute: MoreRoute,
@@ -1017,9 +1079,11 @@ const rootRouteChildren: RootRouteChildren = {
   PiecesNewRoute: PiecesNewRoute,
   VIdRoute: VIdRoute,
   PiecesIndexRoute: PiecesIndexRoute,
+  ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   MultiplayerJoinTokenRoute: MultiplayerJoinTokenRoute,
   ApiPublicHooksCleanupStaleChallengesRoute:
     ApiPublicHooksCleanupStaleChallengesRoute,
+  ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
 }
 export const routeTree = rootRouteImport

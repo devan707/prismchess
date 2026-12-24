@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BookOpen, Mail, Play } from "lucide-react";
+import { ArrowLeft, BookOpen, Play } from "lucide-react";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -14,7 +14,7 @@ import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { GameTutorial } from "@/game/tutorials";
-import { SUPPORT_EMAIL } from "@/lib/legal";
+import { SupportForm } from "@/components/SupportForm";
 import { useNavigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/help")({
@@ -100,12 +100,8 @@ function HelpPage() {
         <section>
           <h2 id="contact" className="font-display text-xl font-semibold mb-3">Contact support</h2>
           <div className="rounded-xl border bg-card p-4 text-sm space-y-3 text-foreground/90">
-            <p>Found a bug, have an idea, or need help with your account? Email us and a person will read it.</p>
-            <Button asChild size="sm">
-              <a href={`mailto:${SUPPORT_EMAIL}`}>
-                <Mail className="h-3 w-3 mr-1" /> {SUPPORT_EMAIL}
-              </a>
-            </Button>
+            <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
+            <SupportForm />
             <p className="text-xs text-muted-foreground">
               Want something new for a piece you made? Use the special request box in the piece builder.
             </p>

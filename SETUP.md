@@ -51,6 +51,10 @@ project. If you're forking, replace these.
 |-----------------------|----------------------------------------------------|
 | `VAPID_PUBLIC_KEY`    | Web push (browser, set as `VITE_VAPID_PUBLIC_KEY`) |
 | `VAPID_PRIVATE_KEY`   | Web push signing, server-side                      |
+| `RESEND_API_KEY`      | Sends email. Without it, support messages are still saved and ring the admin bell |
+| `EMAIL_FROM`          | Sender, e.g. `Prism Chess <hello@example.com>`, on a domain verified in Resend |
+| `SUPPORT_INBOX`       | Where support messages, piece requests and reports are emailed |
+| `EMAIL_ADDRESS_LINE`  | Mailing address shown under emails to players |
 | `SUPABASE_DB_URL`     | Direct Postgres URL (migrations / psql)            |
 
 Server-only variables must **not** be prefixed with `VITE_`; the Vite
@@ -105,6 +109,12 @@ supabase db push
 
 Or via the Lovable migration tool if working inside Lovable. Always
 include GRANTs alongside `CREATE TABLE` (see `DATABASE.md`).
+
+### Daily job for play notices
+
+Makers who asked for it get one email a day when people play what they shared.
+Schedule a daily `POST` to `/api/public/hooks/play-notices`, the same way as
+`cleanup-stale-challenges`. It also clears unconfirmed email sign-ups.
 
 ## 8. Linting & formatting
 

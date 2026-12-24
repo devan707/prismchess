@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { emailAskAudience } from "@/lib/email-ask";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
 import { ArrowLeft } from "lucide-react";
@@ -10,8 +11,6 @@ import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions"
 import { supabase } from "@/integrations/supabase/client";
 import { getMyProfile } from "@/lib/profile.functions";
 import type { PieceDef } from "@/game/types";
-
-const EMAIL_ASKED_KEY = "pc:emailAskedAfterPiece";
 
 export const Route = createFileRoute("/pieces/new")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -43,8 +42,7 @@ function NewPiece() {
         setSavedPrompt({ pieceName: def.name, ask: "setup" });
         return;
       }
-      if (profile?.age_confirmed && !profile.marketing_opt_in && !localStorage.getItem(EMAIL_ASKED_KEY)) {
-        localStorage.setItem(EMAIL_ASKED_KEY, "1");
+      if ((await emailAskAudience()) === "player") {
         setSavedPrompt({ pieceName: def.name, ask: "email" });
         return;
       }

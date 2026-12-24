@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { PRIVACY_VERSION, SUPPORT_EMAIL } from "@/lib/legal";
+import { PRIVACY_VERSION } from "@/lib/legal";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -84,6 +84,14 @@ function PrivacyPage() {
             request logs used for security, abuse prevention, and debugging.
           </li>
           <li>
+            <strong>Support messages:</strong> what you write in the support form, and the
+            email address you give if you want a reply.
+          </li>
+          <li>
+            <strong>Email list:</strong> if you ask for updates without an account, your email
+            address and when you confirmed it.
+          </li>
+          <li>
             <strong>Consents:</strong> the version of the Terms and Privacy Policy you
             accepted, the timestamp, your age confirmation, and your marketing,
             community, and gameplay notification opt-in choices.
@@ -98,6 +106,8 @@ function PrivacyPage() {
               direct message, friend request) when you have opted in and granted browser
               permission.</li>
           <li>To send you product updates about Prism Chess if you opted in.</li>
+          <li>To email you when people play something you shared, if you asked for that.</li>
+          <li>To answer the messages you send us.</li>
           <li>To send periodic community updates (forum highlights, popular variants) if
               you opted in. We don&rsquo;t commit to a fixed schedule.</li>
           <li>To detect, investigate, and prevent fraud, cheating, and abuse.</li>
@@ -141,7 +151,7 @@ function PrivacyPage() {
         <h2 id="choices">4. Your choices</h2>
         <ul>
           <li>You can change your marketing, community, and gameplay notification
-              opt-ins at any time in your profile settings.</li>
+              opt-ins at any time in your profile settings. Emails we send for them have a link to stop them.</li>
           <li>You can turn browser push notifications on or off at any time.</li>
           <li>You can edit or remove your profile information, including your avatar.</li>
           <li>You can delete published variants, pieces, forum posts, and comments,
@@ -184,8 +194,8 @@ function PrivacyPage() {
 
         <h2 id="contact">9. Contact</h2>
         <p>
-          For privacy questions, data requests, or account deletion, email{" "}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>.
+          For privacy questions, data requests, or account deletion,{" "}
+          <Link to="/help" hash="contact" className="underline">write to us</Link>.
         </p>
 
         <hr className="my-8" />

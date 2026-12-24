@@ -47,6 +47,15 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `dm_threads`, `dm_messages` — 1:1 DMs. Threads use canonical `(user_a, user_b)`.
 - `notifications`, `push_subscriptions` — in-app + web push.
 
+### Support & email
+
+- `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
+- `email_subscribers` — people without an account who asked for updates. They count once
+  `confirmed_at` is set and `unsubscribed_at` is not. Players with an account keep their choices on `profiles`.
+- `creation_plays`, `play_notice_log` — how often others played a public piece or game,
+  and when its maker was last told. Handed out by `claim_play_notices()`.
+- `rate_limits` + `take_rate_limit()` — limits for forms that work without signing in.
+
 ### Forum & announcements
 
 - `forum_topics`, `forum_replies`, `forum_likes` — community forum.

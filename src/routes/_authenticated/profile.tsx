@@ -40,6 +40,7 @@ function ProfilePage() {
   const [emojiAvatar, setEmojiAvatar] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [emailUpdates, setEmailUpdates] = useState(false);
+  const [playEmails, setPlayEmails] = useState(false);
   const [gameplay, setGameplay] = useState(true);
   const [tosShown, setTosShown] = useState<string | null>(null);
   const push = usePushNotifications();
@@ -52,6 +53,7 @@ function ProfilePage() {
         setEmojiAvatar(p.avatar ?? null);
         setAvatarUrl(p.avatar_url ?? null);
         setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
+        setPlayEmails(!!p.play_email_opt_in);
         setGameplay(p.gameplay_notify_opt_in !== false);
         setTosShown(p.tos_version ?? null);
       }
@@ -89,6 +91,15 @@ function ProfilePage() {
     setGameplay(value);
     try {
       await updatePrefsFn({ data: { gameplay_notify_opt_in: value } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const togglePlayEmails = async (value: boolean) => {
+    setPlayEmails(value);
+    try {
+      await updatePrefsFn({ data: { play_email_opt_in: value } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
@@ -191,6 +202,15 @@ function ProfilePage() {
                 <span className="font-medium">Email me about Prism Chess</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   New pieces, games and features.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 p-3 text-sm">
+              <Checkbox checked={playEmails} onCheckedChange={(v) => togglePlayEmails(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Email me when people play what I share</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Your public pieces and games. Once a day at most.
                 </span>
               </span>
             </label>

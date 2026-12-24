@@ -142,6 +142,7 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
       .object({
         marketing_opt_in: z.boolean().optional(),
         community_updates_opt_in: z.boolean().optional(),
+        play_email_opt_in: z.boolean().optional(),
         gameplay_notify_opt_in: z.boolean().optional(),
       })
       .parse(input),
@@ -150,10 +151,12 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
     const patch: {
       marketing_opt_in?: boolean;
       community_updates_opt_in?: boolean;
+      play_email_opt_in?: boolean;
       gameplay_notify_opt_in?: boolean;
     } = {};
     if (typeof data.marketing_opt_in === "boolean") patch.marketing_opt_in = data.marketing_opt_in;
     if (typeof data.community_updates_opt_in === "boolean") patch.community_updates_opt_in = data.community_updates_opt_in;
+    if (typeof data.play_email_opt_in === "boolean") patch.play_email_opt_in = data.play_email_opt_in;
     if (typeof data.gameplay_notify_opt_in === "boolean") patch.gameplay_notify_opt_in = data.gameplay_notify_opt_in;
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await context.supabase.from("profiles").update(patch).eq("id", context.userId);

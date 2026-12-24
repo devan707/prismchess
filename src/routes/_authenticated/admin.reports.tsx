@@ -8,13 +8,14 @@ import {
   adminListAbilityRequests,
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
+import { SUPPORT_TOPICS, adminListSupportMessages, adminSetSupportStatus } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/reports")({
-  validateSearch: (search: Record<string, unknown>): { tab?: "abilities" } => ({
-    tab: search.tab === "abilities" ? "abilities" : undefined,
+  validateSearch: (search: Record<string, unknown>): { tab?: "abilities" | "support" } => ({
+    tab: search.tab === "abilities" || search.tab === "support" ? search.tab : undefined,
   }),
   head: () => ({ meta: [{ title: "Admin · Reports — Prism Chess" }] }),
   component: ReportsPage,
@@ -23,7 +24,9 @@ export const Route = createFileRoute("/_authenticated/admin/reports")({
 type Report = Awaited<ReturnType<typeof adminListReports>>[number];
 type AbilityReq = Awaited<ReturnType<typeof adminListAbilityRequests>>[number];
 
-type Tab = "reports" | "abilities";
+type SupportMessage = Awaited<ReturnType<typeof adminListSupportMessages>>[number];
+
+type Tab = "reports" | "abilities" | "support";
 
 function ReportsPage() {
   const fetchRole = useServerFn(getMyRole);
@@ -31,6 +34,9 @@ function ReportsPage() {
   const resolve = useServerFn(adminResolveReport);
   const listAbilities = useServerFn(adminListAbilityRequests);
   const resolveAbility = useServerFn(adminResolveAbilityRequest);
+  const listSupport = useServerFn(adminListSupportMessages);
+  const setSupportStatus = useServerFn(adminSetSupportStatus);
+  const [support, setSupport] = useState<SupportMessage[]>([]);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const { tab: initialTab } = Route.useSearch();
   const [tab, setTab] = useState<Tab>(initialTab ?? "reports");
@@ -46,6 +52,8 @@ function ReportsPage() {
     setLoading(true);
     if (tab === "reports") {
       list({}).then((r) => setRows(r)).catch((e) => toast.error(String(e?.message ?? e))).finally(() => setLoading(false));
+    } else if (tab === "support") {
+      listSupport({}).then(setSupport).catch((e) => toast.error(String(e?.message ?? e))).finally(() => setLoading(false));
     } else {
       listAbilities({}).then((r) => setAbilities(r as AbilityReq[])).catch((e) => toast.error(String(e?.message ?? e))).finally(() => setLoading(false));
     }
@@ -74,6 +82,7 @@ function ReportsPage() {
         {([
           { key: "reports", label: "Reports" },
           { key: "abilities", label: "Ability requests" },
+          { key: "support", label: "Support" },
         ] as const).map((t) => (
           <button
             key={t.key}
@@ -112,6 +121,40 @@ function ReportsPage() {
                     Handled {r.handled_at ? new Date(r.handled_at).toLocaleString() : ""}{r.resolution ? ` · ${r.resolution}` : ""}
                   </p>
                 )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {tab === "support" && (
+        <>
+          {!loading && support.length === 0 ? <p className="text-sm text-muted-foreground">No support messages.</p> : null}
+          <ul className="space-y-2">
+            {support.map((m) => (
+              <li key={m.id} className="rounded border p-3 text-sm space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{SUPPORT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic}</span>
+                  <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
+                </div>
+                <p className="whitespace-pre-wrap break-words">{m.message}</p>
+                <p className="text-xs text-muted-foreground">
+                  {m.username ? <Link to="/u/$username" params={{ username: m.username }} className="underline">@{m.username}</Link> : "Not signed in"}
+                  {" · "}
+                  {m.reply_email ? <a href={`mailto:${m.reply_email}`} className="underline">{m.reply_email}</a> : "No email left"}
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await setSupportStatus({ data: { id: m.id, status: m.status === "open" ? "closed" : "open" } });
+                      reload();
+                    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+                  }}
+                >
+                  {m.status === "open" ? "Mark as done" : "Reopen"}
+                </Button>
               </li>
             ))}
           </ul>
