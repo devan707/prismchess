@@ -193,7 +193,7 @@ function Create() {
                           <div className="title-card truncate">{g.name}</div>
                           <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols} · saved {new Date(g.createdAt).toLocaleDateString()}</div>
                         </div>
-                        <Button onClick={() => playDraft(g)}><Play /> Play</Button>
+                        <Button variant="secondary" onClick={() => playDraft(g)}><Play /> Play</Button>
                         <RowMenu name={g.name} onEdit={() => editDraft(g)} invite={g.design} onDelete={() => void removeDraft(g)} />
                       </div>
                     ))}
@@ -224,7 +224,7 @@ function Create() {
                             <span>· {new Date(g.created_at).toLocaleDateString()}</span>
                           </div>
                         </div>
-                        <Button onClick={() => void playShared(g.slug)}><Play /> Play</Button>
+                        <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
                         <RowMenu
                           name={g.name}
                           page={`/g/${g.slug}`}
@@ -304,7 +304,7 @@ function Create() {
                                 {g.author ? `by ${g.author.display_name ?? g.author.username}` : ""} · <Heart className="inline h-3 w-3" /> {g.like_count}
                               </div>
                             </div>
-                            <Button onClick={() => void playShared(g.slug)}><Play /> Play</Button>
+                            <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
                             <Button size="icon" variant="ghost" onClick={() => handleUnlikeGame(g)} aria-label={`Unlike ${g.name}`}>
                               <Heart className="fill-current" />
                             </Button>

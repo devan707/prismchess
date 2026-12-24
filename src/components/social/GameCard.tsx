@@ -38,7 +38,7 @@ export function GameCard({ game: g, staff, className = "" }: { game: SharedGame;
         </div>
       </Link>
       <div className="flex items-center gap-1 p-3">
-        <Button className="flex-1" onClick={play}><Play /> Play</Button>
+        <Button variant="secondary" className="flex-1" onClick={play}><Play /> Play</Button>
         <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" variant="ghost" iconOnly className="w-11 px-0" />
         <ShareGameButton slug={g.slug} name={g.name} size="default" variant="ghost" iconOnly className="w-11 px-0" />
         {staff}
