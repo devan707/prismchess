@@ -46,6 +46,11 @@ A running game uses `PageBar` (back, title, whose turn) and `GameTools` with
   inside it fixes the problem.
 - `ask({ title, line, yes, danger })` from `ui/ask`: asks before anything that
   can't be undone. Never the browser's own `confirm()`.
+- `askText({ title, line, yes, field })` from `ui/ask`: asks for a few words, such
+  as a new name. Never the browser's own `prompt()`.
+- `board-width`: put it on the box around a board, so the whole board fits a
+  laptop screen above the bottom bar.
+- `<NativeSelect>` from `ui/input`: a drop-down list that matches the text boxes.
 
 ## Colors
 
