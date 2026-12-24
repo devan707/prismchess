@@ -8,7 +8,7 @@ import { listDiscoveryPieces, likePiece } from "@/lib/piece-builder.functions";
 import { adminSetCustomPieceFlags, adminDeleteCustomPiece } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
-import { ArrowLeft, ExternalLink, Heart, Plus, Share2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Heart, Plus, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/pieces/")({
@@ -64,7 +64,7 @@ function PiecesIndex() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-5xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link to="/"><Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Home</Button></Link>

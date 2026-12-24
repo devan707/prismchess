@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
   Bell, LogOut, LogIn, ChevronRight, Brain,
-} from "lucide-react";
+} from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
   head: () => ({

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { emailAskAudience } from "@/lib/email-ask";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,7 +87,7 @@ function NewPiece() {
 
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-5xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link to="/sandbox">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Play } from "lucide-react";
+import { Play } from "@/components/icons";
 import { SoundButton } from "@/components/audio/SoundSettings";
 import { Board } from "@/components/chess/Board";
 import { Button } from "@/components/ui/button";

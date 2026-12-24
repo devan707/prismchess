@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Color } from "@/game/types";

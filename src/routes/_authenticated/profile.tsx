@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import {
   getMyProfile, updateMyProfile, updateMyAvatar, updateNotificationPrefs,
 } from "@/lib/profile.functions";
-import { ArrowLeft, Bell, BellOff } from "lucide-react";
+import { ArrowLeft, Bell, BellOff } from "@/components/icons";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
@@ -135,7 +135,7 @@ function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-xl mx-auto px-4 pt-6">
         <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4 mr-1" /> Back

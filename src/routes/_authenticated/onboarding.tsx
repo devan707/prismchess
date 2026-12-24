@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Bell, BellOff, Shuffle } from "lucide-react";
+import { Bell, BellOff, Shuffle } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import {
   completeOnboarding, getMyProfile, isUsernameAvailable, saveConsent,
@@ -206,13 +206,13 @@ function OnboardingPage() {
   };
 
   if (!loaded) {
-    return <div className="min-h-screen bg-background" />;
+    return <div className="min-h-screen" />;
   }
 
   const stepIdx = STEPS.indexOf(step);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen text-foreground flex flex-col">
       <main className="max-w-md w-full mx-auto px-4 py-8 flex-1">
         <div className="text-center mb-6">
           <img src={logoUrl} alt="Prism Chess" width={64} height={64} className="mx-auto h-16 w-16" />

@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Home, Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "lucide-react";
+import { Home, Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "@/components/icons";
 import {
   getFriendshipWith, sendFriendRequest, respondFriendRequest, removeFriend,
   blockUser, openOrCreateDmThread,
@@ -86,7 +86,7 @@ function UserProfilePage() {
   else if (friendship) { friendLabel = "Accept request"; FriendIcon = UserCheck; }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
         <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
         <h1 className="font-display text-lg font-semibold truncate">{shownName}</h1>

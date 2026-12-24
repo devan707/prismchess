@@ -13,7 +13,7 @@ import { listMyPublishedGames, unpublishGame, listMyLikedGames, toggleLike } fro
 import { listMyPieces, listMyLikedPieces, deletePiece, unlikePiece } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
 import { publishedDesign as designOf } from "@/lib/published-design";
-import { Hammer, Sparkles, Play, Trash2, Crown, Share2, Heart, MessageSquare, Pencil, ExternalLink, LogIn, Copy } from "lucide-react";
+import { Hammer, Sparkles, Play, Trash2, Crown, Share2, Heart, MessageSquare, Pencil, ExternalLink, LogIn, Copy } from "@/components/icons";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { toast } from "sonner";

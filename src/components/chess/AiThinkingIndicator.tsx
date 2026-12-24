@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PrismGlyph } from "./PrismGlyph";
 import { Button } from "@/components/ui/button";
-import { Zap } from "lucide-react";
+import { Zap } from "@/components/icons";
 
 interface Props {
   thinking: boolean;

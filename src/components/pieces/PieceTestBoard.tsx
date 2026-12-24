@@ -3,7 +3,7 @@ import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, Swords, Shield, Eraser } from "lucide-react";
+import { RotateCcw, Swords, Shield, Eraser } from "@/components/icons";
 
 type Occupant = "self" | "ally" | "enemy";
 type Tool = "enemy" | "ally" | "erase";
