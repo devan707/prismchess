@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
+import { useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { when } from "@/lib/when";
@@ -9,14 +9,6 @@ import type { ForumAuthor } from "@/lib/forum.functions";
 
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
-
-export function BackToForum() {
-  return (
-    <Link to="/forum" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="mr-1 h-4 w-4" /> Community
-    </Link>
-  );
-}
 
 export function Avatar({ author, className = "h-8 w-8 text-sm" }: { author: ForumAuthor | null; className?: string }) {
   return (
@@ -28,18 +20,18 @@ export function Avatar({ author, className = "h-8 w-8 text-sm" }: { author: Foru
   );
 }
 
-/** Who wrote a post and when, with a link to their page. */
+/** Who wrote a post and when. Players also get a link to that person's page. */
 export function Byline({ author, at, edited }: { author: ForumAuthor | null; at: string; edited?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
       <Avatar author={author} />
       <div className="min-w-0">
-        {author ? (
+        {author?.username ? (
           <Link to="/u/$username" params={{ username: author.username }} className="block truncate text-sm font-medium text-foreground hover:underline">
             {author.name}
           </Link>
         ) : (
-          <span className="block text-sm font-medium text-foreground">Former player</span>
+          <span className="block text-sm truncate font-medium text-foreground">{author?.name ?? "Former player"}</span>
         )}
         <time dateTime={at} title={new Date(at).toLocaleString()}>{when(at)}</time>
         {edited && " · edited"}
@@ -48,7 +40,21 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
   );
 }
 
-export function LikeButton({ liked, count, what, onClick }: { liked: boolean; count: number; what: string; onClick: () => void }) {
+/** `joinTo` is set for someone who can't like yet: the heart takes them there. */
+export function LikeButton({ liked, count, what, onClick, joinTo }: { liked: boolean; count: number; what: string; onClick: () => void; joinTo?: string }) {
+  const { href } = useLocation();
+  if (joinTo) {
+    return (
+      <Link
+        to={joinTo as never}
+        search={{ redirect: href } as never}
+        aria-label={`${count} ${count === 1 ? "like" : "likes"}. Sign in to like this ${what}`}
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded px-2 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <Heart className="h-4 w-4" /> {count}
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
@@ -75,15 +81,6 @@ export function TopicLabels({ kind, announcement, featured, game }: { kind: stri
   );
 }
 
-/** A dashed box for "nothing here", "couldn't load" and the like. */
-export function Notice({ children }: { children: ReactNode }) {
-  return (
-    <div role="status" className="prism-panel space-y-3 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-      {children}
-    </div>
-  );
-}
-
 export function Loading({ rows = 3 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-2">
@@ -104,7 +101,8 @@ export function PostingAs({ me }: { me: { name: string } | null }) {
           <Link to="/profile" className="underline hover:text-foreground">Change name</Link>.{" "}
         </>
       )}
-      Be kind, and keep real names, schools, addresses and phone numbers out of posts.
+      Anyone can read this, even without an account, and it can show up in search engines. Be kind, and keep real
+      names, schools, addresses, emails and phone numbers out of posts.
     </p>
   );
 }
@@ -124,8 +122,8 @@ export function EditBox({ body, onSave, onCancel }: { body: string; onSave: (bod
     >
       <Textarea autoFocus aria-label="Edit your post" rows={5} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="flex gap-2">
-        <Button type="submit" className="h-11" disabled={busy || !text.trim() || text.trim() === body}>Save</Button>
-        <Button type="button" className="h-11" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={busy || !text.trim() || text.trim() === body}>Save</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );

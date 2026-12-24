@@ -39,7 +39,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
       {favorites.length > 0 || isSelf ? (
         <Section
           title="Favorites"
-          action={isSelf ? <Button size="sm" variant="outline" onClick={onPickFavorites}>{favorites.length ? "Change" : "Pick favorites"}</Button> : null}
+          action={isSelf ? <Button variant="outline" onClick={onPickFavorites}>{favorites.length ? "Change" : "Pick favorites"}</Button> : null}
           empty="Pin up to three pieces or games here."
         >
           {favorites.map((f) => (
@@ -77,7 +77,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col-reverse rounded-lg border bg-card p-3 text-center">
+    <div className="flex flex-col-reverse prism-panel rounded-xl border p-3 text-center">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="font-display text-xl font-semibold tabular-nums">{value}</dd>
     </div>
@@ -88,7 +88,7 @@ function Section({ title, action, empty, children }: { title: string; action?: R
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="font-display font-semibold">{title}</h2>
+        <h2 className="title-section">{title}</h2>
         {action}
       </div>
       {children.length === 0 ? (
@@ -101,7 +101,7 @@ function Section({ title, action, empty, children }: { title: string; action?: R
 }
 
 function Card({ kind, slug, name, note, children }: { kind: "piece" | "game"; slug: string; name: string; note: ReactNode; children: ReactNode }) {
-  const className = "block h-full rounded-lg border bg-card p-3 transition hover:border-primary";
+  const className = "block h-full prism-panel rounded-xl border p-3 transition hover:border-primary";
   const inside = (
     <>
       <div className="flex aspect-square items-center justify-center">{children}</div>

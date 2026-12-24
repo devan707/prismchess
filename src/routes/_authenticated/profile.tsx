@@ -136,13 +136,11 @@ function ProfilePage() {
   };
 
   return (
-    <AppShell>
-      <div className="mx-auto max-w-xl px-1">
-        <h1 className="font-display text-2xl font-bold mb-1">Your profile</h1>
-        <p className="text-sm text-muted-foreground mb-6">This is the name other players see.</p>
+    <AppShell title="Your profile" back="/more" intro="This is how other players see you." width="narrow">
+      <div>
 
         <section className="mb-8">
-          <h2 className="font-display text-lg font-semibold mb-3">Avatar</h2>
+          <h2 className="title-section mb-3">Avatar</h2>
           <AvatarUploader
             value={avatarUrl}
             onUploaded={async ({ path: _path, signedUrl }) => {
@@ -157,7 +155,7 @@ function ProfilePage() {
               catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't save"); }
             }}
           />
-          <p className="text-xs uppercase tracking-wide text-muted-foreground mt-4 mb-2">Or pick a symbol</p>
+          <p className="mb-2 mt-4 text-sm text-muted-foreground">Or pick a symbol</p>
           <div role="radiogroup" aria-label="Avatar symbol" className="grid grid-cols-6 gap-2">
             {AVATAR_OPTIONS.map((a) => {
               const selected = !avatarUrl && emojiAvatar === a;
@@ -168,9 +166,7 @@ function ProfilePage() {
                   role="radio"
                   aria-checked={selected}
                   onClick={() => saveEmojiAvatar(selected ? null : a)}
-                  className={`aspect-square rounded-lg border text-xl flex items-center justify-center transition-colors ${
-                    selected ? "prism-edge bg-primary/10" : "border-border bg-card hover:bg-accent"
-                  }`}
+                  className="pick aspect-square px-0 text-xl"
                 >
                   <span aria-hidden>{a}</span>
                 </button>
@@ -202,12 +198,12 @@ function ProfilePage() {
 
         <section className="mt-10">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold">Your page</h2>
+            <h2 className="title-section">Your page</h2>
             {savedUsername && (
               <Link to="/u/$username" params={{ username: savedUsername }} className="text-sm underline">See your page</Link>
             )}
           </div>
-          <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+          <label className="flex items-start gap-3 prism-panel rounded-xl border p-3 text-sm">
             <Checkbox checked={showStats} onCheckedChange={(v) => toggleShowStats(v === true)} className="mt-0.5" />
             <span>
               <span className="font-medium">Show my stats to other players</span>
@@ -217,8 +213,8 @@ function ProfilePage() {
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-3">Notifications &amp; email</h2>
-          <div className="rounded-lg border bg-card divide-y">
+          <h2 className="title-section mb-3">Notifications &amp; email</h2>
+          <div className="prism-panel rounded-xl border divide-y">
             <label className="flex items-start gap-3 p-3 text-sm">
               <Checkbox checked={gameplay} onCheckedChange={(v) => toggleGameplay(v === true)} className="mt-0.5" />
               <span>
@@ -248,7 +244,7 @@ function ProfilePage() {
             </label>
           </div>
 
-          <div className="mt-4 rounded-lg border bg-card p-3 flex items-center justify-between gap-2">
+          <div className="mt-4 prism-panel rounded-xl border p-3 flex items-center justify-between gap-2">
             <div className="text-sm">
               <div className="font-medium flex items-center gap-2">
                 {push.subscribed ? <Bell className="h-4 w-4 text-primary" /> : <BellOff className="h-4 w-4 text-muted-foreground" />}
@@ -262,14 +258,13 @@ function ProfilePage() {
                     : push.permission === "denied"
                       ? "Blocked by your browser. Enable in browser settings to use."
                       : push.subscribed
-                        ? "On — you'll get gameplay alerts you opted into."
-                        : "Off — turn on to receive gameplay alerts on this device."}
+                        ? "On. You'll get the gameplay alerts you chose."
+                        : "Off. Turn it on to get gameplay alerts on this device."}
               </div>
             </div>
             {push.supported && !push.isPreview && push.permission !== "denied" && (
               <Button
                 type="button"
-                size="sm"
                 variant={push.subscribed ? "outline" : "default"}
                 disabled={push.busy}
                 onClick={async () => {
@@ -286,7 +281,7 @@ function ProfilePage() {
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-1">Default game settings</h2>
+          <h2 className="title-section mb-1">Default game settings</h2>
           <p className="text-sm text-muted-foreground mb-4">
             Used as the starting values when you begin a new game against the computer. You can still change them per game.
           </p>
@@ -295,23 +290,23 @@ function ProfilePage() {
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-1">Looks</h2>
+          <h2 className="title-section mb-1">Looks</h2>
           <p className="mb-3 text-sm text-muted-foreground">{LOOKS_LINE}</p>
           <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
-          <h3 className="mb-2 mt-5 text-sm font-semibold">Background</h3>
+          <h3 className="title-card mb-2 mt-5">Background</h3>
           <div className="max-w-xs">
             <ThemeChoice />
           </div>
         </section>
 
         <section className="mt-10 max-w-md">
-          <h2 className="font-display text-lg font-semibold mb-2">Sound</h2>
+          <h2 className="title-section mb-2">Sound</h2>
           <SoundSettings />
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-2">Legal</h2>
-          <div className="rounded-lg border bg-card p-3 text-sm space-y-1">
+          <h2 className="title-section mb-2">Legal</h2>
+          <div className="prism-panel rounded-xl border p-3 text-sm space-y-1">
             <p>
               <Link to="/terms" className="underline">Terms of Service</Link>
               {" · "}

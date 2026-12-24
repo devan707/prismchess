@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { BookOpen, Play } from "@/components/icons";
 import {
   BUILTIN_GAMES,
@@ -71,31 +72,27 @@ function HelpPage() {
   };
 
   return (
-    <AppShell>
-      <div className="mb-8 px-1">
-        <h1 className="font-display text-2xl font-bold">Help & tutorials</h1>
-        <p className="text-sm text-muted-foreground">Learn how each game works, or write to us.</p>
-      </div>
+    <AppShell title="Help" back="/more" intro="Learn how each game works, or write to us.">
 
       <div className="space-y-10 px-1">
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Three things to try</h2>
+          <h2 className="title-section mb-3">Three things to try</h2>
           <ol className="grid gap-3 sm:grid-cols-3">
             {INTRO_STEPS.map((step, i) => (
-              <li key={step.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+              <li key={step.id} className="flex flex-col gap-3 prism-panel rounded-xl border p-4">
                 <IntroPicture step={step} />
                 <div className="flex-1">
-                  <h3 className="font-display font-semibold">{i + 1}. {step.title}</h3>
+                  <h3 className="title-card">{i + 1}. {step.title}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{step.line}</p>
                 </div>
                 {step.id === "play" && (
-                  <Button asChild variant="outline" className="min-h-11"><Link to="/variants">See the games</Link></Button>
+                  <Button asChild variant="outline"><Link to="/variants">See the games</Link></Button>
                 )}
                 {step.id === "looks" && (
-                  <LookSheet trigger={<Button variant="outline" className="min-h-11">Choose a look</Button>} />
+                  <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
                 )}
                 {step.id === "invent" && (
-                  <Button asChild variant="outline" className="min-h-11"><Link to="/pieces/new">Make a piece</Link></Button>
+                  <Button asChild variant="outline"><Link to="/pieces/new">Make a piece</Link></Button>
                 )}
               </li>
             ))}
@@ -103,10 +100,10 @@ function HelpPage() {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Getting started</h2>
-          <div className="rounded-xl border bg-card p-4 text-sm space-y-2 text-foreground/90">
+          <h2 className="title-section mb-3">Getting started</h2>
+          <div className="prism-panel rounded-xl border p-4 text-sm space-y-2 text-foreground/90">
             <p>
-              Prism Chess lets you play chess variants — built-in ones we curate, and games you design yourself in the Sandbox.
+              Prism Chess lets you play chess variants: the built-in games, and ones you design yourself in the Sandbox.
             </p>
             <ul className="list-disc pl-5 space-y-1">
               <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
@@ -118,8 +115,8 @@ function HelpPage() {
         </section>
 
         <section>
-          <h2 id="contact" className="font-display text-xl font-semibold mb-3">Contact support</h2>
-          <div className="rounded-xl border bg-card p-4 text-sm space-y-3 text-foreground/90">
+          <h2 id="contact" className="title-section mb-3">Contact support</h2>
+          <div className="prism-panel rounded-xl border p-4 text-sm space-y-3 text-foreground/90">
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
             <SupportForm />
             <p className="text-xs text-muted-foreground">
@@ -129,23 +126,23 @@ function HelpPage() {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Built-in games</h2>
+          <h2 className="title-section mb-3">Built-in games</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {builtins.map(({ g }) => (
-              <div key={g.id} className="rounded-xl border bg-card p-4">
+              <div key={g.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-center justify-between mb-1">
-                  <h3 className="font-display font-semibold">{g.name}</h3>
+                  <h3 className="title-card">{g.name}</h3>
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                     {g.rows}×{g.cols}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">{g.description}</p>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => viewBuiltin(g)}>
-                    <BookOpen className="h-3 w-3 mr-1" /> Tutorial
+                  <Button variant="outline" onClick={() => viewBuiltin(g)}>
+                    <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                   </Button>
-                  <Button size="sm" onClick={() => playBuiltin(g)}>
-                    <Play className="h-3 w-3 mr-1" /> Play
+                  <Button onClick={() => playBuiltin(g)}>
+                    <Play className="mr-1 h-4 w-4" /> Play
                   </Button>
                 </div>
               </div>
@@ -154,17 +151,17 @@ function HelpPage() {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Your saved games</h2>
+          <h2 className="title-section mb-3">Your saved games</h2>
           {saved.length === 0 ? (
-            <div className="rounded-xl border border-dashed bg-card/40 p-6 text-center text-sm text-muted-foreground">
-              No saved games yet. Design one in the Sandbox and we'll create a tutorial for it.
-            </div>
+            <EmptyState art="games" title="No saved games yet" line="Design one in the Sandbox and it gets its own tutorial here.">
+              <Button asChild variant="outline"><Link to="/sandbox">Open the Sandbox</Link></Button>
+            </EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {saved.map((g) => (
-                <div key={g.id} className="rounded-xl border bg-card p-4">
+                <div key={g.id} className="prism-panel rounded-xl border p-4">
                   <div className="flex items-center justify-between mb-1">
-                    <h3 className="font-display font-semibold truncate">{g.name}</h3>
+                    <h3 className="title-card truncate">{g.name}</h3>
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {g.design.rows}×{g.design.cols}
                     </span>
@@ -173,11 +170,11 @@ function HelpPage() {
                     {g.description || "No description provided."}
                   </p>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => viewSaved(g)}>
-                      <BookOpen className="h-3 w-3 mr-1" /> Tutorial
+                    <Button variant="outline" onClick={() => viewSaved(g)}>
+                      <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                     </Button>
-                    <Button size="sm" onClick={() => playSaved(g)}>
-                      <Play className="h-3 w-3 mr-1" /> Play
+                    <Button onClick={() => playSaved(g)}>
+                      <Play className="mr-1 h-4 w-4" /> Play
                     </Button>
                   </div>
                 </div>

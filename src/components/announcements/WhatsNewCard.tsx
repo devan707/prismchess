@@ -28,7 +28,7 @@ export function WhatsNewCard() {
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-xs font-semibold text-primary">What's new</div>
-            <div className="font-semibold truncate">{post.title}</div>
+            <div className="title-card truncate">{post.title}</div>
           </div>
           <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
         </Card>
