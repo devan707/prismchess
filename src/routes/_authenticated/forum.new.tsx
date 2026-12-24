@@ -5,7 +5,7 @@ import { createTopic } from "@/lib/forum.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AppShell } from "@/components/shell/AppShell";
-import { BackToForum, errorText, PostingAs } from "@/components/forum/parts";
+import { errorText, PostingAs } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,9 +76,7 @@ function NewTopicPage() {
   };
 
   return (
-    <AppShell>
-      <BackToForum />
-      <h1 className="mb-4 px-1 font-display text-2xl font-bold">New topic</h1>
+    <AppShell title="New topic" back="/forum" width="narrow">
       <form onSubmit={submit} className="space-y-4">
         {share && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 py-1 pl-3 pr-1 text-sm">
@@ -86,14 +84,14 @@ function NewTopicPage() {
               <Gamepad2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
               <span className="truncate">Your game <strong>{share.name}</strong> goes with this post</span>
             </span>
-            <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={clearShare} aria-label="Take the game off this post">
+            <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={clearShare} aria-label="Take the game off this post">
               <X className="h-4 w-4" />
             </Button>
           </div>
         )}
         <div className="space-y-1.5">
           <Label htmlFor="title">Title</Label>
-          <Input id="title" className="h-11" required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Input id="title" required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="body">What do you want to say?</Label>
@@ -106,7 +104,7 @@ function NewTopicPage() {
           </label>
         )}
         <PostingAs me={me} />
-        <Button type="submit" className="h-11 w-full sm:w-auto" disabled={busy || title.trim().length < 3 || !body.trim()}>
+        <Button type="submit" className="w-full sm:w-auto" disabled={busy || title.trim().length < 3 || !body.trim()}>
           {busy ? "Posting…" : "Post topic"}
         </Button>
       </form>

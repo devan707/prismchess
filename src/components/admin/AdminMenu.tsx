@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Shield, MoreVertical } from "@/components/icons";
+import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
@@ -23,7 +24,7 @@ export function AdminMenu({ show, label = "Admin", actions }: { show: boolean; l
   if (!show || actions.length === 0) return null;
 
   const run = async (a: AdminAction) => {
-    if (a.confirm && !window.confirm(a.confirm)) return;
+    if (a.confirm && !(await ask({ title: a.confirm, yes: a.label, danger: a.destructive }))) return;
     setBusy(true);
     try {
       await a.onClick();

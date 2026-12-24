@@ -15,8 +15,9 @@ const Body = z.string().trim().min(1).max(8000);
 const Id = z.string().uuid();
 
 export interface ForumAuthor {
-  id: string;
-  username: string;
+  /** Null for a visitor, who sees only the name. */
+  id: string | null;
+  username: string | null;
   /** The name to show. */
   name: string;
   avatar: string | null;
@@ -28,11 +29,12 @@ interface SharedPiece {
   slug: string;
   name: string;
   description: string;
+  /** Null for a visitor. The piece's own page draws it. */
   def: Json;
   image_url: string | null;
 }
 
-async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumAuthor>> {
+async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumAuthor | undefined>> {
   const unique = Array.from(new Set(ids));
   if (!unique.length) return {};
   const { data } = await ctx.supabase
@@ -53,14 +55,17 @@ async function blockedBy(ctx: Ctx): Promise<Set<string>> {
   return new Set((data ?? []).map((b: any) => b.blocked_id as string));
 }
 
+const preview = (body: string) => body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 240);
+
+const ListInput = (input: unknown) =>
+  z
+    .object({ category: z.string().min(1).max(40).optional(), page: z.number().int().min(0).max(500).optional() })
+    .optional()
+    .parse(input) ?? {};
+
 export const listTopics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z
-      .object({ category: z.string().min(1).max(40).optional(), page: z.number().int().min(0).max(500).optional() })
-      .optional()
-      .parse(input) ?? {},
-  )
+  .inputValidator(ListInput)
   .handler(async ({ data, context }) => {
     const from = (data.page ?? 0) * TOPICS_PER_PAGE;
     let q = context.supabase
@@ -91,7 +96,7 @@ export const listTopics = createServerFn({ method: "GET" })
       more,
       topics: topics.map(({ body, ...t }) => ({
         ...t,
-        preview: body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 240),
+        preview: preview(body),
         author: authors[t.author_id] ?? null,
         liked_by_me: liked.has(t.id),
       })),
@@ -150,6 +155,66 @@ export const getTopic = createServerFn({ method: "GET" })
         shared_piece: sharedPiece,
       },
       replies: replies.map((r) => ({ ...r, author: authors[r.author_id] ?? null, liked_by_me: liked.has(r.id) })),
+    };
+  });
+
+export type ForumTopicPage = NonNullable<Awaited<ReturnType<typeof getTopic>>>;
+export type ForumTopicList = Awaited<ReturnType<typeof listTopics>>;
+
+/** Someone without an account. The database picks what they may see. */
+async function visitor() {
+  const { createClient } = await import("@supabase/supabase-js");
+  return createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+}
+
+const nameOnly = (name: string | null): ForumAuthor | null =>
+  name ? { id: null, username: null, name, avatar: null, avatar_url: null } : null;
+
+/** The forum as anyone can read it, in the same shape as `listTopics`. */
+export const readTopics = createServerFn({ method: "GET" })
+  .inputValidator(ListInput)
+  .handler(async ({ data }): Promise<ForumTopicList> => {
+    const { data: raw, error } = await (await visitor()).rpc("public_forum_topics", {
+      _category: data.category,
+      _offset: (data.page ?? 0) * TOPICS_PER_PAGE,
+      _limit: TOPICS_PER_PAGE + 1,
+    });
+    if (error) throw new Error(error.message);
+    const rows = (raw ?? []) as any[];
+    return {
+      more: rows.length > TOPICS_PER_PAGE,
+      topics: rows.slice(0, TOPICS_PER_PAGE).map(({ body, author_name, ...t }) => ({
+        ...t,
+        preview: preview(body),
+        author: nameOnly(author_name),
+        liked_by_me: false,
+      })),
+    };
+  });
+
+/** One topic as anyone can read it, in the same shape as `getTopic`. */
+export const readTopic = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ topicId: z.string().max(80) }).parse(input))
+  .handler(async ({ data }): Promise<ForumTopicPage | null> => {
+    // An address with a typo is a missing topic, not an error.
+    if (!Id.safeParse(data.topicId).success) return null;
+    const { data: raw, error } = await (await visitor()).rpc("public_forum_topic", { _id: data.topicId });
+    if (error) throw new Error(error.message);
+    if (!raw) return null;
+    const { replies, author_name, edited, shared_piece, ...topic } = raw as any;
+    const post = (p: any) => ({ author: nameOnly(p.author_name), author_id: null, edited_at: p.edited ? p.created_at : null, liked_by_me: false });
+    return {
+      me: null,
+      hidden: 0,
+      topic: {
+        ...topic,
+        ...post({ author_name, edited, created_at: topic.created_at }),
+        shared_design: null,
+        shared_piece: shared_piece && { id: shared_piece.slug, description: "", def: null, image_url: null, ...shared_piece },
+      },
+      replies: replies.map((r: any) => ({ id: r.id, body: r.body, created_at: r.created_at, like_count: r.like_count, ...post(r) })),
     };
   });
 

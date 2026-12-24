@@ -1,16 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { listTopics, toggleLike } from "@/lib/forum.functions";
+import { listTopics, readTopics, toggleLike, type ForumTopicList } from "@/lib/forum.functions";
 import { adminDeleteForumTopic, adminSetTopicFlags } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
-import { Avatar, errorText, LikeButton, Loading, Notice, TopicLabels } from "@/components/forum/parts";
+import { Avatar, errorText, LikeButton, Loading, TopicLabels } from "@/components/forum/parts";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRight, MessageSquare, Pin, Plus } from "@/components/icons";
 import { toast } from "sonner";
 import { UPDATES_CATEGORY } from "@/lib/updates";
+import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { when } from "@/lib/when";
 
 const SECTIONS = [
@@ -20,17 +22,22 @@ const SECTIONS = [
 ] as const;
 type Section = (typeof SECTIONS)[number]["value"];
 
-const EMPTY: Record<Section, string> = {
-  all: "No topics yet. Start the first one.",
-  [UPDATES_CATEGORY]: "No updates yet. News about the game will show up here.",
-  "featured-showcase": "Nothing here yet. Games and pieces we pick to feature will show up here.",
+const EMPTY: Record<Section, { title: string; line: string }> = {
+  all: { title: "No topics yet", line: "Ask a question, or show a game you made." },
+  [UPDATES_CATEGORY]: { title: "No updates yet", line: "News about the game shows up here." },
+  "featured-showcase": { title: "Nothing here yet", line: "Games and pieces we pick to feature show up here." },
 };
 
-export const Route = createFileRoute("/_authenticated/forum/")({
+export const Route = createFileRoute("/forum/")({
   validateSearch: (s: Record<string, unknown>): { section?: Section } => {
     const section = SECTIONS.find((x) => x.value === s.section && x.value !== "all")?.value;
     return section ? { section } : {};
   },
+  loaderDeps: ({ search }) => ({ section: search.section }),
+  // The first page someone opens comes with its topics, so search engines and slow
+  // phones get them. After that the page asks for itself, as a player or a visitor.
+  loader: async ({ deps }) =>
+    import.meta.env.SSR ? await readTopics({ data: { category: deps.section } }).catch(() => null) : null,
   head: () => ({
     meta: [
       { title: "Community — Prism Chess" },
@@ -40,51 +47,45 @@ export const Route = createFileRoute("/_authenticated/forum/")({
   component: ForumPage,
 });
 
-type Topic = Awaited<ReturnType<typeof listTopics>>["topics"][number];
+type Topic = ForumTopicList["topics"][number];
 
 function ForumPage() {
   const section: Section = Route.useSearch().section ?? "all";
   return (
-    <AppShell>
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3 px-1">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold">Community</h1>
-            <p className="text-sm text-muted-foreground">Talk strategy, share games and ask questions.</p>
-          </div>
-          <Button asChild className="h-11 shrink-0">
-            <Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New topic</Link>
-          </Button>
-        </div>
-
-        <nav aria-label="Forum sections" className="prism-panel grid grid-cols-3 rounded-md border p-0.5">
-          {SECTIONS.map(({ value, label }) => (
-            <Link
-              key={value}
-              to="/forum"
-              search={value === "all" ? {} : { section: value }}
-              aria-current={section === value ? "page" : undefined}
-              className={`flex min-h-11 items-center justify-center rounded px-2 text-sm ${section === value ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-
-        <TopicList key={section} section={section} />
-      </div>
+    <AppShell
+      title="Community"
+      back="/more"
+      intro="Talk strategy, share games and ask questions."
+      actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New topic</Link></Button>}
+    >
+      <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2">
+        {SECTIONS.map(({ value, label }) => (
+          <Link
+            key={value}
+            to="/forum"
+            search={value === "all" ? {} : { section: value }}
+            aria-current={section === value ? "page" : undefined}
+            className="pick"
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <TopicList key={section} section={section} first={Route.useLoaderData()} />
     </AppShell>
   );
 }
 
-function TopicList({ section }: { section: Section }) {
-  const fetchTopics = useServerFn(listTopics);
+function TopicList({ section, first }: { section: Section; first: ForumTopicList | null }) {
+  const viewer = useForumViewer();
+  const fetchAsPlayer = useServerFn(listTopics);
+  const fetchAsVisitor = useServerFn(readTopics);
   const like = useServerFn(toggleLike);
   const setFlags = useServerFn(adminSetTopicFlags);
   const delTopic = useServerFn(adminDeleteForumTopic);
   const { isModOrAdmin } = useIsAdmin();
-  const [topics, setTopics] = useState<Topic[] | null>(null);
-  const [more, setMore] = useState(false);
+  const [topics, setTopics] = useState<Topic[] | null>(first?.topics ?? null);
+  const [more, setMore] = useState(first?.more ?? false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const page = useRef(0);
@@ -93,6 +94,7 @@ function TopicList({ section }: { section: Section }) {
     setBusy(true);
     setFailed(null);
     try {
+      const fetchTopics = viewer === "player" ? fetchAsPlayer : fetchAsVisitor;
       const res = await fetchTopics({ data: { page: next, category: section === "all" ? undefined : section } });
       page.current = next;
       setMore(res.more);
@@ -106,8 +108,10 @@ function TopicList({ section }: { section: Section }) {
     } finally {
       setBusy(false);
     }
-  }, [fetchTopics, section]);
-  useEffect(() => { void load(0); }, [load]);
+  }, [fetchAsPlayer, fetchAsVisitor, section, viewer]);
+  // A visitor already has the first page when it came with the site.
+  const ready = !!first && viewer !== "player";
+  useEffect(() => { if (viewer && !ready) void load(0); }, [viewer, ready, load]);
 
   const onLike = async (t: Topic) => {
     const flip = (on: boolean) =>
@@ -123,13 +127,12 @@ function TopicList({ section }: { section: Section }) {
 
   if (!topics) {
     return failed ? (
-      <Notice>
-        <p>{failed}</p>
-        <Button variant="outline" className="h-11" onClick={() => void load(0)}>Try again</Button>
-      </Notice>
+      <EmptyState art="offline" title="Couldn't load the forum" line={failed}>
+        <Button variant="outline" onClick={() => void load(0)}>Try again</Button>
+      </EmptyState>
     ) : <Loading />;
   }
-  if (!topics.length) return <Notice><p>{EMPTY[section]}</p></Notice>;
+  if (!topics.length) return <EmptyState art={section === "all" ? "messages" : "nothing"} {...EMPTY[section]} />;
 
   const pinned = topics.filter((t) => t.is_pinned);
   const rest = topics.filter((t) => !t.is_pinned);
@@ -148,7 +151,7 @@ function TopicList({ section }: { section: Section }) {
     <div className="space-y-4">
       {pinned.length > 0 && (
         <section aria-labelledby="pinned" className="space-y-2">
-          <h2 id="pinned" className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Start here</h2>
+          <h2 id="pinned" className="title-section">Start here</h2>
           <ul className="prism-panel divide-y rounded-xl border">
             {pinned.map((t) => (
               <li key={t.id} className="flex items-center gap-2 pr-3">
@@ -165,11 +168,9 @@ function TopicList({ section }: { section: Section }) {
       )}
 
       <section aria-label="Topics" className="space-y-2">
-        {pinned.length > 0 && <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Latest</h2>}
+        {pinned.length > 0 && <h2 className="title-section">Latest</h2>}
         {rest.length === 0 && (
-          <Notice>
-            <p>{section === "all" ? "Nobody has started a topic yet. Ask a question, or show a game you made." : "That's everything so far."}</p>
-          </Notice>
+          <EmptyState art="messages" title={section === "all" ? "Nobody has started a topic yet" : "That's everything so far"} line={section === "all" ? EMPTY.all.line : undefined} />
         )}
         <ul className="space-y-2">
           {rest.map((t) => (
@@ -178,7 +179,7 @@ function TopicList({ section }: { section: Section }) {
                 <Avatar author={t.author} className="h-9 w-9 text-sm" />
                 <div className="min-w-0 flex-1">
                   <TopicLabels kind={t.update_kind} announcement={t.is_announcement} featured={t.is_featured} game={t.shared_design_name} />
-                  <h3 className="line-clamp-2 break-words text-base font-semibold leading-snug">{t.title}</h3>
+                  <h3 className="title-card line-clamp-2 break-words">{t.title}</h3>
                   <p className="mt-1 line-clamp-2 break-words text-sm text-muted-foreground">{t.preview}</p>
                 </div>
               </Link>
@@ -196,14 +197,14 @@ function TopicList({ section }: { section: Section }) {
                 >
                   <MessageSquare className="h-4 w-4" /> {t.reply_count}
                 </Link>
-                <LikeButton liked={t.liked_by_me} count={t.like_count} what="topic" onClick={() => void onLike(t)} />
+                <LikeButton liked={t.liked_by_me} count={t.like_count} what="topic" onClick={() => void onLike(t)} joinTo={viewer === "player" ? undefined : joinPath(viewer)} />
               </div>
             </li>
           ))}
         </ul>
-        {failed && <Notice><p>{failed}</p></Notice>}
+        {failed && <p role="alert" className="px-1 text-sm text-destructive">{failed}</p>}
         {more && (
-          <Button variant="outline" className="h-11 w-full" disabled={busy} onClick={() => void load(page.current + 1)}>
+          <Button variant="outline" className="w-full" disabled={busy} onClick={() => void load(page.current + 1)}>
             {busy ? "Loading…" : "Show more"}
           </Button>
         )}
