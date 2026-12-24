@@ -60,7 +60,7 @@ export const CHESS_LEVELS: ChessLevel[] = [
   {
     id: "master",
     name: "Master",
-    hint: "Everything Stockfish has. Stronger than any person.",
+    hint: "Stronger than any person.",
     ask: { ms: 1500 },
   },
 ];
