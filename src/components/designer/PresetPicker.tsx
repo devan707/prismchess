@@ -1,3 +1,4 @@
+import { ask } from "@/components/ui/ask";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,7 +99,7 @@ export function PresetPicker({
                     variant="ghost"
                     className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                     onClick={() => {
-                      if (confirm(`Delete layout "${p.name}"?`)) onDeleteUserPreset(p.id);
+                      void ask({ title: `Delete ${p.name}?`, yes: "Delete", danger: true }).then((yes) => { if (yes) onDeleteUserPreset(p.id); });
                     }}
                     title="Delete"
                   >

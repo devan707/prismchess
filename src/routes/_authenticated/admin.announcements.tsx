@@ -33,6 +33,8 @@ import { MAX_PICTURES, PICTURE_SRC, UPDATE_KINDS, readPictures, updateLabel, typ
 import { ArrowLeft, Pin, Plus, Trash2, MessageSquare, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 
+import { AppShell } from "@/components/shell/AppShell";
+import { ask } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/announcements")({
   component: AnnouncementsAdmin,
 });
@@ -142,19 +144,12 @@ function AnnouncementsAdmin() {
   };
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-4xl mx-auto px-4 pt-6 flex items-center justify-between">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Home
-        </Link>
-        <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> New announcement</Button>
-      </header>
-      <main className="max-w-4xl mx-auto px-4 py-6">
-        <h1 className="font-display text-3xl font-bold">Announcements</h1>
-        <p className="text-muted-foreground text-sm mb-6">
-          Published posts pop up once for signed-in players. The newest "What's new" post also shows on the home page.
-        </p>
-
+    <AppShell
+      title="Announcements"
+      back="/more"
+      intro="A published post pops up once for signed-in players. The newest “What's new” post also shows on Home."
+      actions={<Button size="sm" className="h-11" onClick={openNew}><Plus /> New post</Button>}
+    >
         {rows === null ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : rows.length === 0 ? (
@@ -164,7 +159,7 @@ function AnnouncementsAdmin() {
         ) : (
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="rounded-xl border bg-card p-4">
+              <li key={r.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -183,7 +178,7 @@ function AnnouncementsAdmin() {
                         </Link>
                       )}
                     </div>
-                    <h2 className="font-display font-semibold">{r.title}</h2>
+                    <h2 className="title-card">{r.title}</h2>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{r.body}</p>
                     <p className="text-[11px] text-muted-foreground mt-2">
                       {new Date(r.published_at).toLocaleString()}
@@ -204,7 +199,7 @@ function AnnouncementsAdmin() {
                       size="sm"
                       variant="ghost"
                       onClick={async () => {
-                        if (!r.active && !confirm(`Publish "${r.title}" to all players now?`)) return;
+                        if (!r.active && !(await ask({ title: `Publish “${r.title}”?`, line: "Every player sees it.", yes: "Publish" }))) return;
                         try { await setActive({ data: { id: r.id, active: !r.active } }); }
                         catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
                         load();
@@ -215,9 +210,9 @@ function AnnouncementsAdmin() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-red-600 dark:text-red-400"
+                      className="text-destructive"
                       onClick={async () => {
-                        if (!confirm(`Delete "${r.title}"?`)) return;
+                        if (!(await ask({ title: `Delete “${r.title}”?`, line: "This can't be undone.", yes: "Delete", danger: true }))) return;
                         await del({ data: { id: r.id } });
                         load();
                       }}
@@ -230,7 +225,7 @@ function AnnouncementsAdmin() {
             ))}
           </ul>
         )}
-      </main>
+
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
@@ -327,6 +322,6 @@ function AnnouncementsAdmin() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AppShell>
   );
 }

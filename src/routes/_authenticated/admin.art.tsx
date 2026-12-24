@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { listArtForReview, reviewArt, type ArtReviewItem, type ArtStatus } from "@/lib/art.functions";
 
+import { AppShell } from "@/components/shell/AppShell";
 export const Route = createFileRoute("/_authenticated/admin/art")({
   head: () => ({ meta: [{ title: "Pictures to approve | Prism Chess" }] }),
   component: ArtReviewPage,
@@ -54,23 +55,20 @@ function ArtReviewPage() {
     }
   };
 
-  if (refused) return <div className="p-6 text-sm">{refused} <Link to="/" className="underline">Home</Link></div>;
+  if (refused) return <AppShell title="Pictures" back="/more"><p className="py-10 text-center text-sm">{refused}</p></AppShell>;
   const current = TABS.find((t) => t.key === tab)!;
 
   return (
-    <div className="mx-auto max-w-4xl p-4 space-y-4">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Pictures</h1>
-        <p className="text-sm text-muted-foreground">Players' own art. Nobody else sees a picture until you approve it here.</p>
-      </div>
-      <div role="tablist" aria-label="Pictures" className="flex gap-1 border-b">
+    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Nobody else sees a picture until you approve it here.">
+      <div className="space-y-4">
+      <div role="tablist" aria-label="Pictures" className="flex gap-1.5">
         {TABS.map((t) => (
           <button
             key={t.key}
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`min-h-11 px-3 -mb-px border-b-2 text-sm ${tab === t.key ? "border-primary font-semibold" : "border-transparent text-muted-foreground"}`}
+            className="pick flex-1 px-2"
           >
             {t.label}{t.key === "pending" && waiting > 0 ? ` (${waiting})` : ""}
           </button>
@@ -81,7 +79,7 @@ function ArtReviewPage() {
       {items?.length === 0 && <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{current.empty}</p>}
       <ul className="grid gap-4 sm:grid-cols-2">
         {items?.map((it) => (
-          <li key={it.id} className="rounded-xl border bg-card overflow-hidden flex flex-col">
+          <li key={it.id} className="prism-panel flex flex-col overflow-hidden rounded-xl border">
             <div
               className="flex items-center justify-center h-56"
               style={{ background: it.kind === "piece" ? "repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 112px 112px" : "var(--muted)" }}
@@ -90,7 +88,7 @@ function ArtReviewPage() {
             </div>
             <div className="p-3 space-y-2 flex-1 flex flex-col">
               <div>
-                <div className="font-semibold">
+                <div className="title-card">
                   {it.link ? <a href={it.link} target="_blank" rel="noreferrer" className="underline">{it.name}</a> : it.name}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -105,13 +103,13 @@ function ArtReviewPage() {
               )}
               <div className="flex gap-2 mt-auto pt-1">
                 {(it.status !== "approved" || it.reports.length > 0) && (
-                  <Button className="flex-1 min-h-11" disabled={busy === it.id} onClick={() => decide(it, true)}>
-                    <Check className="h-4 w-4 mr-1" /> {it.status === "approved" ? "It's fine" : "Approve"}
+                  <Button className="flex-1" disabled={busy === it.id} onClick={() => decide(it, true)}>
+                    <Check /> {it.status === "approved" ? "It's fine" : "Approve"}
                   </Button>
                 )}
                 {it.status !== "rejected" && (
-                  <Button variant="outline" className="flex-1 min-h-11" disabled={busy === it.id} onClick={() => decide(it, false)}>
-                    <EyeOff className="h-4 w-4 mr-1" /> Hide
+                  <Button variant="outline" className="flex-1" disabled={busy === it.id} onClick={() => decide(it, false)}>
+                    <EyeOff /> Hide
                   </Button>
                 )}
               </div>
@@ -119,6 +117,7 @@ function ArtReviewPage() {
           </li>
         ))}
       </ul>
-    </div>
+      </div>
+    </AppShell>
   );
 }

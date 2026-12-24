@@ -37,7 +37,7 @@ interface AppShellProps {
 export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
   return (
-    <div className="min-h-dvh text-foreground">
+    <div className="min-h-dvh text-foreground [--bar:calc(3.5rem+env(safe-area-inset-top))]">
       {back ? (
         <PageBar title={title} back={back} width={max}>
           {actions ?? <><NotificationsBell /><AdminBadge /><UserMenu /></>}

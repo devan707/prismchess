@@ -14,6 +14,7 @@ import {
 import { Heart, Info, PackageOpen, Plus, Trash2 } from "@/components/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
+import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 
 interface Props {
@@ -95,7 +96,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
   };
 
   const handleDelete = async (row: Row) => {
-    if (!confirm(`Delete "${row.name}"?`)) return;
+    if (!(await ask({ title: `Delete ${row.name}?`, line: "This can't be undone.", yes: "Delete", danger: true }))) return;
     try {
       await remove({ data: { pieceId: row.id } });
       const def = row.def as PieceDef;

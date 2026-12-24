@@ -206,27 +206,27 @@ function OnboardingPage() {
   };
 
   if (!loaded) {
-    return <div className="min-h-screen" />;
+    return <div className="min-h-dvh" />;
   }
 
   const stepIdx = STEPS.indexOf(step);
 
   return (
-    <div className="min-h-screen text-foreground flex flex-col">
+    <div className="min-h-dvh text-foreground flex flex-col">
       <main className="max-w-md w-full mx-auto px-4 py-8 flex-1">
         <div className="text-center mb-6">
           <img src={logoUrl} alt="Prism Chess" width={64} height={64} className="mx-auto h-16 w-16" />
-          <h1 className="font-display text-2xl font-bold mt-3">
+          <h1 className="title-page mt-3">
             {step === "consent" && "Welcome to Prism Chess"}
             {step === "name" && "Pick your name"}
-            {step === "avatar" && "Pick an avatar"}
-            {step === "notify" && "Stay in the loop"}
+            {step === "avatar" && "Pick a picture"}
+            {step === "notify" && "Notifications"}
           </h1>
           <p className="text-sm text-muted-foreground mt-2">
-            {step === "consent" && "A couple of quick agreements before we set up your profile."}
-            {step === "name" && "This is how other players will know you. Keep our suggestion, edit it, or shuffle."}
+            {step === "consent" && "Two quick questions, then pick your name."}
+            {step === "name" && "This is what other players see. Keep ours, change it, or shuffle."}
             {step === "avatar" && "Upload a photo, pick a symbol, or skip."}
-            {step === "notify" && "Optional — turn on push so we can tell you when it's your move."}
+            {step === "notify" && "We can tell you when it's your move."}
           </p>
           <div className="mt-4 flex items-center justify-center gap-1.5" aria-hidden>
             {STEPS.map((s, i) => (
@@ -243,7 +243,7 @@ function OnboardingPage() {
 
         {step === "consent" && (
           <div className="space-y-4">
-            <div className="rounded-lg border bg-card divide-y">
+            <div className="prism-panel rounded-xl border divide-y">
               <label className="flex items-start gap-3 p-3 text-sm">
                 <Checkbox checked={isOldEnough} onCheckedChange={(v) => setIsOldEnough(v === true)} className="mt-0.5" />
                 <span>I&rsquo;m 13 or older.</span>
@@ -258,7 +258,7 @@ function OnboardingPage() {
               </label>
             </div>
 
-            <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+            <label className="flex items-start gap-3 prism-panel rounded-xl border p-3 text-sm">
               <Checkbox checked={emailUpdates} onCheckedChange={(v) => setEmailUpdates(v === true)} className="mt-0.5" />
               <span>
                 <span className="font-medium">Email me news about Prism Chess.</span>
@@ -286,7 +286,7 @@ function OnboardingPage() {
                 <button
                   type="button"
                   onClick={reroll}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  className="-my-2 inline-flex min-h-11 cursor-pointer items-center gap-1 px-1 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <Shuffle className="h-3.5 w-3.5" /> Shuffle
                 </button>
@@ -313,10 +313,10 @@ function OnboardingPage() {
               />
               <p className="text-xs mt-1 min-h-[1em]">
                 {unameStatus === "checking" && <span className="text-muted-foreground">Checking…</span>}
-                {unameStatus === "ok" && <span className="text-primary">✓ Available</span>}
+                {unameStatus === "ok" && <span className="text-primary">That one is free.</span>}
                 {unameStatus === "taken" && <span className="text-destructive">That username isn&rsquo;t available.</span>}
                 {unameStatus === "invalid" && <span className="text-muted-foreground">3–24 lowercase letters, numbers, or underscores.</span>}
-                {unameStatus === "idle" && <span className="text-muted-foreground">Used in URLs.</span>}
+                {unameStatus === "idle" && <span className="text-muted-foreground">The name in your page&rsquo;s address.</span>}
               </p>
             </div>
             <div className="flex gap-2">
@@ -342,7 +342,7 @@ function OnboardingPage() {
             />
 
             <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Or pick a symbol</p>
+              <p className="mb-2 text-sm font-medium">Or pick a symbol</p>
               <div role="radiogroup" aria-label="Avatar symbol" className="grid grid-cols-6 gap-2">
                 {AVATAR_OPTIONS.map((a) => {
                   const selected = !uploadedUrl && emojiAvatar === a;
@@ -381,36 +381,35 @@ function OnboardingPage() {
 
         {step === "notify" && (
           <div className="space-y-4">
-            <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+            <label className="flex items-start gap-3 prism-panel rounded-xl border p-3 text-sm">
               <Checkbox checked={gameplay} onCheckedChange={(v) => setGameplay(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Let me know about gameplay events.</span>
+                <span className="font-medium">Tell me about my games.</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  Your move, challenge accepted, friend requests, and direct messages.
+                  Your move, new games, friend requests and messages.
                 </span>
               </span>
             </label>
             {!push.supported || push.isPreview ? (
-              <div className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
-                Push notifications aren&rsquo;t available here. You can turn them on later from the published app.
+              <div className="prism-panel rounded-xl border p-4 text-sm text-muted-foreground">
+                This browser can&rsquo;t show notifications. You can turn them on later on another device.
               </div>
             ) : push.subscribed ? (
-              <div className="rounded-lg border bg-card p-4 text-sm flex items-center gap-2">
+              <div className="prism-panel rounded-xl border p-4 text-sm flex items-center gap-2">
                 <Bell className="h-4 w-4 text-primary" />
                 Notifications are on. You can change this anytime in Settings.
               </div>
             ) : push.permission === "denied" ? (
-              <div className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+              <div className="prism-panel rounded-xl border p-4 text-sm text-muted-foreground">
                 Your browser has blocked notifications for this site. You can re-enable them in your browser
                 settings and turn them on later from Settings.
               </div>
             ) : (
-              <div className="rounded-lg border bg-card p-4 space-y-3">
+              <div className="prism-panel rounded-xl border p-4 space-y-3">
                 <div className="flex items-start gap-2 text-sm">
                   <Bell className="h-4 w-4 text-primary mt-0.5" />
                   <p>
-                    Turn on push to know when it&rsquo;s your move, when someone accepts your challenge,
-                    or when a friend messages you. Only used for events you opted into.
+                    Your phone or computer shows them even when the game is closed.
                   </p>
                 </div>
                 <Button
@@ -430,11 +429,11 @@ function OnboardingPage() {
             <div className="flex gap-2">
               <Button type="button" variant="ghost" onClick={goPrev} className="flex-1" disabled={busy}>Back</Button>
               <Button type="button" className="flex-1" disabled={busy} onClick={finish}>
-                {busy ? "Saving…" : push.subscribed ? "Finish" : "Skip & finish"}
+                {busy ? "Saving…" : push.subscribed ? "Finish" : "Finish without them"}
               </Button>
             </div>
             {!push.subscribed && push.supported && !push.isPreview && (
-              <p className="text-[11px] text-center text-muted-foreground inline-flex items-center justify-center gap-1 w-full">
+              <p className="text-xs text-center text-muted-foreground inline-flex items-center justify-center gap-1 w-full">
                 <BellOff className="h-3 w-3" /> You can turn notifications on later.
               </p>
             )}

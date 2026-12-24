@@ -200,7 +200,7 @@ function Home() {
               </div>
             </div>
             <div className="mt-3 flex gap-2">
-              <Button className="flex-1" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
+              <Button variant="secondary" className="flex-1" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
               <Button asChild variant="outline"><Link to="/v/$id" params={{ id: featured.id }}>View</Link></Button>
               <InviteButton
                 name={featured.name}

@@ -44,10 +44,10 @@ export function PlayShareSheet({ design }: { design: Design }) {
           ) : (
             <>
               <Button variant="outline" className="w-full" onClick={() => navigate({ to: "/sandbox" })}>
-                <Pencil /> Publish it to share
+                <Pencil /> Open it to share
               </Button>
               <p className="text-xs text-muted-foreground">
-                This game is only on your device. Publish it and it gets a page anyone can open.
+                This game is only on your device. Under Save, share it with everyone, and it gets its own page.
               </p>
             </>
           )}

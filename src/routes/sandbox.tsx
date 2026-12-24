@@ -5,6 +5,7 @@ import { PresetPicker } from "@/components/designer/PresetPicker";
 import { PiecePalette } from "@/components/designer/PiecePalette";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -26,7 +27,8 @@ import { saveSavedGame } from "@/game/library";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
-import { ArrowLeft, Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { generateGameTutorial, suggestGameDescription } from "@/lib/tutorial.functions";
@@ -36,6 +38,8 @@ import { BoardBeside } from "@/components/looks/BoardBeside";
 import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
+
+type Tab = "rules" | "looks" | "save";
 
 export const Route = createFileRoute("/sandbox")({
   validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string } => ({
@@ -58,7 +62,7 @@ function Sandbox() {
   const [design, setDesign] = useState<Design>(() => buildDefaultDesign(8, 8, "classic"));
   const [paletteColor, setPaletteColor] = useState<Color>("w");
   const [mirror, setMirror] = useState(true);
-  const [tab, setTab] = useState<"rules" | "looks">("rules");
+  const [tab, setTab] = useState<Tab>("rules");
   const [audience, setAudience] = useState<Audience>("everyone");
   const [saveName, setSaveName] = useState("");
   const [description, setDescription] = useState("");
@@ -405,12 +409,12 @@ function Sandbox() {
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
     const desc = description.trim();
     if (!desc) {
-      toast.error("Add a description before sharing — players need to know how the game works.");
+      toast.error("Say how it works first, under Save.");
       return;
     }
     setPublishing(true);
     try {
-      toast.info("Publishing — generating tutorial…");
+      toast.info("Sharing it and writing the tutorial…");
       const tutorial = await buildTutorialBestEffort(name, desc);
       const res = await publish({
         data: {
@@ -426,7 +430,7 @@ function Sandbox() {
       setPublishedGameId(res.id);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
-      toast.success(res.updated ? "Updated! Your published variant is refreshed." : "Published! Share link copied to clipboard.");
+      toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't publish");
     } finally {
@@ -436,71 +440,13 @@ function Sandbox() {
 
   return (
     <VariantLooks art={design.art} asMade={audience === "everyone"}>
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-7xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-1" /> Menu
-            </Button>
-          </Link>
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Sandbox</h1>
-            <p className="text-xs text-muted-foreground">Design a board, describe it, then save or play.</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            value={saveName}
-            onChange={(e) => setSaveName(e.target.value)}
-            placeholder="Name this game"
-            className="h-9 w-44"
-          />
-          <Button onClick={handleSave} variant="outline" size="sm" disabled={!!validationError || saving || publishing} title="Save privately to your own library — only you can play it">
-            <Save className="h-4 w-4 mr-1" /> {saving ? "Saving…" : "Save private"}
-          </Button>
-          <Button onClick={handlePublish} variant="outline" size="sm" disabled={!!validationError || saving || publishing} title={publishedGameId ? "Update your existing published listing instead of creating a new one" : "Publish publicly to the community gallery so others can discover and play it"}>
-            <Share2 className="h-4 w-4 mr-1" /> {publishing ? (publishedGameId ? "Updating…" : "Publishing…") : (publishedGameId ? "Update published" : "Publish public")}
-          </Button>
-          <Button onClick={startGame} size="sm" disabled={!!validationError}>
-            <Play className="h-4 w-4 mr-1" /> Play
-          </Button>
-        </div>
-      </header>
-
-      <section className="max-w-7xl mx-auto px-4 pb-2">
-        <div className="rounded-lg border bg-card p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="game-desc" className="text-sm font-display font-semibold">
-              Game description
-              <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">Required to save</span>
-            </Label>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={handleAiDescription}
-              disabled={aiBusy || !!validationError}
-            >
-              <Wand2 className="h-3.5 w-3.5 mr-1" /> {aiBusy ? "Thinking…" : "AI assist"}
-            </Button>
-          </div>
-          <Textarea
-            id="game-desc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={2000}
-            placeholder="What makes this variant fun? Mention the board, custom pieces, and any unusual goals."
-            className="min-h-[72px] resize-y text-sm"
-          />
-          <p className="text-[11px] text-muted-foreground">
-            We use this to generate an AI tutorial that appears the first time someone plays your game.
-          </p>
-        </div>
-      </section>
-
-
-      <main className="max-w-7xl mx-auto px-4 pb-12">
+    <AppShell
+      title="Design a game"
+      back="/create"
+      width="full"
+      className="pt-0"
+      actions={<Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button>}
+    >
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
@@ -536,20 +482,21 @@ function Sandbox() {
             </>
           }
         >
-          <Tabs value={tab} onValueChange={(v) => setTab(v as "rules" | "looks")}>
-            <TabsList className="grid h-auto w-full grid-cols-2">
-              <TabsTrigger value="rules" className="min-h-10">Rules</TabsTrigger>
-              <TabsTrigger value="looks" className="min-h-10">Looks</TabsTrigger>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+            <TabsList>
+              <TabsTrigger value="rules">Rules</TabsTrigger>
+              <TabsTrigger value="looks">Looks</TabsTrigger>
+              <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">
               <p className="text-sm">Change how pieces move and how you win.</p>
-              <div className="w-full flex items-center justify-between text-xs">
+              <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
-                  {design.rows} × {design.cols} · {design.placements.length} pieces placed
+                  {design.rows}×{design.cols}, {design.placements.length} pieces
                 </span>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />
-                  Mirror to Black
+                  <Checkbox checked={mirror} onCheckedChange={(v) => setMirror(v === true)} />
+                  Black mirrors White
                 </label>
               </div>
               <div className="space-y-3">
@@ -562,17 +509,17 @@ function Sandbox() {
                     onRenameUserPreset={renameUserPreset}
                     onDeleteUserPreset={removeUserPreset}
                   />
-                  <div className="rounded-lg border bg-card p-3 space-y-2">
-                    <h3 className="font-display text-sm font-semibold">Pawn swap</h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      Convert every pawn currently on the board to (or from) a Shapeshifter Pawn.
+                  <div className="prism-panel space-y-2 rounded-xl border p-3">
+                    <h3 className="title-card">Pawn swap</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Turn every pawn on the board into a Shapeshifter Pawn, or back.
                     </p>
                     <div className="flex flex-col gap-1.5">
                       <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
-                        Pawns → Shapeshifters
+                        Pawns to Shapeshifters
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
-                        Shapeshifters → Pawns
+                        Shapeshifters to pawns
                       </Button>
                     </div>
                   </div>
@@ -625,10 +572,10 @@ function Sandbox() {
                       if (selectedPiece === id) setSelectedPiece(null);
                     }}
                   />
-                  <div className="rounded-lg border bg-card p-3 space-y-2">
-                    <h3 className="font-display text-sm font-semibold">Built-in custom pieces</h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      Eleven custom pieces ship with the app: King's Hand, Archer, Dragon, Barricade, Portal, Necromancer, Shapeshifter Pawn, Juggernaut, Assassin, Wizard, and Prism. Hover any piece in the palette for details.
+                  <div className="prism-panel space-y-2 rounded-xl border p-3">
+                    <h3 className="title-card">Our special pieces</h3>
+                    <p className="text-xs text-muted-foreground">
+                      King's Hand, Archer, Dragon, Barricade, Portal, Necromancer, Shapeshifter Pawn, Juggernaut, Assassin, Wizard and Prism.
                     </p>
                   </div>
                 </aside>
@@ -646,10 +593,40 @@ function Sandbox() {
                 }}
               />
             </TabsContent>
+            <TabsContent value="save" className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="game-name">Name</Label>
+                <Input id="game-name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="What's it called?" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="game-desc">How it works</Label>
+                  <Button type="button" size="sm" variant="ghost" onClick={handleAiDescription} disabled={aiBusy || !!validationError}>
+                    <Wand2 /> {aiBusy ? "Writing…" : "Write it for me"}
+                  </Button>
+                </div>
+                <Textarea
+                  id="game-desc"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  maxLength={2000}
+                  rows={4}
+                  placeholder="The board, the special pieces, and how you win."
+                />
+                <p className="text-xs text-muted-foreground">New players see this first, and we turn it into a short tutorial.</p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button onClick={handleSave} variant="outline" disabled={!!validationError || saving || publishing}>
+                  <Save /> {saving ? "Saving…" : "Save on this device"}
+                </Button>
+                <Button onClick={handlePublish} variant="outline" disabled={!!validationError || saving || publishing}>
+                  <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update the shared game" : "Share with everyone"}
+                </Button>
+              </div>
+            </TabsContent>
           </Tabs>
         </BoardBeside>
-      </main>
-    </div>
+    </AppShell>
     </VariantLooks>
   );
 }

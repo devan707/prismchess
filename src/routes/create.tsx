@@ -211,7 +211,7 @@ function Create() {
                 ) : loading ? (
                   <Loading />
                 ) : myGames.length === 0 ? (
-                  <EmptyState title="Nothing shared yet" line="Open one of your games, tap Edit, then Publish public." />
+                  <EmptyState title="Nothing shared yet" line="Edit one of your games, then tap Save and Share with everyone." />
                 ) : (
                   <Card className="divide-y">
                     {myGames.map((g) => (
