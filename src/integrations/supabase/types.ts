@@ -441,6 +441,7 @@ export type Database = {
           author_id: string
           body: string
           created_at: string
+          edited_at: string | null
           id: string
           like_count: number
           topic_id: string
@@ -450,6 +451,7 @@ export type Database = {
           author_id: string
           body: string
           created_at?: string
+          edited_at?: string | null
           id?: string
           like_count?: number
           topic_id: string
@@ -459,6 +461,7 @@ export type Database = {
           author_id?: string
           body?: string
           created_at?: string
+          edited_at?: string | null
           id?: string
           like_count?: number
           topic_id?: string
@@ -482,6 +485,7 @@ export type Database = {
           body: string
           category: string | null
           created_at: string
+          edited_at: string | null
           id: string
           is_announcement: boolean
           is_featured: boolean
@@ -503,6 +507,7 @@ export type Database = {
           body: string
           category?: string | null
           created_at?: string
+          edited_at?: string | null
           id?: string
           is_announcement?: boolean
           is_featured?: boolean
@@ -524,6 +529,7 @@ export type Database = {
           body?: string
           category?: string | null
           created_at?: string
+          edited_at?: string | null
           id?: string
           is_announcement?: boolean
           is_featured?: boolean
