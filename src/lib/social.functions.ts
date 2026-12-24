@@ -496,10 +496,8 @@ export const listPublishedGames = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const rows = data ?? [];
     const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
-    const profiles = authorIds.length
-      ? (await supa.from("profiles").select("id, username, display_name, avatar").in("id", authorIds)).data ?? []
-      : [];
-    const byId = new Map(profiles.map((p: { id: string; username: string; display_name: string | null; avatar: string | null }) => [p.id, p]));
+    const { publicProfiles } = await import("@/lib/public-names.server");
+    const byId = await publicProfiles(authorIds);
     return rows.map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
   });
 
@@ -537,10 +535,8 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
 
     const all = [...newest, ...popular, ...archive, ...featuredPub];
     const authorIds = Array.from(new Set(all.map((r) => r.author_id)));
-    const profiles = authorIds.length
-      ? (await supa.from("profiles").select("id, username, display_name, avatar").in("id", authorIds)).data ?? []
-      : [];
-    const byId = new Map(profiles.map((p: { id: string; username: string; display_name: string | null; avatar: string | null }) => [p.id, p]));
+    const { publicProfiles } = await import("@/lib/public-names.server");
+    const byId = await publicProfiles(authorIds);
     const decorate = (r: typeof newest[number]) => {
       const d = r.design as { rows?: number; cols?: number } | null;
       const { design: _design, ...rest } = r;
@@ -562,12 +558,14 @@ export const getPublishedGame = createServerFn({ method: "POST" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
+    // Links carry the slug; the play page only knows the id. Both work.
     const { data: game, error } = await supa
-      .from("published_games").select("*").eq("slug", data.slug).maybeSingle();
+      .from("published_games").select("*")
+      .eq(UuidSchema.safeParse(data.slug).success ? "id" : "slug", data.slug).maybeSingle();
     if (error) throw new Error(error.message);
     if (!game) return null;
-    const { data: author } = await supa
-      .from("profiles").select("id, username, display_name, avatar").eq("id", game.author_id).maybeSingle();
+    const { publicProfiles } = await import("@/lib/public-names.server");
+    const author = (await publicProfiles([game.author_id])).get(game.author_id) ?? null;
     // Resolve remix origin for credit display (only if origin still visible).
     let remixedFrom: { slug: string; name: string; author: { username: string; display_name: string | null } | null } | null = null;
     const remixId = (game as { remixed_from_id?: string | null }).remixed_from_id ?? null;
@@ -578,9 +576,7 @@ export const getPublishedGame = createServerFn({ method: "POST" })
         .eq("id", remixId)
         .maybeSingle();
       if (orig && !orig.is_hidden) {
-        const { data: origProf } = await supa
-          .from("profiles").select("username, display_name").eq("id", orig.author_id).maybeSingle();
-        remixedFrom = { slug: orig.slug, name: orig.name, author: (origProf ?? null) as { username: string; display_name: string | null } | null };
+        remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
     return { game, author, remixedFrom };
@@ -695,10 +691,8 @@ export const listComments = createServerFn({ method: "POST" })
       .limit(500);
     if (error) throw new Error(error.message);
     const authorIds = Array.from(new Set((rows ?? []).map((r) => r.author_id)));
-    const profiles = authorIds.length
-      ? (await supa.from("profiles").select("id, username, display_name, avatar").in("id", authorIds)).data ?? []
-      : [];
-    const byId = new Map(profiles.map((p: { id: string; username: string; display_name: string | null; avatar: string | null }) => [p.id, p]));
+    const { publicProfiles } = await import("@/lib/public-names.server");
+    const byId = await publicProfiles(authorIds);
     return (rows ?? []).map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
   });
 

@@ -112,8 +112,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Prism Chess — Design your own variant" },
       { name: "twitter:description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
-      { property: "og:image", content: "https://kingdom-chess.lovable.app/og-banner.jpg" },
-      { name: "twitter:image", content: "https://kingdom-chess.lovable.app/og-banner.jpg" },
+      { property: "og:image", content: "https://prismchess.app/og-banner.jpg" },
+      { name: "twitter:image", content: "https://prismchess.app/og-banner.jpg" },
     ],
     links: [
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },

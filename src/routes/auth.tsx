@@ -45,7 +45,8 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) goAfterSignIn();
+      // A guest has a session but no account yet, so let them sign in or up.
+      if (data.user && !data.user.is_anonymous) goAfterSignIn();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

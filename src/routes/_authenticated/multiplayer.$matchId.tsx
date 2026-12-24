@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,15 +10,18 @@ import { Board } from "@/components/chess/Board";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
-import { Home, Flag, RefreshCw, Clock, Copy, Handshake, UserPlus } from "lucide-react";
+import { Home, Flag, RefreshCw, Clock, Handshake, UserPlus } from "lucide-react";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { sendFriendRequest } from "@/lib/social.functions";
 import {
-  getMatch, resign, claimTimeout, markReady,
+  cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady,
 } from "@/lib/multiplayer.functions";
 import {
   formatClock, liveTimeRemaining, useMultiplayerGame, type MatchEvent, type MatchSnapshot,
 } from "@/hooks/useMultiplayerGame";
+import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
+import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
+import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -55,11 +58,12 @@ function MatchPage() {
   const [bootstrap, setBootstrap] = useState<Awaited<ReturnType<typeof getMatch>> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetchMatch({ data: { matchId } })
       .then(setBootstrap)
       .catch((e) => setLoadError(e instanceof Error ? e.message : "Failed to load match"));
   }, [fetchMatch, matchId]);
+  useEffect(() => { setBootstrap(null); setLoadError(null); load(); }, [load]);
 
   if (loadError) {
     return (
@@ -73,10 +77,11 @@ function MatchPage() {
     return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading match…</div>;
   }
 
-  return <Game matchId={matchId} bootstrap={bootstrap} />;
+  return <Game matchId={matchId} bootstrap={bootstrap} onFriendJoined={load} />;
 }
 
-function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>> }) {
+function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>>; onFriendJoined: () => void }) {
+  const { user } = Route.useRouteContext();
   const initialMatch: MatchSnapshot = {
     id: bootstrap.match.id,
     host_id: bootstrap.match.host_id,
@@ -107,6 +112,8 @@ function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<Retu
       initialEvents={initialEvents}
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
+      playingAsGuest={isGuestUser(user)}
+      onFriendJoined={onFriendJoined}
     />
   );
 }
@@ -119,15 +126,19 @@ interface AGV {
   initialEvents: MatchEvent[];
   hostName: string;
   guestName: string | null;
+  playingAsGuest: boolean;
+  onFriendJoined: () => void;
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName }: AGV) {
+function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, onFriendJoined }: AGV) {
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
   const claimFn = useServerFn(claimTimeout);
   const addFriendFn = useServerFn(sendFriendRequest);
   const readyFn = useServerFn(markReady);
+  const cancelFn = useServerFn(cancelChallenge);
+  const inviteLinkFn = useServerFn(getMyInviteLink);
 
   const [flipped] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -236,30 +247,42 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     try { await resignFn({ data: { matchId } }); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
-  const shareUrl = `${typeof window === "undefined" ? "" : window.location.origin}/multiplayer/join/${match.id}`;
-  const copyShare = () => {
-    navigator.clipboard.writeText(shareUrl).then(
-      () => toast.success("Link copied"),
-      () => toast.error("Couldn't copy"),
-    );
+  // Waiting for a friend: show the link to send, right on the board.
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const waiting = match.status === "open" && meId === match.host_id;
+  useEffect(() => {
+    if (!waiting) return;
+    inviteLinkFn({ data: { matchId } })
+      .then((r) => {
+        if (r.shareToken) setInviteUrl(`${window.location.origin}/multiplayer/join/${encodeURIComponent(r.shareToken)}`);
+      })
+      .catch(() => {});
+  }, [waiting, inviteLinkFn, matchId]);
+  const handleCancelInvite = async () => {
+    try {
+      await cancelFn({ data: { matchId } });
+      toast.success("Invite cancelled");
+      navigate({ to: "/" });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't cancel"); }
   };
+
+  // The friend's name isn't in the live update, so fetch it once they sit down.
+  const seatTaken = !!match.guest_id;
+  useEffect(() => {
+    if (seatTaken && !guestName) onFriendJoined();
+  }, [seatTaken, guestName, onFriendJoined]);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
-        <Link to="/multiplayer">
-          <Button variant="ghost" size="icon" aria-label="Lobby"><Home className="h-4 w-4" /></Button>
+        <Link to={playingAsGuest ? "/" : "/multiplayer"}>
+          <Button variant="ghost" size="icon" aria-label={playingAsGuest ? "Home" : "Lobby"}><Home className="h-4 w-4" /></Button>
         </Link>
         <div className="text-sm font-display truncate">{banner}</div>
         <div className="flex items-center gap-1">
-          {opponentId && amPlayer && (
+          {opponentId && amPlayer && !playingAsGuest && (
             <Button variant="ghost" size="icon" aria-label="Add friend" title="Add opponent as friend" onClick={handleAddFriend}>
               <UserPlus className="h-4 w-4" />
-            </Button>
-          )}
-          {match.status === "open" && (
-            <Button variant="ghost" size="sm" onClick={copyShare}>
-              <Copy className="h-3 w-3 mr-1" /> Invite
             </Button>
           )}
           {match.status === "active" && amPlayer && (
@@ -311,6 +334,16 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {myPendingDrawOffer && amPlayer && !incomingDrawOffer && (
           <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card/50 px-3 py-1.5 text-xs text-muted-foreground text-center">
             Draw offer sent — waiting for opponent
+          </div>
+        )}
+        {waiting && (
+          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 space-y-3">
+            <div className="text-center space-y-1">
+              <div className="font-display font-semibold">Send this link to your friend</div>
+              <p className="text-xs text-muted-foreground">They tap it and play. You can close this page and come back.</p>
+            </div>
+            {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} />}
+            <Button variant="ghost" size="sm" className="w-full" onClick={handleCancelInvite}>Cancel this invite</Button>
           </div>
         )}
         <PlayerStrip name={topName} time={topTime} isTurn={topIsTurn} tc={match.time_control} />
@@ -402,9 +435,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               <div className="text-xs text-muted-foreground">Rematch declined.</div>
             )}
             <div className="flex gap-2 justify-center flex-wrap">
-              <Link to="/multiplayer">
-                <Button size="sm" variant="outline"><Home className="h-3 w-3 mr-1" /> Lobby</Button>
-              </Link>
+              {!playingAsGuest && (
+                <Link to="/multiplayer">
+                  <Button size="sm" variant="outline"><Home className="h-3 w-3 mr-1" /> Lobby</Button>
+                </Link>
+              )}
               {amPlayer && !incomingRematchOffer && (
                 <Button
                   size="sm"
@@ -421,10 +456,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                   {myPendingRematchOffer ? "Rematch offered" : "Rematch"}
                 </Button>
               )}
-              <Button size="sm" variant="outline" onClick={() => navigate({ to: "/multiplayer" })}>New game</Button>
+              <Button size="sm" variant="outline" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>New game</Button>
             </div>
           </div>
         )}
+        {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
       </main>
 
       {pendingPromotion && (
@@ -436,7 +472,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           onChoose={(p) => { confirmPromotion(p); cancelPromotion(); }}
         />
       )}
-      {amPlayer && (match.status === "active" || match.status === "finished") && (
+      {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
         <MatchChatPanel matchId={matchId} meId={meId} />
       )}
     </div>

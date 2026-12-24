@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { ArrowLeft } from "lucide-react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
-import { supabase } from "@/integrations/supabase/client";
+import { getAccountUser } from "@/lib/guest";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({
@@ -34,12 +34,12 @@ function NewPiece() {
       // Try the user's own piece first (preserves "duplicate one of mine" UX).
       // If not found (not signed in, or someone else's piece), fall back to the
       // public detail fetch so any public piece can be remixed.
-      const { data: sess } = await supabase.auth.getSession();
-      const mine = sess.session ? await getMine({ data: { slug: from } }).catch(() => null) : null;
+      const me = await getAccountUser();
+      const mine = me ? await getMine({ data: { slug: from } }).catch(() => null) : null;
       if (mine) return { ...mine, _ownByMe: true as const };
       const pub = await getPublic({ data: { slug: from } });
       if (!pub) return null;
-      const myId = sess.session?.user.id ?? null;
+      const myId = me?.id ?? null;
       return { ...pub, _ownByMe: !!myId && pub.author_id === myId };
     },
     enabled: !!from,

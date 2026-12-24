@@ -82,7 +82,7 @@ function LobbyPage() {
     }
   };
 
-  const activeMine = mine.filter((m) => m.status === "active" || m.status === "open");
+  const activeMine = mine.filter((m) => m.status === "active" || m.status === "open" || m.status === "ready_check");
   const finishedMine = mine.filter((m) => m.status === "finished" || m.status === "aborted");
 
   return (

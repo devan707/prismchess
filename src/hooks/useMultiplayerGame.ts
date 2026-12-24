@@ -5,7 +5,7 @@ import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/ga
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { sfx } from "@/lib/sfx";
-import { submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
+import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
 import { toast } from "sonner";
 
 export interface MatchEvent {
@@ -51,6 +51,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
   const [selectedDrop, setSelectedDrop] = useState<PieceId | null>(null);
   const submitFn = useServerFn(submitMove);
+  const fetchMatch = useServerFn(getMatch);
   const markFinishedFn = useServerFn(markFinished);
   const offerDrawFn = useServerFn(offerDraw);
   const respondDrawFn = useServerFn(respondDraw);
@@ -90,6 +91,42 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     lastTerminalReportedRef.current = key;
     markFinishedFn({ data: { matchId, reason, winner } }).catch(() => {});
   }, [status, match.status, amPlayer, markFinishedFn, matchId]);
+
+  // Live updates stop when a phone puts the tab to sleep, which happens every
+  // time someone leaves to send the invite link. So catch up from the server when
+  // the tab comes back, and now and then while waiting on the other player.
+  const movesPlayed = useRef(moves.length);
+  movesPlayed.current = moves.length;
+  const catchUp = useCallback(async () => {
+    try {
+      const fresh = await fetchMatch({ data: { matchId } });
+      const serverMoves = (fresh.moves ?? []).map((m) => m.move as unknown as Move);
+      // A move went through while this was on its way: this copy is out of date.
+      if (serverMoves.length < movesPlayed.current) return;
+      setMoves((prev) => (serverMoves.length > prev.length ? serverMoves : prev));
+      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
+      setEvents((prev) => {
+        const known = new Set(prev.map((e) => e.id));
+        const added = ((fresh.events ?? []) as unknown as MatchEvent[]).filter((e) => !known.has(e.id));
+        return added.length ? [...prev, ...added] : prev;
+      });
+    } catch {
+      /* offline: the next try catches up */
+    }
+  }, [fetchMatch, matchId]);
+  const waitingOnThem = match.status === "open" || match.status === "ready_check" || (match.status === "active" && match.turn !== myColor);
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("online", onShow);
+    const every = waitingOnThem ? (match.status === "active" ? 10_000 : 4_000) : 0;
+    const timer = every ? window.setInterval(onShow, every) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("online", onShow);
+      if (timer) window.clearInterval(timer);
+    };
+  }, [catchUp, waitingOnThem, match.status]);
 
   // Realtime subscriptions
   useEffect(() => {

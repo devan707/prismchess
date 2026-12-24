@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Home, Heart, MessageSquare, Play, Trash2, Pencil, Wand2, Swords } from "lucide-react";
-import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
+import { Home, Heart, MessageSquare, Play, Trash2, Pencil, Wand2 } from "lucide-react";
+import { InviteButton } from "@/components/multiplayer/InviteButton";
+import { shareImagePath, shareMeta } from "@/lib/share";
+import { getAccountUser } from "@/lib/guest";
 import {
   getPublishedGame, listComments, addComment, deleteComment, toggleLike, getMyLikeState,
 } from "@/lib/social.functions";
@@ -13,7 +15,6 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeleteGameComment, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
-import { supabase } from "@/integrations/supabase/client";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import type { Design } from "@/game/types";
 import type { GameTutorial } from "@/game/tutorials";
@@ -22,17 +23,27 @@ import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/g/$slug")({
-  head: () => ({
-    meta: [
-      { title: "Shared game — Prism Chess" },
-      { name: "description", content: "A custom chess variant shared on Prism Chess." },
-    ],
-  }),
+  loader: ({ params }) => getPublishedGame({ data: { slug: params.slug } }),
+  head: ({ loaderData }) => {
+    const g = loaderData?.game;
+    if (!g || g.is_hidden) return { meta: [{ title: "Shared game | Prism Chess" }] };
+    const by = loaderData.author ? ` by ${loaderData.author.display_name ?? loaderData.author.username}` : "";
+    return {
+      meta: shareMeta({
+        title: `${g.name}${by} | Prism Chess`,
+        description: g.description || `A chess variant${by}. Play it free in your browser.`,
+        path: `/g/${g.slug}`,
+        image: shareImagePath("g", g.slug),
+        imageAlt: `The starting board of ${g.name}`,
+      }),
+    };
+  },
   component: SharedGamePage,
 });
 
 function SharedGamePage() {
   const { slug } = Route.useParams();
+  const loaded = Route.useLoaderData();
   const navigate = useNavigate();
   const fetchGame = useServerFn(getPublishedGame);
   const fetchComments = useServerFn(listComments);
@@ -47,35 +58,33 @@ function SharedGamePage() {
 
   type GameRes = Awaited<ReturnType<typeof getPublishedGame>>;
   type Comment = Awaited<ReturnType<typeof listComments>>[number];
-  const [data, setData] = useState<GameRes>(null);
+  const [data, setData] = useState<GameRes>(loaded);
   const [comments, setComments] = useState<Comment[]>([]);
   const [meId, setMeId] = useState<string | null>(null);
   const [liked, setLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState(0);
+  const [likeCount, setLikeCount] = useState(loaded?.game.like_count ?? 0);
   const [body, setBody] = useState("");
-  const [challengeOpen, setChallengeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [promoTarget, setPromoTarget] = useState<PromotionTarget | null>(null);
 
   useEffect(() => {
     (async () => {
-      const { data: u } = await supabase.auth.getUser();
-      setMeId(u.user?.id ?? null);
-      const g = await fetchGame({ data: { slug } });
+      const user = await getAccountUser();
+      setMeId(user?.id ?? null);
+      const g = loaded;
       setData(g);
       if (g) {
         setLikeCount(g.game.like_count);
         const c = await fetchComments({ data: { gameId: g.game.id } });
         setComments(c);
-        if (u.user) {
+        if (user) {
           const ls = await fetchLike({ data: { gameId: g.game.id } });
           setLiked(ls.liked);
         }
       }
     })();
-  }, [slug]);
+  }, [loaded, fetchComments, fetchLike]);
 
-  if (data === null) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
   if (!data) return <div className="min-h-screen flex flex-col items-center justify-center gap-3"><p className="text-sm text-muted-foreground">Game not found.</p><Link to="/"><Button size="sm">Home</Button></Link></div>;
 
   const { game, author, remixedFrom } = data;
@@ -96,7 +105,7 @@ function SharedGamePage() {
     try {
       const r = await like({ data: { gameId: game.id } });
       setLiked(r.liked);
-      setLikeCount((c) => c + (r.liked ? 1 : -1));
+      setLikeCount((c: number) => c + (r.liked ? 1 : -1));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
@@ -169,13 +178,11 @@ function SharedGamePage() {
 
           <div className="flex flex-wrap items-center gap-2 mt-4">
             <Button size="sm" onClick={handlePlay}><Play className="h-3 w-3 mr-1" /> Play vs AI</Button>
-            <Button size="sm" variant="outline" onClick={() => setChallengeOpen(true)}>
-              <Swords className="h-3 w-3 mr-1" /> Create a challenge
-            </Button>
+            <InviteButton name={game.name} design={game.design as unknown as Design} />
             <Button size="sm" variant={liked ? "default" : "outline"} onClick={handleLike}>
               <Heart className={`h-3 w-3 mr-1 ${liked ? "fill-current" : ""}`} /> {likeCount}
             </Button>
-            <ShareGameButton slug={game.slug} name={game.name} description={game.description} />
+            <ShareGameButton slug={game.slug} name={game.name} />
             {(meId === game.author_id || isModOrAdmin) ? (
               <Button size="sm" variant="outline" onClick={() => navigate({ to: "/sandbox", search: { edit: game.id } as never })}>
                 <Pencil className="h-3 w-3 mr-1" /> Edit
@@ -285,11 +292,6 @@ function SharedGamePage() {
           )}
         </section>
       </main>
-      <CreateChallengeDialog
-        open={challengeOpen}
-        onOpenChange={setChallengeOpen}
-        presetDesign={{ design: game.design as unknown as Design, name: game.name }}
-      />
       <PromoteAnnouncementDialog target={promoTarget} onClose={() => setPromoTarget(null)} />
     </div>
   );

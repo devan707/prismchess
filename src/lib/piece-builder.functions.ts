@@ -406,11 +406,8 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
       created_at: string; author_id: string; image_url: string | null; is_hidden: boolean;
       is_featured: boolean; remixed_from_id: string | null; movement_summary: string | null;
     };
-    const { data: prof } = await sb
-      .from("profiles")
-      .select("username, display_name")
-      .eq("id", typedRow.author_id)
-      .maybeSingle();
+    const { publicProfiles } = await import("@/lib/public-names.server");
+    const prof = (await publicProfiles([typedRow.author_id])).get(typedRow.author_id) ?? null;
     // Look up the remix origin (only if still public/visible) for credit display.
     let remixedFrom: { slug: string; name: string; author: { username: string; display_name: string | null } | null } | null = null;
     if (typedRow.remixed_from_id) {
@@ -420,8 +417,7 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
         .eq("id", typedRow.remixed_from_id)
         .maybeSingle();
       if (orig && orig.visibility === "public" && !orig.is_hidden) {
-        const { data: origProf } = await sb
-          .from("profiles").select("username, display_name").eq("id", orig.author_id).maybeSingle();
+        const origProf = (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null;
         remixedFrom = { slug: orig.slug, name: orig.name, author: (origProf ?? null) as { username: string; display_name: string | null } | null };
       }
     }

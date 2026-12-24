@@ -1,6 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { InviteButton } from "@/components/multiplayer/InviteButton";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { publishedDesign as designOf } from "@/lib/published-design";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -130,7 +133,7 @@ function Home() {
       try {
         const ms = await listMyMatches();
         if (cancelled) return;
-        const ongoing = ms.find((m) => m.status === "active" || m.status === "pending");
+        const ongoing = ms.find((m) => ["active", "ready_check", "open"].includes(m.status));
         setActiveMatch(ongoing ?? null);
       } catch { /* ignore */ }
     })();
@@ -185,8 +188,10 @@ function Home() {
                     <Swords className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">Active multiplayer match</div>
-                    <div className="text-xs text-muted-foreground">Tap to return to the board</div>
+                    <div className="font-semibold truncate">{activeMatch.design_name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {activeMatch.status === "open" ? "Waiting for your friend. Tap to send the link again." : "Tap to return to the board"}
+                    </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-muted-foreground" />
                 </Card>
@@ -238,9 +243,12 @@ function Home() {
               >
                 <Play className="h-4 w-4 mr-1" /> Play
               </button>
-              <Link to="/lobby" className="flex-shrink-0">
-                <Button variant="outline" className="rounded-sm h-10">More</Button>
-              </Link>
+              <InviteButton
+                name={featured.name}
+                design={() => Promise.resolve(featured.build())}
+                size="default"
+                className="rounded-sm h-10"
+              />
             </div>
           </Card>
         </section>
@@ -365,9 +373,13 @@ function Home() {
                         <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
                         <span className="inline-flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
                       </div>
-                      <Button size="sm" className="w-full" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
-                        <Play className="h-3 w-3 mr-1" /> Play
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" className="flex-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
+                          <Play className="h-3 w-3 mr-1" /> Play
+                        </Button>
+                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="outline" iconOnly />
+                        <ShareGameButton slug={g.slug} name={g.name} iconOnly />
+                      </div>
                     </Card>
                   </Link>
                 ))}
@@ -403,9 +415,13 @@ function Home() {
                         <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
                         <span className="inline-flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
                       </div>
-                      <Button size="sm" className="w-full" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
-                        <Play className="h-3 w-3 mr-1" /> Play
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" className="flex-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
+                          <Play className="h-3 w-3 mr-1" /> Play
+                        </Button>
+                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="outline" iconOnly />
+                        <ShareGameButton slug={g.slug} name={g.name} iconOnly />
+                      </div>
                     </Card>
                   </Link>
                 ))}
