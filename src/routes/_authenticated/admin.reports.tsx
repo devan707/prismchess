@@ -110,6 +110,11 @@ function ReportsPage() {
                   </div>
                   <div className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</div>
                 </div>
+                {r.reply ? (
+                  <Link to="/forum/$topicId" params={{ topicId: r.reply.topic_id }} className="mt-1 block border-l-2 pl-2 text-muted-foreground whitespace-pre-wrap break-words hover:text-foreground">
+                    {r.reply.body}
+                  </Link>
+                ) : null}
                 {r.reason ? <p className="mt-1 whitespace-pre-wrap">{r.reason}</p> : null}
                 {r.status === "open" ? (
                   <div className="mt-2 flex gap-2">

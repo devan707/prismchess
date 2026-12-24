@@ -141,6 +141,8 @@ export type Database = {
       }
       announcements: {
         Row: {
+          to_forum: boolean
+          pictures: Json
           active: boolean
           body: string
           created_at: string
@@ -156,6 +158,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          to_forum?: boolean
+          pictures?: Json
           active?: boolean
           body: string
           created_at?: string
@@ -171,6 +175,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          to_forum?: boolean
+          pictures?: Json
           active?: boolean
           body?: string
           created_at?: string
@@ -431,6 +437,8 @@ export type Database = {
       }
       forum_topics: {
         Row: {
+          update_kind: string | null
+          pictures: Json
           author_id: string
           body: string
           category: string | null
@@ -450,6 +458,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          update_kind?: string | null
+          pictures?: Json
           author_id: string
           body: string
           category?: string | null
@@ -469,6 +479,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          update_kind?: string | null
+          pictures?: Json
           author_id?: string
           body?: string
           category?: string | null
@@ -1362,6 +1374,7 @@ export type Database = {
         Returns: string
       }
       share_active_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      latest_update: { Args: never; Returns: Json }
       player_page: { Args: { _username: string }; Returns: Json }
       record_creation_plays: {
         Args: { _game_id: string | null; _piece_def_ids: string[]; _player: string | null }

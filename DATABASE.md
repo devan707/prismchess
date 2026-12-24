@@ -68,6 +68,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `forum_topics`, `forum_replies`, `forum_likes` — community forum.
 - `topic_suggestions` — user-submitted topic suggestions.
 - `announcements`, `announcement_reads` — admin announcements + welcome modal state.
+  An inactive one is a draft. Publishing one with `to_forum` opens a topic in the forum's
+  Updates section (`forum_topics.category = 'updates'`, with `update_kind` and `pictures`).
+- `latest_update()` — the newest "What's new" post for the home page, signed out or not.
 
 ### Admin
 

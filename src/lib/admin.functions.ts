@@ -279,7 +279,14 @@ export const adminListReports = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return data ?? [];
+    // Show what a reported forum reply says and where it is.
+    const replyIds = (data ?? []).filter((r) => r.target_type === "forum_reply").map((r) => r.target_id);
+    const replies = new Map<string, { topic_id: string; body: string }>();
+    if (replyIds.length) {
+      const { data: found } = await context.supabase.from("forum_replies").select("id, topic_id, body").in("id", replyIds);
+      for (const f of found ?? []) replies.set(f.id, { topic_id: f.topic_id, body: f.body.slice(0, 500) });
+    }
+    return (data ?? []).map((r) => ({ ...r, reply: replies.get(r.target_id) ?? null }));
   });
 
 export const adminResolveReport = createServerFn({ method: "POST" })
