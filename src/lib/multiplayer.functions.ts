@@ -523,7 +523,17 @@ export const submitMove = createServerFn({ method: "POST" })
       });
     }
 
-    return { ok: true };
+    // The mover's own screen goes by this, so it's right even when live updates are down.
+    return {
+      ok: true,
+      turn: ruling.nextTurn as string,
+      status: outcome ? "finished" : "active",
+      result: (outcome?.result ?? null) as string | null,
+      result_reason: (outcome?.reason ?? null) as string | null,
+      white_time_ms: meColor === "w" ? moverNewTime : Number(match.white_time_ms),
+      black_time_ms: meColor === "b" ? moverNewTime : Number(match.black_time_ms),
+      last_clock_update_at: new Date(now).toISOString(),
+    };
   });
 
 // ─── Resign ────────────────────────────────────────────────────────────────

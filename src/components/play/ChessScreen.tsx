@@ -114,17 +114,18 @@ export function ChessScreen() {
       />
       <LooksRow />
 
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 bg-linear-to-t from-background via-background/90 to-transparent pb-2 pt-5">
-        <Button onClick={() => start(setup)} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
-          {setup.opponent === "computer" && <Play aria-hidden />}
-          {busy ? "One moment…" : START_LABEL[setup.opponent]}
-        </Button>
-      </div>
       {setup.opponent === "online" && (
         <p className="px-1 text-sm text-muted-foreground">
           If nobody is waiting, your game goes in the public lobby so someone can join.
         </p>
       )}
+      {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20">
+        <Button onClick={() => start(setup)} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
+          {setup.opponent === "computer" && <Play aria-hidden />}
+          {busy ? "One moment…" : START_LABEL[setup.opponent]}
+        </Button>
+      </div>
 
       <Dialog open={!!invite} onOpenChange={(open) => !open && closeInvite()}>
         <DialogContent className="sm:max-w-md">

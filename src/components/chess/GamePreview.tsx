@@ -118,8 +118,8 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
       </div>
 
       <div>
-        <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
-          Pieces in play · {rows}×{cols}
+        <div className="mb-1.5 text-sm text-muted-foreground">
+          The pieces, on a {rows}×{cols} board
         </div>
         <ul className="flex flex-wrap gap-1.5">
           {uniquePieces.map(({ id, def }) => (

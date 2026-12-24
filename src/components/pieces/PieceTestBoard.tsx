@@ -173,21 +173,21 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1">
-        <button type="button" className="pick" aria-pressed={tool === "enemy"} onClick={() => setTool("enemy")} className="h-7 px-2 text-xs">
-          <Swords className="h-3 w-3 mr-1" /> Enemy
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="pick" aria-pressed={tool === "enemy"} onClick={() => setTool("enemy")}>
+          <Swords className="h-4 w-4" /> Enemy
         </button>
-        <button type="button" className="pick" aria-pressed={tool === "ally"} onClick={() => setTool("ally")} className="h-7 px-2 text-xs">
-          <Shield className="h-3 w-3 mr-1" /> Ally
+        <button type="button" className="pick" aria-pressed={tool === "ally"} onClick={() => setTool("ally")}>
+          <Shield className="h-4 w-4" /> Friend
         </button>
-        <button type="button" className="pick" aria-pressed={tool === "erase"} onClick={() => setTool("erase")} className="h-7 px-2 text-xs">
-          <Eraser className="h-3 w-3 mr-1" /> Erase
+        <button type="button" className="pick" aria-pressed={tool === "erase"} onClick={() => setTool("erase")}>
+          <Eraser className="h-4 w-4" /> Erase
         </button>
-        <Button type="button" size="sm" variant="ghost" onClick={clearOthers} className="h-7 px-2 text-xs">
+        <Button type="button" size="sm" variant="ghost" onClick={clearOthers} className="h-11">
           Clear pieces
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={reset} className="h-7 px-2 text-xs">
-          <RotateCcw className="h-3 w-3 mr-1" /> Reset
+        <Button type="button" size="sm" variant="ghost" onClick={reset} className="h-11">
+          <RotateCcw className="h-4 w-4" /> Reset
         </Button>
       </div>
 
@@ -259,9 +259,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
       </div>
 
       <p className="text-xs text-muted-foreground leading-snug">
-        Click your piece to {selected ? "deselect" : "highlight legal moves"}.
-        Tool <strong>{tool}</strong> drops/erases pieces on empty squares.
-        {hasMoved && " (Starting-square-only moves are disabled until you reset.)"}
+        {selected ? "Tap a lit square to go there." : "Tap your piece to see where it can go."}
+        {hasMoved && " Its first-move options come back when you reset."}
       </p>
 
       {log.length > 0 && (

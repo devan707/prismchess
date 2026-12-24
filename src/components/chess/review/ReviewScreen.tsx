@@ -8,11 +8,11 @@ import { standardDesign } from "@/game/standard";
 import type { Color, GameState, Move } from "@/game/types";
 import { reviewGame, type GameReview, type MoveReview } from "@/game/chess/review";
 import { toSan } from "@/game/chess/notation";
-import { loadStockfish } from "@/game/chess/stockfish";
+import { dropStockfish, loadStockfish } from "@/game/chess/stockfish";
 import { RATINGS } from "@/game/chess/rating";
 import { BackArrow, BAR } from "@/components/shell/PageBar";
 import { BoardMarks } from "./BoardMarks";
-import { EvalBar, scoreWords } from "./EvalBar";
+import { EvalBar } from "./EvalBar";
 import { ReviewGraph } from "./ReviewGraph";
 import { describeMove, RATING_LOOK } from "./ratings";
 
@@ -110,7 +110,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
       <div className="mx-auto mt-3 grid w-full max-w-5xl gap-4 px-3 md:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="mx-auto w-full max-w-[min(100%,34rem)] space-y-2">
           <EvalBar standing={standing} side={side} />
-          <div className="relative w-full [&>div:first-child]:max-w-none">
+          <div className="pointer-events-none relative w-full [&>div:first-child]:max-w-none">
             <Board state={shown} humanColor={side} flipped={false} quiet legalFor={() => []} onMove={() => false} disabled />
             <BoardMarks
               side={side}
@@ -126,7 +126,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
               <>
                 <Sign rating={current.rating} className="h-8 w-8 text-sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="title-card">
+                  <p className="font-semibold">
                     {current.san} <span className="font-normal text-muted-foreground">{RATING_LOOK[current.rating].name}</span>
                   </p>
                   <p className="text-sm text-muted-foreground">
@@ -156,7 +156,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
           {failed ? (
             <div role="alert" className="space-y-2 prism-panel rounded-xl border p-3 text-sm">
               <p>The review couldn't load. Check your connection and try again. You can still step through the moves.</p>
-              <Button variant="secondary" className="h-11" onClick={() => setAttempt((n) => n + 1)}><RefreshCw /> Try again</Button>
+              <Button variant="secondary" className="h-11" onClick={() => { dropStockfish(); setAttempt((n) => n + 1); }}><RefreshCw /> Try again</Button>
             </div>
           ) : !review?.done ? (
             <div className="space-y-1.5" role="status">
@@ -168,9 +168,8 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
           ) : null}
 
           {review && <ReviewGraph review={review} total={total} at={at} onPick={go} />}
-          {standing && <p className="text-sm text-muted-foreground">{scoreWords(standing)}.</p>}
-          {review?.done && <Summary review={review} names={names} side={side} />}
           <MoveList review={review} states={states} history={history} at={at} onPick={go} />
+          {review?.done && <Summary review={review} names={names} side={side} />}
           <p className="text-xs text-muted-foreground">
             Reviewed by Stockfish 19, free software under the GPL v3.{" "}
             <a className="underline underline-offset-2" href="/engine/README.txt" target="_blank" rel="noreferrer">License and source</a>
@@ -259,7 +258,7 @@ function MoveList({ review, states, history, at, onPick }: {
     );
   };
   return (
-    <ol ref={box} className="relative max-h-72 overflow-y-auto prism-panel rounded-xl border p-1" aria-label="Moves">
+    <ol ref={box} className="relative max-h-48 md:max-h-72 overflow-y-auto prism-panel rounded-xl border p-1" aria-label="Moves">
       {Array.from({ length: Math.ceil(history.length / 2) }, (_, i) => (
         <li key={i} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-1">
           <span className="text-right text-xs tabular-nums text-muted-foreground">{i + 1}.</span>

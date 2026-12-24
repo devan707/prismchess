@@ -63,24 +63,6 @@ export function PieceInfoView({
         <div className="space-y-2">
           <h4 className="title-card">How it moves</h4>
           {movementSummary && <p className="whitespace-pre-wrap text-sm leading-relaxed">{movementSummary}</p>}
-          <div className="space-y-1 text-xs text-muted-foreground">
-            <p>
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5 align-middle" />
-              Move &amp; capture
-              <span className="ml-3 inline-block w-2 h-2 rounded-full border-2 border-emerald-500 mr-1.5 align-middle" />
-              Move only
-              <span className="ml-3 inline-block w-2 h-2 rounded-full bg-red-500 mr-1.5 align-middle" />
-              Capture only
-            </p>
-            <p>
-              <span className="inline-block w-2 h-2 rounded-full bg-sky-500 mr-1.5 align-middle" />
-              Slide
-              <span className="ml-3 inline-block w-3 h-3 rounded-full border-2 border-orange-500 mr-1.5 align-middle" />
-              Ranged
-              <span className="ml-3 inline-block w-2 h-2 rounded-full ring-2 ring-amber-400/70 mr-1.5 align-middle" />
-              Conditional
-            </p>
-          </div>
         </div>
       </div>
     </div>

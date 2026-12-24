@@ -1,4 +1,4 @@
-/** Does a move give up a piece on purpose? Used for the "brilliant" rating. */
+/** Does a move give up a piece on purpose? Used for the "brilliant" and "great" ratings. */
 import { allLegalMoves, applyMoveToState } from "../moves";
 import { applyMove } from "../rules";
 import type { Color, GameState, Move } from "../types";
@@ -30,6 +30,13 @@ function hanging(s: GameState, color: Color): number {
 
 /** Two pawns' worth or more, after counting what the move itself took. */
 const REAL = 2;
+
+/** Just picks up something left hanging, which anyone would do. */
+export function isPlainGain(before: GameState, m: Move): boolean {
+  if (!m.captured) return false;
+  const after = applyMove(before, m);
+  return worth(m.captured) - winsOn(after, m.to.r, m.to.c) >= REAL;
+}
 
 export function isSacrifice(before: GameState, m: Move): boolean {
   const mover = m.piece.color;

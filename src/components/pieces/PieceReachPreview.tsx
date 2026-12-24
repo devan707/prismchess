@@ -132,6 +132,17 @@ function specsForSpecial(def?: PieceDef): {
   }
 }
 
+/** What each dot means. Only the ones on the board are listed under it. */
+const LEGEND: [Marker, string][] = [
+  ["move-capture", "Moves or takes"],
+  ["move-only", "Only moves"],
+  ["capture-only", "Only takes"],
+  ["slide", "Slides"],
+  ["slide-move-only", "Slides, no taking"],
+  ["slide-capture-only", "Slides to take"],
+  ["ranged", "Shoots"],
+];
+
 export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props) {
   const center = Math.floor(size / 2);
 
@@ -226,6 +237,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
     return { map: m, conditional: cond, error: firstError };
   }, [effOptions, effRanged, legacyMovement, legacyCapture, center, size]);
 
+  const used = new Set(map.values());
   const dot = (marker: Marker | undefined, isCond: boolean) => {
     if (!marker) return null;
     const ring = isCond ? "ring-2 ring-amber-400/70 ring-offset-1 ring-offset-transparent" : "";
@@ -282,14 +294,14 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
       {error ? (
         <p className="text-xs text-destructive">{error}</p>
       ) : (
-        <p className="text-xs text-muted-foreground leading-snug">
-          ● piece · <span className="text-emerald-600 dark:text-emerald-400">●</span> move/cap ·{" "}
-          <span className="text-emerald-600 dark:text-emerald-400">○</span> move only ·{" "}
-          <span className="text-red-600 dark:text-red-400">●</span> capture only ·{" "}
-          <span className="text-sky-600 dark:text-sky-400">●</span> slide
-          {effRanged && (effRanged.leaps?.length ?? 0) > 0 && (<> · <span className="text-orange-600 dark:text-orange-400">◎</span> ranged</>)}
-          {" · "}<span className="text-amber-600 dark:text-amber-400">ring</span> = conditional
-        </p>
+        <ul className="flex max-w-[220px] flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+          {LEGEND.filter(([marker]) => used.has(marker)).map(([marker, words]) => (
+            <li key={marker} className="inline-flex items-center gap-1.5">{dot(marker, false)} {words}</li>
+          ))}
+          {conditional.size > 0 && (
+            <li className="inline-flex items-center gap-1.5"><span className="block h-2 w-2 rounded-full ring-2 ring-amber-400/70" /> First move only</li>
+          )}
+        </ul>
       )}
     </div>
   );

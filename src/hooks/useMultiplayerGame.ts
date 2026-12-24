@@ -113,7 +113,8 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("online", onShow);
-    const every = waitingOnThem ? (match.status === "active" ? 10_000 : 4_000) : 0;
+    // On your own turn too, because the other player can resign or offer a draw.
+    const every = match.status === "active" ? (waitingOnThem ? 10_000 : 20_000) : waitingOnThem ? 4_000 : 0;
     const timer = every ? window.setInterval(onShow, every) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onShow);
@@ -190,18 +191,20 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     try {
       await offerDrawFn({ data: { matchId } });
       toast.success("Draw offer sent");
+      void catchUp();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to send offer");
     }
-  }, [offerDrawFn, matchId]);
+  }, [offerDrawFn, matchId, catchUp]);
 
   const respondToDraw = useCallback(async (accept: boolean) => {
     try {
       await respondDrawFn({ data: { matchId, accept } });
+      void catchUp();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to respond");
     }
-  }, [respondDrawFn, matchId]);
+  }, [respondDrawFn, matchId, catchUp]);
 
   // Rematch state derived from match_events. The latest of these wins,
   // and an "accept" carries the new match id in payload so both sides can navigate.
@@ -265,6 +268,11 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       setMoves((prev) => [...prev, m]);
       sendQueue.current = sendQueue.current
         .then(() => submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } }))
+        .then(({ ok, ...now }) => {
+          // Skip it if the answer to this move is already on the board.
+          if (!ok || movesPlayed.current > expectedPly + 1) return;
+          setMatch((prev) => ({ ...prev, ...(now as Partial<MatchSnapshot>) }));
+        })
         .catch((err: Error) => {
           // Rollback
           setMoves((prev) => prev.slice(0, expectedPly));
@@ -361,6 +369,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   }, [state.registry, state.startingPieceIds]);
 
   return {
+    catchUp,
     match,
     moves,
     state,
