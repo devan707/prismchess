@@ -14,7 +14,7 @@ import { getAccountUser } from "@/lib/guest";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { from?: string } => ({
     from: typeof search.from === "string" ? search.from : undefined,
   }),
   head: () => ({

@@ -66,7 +66,7 @@ export const Route = createFileRoute("/pieces/$slug")({
 function PieceDetail() {
   const { piece } = Route.useLoaderData();
   const navigate = useNavigate();
-  const def: PieceDef = { ...(piece.def as PieceDef), imageUrl: piece.image_url ?? (piece.def as PieceDef).imageUrl };
+  const def: PieceDef = { ...(piece.def as unknown as PieceDef), imageUrl: piece.image_url ?? (piece.def as unknown as PieceDef).imageUrl };
   const [authed, setAuthed] = useState(false);
   const [showcases, setShowcases] = useState<{ id: string; title: string; reply_count: number; like_count: number }[]>([]);
   const [showShowcase, setShowShowcase] = useState(false);
