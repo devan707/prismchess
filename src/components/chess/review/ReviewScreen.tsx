@@ -8,7 +8,7 @@ import { standardDesign } from "@/game/standard";
 import type { Color, GameState, Move } from "@/game/types";
 import { reviewGame, type GameReview, type MoveReview } from "@/game/chess/review";
 import { toSan } from "@/game/chess/notation";
-import { loadStockfish } from "@/game/chess/stockfish";
+import { dropStockfish, loadStockfish } from "@/game/chess/stockfish";
 import { RATINGS } from "@/game/chess/rating";
 import { BackArrow, BAR } from "@/components/shell/PageBar";
 import { BoardMarks } from "./BoardMarks";
@@ -156,7 +156,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
           {failed ? (
             <div role="alert" className="space-y-2 prism-panel rounded-xl border p-3 text-sm">
               <p>The review couldn't load. Check your connection and try again. You can still step through the moves.</p>
-              <Button variant="secondary" className="h-11" onClick={() => setAttempt((n) => n + 1)}><RefreshCw /> Try again</Button>
+              <Button variant="secondary" className="h-11" onClick={() => { dropStockfish(); setAttempt((n) => n + 1); }}><RefreshCw /> Try again</Button>
             </div>
           ) : !review?.done ? (
             <div className="space-y-1.5" role="status">
