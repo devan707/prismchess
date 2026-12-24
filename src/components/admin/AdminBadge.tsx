@@ -16,9 +16,9 @@ export function AdminBadge() {
   const onPurge = async () => {
     try {
       const r = await purge({});
-      toast.success(`Purged ${r.count} stale challenge${r.count === 1 ? "" : "s"}`);
+      toast.success(r.count === 1 ? "Cleared 1 old game" : `Cleared ${r.count} old games`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Purge failed");
+      toast.error(e instanceof Error ? e.message : "Couldn't clear them");
     }
   };
 
@@ -36,20 +36,20 @@ export function AdminBadge() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-56 p-1">
-        <Link to="/admin/reports" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Reports inbox</Link>
-        <Link to="/admin/art" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Pictures to approve</Link>
-        <Link to="/admin/content" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Content library</Link>
+        <Link to="/admin/reports" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Reports and messages</Link>
+        <Link to="/admin/art" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Pictures</Link>
+        <Link to="/admin/content" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Games and pieces</Link>
         <Link to="/admin/announcements" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Announcements</Link>
-        <Link to="/admin/audit" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Audit log</Link>
-        <Link to="/admin/stats" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Stats</Link>
+        <Link to="/admin/audit" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Staff log</Link>
+        <Link to="/admin/stats" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Numbers</Link>
         {isAdmin && (
-          <Link to="/admin/users" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Users</Link>
+          <Link to="/admin/users" className="block rounded px-3 py-2.5 text-sm hover:bg-accent">Players</Link>
         )}
         <button
           onClick={onPurge}
           className="block w-full rounded px-3 py-2.5 text-left text-sm hover:bg-accent"
         >
-          Purge stale challenges
+          Clear old open games
         </button>
       </PopoverContent>
     </Popover>
