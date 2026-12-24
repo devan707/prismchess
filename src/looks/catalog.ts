@@ -76,18 +76,19 @@ export const SETS: PieceSet[] = [
 ];
 export const DEFAULT_SET = "emerald";
 
-const BOARD_NAMES: Record<string, string> = { classic: "Classic" };
-export const BOARDS: BoardTheme[] = [
-  { id: "classic", name: "Classic" },
-  ...[
-    ...new Set(Object.keys(boardFiles).map((p) => /([^/]+)_(light|dark)\.webp$/.exec(p)![1])),
-  ].map((id) => ({
+/** Calm boards first, colorful ones last. A new one goes at the end. */
+const BOARD_ORDER = ["slate", "walnut", "emerald", "night", "classic", "crystal", "rose-gold"];
+const place = (id: string) => BOARD_ORDER.indexOf(id) + 1 || BOARD_ORDER.length + 1;
+
+const boardIds = Object.keys(boardFiles).map((p) => /([^/]+)_(light|dark)\.webp$/.exec(p)![1]);
+export const BOARDS: BoardTheme[] = [...new Set(["classic", ...boardIds])]
+  .sort((a, b) => place(a) - place(b))
+  .map((id) => ({
     id,
-    name: BOARD_NAMES[id] ?? title(id),
+    name: title(id),
     light: boardFiles[`../assets/boards/${id}_light.webp`],
     dark: boardFiles[`../assets/boards/${id}_dark.webp`],
-  })),
-];
+  }));
 
 export const findSet = (id?: string | null) => SETS.find((s) => s.id === id);
 export const findBoard = (id?: string | null) => BOARDS.find((b) => b.id === id);

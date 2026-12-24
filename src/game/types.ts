@@ -80,6 +80,10 @@ export interface PieceDef {
     spec: MovementSpec;
     timing: "before" | "after" | "replace";
   };
+  /** Movement is drawn from its owner's side: up is toward the opponent, for
+   *  White and Black alike. Pieces saved before version 1.2 don't have this and
+   *  keep moving the way they always did, so older games don't change. */
+  facesForward?: true;
   /** Special hand-coded behavior. */
   special?: "pawn" | "dragon" | "portal" | "necromancer" | "shapeshifter" | "juggernaut" | "assassin" | "wizard" | "prism" | "archer" | "shadowKnight" | "twinTower";
   /** Royal: loss of all royal pieces of a color = game over. */

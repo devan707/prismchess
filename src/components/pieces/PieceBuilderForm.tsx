@@ -89,6 +89,7 @@ function buildPieceDef(opts: {
     glyph: opts.emoji,
     emoji: true,
     options: opts.options,
+    facesForward: true,
     description: opts.description,
     builtinCustom: false,
   };
