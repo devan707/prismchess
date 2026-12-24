@@ -116,7 +116,7 @@ function TopicPage() {
                 params={{ slug: sp.slug }}
                 className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-3 flex items-center gap-3 hover:bg-primary/10 transition"
               >
-                <div className="w-12 h-12 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded bg-piece-tile flex items-center justify-center shrink-0">
                   <PieceById id={def.id} color="w" def={def} className="text-3xl" />
                 </div>
                 <div className="min-w-0 flex-1">

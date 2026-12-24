@@ -55,7 +55,11 @@ export function Captured({ state }: { state: GameState }) {
         {pieces.length === 0 ? (
           <span className="text-xs text-muted-foreground italic">—</span>
         ) : (
-          pieces.map((p, i) => <PieceGlyph key={i} piece={p} def={state.registry[p.id]} className="text-2xl" />)
+          pieces.map((p, i) => (
+            <span key={i} className="flex rounded-sm bg-piece-tile p-0.5">
+              <PieceGlyph piece={p} def={state.registry[p.id]} className="text-2xl" />
+            </span>
+          ))
         )}
       </div>
     </div>

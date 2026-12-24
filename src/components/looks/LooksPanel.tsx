@@ -149,7 +149,7 @@ function ForEveryone({ art, maker }: { art: VariantArt; maker: NonNullable<Props
                 onClick={() => setEditing(p.id)}
                 title={p.name}
                 aria-label={`Change the look of ${p.name}`}
-                className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-md border bg-stone-200 dark:bg-stone-600 hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-md border bg-piece-tile hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   art.looks?.[p.id] ? "prism-edge" : ""
                 }`}
               >

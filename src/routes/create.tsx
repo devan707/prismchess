@@ -259,7 +259,7 @@ function Create() {
                     const def: PieceDef = { ...(p.def as unknown as PieceDef), imageUrl: p.image_url ?? (p.def as unknown as PieceDef).imageUrl };
                     return (
                       <div key={p.id} className="flex items-center gap-3 p-3">
-                        <div className="w-10 h-10 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
+                        <div className="w-10 h-10 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
                           <PieceById id={def.id} color="w" def={def} className="text-2xl" />
                         </div>
                         <div className="flex-1 min-w-0">
@@ -328,7 +328,7 @@ function Create() {
                           const def: PieceDef = { ...(p.def as unknown as PieceDef), imageUrl: p.image_url ?? (p.def as unknown as PieceDef).imageUrl };
                           return (
                             <div key={p.id} className="flex items-center gap-3 p-3">
-                              <div className="w-10 h-10 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
+                              <div className="w-10 h-10 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
                                 <PieceById id={def.id} color="w" def={def} className="text-2xl" />
                               </div>
                               <div className="flex-1 min-w-0">

@@ -1,0 +1,11 @@
+{
+  "id": "deep-prism",
+  "name": "Deep prism",
+  "author": "Prism Chess",
+  "order": 2,
+  "board": "stone",
+  "finish": {
+    "white": { "line": "#10151a", "rim": "#c3cbdb", "fill": "linear-gradient(160deg, #eef1f6, #aeb8c9)" },
+    "black": { "line": "#c9d4e6", "rim": "#7d8bb0", "fill": "linear-gradient(160deg, #2b3138, #0d1114)" }
+  }
+}

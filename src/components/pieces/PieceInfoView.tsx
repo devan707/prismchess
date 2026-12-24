@@ -39,7 +39,7 @@ export function PieceInfoView({
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-4">
-        <div className={`${tile} rounded-lg bg-stone-200 dark:bg-stone-700 flex items-center justify-center shrink-0`}>
+        <div className={`${tile} rounded-lg bg-piece-tile flex items-center justify-center shrink-0`}>
           <PieceById id={def.id} color="w" def={def} className={glyphClass} />
         </div>
         <div className="flex-1 min-w-0">

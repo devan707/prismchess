@@ -84,7 +84,9 @@ export function PiecePalette({
                   <X className="h-3 w-3" />
                 </button>
               )}
-              <PieceById id={def.id} color={color} def={def} className="text-3xl" />
+              <span className="flex rounded-sm bg-piece-tile px-1.5 py-0.5">
+                <PieceById id={def.id} color={color} def={def} className="text-3xl" />
+              </span>
               <span className="text-[10px] mt-1 text-muted-foreground truncate w-full text-center">{def.name}</span>
               {reserveCount !== null && (
                 <div className="absolute top-1 right-1 flex items-center gap-0.5">

@@ -173,7 +173,7 @@ function PieceDetail() {
       <main className="max-w-3xl mx-auto px-4 pb-16 space-y-6">
         {/* Hero card */}
         <section className="rounded-xl border bg-card p-6 flex flex-col sm:flex-row items-center gap-6">
-          <div className="w-32 h-32 rounded-lg bg-stone-200 dark:bg-stone-700 flex items-center justify-center shrink-0">
+          <div className="w-32 h-32 rounded-lg bg-piece-tile flex items-center justify-center shrink-0">
             <PieceById id={def.id} color="w" def={def} className="text-7xl" />
           </div>
           <div className="flex-1 min-w-0 text-center sm:text-left">
