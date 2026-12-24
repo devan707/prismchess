@@ -908,6 +908,7 @@ export type Database = {
           onboarded: boolean
           play_email_opt_in: boolean
           privacy_version: string | null
+          show_stats: boolean
           suspended_until: string | null
           tos_accepted_at: string | null
           tos_version: string | null
@@ -929,6 +930,7 @@ export type Database = {
           onboarded?: boolean
           play_email_opt_in?: boolean
           privacy_version?: string | null
+          show_stats?: boolean
           suspended_until?: string | null
           tos_accepted_at?: string | null
           tos_version?: string | null
@@ -950,6 +952,7 @@ export type Database = {
           onboarded?: boolean
           play_email_opt_in?: boolean
           privacy_version?: string | null
+          show_stats?: boolean
           suspended_until?: string | null
           tos_accepted_at?: string | null
           tos_version?: string | null
@@ -1322,6 +1325,7 @@ export type Database = {
           onboarded: boolean
           play_email_opt_in: boolean
           privacy_version: string | null
+          show_stats: boolean
           suspended_until: string | null
           tos_accepted_at: string | null
           tos_version: string | null
@@ -1358,8 +1362,13 @@ export type Database = {
         Returns: string
       }
       share_active_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      player_page: { Args: { _username: string }; Returns: Json }
       record_creation_plays: {
         Args: { _game_id: string | null; _piece_def_ids: string[]; _player: string | null }
+        Returns: undefined
+      }
+      set_profile_favorites: {
+        Args: { _ids: string[]; _kinds: string[] }
         Returns: undefined
       }
       take_rate_limit: {

@@ -756,23 +756,3 @@ export const submitReport = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
-
-// ============ PROFILE LOOKUP ============
-
-export const getPublicProfile = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => z.object({ username: z.string().min(1).max(40) }).parse(i))
-  .handler(async ({ data }) => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data: profile } = await supa
-      .from("profiles").select("id, username, display_name, avatar, created_at").eq("username", data.username).maybeSingle();
-    if (!profile) return null;
-    const { data: games } = await supa
-      .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at")
-      .eq("author_id", profile.id)
-      .order("created_at", { ascending: false });
-    return { profile, games: games ?? [] };
-  });

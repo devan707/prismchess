@@ -14,6 +14,7 @@ import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { setShowStats } from "@/lib/player-page.functions";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 
 const AVATAR_OPTIONS = [
@@ -32,6 +33,7 @@ function ProfilePage() {
   const update = useServerFn(updateMyProfile);
   const updateAvatar = useServerFn(updateMyAvatar);
   const updatePrefsFn = useServerFn(updateNotificationPrefs);
+  const saveShowStats = useServerFn(setShowStats);
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -41,6 +43,8 @@ function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [playEmails, setPlayEmails] = useState(false);
+  const [savedUsername, setSavedUsername] = useState<string | null>(null);
+  const [showStats, setShowStatsState] = useState(true);
   const [gameplay, setGameplay] = useState(true);
   const [tosShown, setTosShown] = useState<string | null>(null);
   const push = usePushNotifications();
@@ -54,6 +58,8 @@ function ProfilePage() {
         setAvatarUrl(p.avatar_url ?? null);
         setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
         setPlayEmails(!!p.play_email_opt_in);
+        setShowStatsState(p.show_stats !== false);
+        setSavedUsername(p.username ?? null);
         setGameplay(p.gameplay_notify_opt_in !== false);
         setTosShown(p.tos_version ?? null);
       }
@@ -96,6 +102,16 @@ function ProfilePage() {
     }
   };
 
+  const toggleShowStats = async (value: boolean) => {
+    setShowStatsState(value);
+    try {
+      await saveShowStats({ data: { show: value } });
+    } catch (err) {
+      setShowStatsState(!value);
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
   const togglePlayEmails = async (value: boolean) => {
     setPlayEmails(value);
     try {
@@ -123,7 +139,7 @@ function ProfilePage() {
       </header>
       <main className="max-w-xl mx-auto px-4 py-6">
         <h1 className="font-display text-2xl font-bold mb-1">Your profile</h1>
-        <p className="text-sm text-muted-foreground mb-6">This is the name people see on the forum.</p>
+        <p className="text-sm text-muted-foreground mb-6">This is the name other players see.</p>
 
         <section className="mb-8">
           <h2 className="font-display text-lg font-semibold mb-3">Avatar</h2>
@@ -183,6 +199,22 @@ function ProfilePage() {
           </div>
           <Button type="submit" disabled={busy}>Save profile</Button>
         </form>
+
+        <section className="mt-10">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold">Your page</h2>
+            {savedUsername && (
+              <Link to="/u/$username" params={{ username: savedUsername }} className="text-sm underline">See your page</Link>
+            )}
+          </div>
+          <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+            <Checkbox checked={showStats} onCheckedChange={(v) => toggleShowStats(v === true)} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Show my stats to other players</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">Games played, won and drawn.</span>
+            </span>
+          </label>
+        </section>
 
         <section className="mt-10">
           <h2 className="font-display text-lg font-semibold mb-3">Notifications &amp; email</h2>

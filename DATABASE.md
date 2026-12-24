@@ -47,6 +47,13 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `dm_threads`, `dm_messages` — 1:1 DMs. Threads use canonical `(user_a, user_b)`.
 - `notifications`, `push_subscriptions` — in-app + web push.
 
+### Player pages
+
+- `player_page(username)` — everything `/u/$username` shows, for signed-in players only.
+  Leaves out the name until the player has chosen one, private and hidden creations, and
+  the stats while `profiles.show_stats` is off.
+- `profile_favorites` — up to three pinned pieces or games, set through `set_profile_favorites()`.
+
 ### Support & email
 
 - `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
