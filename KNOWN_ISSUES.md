@@ -6,35 +6,14 @@ Snapshot at handoff. Update as items are resolved.
 
 ## AI engine limitations
 
-1. **ply24 Lich shuffle (regression fixture).** Root royal-shuffle penalty
-   in `search.ts` (`isRoyalShuffleAtRoot`) doesn't fire on long-range
-   lateral back-rank shuffles because it relies on `revisitsPriorSquare`
-   and a 24-ply lookback. Proposed fix: broaden to "any quiet lateral
-   royal step with a prior same-royal move anywhere in history and no
-   rank change". Not yet implemented.
+The fast engine (see `AI_ENGINE_NOTES.md`) replaced the older one for every
+normal game. The old notes about Lich shuffles, donated Dragons and running out
+of time at depth 1 apply only to the fallback engine.
 
-2. **ply29 Dragon donation (regression fixture).** Safety gate's donation
-   penalty (×3) is overwhelmed by `evaluate.ts`'s threat/king-pressure
-   terms when `oppGain ≈ moverValue`. Proposed fix: hard-reject in
-   `runSafetyGate` when `oppGain >= moverValue * 0.8`, with fallback to
-   the smallest-`oppGain` candidate (not highest `adjusted`). Not yet
-   implemented — held pending broader regression testing.
-
-3. **Depth-1 starvation risk on huge variants.** Iterative deepening can
-   time out before depth 1 finishes on extremely large boards or huge
-   piece sets. A "always complete depth 1" guarantee exists but root
-   candidate ordering may still be incomplete.
-
-4. **Custom piece evaluation is generic.** `evaluate.ts` uses a
-   centralization + mobility heuristic for `u:*` pieces and has no
-   piece-square tables for them. High-value custom pieces can be mis-
-   evaluated.
-
-5. **Qsearch is captures-only.** No quiet-threat extension. Pieces that
-   walk into pin/skewer setups one ply beyond horizon are not seen.
-
-6. **Playbook invalidation is coarse.** Any edit to a variant's piece set
-   invalidates all prior `ai_playbook_stats` rows for that variant.
+1. **Pieces with hand-written powers** (Juggernaut, Portal, Necromancer, linked
+   pairs) are judged by their point value and little else.
+2. **12x12 boards with Portals and Dragons** have so many moves that it looks
+   about half as far ahead as on a normal board.
 
 ---
 
