@@ -63,6 +63,8 @@ export interface LibraryLook {
   name: string;
   group: string;
   art: Art;
+  /** The same picture drawn to match one set, by set id. */
+  finishes?: Record<string, Art>;
 }
 
 /** The look a variant's maker chose. Lives in `Design.art`; every field is optional. */

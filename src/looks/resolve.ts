@@ -57,8 +57,10 @@ function wear(look: PieceLook | undefined, input: ResolveInput): Drawing | null 
       }
       return draw(input.base.looks[look.piece], input);
     }
-    case "library":
-      return draw(input.library[look.id]?.art, input);
+    case "library": {
+      const found = input.library[look.id];
+      return draw(found?.finishes?.[input.set.id], input) ?? draw(found?.art, input);
+    }
     case "upload":
       return draw({ white: look.white, black: look.black }, input);
     default:

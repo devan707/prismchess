@@ -43,9 +43,11 @@ def art():
     """The sets, gallery looks and boards, by the names src/looks/catalog.ts uses."""
     index["art"], index["board"] = {}, {}
     for f in sorted([*root.glob("src/assets/sets/*/*.webp"), *root.glob("src/assets/looks/*/*.webp")]):
+        if "@" in f.parent.name: continue  # share pictures show gallery looks in one finish
         im = Image.open(f); wide = im.width > im.height * 1.5
         # The whole file ships inside the server, so only the everyday set gets more detail.
-        size, colours = (96, 64) if f.parent.name == "emerald" else (80, 32)
+        gallery = f.parent.parent.name == "looks"
+        size, colours = (96, 64) if f.parent.name == "emerald" else (64, 16) if gallery else (80, 32)
         index["art"][f"art:{f.parent.name}/{f.stem}"] = sprite(im, size * 2 if wide else size, size, colours)
     for f in sorted(root.glob("src/assets/boards/*.webp")):
         index["board"][f.stem] = sprite(Image.open(f), 64, 64, 32)

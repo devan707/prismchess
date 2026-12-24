@@ -144,7 +144,9 @@ python3 scripts/pack-art.py board <folder> src/assets/boards
 The letters before the first `_` in a set's file name are the piece id in
 `src/game/pieces.ts`. A picture with no side (`Y_prism.png`) is used for both.
 A gallery folder becomes a group in the picker. "medieval-war" reads as
-"Medieval war".
+"Medieval war". The gallery is drawn in marble. A folder named
+`animals@emerald` holds the same names drawn to match the Emerald set, and is
+used by itself whenever that set is showing.
 
 A new set also needs a `set.json` beside its pictures:
 
