@@ -8,8 +8,9 @@ import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/Pie
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
-import { getAccountUser } from "@/lib/guest";
+import { supabase } from "@/integrations/supabase/client";
 import { getMyProfile } from "@/lib/profile.functions";
+import { getAccountUser } from "@/lib/guest";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({

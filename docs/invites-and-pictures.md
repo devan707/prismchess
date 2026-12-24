@@ -21,6 +21,6 @@
 
 ## Going live
 
-1. Run `20261224240000_guests_invites_and_art_review.sql` after the other 1.2 migrations, together with the code.
+1. Run `20261224233000_guests_invites_and_art_review.sql` in file order with the other 1.2 migrations, together with the code.
 2. Turn on anonymous sign-ins in the Lovable Cloud sign-in settings.
 3. Add guests, uploaded pictures and the `art_pass` cookie to the Privacy page.

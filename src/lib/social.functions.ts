@@ -736,7 +736,7 @@ export const deleteComment = createServerFn({ method: "POST" })
 export const submitReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
-    targetType: z.enum(["user","dm_message","match_message","comment","game","piece","cover","avatar","forum_reply"]),
+    targetType: z.enum(["user","dm_message","match_message","comment","game","forum_reply","piece","cover","avatar"]),
     targetId: UuidSchema,
     reason: z.string().trim().min(1).max(500),
   }).parse(i))

@@ -16,6 +16,7 @@ import { listDiscoveryGames } from "@/lib/social.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { AppShell } from "@/components/shell/AppShell";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
+import { FirstVisitIntro } from "@/components/intro/Intro";
 import { Card } from "@/components/ui/card";
 import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer } from "lucide-react";
 import logoUrl from "@/assets/logo.webp";
@@ -179,6 +180,7 @@ function Home() {
 
   return (
     <AppShell showPlayCta>
+      <FirstVisitIntro />
       <div className="space-y-6">
         <WhatsNewCard />
 

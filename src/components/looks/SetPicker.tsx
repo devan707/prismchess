@@ -17,19 +17,21 @@ interface PickerProps {
   /** null = no choice made here. */
   value: string | null;
   onChange: (id: string | null) => void;
-  /** Name for "no choice", e.g. "Same as the game". */
-  autoLabel: string;
+  /** Name for "no choice", e.g. "Let each game choose". Leave out to hide it. */
+  autoLabel?: string;
   /** Picture for "no choice": what would show. */
-  auto: ReactNode;
+  auto?: ReactNode;
 }
 
 /** Choose a chess set. Each option shows four of its real pieces. */
 export function SetPicker({ value, onChange, autoLabel, auto }: PickerProps) {
   return (
     <div role="radiogroup" aria-label="Chess set" className="grid grid-cols-2 gap-2">
-      <Option selected={value === null} onClick={() => onChange(null)} name={autoLabel}>
-        {auto}
-      </Option>
+      {autoLabel && (
+        <Option selected={value === null} onClick={() => onChange(null)} name={autoLabel}>
+          {auto}
+        </Option>
+      )}
       {SETS.map((s) => (
         <Option key={s.id} selected={value === s.id} onClick={() => onChange(s.id)} name={s.name}>
           <VariantLooks asMade art={{ set: s.id }}>
@@ -45,9 +47,11 @@ export function SetPicker({ value, onChange, autoLabel, auto }: PickerProps) {
 export function BoardPicker({ value, onChange, autoLabel, auto }: PickerProps) {
   return (
     <div role="radiogroup" aria-label="Board" className="grid grid-cols-3 gap-2">
-      <Option selected={value === null} onClick={() => onChange(null)} name={autoLabel}>
-        {auto}
-      </Option>
+      {autoLabel && (
+        <Option selected={value === null} onClick={() => onChange(null)} name={autoLabel}>
+          {auto}
+        </Option>
+      )}
       {BOARDS.map((b) => (
         <Option key={b.id} selected={value === b.id} onClick={() => onChange(b.id)} name={b.name}>
           <BoardSample theme={b} />
@@ -59,7 +63,7 @@ export function BoardPicker({ value, onChange, autoLabel, auto }: PickerProps) {
 
 export function BoardSample({ theme }: { theme: BoardTheme }) {
   return (
-    <span className="grid h-10 grid-cols-4" aria-hidden>
+    <span className="grid h-10 w-full grid-cols-4" aria-hidden>
       {Array.from({ length: 8 }, (_, i) => (
         <span key={i} style={squareStyle(theme, (i + Math.floor(i / 4)) % 2 === 0)} />
       ))}
@@ -71,7 +75,7 @@ export function BoardSample({ theme }: { theme: BoardTheme }) {
 export function SetSample() {
   const { board } = useLooks();
   return (
-    <span className="grid grid-cols-4" aria-hidden>
+    <span className="grid w-full grid-cols-4" aria-hidden>
       {SAMPLE.map(([id, color], i) => (
         <span
           key={id}
@@ -102,12 +106,12 @@ function Option({
       role="radio"
       aria-checked={selected}
       onClick={onClick}
-      className={`cursor-pointer overflow-hidden rounded-md border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`flex cursor-pointer flex-col overflow-hidden rounded-md border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         selected ? "border-foreground ring-2 ring-foreground" : "hover:border-foreground/40"
       }`}
     >
       {children}
-      <span className="block truncate px-2 py-1.5 text-xs font-medium">{name}</span>
+      <span className="block break-words px-2 py-1.5 text-xs font-medium">{name}</span>
     </button>
   );
 }

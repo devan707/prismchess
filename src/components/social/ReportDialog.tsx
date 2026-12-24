@@ -7,7 +7,7 @@ import { Flag } from "lucide-react";
 import { submitReport } from "@/lib/social.functions";
 import { toast } from "sonner";
 
-type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game" | "piece" | "cover" | "avatar" | "forum_reply";
+type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game" | "forum_reply" | "piece" | "cover" | "avatar";
 
 const NAMES: Partial<Record<TargetType, string>> = {
   user: "player", dm_message: "message", match_message: "message", cover: "game or its cover", piece: "piece or its picture", avatar: "profile picture", forum_reply: "reply",

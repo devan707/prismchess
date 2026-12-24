@@ -38,11 +38,14 @@ function PiecesIndex() {
   const [newest, setNewest] = useState<Row[]>([]);
   const [popular, setPopular] = useState<Row[]>([]);
   const [archive, setArchive] = useState<Row[]>([]);
+  const [empty, setEmpty] = useState("Loading…");
   const fetchDiscovery = useServerFn(listDiscoveryPieces);
   const like = useServerFn(likePiece);
 
   const refresh = async () => {
-    const d = await fetchDiscovery();
+    const d = await fetchDiscovery().catch(() => null);
+    setEmpty(d ? "Nothing here yet." : "Couldn't load the pieces. Pull down to try again.");
+    if (!d) return;
     setNewest(d.newest as Row[]);
     setPopular(d.popular as Row[]);
     setArchive(d.archive as Row[]);
@@ -73,15 +76,15 @@ function PiecesIndex() {
         <Link to="/pieces/new"><Button size="sm"><Plus className="h-4 w-4 mr-1" /> Create new</Button></Link>
       </header>
       <main className="max-w-5xl mx-auto px-4 pb-12 space-y-8">
-        <Section title="New" rows={newest} onLike={handleLike} reload={refresh} />
-        <Section title="Popular" rows={popular} onLike={handleLike} reload={refresh} />
+        <Section title="New" empty={empty} rows={newest} onLike={handleLike} reload={refresh} />
+        <Section title="Popular" empty={empty} rows={popular} onLike={handleLike} reload={refresh} />
         {archive.length > 0 && <Section title="Archive" rows={archive} onLike={handleLike} reload={refresh} />}
       </main>
     </div>
   );
 }
 
-function Section({ title, rows, onLike, reload }: { title: string; rows: Row[]; onLike: (r: Row) => void; reload: () => Promise<void> | void }) {
+function Section({ title, empty, rows, onLike, reload }: { title: string; empty?: string; rows: Row[]; onLike: (r: Row) => void; reload: () => Promise<void> | void }) {
   const { isModOrAdmin } = useIsAdmin();
   const setFlags = useServerFn(adminSetCustomPieceFlags);
   const del = useServerFn(adminDeleteCustomPiece);
@@ -89,7 +92,7 @@ function Section({ title, rows, onLike, reload }: { title: string; rows: Row[]; 
     return (
       <section>
         <h2 className="font-display text-xl font-semibold mb-2">{title}</h2>
-        <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       </section>
     );
   }

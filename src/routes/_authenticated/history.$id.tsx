@@ -11,6 +11,7 @@ import { initialStateFromDesign, replayMoves } from "@/game/rules";
 import { fmtMove } from "@/lib/api/analyze-game.functions";
 import type { MoveTarget, Square } from "@/game/types";
 import { LookSheet } from "@/components/looks/LookSheet";
+import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
 
 export const Route = createFileRoute("/_authenticated/history/$id")({
@@ -104,7 +105,12 @@ function HistoryDetail() {
           <Badge variant={outcomeVariant as "default" | "destructive" | "secondary"}>{outcomeLabel}</Badge>
         </div>
         <div className="flex items-center gap-1">
-          <LookSheet art={game.design.art} />
+          <LookSheet
+            art={game.design.art}
+            rows={displayed.rows}
+            cols={displayed.cols}
+            board={<StillBoard state={displayed} />}
+          />
           <Link to="/">
             <Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button>
           </Link>
