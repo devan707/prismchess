@@ -1,3 +1,6 @@
+import { chanceFromScore, gameAccuracy, moveAccuracy, rateMove } from "../src/game/chess/rating";
+import { isSacrifice } from "../src/game/chess/sacrifice";
+import { reviewGame } from "../src/game/chess/review";
 import { describe, expect, test } from "bun:test";
 import { allLegalMoves } from "../src/game/moves";
 import { applyMove, gameStatus, initialStateFromDesign, outcomeOf } from "../src/game/rules";
@@ -225,5 +228,66 @@ describe("Stockfish as the opponent", () => {
     expect([answerDraw(-400, 10), answerDraw(0, 10), answerDraw(0, 60), answerDraw(120, 60)]).toEqual([
       "accept", "too-early", "accept", "decline",
     ]);
+  });
+});
+
+describe("the review", () => {
+  const sanGame = (sans: string) => {
+    let s = start();
+    for (const san of sans.split(" ")) {
+      const m = allLegalMoves(s).find((x) => toSan(s, x) === san);
+      if (!m) throw new Error(`can't play ${san}`);
+      s = applyMove(s, m);
+    }
+    return s;
+  };
+  test("words follow what the move cost", () => {
+    const say = (played: number, more = {}) => rateMove({ best: 0.6, played, isBest: false, ...more });
+    expect([0.59, 0.56, 0.52, 0.45, 0.3].map((p) => say(p))).toEqual([
+      "excellent", "good", "inaccuracy", "mistake", "blunder",
+    ]);
+    expect(say(0.6, { isBest: true, second: 0.58 })).toBe("best");
+    expect(say(0.6, { isBest: true, second: 0.3 })).toBe("great");
+    expect(say(0.6, { isBest: true, second: 0.3, recapture: true })).toBe("best");
+    expect(say(0.6, { isBest: true, sacrifice: true })).toBe("brilliant");
+    expect(say(0.1, { forced: true })).toBe("best");
+  });
+  test("accuracy runs from 0 to 100", () => {
+    expect(moveAccuracy(0.6, 0.6)).toBe(100);
+    expect(moveAccuracy(1, 0)).toBeLessThan(5);
+    expect(gameAccuracy([0.5], [])).toBeNull();
+    expect(chanceFromScore({ cp: 0 })).toBe(0.5);
+    expect([chanceFromScore({ mate: 3 }), chanceFromScore({ mate: -3 })]).toEqual([1, 0]);
+  });
+  test("a real sacrifice, and a fair trade that isn't one", () => {
+    const legal = sanGame("e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6");
+    const takes = allLegalMoves(legal).find((m) => toSan(legal, m) === "Nxe5")!;
+    expect(isSacrifice(legal, takes)).toBe(true);
+    const trade = sanGame("e4 e5 Nf3 Nc6 Bb5 a6");
+    expect(isSacrifice(trade, allLegalMoves(trade).find((m) => toSan(trade, m) === "Bxc6")!)).toBe(false);
+  });
+  test("goes through a whole game, and a checkmate ends it", async () => {
+    // Always says level and prefers the first legal move.
+    const history = sanGame("f3 e5 g4 Qh4#").history;
+    let asked = 0;
+    const engine = {
+      ask: async ({ moves }: { moves: string[] }) => {
+        asked++;
+        let s = start();
+        for (const u of moves) s = applyMove(s, fromUci(s, u)!);
+        const best = toUci(allLegalMoves(s)[0]);
+        return { best, lines: [{ move: best, score: { cp: 0 }, depth: 1, pv: [best] }] };
+      },
+    } as unknown as Stockfish;
+    const steps: number[] = [];
+    const r = await reviewGame(engine, history, { onProgress: (p) => steps.push(p.moves.length) });
+    expect(steps).toEqual([1, 2, 3, 4]);
+    expect(r.done).toBe(true);
+    expect(r.moves.map((m) => m.san)).toEqual(["f3", "e5", "g4", "Qh4#"]);
+    expect(r.standings[4]).toEqual({ chance: 0, score: { mate: 0 } });
+    // The second time the answer is remembered.
+    const before = asked;
+    expect(await reviewGame(engine, history)).toBe(r);
+    expect(asked).toBe(before);
   });
 });
