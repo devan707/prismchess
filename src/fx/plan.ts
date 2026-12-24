@@ -1,0 +1,241 @@
+/**
+ * Works out what to play for one move, by comparing the board before and after
+ * it. Pure: no React, no pictures, no clock. Times are in milliseconds from the
+ * moment the move appears. Squares may be fractions (halfway between two).
+ */
+import type { GameState, Move, Piece, Square } from "@/game/types";
+import { captureFx, FX, SHEETS, shotFx, type Sheet } from "./catalog";
+import type { AttackFx } from "./types";
+
+export type Cue =
+  /** Plays once at a square. */
+  | { t: "sprite"; sheet: Sheet; at: Square; delay: number; ms: number; under?: boolean }
+  /** Travels from one square to another, turned to face the way it goes. */
+  | {
+      t: "fly";
+      sheet: Sheet;
+      from: Square;
+      to: Square;
+      delay: number;
+      ms: number;
+      arc?: number;
+      /** Size in squares, if not the sheet's own. */
+      w?: number;
+      h?: number;
+      under?: boolean;
+    }
+  /** Stretches from one square to another. */
+  | { t: "beam"; sheet: Sheet; from: Square; to: Square; delay: number; ms: number }
+  /** A piece that has left the board, still shown until `ms`. */
+  | {
+      t: "ghost";
+      piece: Piece;
+      at: Square;
+      ms: number;
+      /** Drawn across this square too (the Juggernaut). */
+      also?: Square;
+      shrink?: boolean;
+    };
+
+/** How a piece on the new board arrives on its square. */
+export type Motion =
+  | { kind: "slide" | "leap"; from: Square; delay: number; ms: number }
+  | { kind: "grow" | "rise" | "toss"; delay: number; ms: number };
+
+export interface MovePlan {
+  cues: Cue[];
+  /** By square, "r,c". */
+  motion: Record<string, Motion>;
+  /** When the last cue ends. */
+  ms: number;
+}
+
+const SLIDE = 160;
+/** A shot takes this long to cross a square. */
+const PACE = 90;
+/** A single picture pops and fades instead of playing frames. */
+const POP = 280;
+
+export const squareKey = (s: Square) => `${s.r},${s.c}`;
+const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
+const at = (s: GameState, q: Square): Piece | null => s.board[q.r]?.[q.c] ?? null;
+
+/** Null when `next` isn't one move after `prev`: a new game, an undo, a jump in
+ *  the history, or several moves at once after a lost connection. */
+export function planMove(prev: GameState, next: GameState): MovePlan | null {
+  const n = next.history.length;
+  if (n !== prev.history.length + 1) return null;
+  if (prev.rows !== next.rows || prev.cols !== next.cols) return null;
+  const move = next.history[n - 1];
+  if (!move.from || move.kind === "handPass") return null;
+  if (at(prev, move.from)?.id !== move.piece.id) return null;
+
+  const from = move.from;
+  const to = move.to;
+  const def = next.registry[move.piece.id];
+  const plan: MovePlan = { cues: [], motion: {}, ms: 0 };
+  const lost = lostPieces(prev, next, move);
+
+  if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
+    attack(plan, shotFx(def), from, to, lost);
+  } else if (move.kind === "portalSwap") {
+    swap(plan, prev, from, to);
+  } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
+    plan.cues.push(sprite("raise", to));
+    plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };
+  } else if (def?.special === "juggernaut") {
+    juggernaut(plan, prev, next, move, from, lost);
+  } else {
+    const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
+    const lands = attack(plan, pick, from, to, lost);
+    plan.motion[squareKey(to)] = FX[pick].leap
+      ? { kind: "leap", from, delay: Math.max(0, lands - 360), ms: 360 }
+      : { kind: "slide", from, delay: lands, ms: SLIDE };
+    if (def?.special === "wizard" && !move.captured) {
+      plan.cues.push(sprite("sparkle", from), sprite("sparkle", to));
+    }
+  }
+
+  for (const c of plan.cues) plan.ms = Math.max(plan.ms, ("delay" in c ? c.delay : 0) + c.ms);
+  return plan;
+}
+
+function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
+  return { t: "sprite", sheet, at: square, delay, ms: SHEETS[sheet].ms || POP, under };
+}
+
+/** Adds one attack. Returns when the target square is clear. */
+function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lost[]): number {
+  const { shot, hit, beam, leap } = FX[id];
+  let clock = 0;
+  if (shot) {
+    const flight = Math.min(700, Math.max(180, PACE * Math.hypot(to.r - from.r, to.c - from.c)));
+    clock = shot.windup ?? 0;
+    if (shot.windup) {
+      plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: shot.windup + 140 };
+    }
+    plan.cues.push({
+      t: "fly",
+      sheet: shot.sheet,
+      from,
+      to,
+      delay: clock,
+      ms: flight,
+      arc: shot.arc,
+    });
+    clock += flight;
+  }
+  if (beam) {
+    plan.cues.push({ t: "beam", sheet: beam.sheet, from, to, delay: 0, ms: SHEETS[beam.sheet].ms });
+    clock = beam.gone;
+  }
+  if (hit) {
+    // The jaws open while the piece is in the air, and shut as it lands.
+    if (leap) clock = 100;
+    plan.cues.push(sprite(hit.sheet, to, clock));
+    clock += hit.gone;
+  }
+  if (clock) for (const l of lost) plan.cues.push({ t: "ghost", ...l, ms: clock });
+  return clock;
+}
+
+function swap(plan: MovePlan, prev: GameState, from: Square, to: Square) {
+  for (const s of [from, to]) {
+    plan.cues.push(sprite("portal", s, 0, true));
+    const p = at(prev, s);
+    if (p) plan.cues.push({ t: "ghost", piece: p, at: s, ms: 400, shrink: true });
+    plan.motion[squareKey(s)] = { kind: "grow", delay: 400, ms: 220 };
+  }
+}
+
+function juggernaut(
+  plan: MovePlan,
+  prev: GameState,
+  next: GameState,
+  move: Move,
+  from: Square,
+  lost: Lost[],
+) {
+  const { to } = move;
+  const dr = to.r - from.r;
+  const dc = to.c - from.c;
+  const dist = Math.max(Math.abs(dr), Math.abs(dc));
+  const charge = move.kind === "juggCharge";
+  const ms = charge ? Math.max(220, 110 * dist) : SLIDE;
+  const motion: Motion = { kind: "slide", from, delay: 0, ms };
+  plan.motion[squareKey(to)] = motion;
+  // Its other half moves the same way. The pair is drawn from one of the two.
+  const wide = prev.cols > prev.rows;
+  const isHalf = (s: GameState, q: Square) => {
+    const p = at(s, q);
+    return p?.id === move.piece.id && p.color === move.piece.color;
+  };
+  let half: Square | null = null;
+  for (const o of [-1, 1]) {
+    const was = wide ? { r: from.r + o, c: from.c } : { r: from.r, c: from.c + o };
+    const now = { r: was.r + dr, c: was.c + dc };
+    if (!half && isHalf(prev, was) && isHalf(next, now) && !isHalf(next, was)) {
+      half = was;
+      plan.motion[squareKey(now)] = { ...motion, from: was };
+    }
+  }
+  if (!charge || !dist) return;
+  const mid = half ? { r: (from.r + half.r) / 2, c: (from.c + half.c) / 2 } : from;
+  const back = { r: mid.r - (dr / dist) * 1.2, c: mid.c - (dc / dist) * 1.2 };
+  plan.cues.push({
+    t: "fly",
+    sheet: "charge",
+    from: back,
+    to: { r: back.r + dr, c: back.c + dc },
+    delay: 0,
+    ms,
+    h: 2,
+    under: true,
+  });
+  for (const l of lost) {
+    const reach = Math.max(Math.abs(l.at.r - from.r) * +(dr !== 0), Math.abs(l.at.c - from.c) * +(dc !== 0));
+    plan.cues.push({ t: "ghost", ...l, ms: Math.max(60, (ms * reach) / dist - 40) });
+  }
+}
+
+interface Lost {
+  piece: Piece;
+  at: Square;
+  also?: Square;
+}
+
+/** Pieces this move took off the board, and where they stood. */
+function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
+  const out: Lost[] = [];
+  const mine = move.piece.color;
+  for (let r = 0; r < prev.rows; r++) {
+    for (let c = 0; c < prev.cols; c++) {
+      const sq = { r, c };
+      const was = at(prev, sq);
+      if (!was) continue;
+      const now = at(next, sq);
+      const hit =
+        (!!move.captured && move.kind !== "ep" && same(sq, move.to)) ||
+        (!!move.partnerCaptured && !!move.partnerTo && same(sq, move.partnerTo)) ||
+        (was.color !== mine && (!now || (now.id !== was.id && now.color === mine)));
+      if (!hit) continue;
+      // Two halves of a Juggernaut are one drawing.
+      if (next.registry[was.id]?.special === "juggernaut") {
+        const other = out.find(
+          (o) =>
+            o.piece.id === was.id &&
+            !o.also &&
+            (prev.cols > prev.rows
+              ? o.at.c === c && o.at.r === r - 1
+              : o.at.r === r && o.at.c === c - 1),
+        );
+        if (other) {
+          other.also = sq;
+          continue;
+        }
+      }
+      out.push({ piece: was, at: sq });
+    }
+  }
+  return out;
+}

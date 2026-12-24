@@ -194,16 +194,49 @@
   to { transform: translate(0, 0); }
 }
 
-@keyframes archer-arrow {
-  0% { transform: translate(0, 0) rotate(var(--arrow-rot, 0deg)) scale(0.6); opacity: 0; }
-  15% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { transform: translate(var(--arrow-dx, 0), var(--arrow-dy, 0)) rotate(var(--arrow-rot, 0deg)) scale(1); opacity: 0; }
+/* Attack animations (src/fx). --sq is one board square. Each effect is hidden
+   before it starts and after it ends, so nothing is left behind. */
+@keyframes piece-leap {
+  0% { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
+  50% { transform: translate(calc(var(--slide-x, 0) / 2), calc(var(--slide-y, 0) / 2 - 80%)) scale(1.12); }
+  92% { transform: translate(0, 0) scale(1.06, 0.92); }
+  100% { transform: translate(0, 0); }
 }
-
-@keyframes dragon-flame {
-  0% { transform: translate(0, 0) rotate(var(--arrow-rot, 0deg)) scale(0.4); opacity: 0; }
-  20% { transform: translate(calc(var(--arrow-dx, 0) * 0.2), calc(var(--arrow-dy, 0) * 0.2)) rotate(var(--arrow-rot, 0deg)) scale(1); opacity: 1; }
-  70% { transform: translate(calc(var(--arrow-dx, 0) * 0.85), calc(var(--arrow-dy, 0) * 0.85)) rotate(var(--arrow-rot, 0deg)) scale(1.4); opacity: 1; }
-  100% { transform: translate(var(--arrow-dx, 0), var(--arrow-dy, 0)) rotate(var(--arrow-rot, 0deg)) scale(1.8); opacity: 0; }
+@keyframes piece-grow {
+  from { transform: scale(0) rotate(-90deg); }
+  to { transform: scale(1); }
+}
+@keyframes piece-rise {
+  from { transform: translateY(35%) scale(0.9); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes piece-toss {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(calc(var(--toss, 1) * -9deg)); }
+  70% { transform: rotate(calc(var(--toss, 1) * 12deg)); }
+}
+@keyframes fx-frames {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@keyframes fx-pop {
+  0% { transform: scale(0.4); opacity: 1; }
+  45% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+@keyframes fx-fly {
+  from { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(var(--fx-x), var(--fx-y)); opacity: 1; }
+}
+@keyframes fx-arc {
+  from { transform: translateY(0); animation-timing-function: ease-out; }
+  50% { transform: translateY(calc(var(--sq) * var(--fx-arc) * -1)); animation-timing-function: ease-in; }
+  to { transform: translateY(0); }
+}
+@keyframes fx-stay {
+  from, to { opacity: 1; }
+}
+@keyframes fx-shrink {
+  0%, 45% { opacity: 1; transform: scale(1); }
+  100% { opacity: 1; transform: scale(0) rotate(90deg); }
 }

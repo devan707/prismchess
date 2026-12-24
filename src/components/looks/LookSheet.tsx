@@ -6,6 +6,7 @@ import { useLooks, VariantLooks } from "@/looks/context";
 import { saveLookPrefs, useLookPrefs } from "@/looks/prefs";
 import { pullLookPrefs, pushLookPrefs } from "@/looks/sync";
 import type { VariantArt } from "@/looks/types";
+import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { BoardPicker, BoardSample, SetPicker, SetSample } from "./SetPicker";
 
 /** The player's own set and board, for every game on their screen. */
@@ -41,6 +42,7 @@ export function MyLooks({ art }: { art?: VariantArt | null }) {
           auto={<AutoBoard art={art} set={prefs.set} />}
         />
       </section>
+      <AnimationSwitch />
       <p className="text-xs text-muted-foreground">
         This only changes your screen. The rules and your opponent's view stay the same.
       </p>

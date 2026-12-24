@@ -38,6 +38,7 @@ import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, Volume2, VolumeX, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
+import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { VariantLooks } from "@/looks/context";
 
@@ -455,6 +456,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
                   </div>
                   <Switch checked={tipsOn} onCheckedChange={setTipsOn} />
                 </div>
+                <AnimationSwitch />
                 <div className="border-t pt-3 space-y-2">
                   <ChallengeFriendButton design={design} />
                 </div>

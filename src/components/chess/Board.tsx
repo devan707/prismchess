@@ -5,6 +5,9 @@ import { JuggernautGlyph } from "./JuggernautGlyph";
 import { findRoyals } from "@/game/board";
 import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import { squareStyle, useLooks } from "@/looks/context";
+import { FxLayer } from "@/components/fx/FxLayer";
+import { squareKey, type Motion } from "@/fx/plan";
+import { useMoveFx } from "@/fx/useMoveFx";
 
 interface BoardProps {
   state: GameState;
@@ -28,6 +31,7 @@ interface BoardProps {
 
 export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect = false, showHints = true }: BoardProps) {
   const { board: theme } = useLooks();
+  const fx = useMoveFx(state);
   const [selected, setSelected] = useState<Square | null>(null);
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
 
@@ -50,55 +54,26 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     : legalFor(selected ?? dragFrom);
   const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const last = state.history[state.history.length - 1];
-  const moveCount = state.history.length;
 
-  // Compute slide animation offsets for the piece that just moved.
-  // Translates the destination piece from its previous (from) square visually.
-  const dispR = (r: number) => ((humanColor === "w") !== flipped ? (rows - 1 - r) : r);
-  const dispC = (c: number) => ((humanColor === "w") !== flipped ? c : (cols - 1 - c));
-  const slideAnim = (() => {
-    if (!last || !last.from) return null;
-    if (last.kind === "archerShoot" || last.kind === "dragonAttack") return null; // ranged — attacker stays
-    const fromDispR = dispR(last.from.r);
-    const toDispR = dispR(last.to.r);
-    const fromDispC = dispC(last.from.c);
-    const toDispC = dispC(last.to.c);
+  // Where a square sits on screen, and how the piece that just moved gets there.
+  // What plays for each move is decided in src/fx/plan.ts.
+  const turned = (humanColor === "w") === flipped;
+  const dispR = (r: number) => (turned ? r : rows - 1 - r);
+  const dispC = (c: number) => (turned ? cols - 1 - c : c);
+  const arrive = (sq: Square, m: Motion): React.CSSProperties => {
+    if (!("from" in m)) {
+      const toward = dispC(sq.c) * 2 < cols ? 1 : -1;
+      return {
+        ["--toss" as string]: toward,
+        animation: `piece-${m.kind} ${m.ms}ms ${m.delay}ms ease-out backwards`,
+      };
+    }
     return {
-      to: last.to,
-      dx: (fromDispC - toDispC) * 100,
-      dy: (fromDispR - toDispR) * 100,
-      key: moveCount,
+      ["--slide-x" as string]: `${(dispC(m.from.c) - dispC(sq.c)) * 100}%`,
+      ["--slide-y" as string]: `${(dispR(m.from.r) - dispR(sq.r)) * 100}%`,
+      animation: `piece-${m.kind} ${m.ms}ms ${m.delay}ms ease-out backwards`,
     };
-  })();
-
-  // Archer ranged-shot animation: an arrow flies from the archer (from) to the
-  // target (to). The archer itself does not move on the board.
-  const arrowAnim = (() => {
-    if (!last || !last.from || last.kind !== "archerShoot") return null;
-    const fromDispR = dispR(last.from.r);
-    const toDispR = dispR(last.to.r);
-    const fromDispC = dispC(last.from.c);
-    const toDispC = dispC(last.to.c);
-    const dx = (toDispC - fromDispC) * 100; // % of cell, rightward+
-    const dy = (toDispR - fromDispR) * 100; // % of cell, downward+
-    const rot = (Math.atan2(dy, dx) * 180) / Math.PI; // arrow glyph points right
-    return { from: last.from, dx, dy, rot, key: moveCount };
-  })();
-
-  // Dragon flame-breath animation: a flame streaks from the dragon (from) to
-  // the captured piece (to). The dragon itself does not move on the board.
-  const flameAnim = (() => {
-    if (!last || !last.from || last.kind !== "dragonAttack") return null;
-    const fromDispR = dispR(last.from.r);
-    const toDispR = dispR(last.to.r);
-    const fromDispC = dispC(last.from.c);
-    const toDispC = dispC(last.to.c);
-    const dx = (toDispC - fromDispC) * 100;
-    const dy = (toDispR - fromDispR) * 100;
-    const rot = (Math.atan2(dy, dx) * 180) / Math.PI;
-    return { from: last.from, dx, dy, rot, key: moveCount };
-  })();
-
+  };
 
   // ── Juggernaut partner map (deterministic) ─────────────────────────────
   // A juggernaut is a 2-cell piece. When multiple same-color juggernauts sit
@@ -328,9 +303,9 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   };
 
   // Aspect ratio: cols / rows
-  return (
+  const grid = (
     <div
-      className="grid w-full max-w-[min(92vw,640px)] rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border"
+      className="relative isolate grid w-full rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border"
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -503,40 +478,6 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />
               )}
-              {arrowAnim && arrowAnim.from.r === r && arrowAnim.from.c === c && (
-                <div
-                  key={`arrow-${arrowAnim.key}`}
-                  aria-hidden
-                  className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
-                  style={{
-                    fontSize: "0.55em",
-                    ["--arrow-dx" as string]: `${arrowAnim.dx}%`,
-                    ["--arrow-dy" as string]: `${arrowAnim.dy}%`,
-                    ["--arrow-rot" as string]: `${arrowAnim.rot}deg`,
-                    animation: "archer-arrow 360ms ease-out forwards",
-                    filter: "drop-shadow(0 0 2px rgba(0,0,0,0.55))",
-                  }}
-                >
-                  ➤
-                </div>
-              )}
-              {flameAnim && flameAnim.from.r === r && flameAnim.from.c === c && (
-                <div
-                  key={`flame-${flameAnim.key}`}
-                  aria-hidden
-                  className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
-                  style={{
-                    fontSize: "0.7em",
-                    ["--arrow-dx" as string]: `${flameAnim.dx}%`,
-                    ["--arrow-dy" as string]: `${flameAnim.dy}%`,
-                    ["--arrow-rot" as string]: `${flameAnim.rot}deg`,
-                    animation: "dragon-flame 520ms ease-out forwards",
-                    filter: "drop-shadow(0 0 6px rgba(255,120,0,0.85)) drop-shadow(0 0 12px rgba(255,60,0,0.6))",
-                  }}
-                >
-                  🔥
-                </div>
-              )}
               {piece && (() => {
                 const isJugg = state.registry[piece.id]?.special === "juggernaut";
                 if (isJugg) {
@@ -552,19 +493,15 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                     const facing: "up" | "down" | "left" | "right" = wide
                       ? (piece.color === "w" ? "right" : "left")
                       : (piece.color === "w" ? "up" : "down");
-                    const animate = slideAnim && slideAnim.to.r === r && slideAnim.to.c === c;
+                    const motion = fx.motion[squareKey(sq)];
                     return (
                       <div
-                        key={animate ? `anim-${slideAnim.key}` : undefined}
+                        key={motion ? `anim-${fx.seq}` : undefined}
                         draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                         onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                         onDragEnd={() => setDragFrom(null)}
                         className="relative z-10 w-full h-full"
-                        style={animate ? {
-                          ["--slide-x" as string]: `${slideAnim.dx}%`,
-                          ["--slide-y" as string]: `${slideAnim.dy}%`,
-                          animation: "piece-slide 160ms ease-out",
-                        } : undefined}
+                        style={motion && arrive(sq, motion)}
                       >
                         <JuggernautGlyph color={piece.color} orientation={orientation} facing={facing} />
                       </div>
@@ -573,19 +510,15 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                   // Orphan juggernaut (no partner) — fall through to normal glyph.
                 }
 
-                const animate = slideAnim && slideAnim.to.r === r && slideAnim.to.c === c;
+                const motion = fx.motion[squareKey(sq)];
                 return (
                   <div
-                    key={animate ? `anim-${slideAnim.key}` : undefined}
+                    key={motion ? `anim-${fx.seq}` : undefined}
                     draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                     onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                     onDragEnd={() => setDragFrom(null)}
                     className="relative z-10 flex items-center justify-center w-full h-full"
-                    style={animate ? {
-                      ["--slide-x" as string]: `${slideAnim.dx}%`,
-                      ["--slide-y" as string]: `${slideAnim.dy}%`,
-                      animation: "piece-slide 160ms ease-out",
-                    } : undefined}
+                    style={motion && arrive(sq, motion)}
                   >
                     <PieceGlyph piece={piece} def={def} className="w-[94%] h-[94%]" />
                   </div>
@@ -629,6 +562,13 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           );
         }),
       )}
+      <FxLayer under runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} />
+    </div>
+  );
+  return (
+    <div className="relative w-full max-w-[min(92vw,640px)]">
+      {grid}
+      <FxLayer runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} onDone={fx.done} />
     </div>
   );
 }

@@ -33,6 +33,8 @@ import { PieceTestBoard } from "./PieceTestBoard";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
+import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
+import type { PieceFx } from "@/fx/types";
 import { estimatePiecePoints } from "@/game/pieceValue";
 import { requestPieceAbility, savePiece, suggestPieceEmoji, updatePiece, uploadPieceImage } from "@/lib/piece-builder.functions";
 import { Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
@@ -149,6 +151,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
   );
   const [overrideEnabled, setOverrideEnabled] = useState(initDef?.pointsOverride != null);
   const [overridePts, setOverridePts] = useState<number>(initDef?.pointsOverride ?? 3);
+  const [fx, setFx] = useState<PieceFx | undefined>(initDef?.fx);
   const [abilityRequest, setAbilityRequest] = useState("");
   const [saving, setSaving] = useState(false);
   const suggest = useServerFn(suggestPieceEmoji);
@@ -183,6 +186,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
 
   const previewDef: PieceDef = {
     id,
+    fx,
     name: name || "New piece",
     glyph: emoji || "❓",
     emoji: true,
@@ -306,6 +310,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
       pointsOverride: overrideEnabled ? overridePts : undefined,
     });
     if ("error" in def) { toast.error(def.error); return; }
+    if (fx) def.fx = fx;
     setSaving(true);
     try {
       const row = isEdit
@@ -370,6 +375,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         setOverrideEnabled(false);
         setOverridePts(3);
         setAbilityRequest("");
+        setFx(undefined);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save the piece.");
@@ -619,19 +625,21 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
           )}
         </section>
 
+        <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />
+
         {/* Special request (ability or general) */}
         <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">5. Special request (optional, requires review)</h2>
+          <h2 className="font-display text-lg font-semibold">6. Special request (optional, requires review)</h2>
           <p className="text-xs text-muted-foreground">
             Want something we don't support yet? Describe it here and a reviewer will take a look. Examples:
             <em> a special ability</em> (resurrection, swapping, once-per-game effects),
-            <em> a custom animation</em> (a glowing arrow on a ranged attack, a shadow trail on a leap),
+            <em> a new animation</em> (a shadow trail on a leap),
             <em> a sound effect</em>, or <em> a new visual touch</em>. Your piece is fully playable regardless.
           </p>
           <Textarea
             value={abilityRequest}
             onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))}
-            placeholder="e.g. Add a glowing arrow animation for the ranged attack. Or: once per game, may resurrect a friendly pawn on an adjacent empty square."
+            placeholder="e.g. Once per game, may resurrect a friendly pawn on an adjacent empty square."
             maxLength={800}
             rows={3}
           />
