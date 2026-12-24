@@ -1,3 +1,4 @@
+import { endArtPass } from "@/lib/art.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -68,6 +69,7 @@ function More() {
     try { await cancelOpenFn({}); } catch { /* noop */ }
     await qc.cancelQueries();
     qc.clear();
+    await endArtPass().catch(() => {});
     await supabase.auth.signOut();
     navigate({ to: "/", replace: true });
   };

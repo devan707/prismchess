@@ -1,3 +1,4 @@
+import { endArtPass } from "@/lib/art.functions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +44,7 @@ export function UserMenu() {
     }
     await qc.cancelQueries();
     qc.clear();
+    await endArtPass().catch(() => {});
     await supabase.auth.signOut();
     navigate({ to: "/", replace: true });
   };

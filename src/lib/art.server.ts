@@ -27,6 +27,12 @@ export async function giveArtPass(userId: string): Promise<void> {
   });
 }
 
+/** Take the pass away at sign-out, so the next person on this device doesn't see those pictures. */
+export async function dropArtPass(): Promise<void> {
+  const { setCookie } = await import("@tanstack/react-start/server");
+  setCookie(COOKIE, "", { httpOnly: true, sameSite: "lax", secure: true, path: "/api/public/piece-img", maxAge: 0 });
+}
+
 async function passHolder(cookieHeader: string | null): Promise<string | null> {
   const raw = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(cookieHeader ?? "")?.[1];
   const [userId, until, mac] = decodeURIComponent(raw ?? "").split(".");

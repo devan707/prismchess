@@ -299,3 +299,10 @@ export const reviewArt = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+/** Called at sign-out. */
+export const endArtPass = createServerFn({ method: "POST" }).handler(async () => {
+  const { dropArtPass } = await import("@/lib/art.server");
+  await dropArtPass();
+  return { ok: true };
+});
