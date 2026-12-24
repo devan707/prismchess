@@ -119,7 +119,27 @@ async function pollChanges() {
 }
 
 const app = (await import("../dist/server/server.js")).default as { fetch(r: Request, env: unknown, ctx: unknown): Promise<Response> };
-const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><span style="background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px">Test copy of 1.2</span></div>`;
+const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/players" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy of 1.2: pick a player</a></div>`;
+
+// One tap to become a made-up player, so nobody has to type a password on a phone.
+const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8" } });
+async function players(u: URL): Promise<Response> {
+  const n = u.searchParams.get("as");
+  if (n === null) {
+    const link = (who: string, name: string, what: string) => `<a class="b" href="/players?as=${who}">${name}<br><small>${what}</small></a>`;
+    return page(`<h1>Test copy of 1.2</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
+${link("1", "Test Player", "has a game under way, a friend request and a published game")}
+${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
+${link("9", "Test Boss", "also sees the staff pages, under More")}
+${link("new", "A brand new player", "starts at sign-up setup")}
+${link("out", "Signed out", "a visitor with no account")}
+<p>Everything resets when the copy goes to sleep.</p>`);
+  }
+  let s: ReturnType<typeof session> | null = null;
+  if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
+  else if (/^[1-9]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token";localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${n === "new" ? '"/onboarding"' : '"/"'})</script>`);
+}
 
 Bun.serve<WsData>({
   port: PORT, hostname: "0.0.0.0", idleTimeout: 60,
@@ -130,6 +150,7 @@ Bun.serve<WsData>({
       const up = await fetch(`${REST}/published_games?select=id&limit=1`).then((r) => r.ok, () => false);
       return new Response(up ? "ok" : "starting", { status: up ? 200 : 503 });
     }
+    if (u.pathname === "/players") return players(u);
     if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
     if (u.pathname.startsWith("/auth/v1")) return auth(req, u);
@@ -150,6 +171,8 @@ Bun.serve<WsData>({
     const r = await app.fetch(proto ? new Request(u.href.replace(/^http:/, `${proto}:`), req) : req, {}, { waitUntil() {}, passThroughOnException() {} });
     const h = new Headers(r.headers); h.set("x-robots-tag", "noindex");
     if (!(h.get("content-type") ?? "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
+    // /?loading=1 leaves the loading screen up, to look at it.
+    if (u.searchParams.has("loading")) return new HTMLRewriter().on("script", { element(el) { el.remove(); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     return new HTMLRewriter().on("body", { element(el) { el.append(BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
