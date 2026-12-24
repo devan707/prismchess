@@ -6,10 +6,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { menuPicture } from "@/components/menuPicture";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved, type GameType, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
-import { BackLink } from "@/components/play/BackLink";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listDiscoveryGames, getPublishedGame } from "@/lib/social.functions";
-import { Swords, Bot, Users, Trophy, Play, ChevronRight, UserPlus } from "@/components/icons";
+import { Swords, Bot, Users, Play, ChevronRight, UserPlus } from "@/components/icons";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 
 export const Route = createFileRoute("/variants")({
@@ -19,6 +18,8 @@ export const Route = createFileRoute("/variants")({
       { name: "description", content: "Play Menagerie, Mini Chess and your own saved games, against the computer, a friend or someone online." },
     ],
   }),
+  // The list has its own address, so the back arrow returns to this page from it.
+  validateSearch: (search: Record<string, unknown>): { vs?: "computer" } => (search.vs === "computer" ? { vs: "computer" } : {}),
   component: Variants,
 });
 
@@ -26,7 +27,7 @@ type FeaturedPub = Awaited<ReturnType<typeof listDiscoveryGames>>["featured"][nu
 
 function Variants() {
   const navigate = useNavigate();
-  const [pickAi, setPickAi] = useState(false);
+  const { vs } = Route.useSearch();
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [featured, setFeatured] = useState<FeaturedPub[]>([]);
   const [challengeOpen, setChallengeOpen] = useState(false);
@@ -58,143 +59,109 @@ function Variants() {
     navigate({ to: "/play" });
   };
 
+  const list = (
+    <Card className="divide-y">
+      {BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => (
+        <GameRow key={g.id} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} onPlay={() => playBuiltin(g)} />
+      ))}
+      {featured.map((g) => (
+        <GameRow key={g.id} name={g.name} rows={g.rows} cols={g.cols} line={g.description} signature onPlay={() => playFeatured(g)} />
+      ))}
+    </Card>
+  );
+  const mine = saved.length > 0 && (
+    <section className="space-y-2">
+      <h2 className="title-section">Your saved games</h2>
+      <Card className="divide-y">
+        {saved.map((g) => (
+          <GameRow key={g.id} name={g.name} rows={g.design.rows} cols={g.design.cols} onPlay={() => playSaved(g)} />
+        ))}
+      </Card>
+    </section>
+  );
+
+  if (vs === "computer") {
+    return (
+      <AppShell title="Play the computer" back="/variants">
+        <div className="space-y-6">
+          <section className="space-y-2">
+            <h2 className="title-section">Pick a variant</h2>
+            {list}
+          </section>
+          {mine}
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
-    <AppShell>
-      <div className="space-y-3">
-        <BackLink onClick={pickAi ? () => setPickAi(false) : undefined} />
-        <h1 className="font-display text-2xl font-bold px-1">Variants</h1>
-
-        {!pickAi ? (
-          <>
-            <Link to="/multiplayer" className="block">
-              <Button size="lg" className="w-full h-16 text-base font-bold justify-between">
-                <span className="inline-flex items-center gap-3">
-                  <Swords className="h-6 w-6" /> Play Online
-                </span>
-                <ChevronRight className="h-5 w-5" />
-              </Button>
+    <AppShell title="Variants" back="/lobby">
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <Button asChild className="h-14 w-full justify-between text-base font-bold [&_svg]:size-5">
+            <Link to="/multiplayer">
+              <span className="inline-flex items-center gap-3"><Swords /> Play online</span>
+              <ChevronRight />
             </Link>
-
-            <Card>
-              <button
-                onClick={() => setPickAi(true)}
-                className="w-full flex items-center gap-3 p-4 hover:bg-muted/50 transition text-left"
-              >
-                <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Play vs AI</div>
-                  <div className="text-xs text-muted-foreground">Pick any variant and play offline</div>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-              </button>
-              <div className="border-t" />
-              <button
-                onClick={() => setChallengeOpen(true)}
-                className="w-full flex items-center gap-3 p-4 hover:bg-muted/50 transition text-left"
-              >
-                <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
-                  <UserPlus className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Invite a Friend</div>
-                  <div className="text-xs text-muted-foreground">Pick any game and send a link. They don't need an account.</div>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-              </button>
-              <div className="border-t" />
-              <Link to="/multiplayer" className="flex items-center gap-3 p-4 hover:bg-muted/50 transition">
-                <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Public Lobby</div>
-                  <div className="text-xs text-muted-foreground">Browse open challenges</div>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-              </Link>
-              <div className="border-t" />
-              <div className="flex items-center gap-3 p-4 opacity-50 cursor-not-allowed">
-                <div className="h-10 w-10 rounded bg-muted flex items-center justify-center text-muted-foreground">
-                  <Trophy className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Tournaments</div>
-                  <div className="text-xs text-muted-foreground">Coming soon</div>
-                </div>
-              </div>
-            </Card>
-          </>
-        ) : (
-          <>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Built-in</h2>
-            <Card className="divide-y">
-              {BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => playBuiltin(g)}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
-                >
-                  <img src={menuPicture(g.id)} alt="" loading="lazy" width={64} height={48} className="h-12 w-16 shrink-0 rounded-sm object-cover" />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm flex items-center gap-2">
-                      {g.name}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-normal">{g.rows}×{g.cols}</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground line-clamp-1">{g.description}</div>
-                  </div>
-                  <Play className="h-4 w-4 text-primary" />
-                </button>
-              ))}
-              {featured.map((g) => (
-                <button
-                  key={`feat-${g.id}`}
-                  onClick={() => playFeatured(g)}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm flex items-center gap-2">
-                      {g.name}
-                      {g.rows && g.cols && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-normal">{g.rows}×{g.cols}</span>
-                      )}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">Signature</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground line-clamp-1">{g.description}</div>
-                  </div>
-                  <Play className="h-4 w-4 text-primary" />
-                </button>
-              ))}
-            </Card>
-
-          </>
-        )}
-
-        {saved.length > 0 && (
-          <>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 mt-4">Your saved games</h2>
-            <Card className="divide-y">
-              {saved.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => playSaved(g)}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm flex items-center gap-2">
-                      {g.name}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-normal">{g.design.rows}×{g.design.cols}</span>
-                    </div>
-                  </div>
-                  <Play className="h-4 w-4 text-primary" />
-                </button>
-              ))}
-            </Card>
-          </>
-        )}
+          </Button>
+          <Card className="divide-y">
+            <Link to="/variants" search={{ vs: "computer" }} className="block">
+              <Way icon={Bot} name="Play the computer" line="Pick any variant" />
+            </Link>
+            <button type="button" onClick={() => setChallengeOpen(true)} className="w-full cursor-pointer text-left">
+              <Way icon={UserPlus} name="Invite a friend" line="Pick any game and send a link. They don't need an account." />
+            </button>
+            <Link to="/multiplayer" className="block">
+              <Way icon={Users} name="Public lobby" line="Games waiting for a player" />
+            </Link>
+          </Card>
+          <p className="px-1 text-sm text-muted-foreground">Tournaments are coming later.</p>
+        </div>
+        {mine}
       </div>
       <CreateChallengeDialog open={challengeOpen} onOpenChange={setChallengeOpen} defaultVisibility="link" />
     </AppShell>
+  );
+}
+
+/** One way to play. */
+function Way({ icon: Icon, name, line }: { icon: typeof Bot; name: string; line: string }) {
+  return (
+    <span className="flex min-h-16 items-center gap-3 p-3 transition hover:bg-muted/50">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="title-card block">{name}</span>
+        <span className="block text-sm text-muted-foreground">{line}</span>
+      </span>
+      <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
+    </span>
+  );
+}
+
+/** One game to start against the computer. */
+function GameRow({ name, rows, cols, line, picture, signature, onPlay }: {
+  name: string;
+  rows?: number | null;
+  cols?: number | null;
+  line?: string | null;
+  picture?: string;
+  signature?: boolean;
+  onPlay: () => void;
+}) {
+  return (
+    <button type="button" onClick={onPlay} className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-3 text-left transition hover:bg-muted/50">
+      {picture && <img src={picture} alt="" loading="lazy" width={64} height={48} className="h-12 w-16 shrink-0 rounded-sm object-cover" />}
+      <span className="min-w-0 flex-1">
+        <span className="title-card flex flex-wrap items-center gap-x-2">
+          {name}
+          {rows && cols && <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-xs font-normal text-muted-foreground">{rows}×{cols}</span>}
+          {signature && <span className="rounded bg-primary/10 px-1.5 py-0.5 font-sans text-xs font-semibold text-primary">Signature</span>}
+        </span>
+        {line && <span className="line-clamp-1 text-sm text-muted-foreground">{line}</span>}
+      </span>
+      <Play aria-hidden className="h-4 w-4 shrink-0 text-primary" />
+    </button>
   );
 }

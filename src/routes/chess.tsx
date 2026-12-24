@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BackLink } from "@/components/play/BackLink";
 import { ChessScreen } from "@/components/play/ChessScreen";
 import { AppShell } from "@/components/shell/AppShell";
 
@@ -18,9 +17,7 @@ export const Route = createFileRoute("/chess")({
 
 function ChessPage() {
   return (
-    <AppShell>
-      <BackLink />
-      <h1 className="mb-4 px-1 font-display text-2xl font-bold">Chess</h1>
+    <AppShell title="Chess" back="/lobby">
       <ChessScreen />
     </AppShell>
   );

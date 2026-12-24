@@ -8,6 +8,24 @@ plays every normal game. The **older engine** (`search.ts`, `evaluate.ts`,
 `safety.ts`, `tt.ts`, `zobrist.ts`) is kept as a fallback for boards the fast
 one says it can't play, and is described further down.
 
+## Normal chess uses Stockfish instead
+
+Everything in this file is about the engine for variants. Normal chess (`isStandardChess`)
+is played by Stockfish 19, loaded from `public/engine/` in its own worker the first time a
+game or a review needs it. If it can't load in 8 seconds, this engine takes over.
+
+- `src/game/chess/stockfish.ts` talks to it, `levels.ts` holds the six levels,
+  `opponent.ts` picks moves and answers draw offers.
+- Beginner, Easy and Medium look only 1 to 3 moves deep and misjudge moves at random.
+  Hard and Expert use Stockfish's own strength limit. Master plays at full strength for
+  1.5 seconds a move.
+- Measured in test games from random openings (score of the stronger side): Easy beats
+  Beginner 86%, Medium beats Easy 93%, Hard beats Medium 87%, Expert beats Hard about 75%
+  (8 games only). Medium scores 71% against Stockfish set to 1320 (7 games only).
+- `review.ts` goes through a finished game, `rating.ts` turns lost winning chances into
+  words. `rating.ts` knows nothing about boards, so other features can use it.
+- Never show a rating or an evaluation while a game against a person is running.
+
 ## Fast engine
 
 | File           | Job                                                                          |
