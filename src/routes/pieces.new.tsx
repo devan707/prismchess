@@ -1,11 +1,10 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
 import { emailAskAudience } from "@/lib/email-ask";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
-import { ArrowLeft } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
 import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,47 +85,28 @@ function NewPiece() {
   const isRemix = !!source && !(source as { _ownByMe?: boolean })._ownByMe;
 
 
+  const sourceName = template?.name.replace(/ \(copy\)$/, "");
+
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-5xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/sandbox">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-1" /> Sandbox
-            </Button>
-          </Link>
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-              {template
-                ? (isRemix ? `Remix "${template.name.replace(/ \(copy\)$/, "")}"` : `Duplicate "${template.name.replace(/ \(copy\)$/, "")}"`)
-                : "Create a custom piece"}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {template
-                ? (isRemix
-                    ? "Saves as your own new piece — change the name and tweak something so it's distinct. The original is not affected."
-                    : "Saves as a new piece — change the name and tweak something so it's distinct.")
-                : "Define how your piece moves, then save it private or publish to the community library."}
-            </p>
-          </div>
-        </div>
-        <Link to="/pieces">
-          <Button variant="outline" size="sm">Browse pieces</Button>
-        </Link>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 pb-12">
-        {from && isLoading ? (
-          <div className="text-sm text-muted-foreground py-12 text-center">Loading source piece…</div>
-        ) : (
-          <PieceBuilderForm
-            // `key` forces a fresh form state once the template arrives.
-            key={template?.pieceId ?? "blank"}
-            template={template}
-            onSaved={(_id, def) => void afterSave(def)}
-          />
-        )}
-      </main>
+    <AppShell
+      title={!template ? "New piece" : `${isRemix ? "Remix" : "Copy"} ${sourceName}`}
+      back="/create"
+      width="wide"
+      intro={template
+        ? "Saved as your own new piece. The original stays as it is."
+        : "Choose how it moves and how it looks. Keep it to yourself or share it."}
+    >
+      {from && isLoading ? (
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+      ) : (
+        <PieceBuilderForm
+          // `key` forces a fresh form state once the template arrives.
+          key={template?.pieceId ?? "blank"}
+          template={template}
+          onSaved={(_id, def) => void afterSave(def)}
+        />
+      )}
       <PieceSavedDialog prompt={savedPrompt} onDone={leave} />
-    </div>
+    </AppShell>
   );
 }

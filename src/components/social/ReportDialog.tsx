@@ -46,7 +46,7 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant={variant} size={size} className="gap-1" aria-label={label || "Report"}>
-          <Flag className="h-3 w-3" /> {size !== "icon" && label}
+          <Flag /> {size !== "icon" && label}
         </Button>
       </DialogTrigger>
       <DialogContent>

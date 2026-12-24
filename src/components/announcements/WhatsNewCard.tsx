@@ -21,14 +21,14 @@ export function WhatsNewCard() {
   if (!post) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="block w-full text-left">
-        <Card className="p-4 flex items-center gap-3 border-primary/50 hover:border-primary transition">
+      <button type="button" onClick={() => setOpen(true)} className="block w-full cursor-pointer text-left">
+        <Card className="p-4 flex items-center gap-3 transition hover:border-foreground/40">
           <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center text-primary shrink-0">
             <Megaphone className="h-5 w-5" aria-hidden />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-primary">What's new</div>
-            <div className="font-semibold truncate">{post.title}</div>
+            <div className="text-xs font-medium text-muted-foreground">What's new</div>
+            <div className="title-card truncate">{post.title}</div>
           </div>
           <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
         </Card>

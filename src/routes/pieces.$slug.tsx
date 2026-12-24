@@ -18,7 +18,10 @@ import { getAccountUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
-import { ArrowLeft, Heart, MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Heart, MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
@@ -48,18 +51,18 @@ export const Route = createFileRoute("/pieces/$slug")({
   },
   component: PieceDetail,
   notFoundComponent: () => (
-    <div className="min-h-screen text-foreground p-6 max-w-md mx-auto text-center">
-      <h1 className="font-display text-2xl font-semibold mb-2">Piece not found</h1>
-      <p className="text-sm text-muted-foreground mb-4">It may be private or have been removed.</p>
-      <Link to="/pieces"><Button variant="outline">Browse all pieces</Button></Link>
-    </div>
+    <AppShell title="Not found" back="/pieces">
+      <EmptyState art="lost" title="This piece isn't here" line="It may be private, or its maker took it down.">
+        <Button asChild><Link to="/pieces">See all pieces</Link></Button>
+      </EmptyState>
+    </AppShell>
   ),
-  errorComponent: ({ error }) => (
-    <div className="min-h-screen text-foreground p-6 max-w-md mx-auto text-center">
-      <h1 className="font-display text-2xl font-semibold mb-2">Something went wrong</h1>
-      <p className="text-sm text-muted-foreground mb-4">{(error instanceof Error ? error.message : "Something went wrong")}</p>
-      <Link to="/pieces"><Button variant="outline">Back to library</Button></Link>
-    </div>
+  errorComponent: () => (
+    <AppShell title="Piece" back="/pieces">
+      <EmptyState art="offline" title="Couldn't load this piece" line="Try again in a moment.">
+        <Button asChild><Link to="/pieces">See all pieces</Link></Button>
+      </EmptyState>
+    </AppShell>
   ),
 });
 
@@ -91,14 +94,14 @@ function PieceDetail() {
   const submitShowcase = async () => {
     if (!authed) { navigate({ to: "/auth" }); return; }
     if (showcaseTitle.trim().length < 3) { toast.error("Title is too short."); return; }
-    if (showcaseBody.trim().length < 1) { toast.error("Add a description for your showcase."); return; }
+    if (showcaseBody.trim().length < 1) { toast.error("Write something about it first."); return; }
     setPosting(true);
     try {
       const res = await createShowcase({ data: { pieceId: piece.id, title: showcaseTitle.trim(), body: showcaseBody.trim() } });
-      toast.success("Showcase posted to the forum");
+      toast.success("Posted to the community");
       navigate({ to: "/forum/$topicId", params: { topicId: res.id } });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't post showcase");
+      toast.error(e instanceof Error ? e.message : "Couldn't post that");
     } finally {
       setPosting(false);
     }
@@ -114,124 +117,105 @@ function PieceDetail() {
 
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-3xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
-        <Link to="/pieces"><Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Library</Button></Link>
-        <div className="flex items-center gap-2">
-          {isModOrAdmin && (
-            <Link to="/pieces/$slug/edit" params={{ slug: piece.slug }}>
-              <Button size="sm" variant="outline"><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
-            </Link>
-          )}
-          <Link to="/pieces/new" search={{ from: piece.slug }}>
-            <Button size="sm" variant="default" title="Save as a new piece based on this one (the original is untouched)">
-              <Wand2 className="h-4 w-4 mr-1" /> Remix
-            </Button>
-          </Link>
-          <ShareGameButton path={`/pieces/${piece.slug}`} name={piece.name} />
-          <AdminMenu
-            show={isModOrAdmin}
-            actions={(() => {
-              const isFeat = !!pieceWithFlags.is_featured;
-              const isHidden = !!pieceWithFlags.is_hidden;
-              const acts: AdminAction[] = [
-                {
-                  label: isFeat ? "Demote from signature" : "Promote to signature",
-                  onClick: async () => {
-                    const res = await adminFlagsPiece({ data: { pieceId: piece.id, isFeatured: !isFeat } });
-                    toast.success(isFeat ? "Demoted" : "Promoted to signature piece");
-                    if (res.promoted && res.target) setPromoTarget(res.target);
-                    router.invalidate();
-                  },
-                },
-                {
-                  label: isHidden ? "Unarchive" : "Archive (hide)",
-                  confirm: isHidden ? undefined : "Archive this piece? It will be hidden from the library.",
-                  onClick: async () => {
-                    await adminFlagsPiece({ data: { pieceId: piece.id, isHidden: !isHidden } });
-                    toast.success(isHidden ? "Unarchived" : "Archived");
-                    router.invalidate();
-                  },
-                },
-                {
-                  label: "Delete permanently",
-                  destructive: true,
-                  confirm: `Permanently delete "${piece.name}"? This cannot be undone.`,
-                  onClick: async () => {
-                    await adminDelPiece({ data: { pieceId: piece.id } });
-                    toast.success("Deleted");
-                    navigate({ to: "/pieces" });
-                  },
-                },
-              ];
-              return acts;
-            })()}
-          />
-        </div>
-      </header>
-
-      <main className="max-w-3xl mx-auto px-4 pb-16 space-y-6">
-        {/* Hero card */}
-        <section className="rounded-xl border bg-card p-6 flex flex-col sm:flex-row items-center gap-6">
-          <div className="w-32 h-32 rounded-lg bg-piece-tile flex items-center justify-center shrink-0">
-            <PieceById id={def.id} color="w" def={def} className="text-7xl" />
-          </div>
-          <div className="flex-1 min-w-0 text-center sm:text-left">
-            <h1 className="font-display text-3xl font-bold tracking-tight">{piece.name}</h1>
-            {piece.author && (
-              <p className="text-sm text-muted-foreground mt-1">
-                by{" "}
-                <Link to="/u/$username" params={{ username: piece.author.username }} className="hover:underline font-medium">
-                  @{piece.author.username}
-                </Link>
-              </p>
-            )}
-            {piece.remixedFrom && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Remixed from{" "}
-                <Link to="/pieces/$slug" params={{ slug: piece.remixedFrom.slug }} className="hover:underline font-medium">
-                  "{piece.remixedFrom.name}"
-                </Link>
-                {piece.remixedFrom.author && (
-                  <>
-                    {" "}by{" "}
-                    <Link to="/u/$username" params={{ username: piece.remixedFrom.author.username }} className="hover:underline font-medium">
-                      @{piece.remixedFrom.author.username}
-                    </Link>
-                  </>
-                )}
-              </p>
-            )}
-            {piece.description && (
-              <p className="text-sm mt-3 text-foreground/90">{piece.description}</p>
-            )}
-            <div className="mt-3 flex items-center justify-center sm:justify-start gap-3 flex-wrap">
-              <PieceWorthBadge id={def.id} def={def} />
-              <button onClick={onLike} className="text-sm flex items-center gap-1 text-muted-foreground hover:text-rose-500">
-                <Heart className="h-4 w-4" /> {piece.like_count}
-              </button>
-              {authed && <ReportDialog targetType="piece" targetId={piece.id} size="icon" label="" />}
+    <AppShell title={piece.name} back="/pieces">
+      <div className="space-y-6">
+        <Card className="space-y-4 p-4">
+          <div className="flex items-center gap-4">
+            <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg bg-piece-tile">
+              <PieceById id={def.id} color="w" def={def} className="text-7xl" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
+              {piece.author && (
+                <p>
+                  by{" "}
+                  <Link to="/u/$username" params={{ username: piece.author.username }} className="font-medium text-foreground hover:underline">
+                    {piece.author.display_name ?? piece.author.username}
+                  </Link>
+                </p>
+              )}
+              {piece.remixedFrom && (
+                <p>
+                  Remixed from{" "}
+                  <Link to="/pieces/$slug" params={{ slug: piece.remixedFrom.slug }} className="font-medium text-foreground hover:underline">
+                    {piece.remixedFrom.name}
+                  </Link>
+                  {piece.remixedFrom.author && <> by {piece.remixedFrom.author.username}</>}
+                </p>
+              )}
+              <p><PieceWorthBadge id={def.id} def={def} /></p>
             </div>
           </div>
-        </section>
+          {piece.description && <p className="text-sm">{piece.description}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild className="flex-1" title="Start your own piece from this one. The original stays as it is.">
+              <Link to="/pieces/new" search={{ from: piece.slug }}><Wand2 /> Remix</Link>
+            </Button>
+            <ShareGameButton path={`/pieces/${piece.slug}`} name={piece.name} size="default" />
+            <Button variant="outline" onClick={onLike} aria-label={`Like, ${piece.like_count} so far`}><Heart /> {piece.like_count}</Button>
+            {authed && <ReportDialog targetType="piece" targetId={piece.id} size="icon" label="" />}
+          </div>
+          {isModOrAdmin && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild size="sm" variant="outline"><Link to="/pieces/$slug/edit" params={{ slug: piece.slug }}><Pencil /> Edit</Link></Button>
+              <AdminMenu
+                show={isModOrAdmin}
+                actions={(() => {
+                  const isFeat = !!pieceWithFlags.is_featured;
+                  const isHidden = !!pieceWithFlags.is_hidden;
+                  const acts: AdminAction[] = [
+                    {
+                      label: isFeat ? "Demote from signature" : "Promote to signature",
+                      onClick: async () => {
+                        const res = await adminFlagsPiece({ data: { pieceId: piece.id, isFeatured: !isFeat } });
+                        toast.success(isFeat ? "Demoted" : "Promoted to signature piece");
+                        if (res.promoted && res.target) setPromoTarget(res.target);
+                        router.invalidate();
+                      },
+                    },
+                    {
+                      label: isHidden ? "Unarchive" : "Archive (hide)",
+                      confirm: isHidden ? undefined : "Archive this piece? It will be hidden from the library.",
+                      onClick: async () => {
+                        await adminFlagsPiece({ data: { pieceId: piece.id, isHidden: !isHidden } });
+                        toast.success(isHidden ? "Unarchived" : "Archived");
+                        router.invalidate();
+                      },
+                    },
+                    {
+                      label: "Delete permanently",
+                      destructive: true,
+                      confirm: `Permanently delete "${piece.name}"? This cannot be undone.`,
+                      onClick: async () => {
+                        await adminDelPiece({ data: { pieceId: piece.id } });
+                        toast.success("Deleted");
+                        navigate({ to: "/pieces" });
+                      },
+                    },
+                  ];
+                  return acts;
+                })()}
+              />
+            </div>
+          )}
+        </Card>
 
-        {/* Movement & attacks */}
-        <section className="rounded-xl border bg-card p-6">
+        {/* How it moves */}
+        <section className="prism-panel rounded-xl border p-4">
           <PieceInfoView
             def={def}
             name={piece.name}
             movementSummary={piece.movement_summary}
             hideDescription
-            glyphSize="sm"
+            hideHeader
           />
         </section>
 
         {/* Forum showcases */}
-        <section className="rounded-xl border bg-card p-4 space-y-3">
+        <section className="prism-panel space-y-3 rounded-xl border p-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold">Discussions & showcases</h2>
+            <h2 className="title-card">Talk about it</h2>
             <Button size="sm" variant="outline" onClick={() => setShowShowcase((v) => !v)}>
-              <MessageSquarePlus className="h-4 w-4 mr-1" /> {showShowcase ? "Cancel" : "Start a discussion"}
+              <MessageSquarePlus /> {showShowcase ? "Cancel" : "Start a topic"}
             </Button>
           </div>
 
@@ -253,14 +237,14 @@ function PieceDetail() {
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setShowShowcase(false)}>Cancel</Button>
                 <Button size="sm" onClick={submitShowcase} disabled={posting}>
-                  {posting ? "Posting…" : "Post to forum"}
+                  {posting ? "Posting…" : "Post"}
                 </Button>
               </div>
             </div>
           )}
 
           {showcases.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No discussions yet. Be the first to start one!</p>
+            <p className="text-sm text-muted-foreground">Nobody has started a topic about this piece yet.</p>
           ) : (
             <ul className="divide-y">
               {showcases.map((t) => (
@@ -276,8 +260,8 @@ function PieceDetail() {
             </ul>
           )}
         </section>
-      </main>
+      </div>
       <PromoteAnnouncementDialog target={promoTarget} onClose={() => setPromoTarget(null)} />
-    </div>
+    </AppShell>
   );
 }

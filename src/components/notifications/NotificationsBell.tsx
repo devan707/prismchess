@@ -71,7 +71,7 @@ export function NotificationsBell() {
         <button
           type="button"
           aria-label={unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}
-          className="relative inline-flex items-center justify-center h-9 w-9 rounded-md hover:bg-accent text-foreground/80 hover:text-foreground"
+          className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-md hover:bg-accent text-foreground/80 hover:text-foreground"
         >
           <Bell className="h-5 w-5" />
           {unread > 0 && (
@@ -83,9 +83,9 @@ export function NotificationsBell() {
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
         <div className="flex items-center justify-between px-3 py-2 border-b">
-          <span className="text-sm font-semibold">Inbox</span>
+          <span className="text-sm font-semibold">Notifications</span>
           {unread > 0 && (
-            <Button size="sm" variant="ghost" onClick={onMarkAll} className="h-7 text-xs">
+            <Button size="sm" variant="ghost" onClick={onMarkAll} >
               <Check className="h-3 w-3 mr-1" /> Mark all read
             </Button>
           )}

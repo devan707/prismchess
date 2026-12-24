@@ -14,6 +14,8 @@ interface Props {
   glyphSize?: "sm" | "md" | "lg";
   /** Hide the description block (e.g. when shown elsewhere). */
   hideDescription?: boolean;
+  /** Hide the picture and name, on a page that already shows them. */
+  hideHeader?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function PieceInfoView({
   previewSize = 9,
   glyphSize = "md",
   hideDescription,
+  hideHeader,
 }: Props) {
   const glyphClass =
     glyphSize === "lg" ? "text-7xl" : glyphSize === "sm" ? "text-3xl" : "text-5xl";
@@ -38,39 +41,29 @@ export function PieceInfoView({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start gap-4">
+      {!hideHeader && <div className="flex items-start gap-4">
         <div className={`${tile} rounded-lg bg-piece-tile flex items-center justify-center shrink-0`}>
           <PieceById id={def.id} color="w" def={def} className={glyphClass} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-display text-lg font-semibold truncate">{name}</h3>
+            <h3 className="title-card truncate">{name}</h3>
             <PieceWorthBadge id={def.id} def={def} />
           </div>
           {!hideDescription && description && (
             <p className="text-sm text-foreground/90 mt-1">{description}</p>
           )}
         </div>
-      </div>
+      </div>}
 
       <div className="grid sm:grid-cols-[auto_1fr] gap-4 items-start">
         <div className="flex justify-center sm:block">
           <PieceReachPreview def={def} size={previewSize} />
         </div>
         <div className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Movement & attacks
-          </h4>
-          {movementSummary ? (
-            <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
-              {movementSummary}
-            </p>
-          ) : (
-            <p className="text-xs italic text-muted-foreground">
-              Movement summary will appear once the piece is saved or updated.
-            </p>
-          )}
-          <div className="text-[10px] text-muted-foreground space-y-0.5 pt-1">
+          <h4 className="title-card">How it moves</h4>
+          {movementSummary && <p className="whitespace-pre-wrap text-sm leading-relaxed">{movementSummary}</p>}
+          <div className="space-y-1 text-xs text-muted-foreground">
             <p>
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5 align-middle" />
               Move &amp; capture

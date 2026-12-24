@@ -2,8 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
-import { ShareGameButton } from "@/components/social/ShareGameButton";
-import { publishedDesign as designOf } from "@/lib/published-design";
+import { GameCard } from "@/components/social/GameCard";
+import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -18,7 +19,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { FirstVisitIntro } from "@/components/intro/Intro";
 import { Card } from "@/components/ui/card";
-import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer, Crown } from "@/components/icons";
+import { Play, ChevronRight, Swords, Hammer, Crown } from "@/components/icons";
 import logoUrl from "@/assets/logo.webp";
 import { menuPicture } from "@/components/menuPicture";
 
@@ -87,7 +88,6 @@ function Home() {
   const navigate = useNavigate();
   const [saved, setSaved] = useState<SavedGame[]>([]);
   type DiscoveryRes = Awaited<ReturnType<typeof listDiscoveryGames>>;
-  type DiscoveryGame = DiscoveryRes["newest"][number];
   const [discovery, setDiscovery] = useState<DiscoveryRes | null>(null);
   type Match = Awaited<ReturnType<typeof listMyMatches>>[number];
   const [activeMatch, setActiveMatch] = useState<Match | null>(null);
@@ -138,23 +138,9 @@ function Home() {
     navigate({ to: "/play" });
   };
 
-  const playPublished = async (g: DiscoveryGame) => {
-    const { getPublishedGame } = await import("@/lib/social.functions");
-    const res = await getPublishedGame({ data: { slug: g.slug } });
-    if (!res) return;
-    const { saveDesign: sd, saveCurrentMeta: scm } = await import("@/game/design");
-    sd(res.game.design as never);
-    scm({
-      id: `published:${res.game.id}`,
-      name: res.game.name,
-      description: res.game.description,
-      tutorial: (res.game.tutorial as never) ?? undefined,
-    });
-    navigate({ to: "/play" });
-  };
-
   return (
     <AppShell showPlayCta>
+      <h1 className="sr-only">Prism Chess</h1>
       <FirstVisitIntro />
       <div className="space-y-6">
         <WhatsNewCard />
@@ -162,15 +148,15 @@ function Home() {
         {/* RESUME */}
         {(activeMatch || lastVariant) && (
           <section className="space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Resume</h2>
+            <h2 className="title-section">Keep playing</h2>
             {activeMatch && (
               <Link to="/multiplayer/$matchId" params={{ matchId: activeMatch.id }} className="block">
-                <Card className="p-4 flex items-center gap-3 hover:border-primary transition">
+                <Card className="p-4 flex items-center gap-3 transition hover:border-foreground/40">
                   <div className="h-12 w-12 rounded-md bg-primary/10 flex items-center justify-center text-primary">
                     <Swords className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">{activeMatch.design_name}</div>
+                    <div className="title-card truncate">{activeMatch.design_name}</div>
                     <div className="text-xs text-muted-foreground">
                       {activeMatch.status === "open" ? "Waiting for your friend. Tap to send the link again." : "Tap to return to the board"}
                     </div>
@@ -181,12 +167,12 @@ function Home() {
             )}
             {lastVariant && (
               <button onClick={continueLast} className="block w-full text-left">
-                <Card className="p-4 flex items-center gap-3 hover:border-primary transition">
+                <Card className="p-4 flex items-center gap-3 transition hover:border-foreground/40">
                   <div className="h-12 w-12 rounded-md bg-secondary flex items-center justify-center">
                     <img src={logoUrl} alt="" className="h-8 w-8" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">Continue {lastVariant.name}</div>
+                    <div className="title-card truncate">Continue {lastVariant.name}</div>
                     <div className="text-xs text-muted-foreground truncate">Pick up your last game</div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-muted-foreground" />
@@ -198,55 +184,43 @@ function Home() {
 
         {/* QUICK PLAY (featured) */}
         <section className="space-y-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-foreground/70 px-1">Featured variant</h2>
-          <Card className="p-4 rounded-sm">
+          <h2 className="title-section">Featured game</h2>
+          <Card className="p-4">
             <div className="gap-4 sm:flex sm:items-center">
               <img
                 src={menuPicture(featured.id)}
                 alt=""
                 width={600}
                 height={450}
-                className="mb-3 aspect-video w-full rounded-sm object-cover object-[50%_40%] sm:mb-0 sm:aspect-[4/3] sm:w-56"
+                className="mb-3 aspect-video w-full rounded-md object-cover object-[50%_40%] sm:mb-0 sm:aspect-[4/3] sm:w-56"
               />
               <div className="flex-1 min-w-0">
-                <div className="font-display font-semibold text-base">{featured.name}</div>
-                <p className="text-xs text-card-foreground/70 line-clamp-2 mt-0.5">{featured.description}</p>
+                <h3 className="title-card">{featured.name}</h3>
+                <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{featured.description}</p>
               </div>
             </div>
             <div className="mt-3 flex gap-2">
-              <button
-                onClick={() => playBuiltin(featured)}
-                className="prism-main flex-1 rounded-sm inline-flex items-center justify-center h-10 text-sm font-semibold tracking-wide"
-              >
-                <Play className="h-4 w-4 mr-1" /> Play
-              </button>
-              <Link
-                to="/v/$id"
-                params={{ id: featured.id }}
-                className="rounded-sm h-10 px-4 inline-flex items-center justify-center text-sm font-semibold border border-input bg-background hover:bg-accent"
-              >
-                View
-              </Link>
+              <Button className="flex-1" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
+              <Button asChild variant="outline"><Link to="/v/$id" params={{ id: featured.id }}>View</Link></Button>
               <InviteButton
                 name={featured.name}
                 design={() => Promise.resolve(featured.build())}
                 size="default"
-                className="rounded-sm h-10"
               />
             </div>
           </Card>
-          <Button asChild variant="outline" className="h-11 w-full">
-            <Link to="/chess"><Crown className="mr-1 h-4 w-4" /> Play chess</Link>
+          <Button asChild variant="outline" className="w-full">
+            <Link to="/chess"><Crown /> Play chess</Link>
           </Button>
         </section>
 
 
         {/* SIGNATURE GAMES (built-in) */}
         <section className="space-y-2">
-          <div className="flex items-end justify-between px-1">
-            <h2 className="text-[11px] font-display font-bold uppercase tracking-[0.22em] text-foreground/80">Signature Games</h2>
-            <Link to="/variants" className="text-xs font-semibold text-primary inline-flex items-center gap-0.5">
-              All <ChevronRight className="h-3 w-3" />
+          <div className="flex items-center justify-between">
+            <h2 className="title-section">Signature games</h2>
+            <Link to="/variants" className="inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-primary">
+              All <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 overflow-x-auto">
@@ -262,7 +236,7 @@ function Home() {
                     params={{ slug: g.slug }}
                     className="w-44 shrink-0 snap-start text-left block"
                   >
-                    <Card className="p-3 h-full flex flex-col rounded-sm bg-card border-foreground/10 hover:border-foreground/30 transition overflow-hidden">
+                    <Card className="flex h-full flex-col overflow-hidden p-3 transition hover:border-foreground/40">
                       <div
                         className="relative aspect-[4/3] -mx-3 -mt-3 mb-2 flex items-center justify-center overflow-hidden"
                         style={{ background: tileGlow(`pub:${g.id}`) }}
@@ -279,11 +253,8 @@ function Home() {
                         )}
                       </div>
 
-                      <div className="font-display font-bold text-sm tracking-wide uppercase truncate">{g.name}</div>
-                      <p className="text-[11px] text-card-foreground/70 line-clamp-2 mt-0.5 flex-1">{g.description}</p>
-                      <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold">
-                        View
-                      </div>
+                      <h3 className="title-card truncate">{g.name}</h3>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{g.description}</p>
                     </Card>
                   </Link>
                 );
@@ -295,7 +266,7 @@ function Home() {
                     params={{ id: g.id }}
                     className="w-44 shrink-0 snap-start text-left block"
                   >
-                    <Card className="p-3 h-full flex flex-col rounded-sm bg-card border-foreground/10 hover:border-foreground/30 transition overflow-hidden">
+                    <Card className="flex h-full flex-col overflow-hidden p-3 transition hover:border-foreground/40">
                       <img
                         src={menuPicture(g.id)}
                         alt=""
@@ -304,11 +275,8 @@ function Home() {
                         height={450}
                         className="-mx-3 -mt-3 mb-2 aspect-[4/3] w-[calc(100%+1.5rem)] max-w-none object-cover"
                       />
-                      <div className="font-display font-bold text-sm tracking-wide uppercase truncate">{g.name}</div>
-                      <p className="text-[11px] text-card-foreground/70 line-clamp-2 mt-0.5 flex-1">{g.description}</p>
-                      <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold">
-                        View
-                      </div>
+                      <h3 className="title-card truncate">{g.name}</h3>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{g.description}</p>
                     </Card>
                   </Link>
               ))}
@@ -317,51 +285,26 @@ function Home() {
         </section>
 
 
-        {/* NEW FROM COMMUNITY */}
+        <ComingSoon3D />
 
+        {/* NEW FROM COMMUNITY */}
         <section className="space-y-2">
-          <div className="flex items-end justify-between px-1">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">New from the community</h2>
-            <Link to="/discover" className="text-xs font-semibold text-primary inline-flex items-center gap-0.5">
-              See all <ChevronRight className="h-3 w-3" />
+          <div className="flex items-center justify-between">
+            <h2 className="title-section">New from the community</h2>
+            <Link to="/discover" className="inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-primary">
+              See all <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
           {!discovery ? (
             <Card className="p-6 text-center text-sm text-muted-foreground">Loading…</Card>
           ) : discovery.newest.length === 0 ? (
-            <Card className="p-6 text-center text-sm text-muted-foreground">
-              No public games yet. <Link to="/create" className="text-primary font-medium">Design one →</Link>
-            </Card>
+            <EmptyState art="games" title="No shared games yet" line="Make one, and players will find it here.">
+              <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>
+            </EmptyState>
           ) : (
             <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 overflow-x-auto">
               <div className="flex gap-3 pb-2 snap-x">
-                {discovery.newest.slice(0, 10).map((g) => (
-                  <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className="w-56 shrink-0 snap-start block">
-                    <Card className="p-3 h-full flex flex-col hover:border-primary transition">
-                      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-3 -mt-3 mb-2 w-[calc(100%+1.5rem)] max-w-none h-auto rounded-t-[inherit]" />}
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <div className="font-semibold truncate text-sm">{g.name}</div>
-                        {g.rows && g.cols && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
-                            {g.rows}×{g.cols}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mb-2 min-h-[2lh]">{g.description}</p>
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-2">
-                        <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
-                        <span className="inline-flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button size="sm" className="flex-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
-                          <Play className="h-3 w-3 mr-1" /> Play
-                        </Button>
-                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="outline" iconOnly />
-                        <ShareGameButton slug={g.slug} name={g.name} iconOnly />
-                      </div>
-                    </Card>
-                  </Link>
-                ))}
+                {discovery.newest.slice(0, 10).map((g) => <GameCard key={g.id} game={g} className="w-64 shrink-0 snap-start" />)}
               </div>
             </div>
           )}
@@ -370,41 +313,15 @@ function Home() {
         {/* POPULAR */}
         {discovery && discovery.popular.length > 0 && (
           <section className="space-y-2">
-            <div className="flex items-end justify-between px-1">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Popular</h2>
-              <Link to="/discover" className="text-xs font-semibold text-primary inline-flex items-center gap-0.5">
-                See all <ChevronRight className="h-3 w-3" />
+            <div className="flex items-center justify-between">
+              <h2 className="title-section">Popular</h2>
+              <Link to="/discover" className="inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-primary">
+                See all <ChevronRight className="h-4 w-4" />
               </Link>
             </div>
             <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 overflow-x-auto">
               <div className="flex gap-3 pb-2 snap-x">
-                {discovery.popular.slice(0, 10).map((g) => (
-                  <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className="w-56 shrink-0 snap-start block">
-                    <Card className="p-3 h-full flex flex-col hover:border-primary transition">
-                      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-3 -mt-3 mb-2 w-[calc(100%+1.5rem)] max-w-none h-auto rounded-t-[inherit]" />}
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <div className="font-semibold truncate text-sm">{g.name}</div>
-                        {g.rows && g.cols && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
-                            {g.rows}×{g.cols}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mb-2 min-h-[2lh]">{g.description}</p>
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-2">
-                        <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
-                        <span className="inline-flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button size="sm" className="flex-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
-                          <Play className="h-3 w-3 mr-1" /> Play
-                        </Button>
-                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="outline" iconOnly />
-                        <ShareGameButton slug={g.slug} name={g.name} iconOnly />
-                      </div>
-                    </Card>
-                  </Link>
-                ))}
+                {discovery.popular.slice(0, 10).map((g) => <GameCard key={g.id} game={g} className="w-64 shrink-0 snap-start" />)}
               </div>
             </div>
           </section>
@@ -413,10 +330,10 @@ function Home() {
         {/* YOUR DRAFTS preview */}
         {saved.length > 0 && (
           <section className="space-y-2">
-            <div className="flex items-end justify-between px-1">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your drafts</h2>
-              <Link to="/create" className="text-xs font-semibold text-primary inline-flex items-center gap-0.5">
-                Manage <ChevronRight className="h-3 w-3" />
+            <div className="flex items-center justify-between">
+              <h2 className="title-section">Your drafts</h2>
+              <Link to="/create" className="inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-primary">
+                Manage <ChevronRight className="h-4 w-4" />
               </Link>
             </div>
             <Card className="divide-y">
@@ -430,7 +347,7 @@ function Home() {
                     <Hammer className="h-5 w-5 text-muted-foreground" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-medium text-sm truncate">{g.name}</div>
+                    <div className="title-card truncate">{g.name}</div>
                     <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols}</div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground" />
