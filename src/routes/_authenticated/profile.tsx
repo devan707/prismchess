@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +10,7 @@ import { toast } from "sonner";
 import {
   getMyProfile, updateMyProfile, updateMyAvatar, updateNotificationPrefs,
 } from "@/lib/profile.functions";
-import { ArrowLeft, Bell, BellOff } from "@/components/icons";
+import { Bell, BellOff } from "@/components/icons";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
@@ -135,13 +136,8 @@ function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-xl mx-auto px-4 pt-6">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Back
-        </Link>
-      </header>
-      <main className="max-w-xl mx-auto px-4 py-6">
+    <AppShell>
+      <div className="mx-auto max-w-xl px-1">
         <h1 className="font-display text-2xl font-bold mb-1">Your profile</h1>
         <p className="text-sm text-muted-foreground mb-6">This is the name other players see.</p>
 
@@ -326,7 +322,7 @@ function ProfilePage() {
             </p>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
