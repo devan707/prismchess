@@ -2,10 +2,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { emailAskAudience } from "@/lib/email-ask";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
+import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
 import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyProfile } from "@/lib/profile.functions";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({
@@ -26,6 +30,27 @@ function NewPiece() {
   const { from } = Route.useSearch();
   const getMine = useServerFn(getMyPieceBySlug);
   const getPublic = useServerFn(getPieceBySlug);
+  const fetchProfile = useServerFn(getMyProfile);
+  const [savedPrompt, setSavedPrompt] = useState<PieceSavedPrompt | null>(null);
+
+  const leave = () => navigate({ to: "/sandbox" });
+
+  const afterSave = async (def: PieceDef) => {
+    try {
+      const profile = await fetchProfile({});
+      if (profile?.onboarded === false) {
+        setSavedPrompt({ pieceName: def.name, ask: "setup" });
+        return;
+      }
+      if ((await emailAskAudience()) === "player") {
+        setSavedPrompt({ pieceName: def.name, ask: "email" });
+        return;
+      }
+    } catch {
+      /* the piece is saved either way */
+    }
+    leave();
+  };
 
   const { data: source, isLoading } = useQuery({
     queryKey: ["piece-template", from],
@@ -96,10 +121,11 @@ function NewPiece() {
             // `key` forces a fresh form state once the template arrives.
             key={template?.pieceId ?? "blank"}
             template={template}
-            onSaved={() => navigate({ to: "/sandbox" })}
+            onSaved={(_id, def) => void afterSave(def)}
           />
         )}
       </main>
+      <PieceSavedDialog prompt={savedPrompt} onDone={leave} />
     </div>
   );
 }

@@ -594,7 +594,7 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
     // Verify caller owns the piece.
     const { data: piece, error: pErr } = await context.supabase
       .from("custom_pieces")
-      .select("id, author_id")
+      .select("id, author_id, name")
       .eq("id", data.pieceId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
@@ -610,6 +610,18 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    // The request is saved. A failed notice must never fail the player's save.
+    try {
+      const { notifyAdmins } = await import("./notify-admins.server");
+      await notifyAdmins({
+        kind: "ability_request",
+        title: `New request for "${piece.name}"`,
+        body: data.requestText,
+        link: "/admin/reports?tab=abilities",
+      });
+    } catch (e) {
+      console.warn("[ability-request] admin notice failed:", (e as Error).message);
+    }
     return { id: row.id };
   });
 

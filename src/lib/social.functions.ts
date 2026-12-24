@@ -722,7 +722,7 @@ export const deleteComment = createServerFn({ method: "POST" })
 export const submitReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
-    targetType: z.enum(["user","dm_message","match_message","comment","game"]),
+    targetType: z.enum(["user","dm_message","match_message","comment","game","forum_reply"]),
     targetId: UuidSchema,
     reason: z.string().trim().min(1).max(500),
   }).parse(i))
@@ -731,10 +731,20 @@ export const submitReport = createServerFn({ method: "POST" })
       .from("reports")
       .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason: data.reason });
     if (error) throw new Error(error.message);
+    // The report is saved. A failed notice must never fail it.
+    try {
+      const { notifyAdmins } = await import("./notify-admins.server");
+      await notifyAdmins({
+        kind: "report",
+        title: `New report about a ${data.targetType.replace("_", " ")}`,
+        body: data.reason,
+        link: "/admin/reports",
+      });
+    } catch (e) {
+      console.warn("[report] admin notice failed:", (e as Error).message);
+    }
     return { ok: true };
   });
-
-// ============ PROFILE LOOKUP ============
 
 export const getPublicProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -752,3 +762,4 @@ export const getPublicProfile = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false });
     return { profile, games: games ?? [] };
   });
+=======

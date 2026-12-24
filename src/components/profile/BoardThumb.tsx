@@ -1,0 +1,39 @@
+import { useMemo } from "react";
+import { PieceById } from "@/components/chess/PieceGlyph";
+import { buildRegistry } from "@/game/pieces";
+import type { BoardPicture } from "@/lib/player-page.functions";
+
+/** A small picture of a variant's starting position. */
+export function BoardThumb({ design }: { design: BoardPicture }) {
+  const registry = useMemo(() => buildRegistry(design.customPieces ?? []), [design.customPieces]);
+  const byCell = useMemo(
+    () => new Map((design.placements ?? []).map((p) => [`${p.r},${p.c}`, p])),
+    [design.placements],
+  );
+  const { rows, cols } = design;
+  return (
+    <div
+      aria-hidden="true"
+      className="grid w-full overflow-hidden rounded-md border"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows}`, containerType: "inline-size" }}
+    >
+      {Array.from({ length: rows * cols }, (_, i) => {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const cell = byCell.get(`${r},${c}`);
+        return (
+          <div
+            key={i}
+            className={`relative overflow-hidden ${(r + c) % 2 === 1 ? "bg-stone-400/40 dark:bg-stone-700/60" : "bg-stone-200/40 dark:bg-stone-800/40"}`}
+          >
+            {cell ? (
+              <span className="absolute inset-[8%] flex items-center justify-center" style={{ fontSize: `${70 / cols}cqw` }}>
+                <PieceById id={cell.pieceId} color={cell.color} def={registry[cell.pieceId]} className="h-full w-full leading-none" />
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

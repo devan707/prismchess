@@ -7,7 +7,7 @@ import { Flag } from "lucide-react";
 import { submitReport } from "@/lib/social.functions";
 import { toast } from "sonner";
 
-type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game";
+type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game" | "forum_reply";
 
 interface Props {
   targetType: TargetType;

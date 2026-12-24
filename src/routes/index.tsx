@@ -12,6 +12,7 @@ import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listDiscoveryGames } from "@/lib/social.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { AppShell } from "@/components/shell/AppShell";
+import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { Card } from "@/components/ui/card";
 import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer } from "lucide-react";
 import logoUrl from "@/assets/logo.webp";
@@ -174,6 +175,8 @@ function Home() {
   return (
     <AppShell showPlayCta>
       <div className="space-y-6">
+        <WhatsNewCard />
+
         {/* RESUME */}
         {(activeMatch || lastVariant) && (
           <section className="space-y-2">
