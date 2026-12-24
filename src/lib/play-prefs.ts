@@ -1,3 +1,4 @@
+import { CHESS_LEVELS } from "@/game/chess/levels";
 import type { Difficulty } from "@/game/types";
 
 export interface PlayPrefs {
@@ -17,9 +18,7 @@ export const DEFAULT_PREFS: PlayPrefs = {
 function clean(p: Partial<PlayPrefs> | null | undefined): PlayPrefs {
   const out: PlayPrefs = { ...DEFAULT_PREFS };
   if (!p) return out;
-  if (p.difficulty === "easy" || p.difficulty === "medium" || p.difficulty === "hard") {
-    out.difficulty = p.difficulty;
-  }
+  if (CHESS_LEVELS.some((l) => l.id === p.difficulty)) out.difficulty = p.difficulty!;
   if (typeof p.showHints === "boolean") out.showHints = p.showHints;
   if (typeof p.showTips === "boolean") out.showTips = p.showTips;
   return out;

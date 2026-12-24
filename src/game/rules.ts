@@ -2,8 +2,10 @@ import type { Color, Design, GameState, Move } from "./types";
 import { emptyBoard, findRoyals } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom } from "./moves";
 import { buildRegistry } from "./pieces";
+import { isStandardChess } from "./standard";
+import { nobodyCanMate } from "./chess/material";
 
-export type DrawReason = "repetition" | "bare-kings";
+export type DrawReason = "repetition" | "bare-kings" | "insufficient-material" | "fifty-moves";
 
 export type GameStatus =
   | { kind: "playing"; check: boolean }
@@ -41,6 +43,10 @@ export function initialStateFromDesign(design: Design): GameState {
     pendingHand: null,
     startingPieceIds: Array.from(startingSet),
   };
+  if (isStandardChess(design)) {
+    state.standard = true;
+    state.quietPlies = 0;
+  }
   return { ...state, seen: { [positionKey(state)]: 1 }, repeats: 1 };
 }
 
@@ -49,6 +55,9 @@ export function applyMove(state: GameState, move: Move): GameState {
     ...applyMoveToState(state, move),
     history: [...state.history, move],
   };
+  if (state.standard) {
+    next.quietPlies = move.captured || move.piece.id === "P" ? 0 : (state.quietPlies ?? 0) + 1;
+  }
   // Halfway through a two-step move is not a position of its own.
   if (next.pendingHand) return { ...next, seen: state.seen, repeats: 0 };
   const key = positionKey(next);
@@ -137,12 +146,29 @@ export function onlyBareKings(s: GameState): boolean {
 /** Drawn by the position itself, without looking at whose move is legal. */
 export function drawReason(s: GameState): DrawReason | null {
   if ((s.repeats ?? 0) >= 3) return "repetition";
-  return onlyBareKings(s) ? "bare-kings" : null;
+  if (onlyBareKings(s)) return "bare-kings";
+  if (!s.standard) return null;
+  if (nobodyCanMate(s.board)) return "insufficient-material";
+  return (s.quietPlies ?? 0) >= 100 ? "fifty-moves" : null;
 }
 
 export const isOver = (status: GameStatus) => status.kind !== "playing";
 
-export type EndReason = "checkmate" | "royal_loss" | "stalemate" | "repetition" | "bare_kings";
+export type EndReason =
+  | "checkmate"
+  | "royal_loss"
+  | "stalemate"
+  | "repetition"
+  | "bare_kings"
+  | "insufficient_material"
+  | "fifty_moves";
+
+const DRAW_REASON: Record<DrawReason, EndReason> = {
+  repetition: "repetition",
+  "bare-kings": "bare_kings",
+  "insufficient-material": "insufficient_material",
+  "fifty-moves": "fifty_moves",
+};
 
 /** How a finished position goes into a saved game, or null while it's still going. */
 export function outcomeOf(status: GameStatus): { result: Color | "draw"; reason: EndReason } | null {
@@ -150,7 +176,7 @@ export function outcomeOf(status: GameStatus): { result: Color | "draw"; reason:
     case "checkmate": return { result: status.winner, reason: "checkmate" };
     case "royal-loss": return { result: status.winner, reason: "royal_loss" };
     case "stalemate": return { result: "draw", reason: "stalemate" };
-    case "draw": return { result: "draw", reason: status.reason === "repetition" ? "repetition" : "bare_kings" };
+    case "draw": return { result: "draw", reason: DRAW_REASON[status.reason] };
     case "playing": return null;
   }
 }
@@ -165,6 +191,9 @@ export const END_REASON_LABEL: Record<string, string> = {
   stalemate: "stalemate",
   repetition: "same position three times",
   bare_kings: "only the kings are left",
+  insufficient_material: "not enough pieces left to checkmate",
+  fifty_moves: "50 moves without a capture or a pawn move",
+  timeout_draw: "time ran out, but there weren't enough pieces to checkmate",
   aborted: "aborted",
 };
 

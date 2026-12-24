@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Home } from "@/components/icons";
 import { toast } from "sonner";
+import { longTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { getChallengePreview, joinMatch } from "@/lib/multiplayer.functions";
@@ -35,12 +36,6 @@ export const Route = createFileRoute("/multiplayer/join/$token")({
 
 /** Set when someone chose to sign in first, so they join without a second tap. */
 const PENDING_KEY = "pendingJoinToken";
-
-function paceLabel(tc: string): string {
-  if (tc === "3day") return "No rush: 3 days for each move";
-  const m = /^(\d+)min$/.exec(tc);
-  return m ? `${m[1]} minute${m[1] === "1" ? "" : "s"} each` : tc;
-}
 
 type Me = { kind: "loading" } | { kind: "nobody" } | { kind: "guest" } | { kind: "account" };
 
@@ -116,7 +111,7 @@ function JoinPage() {
       <div className="space-y-1">
         <p className="font-semibold">{m.design_name}</p>
         <p className="text-sm text-muted-foreground">
-          {paceLabel(m.time_control)}. You play {m.host_color === "w" ? "black" : "white"}.
+          {longTimeControl(m.time_control)}. You play {m.host_color === "w" ? "black" : "white"}.
         </p>
       </div>
       {guestsOff || me.kind === "account" ? null : (

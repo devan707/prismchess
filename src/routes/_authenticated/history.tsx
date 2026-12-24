@@ -6,6 +6,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Home, Trash2, Swords, Bot, History as HistoryIcon } from "@/components/icons";
 import { listGameHistory, deleteSoloGame, type HistoryEntry } from "@/lib/history.functions";
+import { END_REASON_LABEL } from "@/game/rules";
+import { levelName } from "@/game/chess/levels";
+import { shortTimeControl } from "@/lib/time-control";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/history")({
@@ -108,29 +111,17 @@ function outcomeStyles(o: HistoryEntry["outcome"]): { label: string; variant: "d
   }
 }
 
-const REASON_LABEL: Record<string, string> = {
-  checkmate: "checkmate",
-  resign: "resignation",
-  timeout: "time",
-  draw_agreed: "agreement",
-  stalemate: "stalemate",
-  royal_loss: "royal captured",
-  repetition: "same position three times",
-  bare_kings: "only the kings are left",
-  aborted: "aborted",
-};
-
 function HistoryRow({ entry, onDelete }: { entry: HistoryEntry; onDelete?: () => void }) {
   const { label, variant } = outcomeStyles(entry.outcome);
   const when = new Date(entry.endedAt).toLocaleString(undefined, {
     month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
   });
-  const reason = entry.resultReason ? REASON_LABEL[entry.resultReason] ?? entry.resultReason : null;
+  const reason = entry.resultReason ? END_REASON_LABEL[entry.resultReason] ?? entry.resultReason : null;
 
   const subtitle =
     entry.source === "multiplayer"
-      ? `vs ${entry.opponentName ?? "Opponent"} · ${entry.timeControl ?? ""}${reason && entry.outcome !== "unfinished" ? ` · by ${reason}` : ""}`
-      : `vs Computer · ${entry.difficulty ?? ""}${reason ? ` · by ${reason}` : ""}`;
+      ? `vs ${entry.opponentName ?? "Opponent"} · ${entry.timeControl ? shortTimeControl(entry.timeControl) : ""}${reason && entry.outcome !== "unfinished" ? ` · ${reason}` : ""}`
+      : `vs Computer · ${levelName(entry.difficulty ?? "")}${reason ? ` · ${reason}` : ""}`;
 
   const inner = (
     <div className="w-full rounded-lg border bg-card px-3 py-2.5 flex items-center justify-between gap-3 hover:bg-accent/40 transition-colors">

@@ -7,22 +7,25 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Board } from "@/components/chess/Board";
+import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
-import { Home, Flag, RefreshCw, Clock, Handshake, UserPlus } from "@/components/icons";
+import { Home, Flag, RefreshCw, Handshake, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { sendFriendRequest } from "@/lib/social.functions";
 import {
   cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady,
 } from "@/lib/multiplayer.functions";
 import {
-  formatClock, liveTimeRemaining, useMultiplayerGame, type MatchEvent, type MatchSnapshot,
+  liveTimeRemaining, useMultiplayerGame, type MatchEvent, type MatchSnapshot,
 } from "@/hooks/useMultiplayerGame";
+import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
+import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -150,6 +153,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const inviteLinkFn = useServerFn(getMyInviteLink);
 
   const [flipped] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -174,8 +178,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     }
   }, [rematchNewMatchId, navigate]);
 
-  const whiteRemaining = liveTimeRemaining(match, "w", now);
-  const blackRemaining = liveTimeRemaining(match, "b", now);
 
   const opponentColor: Color = myColor === "w" ? "b" : "w";
   const oppRemaining = liveTimeRemaining(match, opponentColor, now);
@@ -197,8 +199,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   const topName = myColor === "w" ? playerBlackName : playerWhiteName;
   const bottomName = myColor === "w" ? playerWhiteName : playerBlackName;
-  const topTime = myColor === "w" ? blackRemaining : whiteRemaining;
-  const bottomTime = myColor === "w" ? whiteRemaining : blackRemaining;
   const topIsTurn = match.turn === (myColor === "w" ? "b" : "w") && match.status === "active";
   const bottomIsTurn = match.turn === myColor && match.status === "active";
 
@@ -250,6 +250,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       Object.values(state.reserves.b).some((n) => n > 0),
     [state.reserves],
   );
+
+  // Ratings are only for finished games: during play they would be cheating.
+  const standard = useMemo(() => isStandardChess(match.design), [match.design]);
+  const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const handleResign = async () => {
     try { await resignFn({ data: { matchId } }); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
@@ -369,7 +373,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             <Button variant="ghost" size="sm" className="w-full" onClick={handleCancelInvite}>Cancel this invite</Button>
           </div>
         )}
-        <PlayerStrip name={topName} time={topTime} isTurn={topIsTurn} tc={match.time_control} />
+        <PlayerStrip
+          name={topName}
+          isTurn={topIsTurn}
+          running={topIsTurn}
+          timeLeft={() => liveTimeRemaining(match, opponentColor)}
+          lowAt={match.time_control === "3day" ? 0 : 30_000}
+        />
 
         {match.status === "ready_check" && amPlayer && (
           <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-2">
@@ -414,7 +424,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
 
 
-        <PlayerStrip name={bottomName} time={bottomTime} isTurn={bottomIsTurn} tc={match.time_control} />
+        <PlayerStrip
+          name={bottomName}
+          isTurn={bottomIsTurn}
+          running={bottomIsTurn}
+          timeLeft={() => liveTimeRemaining(match, myColor)}
+          lowAt={match.time_control === "3day" ? 0 : 30_000}
+        />
 
         <div className="w-full max-w-[min(92vw,640px)] space-y-3">
           <MoveHistory state={state} />
@@ -424,6 +440,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {match.status === "finished" && (
           <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3 ${match.result === myColor ? "prism-edge" : ""}`}>
             <div className="font-display font-semibold">{banner}</div>
+            {canReview && (
+              <Button className="h-11 w-full" onClick={() => setReviewOpen(true)}>
+                <Brain /> Review the game
+              </Button>
+            )}
             {amPlayer && incomingRematchOffer && (
               <div className="rounded-md border bg-background p-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm text-left">
@@ -486,6 +507,16 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
       </main>
 
+      {canReview && (
+        <GameReview
+          open={reviewOpen}
+          onOpenChange={setReviewOpen}
+          history={state.history}
+          side={amPlayer ? myColor : "w"}
+          names={{ w: playerWhiteName, b: playerBlackName }}
+          result={banner}
+        />
+      )}
       {pendingPromotion && (
         <PromotionDialog
           open
@@ -498,18 +529,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
         <MatchChatPanel matchId={matchId} meId={meId} />
       )}
-    </div>
-  );
-}
-
-function PlayerStrip({ name, time, isTurn, tc }: { name: string; time: number; isTurn: boolean; tc: string }) {
-  const low = time < 30_000 && tc !== "3day";
-  return (
-    <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between ${isTurn ? "prism-edge" : ""}`}>
-      <div className="font-display font-semibold truncate">{name}</div>
-      <div className={`flex items-center gap-1 font-mono text-sm tabular-nums ${low ? "text-destructive" : ""}`}>
-        <Clock className="h-3 w-3" /> {formatClock(time)}
-      </div>
     </div>
   );
 }

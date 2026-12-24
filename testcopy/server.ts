@@ -167,6 +167,21 @@ ${link("out", "Signed out", "a visitor with no account")}
   return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token";localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${n === "new" ? '"/onboarding"' : '"/"'})</script>`);
 }
 
+// Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
+// Add tall=1 to see whole pages, click=text to press a button by its words first, theme=light for the light theme.
+const sheet = (u: URL) => new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Screens</title><style>body{margin:0;background:#444;font:600 13px system-ui;color:#fff}#a{display:flex;flex-wrap:wrap;gap:10px;padding:8px;align-items:flex-start}iframe{border:0;display:block;background:#000}</style><div id="a"></div><script>
+const q=new URLSearchParams(location.search),w=+(q.get("w")||390),h=+(q.get("h")||844),z=+(q.get("z")||1),tall=q.get("tall"),steps=q.getAll("click");
+if(q.get("theme"))localStorage.setItem("play:theme",q.get("theme"));
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms));let left=0;
+(q.get("p")||"/").split(",").forEach((p,i)=>{left++;const d=document.createElement("div"),t=document.createElement("div"),b=document.createElement("div"),f=document.createElement("iframe");
+t.textContent=p;f.width=w;f.height=h;f.style.transformOrigin="0 0";f.style.transform="scale("+z+")";b.style.cssText="overflow:hidden;width:"+w*z+"px;height:"+h*z+"px";b.append(f);d.append(t,b);a.append(d);
+f.onload=async()=>{const D=f.contentDocument;for(const x of D.querySelectorAll('a[href="/players"]'))x.parentElement.remove();await wait(3500);
+for(const s of steps){const hit=[...D.querySelectorAll("button,a,[role=tab],[role=menuitem],summary")].filter(e=>e.offsetParent!==null||e.getClientRects().length).find(e=>((e.getAttribute("aria-label")||"")+" "+e.textContent).trim().toLowerCase().includes(s.toLowerCase()));if(hit){for(const n of ["pointerdown","mousedown","pointerup","mouseup"])hit.dispatchEvent(new f.contentWindow.PointerEvent(n,{bubbles:true,button:0,pointerType:"mouse"}));hit.click();}else t.textContent+=" (no "+s+")";await wait(900)}
+const over=D.documentElement.scrollWidth-w;if(over>0)t.textContent+=" TOO WIDE by "+over;
+if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.height=H;b.style.height=H*z+"px"}
+if(!--left)document.title="Screens ready"};f.src=p});
+</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+
 Bun.serve<WsData>({
   port: PORT, hostname: "0.0.0.0", idleTimeout: 60,
   async fetch(req, server) {
@@ -179,6 +194,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
     if (u.pathname.startsWith("/auth/v1")) return auth(req, u);

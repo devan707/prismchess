@@ -395,24 +395,6 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   };
 }
 
-/** Formats clock ms as MM:SS or D:HH:MM for long games. */
-export function formatClock(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s >= 24 * 3600) {
-    const d = Math.floor(s / (24 * 3600));
-    const h = Math.floor((s % (24 * 3600)) / 3600);
-    return `${d}d ${h}h`;
-  }
-  if (s >= 3600) {
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return `${h}:${String(m).padStart(2, "0")}`;
-  }
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m}:${String(sec).padStart(2, "0")}`;
-}
-
 /** Live remaining time for a side, given the server snapshot. */
 export function liveTimeRemaining(match: MatchSnapshot, color: Color, now = Date.now()): number {
   const stored = color === "w" ? match.white_time_ms : match.black_time_ms;

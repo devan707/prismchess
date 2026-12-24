@@ -199,6 +199,30 @@
   background: var(--panel-light), var(--card);
 }
 
+/* Titles. One size each, on every screen. The top bar carries a page's own name,
+   so title-page is only for the five tabs. */
+@utility title-page {
+  @apply px-1 font-display text-2xl font-bold leading-tight text-balance;
+}
+/* A part of a page. */
+@utility title-section {
+  @apply px-1 font-display text-lg font-semibold leading-snug text-foreground;
+}
+/* A card, row or box. */
+@utility title-card {
+  @apply font-display text-base font-semibold leading-snug;
+}
+
+/* A choice in a row of choices: tabs, filters, sizes. Say which one is on with
+   aria-pressed, aria-selected, aria-checked or aria-current, and it gets the
+   frosted rainbow edge. */
+@utility pick {
+  @apply prism-panel inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-input px-3 text-center text-sm font-medium text-foreground/75 transition hover:border-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60;
+  &:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [aria-current="true"]) {
+    @apply prism-edge font-semibold text-foreground;
+  }
+}
+
 /* The one thing to tap. Pale frosted glass on the dark theme, dark glass on the
    light one, so it stands out on both. */
 @utility prism-main {
