@@ -23,6 +23,7 @@ const claimsOf = (req: Request): Record<string, any> | null => {
   if (!s || createHmac("sha256", SECRET).update(`${h}.${p}`).digest("base64url") !== s) return null;
   return JSON.parse(Buffer.from(p, "base64url").toString());
 };
+const subOf = (token = "") => claimsOf(new Request("http://x", { headers: { authorization: `Bearer ${token}` } }))?.sub;
 const userJson = (id: string, email: string) => ({
   is_anonymous: !email,
   id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {},
@@ -164,7 +165,7 @@ ${link("out", "Signed out", "a visitor with no account")}
   let s: ReturnType<typeof session> | null = null;
   if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
   else if (/^[1-9]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token";localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${n === "new" ? '"/onboarding"' : '"/"'})</script>`);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
@@ -182,6 +183,18 @@ if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.hei
 if(!--left)document.title="Screens ready"};f.src=p});
 </script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
 
+// Two players side by side in one window, each with a sign-in of their own. /two?a=1&b=2&to=/multiplayer
+// "Cut" takes that player's connection away until it is pressed again.
+const cut = new Set<string>();
+const madeUp = (n: string) => `00000000-0000-4000-8000-00000000000${n}`;
+const cutOff = (sub: unknown) => typeof sub === "string" && cut.has(sub);
+const two = (u: URL) => {
+  const pick = (k: string, d: string) => (/^[1-9]$/.test(u.searchParams.get(k) ?? "") ? u.searchParams.get(k)! : d);
+  const to = /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to")! : "/multiplayer";
+  const side = (i: number, n: string) => `<section><p>Player ${n} <button data-n="${n}">Cut</button></p><iframe name="side-${i}" src="/players?as=${n}&to=${to}"></iframe></section>`;
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Two players</title><style>body{margin:0;display:flex;gap:6px;background:#333;color:#fff;font:600 14px system-ui}section{flex:1}p{margin:4px 8px}iframe{border:0;width:100%;height:calc(100vh - 34px)}</style>${side(1, pick("a", "1"))}${side(2, pick("b", "2"))}<script>for(const b of document.querySelectorAll("button"))b.onclick=async()=>{const on=b.textContent==="Cut";await fetch("/two/cut?n="+b.dataset.n+"&on="+(on?1:0));b.textContent=on?"Reconnect":"Cut"}</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+};
+
 Bun.serve<WsData>({
   port: PORT, hostname: "0.0.0.0", idleTimeout: 60,
   async fetch(req, server) {
@@ -195,6 +208,14 @@ Bun.serve<WsData>({
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/sheet") return sheet(u);
+    if (u.pathname === "/two") return two(u);
+    if (u.pathname === "/two/cut") {
+      const id = madeUp(/^[1-9]$/.exec(u.searchParams.get("n") ?? "")?.[0] ?? "0");
+      if (u.searchParams.get("on") === "1") { cut.add(id); for (const ws of sockets) if ([...ws.data.subs.values()].some((x) => cutOff(subOf(x.token)))) ws.terminate(); }
+      else cut.delete(id);
+      return new Response("ok");
+    }
+    if (cutOff(claimsOf(req)?.sub)) return no("Cut off, on purpose", 503);
     if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
     if (u.pathname.startsWith("/auth/v1")) return auth(req, u);
@@ -232,6 +253,7 @@ Bun.serve<WsData>({
       if (array) m = { join_ref: m[0], ref: m[1], topic: m[2], event: m[3], payload: m[4] };
       const say = (event: string, payload: unknown, ref = m.ref) => ws.send(JSON.stringify(array ? [m.join_ref, ref, m.topic, event, payload] : { topic: m.topic, event, ref, payload }));
       if (m.event === "phx_join") {
+        if (cutOff(subOf(m.payload?.access_token))) { ws.terminate(); return; }
         const wants = (m.payload?.config?.postgres_changes ?? []).map((w: any, i: number) => ({ ...w, id: Number(randomBytes(3).readUIntBE(0, 3)) * 10 + i }));
         ws.data.subs.set(m.topic, { topic: m.topic, ref: m.join_ref, token: m.payload?.access_token ?? "", wants });
         say("phx_reply", { status: "ok", response: { postgres_changes: wants } });

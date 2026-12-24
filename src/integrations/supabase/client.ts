@@ -21,6 +21,8 @@ function createSupabaseClient() {
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
+      // Test copy only: each side of /two has a sign-in of its own.
+      ...(typeof window !== 'undefined' && /^side-\d$/.test(window.name) ? { storageKey: `sb-${window.location.hostname.split('.')[0]}-auth-token-${window.name}` } : {}),
       storage: typeof window !== 'undefined' ? localStorage : undefined,
       persistSession: true,
       autoRefreshToken: true,
