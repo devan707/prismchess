@@ -12,6 +12,12 @@ interface Props {
   facing: "up" | "down" | "left" | "right";
 }
 
+/** How a Juggernaut lies on a board of this size, seen with White at the bottom. */
+export function juggernautPose(rows: number, cols: number, color: Color): Pick<Props, "orientation" | "facing"> {
+  if (cols > rows) return { orientation: "vertical", facing: color === "w" ? "right" : "left" };
+  return { orientation: "horizontal", facing: color === "w" ? "up" : "down" };
+}
+
 /**
  * Top-down armored colossus glyph. Spans two adjacent cells via absolute
  * overflow from the "lead" cell. The artwork's natural orientation has the
