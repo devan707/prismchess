@@ -218,6 +218,12 @@
 }
 
 /* Long text, such as the terms. */
+@utility board-width {
+  /* A game's board, and everything stacked above and below it: as wide as the
+     screen allows, and never so tall that the last row hides behind the tools. */
+  max-width: min(92vw, 640px, max(20rem, calc(100svh - 17rem)));
+}
+
 @utility prose-page {
   @apply px-1 text-[15px] leading-relaxed text-foreground/85;
   & h2 { @apply mt-8 mb-2 font-display text-lg font-semibold text-foreground; }

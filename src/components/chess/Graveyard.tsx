@@ -16,7 +16,7 @@ export function Graveyard({ state, humanColor }: Props) {
   const oppFallen = state.captured[humanColor];
 
   return (
-    <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-lg border p-2">
+    <div className="w-full board-width prism-panel rounded-lg border p-2">
       <div className="flex items-center justify-end mb-1">
         <MaterialBadge state={state} humanColor={humanColor} />
       </div>
