@@ -29,14 +29,14 @@ export const CHESS_LEVELS: ChessLevel[] = [
     name: "Beginner",
     hint: "Just learned the moves. Leaves pieces to take.",
     ask: { depth: 1 },
-    misjudge: { blur: 290, whim: 0.17 },
+    misjudge: { blur: 300, whim: 0.18 },
   },
   {
     id: "easy",
     name: "Easy",
     hint: "Knows the basics and misses things.",
     ask: { depth: 2 },
-    misjudge: { blur: 290, whim: 0.1 },
+    misjudge: { blur: 260, whim: 0.075 },
   },
   {
     id: "medium",
