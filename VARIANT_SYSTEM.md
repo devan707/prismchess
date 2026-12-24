@@ -18,6 +18,7 @@ interface Design {
   placements: Placement[];            // starting board
   reserves: { w: Reserves; b: Reserves }; // drop counts per piece id, per side
   customPieces: PieceDef[];           // user-defined pieces in this design
+  art?: VariantArt;                   // set, board and looks (docs/looks.md)
 }
 ```
 
@@ -43,6 +44,7 @@ interface PieceDef {
   glyph: string;             // letter/unicode/emoji
   emoji?: boolean;
   imageUrl?: string;         // overrides glyph if present (Supabase storage)
+  look?: PieceLook;          // how it looks, never how it moves (docs/looks.md)
   movement?: MovementSpec;   // legacy single pattern
   capture?: MovementSpec;    // optional separate capture pattern
   options?: MoveOption[];    // v2 DSL — preferred when present

@@ -32,6 +32,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { generateGameTutorial, suggestGameDescription } from "@/lib/tutorial.functions";
 import { publishGame, getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
+import { VariantLookPanel } from "@/components/looks/VariantLookPanel";
+import { VariantLooks } from "@/looks/context";
 
 export const Route = createFileRoute("/sandbox")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -418,6 +420,7 @@ function Sandbox() {
   };
 
   return (
+    <VariantLooks art={design.art} asMade>
     <div className="min-h-screen bg-background text-foreground">
       <header className="max-w-7xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
@@ -491,6 +494,11 @@ function Sandbox() {
             onSaveCurrentAsPreset={saveCurrentAsPreset}
             onRenameUserPreset={renameUserPreset}
             onDeleteUserPreset={removeUserPreset}
+          />
+          <VariantLookPanel
+            design={design}
+            registry={registry}
+            onChange={(art) => setDesign((d) => ({ ...d, art }))}
           />
           <div className="rounded-lg border bg-card p-3 space-y-2">
             <h3 className="font-display text-sm font-semibold">Pawn swap</h3>
@@ -600,5 +608,6 @@ function Sandbox() {
         </aside>
       </main>
     </div>
+    </VariantLooks>
   );
 }

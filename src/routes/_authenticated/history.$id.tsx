@@ -10,6 +10,8 @@ import { getSoloGame, type SoloGameDetail } from "@/lib/history.functions";
 import { initialStateFromDesign, replayMoves } from "@/game/rules";
 import { fmtMove } from "@/lib/api/analyze-game.functions";
 import type { MoveTarget, Square } from "@/game/types";
+import { LookSheet } from "@/components/looks/LookSheet";
+import { VariantLooks } from "@/looks/context";
 
 export const Route = createFileRoute("/_authenticated/history/$id")({
   head: () => ({
@@ -91,6 +93,7 @@ function HistoryDetail() {
   });
 
   return (
+    <VariantLooks art={game.design.art}>
     <div className="min-h-screen bg-background text-foreground">
       <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
         <Link to="/history">
@@ -100,9 +103,12 @@ function HistoryDetail() {
           <span className="truncate">{game.designName}</span>
           <Badge variant={outcomeVariant as "default" | "destructive" | "secondary"}>{outcomeLabel}</Badge>
         </div>
-        <Link to="/">
-          <Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button>
-        </Link>
+        <div className="flex items-center gap-1">
+          <LookSheet art={game.design.art} />
+          <Link to="/">
+            <Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button>
+          </Link>
+        </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-3 py-4 space-y-3">
@@ -150,5 +156,6 @@ function HistoryDetail() {
         <MoveHistory state={displayed} />
       </main>
     </div>
+    </VariantLooks>
   );
 }
