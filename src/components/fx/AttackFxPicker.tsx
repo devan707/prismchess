@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Play } from "lucide-react";
+import { SoundButton } from "@/components/audio/SoundSettings";
 import { Board } from "@/components/chess/Board";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -34,7 +35,7 @@ export function AttackFxPicker({ value, onChange, piece }: Props) {
     <section className="rounded-lg border bg-card p-4 space-y-3">
       <h2 className="font-display text-lg font-semibold">5. Attack animation (optional)</h2>
       <p className="text-xs text-muted-foreground">
-        Pick what plays when this piece captures. It only changes how the attack looks.
+        Pick what plays when this piece captures. It only changes how the attack looks and sounds.
       </p>
       <div className="grid sm:grid-cols-2 gap-4 items-start">
         <div className="space-y-3">
@@ -115,9 +116,12 @@ function Sample({ piece, kind, round }: { piece: PieceDef; kind: Kind; round: nu
         disabled
       />
       {animations ? (
-        <Button type="button" size="sm" variant="outline" onClick={() => setAgain((n) => n + 1)}>
-          <Play className="h-3.5 w-3.5 mr-1" /> Play it
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button type="button" size="sm" variant="outline" onClick={() => setAgain((n) => n + 1)}>
+            <Play className="h-3.5 w-3.5 mr-1" /> Play it
+          </Button>
+          <SoundButton />
+        </div>
       ) : (
         <p className="text-[11px] text-muted-foreground">
           Animations are off on this device. You can turn them on in your profile.

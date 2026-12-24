@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/game/rules";
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
-import { sfx } from "@/lib/sfx";
 import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
 import { toast } from "sonner";
 
@@ -153,7 +152,6 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
             for (let i = 0; i < next.length; i++) if (next[i] === undefined) { void catchUp(); return prev; }
             return next;
           });
-          if (row.move?.captured) sfx.capture(); else sfx.move();
         },
       )
       .on(
@@ -270,7 +268,6 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     (m: Move) => {
       const expectedPly = moves.length;
       setMoves((prev) => [...prev, m]);
-      if (m.captured) sfx.capture(); else sfx.move();
       sendQueue.current = sendQueue.current
         .then(() => submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } }))
         .catch((err: Error) => {
