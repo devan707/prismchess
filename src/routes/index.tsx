@@ -56,7 +56,8 @@ function signaturePieces(id: string): [string, string, string] {
   }
 }
 
-const SIG_PALETTE = ["#ef4444", "#f97316", "#eab308", "#10b981", "#06b6d4", "#3b82f6", "#a855f7", "#ec4899"];
+// Quiet colors, so the pieces stand out and the page stays calm.
+const SIG_PALETTE = [20, 55, 85, 155, 200, 250, 300, 345].map((hue) => `oklch(0.5 0.07 ${hue})`);
 
 function colorForString(id: string): string {
   let h = 0;
@@ -64,21 +65,23 @@ function colorForString(id: string): string {
   return SIG_PALETTE[h % SIG_PALETTE.length];
 }
 
+const glow = (color: string) => `radial-gradient(circle at 50% 45%, ${color} 0%, #0b1012 95%)`;
+
 function signatureTileGradient(id: string): string {
   switch (id) {
-    case "classic-8": return "radial-gradient(circle at 50% 50%, #eab308 0%, #000000 100%)";
-    case "mini-6": return "radial-gradient(circle at 50% 50%, #3b82f6 0%, #000000 100%)";
-    case "menagerie-8": return "radial-gradient(circle at 50% 50%, #10b981 0%, #000000 100%)";
-    case "grand-menagerie-12": return "radial-gradient(circle at 50% 50%, #a855f7 0%, #000000 100%)";
-    default: return `radial-gradient(circle at 50% 50%, ${colorForString(id)} 0%, #000000 100%)`;
+    case "classic-8": return glow("oklch(0.52 0.06 85)");
+    case "mini-6": return glow("oklch(0.5 0.07 250)");
+    case "menagerie-8": return glow("oklch(0.5 0.06 160)");
+    case "grand-menagerie-12": return glow("oklch(0.5 0.08 305)");
+    default: return glow(colorForString(id));
   }
 }
 
-// Square 8x8 checkerboard overlay: white squares at 50% opacity, black squares fully transparent.
+// Square 8x8 checkerboard overlay: faint light squares, black squares fully transparent.
 // Two 2x2 tiles repeated 4 times each axis = 8x8 cells.
 const CHESSBOARD_OVERLAY_STYLE: React.CSSProperties = {
   backgroundImage:
-    "conic-gradient(rgba(255,255,255,0.5) 25%, transparent 0 50%, rgba(255,255,255,0.5) 0 75%, transparent 0)",
+    "conic-gradient(rgba(255,255,255,0.13) 25%, transparent 0 50%, rgba(255,255,255,0.13) 0 75%, transparent 0)",
   backgroundSize: "25% 25%",
 };
 
@@ -86,7 +89,7 @@ const CHESSBOARD_OVERLAY_STYLE: React.CSSProperties = {
 // The container is ~11:6, so 8x4 gives cells that are visually close to perfect squares.
 const CHESSBOARD_OVERLAY_STYLE_WIDE: React.CSSProperties = {
   backgroundImage:
-    "conic-gradient(rgba(255,255,255,0.5) 25%, transparent 0 50%, rgba(255,255,255,0.5) 0 75%, transparent 0)",
+    "conic-gradient(rgba(255,255,255,0.13) 25%, transparent 0 50%, rgba(255,255,255,0.13) 0 75%, transparent 0)",
   backgroundSize: "25% 50%",
 };
 

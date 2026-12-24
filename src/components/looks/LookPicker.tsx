@@ -111,7 +111,7 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
                   : "hover:border-foreground/40"
               }`}
             >
-              <span aria-hidden className="flex justify-center text-[1.6rem]">
+              <span aria-hidden className="flex justify-center gap-0.5 rounded-sm bg-piece-tile py-1 text-[1.6rem]">
                 <PieceById id={def.id} color="w" def={def} />
                 <PieceById id={def.id} color="b" def={def} />
               </span>

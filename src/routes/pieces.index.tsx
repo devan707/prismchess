@@ -109,7 +109,7 @@ function Section({ title, empty, rows, onLike, reload }: { title: string; empty?
           };
           return (
             <li key={row.id} className="rounded-lg border bg-card p-3 flex items-start gap-3">
-              <Link to="/pieces/$slug" params={{ slug: row.slug }} className="w-14 h-14 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
+              <Link to="/pieces/$slug" params={{ slug: row.slug }} className="w-14 h-14 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
                 <PieceById id={def.id} color="w" def={def} className="text-4xl" />
               </Link>
               <div className="min-w-0 flex-1">

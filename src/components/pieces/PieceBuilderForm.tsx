@@ -635,10 +635,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         <div className="rounded-lg border bg-card p-4 space-y-3 sticky top-4">
           <h3 className="font-display text-sm font-semibold">Preview</h3>
           <div className="flex flex-col items-center gap-2">
-            <div className="w-20 h-20 rounded-lg bg-stone-200 dark:bg-stone-800 flex items-center justify-center">
+            <div className="w-20 h-20 rounded-lg bg-piece-tile flex items-center justify-center">
               <PieceById id={previewDef.id} color="w" def={previewDef} className="text-5xl" />
             </div>
-            <div className="w-20 h-20 rounded-lg bg-stone-700 flex items-center justify-center">
+            <div className="w-20 h-20 rounded-lg bg-piece-tile flex items-center justify-center">
               <PieceById id={previewDef.id} color="b" def={previewDef} className="text-5xl" />
             </div>
           </div>
