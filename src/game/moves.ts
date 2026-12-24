@@ -92,13 +92,14 @@ function emitFromSpec(
       let steps = 0;
       while (inB(r, c) && steps < max) {
         const t = board[r][c];
+        // Before the barricade check: a Prism is immobile too, but nothing can take it.
+        if (isFixture(t, registry)) break;
         if (isImmobileBarricade(t, registry)) {
           // Barricade halts the slide. If we can break it, this square is a
           // valid capture target; otherwise the slide just stops short.
           if (mode !== "move" && canDestroyBarricade(piece, registry)) out.push({ r, c });
           break;
         }
-        if (isFixture(t, registry)) break;
         if (!t) {
           if (mode !== "capture") out.push({ r, c });
         } else {
@@ -936,6 +937,16 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
   if (kingMoved) return out;
   if (inCheck(state, king.color)) return out;
 
+  // Asked with the king standing there. An empty square would get the wrong
+  // answer: a pawn steps straight ahead but captures sideways, and a dragon only
+  // burns what it can see.
+  const unsafe = (sq: Square) => {
+    const b = cloneBoard(board);
+    b[from.r][from.c] = null;
+    b[sq.r][sq.c] = king;
+    return isSquareAttacked({ ...state, board: b }, sq, opp);
+  };
+
   // Castling direction is lateral to pawn movement.
   // Wide boards: pawns push along columns → castle along rows (dr=±1, dc=0).
   // Tall boards: pawns push along rows → castle along columns (dr=0, dc=±1).
@@ -966,12 +977,14 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
     if (rookMoved) continue;
 
     // Path between king and rook is already empty (loop above). King moves 2
-    // toward the rook; rook lands on the square the king passed through.
+    // toward the rook; rook lands on the square the king passed through. With the
+    // rook right beside the king there is no such square, and the king would land
+    // behind it or off the board.
+    if (rookSq.r === from.r + o.dr && rookSq.c === from.c + o.dc) continue;
     const kingTo: Square = { r: from.r + 2 * o.dr, c: from.c + 2 * o.dc };
     const rookTo: Square = { r: from.r + o.dr, c: from.c + o.dc };
     // King must not pass through or land on an attacked square.
-    if (isSquareAttacked(state, rookTo, opp)) continue;
-    if (isSquareAttacked(state, kingTo, opp)) continue;
+    if (unsafe(rookTo) || unsafe(kingTo)) continue;
 
     out.push({
       from,
@@ -1030,9 +1043,7 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
     const pass1: Square = { r: from.r + o.dr, c: from.c + o.dc };
     const pass2: Square = { r: from.r + 2 * o.dr, c: from.c + 2 * o.dc };
     // King must not pass through or land on an attacked square.
-    if (isSquareAttacked(state, pass1, opp)) continue;
-    if (isSquareAttacked(state, pass2, opp)) continue;
-    if (isSquareAttacked(state, kingTo, opp)) continue;
+    if (unsafe(pass1) || unsafe(pass2) || unsafe(kingTo)) continue;
     // Juggernaut ends on pass1 + pass2.
     out.push({
       from,

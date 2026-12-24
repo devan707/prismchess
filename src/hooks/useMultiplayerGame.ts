@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/game/rules";
+import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
@@ -70,21 +70,16 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
   const status = useMemo(() => gameStatus(state), [state]);
   const terminal =
-    match.status === "finished" ||
-    status.kind === "checkmate" ||
-    status.kind === "stalemate" ||
-    status.kind === "royal-loss";
+    match.status === "finished" || isOver(status);
 
   // Report terminal board state to server (first player to notice wins the race; idempotent on server).
   useEffect(() => {
     if (match.status !== "active") return;
     if (!amPlayer) return;
-    let reason: "checkmate" | "stalemate" | "royal_loss" | null = null;
-    let winner: Color | null = null;
-    if (status.kind === "checkmate") { reason = "checkmate"; winner = status.winner; }
-    else if (status.kind === "royal-loss") { reason = "royal_loss"; winner = status.winner; }
-    else if (status.kind === "stalemate") { reason = "stalemate"; winner = null; }
-    if (!reason) return;
+    const outcome = outcomeOf(status);
+    if (!outcome) return;
+    const { reason } = outcome;
+    const winner = outcome.result === "draw" ? null : outcome.result;
     const key = `${reason}:${winner ?? "draw"}`;
     if (lastTerminalReportedRef.current === key) return;
     lastTerminalReportedRef.current = key;

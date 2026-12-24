@@ -183,6 +183,10 @@ export interface GameState {
    *  set, so you can only promote into pieces actually present in the
    *  starting game. */
   startingPieceIds?: PieceId[];
+  /** How often each position has come up in this game, and how often this one
+   *  has. Filled in by `applyMove` in rules.ts. The third time is a draw. */
+  seen?: Record<string, number>;
+  repeats?: number;
 }
 
 export type Difficulty = "easy" | "medium" | "hard";

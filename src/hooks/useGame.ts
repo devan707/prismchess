@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/game/rules";
+import { applyMove, gameStatus, initialStateFromDesign, isOver, replayMoves } from "@/game/rules";
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import { chooseMove } from "@/game/ai";
 import { requestMove as engineRequestMove, cancel as engineCancel, type AiSearchStats } from "@/game/ai/engine";
@@ -28,7 +28,7 @@ export function useGame(opts: UseGameOptions) {
   const [aiStats, setAiStats] = useState<AiSearchStats | null>(null);
 
   const status = gameStatus(state);
-  const gameOver = status.kind === "checkmate" || status.kind === "stalemate" || status.kind === "royal-loss";
+  const gameOver = isOver(status);
 
   const promotionOptions = useMemo<PieceId[]>(() => {
     const starting = state.startingPieceIds && state.startingPieceIds.length > 0

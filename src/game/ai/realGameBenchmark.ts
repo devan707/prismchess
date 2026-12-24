@@ -25,8 +25,7 @@ import type { Design, GameState, Move } from "../types";
 import { initialStateFromDesign, replayMoves } from "../rules";
 import { allLegalMoves, applyMoveToState } from "../moves";
 import { getPiecePoints } from "../pieceValue";
-import { runSearch, paramsFor } from "./search";
-import { TT } from "./tt";
+import { Thinker, levelFor } from "./think";
 import { opponentBestGain } from "./safety";
 import gameData from "./fixtures/real-game-3bb066c9.json";
 
@@ -192,7 +191,7 @@ interface RealCaseResult {
   reasons: string[];
 }
 
-export async function runRealGameBenchmark(timeMs = 20000): Promise<{
+export async function runRealGameBenchmark(): Promise<{
   results: RealCaseResult[];
   passed: number;
   failed: number;
@@ -211,15 +210,8 @@ export async function runRealGameBenchmark(timeMs = 20000): Promise<{
       if (before.turn !== fx.expectedTurn) {
         reasons.push(`turn mismatch after replay: got ${before.turn} expected ${fx.expectedTurn}`);
       }
-      const tt = new TT(1 << 14);
-      // Mirror production "hard" settings so the benchmark matches the
-      // budget the AI actually had in the real game. `timeMs` floors the
-      // budget so a benchmark run isn't slower than what the engine got
-      // live — but never below paramsFor(hard).
-      const prod = paramsFor(before, "hard");
-      const budgetMs = Math.max(timeMs, prod.budgetMs);
-      const res = runSearch(before, { difficulty: "hard", budgetMs, maxDepth: prod.maxDepth, tt });
-      const move = res.move;
+      // The same path, level and thinking time a player gets on "hard".
+      const move = new Thinker().choose(before, levelFor(before, "hard"))?.move;
       if (!move) {
         reasons.push("engine returned no move");
       } else {
