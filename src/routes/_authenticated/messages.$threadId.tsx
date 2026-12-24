@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send } from "lucide-react";
+import { Send } from "@/components/icons";
 import { getDmThread, sendDm, markDmRead } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { ReportDialog } from "@/components/social/ReportDialog";

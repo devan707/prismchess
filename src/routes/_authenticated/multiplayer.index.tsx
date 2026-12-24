@@ -9,7 +9,7 @@ import {
   cancelChallenge,
 } from "@/lib/multiplayer.functions";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
-import { Home, Swords, Users, Plus, Trash2, Clock, Hourglass, Zap } from "lucide-react";
+import { Home, Swords, Users, Plus, Trash2, Clock, Hourglass, Zap } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/multiplayer/")({
@@ -87,7 +87,7 @@ function LobbyPage() {
   const finishedMine = mine.filter((m) => m.status === "finished" || m.status === "aborted");
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="px-3 py-2 border-b flex items-center justify-between">
         <Link to="/">
           <Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button>

@@ -1,4 +1,4 @@
-import { Volume2, VolumeX } from "lucide-react";
+import { Volume2, VolumeX } from "@/components/icons";
 import { HAS_MUSIC } from "@/audio/music";
 import { saveSound, useSoundPrefs, type SoundPrefs } from "@/audio/prefs";
 import { Button } from "@/components/ui/button";

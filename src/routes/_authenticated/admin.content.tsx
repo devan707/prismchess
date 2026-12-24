@@ -12,7 +12,7 @@ import {
 } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Star, EyeOff, Trash2, Pencil, Eye } from "lucide-react";
+import { Star, EyeOff, Trash2, Pencil, Eye } from "@/components/icons";
 import { toast } from "sonner";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
 
@@ -86,7 +86,7 @@ function ContentPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between border-b">
         <h1 className="font-display text-lg font-semibold">Content library</h1>
         <Link to="/"><Button size="sm" variant="ghost">Home</Button></Link>

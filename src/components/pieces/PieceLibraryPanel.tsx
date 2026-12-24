@@ -11,7 +11,7 @@ import {
   deletePiece,
   likePiece,
 } from "@/lib/piece-builder.functions";
-import { Heart, Info, PackageOpen, Plus, Trash2 } from "lucide-react";
+import { Heart, Info, PackageOpen, Plus, Trash2 } from "@/components/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
 import { toast } from "sonner";

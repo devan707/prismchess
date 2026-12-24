@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Home } from "lucide-react";
+import { Home } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { listDmThreads } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,7 +34,7 @@ function MessagesLayout() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between border-b">
         <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
         <h1 className="font-display text-lg font-semibold">Messages</h1>

@@ -43,7 +43,7 @@ import { ArtStatusNote } from "@/components/art/ArtStatusNote";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
 import { LookPicker } from "@/components/looks/LookPicker";
 import type { PieceLook } from "@/looks/types";
-import { Images, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { Images, Plus, Sparkles, Trash2, Upload } from "@/components/icons";
 import { toast } from "sonner";
 
 export interface PieceBuilderInitial {

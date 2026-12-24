@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { MessagesSquare, Pencil, Share2 } from "lucide-react";
+import { MessagesSquare, Pencil, Share2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { InviteButton } from "@/components/multiplayer/InviteButton";

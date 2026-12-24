@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Pin, MessageSquare } from "lucide-react";
+import { Pin, MessageSquare } from "@/components/icons";
 import { updateLabel } from "@/lib/updates";
 import { PostBody } from "./PostBody";
 

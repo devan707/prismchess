@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Home, Trash2, Swords, Bot, History as HistoryIcon } from "lucide-react";
+import { Home, Trash2, Swords, Bot, History as HistoryIcon } from "@/components/icons";
 import { listGameHistory, deleteSoloGame, type HistoryEntry } from "@/lib/history.functions";
 import { toast } from "sonner";
 
@@ -51,7 +51,7 @@ function HistoryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
         <Link to="/">
           <Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button>

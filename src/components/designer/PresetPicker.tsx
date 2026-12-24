@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PRESETS, type UserPreset } from "@/game/design";
-import { Pencil, Save, Trash2, X, Check } from "lucide-react";
+import { Pencil, Save, Trash2, X, Check } from "@/components/icons";
 
 interface Props {
   onApply: (presetId: string) => void;

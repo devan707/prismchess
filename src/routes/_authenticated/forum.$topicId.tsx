@@ -7,7 +7,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Gamepad2, Heart, Megaphone, Pin, Play, Star } from "lucide-react";
+import { ArrowLeft, Gamepad2, Heart, Megaphone, Pin, Play, Star } from "@/components/icons";
 import { toast } from "sonner";
 import { saveDesign } from "@/game/design";
 import type { Design, PieceDef } from "@/game/types";
@@ -59,7 +59,7 @@ function TopicPage() {
   const { topic, replies } = data;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 pt-6">
         <Link to="/forum" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4 mr-1" /> Back to community

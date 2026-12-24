@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Home, Heart, MessageSquare, Play, Trash2, Pencil, Wand2 } from "lucide-react";
+import { Home, Heart, MessageSquare, Play, Trash2, Pencil, Wand2 } from "@/components/icons";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { getAccountUser } from "@/lib/guest";
@@ -132,7 +132,7 @@ function SharedGamePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
         <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
         <h1 className="font-display text-lg font-semibold truncate">{game.name}</h1>

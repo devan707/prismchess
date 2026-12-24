@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AppShell } from "@/components/shell/AppShell";
+import { menuPicture } from "@/components/menuPicture";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved, type GameType, type SavedGame } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listDiscoveryGames, getPublishedGame } from "@/lib/social.functions";
-import { Swords, Bot, Users, Trophy, Play, ChevronRight, UserPlus } from "lucide-react";
+import { Swords, Bot, Users, Trophy, Play, ChevronRight, UserPlus } from "@/components/icons";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 
 export const Route = createFileRoute("/lobby")({
@@ -135,6 +136,7 @@ function Lobby() {
                   onClick={() => playBuiltin(g)}
                   className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
                 >
+                  <img src={menuPicture(g.id)} alt="" loading="lazy" width={64} height={48} className="h-12 w-16 shrink-0 rounded-sm object-cover" />
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm flex items-center gap-2">
                       {g.name}

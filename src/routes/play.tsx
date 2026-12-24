@@ -37,7 +37,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
+import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "@/components/icons";
 import { toast } from "sonner";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { SoundButton } from "@/components/audio/SoundSettings";
@@ -335,7 +335,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
   const handleNewGame = () => { setResignedBy(null); onNewGame(); };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen text-foreground flex flex-col">
       {/* Minimal top bar */}
       <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
         <Link to="/">

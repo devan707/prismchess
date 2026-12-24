@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import logoUrl from "@/assets/logo.webp";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import { safeRedirectFromSearch, withRedirect } from "@/lib/redirect-after-auth";
 import { forgetSignupChoices, rememberSignupChoices, type SignupChoices } from "@/lib/signup-choices";
 
@@ -146,7 +146,7 @@ function AuthPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen text-foreground flex flex-col">
       <header className="max-w-md w-full mx-auto px-4 pt-6">
         <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4 mr-1" /> Back

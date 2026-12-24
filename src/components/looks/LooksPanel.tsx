@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { User, Users } from "lucide-react";
+import { User, Users } from "@/components/icons";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import type { PieceDef, PieceId } from "@/game/types";

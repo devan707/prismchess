@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { User as UserIcon, X } from "lucide-react";
+import { User as UserIcon, X } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";

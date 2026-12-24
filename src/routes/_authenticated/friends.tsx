@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Home, Check, X, Trash2, MessageCircle, ShieldOff, ShieldAlert } from "lucide-react";
+import { Home, Check, X, Trash2, MessageCircle, ShieldOff, ShieldAlert } from "@/components/icons";
 import {
   listFriends, respondFriendRequest, removeFriend,
   listBlocks, unblockUser, openOrCreateDmThread,
@@ -62,7 +62,7 @@ function FriendsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
         <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
         <h1 className="font-display text-lg font-semibold">Friends</h1>
