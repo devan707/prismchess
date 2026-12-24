@@ -209,8 +209,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
               type="button"
               key={i}
               onClick={() => handleCellClick(r, c)}
-              className="relative flex items-center justify-center aspect-square cursor-pointer hover:brightness-110 transition"
-              style={{ background: isDark ? "rgb(120 113 108 / 0.35)" : "rgb(245 245 244 / 0.6)" }}
+              className="relative flex items-center justify-center aspect-square text-stone-900 cursor-pointer hover:brightness-110 transition"
+              style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
             >
               {/* target highlight */}
               {tgt && (() => {

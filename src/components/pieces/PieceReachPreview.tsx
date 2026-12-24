@@ -270,8 +270,8 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
           return (
             <div
               key={i}
-              className="relative flex items-center justify-center aspect-square"
-              style={{ background: isDark ? "rgb(120 113 108 / 0.35)" : "rgb(245 245 244 / 0.6)" }}
+              className="relative flex items-center justify-center aspect-square text-stone-900"
+              style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
             >
               {isCenter && <span className="text-base leading-none">●</span>}
               {!isCenter && dot(kind, isCond)}
