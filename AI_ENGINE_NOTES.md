@@ -1,13 +1,87 @@
 # AI Engine Notes
 
-This document describes the **game-playing AI** in `src/game/ai/`. It does
-not cover the Lovable AI Gateway (LLM helpers) — that's a completely
-separate system.
+This describes the **computer opponent** in `src/game/ai/`. It does not cover
+the Lovable AI Gateway (the language-model helpers), which is a separate system.
 
-Audience: a future engineer (human or coding agent) who needs to debug a
-move choice or extend the engine without re-reading every prior chat.
+There are two engines. The **fast engine** (`core.ts`, `brain.ts`, `think.ts`)
+plays every normal game. The **older engine** (`search.ts`, `evaluate.ts`,
+`safety.ts`, `tt.ts`, `zobrist.ts`) is kept as a fallback for boards the fast
+one says it can't play, and is described further down.
+
+## Fast engine
+
+| File           | Job                                                                          |
+|----------------|------------------------------------------------------------------------------|
+| `core.ts`      | The rules of `moves.ts` again, on flat arrays with make / unmake.            |
+| `coreCheck.ts` | Proves `core.ts` and `moves.ts` agree. Run it after any rules change.        |
+| `brain.ts`     | Search and judgement.                                                        |
+| `think.ts`     | The levels, and the last check that a move is legal.                         |
+| `worker.ts`    | Calls `think.ts`, and the older engine only if that returns null.            |
+
+### If you change the rules
+
+`moves.ts` is the rulebook. `core.ts` must match it.
+
+1. Change `moves.ts`.
+2. Run `bun src/game/ai/coreCheck.ts 30`. It plays random games on random
+   boards and prints any move the two disagree on.
+3. Fix `core.ts` until it prints `0 differences`.
+
+If someone forgets, nothing breaks for players: `think.ts` only returns moves
+that `allLegalMoves` lists. The computer just won't understand the new rule.
+
+Two rulebook oddities are left out of `core.ts` on purpose, because they look
+like bugs in `moves.ts`:
+
+- a king with an unmoved rook right beside it can "castle" past the rook, even
+  off the edge of the board (on a wide board this throws)
+- sliding pieces can capture a Prism, which is meant to be indestructible
+
+### How it thinks
+
+Iterative-deepening alpha-beta with a transposition table, quiescence search,
+null-move pruning, late-move reductions and killer / history ordering.
+
+- **Two-step pieces.** After the first step of a King's Hand, Regent or Lich
+  King the turn has not changed, so the child's score keeps its sign. The older
+  engine flips it, which made it play those pieces backwards.
+- **Piece worth** comes from how a piece moves on this board (`setValues`), not
+  from the points shown to players. Pieces with hand-written powers keep their
+  points. This won about 60 rating points in test games.
+- **Going in circles.** Positions already seen in the game score low when the
+  computer is ahead.
+- **Coaching.** Lessons saved from the post-game chat (piece worth, caution,
+  squares to guard) still count. Past trade results no longer change what pieces
+  are worth: players win most games, so that only marked every piece down, and
+  it lost about 45 rating points in test games.
+
+### Levels
+
+See `levelFor` in `think.ts`. Easy and medium are limited by how far ahead they
+look, not by time, so they play the same on any device. Hard is limited by time.
+
+### Checks
+
+- `bun src/game/ai/coreCheck.ts [seconds] [seed]`
+- `bun src/game/ai/benchmark.ts` (small tactics, then positions from a real
+  loss). Ply 51 fails: every move there loses by the same amount.
+- `bun test tests/computer-opponent.test.ts`
+
+### How strong it is
+
+Measured on December 24, 2026, with random opening moves so no two games match.
+
+| Level  | Test games (wins, draws, losses)                                             |
+|--------|------------------------------------------------------------------------------|
+| Easy   | 35-51-8 against a pretend beginner who grabs pieces and mostly moves at random |
+| Medium | 5-0-0 against the older engine on hard. 3-3-25 against Stockfish set to 1320 |
+| Hard   | 25-12-16 against Stockfish set to 2000, both at 0.4 seconds a move           |
+
+Stockfish was only an outside opponent. None of its code is here.
 
 ---
+
+# The older engine
 
 ## Files
 

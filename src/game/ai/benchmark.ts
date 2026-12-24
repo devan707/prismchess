@@ -23,8 +23,7 @@
  */
 import type { Board, Color, GameState, PieceId } from "../types";
 import { buildRegistry } from "../pieces";
-import { runSearch } from "./search";
-import { TT } from "./tt";
+import { Thinker, levelFor } from "./think";
 
 // ── Tiny ASCII board format ─────────────────────────────────────────────
 // Uppercase = white, lowercase = black. '.' = empty square.
@@ -195,11 +194,9 @@ export async function runBenchmark(timeMs = 800): Promise<BenchmarkResult> {
     let pass = false, chose = "—", reason = "";
     try {
       const state = makeState(t.rows, t.turn);
-      // Synchronous in-thread search so the test is deterministic and
-      // exercises the same code path (including the safety gate) as the worker.
-      const tt = new TT(1 << 14);
-      const res = runSearch(state, { difficulty: "medium", budgetMs: timeMs, maxDepth: 4, tt });
-      const move = res.move;
+      // The same path the worker takes, at the hard level.
+      const res = new Thinker().choose(state, { ...levelFor(state, "hard"), ms: timeMs });
+      const move = res?.move;
       if (!move) {
         chose = "null";
         reason = "engine returned no move";

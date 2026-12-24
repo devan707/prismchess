@@ -12,6 +12,7 @@
  * cached scores. The table is wiped when the variant salt changes.
  */
 import { runSearch, paramsFor, type SearchResult } from "./search";
+import { Thinker, levelFor } from "./think";
 import type { Difficulty, GameState, Move } from "../types";
 import { setActivePlaybookSnapshot, type Playbook } from "./playbook";
 import { TT, type TTStats } from "./tt";
@@ -46,7 +47,9 @@ export type WorkerResponse =
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
-// One TT, lazily allocated. Wiped when the variant salt changes.
+const thinker = new Thinker();
+
+// Only for boards the fast engine can't play. One TT, lazily allocated. Wiped when the variant salt changes.
 let tt: TT | null = null;
 let currentSalt: bigint | null = null;
 
@@ -68,13 +71,14 @@ ctx.addEventListener("message", (ev: MessageEvent<WorkerRequest>) => {
   if (msg?.type !== "search") return;
   try {
     setActivePlaybookSnapshot(msg.playbook ?? null);
-    const params = paramsFor(msg.state, msg.difficulty);
-    const result: SearchResult = runSearch(msg.state, {
-      difficulty: msg.difficulty,
-      ...params,
-      tt: ttFor(msg.state),
-      verifyZobrist: !!msg.verifyZobrist,
-    });
+    const result: SearchResult =
+      thinker.choose(msg.state, levelFor(msg.state, msg.difficulty), !!msg.verifyZobrist) ??
+      runSearch(msg.state, {
+        difficulty: msg.difficulty,
+        ...paramsFor(msg.state, msg.difficulty),
+        tt: ttFor(msg.state),
+        verifyZobrist: !!msg.verifyZobrist,
+      });
     const out: WorkerResponse = {
       type: "result",
       id: msg.id,
