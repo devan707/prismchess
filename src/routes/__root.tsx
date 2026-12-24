@@ -105,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#0B3D2E" },
+      { name: "theme-color", content: "#07110E" },
       { title: "Prism Chess — Design your own variant" },
       { name: "description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
       { name: "author", content: "Prism Chess" },
