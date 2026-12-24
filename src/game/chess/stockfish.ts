@@ -188,6 +188,8 @@ function workerWire(): EngineWire {
   };
 }
 
+const LOAD_LIMIT_MS = 45_000;
+
 let shared: Promise<Stockfish> | null = null;
 
 /** The one engine of this tab. The first call downloads it, about 1.2 MB zipped. */
@@ -195,7 +197,13 @@ export function loadStockfish(): Promise<Stockfish> {
   if (shared) return shared;
   const p = (async () => {
     const engine = new Stockfish(workerWire());
-    await engine.start();
+    // A download that breaks off halfway gives no error, only silence.
+    const late = setTimeout(() => engine.close(), LOAD_LIMIT_MS);
+    try {
+      await engine.start();
+    } finally {
+      clearTimeout(late);
+    }
     return engine;
   })();
   shared = p;
