@@ -20,7 +20,7 @@ export const Route = createFileRoute("/pieces/$slug_/edit")({
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 gap-3 text-center">
         <h1 className="font-display text-xl font-bold">Couldn't load this piece</h1>
-        <p className="text-sm text-muted-foreground max-w-md">{error.message}</p>
+        <p className="text-sm text-muted-foreground max-w-md">{(error instanceof Error ? error.message : "Something went wrong")}</p>
         <Button onClick={() => { reset(); router.invalidate(); }}>Try again</Button>
       </div>
     );
