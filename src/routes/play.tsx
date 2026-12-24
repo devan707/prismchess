@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { loadDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
+import { drawColor, type ChessSetup } from "@/lib/chess-setup";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
 import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
@@ -86,7 +87,7 @@ function PlayRoute() {
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} onAskingSettings={setAskingSettings} />
+      <Play design={design} setup={meta?.setup} onAskingSettings={setAskingSettings} />
       {meta && tutorial && (
         <TutorialDialog
           gameId={meta.id}
@@ -102,17 +103,18 @@ function PlayRoute() {
   );
 }
 
-function Play({ design, onAskingSettings }: { design: Design; onAskingSettings: (open: boolean) => void }) {
-  const [humanColor, setHumanColor] = useState<Color>("w");
+function Play({ design, setup, onAskingSettings }: { design: Design; setup?: ChessSetup; onAskingSettings: (open: boolean) => void }) {
+  const [humanColor, setHumanColor] = useState<Color>(() => (setup ? drawColor(setup.color) : "w"));
   // Initialise from saved defaults so the user's profile prefs apply on first render.
   const initialPrefs = useMemo(() => loadDefaultPrefs(), []);
-  const [difficulty, setDifficulty] = useState<Difficulty>(initialPrefs.difficulty);
+  const [difficulty, setDifficulty] = useState<Difficulty>(setup?.level ?? initialPrefs.difficulty);
   const [showHints, setShowHints] = useState<boolean>(initialPrefs.showHints);
   const [tipsOn, setTipsOn] = useState<boolean>(initialPrefs.showTips);
   const [flipped, setFlipped] = useState(false);
   const [resetKey, setResetKey] = useState(0);
-  // Pre-game settings dialog — shown each time a fresh game starts.
-  const [preGameOpen, setPreGameOpen] = useState(true);
+  // Pre-game settings dialog — shown each time a fresh game starts, unless the
+  // player just chose everything on the Chess screen.
+  const [preGameOpen, setPreGameOpen] = useState(!setup);
   useEffect(() => onAskingSettings(preGameOpen), [preGameOpen, onAskingSettings]);
   const [pendingPrefs, setPendingPrefs] = useState<PlayPrefs>(initialPrefs);
   const designMemo = useMemo(() => design, [design]);
@@ -120,6 +122,11 @@ function Play({ design, onAskingSettings }: { design: Design; onAskingSettings: 
   const openPreGame = () => {
     setPendingPrefs({ difficulty, showHints, showTips: tipsOn });
     setPreGameOpen(true);
+  };
+  const newGame = () => {
+    setResetKey((k) => k + 1);
+    if (!setup) return openPreGame();
+    if (setup.color === "random") setHumanColor(drawColor("random"));
   };
   const confirmPreGame = () => {
     setDifficulty(pendingPrefs.difficulty);
@@ -138,12 +145,12 @@ function Play({ design, onAskingSettings }: { design: Design; onAskingSettings: 
         tipsOn={tipsOn}
         design={designMemo}
         flipped={flipped}
-        setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); openPreGame(); }}
+        setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); if (!setup) openPreGame(); }}
         setDifficulty={setDifficulty}
         setShowHints={setShowHints}
         setTipsOn={setTipsOn}
         setFlipped={setFlipped}
-        onNewGame={() => { setResetKey((k) => k + 1); openPreGame(); }}
+        onNewGame={newGame}
       />
       <Dialog open={preGameOpen} onOpenChange={setPreGameOpen}>
         <DialogContent className="sm:max-w-md">
