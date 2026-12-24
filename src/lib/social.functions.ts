@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { cleanDesignArt } from "@/lib/art-url";
+import type { Design } from "@/game/types";
 
 // ===== Helpers =====
 function canonicalPair(a: string, b: string): [string, string] {
@@ -393,6 +395,8 @@ export const publishGame = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const nameLower = data.name.toLowerCase();
+    // Pictures only from our own approval, never any other web address.
+    data.design = cleanDesignArt(data.design as unknown as Design) as unknown as Record<string, unknown>;
 
     // If updating an existing record, verify ownership OR admin/mod, then update.
     if (data.gameId) {
@@ -520,7 +524,7 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
-    const cols = "id, slug, name, description, like_count, comment_count, created_at, author_id, design";
+    const cols = "id, slug, name, description, like_count, comment_count, created_at, author_id, design, cover_url";
     const [newestRes, popularRes, archiveRes, featuredRes] = await Promise.all([
       supa.from("published_games").select(cols).eq("is_hidden", false).order("created_at", { ascending: false }).limit(10),
       supa.from("published_games").select(cols).eq("is_hidden", false).order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(10),
@@ -564,8 +568,10 @@ export const getPublishedGame = createServerFn({ method: "POST" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
+    // Links carry the slug; the play page only knows the id. Both work.
     const { data: game, error } = await supa
-      .from("published_games").select("*").eq("slug", data.slug).maybeSingle();
+      .from("published_games").select("*")
+      .eq(UuidSchema.safeParse(data.slug).success ? "id" : "slug", data.slug).maybeSingle();
     if (error) throw new Error(error.message);
     if (!game) return null;
     const { publicProfiles } = await import("@/lib/public-profiles.server");
@@ -730,7 +736,7 @@ export const deleteComment = createServerFn({ method: "POST" })
 export const submitReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
-    targetType: z.enum(["user","dm_message","match_message","comment","game","forum_reply"]),
+    targetType: z.enum(["user","dm_message","match_message","comment","game","forum_reply","piece","cover","avatar"]),
     targetId: UuidSchema,
     reason: z.string().trim().min(1).max(500),
   }).parse(i))

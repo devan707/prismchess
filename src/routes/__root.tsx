@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LOADING_SCREEN_CSS, LoadingScreen } from "../components/shell/LoadingScreen";
@@ -178,6 +179,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
+      <Toaster position="top-center" />
     </QueryClientProvider>
   );
 }

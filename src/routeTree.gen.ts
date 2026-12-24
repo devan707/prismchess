@@ -52,7 +52,9 @@ import { Route as AuthenticatedAdminStatsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
 import { Route as AuthenticatedAdminContentRouteImport } from './routes/_authenticated/admin.content'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
+import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin.announcements'
+import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
@@ -280,12 +282,22 @@ const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
   path: '/admin/audit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminArtRoute = AuthenticatedAdminArtRouteImport.update({
+  id: '/admin/art',
+  path: '/admin/art',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminAnnouncementsRoute =
   AuthenticatedAdminAnnouncementsRouteImport.update({
     id: '/admin/announcements',
     path: '/admin/announcements',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicShareImgSplatRoute = ApiPublicShareImgSplatRouteImport.update({
+  id: '/api/public/share-img/$',
+  path: '/api/public/share-img/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPieceImgSplatRoute = ApiPublicPieceImgSplatRouteImport.update({
   id: '/api/public/piece-img/$',
   path: '/api/public/piece-img/$',
@@ -330,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/v/$id': typeof VIdRoute
   '/pieces/': typeof PiecesIndexRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
+  '/admin/art': typeof AuthenticatedAdminArtRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/content': typeof AuthenticatedAdminContentRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
@@ -351,6 +364,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
+  '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -375,6 +389,7 @@ export interface FileRoutesByTo {
   '/v/$id': typeof VIdRoute
   '/pieces': typeof PiecesIndexRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
+  '/admin/art': typeof AuthenticatedAdminArtRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/content': typeof AuthenticatedAdminContentRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
@@ -396,6 +411,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
+  '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -425,6 +441,7 @@ export interface FileRoutesById {
   '/v/$id': typeof VIdRoute
   '/pieces/': typeof PiecesIndexRoute
   '/_authenticated/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
+  '/_authenticated/admin/art': typeof AuthenticatedAdminArtRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/content': typeof AuthenticatedAdminContentRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
@@ -446,6 +463,7 @@ export interface FileRoutesById {
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
+  '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -475,6 +493,7 @@ export interface FileRouteTypes {
     | '/v/$id'
     | '/pieces/'
     | '/admin/announcements'
+    | '/admin/art'
     | '/admin/audit'
     | '/admin/content'
     | '/admin/reports'
@@ -496,6 +515,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
+    | '/api/public/share-img/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -520,6 +540,7 @@ export interface FileRouteTypes {
     | '/v/$id'
     | '/pieces'
     | '/admin/announcements'
+    | '/admin/art'
     | '/admin/audit'
     | '/admin/content'
     | '/admin/reports'
@@ -541,6 +562,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
+    | '/api/public/share-img/$'
   id:
     | '__root__'
     | '/'
@@ -569,6 +591,7 @@ export interface FileRouteTypes {
     | '/v/$id'
     | '/pieces/'
     | '/_authenticated/admin/announcements'
+    | '/_authenticated/admin/art'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/content'
     | '/_authenticated/admin/reports'
@@ -590,6 +613,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
+    | '/api/public/share-img/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -616,6 +640,7 @@ export interface RootRouteChildren {
   ApiPublicHooksCleanupStaleChallengesRoute: typeof ApiPublicHooksCleanupStaleChallengesRoute
   ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
+  ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -921,12 +946,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/art': {
+      id: '/_authenticated/admin/art'
+      path: '/admin/art'
+      fullPath: '/admin/art'
+      preLoaderRoute: typeof AuthenticatedAdminArtRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/announcements': {
       id: '/_authenticated/admin/announcements'
       path: '/admin/announcements'
       fullPath: '/admin/announcements'
       preLoaderRoute: typeof AuthenticatedAdminAnnouncementsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/share-img/$': {
+      id: '/api/public/share-img/$'
+      path: '/api/public/share-img/$'
+      fullPath: '/api/public/share-img/$'
+      preLoaderRoute: typeof ApiPublicShareImgSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/piece-img/$': {
       id: '/api/public/piece-img/$'
@@ -1020,6 +1059,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
+  AuthenticatedAdminArtRoute: typeof AuthenticatedAdminArtRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminContentRoute: typeof AuthenticatedAdminContentRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
@@ -1037,6 +1077,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
+  AuthenticatedAdminArtRoute: AuthenticatedAdminArtRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminContentRoute: AuthenticatedAdminContentRoute,
   AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
@@ -1085,6 +1126,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksCleanupStaleChallengesRoute,
   ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
+  ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { InviteButton } from "@/components/multiplayer/InviteButton";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { publishedDesign as designOf } from "@/lib/published-design";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -134,7 +137,7 @@ function Home() {
       try {
         const ms = await listMyMatches();
         if (cancelled) return;
-        const ongoing = ms.find((m) => m.status === "active" || m.status === "pending");
+        const ongoing = ms.find((m) => ["active", "ready_check", "open"].includes(m.status));
         setActiveMatch(ongoing ?? null);
       } catch { /* ignore */ }
     })();
@@ -192,8 +195,10 @@ function Home() {
                     <Swords className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">Active multiplayer match</div>
-                    <div className="text-xs text-muted-foreground">Tap to return to the board</div>
+                    <div className="font-semibold truncate">{activeMatch.design_name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {activeMatch.status === "open" ? "Waiting for your friend. Tap to send the link again." : "Tap to return to the board"}
+                    </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-muted-foreground" />
                 </Card>
@@ -245,9 +250,12 @@ function Home() {
               >
                 <Play className="h-4 w-4 mr-1" /> Play
               </button>
-              <Link to="/lobby" className="flex-shrink-0">
-                <Button variant="outline" className="rounded-sm h-10">More</Button>
-              </Link>
+              <InviteButton
+                name={featured.name}
+                design={() => Promise.resolve(featured.build())}
+                size="default"
+                className="rounded-sm h-10"
+              />
             </div>
           </Card>
         </section>
@@ -280,7 +288,9 @@ function Home() {
                         style={{ background: signatureTileGradient(`pub:${g.id}`) }}
                       >
                         <div aria-hidden className="absolute inset-0 pointer-events-none" style={CHESSBOARD_OVERLAY_STYLE_WIDE} />
-                        {isCastleSiege ? (
+                        {g.cover_url ? (
+                          <img src={g.cover_url} alt="" loading="lazy" className="absolute inset-0 z-10 h-full w-full object-cover" />
+                        ) : isCastleSiege ? (
                           <span aria-hidden className="relative z-10 flex h-20 w-32 items-center justify-center">
                             <PieceById id="J" color="w" def={PIECE_LIBRARY.J} className="w-full" />
                           </span>
@@ -362,6 +372,7 @@ function Home() {
                 {discovery.newest.slice(0, 10).map((g) => (
                   <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className="w-56 shrink-0 snap-start block">
                     <Card className="p-3 h-full flex flex-col hover:border-primary transition">
+                      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-3 -mt-3 mb-2 w-[calc(100%+1.5rem)] max-w-none h-auto rounded-t-[inherit]" />}
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="font-semibold truncate text-sm">{g.name}</div>
                         {g.rows && g.cols && (
@@ -375,9 +386,13 @@ function Home() {
                         <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
                         <span className="inline-flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
                       </div>
-                      <Button size="sm" className="w-full" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
-                        <Play className="h-3 w-3 mr-1" /> Play
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" className="flex-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
+                          <Play className="h-3 w-3 mr-1" /> Play
+                        </Button>
+                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="outline" iconOnly />
+                        <ShareGameButton slug={g.slug} name={g.name} iconOnly />
+                      </div>
                     </Card>
                   </Link>
                 ))}
@@ -400,6 +415,7 @@ function Home() {
                 {discovery.popular.slice(0, 10).map((g) => (
                   <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className="w-56 shrink-0 snap-start block">
                     <Card className="p-3 h-full flex flex-col hover:border-primary transition">
+                      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-3 -mt-3 mb-2 w-[calc(100%+1.5rem)] max-w-none h-auto rounded-t-[inherit]" />}
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="font-semibold truncate text-sm">{g.name}</div>
                         {g.rows && g.cols && (
@@ -413,9 +429,13 @@ function Home() {
                         <span className="inline-flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
                         <span className="inline-flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
                       </div>
-                      <Button size="sm" className="w-full" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
-                        <Play className="h-3 w-3 mr-1" /> Play
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" className="flex-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); playPublished(g); }}>
+                          <Play className="h-3 w-3 mr-1" /> Play
+                        </Button>
+                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="outline" iconOnly />
+                        <ShareGameButton slug={g.slug} name={g.name} iconOnly />
+                      </div>
                     </Card>
                   </Link>
                 ))}
