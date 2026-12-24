@@ -138,8 +138,9 @@ function AuthPage() {
       </label>
       <label htmlFor="emails-u" className="flex items-start gap-2">
         <Checkbox id="emails-u" checked={emailUpdates} onCheckedChange={(v) => setEmailUpdates(v === true)} className="mt-0.5" />
-        <span>Email me about new pieces, games and features. Optional, and you can stop anytime.</span>
+        <span>Email me news about new pieces, games and features. Optional, and you can stop anytime.</span>
       </label>
+      <p>We&rsquo;ll email you about your account and your own requests. News only comes if you ask for it.</p>
     </div>
   );
 

@@ -83,6 +83,7 @@ export const saveConsent = createServerFn({ method: "POST" })
         privacy_version: data.privacy_version,
         marketing_opt_in: data.email_updates,
         community_updates_opt_in: data.email_updates,
+        email_choice_at: new Date().toISOString(),
       })
       .eq("id", context.userId);
     if (error) throw new Error(error.message);
@@ -125,6 +126,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         privacy_version: data.privacy_version,
         marketing_opt_in: data.marketing_opt_in ?? false,
         community_updates_opt_in: data.community_updates_opt_in ?? false,
+        email_choice_at: new Date().toISOString(),
         gameplay_notify_opt_in: data.gameplay_notify_opt_in ?? true,
       })
       .eq("id", context.userId);
@@ -153,8 +155,12 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
       community_updates_opt_in?: boolean;
       play_email_opt_in?: boolean;
       gameplay_notify_opt_in?: boolean;
+      email_choice_at?: string;
     } = {};
-    if (typeof data.marketing_opt_in === "boolean") patch.marketing_opt_in = data.marketing_opt_in;
+    if (typeof data.marketing_opt_in === "boolean") {
+      patch.marketing_opt_in = data.marketing_opt_in;
+      patch.email_choice_at = new Date().toISOString();
+    }
     if (typeof data.community_updates_opt_in === "boolean") patch.community_updates_opt_in = data.community_updates_opt_in;
     if (typeof data.play_email_opt_in === "boolean") patch.play_email_opt_in = data.play_email_opt_in;
     if (typeof data.gameplay_notify_opt_in === "boolean") patch.gameplay_notify_opt_in = data.gameplay_notify_opt_in;

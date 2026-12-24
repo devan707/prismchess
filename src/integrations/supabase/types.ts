@@ -916,6 +916,7 @@ export type Database = {
           gameplay_notify_opt_in: boolean
           id: string
           is_founder: boolean
+          email_choice_at: string | null
           marketing_opt_in: boolean
           onboarded: boolean
           play_email_opt_in: boolean
@@ -938,6 +939,7 @@ export type Database = {
           gameplay_notify_opt_in?: boolean
           id: string
           is_founder?: boolean
+          email_choice_at?: string | null
           marketing_opt_in?: boolean
           onboarded?: boolean
           play_email_opt_in?: boolean
@@ -960,6 +962,7 @@ export type Database = {
           gameplay_notify_opt_in?: boolean
           id?: string
           is_founder?: boolean
+          email_choice_at?: string | null
           marketing_opt_in?: boolean
           onboarded?: boolean
           play_email_opt_in?: boolean
@@ -1333,6 +1336,7 @@ export type Database = {
           gameplay_notify_opt_in: boolean
           id: string
           is_founder: boolean
+          email_choice_at: string | null
           marketing_opt_in: boolean
           onboarded: boolean
           play_email_opt_in: boolean

@@ -261,12 +261,16 @@ function OnboardingPage() {
             <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
               <Checkbox checked={emailUpdates} onCheckedChange={(v) => setEmailUpdates(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Email me about Prism Chess.</span>
+                <span className="font-medium">Email me news about Prism Chess.</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   New pieces, games and features. Optional, and you can stop anytime.
                 </span>
               </span>
             </label>
+
+            <p className="text-xs text-muted-foreground">
+              We&rsquo;ll email you about your account and your own requests. News only comes if you ask for it.
+            </p>
 
             <Button onClick={onConsentNext} className="w-full" disabled={busy || !isOldEnough || !agree}>
               Continue

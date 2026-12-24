@@ -3,7 +3,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { AdminBadge } from "@/components/admin/AdminBadge";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 import { BottomTabs } from "./BottomTabs";
-import { FinishSetupBanner } from "@/components/FinishSetupBanner";
+import { AccountPrompts } from "@/components/AccountPrompts";
 import logoUrl from "@/assets/logo.png";
 import type { ReactNode } from "react";
 
@@ -58,7 +58,7 @@ export function AppShell({ children, showPlayCta = false, showTopBar = true }: A
       )}
 
       <main className={`max-w-3xl mx-auto px-3 sm:px-4 pt-3 ${showPlayCta ? "pb-40" : "pb-24"}`}>
-        <FinishSetupBanner />
+        <AccountPrompts />
         {children}
       </main>
 

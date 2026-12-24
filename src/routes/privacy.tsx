@@ -105,6 +105,7 @@ function PrivacyPage() {
           <li>To send gameplay-related notifications (your move, challenge accepted, new
               direct message, friend request) when you have opted in and granted browser
               permission.</li>
+          <li>To email you about your account.</li>
           <li>To send you product updates about Prism Chess if you opted in.</li>
           <li>To email you when people play something you shared, if you asked for that.</li>
           <li>To answer the messages you send us.</li>

@@ -59,6 +59,7 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
 - `email_subscribers` — people without an account who asked for updates. They count once
   `confirmed_at` is set and `unsubscribed_at` is not. Players with an account keep their choices on `profiles`.
+  `profiles.email_choice_at` is when they answered; while it's empty, `AccountPrompts` asks once.
 - `creation_plays`, `play_notice_log` — how often others played a public piece or game,
   and when its maker was last told. Handed out by `claim_play_notices()`.
 - `rate_limits` + `take_rate_limit()` — limits for forms that work without signing in.

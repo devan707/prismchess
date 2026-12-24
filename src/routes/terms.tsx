@@ -72,6 +72,10 @@ function TermsPage() {
           account per human; bots and automated accounts are not permitted unless we
           authorize them in writing.
         </p>
+        <p>
+          We may email you about your account and to answer requests you send us. We send news
+          and updates only if you ask for them, and you can stop those at any time.
+        </p>
 
         <h2 id="ugc">2. Your variants, pieces, and other content</h2>
         <p>
