@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { AppShell } from "@/components/shell/AppShell";
+import { Card } from "@/components/ui/card";
 import { followEmailLink } from "@/lib/player-email.functions";
 
 export const Route = createFileRoute("/email")({
@@ -10,7 +12,7 @@ export const Route = createFileRoute("/email")({
     stop: typeof search.stop === "string" ? search.stop : undefined,
   }),
   head: () => ({
-    meta: [{ title: "Email settings — Prism Chess" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Email settings · Prism Chess" }, { name: "robots", content: "noindex" }],
   }),
   component: EmailPage,
 });
@@ -36,11 +38,8 @@ function EmailPage() {
   };
 
   return (
-    <main className="min-h-screen text-foreground flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-xl border bg-card p-6 space-y-4 text-center">
-        <h1 className="font-display text-xl font-bold">
-          {confirming ? "Get Prism Chess updates" : "Stop Prism Chess emails"}
-        </h1>
+    <AppShell title={confirming ? "Get news by email" : "Stop our emails"} width="narrow" prompts={false}>
+      <Card className="space-y-4 p-5 text-center">
         {!token || state === "bad" ? (
           <p className="text-sm">
             That link doesn't work. <Link to="/help" hash="contact" className="underline">Write to us</Link> and we'll sort it out.
@@ -54,8 +53,7 @@ function EmailPage() {
             {confirming ? "Confirm my email" : "Stop these emails"}
           </Button>
         )}
-        <p><Link to="/" className="text-sm underline text-muted-foreground">Go to Prism Chess</Link></p>
-      </div>
-    </main>
+      </Card>
+    </AppShell>
   );
 }

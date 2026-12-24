@@ -40,7 +40,7 @@ export const Route = createFileRoute("/forum/")({
     import.meta.env.SSR ? await readTopics({ data: { category: deps.section } }).catch(() => null) : null,
   head: () => ({
     meta: [
-      { title: "Community — Prism Chess" },
+      { title: "Community · Prism Chess" },
       { name: "description", content: "Talk strategy, share games and pieces, and get news about Prism Chess." },
     ],
   }),

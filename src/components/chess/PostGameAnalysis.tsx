@@ -1,3 +1,4 @@
+import { ask } from "@/components/ui/ask";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import ReactMarkdown from "react-markdown";
@@ -131,8 +132,8 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     await runReview(tagged);
   };
 
-  const onReset = () => {
-    if (!confirm(`Reset the AI's memory for ${designName}? This wipes lessons, piece weights, and tactical notes for this variant only.`)) return;
+  const onReset = async () => {
+    if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned from your ${designName} games. This can't be undone.`, yes: "Forget it", danger: true }))) return;
     const fresh = resetPlaybook(variantId);
     setPlaybookState(fresh);
     setTurns([]);
@@ -269,7 +270,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                 placeholder={
                   currentMoveLabel
                     ? `Note about move ${viewIndex} (${currentMoveLabel})…`
-                    : "Give the AI feedback — e.g. 'You sacrificed the Wizard for no reason.'"
+                    : "Tell the computer what to change, like 'You sacrificed the Wizard for no reason.'"
                 }
                 className="min-h-[60px] max-h-32 resize-none text-sm"
                 onKeyDown={(e) => {

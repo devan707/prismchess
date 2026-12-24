@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 /** Shown to a guest once their game is over. A nudge, never a wall. */
 export function GuestAccountCard() {
   return (
-    <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3">
+    <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-lg border p-4 text-center space-y-3">
       <div className="font-display font-semibold">Good game</div>
       <p className="text-sm text-muted-foreground">
         You played as a guest. A free account lets you save your games, build your own pieces and add friends.

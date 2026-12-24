@@ -15,7 +15,7 @@ import { Gamepad2, X } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/forum/new")({
-  head: () => ({ meta: [{ title: "New topic — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "New topic · Prism Chess" }] }),
   component: NewTopicPage,
 });
 

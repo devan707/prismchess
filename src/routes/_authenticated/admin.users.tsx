@@ -10,8 +10,11 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 
+import { AppShell } from "@/components/shell/AppShell";
+import { ask } from "@/components/ui/ask";
+import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_authenticated/admin/users")({
-  head: () => ({ meta: [{ title: "Admin · Users — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Users · Prism Chess" }] }),
   component: UsersPage,
 });
 
@@ -37,12 +40,12 @@ function UsersPage() {
   const reload = () => list({ data: { q } }).then(setRows).catch((e) => toast.error(String(e?.message ?? e)));
   useEffect(() => { if (allowed) reload(); }, [allowed]);
 
-  if (allowed === null) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
-  if (!allowed) return <div className="p-6 text-sm">Admin only. <Link to="/" className="underline">Home</Link></div>;
+  if (allowed === null) return <AppShell title="Players" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  if (!allowed) return <AppShell title="Players" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
 
   const toggleRole = async (u: User, role: "admin" | "moderator") => {
     const has = u.roles.includes(role);
-    if (has && !window.confirm(`Revoke ${role} from @${u.username}?`)) return;
+    if (has && !(await ask({ title: `Take ${role} away from ${u.username}?`, yes: "Take it away", danger: true }))) return;
     try {
       await setRole({ data: { userId: u.id, role, grant: !has } });
       toast.success(has ? `Revoked ${role}` : `Granted ${role}`);
@@ -72,16 +75,15 @@ function UsersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl p-4 space-y-3">
-      <h1 className="text-lg font-semibold">Users</h1>
+    <AppShell title="Players" back="/more" width="wide"><div className="space-y-3">
       <div className="flex gap-2">
-        <input
+        <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search username or display name"
-          className="h-9 flex-1 rounded-md border bg-background px-2 text-sm"
+          className="flex-1"
         />
-        <Button size="sm" onClick={reload}>Search</Button>
+        <Button onClick={reload}>Search</Button>
       </div>
       <div className="rounded border">
         <table className="w-full text-sm">
@@ -105,7 +107,7 @@ function UsersPage() {
                   </td>
                   <td className="p-2 text-xs text-muted-foreground whitespace-nowrap">{new Date(u.created_at).toLocaleDateString()}</td>
                   <td className="p-2 text-xs">{u.roles.length ? u.roles.join(", ") : "—"}</td>
-                  <td className="p-2 text-xs">{suspended ? <span className="text-red-600 dark:text-red-400">suspended until {new Date(u.suspended_until!).toLocaleDateString()}</span> : "active"}</td>
+                  <td className="p-2 text-xs">{suspended ? <span className="text-destructive">suspended until {new Date(u.suspended_until!).toLocaleDateString()}</span> : "active"}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
                       <Button size="sm" variant="outline" onClick={async () => {
@@ -119,7 +121,7 @@ function UsersPage() {
                       <Button size="sm" variant="outline" onClick={() => toggleSuspend(u)}>{suspended ? "Unsuspend" : "Suspend"}</Button>
                       <Button size="sm" variant="outline" onClick={() => doRename(u)}>Rename</Button>
                       <Button size="sm" variant="outline" onClick={async () => {
-                        if (!window.confirm(`Set @${u.username} as the community founder? New signups will receive an automatic welcome DM from this user.`)) return;
+                        if (!(await ask({ title: `Make ${u.username} the founder?`, line: "New players get a welcome message from this account.", yes: "Make founder" }))) return;
                         try { await setFounder({ data: { userId: u.id } }); toast.success("Founder set"); reload(); }
                         catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
                       }}>Make founder</Button>
@@ -132,6 +134,6 @@ function UsersPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </div></AppShell>
   );
 }

@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
+import { AppShell } from "@/components/shell/AppShell";
+import { RefreshCw } from "@/components/icons";
 export const Route = createFileRoute("/_authenticated/admin/reports")({
   validateSearch: (search: Record<string, unknown>): { tab?: "abilities" | "support" } => ({
     tab: search.tab === "abilities" || search.tab === "support" ? search.tab : undefined,
   }),
-  head: () => ({ meta: [{ title: "Admin · Reports — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Reports · Prism Chess" }] }),
   component: ReportsPage,
 });
 
@@ -60,8 +62,8 @@ function ReportsPage() {
   };
   useEffect(() => { if (allowed) reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [allowed, tab]);
 
-  if (allowed === null) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
-  if (!allowed) return <div className="p-6 text-sm">Not authorized. <Link to="/" className="underline">Home</Link></div>;
+  if (allowed === null) return <AppShell title="Reports and messages" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  if (!allowed) return <AppShell title="Reports and messages" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
 
   const act = async (id: string, status: "resolved" | "dismissed") => {
     try {
@@ -72,25 +74,18 @@ function ReportsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Moderation inbox</h1>
-        <Button variant="ghost" size="sm" onClick={reload}>Refresh</Button>
-      </div>
-
-      <div className="flex gap-2 text-xs border-b">
+    <AppShell
+      title="Reports and messages"
+      back="/more"
+      actions={<Button variant="ghost" size="icon" aria-label="Load again" onClick={reload}><RefreshCw /></Button>}
+    ><div className="space-y-3">
+      <div className="grid grid-cols-3 gap-1.5">
         {([
           { key: "reports", label: "Reports" },
-          { key: "abilities", label: "Ability requests" },
+          { key: "abilities", label: "Requests" },
           { key: "support", label: "Support" },
         ] as const).map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`px-3 py-2 -mb-px border-b-2 ${tab === t.key ? "border-primary text-foreground font-semibold" : "border-transparent text-muted-foreground"}`}
-          >
-            {t.label}
-          </button>
+          <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)} className="pick px-2">{t.label}</button>
         ))}
       </div>
 
@@ -101,10 +96,10 @@ function ReportsPage() {
           {!loading && rows.length === 0 ? <p className="text-sm text-muted-foreground">No reports.</p> : null}
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="rounded border p-3 text-sm">
+              <li key={r.id} className="prism-panel rounded-xl border p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-[10px] uppercase ${r.status === "open" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-muted text-muted-foreground"}`}>{r.status}</span>
+                    <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-xs first-letter:uppercase ${r.status === "open" ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{r.status}</span>
                     <span className="font-medium">{r.target_type}</span>{" "}
                     <code className="text-xs text-muted-foreground">{r.target_id}</code>
                   </div>
@@ -137,7 +132,7 @@ function ReportsPage() {
           {!loading && support.length === 0 ? <p className="text-sm text-muted-foreground">No support messages.</p> : null}
           <ul className="space-y-2">
             {support.map((m) => (
-              <li key={m.id} className="rounded border p-3 text-sm space-y-2">
+              <li key={m.id} className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{SUPPORT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic}</span>
                   <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
@@ -186,7 +181,7 @@ function ReportsPage() {
           </ul>
         </>
       )}
-    </div>
+    </div></AppShell>
   );
 }
 
@@ -194,11 +189,11 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
   const [note, setNote] = useState("");
   const r = row as any;
   return (
-    <li className="rounded border p-3 text-sm space-y-2">
+    <li className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-[10px] uppercase ${
-            row.status === "pending" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+          <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-xs first-letter:uppercase ${
+            row.status === "pending" ? "bg-primary/15 text-foreground"
             : row.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
             : "bg-muted text-muted-foreground"
           }`}>{row.status}</span>

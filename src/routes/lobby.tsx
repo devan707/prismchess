@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 export const Route = createFileRoute("/lobby")({
   head: () => ({
     meta: [
-      { title: "Play: Prism Chess" },
+      { title: "Play · Prism Chess" },
       { name: "description", content: "Play normal chess or a chess variant, against the computer, a friend or someone online." },
     ],
   }),

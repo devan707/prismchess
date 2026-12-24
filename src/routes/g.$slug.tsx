@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Home, Heart, MessageSquare, Play, Trash2, Pencil, Wand2 } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { ask } from "@/components/ui/ask";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Heart, Play, Trash2, Pencil, Wand2 } from "@/components/icons";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { getAccountUser } from "@/lib/guest";
@@ -86,7 +90,15 @@ function SharedGamePage() {
     })();
   }, [loaded, fetchComments, fetchLike]);
 
-  if (!data) return <div className="min-h-screen flex flex-col items-center justify-center gap-3"><p className="text-sm text-muted-foreground">Game not found.</p><Link to="/"><Button size="sm">Home</Button></Link></div>;
+  if (!data) {
+    return (
+      <AppShell title="Not found" back="/discover">
+        <EmptyState art="lost" title="This game isn't here" line="Its maker may have taken it down.">
+          <Button asChild><Link to="/discover">Find games</Link></Button>
+        </EmptyState>
+      </AppShell>
+    );
+  }
 
   const { game, author, remixedFrom } = data;
 
@@ -125,6 +137,7 @@ function SharedGamePage() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!(await ask({ title: "Delete your comment?", line: "This can't be undone.", yes: "Delete", danger: true }))) return;
     try {
       await delCmt({ data: { commentId: id } });
       setComments((c) => c.filter((x) => x.id !== id));
@@ -132,14 +145,9 @@ function SharedGamePage() {
   };
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
-        <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
-        <h1 className="font-display text-lg font-semibold truncate">{game.name}</h1>
-        <div className="w-10" />
-      </header>
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
-        <section className="rounded-xl border bg-card p-4">
+    <AppShell title={game.name} back="/discover">
+      <div className="space-y-6">
+        <Card className="p-4">
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="text-xs text-muted-foreground space-y-0.5">
               <div>
@@ -148,7 +156,7 @@ function SharedGamePage() {
                   <Link to="/u/$username" params={{ username: author.username }} className="underline">
                     {author.display_name ?? author.username}
                   </Link>
-                ) : "unknown"}
+                ) : "a former player"}
               </div>
               {remixedFrom && (
                 <div>
@@ -180,25 +188,20 @@ function SharedGamePage() {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 mt-4">
-            <Button size="sm" onClick={handlePlay}><Play className="h-3 w-3 mr-1" /> Play vs AI</Button>
-            <InviteButton name={game.name} design={game.design as unknown as Design} />
-            <Button size="sm" variant={liked ? "default" : "outline"} onClick={handleLike}>
-              <Heart className={`h-3 w-3 mr-1 ${liked ? "fill-current" : ""}`} /> {likeCount}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
+            <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="flex-1" />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button variant="outline" aria-pressed={liked} aria-label={`Like, ${likeCount} so far`} onClick={handleLike}>
+              <Heart className={liked ? "fill-current" : ""} /> {likeCount}
             </Button>
-            <ShareGameButton slug={game.slug} name={game.name} image={game.cover_url ?? undefined} />
+            <ShareGameButton slug={game.slug} name={game.name} image={game.cover_url ?? undefined} size="default" />
             {(meId === game.author_id || isModOrAdmin) ? (
-              <Button size="sm" variant="outline" onClick={() => navigate({ to: "/sandbox", search: { edit: game.id } as never })}>
-                <Pencil className="h-3 w-3 mr-1" /> Edit
-              </Button>
+              <Button variant="outline" onClick={() => navigate({ to: "/sandbox", search: { edit: game.id } as never })}><Pencil /> Edit</Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => navigate({ to: "/sandbox", search: { remix: game.slug } as never })} title="Open this variant in the sandbox and save as your own">
-                <Wand2 className="h-3 w-3 mr-1" /> Remix
-              </Button>
+              <Button variant="outline" title="Start your own game from this one" onClick={() => navigate({ to: "/sandbox", search: { remix: game.slug } as never })}><Wand2 /> Remix</Button>
             )}
-            <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-              <MessageSquare className="h-3 w-3" /> {comments.length}
-            </span>
             <AdminMenu
               show={isModOrAdmin}
               actions={(() => {
@@ -242,16 +245,16 @@ function SharedGamePage() {
             />
 
           </div>
-        </section>
+        </Card>
 
         {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}
 
         <section>
-          <h2 className="font-display font-semibold mb-2">Comments</h2>
+          <h2 className="title-section mb-2">{comments.length ? `Comments (${comments.length})` : "Comments"}</h2>
           {meId ? (
             <form onSubmit={handleComment} className="mb-4 space-y-2">
               <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Share your thoughts…" maxLength={1000} rows={3} />
-              <Button size="sm" type="submit" disabled={busy || !body.trim()}>Post comment</Button>
+              <Button type="submit" disabled={busy || !body.trim()}>Post comment</Button>
             </form>
           ) : (
             <p className="text-sm text-muted-foreground mb-4"><Link to="/auth" className="underline">Sign in</Link> to like and comment.</p>
@@ -261,32 +264,32 @@ function SharedGamePage() {
           ) : (
             <ul className="space-y-3">
               {comments.map((c) => (
-                <li key={c.id} className="rounded-lg border bg-card p-3">
+                <li key={c.id} className="prism-panel rounded-xl border p-3">
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <div className="text-xs">
                       {c.author ? (
                         <Link to="/u/$username" params={{ username: c.author.username }} className="font-medium hover:underline">
                           {c.author.display_name ?? c.author.username}
                         </Link>
-                      ) : "unknown"}
+                      ) : "A former player"}
                       <span className="text-muted-foreground"> · {new Date(c.created_at).toLocaleString()}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <ReportDialog targetType="comment" targetId={c.id} size="icon" label="" />
                       {c.author_id === meId && (
-                        <Button size="icon" variant="ghost" onClick={() => handleDelete(c.id)}><Trash2 className="h-3 w-3" /></Button>
+                        <Button size="icon" variant="ghost" aria-label="Delete your comment" onClick={() => handleDelete(c.id)}><Trash2 /></Button>
                       )}
                       {isModOrAdmin && c.author_id !== meId && (
                         <Button
                           size="icon" variant="ghost"
-                          title="Admin delete"
+                          aria-label="Delete this comment (staff)"
                           onClick={async () => {
-                            if (!window.confirm("Delete this comment (admin)?")) return;
+                            if (!(await ask({ title: "Delete this comment?", line: "This can't be undone.", yes: "Delete", danger: true }))) return;
                             try { await adminDelCmt({ data: { commentId: c.id } }); setComments((p) => p.filter((x) => x.id !== c.id)); }
                             catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
                           }}
                         >
-                          <Trash2 className="h-3 w-3 text-red-500" />
+                          <Trash2 className="text-destructive" />
                         </Button>
                       )}
                     </div>
@@ -297,8 +300,8 @@ function SharedGamePage() {
             </ul>
           )}
         </section>
-      </main>
+      </div>
       <PromoteAnnouncementDialog target={promoTarget} onClose={() => setPromoTarget(null)} />
-    </div>
+    </AppShell>
   );
 }

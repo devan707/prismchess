@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Home } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { longTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,7 @@ function JoinPage() {
   if (!m || m.state !== "open") {
     return (
       <Shell>
-        <h1 className="font-display text-xl font-bold">
+        <h1 className="title-page">
           {m?.state === "taken" ? "This game already has two players" : "This invite has ended"}
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -100,14 +101,14 @@ function JoinPage() {
             ? "Someone else took the seat. You can still try the game yourself."
             : "Invites last 7 days. Ask your friend for a new one, or have a look around."}
         </p>
-        <Button asChild className="w-full h-11"><Link to="/">See the games</Link></Button>
+        <Button asChild className="w-full"><Link to="/">See the games</Link></Button>
       </Shell>
     );
   }
 
   return (
     <Shell>
-      <h1 className="font-display text-2xl font-bold">{hostName} wants to play you</h1>
+      <h1 className="title-page">{hostName} wants to play you</h1>
       <div className="space-y-1">
         <p className="font-semibold">{m.design_name}</p>
         <p className="text-sm text-muted-foreground">
@@ -119,11 +120,11 @@ function JoinPage() {
       )}
       {guestsOff ? (
         <>
-          <Button onClick={signIn} className="w-full h-12 text-base">Make a free account to play</Button>
+          <Button onClick={signIn} className="h-12 w-full text-base">Make a free account to play</Button>
           <p className="text-xs text-muted-foreground">It takes a minute, then you go straight to the board.</p>
         </>
       ) : (
-        <Button onClick={play} disabled={busy || me.kind === "loading"} className="w-full h-12 text-base">
+        <Button onClick={play} disabled={busy || me.kind === "loading"} className="h-12 w-full text-base">
           {busy ? "Setting up the board…" : "Play now"}
         </Button>
       )}
@@ -145,13 +146,8 @@ function JoinPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col items-center px-4 py-8 sm:justify-center">
-      <div className="w-full max-w-md rounded-xl border bg-card p-6 text-center space-y-4">
-        <Link to="/" aria-label="Prism Chess home" className="inline-flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground">
-          <Home className="h-5 w-5" />
-        </Link>
-        {children}
-      </div>
-    </div>
+    <AppShell width="narrow" prompts={false}>
+      <Card className="space-y-4 p-5 text-center">{children}</Card>
+    </AppShell>
   );
 }

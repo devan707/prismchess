@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -121,11 +121,11 @@ function summarizeOption(opt: MoveOption): string {
     if (d.kind === "absolute") {
       dir = ABSOLUTE_DIR_OPTIONS.find((o) => o.value === d.dir)?.label ?? "";
     } else {
-      dir = "relative chain";
+      dir = "turning";
     }
   }
-  const dist = s ? (s.distance === "unlimited" ? "unlimited" : `${s.distance} sq`) : "";
-  const cond = opt.condition === "from-starting-square" ? " · starting only" : "";
+  const dist = s ? (s.distance === "unlimited" ? "any distance" : `${s.distance} ${s.distance === 1 ? "square" : "squares"}`) : "";
+  const cond = opt.condition === "from-starting-square" ? " · first move only" : "";
   return `${kindLabel} · ${dir} · ${dist}${cond}`;
 }
 
@@ -345,8 +345,8 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(
           refreshed > 0
-            ? `Saved "${name.trim()}" — also refreshed in ${refreshed} of your published variant${refreshed === 1 ? "" : "s"}.`
-            : `Saved changes to "${name.trim()}". Other people's games keep their original snapshot.`,
+            ? `Saved "${name.trim()}" and updated it in ${refreshed} of your shared games.`
+            : `Saved changes to "${name.trim()}". Other people's games keep the old version.`,
         );
       } else {
         toast.success(
@@ -379,8 +379,8 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
     <div className="grid lg:grid-cols-[1fr_280px] gap-6">
       <div className="space-y-6">
         {/* Identity */}
-        <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">1. Name & description</h2>
+        <section className="prism-panel rounded-lg border p-4 space-y-3">
+          <h2 className="title-section">1. Name</h2>
           <div className="grid sm:grid-cols-[1fr_2fr] gap-3">
             <div>
               <Label htmlFor="piece-name">Name</Label>
@@ -394,19 +394,19 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         </section>
 
         {/* Look */}
-        <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">2. Look</h2>
+        <section className="prism-panel rounded-lg border p-4 space-y-3">
+          <h2 className="title-section">2. Look</h2>
           <div className="grid grid-cols-2 gap-2">
             {([
-              { key: "library", label: "Pick from the library", icon: Images },
-              { key: "upload", label: "Upload your own", icon: Upload },
+              { key: "library", label: "Pick one", icon: Images },
+              { key: "upload", label: "Use your own", icon: Upload },
             ] as const).map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
                 aria-pressed={iconMode === key}
                 onClick={() => setIconMode(key)}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border-2 p-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${iconMode === key ? "prism-edge border-transparent bg-accent" : "border-border bg-background"}`}
+                className="pick min-h-16 flex-col p-2"
               >
                 <Icon className="h-5 w-5" /> {label}
               </button>
@@ -451,13 +451,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         </section>
 
         {/* Movement options */}
-        <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">3. Movement options</h2>
+        <section className="prism-panel rounded-lg border p-4 space-y-3">
+          <h2 className="title-section">3. How it moves</h2>
           <p className="text-xs text-muted-foreground">
-            Add one or more <strong>alternative moves</strong>. Each option is its own pattern with a kind
-            (move-or-capture, move-only, capture-only) and an optional condition. A pawn, for example, is
-            three options: forward push (move-only), two-square first push (move-only · starting only), and
-            diagonal capture (capture-only).
+            Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture.
           </p>
           <div className="space-y-3">
             {options.map((opt, idx) => (
@@ -476,17 +473,16 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
           </div>
           {options.length < MAX_OPTIONS && (
             <Button variant="outline" size="sm" onClick={addOption}>
-              <Plus className="h-4 w-4 mr-1" /> Add alternative move
+              <Plus className="h-4 w-4 mr-1" /> Add another way to move
             </Button>
           )}
         </section>
 
         {/* Ranged attack */}
-        <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">4. Ranged attack (optional)</h2>
+        <section className="prism-panel rounded-lg border p-4 space-y-3">
+          <h2 className="title-section">4. Shooting (optional)</h2>
           <p className="text-xs text-muted-foreground">
-            Like the Archer: capture an enemy at distance <em>without moving</em>. Arrows fly over intervening
-            pieces. For an Archer, use diagonal · 2–3 squares · instead of movement.
+            Like the Archer, it captures from a distance without moving. Shots fly over other pieces.
           </p>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input
@@ -494,29 +490,28 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
               checked={ranged.enabled}
               onChange={(e) => setRanged((r) => ({ ...r, enabled: e.target.checked }))}
             />
-            Enable a ranged attack
+            This piece can shoot
           </label>
           {ranged.enabled && (
             <div className="space-y-3 text-sm">
               <div>
-                <Label className="text-xs">When fired</Label>
-                <select
-                  className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+                <Label className="text-xs">When it shoots</Label>
+                <NativeSelect
                   value={ranged.timing}
                   onChange={(e) => setRanged((r) => ({ ...r, timing: e.target.value as RangedTiming }))}
                 >
                   {RANGED_TIMING_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
-                </select>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                </NativeSelect>
+                <p className="text-xs text-muted-foreground mt-1">
                   {RANGED_TIMING_OPTIONS.find((o) => o.value === ranged.timing)?.hint}
                 </p>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs">Attack patterns</Label>
+                  <Label className="text-xs">Where it shoots</Label>
                   <Button
                     type="button"
                     size="sm"
@@ -527,13 +522,9 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                       options: [...r.options, defaultRangedAttackOption()],
                     }))}
                   >
-                    <Plus className="size-3.5 mr-1" /> Add pattern
+                    <Plus className="size-3.5 mr-1" /> Add a direction
                   </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Each pattern adds a direction + distance band (e.g. North 2–3, NE 3–4). The piece can fire
-                  at any square covered by any pattern.
-                </p>
                 {ranged.options.map((opt, idx) => {
                   const updateOpt = (patch: Partial<RangedAttackOption>) =>
                     setRanged((r) => ({
@@ -549,30 +540,28 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                   return (
                     <div key={idx} className="rounded-md border bg-background/40 p-3 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-muted-foreground">Pattern {idx + 1}</span>
+                        <span className="text-xs font-medium text-muted-foreground">Direction {idx + 1}</span>
                         {ranged.options.length > 1 && (
-                          <Button type="button" size="sm" variant="ghost" onClick={removeOpt}>
+                          <Button type="button" size="sm" variant="ghost" onClick={removeOpt} aria-label="Remove">
                             <Trash2 className="size-3.5" />
                           </Button>
                         )}
                       </div>
                       <div className="grid sm:grid-cols-3 gap-2">
                         <div>
-                          <Label className="text-[11px]">Direction</Label>
-                          <select
-                            className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+                          <Label className="text-xs">Direction</Label>
+                          <NativeSelect
                             value={opt.direction}
                             onChange={(e) => updateOpt({ direction: e.target.value as StepDirAbs })}
                           >
                             {ABSOLUTE_DIR_OPTIONS.map((o) => (
                               <option key={o.value} value={o.value}>{o.label}</option>
                             ))}
-                          </select>
+                          </NativeSelect>
                         </div>
                         <div>
-                          <Label className="text-[11px]">Min distance</Label>
-                          <select
-                            className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+                          <Label className="text-xs">From</Label>
+                          <NativeSelect
                             value={String(opt.minDistance)}
                             onChange={(e) => {
                               const v = Number(e.target.value);
@@ -580,14 +569,13 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                             }}
                           >
                             {distOptions.map((n) => (
-                              <option key={n} value={n}>{n} sq</option>
+                              <option key={n} value={n}>{n} {n === 1 ? "square" : "squares"}</option>
                             ))}
-                          </select>
+                          </NativeSelect>
                         </div>
                         <div>
-                          <Label className="text-[11px]">Max distance</Label>
-                          <select
-                            className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+                          <Label className="text-xs">To</Label>
+                          <NativeSelect
                             value={String(opt.maxDistance)}
                             onChange={(e) => {
                               const v = Number(e.target.value);
@@ -595,9 +583,9 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                             }}
                           >
                             {distOptions.map((n) => (
-                              <option key={n} value={n}>{n} sq</option>
+                              <option key={n} value={n}>{n} {n === 1 ? "square" : "squares"}</option>
                             ))}
-                          </select>
+                          </NativeSelect>
                         </div>
                       </div>
                     </div>
@@ -611,29 +599,26 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />
 
         {/* Special request (ability or general) */}
-        <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">6. Special request (optional, requires review)</h2>
+        <section className="prism-panel rounded-lg border p-4 space-y-3">
+          <h2 className="title-section">6. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
-            Want something we don't support yet? Describe it here and a reviewer will take a look. Examples:
-            <em> a special ability</em> (resurrection, swapping, once-per-game effects),
-            <em> a new animation</em> (a shadow trail on a leap),
-            <em> a sound effect</em>, or <em> a new visual touch</em>. Your piece is fully playable regardless.
+            A special power, an animation or a sound we don't have yet. We read every one. Your piece works without it.
           </p>
           <Textarea
             value={abilityRequest}
             onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))}
-            placeholder="e.g. Once per game, may resurrect a friendly pawn on an adjacent empty square."
+            placeholder="Once per game, it brings back a pawn next to it."
             maxLength={800}
             rows={3}
           />
-          <p className="text-[11px] text-muted-foreground text-right">{abilityRequest.length} / 800</p>
+          <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
         </section>
       </div>
 
       {/* Right rail: live preview + save */}
       <aside className="space-y-4">
-        <div className="rounded-lg border bg-card p-4 space-y-3 sticky top-4">
-          <h3 className="font-display text-sm font-semibold">Preview</h3>
+        <div className="prism-panel space-y-3 rounded-lg border p-4 lg:sticky lg:top-20">
+          <h2 className="title-section">Preview</h2>
           <div className="flex flex-col items-center gap-2">
             <div className="w-20 h-20 rounded-lg bg-piece-tile flex items-center justify-center">
               <PieceById id={previewDef.id} color="w" def={previewDef} className="text-5xl" />
@@ -643,7 +628,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
             </div>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground mb-1">Reach from a center cell</p>
+            <p className="text-xs text-muted-foreground mb-1">Where it can go</p>
             <PieceReachPreview
               options={options}
               rangedSpec={ranged.enabled ? compiledRanged.spec : undefined}
@@ -652,10 +637,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
           </div>
 
           <div className="border-t pt-3">
-            <p className="text-xs font-semibold mb-1">Playtest</p>
-            <p className="text-[11px] text-muted-foreground mb-2">
-              Drop allies/enemies, then click your piece to see legal moves and try captures, blocks, and slides.
-              {ranged.enabled && " Orange squares show ranged reach — drop an enemy on one to fire."}
+            <p className="text-xs font-semibold mb-1">Try it</p>
+            <p className="text-xs text-muted-foreground mb-2">
+              Put other pieces on the board, then tap yours to move it.
+              {ranged.enabled && " Orange squares show how far it shoots. Put an enemy on one to fire."}
             </p>
             <PieceTestBoard
               def={previewDef}
@@ -674,11 +659,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                 def={{ ...previewDef, pointsOverride: finalPts }}
               />
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Estimated: <span className="font-mono tabular-nums">{estimatedPts}</span> pts
-              {" "}(calibrated to classical chess: P=1, N/B=3, R=5, Q=9).
+            <p className="text-xs text-muted-foreground">
+              Our guess: <span className="font-mono tabular-nums">{estimatedPts}</span> points. A pawn is 1, a knight 3, a rook 5, a queen 9.
             </p>
-            <label className="flex items-center gap-2 text-[11px] cursor-pointer">
+            <label className="flex items-center gap-2 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={overrideEnabled}
@@ -687,7 +671,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                   if (e.target.checked) setOverridePts(estimatedPts);
                 }}
               />
-              Override manually
+              Set it myself
             </label>
             {overrideEnabled && (
               <div className="flex items-center gap-2">
@@ -711,10 +695,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
               </p>
             )}
             <Button className="w-full" variant="outline" disabled={!!validation || saving} onClick={() => doSave("private")}>
-              {isEdit ? "Save changes (private)" : "Save private"}
+              Save for myself
             </Button>
             <Button className="w-full" disabled={!!validation || saving} onClick={() => doSave("public")}>
-              {isEdit ? "Save changes (public)" : "Publish public"}
+              Save and share with everyone
             </Button>
           </div>
         </div>
@@ -736,14 +720,14 @@ interface OptionCardProps {
 
 function OptionCard({ idx, option, canRemove, onChange, onRemove, onStepChange, onAddStep, onRemoveStep }: OptionCardProps) {
   return (
-    <div className="rounded-md border bg-background p-3 space-y-3">
+    <div className="space-y-3 rounded-md border bg-background/60 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="text-sm font-semibold">Option {idx + 1}</h4>
-          <p className="text-[11px] text-muted-foreground truncate">{summarizeOption(option)}</p>
+          <h4 className="text-sm font-semibold">Way {idx + 1}</h4>
+          <p className="text-xs text-muted-foreground truncate">{summarizeOption(option)}</p>
         </div>
         {canRemove && (
-          <Button size="sm" variant="ghost" onClick={onRemove} className="h-7 w-7 p-0">
+          <Button size="sm" variant="ghost" onClick={onRemove} className="h-9 w-9 p-0" aria-label="Remove">
             <Trash2 className="h-4 w-4" />
           </Button>
         )}
@@ -751,31 +735,29 @@ function OptionCard({ idx, option, canRemove, onChange, onRemove, onStepChange, 
 
       <div className="grid sm:grid-cols-2 gap-2 text-sm">
         <div>
-          <Label className="text-xs">Kind</Label>
-          <select
-            className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+          <Label className="text-xs">What it does</Label>
+          <NativeSelect
             value={option.kind}
             onChange={(e) => onChange({ kind: e.target.value as MoveOptionKind })}
           >
             {OPTION_KIND_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          </NativeSelect>
+          <p className="text-xs text-muted-foreground mt-1">
             {OPTION_KIND_OPTIONS.find((o) => o.value === option.kind)?.hint}
           </p>
         </div>
         <div>
-          <Label className="text-xs">Condition</Label>
-          <select
-            className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+          <Label className="text-xs">When</Label>
+          <NativeSelect
             value={option.condition}
             onChange={(e) => onChange({ condition: e.target.value as MoveCondition })}
           >
             {CONDITION_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
@@ -817,7 +799,7 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
       <div className="flex items-center justify-between">
         <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step {idx + 1}</h5>
         {canRemove && (
-          <Button size="sm" variant="ghost" onClick={onRemove} className="h-7 w-7 p-0">
+          <Button size="sm" variant="ghost" onClick={onRemove} className="h-9 w-9 p-0" aria-label="Remove">
             <Trash2 className="h-3 w-3" />
           </Button>
         )}
@@ -831,7 +813,7 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
               checked={dirKind === "absolute"}
               onChange={() => onChange({ direction: { kind: "absolute", dir: "any-8" } })}
             />
-            Absolute
+            Pick a direction
           </label>
           <label className="flex items-center gap-1">
             <input
@@ -839,7 +821,7 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
               checked={dirKind === "relative"}
               onChange={() => onChange({ direction: { kind: "relative", rel: "any-perp" } })}
             />
-            Relative to previous
+            Turn from the last step
           </label>
         </div>
       )}
@@ -848,31 +830,28 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
         <div>
           <Label className="text-xs">Direction</Label>
           {dirKind === "absolute" ? (
-            <select
-              className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+            <NativeSelect
               value={step.direction.kind === "absolute" ? step.direction.dir : "any-8"}
               onChange={(e) => onChange({ direction: { kind: "absolute", dir: e.target.value as StepDirAbs } })}
             >
               {ABSOLUTE_DIR_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
-            </select>
+            </NativeSelect>
           ) : (
-            <select
-              className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+            <NativeSelect
               value={step.direction.kind === "relative" ? step.direction.rel : "same"}
               onChange={(e) => onChange({ direction: { kind: "relative", rel: e.target.value as StepDirRel } })}
             >
               {RELATIVE_DIR_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
-            </select>
+            </NativeSelect>
           )}
         </div>
         <div>
           <Label className="text-xs">Distance</Label>
-          <select
-            className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+          <NativeSelect
             value={typeof step.distance === "number" ? String(step.distance) : "unlimited"}
             onChange={(e) => {
               const v = e.target.value;
@@ -882,8 +861,8 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
             <option value="1">1 square</option>
             <option value="2">2 squares</option>
             <option value="3">3 squares</option>
-            <option value="unlimited">Unlimited (continuous)</option>
-          </select>
+            <option value="unlimited">Any distance</option>
+          </NativeSelect>
         </div>
         <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-xs cursor-pointer">

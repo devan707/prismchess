@@ -1,7 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Home, Play, ArrowLeft, MessagesSquare } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Play, MessagesSquare } from "@/components/icons";
 import { BUILTIN_GAMES, tutorialForBuiltin } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { GamePreview } from "@/components/chess/GamePreview";
@@ -34,10 +37,11 @@ function VariantPage() {
 
   if (!game || !design) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-        <p className="text-sm text-muted-foreground">Variant not found.</p>
-        <Link to="/"><Button size="sm">Home</Button></Link>
-      </div>
+      <AppShell title="Not found" back="/variants">
+        <EmptyState art="lost" title="No game by that name" line="It may have moved.">
+          <Button asChild><Link to="/variants">See the games</Link></Button>
+        </EmptyState>
+      </AppShell>
     );
   }
 
@@ -53,40 +57,17 @@ function VariantPage() {
   };
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Back"
-          onClick={() => (window.history.length > 1 ? window.history.back() : navigate({ to: "/" }))}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <h1 className="font-display text-lg font-semibold truncate">{game.name}</h1>
-        <Link to="/"><Button variant="ghost" size="icon" aria-label="Home"><Home className="h-4 w-4" /></Button></Link>
-      </header>
-
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
-        <section className="rounded-xl border bg-card p-4 space-y-4">
-          <div>
-            <div className="text-xs text-muted-foreground mb-1">Signature variant</div>
-            <p className="text-sm whitespace-pre-wrap">{game.description}</p>
-          </div>
-
-          <GamePreview design={design} />
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button size="sm" onClick={handlePlay}><Play className="h-3 w-3 mr-1" /> Play vs AI</Button>
-            <InviteButton name={game.name} design={design} />
-            <ShareGameButton path={`/v/${game.id}`} name={game.name} />
-            <Link to="/forum">
-              <Button size="sm" variant="ghost"><MessagesSquare className="h-3 w-3 mr-1" /> Discuss</Button>
-            </Link>
-          </div>
-        </section>
-      </main>
-
-    </div>
+    <AppShell title={game.name} back="/variants">
+      <div className="space-y-4">
+        <p className="px-1 text-sm">{game.description}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
+          <InviteButton name={game.name} design={design} size="default" className="flex-1" />
+          <ShareGameButton path={`/v/${game.id}`} name={game.name} size="default" />
+        </div>
+        <Card className="p-4"><GamePreview design={design} /></Card>
+        <Button asChild variant="ghost" className="w-full"><Link to="/forum"><MessagesSquare /> Talk about it in the community</Link></Button>
+      </div>
+    </AppShell>
   );
 }

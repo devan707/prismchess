@@ -90,7 +90,7 @@ export const PRESETS: Preset[] = [
   {
     id: "classic",
     name: "Classic-ish",
-    description: "Standard back rank scaled to your board, with pawns on rank 2.",
+    description: "The usual chess pieces, fitted to your board.",
     build: (rows, cols) => {
       if (rows < 3 && cols < 3) return [];
       if (cols > rows) {
@@ -108,7 +108,7 @@ export const PRESETS: Preset[] = [
   {
     id: "lone-king",
     name: "Just pawns + King",
-    description: "Solo king behind a wall of pawns. Great starting canvas.",
+    description: "One king behind a wall of pawns.",
     build: (rows, cols) => {
       if (rows < 3 && cols < 3) return [];
       if (cols > rows) {
@@ -128,7 +128,7 @@ export const PRESETS: Preset[] = [
   {
     id: "knights",
     name: "Battle of the Knights",
-    description: "Knights filling the back rank, King centered. No rooks.",
+    description: "Knights along the back, the king in the middle.",
     build: (rows, cols) => {
       if (rows < 3 && cols < 3) return [];
       if (cols > rows) {
@@ -150,7 +150,7 @@ export const PRESETS: Preset[] = [
   {
     id: "menagerie",
     name: "Menagerie",
-    description: "The Kings are gone and the Queens have vanished. The White Kingdom is ruled by a Regent until the Queen's return; the Dark Kingdom has abandoned hope and follows the Lich King. Archers, Dragons, Wizards, and Assassins clash while the fate of the Queens remains unknown. Shapeshifter pawns lead the charge.",
+    description: "Archers, dragons, wizards and an assassin. White follows a Regent, Black a Lich King.",
     build: (rows, cols) => {
       // Designed for an 8×8 board. Fall back to classic-ish on smaller boards.
       if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
@@ -175,7 +175,7 @@ export const PRESETS: Preset[] = [
   {
     id: "grand-menagerie",
     name: "Grand Menagerie (12×12)",
-    description: "12×12 showcase featuring every custom piece. Best on a 12×12 board.",
+    description: "Every special piece. Best on a 12×12 board.",
     build: (rows, cols) => {
       if (rows < 12 || cols < 12) {
         // Fall back to classic if the board is too small to host the layout.
@@ -209,7 +209,7 @@ export const PRESETS: Preset[] = [
   {
     id: "house-of-mirrors",
     name: "House of Mirrors",
-    description: "Classical chess with magical symmetry. Each side's Rooks become Twin Towers and Knights become Shadow Knights — every linked pair moves together as one. Familiar opening theory, completely different coordination.",
+    description: "Your two rooks move together, and so do your two knights.",
     build: (rows, cols) => {
       if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
       // Back rank template (8-wide): V E B Q K B E V — Twin Towers on the corners,
@@ -232,7 +232,7 @@ export const PRESETS: Preset[] = [
   {
     id: "empty",
     name: "Empty",
-    description: "Start from scratch. Drag pieces onto the board.",
+    description: "An empty board.",
     build: () => [],
   },
 ];

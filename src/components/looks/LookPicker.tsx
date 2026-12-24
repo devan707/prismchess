@@ -81,16 +81,15 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
       {!q && GROUPS.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {GROUPS.map((g) => (
-            <Button
+            <button
               key={g}
               type="button"
-              size="sm"
-              variant={g === group ? "default" : "outline"}
+              className="pick"
               aria-pressed={g === group}
               onClick={() => setGroup(g)}
             >
               {g}
-            </Button>
+            </button>
           ))}
         </div>
       )}

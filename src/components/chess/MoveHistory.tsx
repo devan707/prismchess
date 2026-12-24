@@ -26,7 +26,7 @@ export function MoveHistory({ state }: { state: GameState }) {
     else rows[rows.length - 1].b = m;
   });
   return (
-    <div className="rounded-lg border bg-card overflow-hidden">
+    <div className="prism-panel rounded-lg border overflow-hidden">
       <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b">
         Moves
       </div>
@@ -65,7 +65,7 @@ export function Captured({ state }: { state: GameState }) {
     </div>
   );
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2">
+    <div className="prism-panel rounded-lg border p-3 space-y-2">
       <Row label="White took" pieces={state.captured.w} />
       <Row label="Black took" pieces={state.captured.b} />
     </div>

@@ -49,8 +49,8 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   };
 
   return (
-    <section className="rounded-xl border bg-card p-4 space-y-3">
-      <h2 className="font-display text-lg font-semibold">Your cover</h2>
+    <section className="prism-panel rounded-xl border p-4 space-y-3">
+      <h2 className="title-section">Your cover</h2>
       {cover ? (
         <img src={cover.url} alt={`Your cover for ${gameName}`} width={1200} height={630} className="w-full max-w-md h-auto rounded-md border" />
       ) : (

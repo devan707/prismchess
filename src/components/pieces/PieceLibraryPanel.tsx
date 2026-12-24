@@ -14,6 +14,7 @@ import {
 import { Heart, Info, PackageOpen, Plus, Trash2 } from "@/components/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
+import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 
 interface Props {
@@ -95,7 +96,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
   };
 
   const handleDelete = async (row: Row) => {
-    if (!confirm(`Delete "${row.name}"?`)) return;
+    if (!(await ask({ title: `Delete ${row.name}?`, line: "This can't be undone.", yes: "Delete", danger: true }))) return;
     try {
       await remove({ data: { pieceId: row.id } });
       const def = row.def as PieceDef;
@@ -108,14 +109,14 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
   };
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2">
+    <div className="prism-panel rounded-lg border p-3 space-y-2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between"
       >
-        <span className="font-display text-sm font-semibold flex items-center gap-1">
-          <PackageOpen className="h-4 w-4" /> Custom piece library
+        <span className="title-card flex items-center gap-1">
+          <PackageOpen className="h-4 w-4" /> Pieces made by players
         </span>
         <span className="text-xs text-muted-foreground">{open ? "Hide" : "Browse"}</span>
       </button>
@@ -123,22 +124,22 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
       {open && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <div className="flex rounded-md border overflow-hidden text-xs">
+            <div className="flex gap-1.5">
               {(["new", "popular", "mine"] as Tab[]).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={`px-2 py-1 capitalize ${tab === t ? "bg-primary text-primary-foreground" : "bg-background"}`}
+                  type="button"
+                  aria-pressed={tab === t}
+                  className="pick capitalize"
                 >
                   {t}
                 </button>
               ))}
             </div>
-            <Link to="/pieces/new">
-              <Button size="sm" variant="outline" className="h-7">
-                <Plus className="h-3.5 w-3.5 mr-1" /> New
-              </Button>
-            </Link>
+            <Button asChild variant="outline">
+              <Link to="/pieces/new"><Plus className="mr-1 h-4 w-4" /> New piece</Link>
+            </Button>
           </div>
 
           {loading ? (
@@ -147,7 +148,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
             <p className="text-xs text-muted-foreground">
               {tab === "mine"
                 ? "You haven't made any pieces yet."
-                : "Nothing here yet — be the first to publish a piece!"}
+                : "No pieces yet. Be the first to share one."}
             </p>
           ) : (
             <ul className="space-y-1.5 max-h-72 overflow-auto pr-1">
@@ -161,23 +162,23 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="text-xs font-medium truncate">{row.name}</p>
+                        <p className="truncate text-sm font-medium">{row.name}</p>
                         <PieceWorthBadge id={def.id} def={def} className="flex-shrink-0" />
                       </div>
-                      <p className="text-[10px] text-muted-foreground truncate">{row.description || "—"}</p>
+                      <p className="truncate text-xs text-muted-foreground">{row.description}</p>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button
                         onClick={() => setInfoRow(row)}
-                        className="text-muted-foreground hover:text-foreground p-1"
-                        title="View movement & attacks"
+                        className="text-muted-foreground hover:text-foreground flex h-9 w-9 items-center justify-center"
+                        title="How it moves"
                       >
                         <Info className="h-3.5 w-3.5" />
                       </button>
                       {tab !== "mine" && (
                         <button
                           onClick={() => handleLike(row)}
-                          className="text-[10px] flex items-center gap-0.5 text-muted-foreground hover:text-rose-500"
+                          className="flex h-9 items-center gap-1 px-1 text-xs text-muted-foreground hover:text-foreground"
                           title="Like"
                         >
                           <Heart className="h-3 w-3" /> {row.like_count}
@@ -186,7 +187,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
                       {tab === "mine" && (
                         <button
                           onClick={() => handleDelete(row)}
-                          className="text-muted-foreground hover:text-destructive"
+                          className="flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-destructive"
                           title="Delete"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -195,7 +196,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
                       <Button
                         size="sm"
                         variant={inDesign ? "outline" : "default"}
-                        className="h-6 text-[10px] px-2"
+                        className="h-9"
                         onClick={() => handleAdd(row)}
                         disabled={inDesign}
                       >

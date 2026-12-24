@@ -262,30 +262,30 @@ function dedupeOffsets(list: Offset[]): Offset[] {
 // ---------- helpers for UI ----------
 
 export const ABSOLUTE_DIR_OPTIONS: { value: StepDirAbs; label: string }[] = [
-  { value: "any-orth", label: "Any orthogonal (N/E/S/W)" },
-  { value: "any-diag", label: "Any diagonal" },
-  { value: "any-8",    label: "Any of 8 directions" },
-  { value: "N",  label: "North" },
-  { value: "NE", label: "North-east" },
-  { value: "E",  label: "East" },
-  { value: "SE", label: "South-east" },
-  { value: "S",  label: "South" },
-  { value: "SW", label: "South-west" },
-  { value: "W",  label: "West" },
-  { value: "NW", label: "North-west" },
+  { value: "any-orth", label: "Straight, any way" },
+  { value: "any-diag", label: "Diagonal, any way" },
+  { value: "any-8",    label: "All 8 directions" },
+  { value: "N",  label: "Forward" },
+  { value: "NE", label: "Forward right" },
+  { value: "E",  label: "Right" },
+  { value: "SE", label: "Back right" },
+  { value: "S",  label: "Back" },
+  { value: "SW", label: "Back left" },
+  { value: "W",  label: "Left" },
+  { value: "NW", label: "Forward left" },
 ];
 
 export const RELATIVE_DIR_OPTIONS: { value: StepDirRel; label: string }[] = [
-  { value: "same",     label: "Continue same direction" },
-  { value: "perp-cw",  label: "Turn 90° clockwise" },
-  { value: "perp-ccw", label: "Turn 90° counter-clockwise" },
-  { value: "any-perp", label: "Turn 90° either way" },
+  { value: "same",     label: "Keep going" },
+  { value: "perp-cw",  label: "Turn right" },
+  { value: "perp-ccw", label: "Turn left" },
+  { value: "any-perp", label: "Turn right or left" },
 ];
 
 export const RANGED_TIMING_OPTIONS: { value: RangedTiming; label: string; hint: string }[] = [
-  { value: "replace", label: "Instead of movement", hint: "The piece skips its move and fires from where it stands." },
-  { value: "before",  label: "Before its movement",  hint: "Fires, then optionally moves on the same turn." },
-  { value: "after",   label: "After its movement",   hint: "Moves first, then fires from the landing square." },
+  { value: "replace", label: "Instead of moving", hint: "It stays where it is and shoots." },
+  { value: "before",  label: "Before it moves",  hint: "It shoots, then can move in the same turn." },
+  { value: "after",   label: "After it moves",   hint: "It moves, then shoots from the new square." },
 ];
 
 export function defaultStep(): MoveStep {
@@ -302,14 +302,14 @@ export function defaultOption(kind: MoveOptionKind = "move-or-capture"): MoveOpt
 }
 
 export const OPTION_KIND_OPTIONS: { value: MoveOptionKind; label: string; hint: string }[] = [
-  { value: "move-or-capture", label: "Move or capture", hint: "Standard — the piece moves there or captures whatever is there." },
-  { value: "move-only",       label: "Move only",       hint: "Cannot capture on this option (pawn-style forward push)." },
-  { value: "capture-only",    label: "Capture only",    hint: "Only legal when an enemy is on the destination (pawn-style diagonal)." },
+  { value: "move-or-capture", label: "Move or capture", hint: "Like most pieces." },
+  { value: "move-only",       label: "Move only",       hint: "Like a pawn going forward." },
+  { value: "capture-only",    label: "Capture only",    hint: "Like a pawn's diagonal." },
 ];
 
 export const CONDITION_OPTIONS: { value: MoveCondition; label: string }[] = [
-  { value: "none",                 label: "Always available" },
-  { value: "from-starting-square", label: "Only from starting square" },
+  { value: "none",                 label: "Any time" },
+  { value: "from-starting-square", label: "Only its first move" },
 ];
 
 export function defaultRangedAttackOption(): RangedAttackOption {

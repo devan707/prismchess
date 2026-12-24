@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import logoUrl from "@/assets/logo.webp";
-import { ArrowLeft } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
 import { safeRedirectFromSearch, withRedirect } from "@/lib/redirect-after-auth";
 import { forgetSignupChoices, rememberSignupChoices, type SignupChoices } from "@/lib/signup-choices";
 
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/auth")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Sign in — Prism Chess" },
+      { title: "Sign in · Prism Chess" },
       { name: "description", content: "Sign in or create an account to join the Prism Chess community." },
     ],
   }),
@@ -146,33 +146,26 @@ function AuthPage() {
   );
 
   return (
-    <div className="min-h-screen text-foreground flex flex-col">
-      <header className="max-w-md w-full mx-auto px-4 pt-6">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Back
-        </Link>
-      </header>
-      <main className="max-w-md w-full mx-auto px-4 py-8 flex-1">
-        <div className="text-center mb-6">
-          <img src={logoUrl} alt="Prism Chess" width={96} height={96} className="mx-auto h-24 w-24" />
-          <h1 className="font-display text-3xl font-bold mt-3">Prism Chess</h1>
-          <p className="text-sm text-muted-foreground mt-1">Join the community to play, create, and share.</p>
+    <AppShell title={tab === "signup" ? "Create an account" : "Sign in"} back="/" width="narrow" actions={<span />}>
+        <div className="mb-5 text-center">
+          <img src={logoUrl} alt="" width={112} height={112} className="mx-auto h-28 w-28" />
+          <p className="mt-2 text-sm text-muted-foreground">Save your games, play friends, and share what you make.</p>
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-2 w-full">
+          <TabsList>
             <TabsTrigger value="signin">Sign in</TabsTrigger>
-            <TabsTrigger value="signup">Sign up</TabsTrigger>
+            <TabsTrigger value="signup">Create an account</TabsTrigger>
           </TabsList>
 
           <TabsContent value="signin">
-            <form onSubmit={signIn} className="space-y-3 mt-4">
+            <form onSubmit={signIn} className="space-y-4">
               <div>
-                <Label htmlFor="email-i">Email</Label>
+                <Label className="mb-1.5 block" htmlFor="email-i">Email</Label>
                 <Input id="email-i" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="pw-i">Password</Label>
+                <Label className="mb-1.5 block" htmlFor="pw-i">Password</Label>
                 <Input id="pw-i" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               <Button type="submit" className="w-full" disabled={busy}>Sign in</Button>
@@ -180,13 +173,13 @@ function AuthPage() {
           </TabsContent>
 
           <TabsContent value="signup">
-            <form onSubmit={signUp} className="space-y-3 mt-4">
+            <form onSubmit={signUp} className="space-y-4">
               <div>
-                <Label htmlFor="email-u">Email</Label>
+                <Label className="mb-1.5 block" htmlFor="email-u">Email</Label>
                 <Input id="email-u" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="pw-u">Password</Label>
+                <Label className="mb-1.5 block" htmlFor="pw-u">Password</Label>
                 <Input id="pw-u" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
                 <p className="text-xs text-muted-foreground mt-1">At least 8 characters. We check against leaked-password lists.</p>
               </div>
@@ -204,12 +197,11 @@ function AuthPage() {
           Continue with Google
         </Button>
 
-        <p className="mt-6 text-center text-[11px] text-muted-foreground">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           <Link to="/terms" className="underline">Terms</Link>
           {" · "}
           <Link to="/privacy" className="underline">Privacy</Link>
         </p>
-      </main>
-    </div>
+    </AppShell>
   );
 }

@@ -3,34 +3,35 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
-import { ArrowLeft } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { getMyPieceBySlug } from "@/lib/piece-builder.functions";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/$slug_/edit")({
   head: () => ({
     meta: [
-      { title: "Edit piece — Prism Chess" },
+      { title: "Edit piece · Prism Chess" },
       { name: "robots", content: "noindex" },
     ],
   }),
   component: EditPiece,
-  errorComponent: ({ error, reset }) => {
+  errorComponent: ({ reset }) => {
     const router = useRouter();
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 gap-3 text-center">
-        <h1 className="font-display text-xl font-bold">Couldn't load this piece</h1>
-        <p className="text-sm text-muted-foreground max-w-md">{(error instanceof Error ? error.message : "Something went wrong")}</p>
-        <Button onClick={() => { reset(); router.invalidate(); }}>Try again</Button>
-      </div>
+      <AppShell title="Edit piece" back="/create">
+        <EmptyState art="offline" title="Couldn't load this piece" line="Try again in a moment.">
+          <Button onClick={() => { reset(); router.invalidate(); }}>Try again</Button>
+        </EmptyState>
+      </AppShell>
     );
   },
   notFoundComponent: () => (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 gap-3 text-center">
-      <h1 className="font-display text-xl font-bold">Piece not found</h1>
-      <p className="text-sm text-muted-foreground">Only the author or an admin can edit this piece.</p>
-      <Link to="/create"><Button>Back to My Creations</Button></Link>
-    </div>
+    <AppShell title="Edit piece" back="/create">
+      <EmptyState art="lost" title="This piece isn't yours to edit" line="Only its maker can change it.">
+        <Button asChild><Link to="/create">Your pieces</Link></Button>
+      </EmptyState>
+    </AppShell>
   ),
 });
 
@@ -45,7 +46,11 @@ function EditPiece() {
   });
 
   if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+    return (
+      <AppShell title="Edit piece" back="/create">
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+      </AppShell>
+    );
   }
   if (!data) {
     throw notFound();
@@ -62,32 +67,14 @@ function EditPiece() {
   };
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-5xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/create">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-1" /> My Creations
-            </Button>
-          </Link>
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Edit "{data.name}"</h1>
-            <p className="text-xs text-muted-foreground">
-              Changes save back to this same piece and refresh any of your own published variants that use it.
-              Other people's games keep their original snapshot.
-            </p>
-          </div>
-        </div>
-        <Link to="/pieces/$slug" params={{ slug }}>
-          <Button variant="outline" size="sm">View detail</Button>
-        </Link>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 pb-12">
-        <PieceBuilderForm
-          initial={initial}
-          onSaved={() => navigate({ to: "/create" })}
-        />
-      </main>
-    </div>
+    <AppShell
+      title={`Edit ${data.name}`}
+      back="/create"
+      width="wide"
+      intro="Your own shared games that use it change too. Other players' games keep their copy."
+      actions={<Button asChild size="sm" variant="outline" className="h-11"><Link to="/pieces/$slug" params={{ slug }}>View</Link></Button>}
+    >
+      <PieceBuilderForm initial={initial} onSaved={() => navigate({ to: "/create" })} />
+    </AppShell>
   );
 }

@@ -14,7 +14,7 @@ import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeD
 export const Route = createFileRoute("/variants")({
   head: () => ({
     meta: [
-      { title: "Chess variants: Prism Chess" },
+      { title: "Chess variants · Prism Chess" },
       { name: "description", content: "Play Menagerie, Mini Chess and your own saved games, against the computer, a friend or someone online." },
     ],
   }),

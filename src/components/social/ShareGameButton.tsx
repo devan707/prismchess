@@ -28,25 +28,14 @@ function imageForPath(path: string): string | undefined {
   return shareImagePath(m[1] === "pieces" ? "p" : (m[1] as "v" | "g"), decodeURIComponent(m[2]));
 }
 
-/** Opens the share box for a game, variant or piece. */
-export function ShareGameButton({ slug, path, name, image, text, size = "sm", variant = "outline", iconOnly, className }: Props) {
+/** The share box for a game, variant or piece, and the call that opens it. */
+export function useShare({ slug, path, name, image, text }: Pick<Props, "slug" | "path" | "name" | "image" | "text">) {
   const [open, setOpen] = useState(false);
   const relPath = path ?? (slug ? `/g/${slug}` : "/");
   const isPiece = relPath.startsWith("/pieces/");
-  return (
-    <>
-      <Button
-        size={size}
-        variant={variant}
-        className={className}
-        aria-label={`Share ${name}`}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}
-      >
-        <Share2 className={iconOnly ? "h-4 w-4" : "h-3 w-3 mr-1"} />
-        {!iconOnly && "Share"}
-      </Button>
-      {/* Clicks inside the box must not reach a card link around this button. */}
-      <span className="contents" onClick={(e) => e.stopPropagation()}>
+  const box = (
+    // Clicks inside the box must not reach a card link around this button.
+    <span className="contents" onClick={(e) => e.stopPropagation()}>
       <ShareDialog
         open={open}
         onOpenChange={setOpen}
@@ -55,7 +44,27 @@ export function ShareGameButton({ slug, path, name, image, text, size = "sm", va
         text={text ?? (isPiece ? `Meet ${name}, a chess piece made on Prism Chess` : `Play ${name} on Prism Chess`)}
         image={image ?? imageForPath(relPath)}
       />
-      </span>
+    </span>
+  );
+  return { share: () => setOpen(true), box };
+}
+
+/** Opens the share box for a game, variant or piece. */
+export function ShareGameButton({ size = "sm", variant = "outline", iconOnly, className, ...what }: Props) {
+  const { share, box } = useShare(what);
+  return (
+    <>
+      <Button
+        size={size}
+        variant={variant}
+        className={className}
+        aria-label={`Share ${what.name}`}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); share(); }}
+      >
+        <Share2 />
+        {!iconOnly && "Share"}
+      </Button>
+      {box}
     </>
   );
 }

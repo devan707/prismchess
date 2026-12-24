@@ -422,7 +422,7 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
         })}
       </div>
 
-      <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <span
             className="inline-block rounded-full"
@@ -457,7 +457,7 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
       </div>
 
       {diag.note && (
-        <p className="text-[10px] text-muted-foreground italic text-center max-w-[220px] leading-snug">
+        <p className="text-xs text-muted-foreground italic text-center max-w-[220px] leading-snug">
           {diag.note}
         </p>
       )}
@@ -667,7 +667,7 @@ function ScenarioGrid({
         </span>
       </div>
 
-      <p className="text-[10px] text-muted-foreground italic text-center max-w-[240px] leading-snug">
+      <p className="text-xs text-muted-foreground italic text-center max-w-[240px] leading-snug">
         {scenario.caption}
       </p>
     </div>

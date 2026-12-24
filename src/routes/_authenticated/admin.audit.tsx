@@ -4,8 +4,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMyRole } from "@/lib/profile.functions";
 import { adminListAuditLog } from "@/lib/admin.functions";
 
+import { AppShell } from "@/components/shell/AppShell";
 export const Route = createFileRoute("/_authenticated/admin/audit")({
-  head: () => ({ meta: [{ title: "Admin · Audit log — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Audit log · Prism Chess" }] }),
   component: AuditPage,
 });
 
@@ -22,13 +23,12 @@ function AuditPage() {
   }, [fetchRole]);
   useEffect(() => { if (allowed) list({ data: { limit: 200 } }).then(setRows).catch(() => {}); }, [allowed]);
 
-  if (allowed === null) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
-  if (!allowed) return <div className="p-6 text-sm">Not authorized. <Link to="/" className="underline">Home</Link></div>;
+  if (allowed === null) return <AppShell title="Staff log" back="/more"><p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  if (!allowed) return <AppShell title="Staff log" back="/more"><p className="py-10 text-center text-sm">This page is for staff.</p></AppShell>;
 
   return (
-    <div className="mx-auto max-w-4xl p-4 space-y-3">
-      <h1 className="text-lg font-semibold">Admin audit log</h1>
-      <div className="rounded border">
+    <AppShell title="Staff log" back="/more" width="wide">
+      <div className="prism-panel relative overflow-x-auto rounded-xl border">
         <table className="w-full text-xs">
           <thead className="bg-muted/40 text-left">
             <tr>
@@ -52,6 +52,6 @@ function AuditPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </AppShell>
   );
 }

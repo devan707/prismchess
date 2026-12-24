@@ -8,13 +8,16 @@ import { listDiscoveryPieces, likePiece } from "@/lib/piece-builder.functions";
 import { adminSetCustomPieceFlags, adminDeleteCustomPiece } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
-import { ArrowLeft, ExternalLink, Heart, Plus, Share2 } from "@/components/icons";
+import { AppShell } from "@/components/shell/AppShell";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Heart, Plus } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/pieces/")({
   head: () => ({
     meta: [
-      { title: "Custom piece library — Prism Chess" },
+      { title: "Custom piece library · Prism Chess" },
       { name: "description", content: "Browse player-designed chess pieces. Like your favorites and drop them into your own custom games." },
     ],
   }),
@@ -38,13 +41,13 @@ function PiecesIndex() {
   const [newest, setNewest] = useState<Row[]>([]);
   const [popular, setPopular] = useState<Row[]>([]);
   const [archive, setArchive] = useState<Row[]>([]);
-  const [empty, setEmpty] = useState("Loading…");
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const fetchDiscovery = useServerFn(listDiscoveryPieces);
   const like = useServerFn(likePiece);
 
   const refresh = async () => {
     const d = await fetchDiscovery().catch(() => null);
-    setEmpty(d ? "Nothing here yet." : "Couldn't load the pieces. Pull down to try again.");
+    setState(d ? "ready" : "failed");
     if (!d) return;
     setNewest(d.newest as Row[]);
     setPopular(d.popular as Row[]);
@@ -63,82 +66,72 @@ function PiecesIndex() {
     }
   };
 
+  const all = newest.length + popular.length + archive.length;
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-5xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/"><Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Home</Button></Link>
-          <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">Custom piece library</h1>
-            <p className="text-xs text-muted-foreground">Pieces built by the community. Drop them into your own games from the Sandbox.</p>
-          </div>
+    <AppShell
+      title="Pieces"
+      back="/discover"
+      intro="Made by players. Add any of them to your own games."
+      width="wide"
+      actions={<Button asChild size="sm" className="h-11"><Link to="/pieces/new"><Plus /> New piece</Link></Button>}
+    >
+      {all === 0 ? (
+        state === "loading" ? (
+          <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : state === "failed" ? (
+          <EmptyState art="offline" title="Couldn't load the pieces" line="Check your connection, then try again.">
+            <Button onClick={() => void refresh()}>Try again</Button>
+          </EmptyState>
+        ) : (
+          <EmptyState art="pieces" title="No shared pieces yet" line="Make one, and players will find it here.">
+            <Button asChild><Link to="/pieces/new">Make a piece</Link></Button>
+          </EmptyState>
+        )
+      ) : (
+        <div className="space-y-6">
+          <Section title="New" rows={newest} onLike={handleLike} reload={refresh} />
+          <Section title="Popular" rows={popular} onLike={handleLike} reload={refresh} />
+          <Section title="Older" rows={archive} onLike={handleLike} reload={refresh} />
         </div>
-        <Link to="/pieces/new"><Button size="sm"><Plus className="h-4 w-4 mr-1" /> Create new</Button></Link>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 pb-12 space-y-8">
-        <Section title="New" empty={empty} rows={newest} onLike={handleLike} reload={refresh} />
-        <Section title="Popular" empty={empty} rows={popular} onLike={handleLike} reload={refresh} />
-        {archive.length > 0 && <Section title="Archive" rows={archive} onLike={handleLike} reload={refresh} />}
-      </main>
-    </div>
+      )}
+    </AppShell>
   );
 }
 
-function Section({ title, empty, rows, onLike, reload }: { title: string; empty?: string; rows: Row[]; onLike: (r: Row) => void; reload: () => Promise<void> | void }) {
+function Section({ title, rows, onLike, reload }: { title: string; rows: Row[]; onLike: (r: Row) => void; reload: () => Promise<void> | void }) {
   const { isModOrAdmin } = useIsAdmin();
   const setFlags = useServerFn(adminSetCustomPieceFlags);
   const del = useServerFn(adminDeleteCustomPiece);
-  if (rows.length === 0) {
-    return (
-      <section>
-        <h2 className="font-display text-xl font-semibold mb-2">{title}</h2>
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      </section>
-    );
-  }
+  if (rows.length === 0) return null;
   return (
-    <section>
-      <h2 className="font-display text-xl font-semibold mb-3">{title}</h2>
-      <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <section className="space-y-2">
+      <h2 className="title-section">{title}</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((row) => {
           const def: PieceDef = { ...(row.def as PieceDef), imageUrl: row.image_url ?? (row.def as PieceDef).imageUrl };
-          const shareUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/pieces/${row.slug}`;
-          const copyLink = async () => {
-            try { await navigator.clipboard.writeText(shareUrl); toast.success("Link copied"); }
-            catch { toast.error("Couldn't copy link"); }
-          };
           return (
-            <li key={row.id} className="rounded-lg border bg-card p-3 flex items-start gap-3">
-              <Link to="/pieces/$slug" params={{ slug: row.slug }} className="w-14 h-14 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
-                <PieceById id={def.id} color="w" def={def} className="text-4xl" />
+            <li key={row.id} className="prism-panel flex items-center gap-1 rounded-xl border pr-1 transition hover:border-foreground/40">
+              <Link to="/pieces/$slug" params={{ slug: row.slug }} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-piece-tile">
+                  <PieceById id={def.id} color="w" def={def} className="text-4xl" />
+                </span>
+                <span className="min-w-0">
+                  <span className="title-card block truncate">{row.name}</span>
+                  {row.description && <span className="line-clamp-2 text-xs text-muted-foreground">{row.description}</span>}
+                </span>
               </Link>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <Link to="/pieces/$slug" params={{ slug: row.slug }} className="font-semibold text-sm truncate hover:underline">
-                    {row.name}
-                  </Link>
-                  <AdminMenu
-                    show={isModOrAdmin}
-                    actions={[
-                      { label: "Hide from feeds", onClick: async () => { await setFlags({ data: { pieceId: row.id, isHidden: true } }); await reload(); } },
-                      { label: "Feature", onClick: async () => { await setFlags({ data: { pieceId: row.id, isFeatured: true } }); await reload(); } },
-                      { label: "Delete piece", destructive: true, confirm: `Delete "${row.name}"?`, onClick: async () => { await del({ data: { pieceId: row.id } }); await reload(); } },
-                    ]}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground line-clamp-2">{row.description || "—"}</p>
-                <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                  <button onClick={() => onLike(row)} className="flex items-center gap-1 hover:text-rose-500">
-                    <Heart className="h-3.5 w-3.5" /> {row.like_count}
-                  </button>
-                  <button onClick={copyLink} className="flex items-center gap-1 hover:text-foreground" title="Copy share link">
-                    <Share2 className="h-3.5 w-3.5" /> Share
-                  </button>
-                  <Link to="/pieces/$slug" params={{ slug: row.slug }} className="flex items-center gap-1 hover:text-foreground ml-auto">
-                    <ExternalLink className="h-3.5 w-3.5" /> Open
-                  </Link>
-                </div>
-              </div>
+              <AdminMenu
+                show={isModOrAdmin}
+                actions={[
+                  { label: "Hide from feeds", onClick: async () => { await setFlags({ data: { pieceId: row.id, isHidden: true } }); await reload(); } },
+                  { label: "Feature", onClick: async () => { await setFlags({ data: { pieceId: row.id, isFeatured: true } }); await reload(); } },
+                  { label: "Delete piece", destructive: true, confirm: `Delete "${row.name}"?`, onClick: async () => { await del({ data: { pieceId: row.id } }); await reload(); } },
+                ]}
+              />
+              <ShareGameButton path={`/pieces/${row.slug}`} name={row.name} size="default" variant="ghost" iconOnly className="w-11 px-0" />
+              <Button variant="ghost" className="min-w-11 px-2" onClick={() => onLike(row)} aria-label={`Like ${row.name}, ${row.like_count} so far`}>
+                <Heart /> {row.like_count}
+              </Button>
             </li>
           );
         })}
