@@ -18,13 +18,14 @@ export function BoardThumb({ design }: { design: BoardPicture }) {
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows}`, containerType: "inline-size" }}
     >
       {Array.from({ length: rows * cols }, (_, i) => {
-        const r = Math.floor(i / cols);
+        // Row 0 is White's back row, so it goes at the bottom, as on the real board.
+        const r = rows - 1 - Math.floor(i / cols);
         const c = i % cols;
         const cell = byCell.get(`${r},${c}`);
         return (
           <div
             key={i}
-            className={`relative overflow-hidden ${(r + c) % 2 === 1 ? "bg-stone-400/40 dark:bg-stone-700/60" : "bg-stone-200/40 dark:bg-stone-800/40"}`}
+            className={`relative overflow-hidden ${(r + c) % 2 === 1 ? "bg-board-dark" : "bg-board-light"}`}
           >
             {cell ? (
               <span className="absolute inset-[8%] flex items-center justify-center" style={{ fontSize: `${70 / cols}cqw` }}>
