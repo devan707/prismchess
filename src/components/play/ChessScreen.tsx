@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bot, Play, UserPlus, Users } from "@/components/icons";
 import { InviteReady } from "@/components/multiplayer/InviteReady";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -113,16 +114,11 @@ export function ChessScreen() {
       />
       <LooksRow />
 
-      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 space-y-2 pb-1">
-        <button
-          type="button"
-          onClick={() => start(setup)}
-          disabled={busy}
-          className="prism-main flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-sm text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait"
-        >
-          {setup.opponent === "computer" && <Play aria-hidden className="h-5 w-5" />}
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 bg-linear-to-t from-background via-background/90 to-transparent pb-2 pt-5">
+        <Button onClick={() => start(setup)} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
+          {setup.opponent === "computer" && <Play aria-hidden />}
           {busy ? "One moment…" : START_LABEL[setup.opponent]}
-        </button>
+        </Button>
       </div>
       {setup.opponent === "online" && (
         <p className="px-1 text-sm text-muted-foreground">
@@ -133,7 +129,7 @@ export function ChessScreen() {
       <Dialog open={!!invite} onOpenChange={(open) => !open && closeInvite()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display">Your invite is ready</DialogTitle>
+            <DialogTitle>Your invite is ready</DialogTitle>
             <DialogDescription>Send the link. Your friend taps it and plays, no account needed.</DialogDescription>
           </DialogHeader>
           {invite && <InviteReady created={invite} />}
@@ -155,7 +151,7 @@ function Pick({ id, label, value, options, onChange, text }: {
     <div className="space-y-1">
       <Label htmlFor={id} className="px-1 text-xs text-muted-foreground">{label}</Label>
       <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
-        <SelectTrigger id={id} className="h-11 bg-card"><SelectValue /></SelectTrigger>
+        <SelectTrigger id={id} className="bg-card"><SelectValue /></SelectTrigger>
         <SelectContent>
           {options.map((n) => <SelectItem key={n} value={String(n)}>{text(n)}</SelectItem>)}
         </SelectContent>
