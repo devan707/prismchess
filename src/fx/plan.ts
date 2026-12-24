@@ -153,7 +153,7 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
     const flight = Math.min(700, Math.max(180, PACE * dist));
     const short = (shot.nose ?? 0) / dist;
     clock = shot.windup ?? 0;
-    if (shot.sound) plan.sounds.push({ name: shot.sound, delay: clock });
+    if (shot.sound) plan.sounds.push({ name: shot.sound, delay: 0 }); // with the windup, if any
     if (shot.windup) {
       plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: shot.windup + 140 };
     }
