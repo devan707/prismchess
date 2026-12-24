@@ -161,7 +161,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   }, []);
 
   const {
-    match, state, status, terminal, myColor, amPlayer,
+    match, state, status, terminal, myColor, amPlayer, catchUp,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
     pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     incomingDrawOffer, myPendingDrawOffer, sendDrawOffer, respondToDraw,
@@ -191,8 +191,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     if (oppRemaining > 0) return;
     if (match.time_control === "3day") return; // slow games have a Claim win button instead
     setTimeoutClaimed(true);
-    claimFn({ data: { matchId } }).catch(() => setTimeoutClaimed(false));
-  }, [oppRemaining, match.status, match.turn, opponentColor, amPlayer, claimFn, matchId, timeoutClaimed, match.time_control]);
+    claimFn({ data: { matchId } }).then(catchUp).catch(() => setTimeoutClaimed(false));
+  }, [oppRemaining, match.status, match.turn, opponentColor, amPlayer, claimFn, matchId, timeoutClaimed, match.time_control, catchUp]);
 
   const playerWhiteName = match.host_color === "w" ? hostName : (guestName ?? "Waiting…");
   const playerBlackName = match.host_color === "b" ? hostName : (guestName ?? "Waiting…");
@@ -217,7 +217,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   const handleReady = async () => {
     setReadyBusy(true);
-    try { await readyFn({ data: { matchId } }); }
+    try { await readyFn({ data: { matchId } }); void catchUp(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
     finally { setReadyBusy(false); }
   };
@@ -256,7 +256,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const handleResign = async () => {
-    try { await resignFn({ data: { matchId } }); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+    try { await resignFn({ data: { matchId } }); void catchUp(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
   // Waiting for a friend: show the link to send, right on the board.
@@ -358,7 +358,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
           <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-2 text-sm">
             <span>Your opponent ran out of time for this move.</span>
-            <Button size="sm" onClick={() => claimFn({ data: { matchId } }).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
+            <Button size="sm" onClick={() => claimFn({ data: { matchId } }).then(catchUp).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
               Claim win
             </Button>
           </div>
