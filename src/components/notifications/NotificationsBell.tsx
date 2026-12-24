@@ -75,7 +75,7 @@ export function NotificationsBell() {
         >
           <Bell className="h-5 w-5" />
           {unread > 0 && (
-            <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+            <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
@@ -114,7 +114,7 @@ export function NotificationsBell() {
                           {n.body}
                         </p>
                       )}
-                      <p className="text-[10px] text-muted-foreground/70 mt-1">
+                      <p className="text-xs text-muted-foreground/70 mt-1">
                         {new Date(n.created_at).toLocaleString()}
                       </p>
                     </div>

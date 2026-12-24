@@ -148,7 +148,7 @@ function AuthPage() {
   return (
     <AppShell title={tab === "signup" ? "Create an account" : "Sign in"} back="/" width="narrow" actions={<span />}>
         <div className="mb-5 text-center">
-          <img src={logoUrl} alt="" width={80} height={80} className="mx-auto h-20 w-20" />
+          <img src={logoUrl} alt="" width={112} height={112} className="mx-auto h-28 w-28" />
           <p className="mt-2 text-sm text-muted-foreground">Save your games, play friends, and share what you make.</p>
         </div>
 

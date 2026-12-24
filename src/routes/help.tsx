@@ -153,7 +153,7 @@ function HelpPage() {
               <div key={g.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-center justify-between mb-1">
                   <h3 className="title-card">{g.name}</h3>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                     {g.rows}×{g.cols}
                   </span>
                 </div>
@@ -183,7 +183,7 @@ function HelpPage() {
                 <div key={g.id} className="prism-panel rounded-xl border p-4">
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="title-card truncate">{g.name}</h3>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {g.design.rows}×{g.design.cols}
                     </span>
                   </div>

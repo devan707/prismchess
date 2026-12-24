@@ -42,11 +42,11 @@ export function AnnouncementModal({
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             {a.pinned && (
-              <Badge variant="secondary" className="gap-1 text-[10px]">
+              <Badge variant="secondary" className="gap-1 text-xs">
                 <Pin className="h-3 w-3" /> Pinned
               </Badge>
             )}
-            <Badge variant="outline" className="text-[10px] first-letter:uppercase">{updateLabel(a.kind) ?? a.kind}</Badge>
+            <Badge variant="outline" className="text-xs first-letter:uppercase">{updateLabel(a.kind) ?? a.kind}</Badge>
           </div>
           <DialogTitle className="font-display">{a.title}</DialogTitle>
           <DialogDescription className="text-xs">

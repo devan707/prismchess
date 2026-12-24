@@ -62,7 +62,7 @@ export function MatchChatPanel({ matchId, meId }: Props) {
     <>
       <GameTool icon={MessageCircle} label="Chat" aria-label={unread ? `Chat, ${unread} new` : "Chat"} onClick={() => setOpen(true)}>
         {unread > 0 && (
-          <span aria-hidden className="absolute left-1/2 top-1.5 ml-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+          <span aria-hidden className="absolute left-1/2 top-1.5 ml-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
             {unread}
           </span>
         )}

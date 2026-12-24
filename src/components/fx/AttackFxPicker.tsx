@@ -123,7 +123,7 @@ function Sample({ piece, kind, round }: { piece: PieceDef; kind: Kind; round: nu
           <SoundButton />
         </div>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Animations are off on this device. You can turn them on in your profile.
         </p>
       )}

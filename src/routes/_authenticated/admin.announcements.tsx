@@ -163,16 +163,16 @@ function AnnouncementsAdmin() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      {r.pinned && <Badge variant="secondary" className="gap-1 text-[10px]"><Pin className="h-3 w-3" /> Pinned</Badge>}
-                      <Badge variant={r.active ? "default" : "outline"} className="text-[10px]">
+                      {r.pinned && <Badge variant="secondary" className="gap-1 text-xs"><Pin className="h-3 w-3" /> Pinned</Badge>}
+                      <Badge variant={r.active ? "default" : "outline"} className="text-xs">
                         {r.active ? "Published" : "Draft"}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] first-letter:uppercase">{updateLabel(r.kind) ?? r.kind}</Badge>
+                      <Badge variant="outline" className="text-xs first-letter:uppercase">{updateLabel(r.kind) ?? r.kind}</Badge>
                       {r.forum_topic_id && (
                         <Link
                           to="/forum/$topicId"
                           params={{ topicId: r.forum_topic_id }}
-                          className="text-[10px] inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                          className="text-xs inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
                         >
                           <MessageSquare className="h-3 w-3" /> Thread
                         </Link>
@@ -180,7 +180,7 @@ function AnnouncementsAdmin() {
                     </div>
                     <h2 className="title-card">{r.title}</h2>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{r.body}</p>
-                    <p className="text-[11px] text-muted-foreground mt-2">
+                    <p className="text-xs text-muted-foreground mt-2">
                       {new Date(r.published_at).toLocaleString()}
                     </p>
                   </div>

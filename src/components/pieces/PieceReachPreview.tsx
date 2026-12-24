@@ -280,9 +280,9 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
         })}
       </div>
       {error ? (
-        <p className="text-[11px] text-destructive">{error}</p>
+        <p className="text-xs text-destructive">{error}</p>
       ) : (
-        <p className="text-[11px] text-muted-foreground leading-snug">
+        <p className="text-xs text-muted-foreground leading-snug">
           ● piece · <span className="text-emerald-600 dark:text-emerald-400">●</span> move/cap ·{" "}
           <span className="text-emerald-600 dark:text-emerald-400">○</span> move only ·{" "}
           <span className="text-red-600 dark:text-red-400">●</span> capture only ·{" "}

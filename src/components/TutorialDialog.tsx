@@ -99,7 +99,7 @@ export function TutorialDialog({
                   <div className="title-card">
                     {slideDef.name}
                   </div>
-                  <div className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wide">
                     Custom piece
                   </div>
                 </div>
@@ -114,7 +114,7 @@ export function TutorialDialog({
                     size={9}
                   />
                 ) : (
-                  <p className="text-[11px] text-muted-foreground italic">
+                  <p className="text-xs text-muted-foreground italic">
                     Movement diagram unavailable for this piece.
                   </p>
                 )}

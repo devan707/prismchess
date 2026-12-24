@@ -174,15 +174,15 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1">
-        <Button type="button" size="sm" variant={tool === "enemy" ? "default" : "outline"} onClick={() => setTool("enemy")} className="h-7 px-2 text-xs">
+        <button type="button" className="pick" aria-pressed={tool === "enemy"} onClick={() => setTool("enemy")} className="h-7 px-2 text-xs">
           <Swords className="h-3 w-3 mr-1" /> Enemy
-        </Button>
-        <Button type="button" size="sm" variant={tool === "ally" ? "default" : "outline"} onClick={() => setTool("ally")} className="h-7 px-2 text-xs">
+        </button>
+        <button type="button" className="pick" aria-pressed={tool === "ally"} onClick={() => setTool("ally")} className="h-7 px-2 text-xs">
           <Shield className="h-3 w-3 mr-1" /> Ally
-        </Button>
-        <Button type="button" size="sm" variant={tool === "erase" ? "default" : "outline"} onClick={() => setTool("erase")} className="h-7 px-2 text-xs">
+        </button>
+        <button type="button" className="pick" aria-pressed={tool === "erase"} onClick={() => setTool("erase")} className="h-7 px-2 text-xs">
           <Eraser className="h-3 w-3 mr-1" /> Erase
-        </Button>
+        </button>
         <Button type="button" size="sm" variant="ghost" onClick={clearOthers} className="h-7 px-2 text-xs">
           Clear pieces
         </Button>
@@ -258,14 +258,14 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
         })}
       </div>
 
-      <p className="text-[11px] text-muted-foreground leading-snug">
+      <p className="text-xs text-muted-foreground leading-snug">
         Click your piece to {selected ? "deselect" : "highlight legal moves"}.
         Tool <strong>{tool}</strong> drops/erases pieces on empty squares.
         {hasMoved && " (Starting-square-only moves are disabled until you reset.)"}
       </p>
 
       {log.length > 0 && (
-        <ul className="text-[11px] text-muted-foreground space-y-0.5">
+        <ul className="text-xs text-muted-foreground space-y-0.5">
           {log.map((l, i) => (<li key={i}>• {l}</li>))}
         </ul>
       )}

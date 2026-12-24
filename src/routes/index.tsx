@@ -20,7 +20,7 @@ import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { FirstVisitIntro } from "@/components/intro/Intro";
 import { Card } from "@/components/ui/card";
 import { Play, ChevronRight, Swords, Hammer, Crown } from "@/components/icons";
-import logoUrl from "@/assets/logo.webp";
+import logoUrl from "@/assets/logo-small.webp";
 import { menuPicture } from "@/components/menuPicture";
 
 export const Route = createFileRoute("/")({
@@ -30,9 +30,9 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play vs AI, and discuss strategy." },
       { property: "og:title", content: "Prism Chess" },
       { property: "og:description", content: "Design your own chess variant. Rule the board." },
-      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg" },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
       { property: "og:url", content: "https://www.prismchess.app/" },
-      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
     ],
     links: [{ rel: "canonical", href: "https://www.prismchess.app/" }],
   }),

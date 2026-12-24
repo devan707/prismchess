@@ -286,7 +286,7 @@ function ProfilePage() {
             Used as the starting values when you begin a new game against the computer. You can still change them per game.
           </p>
           <PlayPrefsForm value={prefs} onChange={updatePrefs} />
-          <p className="text-[11px] text-muted-foreground mt-2">Saved automatically.</p>
+          <p className="text-xs text-muted-foreground mt-2">Saved automatically.</p>
         </section>
 
         <section className="mt-10">

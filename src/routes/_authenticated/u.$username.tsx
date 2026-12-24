@@ -126,8 +126,8 @@ function UserProfilePage() {
 
         {!isSelf && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={friendAction}><FriendIcon className="mr-1 h-4 w-4" /> {friendLabel}</Button>
-            <Button variant="outline" onClick={messageAction}><MessageCircle className="mr-1 h-4 w-4" /> Message</Button>
+            <Button variant={friendship?.status === "accepted" ? "outline" : "default"} onClick={friendAction}><FriendIcon className="mr-1 h-4 w-4" /> {friendLabel}</Button>
+            <Button variant={friendship?.status === "accepted" ? "default" : "outline"} onClick={messageAction}><MessageCircle className="mr-1 h-4 w-4" /> Message</Button>
             <Button variant="ghost" onClick={blockAction}><Shield className="mr-1 h-4 w-4" /> Block</Button>
             <ReportDialog targetType="user" targetId={profile.id} />
           </div>

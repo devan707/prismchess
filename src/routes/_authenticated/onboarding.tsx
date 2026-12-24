@@ -215,7 +215,7 @@ function OnboardingPage() {
     <div className="min-h-dvh text-foreground flex flex-col">
       <main className="max-w-md w-full mx-auto px-4 py-8 flex-1">
         <div className="text-center mb-6">
-          <img src={logoUrl} alt="Prism Chess" width={64} height={64} className="mx-auto h-16 w-16" />
+          <img src={logoUrl} alt="Prism Chess" width={112} height={112} className="mx-auto h-28 w-28" />
           <h1 className="title-page mt-3">
             {step === "consent" && "Welcome to Prism Chess"}
             {step === "name" && "Pick your name"}
