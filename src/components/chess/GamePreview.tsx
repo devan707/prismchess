@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import type { Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
+import { juggernautPairs } from "@/game/juggernautPairs";
 import { PieceById } from "./PieceGlyph";
+import { JuggernautGlyph, juggernautPose } from "./JuggernautGlyph";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
 import { squareStyle, useLooks, VariantLooks } from "@/looks/context";
@@ -60,6 +62,10 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
 
   const rows = design.rows;
   const cols = design.cols;
+  const juggPairs = juggernautPairs(rows, cols, (r, c) => {
+    const cell = byCell.get(`${r},${c}`);
+    return cell && registry[cell.pieceId]?.special === "juggernaut" ? cell.color : null;
+  });
 
   return (
     <div className="space-y-3">
@@ -80,6 +86,7 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
               const cell = byCell.get(`${r},${c}`);
               const dark = (r + c) % 2 === 0;
               const clickable = !!cell && !!registry[cell.pieceId];
+              const twin = juggPairs.get(`${r},${c}`);
               return (
                 <button
                   type="button"
@@ -90,7 +97,10 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
                   style={squareStyle(theme, !dark)}
                   className={`relative flex items-center justify-center ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
                 >
-                  {cell && (
+                  {cell && twin && (twin.r < r || twin.c > c) && (
+                    <JuggernautGlyph color={cell.color} {...juggernautPose(rows, cols, cell.color)} />
+                  )}
+                  {cell && !twin && (
                     <div className="absolute inset-[3%] flex items-center justify-center pointer-events-none">
                       <PieceById
                         id={cell.pieceId}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
+import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
 import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import { squareStyle, useLooks } from "@/looks/context";
@@ -77,53 +78,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     };
   };
 
-  // ── Juggernaut partner map (deterministic) ─────────────────────────────
-  // A juggernaut is a 2-cell piece. When multiple same-color juggernauts sit
-  // adjacent along the pairing axis (e.g. four in a row), we must pair them
-  // sequentially from the start of each run — pairs (0,1), (2,3), … — instead
-  // of letting each cell pick its first neighbor independently. Otherwise the
-  // overlapping partner picks render the titan as three (or more) overlapping
-  // halves and capturing one cell appears to "split" them further.
-  const juggPartnerMap: Map<string, Square> = (() => {
-    const map = new Map<string, Square>();
-    const wide = cols > rows;
-    const isJugg = (r: number, c: number) =>
-      !!state.board[r]?.[c] && state.registry[state.board[r][c]!.id]?.special === "juggernaut";
-    if (wide) {
-      // Pair vertically within each column.
-      for (let c = 0; c < cols; c++) {
-        let r = 0;
-        while (r < rows) {
-          if (!isJugg(r, c)) { r++; continue; }
-          const color = state.board[r][c]!.color;
-          let end = r;
-          while (end + 1 < rows && isJugg(end + 1, c) && state.board[end + 1][c]!.color === color) end++;
-          for (let i = r; i + 1 <= end; i += 2) {
-            map.set(`${i},${c}`, { r: i + 1, c });
-            map.set(`${i + 1},${c}`, { r: i, c });
-          }
-          r = end + 1;
-        }
-      }
-    } else {
-      // Pair horizontally within each row.
-      for (let r = 0; r < rows; r++) {
-        let c = 0;
-        while (c < cols) {
-          if (!isJugg(r, c)) { c++; continue; }
-          const color = state.board[r][c]!.color;
-          let end = c;
-          while (end + 1 < cols && isJugg(r, end + 1) && state.board[r][end + 1]!.color === color) end++;
-          for (let i = c; i + 1 <= end; i += 2) {
-            map.set(`${r},${i}`, { r, c: i + 1 });
-            map.set(`${r},${i + 1}`, { r, c: i });
-          }
-          c = end + 1;
-        }
-      }
-    }
-    return map;
-  })();
+  // Which square is the other half of each two-square Juggernaut.
+  const juggPartnerMap = juggernautPairs(rows, cols, (r, c) => {
+    const p = state.board[r]?.[c];
+    return p && state.registry[p.id]?.special === "juggernaut" ? p.color : null;
+  });
 
   // If a juggernaut is selected, also highlight its partner square as "selected".
   const selectedPartner: Square | null = (() => {
