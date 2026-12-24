@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { parseTimeControl } from "@/lib/chess-setup";
+import { shortTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
 import {
   listOpenChallenges,
@@ -21,15 +23,13 @@ type OpenChallenge = Awaited<ReturnType<typeof listOpenChallenges>>[number];
 type MyMatch = Awaited<ReturnType<typeof listMyMatches>>[number];
 
 function TimeControlLabel({ tc }: { tc: string }) {
-  if (tc === "3day") return <span className="inline-flex items-center gap-1"><Hourglass className="h-3 w-3" /> 3 days/move</span>;
-  const m = /^(\d+)min$/.exec(tc);
-  if (m) {
-    const n = parseInt(m[1], 10);
-    const Icon = n <= 3 ? Zap : Clock;
-    const label = n <= 3 ? `Blitz ${n} min` : `${n} min`;
-    return <span className="inline-flex items-center gap-1"><Icon className="h-3 w-3" /> {label}</span>;
-  }
-  return <span>{tc}</span>;
+  const minutes = parseTimeControl(tc)?.minutes ?? null;
+  const Icon = minutes === null ? Hourglass : minutes <= 3 ? Zap : Clock;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Icon className="h-3 w-3" /> {shortTimeControl(tc)}
+    </span>
+  );
 }
 
 function LobbyPage() {
