@@ -43,8 +43,8 @@ export interface MoveChances {
   forced?: boolean;
   /** The move gives up a piece on purpose, for something other than a fair trade. */
   sacrifice?: boolean;
-  /** The move only takes back on the square where the other side just took. */
-  recapture?: boolean;
+  /** Anyone would find it: it takes back, or takes something left hanging. */
+  obvious?: boolean;
 }
 
 /** The most a move may lose, in winning chances, for each word. */
@@ -69,7 +69,7 @@ export function rateMove(m: MoveChances): Rating {
   // The only move that keeps or changes the course of the game.
   if (
     m.isBest &&
-    !m.recapture &&
+    !m.obvious &&
     m.second !== undefined &&
     m.best - m.second >= 0.12 &&
     standing(m.best) !== standing(m.second)

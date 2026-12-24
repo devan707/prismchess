@@ -1,5 +1,5 @@
 import { chanceFromScore, gameAccuracy, moveAccuracy, rateMove } from "../src/game/chess/rating";
-import { isSacrifice } from "../src/game/chess/sacrifice";
+import { isPlainGain, isSacrifice } from "../src/game/chess/sacrifice";
 import { reviewGame } from "../src/game/chess/review";
 import { describe, expect, test } from "bun:test";
 import { allLegalMoves } from "../src/game/moves";
@@ -248,7 +248,7 @@ describe("the review", () => {
     ]);
     expect(say(0.6, { isBest: true, second: 0.58 })).toBe("best");
     expect(say(0.6, { isBest: true, second: 0.3 })).toBe("great");
-    expect(say(0.6, { isBest: true, second: 0.3, recapture: true })).toBe("best");
+    expect(say(0.6, { isBest: true, second: 0.3, obvious: true })).toBe("best");
     expect(say(0.6, { isBest: true, sacrifice: true })).toBe("brilliant");
     expect(say(0.1, { forced: true })).toBe("best");
   });
@@ -263,6 +263,8 @@ describe("the review", () => {
     const legal = sanGame("e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6");
     const takes = allLegalMoves(legal).find((m) => toSan(legal, m) === "Nxe5")!;
     expect(isSacrifice(legal, takes)).toBe(true);
+    const gift = sanGame("e4 g6 Qh5");
+    expect(isPlainGain(gift, allLegalMoves(gift).find((m) => toSan(gift, m) === "gxh5")!)).toBe(true);
     const trade = sanGame("e4 e5 Nf3 Nc6 Bb5 a6");
     expect(isSacrifice(trade, allLegalMoves(trade).find((m) => toSan(trade, m) === "Bxc6")!)).toBe(false);
   });
