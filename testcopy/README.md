@@ -1,0 +1,8 @@
+# Test copy
+
+Runs the game with a throwaway database of made-up players, so a new version can be tried before it goes live.
+It has no link to the live site or its data, and everything resets when it restarts.
+
+- Sign in as `player1@prism.test` or `player2@prism.test`, password `prism`. `boss@prism.test` sees the staff pages.
+- Or sign up with any email and password. No email is sent.
+- Google sign-in, emails and the AI helpers are off here.

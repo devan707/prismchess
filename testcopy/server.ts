@@ -1,0 +1,175 @@
+// Test copy only. One small server that runs the game with a throwaway database of made-up
+// players and stands in for sign-in, live updates and picture storage. Nothing here is used by
+// the real site, and everything is wiped each time it restarts.
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { SQL } from "bun";
+
+const PORT = Number(process.env.PORT ?? 10000);
+const SECRET = process.env.TESTCOPY_SECRET!;
+const PASSWORD = "prism";
+const REST = "http://127.0.0.1:3001";
+const sql = new SQL("postgres://postgres@127.0.0.1:5432/game", { max: 2 });
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const jwt = (claims: object, seconds: number) => {
+  const h = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ exp: Math.floor(Date.now() / 1000) + seconds, ...claims })}`;
+  return `${h}.${createHmac("sha256", SECRET).update(h).digest("base64url")}`;
+};
+process.env.SUPABASE_SERVICE_ROLE_KEY = jwt({ role: "service_role" }, 3e8);
+process.env.SUPABASE_URL = `http://127.0.0.1:${PORT}`;
+process.env.SUPABASE_PUBLISHABLE_KEY = "test-copy";
+
+const claimsOf = (req: Request): Record<string, any> | null => {
+  const [h, p, s] = (req.headers.get("authorization") ?? "").replace("Bearer ", "").split(".");
+  if (!s || createHmac("sha256", SECRET).update(`${h}.${p}`).digest("base64url") !== s) return null;
+  return JSON.parse(Buffer.from(p, "base64url").toString());
+};
+const userJson = (id: string, email: string) => ({
+  id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {},
+  identities: [], created_at: new Date().toISOString(), email_confirmed_at: new Date().toISOString(),
+});
+const session = (id: string, email: string) => ({
+  access_token: jwt({ sub: id, email, role: "authenticated", aud: "authenticated", iss: "test-copy" }, 86400 * 7),
+  token_type: "bearer", expires_in: 86400 * 7, expires_at: Math.floor(Date.now() / 1000) + 86400 * 7,
+  refresh_token: `${id}~${createHmac("sha256", SECRET).update(id).digest("base64url")}`, user: userJson(id, email),
+});
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
+const no = (msg: string, status = 400) => json({ code: status, error_code: "test_copy", msg, message: msg }, status);
+
+async function auth(req: Request, u: URL): Promise<Response> {
+  const path = u.pathname.slice("/auth/v1".length);
+  const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+  const email = String(body.email ?? "").trim().toLowerCase();
+  if (path === "/token" && u.searchParams.get("grant_type") === "refresh_token") {
+    const [id, sig] = String(body.refresh_token ?? "").split("~");
+    if (!sig || createHmac("sha256", SECRET).update(id).digest("base64url") !== sig) return no("Please sign in again.");
+    const [row] = await sql`select email from auth.users where id = ${id}`;
+    return row ? json(session(id, row.email)) : no("Please sign in again.");
+  }
+  if (path === "/token") {
+    const [row] = await sql`select id from auth.users where email = ${email}`;
+    if (!row || (row.id.startsWith("00000000-") && body.password !== PASSWORD)) return no("Invalid login credentials");
+    return json(session(row.id, email));
+  }
+  if (path === "/signup") {
+    if (!email.includes("@")) return no("That email doesn't look right.");
+    const [old] = await sql`select 1 from auth.users where email = ${email}`;
+    if (old) return no("User already registered");
+    const id = randomUUID();
+    await sql`insert into auth.users(id, email, raw_user_meta_data) values (${id}, ${email}, ${body.data ?? {}})`;
+    return json(session(id, email));
+  }
+  if (path === "/user") { const c = claimsOf(req); return c?.sub ? json(userJson(c.sub, c.email)) : no("Not signed in.", 401); }
+  if (path === "/logout") return new Response(null, { status: 204, headers: cors });
+  if (path === "/.well-known/jwks.json") return json({ keys: [] });
+  return no("Google sign-in and email links don't work on the test copy. Use an email and any password.");
+}
+
+// Pictures live in memory.
+const files = new Map<string, { type: string; body: ArrayBuffer }>();
+async function storage(req: Request, u: URL): Promise<Response> {
+  const p = decodeURIComponent(u.pathname.slice("/storage/v1/object/".length));
+  if (req.method === "GET") {
+    const f = files.get(p.replace(/^(public|sign|authenticated)\//, ""));
+    return f ? new Response(f.body, { headers: { ...cors, "content-type": f.type } }) : no("Not found", 404);
+  }
+  if (!claimsOf(req)) return no("Not signed in.", 401);
+  if (p.startsWith("sign/")) return json({ signedURL: `/object/${p}?token=test` });
+  if (req.method === "DELETE") return json([]);
+  if (files.size > 300) files.delete(files.keys().next().value!);
+  let bytes = Buffer.from(await req.arrayBuffer()), type = req.headers.get("content-type") ?? "image/png";
+  const edge = /boundary="?([^";]+)/.exec(type)?.[1];
+  if (edge) {
+    // The picture is the part with a file name.
+    const at = bytes.indexOf("filename="), from = bytes.indexOf("\r\n\r\n", at) + 4;
+    type = /content-type:\s*([^\r\n]+)/i.exec(bytes.subarray(at, from).toString())?.[1] ?? "image/png";
+    bytes = bytes.subarray(from, bytes.indexOf(`\r\n--${edge}`, from));
+  }
+  const blob = new Blob([bytes], { type });
+  if (blob.size > 8e6) return no("That picture is too big.", 413);
+  files.set(p, { type, body: await blob.arrayBuffer() });
+  return json({ Key: p, Id: randomUUID(), path: p });
+}
+
+// Live updates: a change in the database is passed to everyone allowed to see that row.
+type Sub = { topic: string; ref: string | null; token: string; wants: Array<{ id: number; event: string; table: string; filter?: string }> };
+type WsData = { subs: Map<string, Sub>; array: boolean };
+type Ws = Bun.ServerWebSocket<WsData>;
+const sockets = new Set<Ws>();
+async function announce(change: { table: string; type: string; id: Record<string, string> }) {
+  const q = Object.entries(change.id).map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join("&");
+  for (const ws of sockets) for (const sub of ws.data.subs.values()) {
+    const hits = sub.wants.filter((w) => w.table === change.table && (w.event === "*" || w.event === change.type));
+    if (!hits.length) continue;
+    const r = await fetch(`${REST}/${change.table}?${q}`, { headers: { authorization: `Bearer ${sub.token}` } });
+    const [row] = r.ok ? await r.json() : [];
+    if (!row) continue;
+    const ids = hits.filter((w) => { const m = /^(\w+)=eq\.(.+)$/.exec(w.filter ?? ""); return !m || String(row[m[1]]) === m[2]; }).map((w) => w.id);
+    if (!ids.length) continue;
+    const payload = { ids, data: { schema: "public", table: change.table, type: change.type, commit_timestamp: new Date().toISOString(), record: row, old_record: {}, columns: [], errors: null } };
+    ws.send(JSON.stringify(ws.data.array ? [sub.ref, null, sub.topic, "postgres_changes", payload] : { topic: sub.topic, event: "postgres_changes", ref: null, payload }));
+  }
+}
+async function pollChanges() {
+  try {
+    const rows = await sql`delete from testcopy.changes returning seq, tbl, op, key`;
+    for (const c of [...rows].sort((a, b) => Number(a.seq) - Number(b.seq))) await announce({ table: c.tbl, type: c.op, id: c.key });
+  } catch (e) { console.error("changes:", (e as Error).message); }
+  setTimeout(pollChanges, sockets.size ? 400 : 3000);
+}
+
+const app = (await import("../dist/server/server.js")).default as { fetch(r: Request, env: unknown, ctx: unknown): Promise<Response> };
+const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><span style="background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px">Test copy of 1.2</span></div>`;
+
+Bun.serve<WsData>({
+  port: PORT, hostname: "0.0.0.0", idleTimeout: 60,
+  async fetch(req, server) {
+    const u = new URL(req.url);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (u.pathname === "/healthz") {
+      const up = await fetch(`${REST}/published_games?select=id&limit=1`).then((r) => r.ok, () => false);
+      return new Response(up ? "ok" : "starting", { status: up ? 200 : 503 });
+    }
+    if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
+    if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
+    if (u.pathname.startsWith("/auth/v1")) return auth(req, u);
+    if (u.pathname.startsWith("/storage/v1/object")) return storage(req, u);
+    if (u.pathname.startsWith("/rest/v1")) {
+      const h = new Headers(req.headers); h.delete("host"); h.delete("accept-encoding");
+      if (!claimsOf(req)) h.delete("authorization");
+      const r = await fetch(REST + u.pathname.slice(8) + u.search, { method: req.method, headers: h, body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer() });
+      const rh = new Headers(r.headers); rh.delete("content-encoding"); rh.delete("content-length");
+      for (const [k, v] of Object.entries(cors)) rh.set(k, v);
+      return new Response(r.status === 204 || r.status === 304 ? null : await r.arrayBuffer(), { status: r.status, headers: rh });
+    }
+    if (req.method === "GET" && !u.pathname.includes("..") && /\.\w+$/.test(u.pathname)) {
+      const f = Bun.file(new URL("../dist/client" + decodeURIComponent(u.pathname), import.meta.url));
+      if (await f.exists()) return new Response(f, { headers: { "cache-control": u.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=300" } });
+    }
+    const proto = req.headers.get("x-forwarded-proto");
+    const r = await app.fetch(proto ? new Request(u.href.replace(/^http:/, `${proto}:`), req) : req, {}, { waitUntil() {}, passThroughOnException() {} });
+    const h = new Headers(r.headers); h.set("x-robots-tag", "noindex");
+    if (!(h.get("content-type") ?? "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
+    return new HTMLRewriter().on("body", { element(el) { el.append(BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+  },
+  websocket: {
+    open(ws) { sockets.add(ws); },
+    close(ws) { sockets.delete(ws); },
+    message(ws, raw) {
+      let m = JSON.parse(String(raw));
+      const array = (ws.data.array = Array.isArray(m));
+      if (array) m = { join_ref: m[0], ref: m[1], topic: m[2], event: m[3], payload: m[4] };
+      const say = (event: string, payload: unknown, ref = m.ref) => ws.send(JSON.stringify(array ? [m.join_ref, ref, m.topic, event, payload] : { topic: m.topic, event, ref, payload }));
+      if (m.event === "phx_join") {
+        const wants = (m.payload?.config?.postgres_changes ?? []).map((w: any, i: number) => ({ ...w, id: Number(randomBytes(3).readUIntBE(0, 3)) * 10 + i }));
+        ws.data.subs.set(m.topic, { topic: m.topic, ref: m.join_ref, token: m.payload?.access_token ?? "", wants });
+        say("phx_reply", { status: "ok", response: { postgres_changes: wants } });
+        say("system", { status: "ok", extension: "postgres_changes", message: "Subscribed to PostgreSQL", channel: m.topic.replace("realtime:", "") }, null);
+      } else if (m.event === "access_token") { const s = ws.data.subs.get(m.topic); if (s) s.token = m.payload?.access_token ?? s.token; }
+      else if (m.event === "phx_leave") { ws.data.subs.delete(m.topic); say("phx_reply", { status: "ok", response: {} }); }
+      else if (m.event === "heartbeat") say("phx_reply", { status: "ok", response: {} });
+    },
+  },
+});
+pollChanges();
+console.log("test copy ready on", PORT);
