@@ -16,8 +16,10 @@ export const wardrobe: Wardrobe = {
       id: piece.id, color: piece.color, def,
       builtin: builtin(piece.id), isBuiltin: builtin,
       set: setOf(art), base: findSet(DEFAULT_SET)!, overrides: art?.looks, library: LIBRARY,
-      // Packed art keeps its name; players' pictures must be our own uploads.
-      src: (ref) => (ref.startsWith("art:") || isOwnArtUrl(ref) ? ref : null),
+      // Packed art keeps its name, and gallery looks come in one finish here.
+      // Players' pictures must be our own uploads.
+      src: (ref) =>
+        ref.startsWith("art:") ? ref.replace(/@[^/]+/, "") : isOwnArtUrl(ref) ? ref : null,
     }),
   finish: (art, side) => (side === "w" ? setOf(art).finish.white : setOf(art).finish.black),
   plain: (id, art) => builtin(id) || !!setOf(art).symbols,

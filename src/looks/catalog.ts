@@ -4,6 +4,7 @@
  * Adding one needs no code. Pack the pictures with scripts/pack-art.py, then:
  *   src/assets/sets/<id>/      <PIECE>_white.webp, <PIECE>_black.webp, set.json
  *   src/assets/looks/<group>/  <name>_white.webp, <name>_black.webp
+ *   src/assets/looks/<group>@<set id>/   the same names, drawn to match that set
  *   src/assets/boards/         <theme>_light.webp, <theme>_dark.webp
  */
 import { ALL_BUILTIN_IDS } from "@/game/pieces";
@@ -47,8 +48,10 @@ for (const [path, url] of Object.entries(files)) {
     art = (setLooks[folder] ??= {})[name] ??= { white: "" };
     if (!m) art.neutral = true;
   } else {
-    const id = `${folder}/${name}`;
-    art = (LIBRARY[id] ??= { id, name: title(name), group: folder, art: { white: "" } }).art;
+    const [group, set] = folder.split("@");
+    const id = `${group}/${name}`;
+    const look = (LIBRARY[id] ??= { id, name: title(name), group, art: { white: "" } });
+    art = set ? ((look.finishes ??= {})[set] ??= { white: "" }) : look.art;
   }
   if (m?.[2] === "black") art.black = ref;
   else art.white = ref;

@@ -12,6 +12,8 @@ interface Props {
   piece: Piece;
   def: PieceDef | undefined;
   className?: string;
+  /** For long lists: load the picture when it scrolls into view. */
+  lazy?: boolean;
 }
 
 const UNDEAD_GLOW =
@@ -34,7 +36,7 @@ function outline(line: string, em: number) {
  * the order. Size follows the text size (a board square is 1.667em) unless
  * `className` sets a width, in which case the piece fills that box.
  */
-export function PieceGlyph({ piece, def, className }: Props) {
+export function PieceGlyph({ piece, def, className, lazy }: Props) {
   const { set, overrides } = useLooks();
   const drawing = drawingFor(piece, def, set, overrides);
   const undead = !!piece.undead;
@@ -53,7 +55,8 @@ export function PieceGlyph({ piece, def, className }: Props) {
         src={drawing.src}
         alt=""
         draggable={false}
-        decoding="sync"
+        decoding={lazy ? "async" : "sync"}
+        loading={lazy ? "lazy" : undefined}
         style={{
           ...size,
           maxHeight: "100%",
@@ -69,7 +72,8 @@ export function PieceGlyph({ piece, def, className }: Props) {
           src={drawing.src}
           alt=""
           draggable={false}
-          decoding="sync"
+          decoding={lazy ? "async" : "sync"}
+          loading={lazy ? "lazy" : undefined}
           style={{ width: "100%", height: "100%", objectFit: "contain" }}
         />
       </Token>
@@ -190,11 +194,13 @@ export function PieceById({
   color,
   def,
   className,
+  lazy,
 }: {
   id: string;
   color: Color;
   def: PieceDef | undefined;
   className?: string;
+  lazy?: boolean;
 }) {
-  return <PieceGlyph piece={{ id, color }} def={def} className={className} />;
+  return <PieceGlyph piece={{ id, color }} def={def} className={className} lazy={lazy} />;
 }

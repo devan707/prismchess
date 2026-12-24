@@ -106,14 +106,15 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
               aria-pressed={c.key === current}
               onClick={() => onChange(c.look)}
               className={`cursor-pointer rounded-md border p-1.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                c.key === current
-                  ? "prism-edge"
-                  : "hover:border-foreground/40"
+                c.key === current ? "prism-edge" : "hover:border-foreground/40"
               }`}
             >
-              <span aria-hidden className="flex justify-center gap-0.5 rounded-sm bg-piece-tile py-1 text-[1.6rem]">
-                <PieceById id={def.id} color="w" def={def} />
-                <PieceById id={def.id} color="b" def={def} />
+              <span
+                aria-hidden
+                className="flex justify-center gap-0.5 rounded-sm bg-piece-tile py-1 text-[1.6rem]"
+              >
+                <PieceById id={def.id} color="w" def={def} lazy />
+                <PieceById id={def.id} color="b" def={def} lazy />
               </span>
               <span className="mt-1 block truncate text-[11px] font-medium">{c.name}</span>
             </button>
