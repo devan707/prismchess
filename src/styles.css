@@ -103,6 +103,9 @@
     oklch(0.81 0.1 310)
   );
 
+  /* A switch or slider that is on: the same light, frosted almost to white. */
+  --prism-on: linear-gradient(100deg, oklch(0.88 0.045 20), oklch(0.93 0.03 90) 35%, oklch(0.91 0.035 170) 60%, oklch(0.86 0.05 305));
+
   --board-light: oklch(0.92 0.02 90);
   --board-dark: oklch(0.45 0.05 280);
   --board-highlight: oklch(0.87 0.1 95 / 0.62);
@@ -148,6 +151,7 @@
     radial-gradient(45% 40% at 8% 78%, oklch(0.84 0.14 320 / 0.50), transparent 70%);
   --prism-haze: transparent;
   --prism-line: linear-gradient(oklch(0.18 0.02 280), oklch(0.18 0.02 280));
+  --prism-on: var(--prism-line);
 }
 
 @layer base {

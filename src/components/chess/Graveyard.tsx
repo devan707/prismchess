@@ -16,13 +16,13 @@ export function Graveyard({ state, humanColor }: Props) {
   const oppFallen = state.captured[humanColor];
 
   return (
-    <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card/80 backdrop-blur-sm p-2 shadow-sm">
+    <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-lg border p-2">
       <div className="flex items-center justify-end mb-1">
         <MaterialBadge state={state} humanColor={humanColor} />
       </div>
-      <Row label="Opponent's graveyard" color={opp} pieces={oppFallen} state={state} />
+      <Row label="You took" color={opp} pieces={oppFallen} state={state} />
       <div className="h-px bg-border my-1" />
-      <Row label="Your graveyard" color={humanColor} pieces={humansFallen} state={state} />
+      <Row label="You lost" color={humanColor} pieces={humansFallen} state={state} />
     </div>
   );
 }
@@ -44,12 +44,12 @@ function Row({
 
   return (
     <div className="flex items-center gap-2 min-h-9">
-      <span className="text-[10px] uppercase tracking-wide w-20 shrink-0 text-muted-foreground">
+      <span className="w-16 shrink-0 text-xs text-muted-foreground">
         {label}
       </span>
       <div className="flex flex-wrap gap-1 flex-1">
         {ids.length === 0 ? (
-          <span className="text-xs text-muted-foreground italic">— none —</span>
+          <span className="text-xs text-muted-foreground">None yet</span>
         ) : (
           ids.map((id) => {
             const def = state.registry[id];

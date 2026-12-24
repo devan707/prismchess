@@ -567,7 +567,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           <SheetContent className="overflow-y-auto">
             <SheetHeader><SheetTitle>Moves</SheetTitle></SheetHeader>
             <div className="mt-4 space-y-3">
-              <MoveHistory state={state} />
+              <MoveHistory state={state} bare />
               <Captured state={state} />
             </div>
           </SheetContent>

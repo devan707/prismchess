@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
-import { ask } from "@/components/ui/ask";
+import { ask, askText } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
@@ -43,7 +43,7 @@ function AdminCancelMatchButton({ matchId }: { matchId: string }) {
   const cancel = useServerFn(adminCancelMatch);
   if (!isModOrAdmin) return null;
   const onClick = async () => {
-    const reason = window.prompt("Cancel this match. Reason (optional):");
+    const reason = await askText({ title: "Cancel this game?", line: "It ends for both players, with no winner.", field: { label: "Why (optional)", value: "", optional: true }, yes: "Cancel the game", no: "Leave it", danger: true });
     if (reason === null) return;
     try {
       await cancel({ data: { matchId, reason: reason || undefined } });
