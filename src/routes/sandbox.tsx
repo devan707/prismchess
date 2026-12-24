@@ -46,7 +46,7 @@ export const Route = createFileRoute("/sandbox")({
   head: () => ({
     meta: [
       { title: "Sandbox — Design Your Own Chess" },
-      { name: "description", content: "Design custom chess boards and pieces. Save your inventions and play them against the AI." },
+      { name: "description", content: "Design custom chess boards and pieces. Save your inventions and play them against the computer." },
     ],
   }),
   component: Sandbox,

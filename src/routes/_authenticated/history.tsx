@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
     meta: [
       { title: "Game History — Prism Chess" },
-      { name: "description", content: "Review your past Prism Chess games against the AI or other players." },
+      { name: "description", content: "Review your past Prism Chess games against the computer or other players." },
     ],
   }),
   component: HistoryPage,

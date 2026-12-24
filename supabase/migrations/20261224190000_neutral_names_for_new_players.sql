@@ -20,7 +20,7 @@ This is still a very small community, and honestly that's part of what makes it 
 
 Prism Chess started from a simple idea: chess is fun, but it's also fun to invent new pieces, new rules, and entirely new ways to play. I wanted a place where people could create their own variants, test crazy ideas, and discover games that don't exist anywhere else.
 
-For now, you can play against the AI, challenge friends, create custom pieces, and design your own variants.
+For now, you can play against the computer, challenge friends, create custom pieces, and design your own variants.
 
 If you get a chance, stop by the community forum and introduce yourself. I'd love to hear what brought you here and what kinds of games or pieces you'd like to create.
 

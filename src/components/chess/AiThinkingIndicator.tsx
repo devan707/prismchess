@@ -41,7 +41,7 @@ export function AiThinkingIndicator({ thinking, since, onNudge, stuckAfter = 15 
         <PrismGlyph size={0.55} />
       </span>
       <span className="text-xs text-foreground">
-        {stuck ? "AI is taking a while…" : "AI is thinking…"}
+        {stuck ? "The computer is taking a while…" : "The computer is thinking…"}
         <span className="text-muted-foreground ml-1">{elapsed}s</span>
       </span>
       {stuck && (

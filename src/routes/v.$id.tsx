@@ -77,7 +77,7 @@ function VariantPage() {
           <GamePreview design={design} />
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button size="sm" onClick={handlePlay}><Play className="h-3 w-3 mr-1" /> Play vs AI</Button>
+            <Button size="sm" onClick={handlePlay}><Play className="h-3 w-3 mr-1" /> Play computer</Button>
             <InviteButton name={game.name} design={design} />
             <ShareGameButton path={`/v/${game.id}`} name={game.name} />
             <Link to="/forum">
