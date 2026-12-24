@@ -356,11 +356,8 @@ export const getChallengePreview = createServerFn({ method: "POST" })
       .eq("share_token", data.token)
       .maybeSingle();
     if (error || !match) return { match: null as null, host: null };
-    const { data: host } = await sb
-      .from("profiles")
-      .select("username, display_name")
-      .eq("id", match.host_id as string)
-      .maybeSingle();
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const host = (await publicProfiles([match.host_id as string])).get(match.host_id as string) ?? null;
     return {
       match: {
         id: match.id as string,
@@ -369,7 +366,7 @@ export const getChallengePreview = createServerFn({ method: "POST" })
         host_color: match.host_color as Color,
         status: match.status as string,
       },
-      host: host ? { username: host.username as string, display_name: host.display_name as string | null } : null,
+      host: host ? { username: host.username, display_name: host.display_name } : null,
     };
   });
 
