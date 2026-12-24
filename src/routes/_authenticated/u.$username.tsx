@@ -69,6 +69,7 @@ function UserProfilePage() {
   const isSelf = meId === profile.id;
 
   const friendAction = async () => {
+    if (friendship?.status === "accepted" && !(await ask({ title: `Remove ${shownName} from your friends?`, yes: "Remove", danger: true }))) return;
     try {
       if (!friendship) await reqFriend({ data: { targetId: profile.id } });
       else if (friendship.status === "accepted") await unfriend({ data: { otherId: profile.id } });
@@ -112,7 +113,7 @@ function UserProfilePage() {
               : (profile.avatar ?? shownName[0]?.toUpperCase())}
           </div>
           <div className="min-w-0 flex-1">
-            {profile.has_chosen_name && <p className="title-card truncate">@{profile.username}</p>}
+            {profile.has_chosen_name && <p className="truncate font-semibold">@{profile.username}</p>}
             <p className="text-sm text-muted-foreground">Joined {joinedText(profile.joined)}</p>
           </div>
         </div>
@@ -125,7 +126,7 @@ function UserProfilePage() {
 
         {!isSelf && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={friendAction}><FriendIcon className="mr-1 h-4 w-4" /> {friendLabel}</Button>
+            <Button variant={friendship && friendLabel !== "Accept request" ? "outline" : "default"} onClick={friendAction}><FriendIcon className="mr-1 h-4 w-4" /> {friendLabel}</Button>
             <Button variant="outline" onClick={messageAction}><MessageCircle className="mr-1 h-4 w-4" /> Message</Button>
             <Button variant="ghost" onClick={blockAction}><Shield className="mr-1 h-4 w-4" /> Block</Button>
             <ReportDialog targetType="user" targetId={profile.id} />

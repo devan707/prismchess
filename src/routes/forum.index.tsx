@@ -64,6 +64,7 @@ function ForumPage() {
             key={value}
             to="/forum"
             search={value === "all" ? {} : { section: value }}
+            activeOptions={{ exact: true, includeSearch: true }}
             aria-current={section === value ? "page" : undefined}
             className="pick"
           >

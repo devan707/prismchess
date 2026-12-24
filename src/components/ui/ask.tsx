@@ -3,7 +3,6 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
 
 interface Question {
   title: string;
@@ -58,7 +57,7 @@ export function AskHost() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{q.no ?? "Cancel"}</AlertDialogCancel>
-            <AlertDialogAction className={q.danger ? buttonVariants({ variant: "destructive" }) : undefined} onClick={() => done(true)}>
+            <AlertDialogAction variant={q.danger ? "destructive" : "default"} onClick={() => done(true)}>
               {q.yes}
             </AlertDialogAction>
           </AlertDialogFooter>
