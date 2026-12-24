@@ -95,7 +95,7 @@ function HelpPage() {
                   <p className="mt-1 text-sm text-muted-foreground">{step.line}</p>
                 </div>
                 {step.id === "play" && (
-                  <Button asChild variant="outline" className="min-h-11"><Link to="/lobby">See the games</Link></Button>
+                  <Button asChild variant="outline" className="min-h-11"><Link to="/variants">See the games</Link></Button>
                 )}
                 {step.id === "looks" && (
                   <LookSheet trigger={<Button variant="outline" className="min-h-11">Choose a look</Button>} />

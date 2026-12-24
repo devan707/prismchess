@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
+import { InviteReady, type CreatedGame } from "@/components/multiplayer/InviteReady";
 import { createChallenge } from "@/lib/multiplayer.functions";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
@@ -42,7 +42,7 @@ export function CreateChallengeDialog({
   const [side, setSide] = useState<Side>("random");
   const [visibility, setVisibility] = useState<"public" | "link">(defaultVisibility);
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<{ id: string; url: string; name: string; public: boolean; guest: boolean } | null>(null);
+  const [created, setCreated] = useState<CreatedGame | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -123,20 +123,7 @@ export function CreateChallengeDialog({
         </DialogHeader>
 
         {created ? (
-          <div className="space-y-3">
-            <InviteLinkBox url={created.url} gameName={created.name} />
-            <Button
-              className="w-full h-11"
-              variant="outline"
-              onClick={() => { onOpenChange(false); navigate({ to: "/multiplayer/$matchId", params: { matchId: created.id } }); }}
-            >
-              Go to the board
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              {created.public ? "The lobby shows it for 15 minutes." : "The link works for 7 days, for one friend."}
-              {created.guest ? " You're playing as a guest, so come back on this device and browser." : ""}
-            </p>
-          </div>
+          <InviteReady created={created} onLeave={() => onOpenChange(false)} />
         ) : (
           <div className="space-y-4">
             {!presetDesign && (
