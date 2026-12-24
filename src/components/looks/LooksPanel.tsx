@@ -36,7 +36,7 @@ export function LooksPanel({ art, maker }: Props) {
     <div className="space-y-6">
       {maker ? (
         <Part title="Who sees it">
-          <div role="radiogroup" aria-label="Who sees it" className="grid grid-cols-2 gap-2">
+          <div role="radiogroup" aria-label="Who sees it" className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
             <Who
               icon={<User aria-hidden className="h-5 w-5" />}
               name="Just me"

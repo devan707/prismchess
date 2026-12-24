@@ -446,7 +446,7 @@ function Sandbox() {
             <p className="text-xs text-muted-foreground">Design a board, describe it, then save or play.</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             value={saveName}
             onChange={(e) => setSaveName(e.target.value)}
@@ -499,7 +499,6 @@ function Sandbox() {
 
       <main className="max-w-7xl mx-auto px-4 pb-12">
         <BoardBeside
-          wide
           rows={design.rows}
           cols={design.cols}
           board={
@@ -550,7 +549,7 @@ function Sandbox() {
                   Mirror to Black
                 </label>
               </div>
-              <div className="grid gap-3 xl:grid-cols-2">
+              <div className="space-y-3">
                 <aside className="space-y-3">
                   <BoardSizePicker rows={design.rows} cols={design.cols} onChange={setSize} />
                   <PresetPicker

@@ -70,7 +70,7 @@ export function IntroPicture({ step }: { step: Step }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none flex min-h-48 items-center justify-center overflow-hidden rounded-md bg-black/20 p-3"
+      className="pointer-events-none flex h-52 items-center justify-center overflow-hidden rounded-sm border bg-muted/40 p-3"
     >
       {step.picture}
     </div>
@@ -89,7 +89,7 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-[min(24rem,calc(100vw-2rem))] gap-4 rounded-lg p-5">
+      <DialogContent className="max-w-[min(24rem,calc(100vw-2rem))] gap-4 rounded-lg p-5 outline-none">
         <DialogHeader className="space-y-1 pr-8 text-left">
           <p className="text-xs text-muted-foreground">
             {at === 0 ? "Welcome to Prism Chess" : "Prism Chess"} · {at + 1} of {INTRO_STEPS.length}
