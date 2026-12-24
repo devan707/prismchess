@@ -241,13 +241,16 @@ export const adminCancelMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertMod(context);
-    const { error } = await context.supabase.from("matches").update({
+    // Staff aren't players in the match, so the server does this after the check above.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: closed, error } = await supabaseAdmin.from("matches").update({
       status: "finished",
       result: "draw",
       result_reason: "aborted",
       finished_at: new Date().toISOString(),
-    }).eq("id", data.matchId);
+    }).eq("id", data.matchId).in("status", ["open", "ready_check", "active"]).select("id");
     if (error) throw new Error(error.message);
+    if (!closed?.length) throw new Error("That game is already over.");
     await log(context, "match.cancel", "match", data.matchId, { reason: data.reason ?? null });
     return { ok: true };
   });
@@ -256,7 +259,8 @@ export const adminPurgeStaleChallenges = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertMod(context);
-    const { data, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("matches").delete()
       .eq("status", "open")
       .lt("expires_at", new Date().toISOString())
@@ -413,11 +417,12 @@ export const adminGetStats = createServerFn({ method: "GET" })
     await assertMod(context);
     const sb = context.supabase;
     const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [users, signups7, activeMatches, finished7, topVariants, topPieces] = await Promise.all([
       sb.from("profiles").select("id", { count: "exact", head: true }),
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
-      sb.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
-      sb.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
+      supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
+      supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
       sb.from("variant_plays").select("variant_key, plays").order("plays", { ascending: false }).limit(10),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
     ]);
