@@ -54,7 +54,7 @@ project. If you're forking, replace these.
 | `RESEND_API_KEY`      | Sends email. Without it, support messages are still saved and ring the admin bell |
 | `EMAIL_FROM`          | Sender, e.g. `Prism Chess <hello@example.com>`, on a domain verified in Resend |
 | `SUPPORT_INBOX`       | Where support messages, piece requests and reports are emailed |
-| `EMAIL_ADDRESS_LINE`  | Mailing address shown under emails to players |
+| `EMAIL_ADDRESS_LINE`  | Mailing address shown under emails to players. Until it's set, no player emails go out |
 | `SUPABASE_DB_URL`     | Direct Postgres URL (migrations / psql)            |
 
 Server-only variables must **not** be prefixed with `VITE_`; the Vite

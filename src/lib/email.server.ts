@@ -22,6 +22,11 @@ export function emailIsConfigured(): boolean {
   return !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 }
 
+/** Emails to players also need the mailing address in their footer. */
+export function playerEmailIsConfigured(): boolean {
+  return emailIsConfigured() && !!process.env.EMAIL_ADDRESS_LINE?.trim();
+}
+
 /** Sends one plain-text email. Throws when it isn't set up or the send fails. */
 export async function sendEmail(mail: OutgoingEmail): Promise<void> {
   const key = process.env.RESEND_API_KEY;
@@ -50,8 +55,9 @@ export async function sendEmail(mail: OutgoingEmail): Promise<void> {
 
 /** The lines every email to a player ends with. */
 export function playerFooter(unsubscribeToken: string): string {
-  const address = process.env.EMAIL_ADDRESS_LINE;
-  return `\n\nStop these emails: ${APP_URL}/email?stop=${unsubscribeToken}${address ? `\nPrism Chess, ${address}` : ""}`;
+  const address = process.env.EMAIL_ADDRESS_LINE?.trim();
+  if (!address) throw new Error("Set EMAIL_ADDRESS_LINE before emailing players");
+  return `\n\nStop these emails: ${APP_URL}/email?stop=${unsubscribeToken}\nPrism Chess, ${address}`;
 }
 
 // ── Signed links ──────────────────────────────────────────────────────────

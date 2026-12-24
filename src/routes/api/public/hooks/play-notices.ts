@@ -7,11 +7,11 @@ export const Route = createFileRoute("/api/public/hooks/play-notices")({
   server: {
     handlers: {
       POST: async () => {
-        const { APP_URL, emailIsConfigured, emailLinkToken, playerFooter, sendEmail } = await import("@/lib/email.server");
+        const { APP_URL, emailLinkToken, playerEmailIsConfigured, playerFooter, sendEmail } = await import("@/lib/email.server");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin.rpc("tidy_player_email");
         // Claiming marks makers as told, so don't claim what can't be sent.
-        if (!emailIsConfigured()) return Response.json({ ok: true, sent: 0 });
+        if (!playerEmailIsConfigured()) return Response.json({ ok: true, sent: 0 });
 
         const { data, error } = await supabaseAdmin.rpc("claim_play_notices", { _limit: 50 });
         if (error) return Response.json({ ok: false }, { status: 500 });
