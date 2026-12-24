@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 interface Props {
@@ -19,48 +18,42 @@ const PRESETS: Array<[number, number, string]> = [
 export function BoardSizePicker({ rows, cols, onChange }: Props) {
   const clamp = (n: number) => Math.min(12, Math.max(3, Math.floor(n)));
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-3">
-      <h3 className="font-display text-sm font-semibold">Board size</h3>
-      <div className="flex flex-wrap gap-1.5">
+    <div className="prism-panel rounded-lg border p-3 space-y-3">
+      <h3 className="title-card">Board size</h3>
+      <div className="grid grid-cols-3 gap-2">
         {PRESETS.map(([r, c, label]) => {
           const active = r === rows && c === cols;
           return (
-            <Button
-              key={label}
-              size="sm"
-              variant={active ? "default" : "outline"}
-              className="h-7 text-xs"
-              onClick={() => onChange(r, c)}
-            >{label}</Button>
+            <button key={label} type="button" className="pick" aria-pressed={active} onClick={() => onChange(r, c)}>{label}</button>
           );
         })}
       </div>
       <div className="flex items-center gap-2">
         <div className="flex-1">
-          <label className="text-xs text-muted-foreground">Rows</label>
+          <label htmlFor="board-rows" className="text-xs text-muted-foreground">Rows</label>
           <Input
+            id="board-rows"
             type="number"
             min={3}
             max={12}
             value={rows}
             onChange={(e) => onChange(clamp(Number(e.target.value || 3)), cols)}
-            className="h-8"
           />
         </div>
         <span className="pt-5 text-muted-foreground">×</span>
         <div className="flex-1">
-          <label className="text-xs text-muted-foreground">Columns</label>
+          <label htmlFor="board-cols" className="text-xs text-muted-foreground">Columns</label>
           <Input
+            id="board-cols"
             type="number"
             min={3}
             max={12}
             value={cols}
             onChange={(e) => onChange(rows, clamp(Number(e.target.value || 3)))}
-            className="h-8"
           />
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">3 to 12 in either direction. Rectangular boards are encouraged.</p>
+      <p className="text-xs text-muted-foreground">From 3 to 12 each way.</p>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export const Route = createFileRoute("/pieces/$slug")({
   },
   head: ({ loaderData }) => {
     const p = loaderData?.piece;
-    if (!p) return { meta: [{ title: "Custom piece — Prism Chess" }] };
+    if (!p) return { meta: [{ title: "Custom piece · Prism Chess" }] };
     const by = p.author ? ` by @${p.author.username}` : "";
     return {
       meta: shareMeta({

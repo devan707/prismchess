@@ -12,7 +12,7 @@ export const Route = createFileRoute("/email")({
     stop: typeof search.stop === "string" ? search.stop : undefined,
   }),
   head: () => ({
-    meta: [{ title: "Email settings — Prism Chess" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Email settings · Prism Chess" }, { name: "robots", content: "noindex" }],
   }),
   component: EmailPage,
 });

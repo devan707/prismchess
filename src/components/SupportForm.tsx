@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SUPPORT_TOPICS, sendSupportMessage } from "@/lib/support.functions";
@@ -60,14 +60,13 @@ export function SupportForm() {
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="support-topic">What's it about?</Label>
-        <select
+        <NativeSelect
           id="support-topic"
           value={topic}
           onChange={(e) => setTopic(e.target.value as Topic)}
-          className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
         >
           {SUPPORT_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-        </select>
+        </NativeSelect>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="support-message">Your message</Label>

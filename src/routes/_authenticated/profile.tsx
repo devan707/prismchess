@@ -28,7 +28,7 @@ const AVATAR_OPTIONS = [
 ];
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  head: () => ({ meta: [{ title: "Your profile — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Your profile · Prism Chess" }] }),
   component: ProfilePage,
 });
 

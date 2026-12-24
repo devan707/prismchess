@@ -21,7 +21,7 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 import logoUrl from "@/assets/logo.webp";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
-  head: () => ({ meta: [{ title: "Welcome — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Welcome · Prism Chess" }] }),
   component: OnboardingPage,
 });
 

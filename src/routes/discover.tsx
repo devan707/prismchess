@@ -13,7 +13,7 @@ import { listDiscoveryGames } from "@/lib/social.functions";
 export const Route = createFileRoute("/discover")({
   head: () => ({
     meta: [
-      { title: "Discover — Prism Chess" },
+      { title: "Discover · Prism Chess" },
       { name: "description", content: "Browse community variants, custom pieces, and forum discussions." },
     ],
   }),

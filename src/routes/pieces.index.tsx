@@ -17,7 +17,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/pieces/")({
   head: () => ({
     meta: [
-      { title: "Custom piece library — Prism Chess" },
+      { title: "Custom piece library · Prism Chess" },
       { name: "description", content: "Browse player-designed chess pieces. Like your favorites and drop them into your own custom games." },
     ],
   }),

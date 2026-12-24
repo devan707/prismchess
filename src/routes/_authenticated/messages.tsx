@@ -8,7 +8,7 @@ import { listDmThreads } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/messages")({
-  head: () => ({ meta: [{ title: "Messages — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Messages · Prism Chess" }] }),
   component: MessagesLayout,
 });
 

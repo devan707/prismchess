@@ -270,7 +270,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                 placeholder={
                   currentMoveLabel
                     ? `Note about move ${viewIndex} (${currentMoveLabel})…`
-                    : "Give the AI feedback — e.g. 'You sacrificed the Wizard for no reason.'"
+                    : "Tell the computer what to change, like 'You sacrificed the Wizard for no reason.'"
                 }
                 className="min-h-[60px] max-h-32 resize-none text-sm"
                 onKeyDown={(e) => {

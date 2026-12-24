@@ -18,7 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/u/$username")({
-  head: () => ({ meta: [{ title: "Player — Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Player · Prism Chess" }, { name: "robots", content: "noindex" }] }),
   component: UserProfilePage,
 });
 

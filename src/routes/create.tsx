@@ -23,7 +23,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/create")({
   head: () => ({
     meta: [
-      { title: "Create — Prism Chess" },
+      { title: "Create · Prism Chess" },
       { name: "description", content: "Your custom games, pieces, drafts, and favorites." },
     ],
   }),

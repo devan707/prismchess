@@ -11,7 +11,7 @@ import type { PieceDef } from "@/game/types";
 export const Route = createFileRoute("/pieces/$slug_/edit")({
   head: () => ({
     meta: [
-      { title: "Edit piece — Prism Chess" },
+      { title: "Edit piece · Prism Chess" },
       { name: "robots", content: "noindex" },
     ],
   }),

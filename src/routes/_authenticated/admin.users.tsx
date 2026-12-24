@@ -14,7 +14,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
 import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_authenticated/admin/users")({
-  head: () => ({ meta: [{ title: "Admin · Users — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Users · Prism Chess" }] }),
   component: UsersPage,
 });
 

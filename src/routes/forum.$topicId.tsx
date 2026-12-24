@@ -32,8 +32,8 @@ export const Route = createFileRoute("/forum/$topicId")({
   },
   head: ({ loaderData }) => {
     const topic = loaderData?.page?.topic;
-    if (!topic) return { meta: [{ title: "Community — Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
-    const title = `${topic.title} — Prism Chess`;
+    if (!topic) return { meta: [{ title: "Community · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
+    const title = `${topic.title} · Prism Chess`;
     const description = topic.body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 160);
     return {
       meta: [

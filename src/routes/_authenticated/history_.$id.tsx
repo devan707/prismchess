@@ -21,7 +21,7 @@ import { VariantLooks } from "@/looks/context";
 
 export const Route = createFileRoute("/_authenticated/history_/$id")({
   head: () => ({
-    meta: [{ title: "Game replay — Prism Chess" }],
+    meta: [{ title: "Game replay · Prism Chess" }],
   }),
   component: HistoryDetail,
   errorComponent: ({ reset }) => {

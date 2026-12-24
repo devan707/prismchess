@@ -58,7 +58,7 @@ function AdminCancelMatchButton({ matchId }: { matchId: string }) {
 }
 
 export const Route = createFileRoute("/_authenticated/multiplayer/$matchId")({
-  head: () => ({ meta: [{ title: "Multiplayer game — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Multiplayer game · Prism Chess" }] }),
   component: MatchPage,
 });
 

@@ -6,7 +6,7 @@ import { adminGetStats } from "@/lib/admin.functions";
 
 import { AppShell } from "@/components/shell/AppShell";
 export const Route = createFileRoute("/_authenticated/admin/stats")({
-  head: () => ({ meta: [{ title: "Admin · Stats — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Stats · Prism Chess" }] }),
   component: StatsPage,
 });
 

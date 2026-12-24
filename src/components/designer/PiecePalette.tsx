@@ -26,34 +26,28 @@ export function PiecePalette({
 }: Props) {
   const [hovered, setHovered] = useState<PieceId | null>(null);
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-3">
+    <div className="prism-panel rounded-lg border p-3 space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-sm font-semibold">Pieces</h3>
-        <div className="flex rounded-md border overflow-hidden text-xs">
-          <button
-            className={`px-2 py-1 ${color === "w" ? "bg-primary text-primary-foreground" : "bg-background"}`}
-            onClick={() => onColorChange("w")}
-          >White</button>
-          <button
-            className={`px-2 py-1 ${color === "b" ? "bg-primary text-primary-foreground" : "bg-background"}`}
-            onClick={() => onColorChange("b")}
-          >Black</button>
+        <h3 className="title-card">Pieces</h3>
+        <div className="flex gap-2">
+          <button type="button" className="pick" aria-pressed={color === "w"} onClick={() => onColorChange("w")}>White</button>
+          <button type="button" className="pick" aria-pressed={color === "b"} onClick={() => onColorChange("b")}>Black</button>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {hasSquareSelected
-          ? "Square selected — click a piece to place it (or Empty to clear)."
-          : "Click a piece, then click a square. Or drag pieces onto the board."}
+          ? "Now tap a piece to put it on that square, or Empty to clear it."
+          : "Tap a piece, then a square. You can also drag it there."}
       </p>
       <div className="grid grid-cols-4 gap-2">
         <button
           type="button"
           onClick={() => onSelectPiece(selectedPiece === "erase" ? null : "erase")}
-          className={`relative rounded-md border bg-background hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 ${selectedPiece === "erase" ? "prism-edge" : ""}`}
-          title="Empty — clears the chosen square"
+          className={`relative rounded-md border bg-background/60 hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 ${selectedPiece === "erase" ? "prism-edge" : ""}`}
+          title="Clears the square you pick"
         >
           <Eraser className="h-7 w-7 text-muted-foreground" />
-          <span className="text-[10px] mt-1 text-muted-foreground">Empty</span>
+          <span className="mt-1 text-xs text-muted-foreground">Empty</span>
         </button>
         {pieces.map((def) => {
           const reserveCount = def.defaultReserve != null ? reserves[color][def.id] ?? 0 : null;
@@ -62,7 +56,7 @@ export function PiecePalette({
           return (
             <div
               key={def.id}
-              className={`relative rounded-md border bg-background hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 cursor-pointer ${isSelected ? "prism-edge" : ""}`}
+              className={`relative rounded-md border bg-background/60 hover:bg-accent/40 transition flex flex-col items-center justify-center p-2 cursor-pointer ${isSelected ? "prism-edge" : ""}`}
               draggable
               onClick={() => onSelectPiece(isSelected ? null : def.id)}
               onDragStart={(e) => {
@@ -71,13 +65,13 @@ export function PiecePalette({
               }}
               onMouseEnter={() => setHovered(def.id)}
               onMouseLeave={() => setHovered((h) => (h === def.id ? null : h))}
-              title={`${def.name}${def.description ? ` — ${def.description}` : ""}`}
+              title={`${def.name}${def.description ? `: ${def.description}` : ""}`}
             >
               {canRemove && (
                 <button
                   type="button"
-                  aria-label={`Remove ${def.name} from palette`}
-                  className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:scale-110 transition"
+                  aria-label={`Remove ${def.name} from this game`}
+                  className="absolute -top-1.5 -left-1.5 h-6 w-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:scale-110 transition"
                   onClick={(e) => { e.stopPropagation(); onRemovePiece!(def.id); }}
                   title="Remove from this game"
                 >
@@ -87,16 +81,16 @@ export function PiecePalette({
               <span className="flex rounded-sm bg-piece-tile px-1.5 py-0.5">
                 <PieceById id={def.id} color={color} def={def} className="text-3xl" />
               </span>
-              <span className="text-[10px] mt-1 text-muted-foreground truncate w-full text-center">{def.name}</span>
+              <span className="mt-1 text-xs text-muted-foreground truncate w-full text-center">{def.name}</span>
               {reserveCount !== null && (
                 <div className="absolute top-1 right-1 flex items-center gap-0.5">
                   <button
-                    className="text-[10px] w-4 h-4 rounded bg-muted hover:bg-muted/80"
+                    type="button" className="h-6 w-6 rounded bg-muted text-xs hover:bg-muted/80"
                     onClick={(e) => { e.stopPropagation(); onReserveChange(def.id, color, Math.max(0, reserveCount - 1)); }}
                   >−</button>
                   <span className="text-[10px] font-mono w-4 text-center">{reserveCount}</span>
                   <button
-                    className="text-[10px] w-4 h-4 rounded bg-muted hover:bg-muted/80"
+                    type="button" className="h-6 w-6 rounded bg-muted text-xs hover:bg-muted/80"
                     onClick={(e) => { e.stopPropagation(); onReserveChange(def.id, color, Math.min(5, reserveCount + 1)); }}
                   >+</button>
                 </div>
@@ -111,11 +105,11 @@ export function PiecePalette({
         return (
           <div className="border-t pt-2 space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold">{def.name}</span>
+              <span className="text-xs font-semibold">{def.name}</span>
               <PieceWorthBadge id={def.id} def={def} />
             </div>
             {def.description && (
-              <p className="text-[11px] text-muted-foreground">{def.description}</p>
+              <p className="text-xs text-muted-foreground">{def.description}</p>
             )}
           </div>
         );

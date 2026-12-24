@@ -20,7 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/content")({
-  head: () => ({ meta: [{ title: "Admin · Content library — Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Games and pieces · Prism Chess" }, { name: "robots", content: "noindex" }] }),
   component: ContentPage,
 });
 

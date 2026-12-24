@@ -49,7 +49,7 @@ export const Route = createFileRoute("/sandbox")({
   }),
   head: () => ({
     meta: [
-      { title: "Sandbox — Design Your Own Chess" },
+      { title: "Design a game · Prism Chess" },
       { name: "description", content: "Design custom chess boards and pieces. Save your inventions and play them against the AI." },
     ],
   }),
@@ -112,10 +112,10 @@ function Sandbox() {
         setRemixedFromId((isDuplicate || isRemix) ? row.id : null);
         toast.info(
           isRemix
-            ? `Remixing "${row.name}" — tweak the design and publish as your own variant.`
+            ? `Remixing "${row.name}". Change what you like, then share it as your own.`
             : isDuplicate
-              ? `Duplicating "${row.name}" — rename and tweak before publishing.`
-              : `Editing "${row.name}" — Publish will update this listing.`,
+              ? `A copy of "${row.name}". Give it a new name before you share it.`
+              : `Editing "${row.name}". Sharing updates the game players see.`,
         );
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Couldn't load that game");
@@ -393,7 +393,7 @@ function Sandbox() {
     }
     setSaving(true);
     try {
-      toast.info("Saving — generating tutorial slides…");
+      toast.info("Saving, and drawing the tutorial…");
       const tutorial = await buildTutorialBestEffort(name, desc);
       saveSavedGame(name, design, { description: desc, tutorial });
       toast.success(`Saved "${name}"`);

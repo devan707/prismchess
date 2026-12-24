@@ -3,6 +3,7 @@ import { Play } from "@/components/icons";
 import { SoundButton } from "@/components/audio/SoundSettings";
 import { Board } from "@/components/chess/Board";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CAPTURE_CHOICES, captureFx, FX, SHOT_CHOICES, shotFx } from "@/fx/catalog";
 import { useAnimations } from "@/fx/prefs";
@@ -32,8 +33,8 @@ export function AttackFxPicker({ value, onChange, piece }: Props) {
   const showing: Kind = shoots ? kind : "capture";
 
   return (
-    <section className="rounded-lg border bg-card p-4 space-y-3">
-      <h2 className="font-display text-lg font-semibold">5. Attack animation (optional)</h2>
+    <section className="prism-panel rounded-lg border p-4 space-y-3">
+      <h2 className="title-section">5. How it attacks (optional)</h2>
       <p className="text-xs text-muted-foreground">
         Pick what plays when this piece captures. It only changes how the attack looks and sounds.
       </p>
@@ -74,9 +75,8 @@ function Choice(props: {
       <Label htmlFor={props.id} className="text-xs">
         {props.label}
       </Label>
-      <select
+      <NativeSelect
         id={props.id}
-        className="w-full h-9 rounded-md border bg-background px-2 text-sm"
         value={props.value}
         onChange={(e) => props.onChange(e.target.value as AttackFx)}
       >
@@ -85,7 +85,7 @@ function Choice(props: {
             {FX[id].name}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   );
 }

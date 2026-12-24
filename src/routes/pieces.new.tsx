@@ -18,7 +18,7 @@ export const Route = createFileRoute("/pieces/new")({
   }),
   head: () => ({
     meta: [
-      { title: "Create a custom piece — Prism Chess" },
+      { title: "Create a custom piece · Prism Chess" },
       { name: "description", content: "Design a custom chess piece: define its movement step-by-step, pick an AI-generated icon, and save it to your library or publish to the community." },
     ],
   }),

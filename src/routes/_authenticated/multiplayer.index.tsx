@@ -18,7 +18,7 @@ import { ChevronRight, Plus, Clock, Hourglass, Zap } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/multiplayer/")({
-  head: () => ({ meta: [{ title: "Online games — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Online games · Prism Chess" }] }),
   component: LobbyPage,
 });
 

@@ -5,14 +5,14 @@ import { TOS_VERSION } from "@/lib/legal";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service — Prism Chess" },
+      { title: "Terms of Service · Prism Chess" },
       {
         name: "description",
         content:
           "The rules for using Prism Chess: account terms, user-generated variants and pieces, acceptable use, and the license you grant when you publish content.",
       },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "Terms of Service — Prism Chess" },
+      { property: "og:title", content: "Terms of Service · Prism Chess" },
       {
         property: "og:description",
         content: "The rules for using Prism Chess and the license you grant when you publish content.",

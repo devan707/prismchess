@@ -80,7 +80,7 @@ export function TutorialDialog({
             <span aria-hidden>·</span>
             <span className="truncate">{gameName}</span>
           </div>
-          <DialogTitle className="font-display text-xl mt-1">{slide.title}</DialogTitle>
+          <DialogTitle className="title-section mt-1">{slide.title}</DialogTitle>
         </DialogHeader>
 
         <div className="px-5 pb-3 min-h-[180px]">
@@ -96,7 +96,7 @@ export function TutorialDialog({
                   />
                 </div>
                 <div>
-                  <div className="font-display text-sm font-semibold">
+                  <div className="title-card">
                     {slideDef.name}
                   </div>
                   <div className="text-[11px] text-muted-foreground uppercase tracking-wide">

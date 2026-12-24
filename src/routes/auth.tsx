@@ -17,7 +17,7 @@ export const Route = createFileRoute("/auth")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Sign in — Prism Chess" },
+      { title: "Sign in · Prism Chess" },
       { name: "description", content: "Sign in or create an account to join the Prism Chess community." },
     ],
   }),

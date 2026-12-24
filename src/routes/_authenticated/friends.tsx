@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/friends")({
-  head: () => ({ meta: [{ title: "Friends — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Friends · Prism Chess" }] }),
   component: FriendsPage,
 });
 

@@ -55,7 +55,7 @@ export function AccountPrompts() {
   if (prompt === "news") return <NewsQuestion ageKnown={ageKnown} onDone={() => setPrompt(null)} />;
   if (prompt !== "setup") return null;
   return (
-    <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm">
+    <div className="mb-3 flex items-center justify-between gap-3 prism-panel rounded-lg border p-3 text-sm">
       <span>Pick your player name and finish your account.</span>
       <Link to="/onboarding" search={{ redirect: path } as never} className="shrink-0 font-medium underline">
         Finish setup

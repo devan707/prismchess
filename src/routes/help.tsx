@@ -24,7 +24,7 @@ import { useNavigate } from "@tanstack/react-router";
 export const Route = createFileRoute("/help")({
   head: () => ({
     meta: [
-      { title: "Help — Prism Chess" },
+      { title: "Help · Prism Chess" },
       { name: "description", content: "Tutorials, game guides, and tips for every Prism Chess variant." },
     ],
   }),

@@ -6,7 +6,7 @@ import { adminListAuditLog } from "@/lib/admin.functions";
 
 import { AppShell } from "@/components/shell/AppShell";
 export const Route = createFileRoute("/_authenticated/admin/audit")({
-  head: () => ({ meta: [{ title: "Admin · Audit log — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Audit log · Prism Chess" }] }),
   component: AuditPage,
 });
 

@@ -5,14 +5,14 @@ import { PRIVACY_VERSION } from "@/lib/legal";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — Prism Chess" },
+      { title: "Privacy Policy · Prism Chess" },
       {
         name: "description",
         content:
           "How Prism Chess collects, uses, and protects your data, including gameplay history, profile information, and push notification tokens.",
       },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "Privacy Policy — Prism Chess" },
+      { property: "og:title", content: "Privacy Policy · Prism Chess" },
       {
         property: "og:description",
         content: "How Prism Chess collects, uses, and protects your data.",
@@ -36,7 +36,7 @@ function PrivacyPage() {
           the Prism Chess website and apps.
         </p>
 
-        <nav aria-label="Table of contents" className="rounded-lg border bg-card p-4 not-prose my-6">
+        <nav aria-label="Table of contents" className="prism-panel rounded-lg border p-4 not-prose my-6">
           <p className="font-semibold mb-2 text-sm">Contents</p>
           <ol className="list-decimal pl-5 space-y-1 text-sm">
             <li><a href="#collect" className="underline">Information we collect</a></li>

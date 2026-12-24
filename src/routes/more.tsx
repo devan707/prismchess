@@ -20,7 +20,7 @@ import {
 export const Route = createFileRoute("/more")({
   head: () => ({
     meta: [
-      { title: "More — Prism Chess" },
+      { title: "More · Prism Chess" },
       { name: "description", content: "Profile, friends, messages, history, and settings." },
     ],
   }),

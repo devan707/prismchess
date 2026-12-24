@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/admin/reports")({
   validateSearch: (search: Record<string, unknown>): { tab?: "abilities" | "support" } => ({
     tab: search.tab === "abilities" || search.tab === "support" ? search.tab : undefined,
   }),
-  head: () => ({ meta: [{ title: "Admin · Reports — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Reports · Prism Chess" }] }),
   component: ReportsPage,
 });
 

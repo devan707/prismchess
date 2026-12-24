@@ -56,7 +56,7 @@ import { VariantLooks } from "@/looks/context";
 export const Route = createFileRoute("/play")({
   head: () => ({
     meta: [
-      { title: "Play — Design Your Own Chess" },
+      { title: "Play · Prism Chess" },
       { name: "description", content: "Play your chosen chess game against the AI." },
     ],
   }),

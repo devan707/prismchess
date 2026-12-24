@@ -26,7 +26,7 @@ import { menuPicture } from "@/components/menuPicture";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Prism Chess — Design your own variant" },
+      { title: "Prism Chess: design your own chess" },
       { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play vs AI, and discuss strategy." },
       { property: "og:title", content: "Prism Chess" },
       { property: "og:description", content: "Design your own chess variant. Rule the board." },
@@ -166,7 +166,7 @@ function Home() {
               </Link>
             )}
             {lastVariant && (
-              <button onClick={continueLast} className="block w-full text-left">
+              <button type="button" onClick={continueLast} className="block w-full text-left">
                 <Card className="p-4 flex items-center gap-3 transition hover:border-foreground/40">
                   <div className="h-12 w-12 rounded-md bg-secondary flex items-center justify-center">
                     <img src={logoUrl} alt="" className="h-8 w-8" />
@@ -199,8 +199,8 @@ function Home() {
                 <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{featured.description}</p>
               </div>
             </div>
-            <div className="mt-3 flex gap-2">
-              <Button variant="secondary" className="flex-1" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
+            <div className="mt-3 flex flex-wrap gap-2 *:flex-1 sm:flex-nowrap sm:*:flex-none">
+              <Button variant="secondary" className="basis-full sm:flex-1! sm:basis-0" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
               <Button asChild variant="outline"><Link to="/v/$id" params={{ id: featured.id }}>View</Link></Button>
               <InviteButton
                 name={featured.name}
