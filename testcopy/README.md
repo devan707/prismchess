@@ -6,3 +6,4 @@ It has no link to the live site or its data, and everything resets when it resta
 - Open `/players` and tap a player. Or sign in as `player1@prism.test` or `player2@prism.test`, password `prism`. `boss@prism.test` sees the staff pages.
 - Or sign up with any email and password. No email is sent.
 - Google sign-in, emails and the AI helpers are off here.
+- Open `/angles/index.html` to measure the direction and timing of every attack.
