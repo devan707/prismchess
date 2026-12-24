@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, Megaphone } from "lucide-react";
+import { ChevronRight, Megaphone } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { getLatestUpdate } from "@/lib/announcements.functions";
 import { AnnouncementModal, type AnnouncementForModal } from "./AnnouncementModal";

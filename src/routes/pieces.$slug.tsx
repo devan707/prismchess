@@ -18,7 +18,7 @@ import { getAccountUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
-import { ArrowLeft, Heart, MessageSquarePlus, Wand2, Pencil } from "lucide-react";
+import { ArrowLeft, Heart, MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
@@ -48,14 +48,14 @@ export const Route = createFileRoute("/pieces/$slug")({
   },
   component: PieceDetail,
   notFoundComponent: () => (
-    <div className="min-h-screen bg-background text-foreground p-6 max-w-md mx-auto text-center">
+    <div className="min-h-screen text-foreground p-6 max-w-md mx-auto text-center">
       <h1 className="font-display text-2xl font-semibold mb-2">Piece not found</h1>
       <p className="text-sm text-muted-foreground mb-4">It may be private or have been removed.</p>
       <Link to="/pieces"><Button variant="outline">Browse all pieces</Button></Link>
     </div>
   ),
   errorComponent: ({ error }) => (
-    <div className="min-h-screen bg-background text-foreground p-6 max-w-md mx-auto text-center">
+    <div className="min-h-screen text-foreground p-6 max-w-md mx-auto text-center">
       <h1 className="font-display text-2xl font-semibold mb-2">Something went wrong</h1>
       <p className="text-sm text-muted-foreground mb-4">{error.message}</p>
       <Link to="/pieces"><Button variant="outline">Back to library</Button></Link>
@@ -114,7 +114,7 @@ function PieceDetail() {
 
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between gap-3">
         <Link to="/pieces"><Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Library</Button></Link>
         <div className="flex items-center gap-2">

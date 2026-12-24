@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Heart, MessageSquare } from "lucide-react";
+import { Heart, MessageSquare } from "@/components/icons";
 import type { ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Home, Play, ArrowLeft, MessagesSquare } from "lucide-react";
+import { Home, Play, ArrowLeft, MessagesSquare } from "@/components/icons";
 import { BUILTIN_GAMES, tutorialForBuiltin } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { GamePreview } from "@/components/chess/GamePreview";
@@ -53,7 +53,7 @@ function VariantPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
         <Button
           variant="ghost"

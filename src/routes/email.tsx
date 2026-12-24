@@ -36,7 +36,7 @@ function EmailPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+    <main className="min-h-screen text-foreground flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 space-y-4 text-center">
         <h1 className="font-display text-xl font-bold">
           {confirming ? "Get Prism Chess updates" : "Stop Prism Chess emails"}

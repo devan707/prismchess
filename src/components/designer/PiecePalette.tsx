@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Color, PieceDef, PieceId } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { Eraser, X } from "lucide-react";
+import { Eraser, X } from "@/components/icons";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 
 interface Props {

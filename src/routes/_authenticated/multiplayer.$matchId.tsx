@@ -10,7 +10,7 @@ import { Board } from "@/components/chess/Board";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
-import { Home, Flag, RefreshCw, Clock, Handshake, UserPlus } from "lucide-react";
+import { Home, Flag, RefreshCw, Clock, Handshake, UserPlus } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { sendFriendRequest } from "@/lib/social.functions";
 import {
@@ -32,7 +32,7 @@ import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
 import { adminCancelMatch } from "@/lib/admin.functions";
-import { Shield } from "lucide-react";
+import { Shield } from "@/components/icons";
 
 function AdminCancelMatchButton({ matchId }: { matchId: string }) {
   const { isModOrAdmin } = useIsAdmin();
@@ -281,7 +281,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   }, [seatTaken, guestName, onFriendJoined]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen text-foreground flex flex-col">
       <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
         <Link to={playingAsGuest ? "/" : "/multiplayer"}>
           <Button variant="ghost" size="icon" aria-label={playingAsGuest ? "Home" : "Lobby"}><Home className="h-4 w-4" /></Button>

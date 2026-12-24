@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Shield, MoreVertical } from "lucide-react";
+import { Shield, MoreVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,

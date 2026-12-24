@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home } from "@/components/icons";
 import { Board } from "@/components/chess/Board";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { getSoloGame, type SoloGameDetail } from "@/lib/history.functions";
@@ -95,7 +95,7 @@ function HistoryDetail() {
 
   return (
     <VariantLooks art={game.design.art}>
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="px-3 py-2 flex items-center justify-between gap-2 border-b">
         <Link to="/history">
           <Button variant="ghost" size="icon" aria-label="Back"><ChevronLeft className="h-4 w-4" /></Button>

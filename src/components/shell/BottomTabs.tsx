@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Swords, Hammer, Compass, Menu } from "lucide-react";
+import { Home, Swords, Hammer, Compass, Menu } from "@/components/icons";
 
 const TABS = [
   { to: "/" as const, label: "Home", icon: Home },
@@ -18,8 +18,9 @@ export function BottomTabs() {
             key={to}
             to={to}
             activeOptions={{ exact: to === "/" }}
-            className="group flex flex-col items-center justify-center py-2.5 gap-0.5 text-muted-foreground data-[status=active]:text-primary transition-colors"
+            className="group relative flex flex-col items-center justify-center py-2.5 gap-0.5 text-muted-foreground data-[status=active]:text-primary transition-colors"
           >
+            <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-(image:--prism-line) opacity-0 group-data-[status=active]:opacity-100" />
             <Icon className="h-5 w-5" />
             <span className="text-[10px] font-semibold tracking-wide">{label}</span>
           </Link>

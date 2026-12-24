@@ -8,15 +8,18 @@ share pictures as a plain shape.
   pip install pillow fonttools brotli
   python scripts/bake-share-glyphs.py <cinzel-700.ttf> <inter-500.ttf> <NotoColorEmoji.ttf> <DejaVuSans.ttf>
 
+After changing only sets, looks or boards, this is enough, and needs no fonts:
+
+  python scripts/bake-share-glyphs.py --art
+
 Fonts: Cinzel, Inter and Noto Color Emoji (SIL Open Font License), DejaVu Sans
 (free licence). Only their drawn shapes are stored.
 """
-import base64, json, pathlib, sys, zlib
-from fontTools.ttLib import TTFont
+import base64, json, pathlib, re, sys, zlib
 from PIL import Image, ImageDraw, ImageFont
 
-title_ttf, body_ttf, emoji_ttf, chess_ttf = sys.argv[1:5]
 root = pathlib.Path(__file__).resolve().parent.parent
+out = root / "src/lib/share-glyphs.server.ts"
 BOX = 72
 blob, index = bytearray(), {"box": BOX, "piece": {}, "title": {}, "body": {}}
 
@@ -24,6 +27,55 @@ def put(raw: bytes):
     packed = zlib.compress(raw, 9)
     at = len(blob); blob.extend(packed)
     return [at, len(packed)]
+
+def sprite(im: Image.Image, w: int, h: int, colours: int):
+    """A small picture with its own list of colours: [w, h, colours, at, length]."""
+    im = im.convert("RGBA"); box = im.getbbox()
+    out = Image.new("RGBA", (w, h))
+    if box:
+        im = im.crop(box); im.thumbnail((w, h), Image.LANCZOS)
+        out.paste(im, ((w - im.width) // 2, (h - im.height) // 2))
+    q = out.quantize(colours, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    pal = q.getpalette("RGBA"); n = len(pal) // 4
+    return [w, h, n, *put(bytes(pal) + q.tobytes())]
+
+def art():
+    """The sets, gallery looks and boards, by the names src/looks/catalog.ts uses."""
+    index["art"], index["board"] = {}, {}
+    for f in sorted([*root.glob("src/assets/sets/*/*.webp"), *root.glob("src/assets/looks/*/*.webp")]):
+        im = Image.open(f); wide = im.width > im.height * 1.5
+        # The whole file ships inside the server, so only the everyday set gets more detail.
+        size, colours = (96, 64) if f.parent.name == "emerald" else (80, 32)
+        index["art"][f"art:{f.parent.name}/{f.stem}"] = sprite(im, size * 2 if wide else size, size, colours)
+    for f in sorted(root.glob("src/assets/boards/*.webp")):
+        index["board"][f.stem] = sprite(Image.open(f), 64, 64, 32)
+
+def save():
+    out.write_text(
+        "// Made by scripts/bake-share-glyphs.py. Don't edit by hand.\n/* eslint-disable */\n"
+        f"export const INDEX: any = {json.dumps(index, ensure_ascii=False, separators=(',', ':'))};\n"
+        f'export const BLOB = "{base64.b64encode(blob).decode()}";\n', encoding="utf-8")
+    print(len(index["emoji"]), "emoji,", len(index["art"]), "looks,", out.stat().st_size // 1024, "KB")
+
+if sys.argv[1:] == ["--art"]:
+    was = out.read_text(encoding="utf-8")
+    index = json.loads(re.search(r"INDEX: any = (.*);\n", was)[1])
+    old = base64.b64decode(re.search(r'BLOB = "(.*)"', was)[1])
+    del index["art"], index["board"]
+
+    def move(node):
+        """Keep everything else as it is: the last two numbers say where its bytes are."""
+        for key, v in node.items():
+            if isinstance(v, dict): move(v)
+            elif isinstance(v, list) and len(v) > 1 and not key.endswith("Line"):
+                at, size = v[-2:]
+                v[-2:] = [len(blob), size]; blob.extend(old[at:at + size])
+    keep = {k: index.pop(k) for k in [*index] if k.endswith("Line")}
+    move(index); index.update(keep)
+    art(); save(); sys.exit()
+
+from fontTools.ttLib import TTFont
+title_ttf, body_ttf, emoji_ttf, chess_ttf = sys.argv[1:5]
 
 def fit(mask: Image.Image, scale=None):
     """Centre a mask in the BOX square."""
@@ -46,17 +98,6 @@ tallest = max(max(im.crop(im.getbbox()).size) for im in chess.values())
 for ch, im in chess.items():
     index["piece"][ch] = put(fit(im, (BOX - 6) / tallest).tobytes())
 
-def sprite(im: Image.Image, w: int, h: int, colours: int):
-    """A small picture with its own list of colours: [w, h, colours, at, length]."""
-    im = im.convert("RGBA"); box = im.getbbox()
-    out = Image.new("RGBA", (w, h))
-    if box:
-        im = im.crop(box); im.thumbnail((w, h), Image.LANCZOS)
-        out.paste(im, ((w - im.width) // 2, (h - im.height) // 2))
-    q = out.quantize(colours, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-    pal = q.getpalette("RGBA"); n = len(pal) // 4
-    return [w, h, n, *put(bytes(pal) + q.tobytes())]
-
 emoji = ImageFont.truetype(emoji_ttf, 109)
 index["emoji"] = {}
 for cp in sorted(TTFont(emoji_ttf).getBestCmap()):
@@ -65,15 +106,7 @@ for cp in sorted(TTFont(emoji_ttf).getBestCmap()):
     im = Image.new("RGBA", (160, 160)); ImageDraw.Draw(im).text((8, 8), chr(cp), font=emoji, embedded_color=True)
     if im.getbbox(): index["emoji"][chr(cp)] = sprite(im, 60, 60, 12)
 
-# The sets, gallery looks and boards, by the names src/looks/catalog.ts uses.
-index["art"], index["board"] = {}, {}
-for f in sorted([*root.glob("src/assets/sets/*/*.webp"), *root.glob("src/assets/looks/*/*.webp")]):
-    im = Image.open(f); wide = im.width > im.height * 1.5
-    # The whole file ships inside the server, so only the everyday set gets more detail.
-    size, colours = (96, 64) if f.parent.name == "emerald" else (80, 32)
-    index["art"][f"art:{f.parent.name}/{f.stem}"] = sprite(im, size * 2 if wide else size, size, colours)
-for f in sorted(root.glob("src/assets/boards/*.webp")):
-    index["board"][f.stem] = sprite(Image.open(f), 64, 64, 32)
+art()
 
 def letters(path, size, key):
     font = ImageFont.truetype(path, size)
@@ -98,9 +131,4 @@ icon.putalpha(corner)
 index["logo"] = sprite(icon, 96, 96, 128)
 index["juggernaut"] = sprite(Image.open(root / "src/assets/juggernaut-top.webp"), 224, 224, 32)
 
-out = root / "src/lib/share-glyphs.server.ts"
-out.write_text(
-    "// Made by scripts/bake-share-glyphs.py. Don't edit by hand.\n/* eslint-disable */\n"
-    f"export const INDEX: any = {json.dumps(index, ensure_ascii=False, separators=(',', ':'))};\n"
-    f'export const BLOB = "{base64.b64encode(blob).decode()}";\n', encoding="utf-8")
-print(len(index["emoji"]), "emoji,", len(index["art"]), "looks,", out.stat().st_size // 1024, "KB")
+save()

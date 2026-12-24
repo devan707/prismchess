@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import type { AiSearchStats } from "@/game/ai/engine";
 import { setAiDebugEnabled } from "@/lib/ai-debug";
 import { Button } from "@/components/ui/button";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 
 interface Props {
   stats: AiSearchStats | null;

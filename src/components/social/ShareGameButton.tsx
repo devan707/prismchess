@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Share2 } from "lucide-react";
+import { Share2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ShareDialog } from "@/components/social/ShareDialog";
 import { shareImagePath } from "@/lib/share";

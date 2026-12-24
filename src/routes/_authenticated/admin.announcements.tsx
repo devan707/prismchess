@@ -30,7 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MAX_PICTURES, PICTURE_SRC, UPDATE_KINDS, readPictures, updateLabel, type UpdatePicture } from "@/lib/updates";
-import { ArrowLeft, Pin, Plus, Trash2, MessageSquare, Pencil } from "lucide-react";
+import { ArrowLeft, Pin, Plus, Trash2, MessageSquare, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/announcements")({
@@ -142,7 +142,7 @@ function AnnouncementsAdmin() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-4xl mx-auto px-4 pt-6 flex items-center justify-between">
         <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4 mr-1" /> Home

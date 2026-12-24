@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Link as LinkIcon, Share2 } from "lucide-react";
+import { Download, Link as LinkIcon, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";

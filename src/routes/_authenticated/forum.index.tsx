@@ -6,7 +6,7 @@ import { getMyRole } from "@/lib/profile.functions";
 import { adminDeleteForumTopic, adminSetTopicFlags } from "@/lib/admin.functions";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Heart, MessageSquare, PlusCircle, Lightbulb, Pin, Star, Gamepad2, Play, Megaphone } from "lucide-react";
+import { ArrowLeft, Heart, MessageSquare, PlusCircle, Lightbulb, Pin, Star, Gamepad2, Play, Megaphone } from "@/components/icons";
 import { toast } from "sonner";
 import { UPDATES_CATEGORY, updateLabel } from "@/lib/updates";
 import { saveDesign } from "@/game/design";
@@ -68,7 +68,7 @@ function ForumPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-3xl mx-auto px-4 pt-6 flex items-center justify-between">
         <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4 mr-1" /> Home

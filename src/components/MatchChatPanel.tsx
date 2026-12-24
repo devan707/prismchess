@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MessageCircle, Send, X } from "lucide-react";
+import { MessageCircle, Send, X } from "@/components/icons";
 import { listMatchMessages, sendMatchMessage } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";

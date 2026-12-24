@@ -1,4 +1,4 @@
-import { Users, Play } from "lucide-react";
+import { Users, Play } from "@/components/icons";
 
 interface Props {
   unique: number;

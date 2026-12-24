@@ -5,24 +5,8 @@ import { NotificationsBell } from "@/components/notifications/NotificationsBell"
 import { BottomTabs } from "./BottomTabs";
 import { AccountPrompts } from "@/components/AccountPrompts";
 import logoUrl from "@/assets/logo.webp";
+import { Play } from "@/components/icons";
 import type { ReactNode } from "react";
-
-function PrismPlayIcon({ className = "h-5 w-5" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="prismPlayGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="oklch(0.78 0.13 25)" />
-          <stop offset="25%" stopColor="oklch(0.82 0.12 70)" />
-          <stop offset="50%" stopColor="oklch(0.84 0.11 150)" />
-          <stop offset="75%" stopColor="oklch(0.80 0.12 230)" />
-          <stop offset="100%" stopColor="oklch(0.78 0.13 320)" />
-        </linearGradient>
-      </defs>
-      <path d="M8 5v14l11-7z" fill="url(#prismPlayGrad)" />
-    </svg>
-  );
-}
 
 interface AppShellProps {
   children: ReactNode;
@@ -32,8 +16,7 @@ interface AppShellProps {
 
 export function AppShell({ children, showPlayCta = false, showTopBar = true }: AppShellProps) {
   return (
-    <div className="prism-aura min-h-screen text-foreground">
-      <div className="prism-aura-bg" aria-hidden />
+    <div className="min-h-screen text-foreground">
       {showTopBar && (
         <header className="sticky top-0 z-30 border-b border-foreground/10 bg-background/60 backdrop-blur-xl">
           <div className="max-w-3xl mx-auto px-3 h-16 flex items-center justify-between gap-2">
@@ -67,9 +50,9 @@ export function AppShell({ children, showPlayCta = false, showTopBar = true }: A
           <div className="max-w-3xl mx-auto px-0 sm:px-4 pointer-events-auto">
             <Link
               to="/lobby"
-              className="prism-glass flex h-14 items-center justify-center gap-2 sm:rounded-sm"
+              className="prism-main flex h-14 items-center justify-center gap-2 sm:rounded-sm"
             >
-              <PrismPlayIcon className="h-6 w-6" />
+              <Play className="h-6 w-6" />
               <span className="font-display font-bold text-base tracking-[0.22em] uppercase">
                 Play
               </span>

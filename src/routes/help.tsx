@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BookOpen, Play } from "lucide-react";
+import { ArrowLeft, BookOpen, Play } from "@/components/icons";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -70,7 +70,7 @@ function HelpPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <header className="max-w-4xl mx-auto px-4 pt-6 pb-4 flex items-center gap-3">
         <Link to="/">
           <Button variant="ghost" size="sm">

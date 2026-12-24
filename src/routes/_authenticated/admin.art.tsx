@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, EyeOff } from "lucide-react";
+import { Check, EyeOff } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { listArtForReview, reviewArt, type ArtReviewItem, type ArtStatus } from "@/lib/art.functions";

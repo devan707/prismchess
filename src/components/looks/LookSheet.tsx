@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Palette } from "lucide-react";
+import { Palette } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { VariantArt } from "@/looks/types";
 import { BoardBeside } from "./BoardBeside";

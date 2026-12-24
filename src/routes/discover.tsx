@@ -12,7 +12,7 @@ import { adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admi
 import { useServerFn } from "@tanstack/react-start";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
-import { Play, Heart, MessageSquare, Crown, MessagesSquare, Hammer } from "lucide-react";
+import { Play, Heart, MessageSquare, Crown, MessagesSquare, Hammer } from "@/components/icons";
 
 export const Route = createFileRoute("/discover")({
   head: () => ({

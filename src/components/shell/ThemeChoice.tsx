@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/icons";
 import { setTheme, useTheme, type Theme } from "@/lib/theme";
 
 const THEMES: { id: Theme; name: string; icon: typeof Moon }[] = [
