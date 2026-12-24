@@ -14,8 +14,11 @@ import {
   listPieceShowcases,
   createPieceShowcase,
 } from "@/lib/piece-builder.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Heart, MessageSquarePlus, Share2, Twitter, Facebook, Link as LinkIcon, Wand2, Pencil } from "lucide-react";
+import { getAccountUser } from "@/lib/guest";
+import { shareImagePath, shareMeta } from "@/lib/share";
+import { ReportDialog } from "@/components/social/ReportDialog";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { ArrowLeft, Heart, MessageSquarePlus, Wand2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
@@ -32,24 +35,15 @@ export const Route = createFileRoute("/pieces/$slug")({
   head: ({ loaderData }) => {
     const p = loaderData?.piece;
     if (!p) return { meta: [{ title: "Custom piece — Prism Chess" }] };
-    const title = `${p.name} — a custom chess piece on Prism Chess`;
-    const description = (p.description || `A community-designed chess piece by @${p.author?.username ?? "anon"}. Drop it into your own custom games on Prism Chess.`).slice(0, 160);
-    const ogImage = p.image_url ? (p.image_url.startsWith("http") ? p.image_url : `https://prismchess.app${p.image_url}`) : undefined;
+    const by = p.author ? ` by @${p.author.username}` : "";
     return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "article" },
-        ...(ogImage ? [
-          { property: "og:image", content: ogImage },
-          { name: "twitter:image", content: ogImage },
-        ] : []),
-        { name: "twitter:card", content: ogImage ? "summary_large_image" : "summary" },
-        { name: "twitter:title", content: title },
-        { name: "twitter:description", content: description },
-      ],
+      meta: shareMeta({
+        title: `${p.name}, a chess piece${by} | Prism Chess`,
+        description: p.description || `A chess piece made${by || " by a player"}. Drop it into your own games on Prism Chess.`,
+        path: `/pieces/${p.slug}`,
+        image: shareImagePath("p", p.slug),
+        imageAlt: `${p.name}, a custom chess piece`,
+      }),
     };
   },
   component: PieceDetail,
@@ -84,24 +78,9 @@ function PieceDetail() {
   const createShowcase = useServerFn(createPieceShowcase);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setAuthed(!!data.user));
+    getAccountUser().then((u) => setAuthed(!!u));
     void listShowcases({ data: { pieceId: piece.id } }).then((r) => setShowcases(r as never));
   }, [piece.id, listShowcases]);
-
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/pieces/${piece.slug}` : `https://prismchess.app/pieces/${piece.slug}`;
-  const shareText = `Check out "${piece.name}" — a custom chess piece on Prism Chess`;
-
-  const copyLink = async () => {
-    try { await navigator.clipboard.writeText(shareUrl); toast.success("Link copied"); }
-    catch { toast.error("Couldn't copy link"); }
-  };
-
-  const nativeShare = async () => {
-    if (!navigator.share) { copyLink(); return; }
-    try {
-      await navigator.share({ title: piece.name, text: shareText, url: shareUrl });
-    } catch { /* user cancelled */ }
-  };
 
   const onLike = async () => {
     if (!authed) { navigate({ to: "/auth" }); return; }
@@ -149,7 +128,7 @@ function PieceDetail() {
               <Wand2 className="h-4 w-4 mr-1" /> Remix
             </Button>
           </Link>
-          <Button size="sm" variant="outline" onClick={nativeShare}><Share2 className="h-4 w-4 mr-1" /> Share</Button>
+          <ShareGameButton path={`/pieces/${piece.slug}`} name={piece.name} />
           <AdminMenu
             show={isModOrAdmin}
             actions={(() => {
@@ -231,6 +210,7 @@ function PieceDetail() {
               <button onClick={onLike} className="text-sm flex items-center gap-1 text-muted-foreground hover:text-rose-500">
                 <Heart className="h-4 w-4" /> {piece.like_count}
               </button>
+              {authed && <ReportDialog targetType="piece" targetId={piece.id} size="icon" label="" />}
             </div>
           </div>
         </section>
@@ -244,37 +224,6 @@ function PieceDetail() {
             hideDescription
             glyphSize="sm"
           />
-        </section>
-
-        {/* Sharing */}
-        <section className="rounded-xl border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">Share this piece</h2>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
-              target="_blank" rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm hover:bg-muted/50"
-            >
-              <Twitter className="h-4 w-4" /> Share on X
-            </a>
-            <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
-              target="_blank" rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm hover:bg-muted/50"
-            >
-              <Facebook className="h-4 w-4" /> Share on Facebook
-            </a>
-            <a
-              href={`https://www.reddit.com/submit?title=${encodeURIComponent(piece.name)}&url=${encodeURIComponent(shareUrl)}`}
-              target="_blank" rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm hover:bg-muted/50"
-            >
-              Share on Reddit
-            </a>
-            <button onClick={copyLink} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm hover:bg-muted/50">
-              <LinkIcon className="h-4 w-4" /> Copy link
-            </button>
-          </div>
         </section>
 
         {/* Forum showcases */}

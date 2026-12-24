@@ -201,6 +201,45 @@ export type Database = {
           },
         ]
       }
+      art_uploads: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          id: string
+          kind: string
+          owner_id: string
+          path: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          target_id: string
+        }
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          kind: string
+          owner_id: string
+          path: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          target_id: string
+        }
+        Update: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          kind?: string
+          owner_id?: string
+          path?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
       blocks: {
         Row: {
           blocked_id: string
@@ -981,6 +1020,7 @@ export type Database = {
         Row: {
           author_id: string
           comment_count: number
+          cover_url: string | null
           created_at: string
           description: string
           design: Json
@@ -997,6 +1037,7 @@ export type Database = {
         Insert: {
           author_id: string
           comment_count?: number
+          cover_url?: string | null
           created_at?: string
           description?: string
           design: Json
@@ -1013,6 +1054,7 @@ export type Database = {
         Update: {
           author_id?: string
           comment_count?: number
+          cover_url?: string | null
           created_at?: string
           description?: string
           design?: Json

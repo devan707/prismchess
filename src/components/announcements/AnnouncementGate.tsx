@@ -6,7 +6,7 @@ import {
   markAnnouncementRead,
   markWelcomed,
 } from "@/lib/announcements.functions";
-import { WelcomeModal } from "./WelcomeModal";
+import { hasSeenIntro, IntroDialog } from "@/components/intro/Intro";
 import { AnnouncementModal, type AnnouncementForModal } from "./AnnouncementModal";
 
 const SESSION_SNOOZE_KEY = "pc:annSnooze";
@@ -27,9 +27,13 @@ export function AnnouncementGate() {
     fetchNext({})
       .then((r) => {
         if (cancelled) return;
-        if (!r.welcomed) {
+        if (!r.welcomed && !hasSeenIntro()) {
           setWelcomeOpen(true);
-        } else if (r.announcement) {
+          return;
+        }
+        // Saw the intro before signing up: once is enough.
+        if (!r.welcomed) setWelcomed({}).catch(() => {});
+        if (r.announcement) {
           setAnn(r.announcement as AnnouncementForModal);
         }
       })
@@ -55,7 +59,7 @@ export function AnnouncementGate() {
 
   return (
     <>
-      <WelcomeModal open={welcomeOpen} onDismiss={dismissWelcome} />
+      {welcomeOpen && <IntroDialog open onClose={dismissWelcome} />}
       {ann && <AnnouncementModal announcement={ann} open={!welcomeOpen && !!ann} onDismiss={dismissAnn} />}
     </>
   );

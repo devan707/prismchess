@@ -1,25 +1,26 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Home, Play, Swords, ArrowLeft, MessagesSquare } from "lucide-react";
+import { Home, Play, ArrowLeft, MessagesSquare } from "lucide-react";
 import { BUILTIN_GAMES, tutorialForBuiltin } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
-import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
+import { InviteButton } from "@/components/multiplayer/InviteButton";
+import { shareImagePath, shareMeta } from "@/lib/share";
 
 export const Route = createFileRoute("/v/$id")({
   head: ({ params }) => {
     const g = BUILTIN_GAMES.find((x) => x.id === params.id);
-    const title = g ? `${g.name} — Prism Chess` : "Variant — Prism Chess";
-    const desc = g?.description ?? "A Prism Chess variant.";
+    if (!g) return { meta: [{ title: "Variant | Prism Chess" }] };
     return {
-      meta: [
-        { title },
-        { name: "description", content: desc },
-        { property: "og:title", content: title },
-        { property: "og:description", content: desc },
-      ],
+      meta: shareMeta({
+        title: `${g.name} | Prism Chess`,
+        description: g.description,
+        path: `/v/${g.id}`,
+        image: shareImagePath("v", g.id),
+        imageAlt: `The starting board of ${g.name}`,
+      }),
     };
   },
   component: VariantPage,
@@ -30,7 +31,6 @@ function VariantPage() {
   const navigate = useNavigate();
   const game = useMemo(() => BUILTIN_GAMES.find((g) => g.id === id), [id]);
   const design = useMemo(() => (game ? game.build() : null), [game]);
-  const [challengeOpen, setChallengeOpen] = useState(false);
 
   if (!game || !design) {
     return (
@@ -78,10 +78,8 @@ function VariantPage() {
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button size="sm" onClick={handlePlay}><Play className="h-3 w-3 mr-1" /> Play vs AI</Button>
-            <Button size="sm" variant="outline" onClick={() => setChallengeOpen(true)}>
-              <Swords className="h-3 w-3 mr-1" /> Create a challenge
-            </Button>
-            <ShareGameButton path={`/v/${game.id}`} name={game.name} description={game.description} />
+            <InviteButton name={game.name} design={design} />
+            <ShareGameButton path={`/v/${game.id}`} name={game.name} />
             <Link to="/forum">
               <Button size="sm" variant="ghost"><MessagesSquare className="h-3 w-3 mr-1" /> Discuss</Button>
             </Link>
@@ -89,11 +87,6 @@ function VariantPage() {
         </section>
       </main>
 
-      <CreateChallengeDialog
-        open={challengeOpen}
-        onOpenChange={setChallengeOpen}
-        presetDesign={{ design, name: game.name }}
-      />
     </div>
   );
 }

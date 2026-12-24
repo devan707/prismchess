@@ -1,0 +1,301 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
+import type { PieceDef } from "@/game/types";
+import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
+
+/**
+ * Players' own pictures: pieces, game covers and profile pictures.
+ *
+ * A new picture works for its owner straight away. Everyone else sees it once a
+ * moderator approves it on /admin/art. Every kind goes through uploadArt, so
+ * the same checks hold for all of them.
+ */
+const Kind = z.enum(["piece", "cover", "avatar"]);
+export type ArtKind = z.infer<typeof Kind>;
+export type ArtStatus = "pending" | "approved" | "rejected";
+type Row = { id: string; owner_id: string; kind: ArtKind; target_id: string; path: string; status: ArtStatus; created_at: string };
+
+const RULES: Record<ArtKind, { type: "image/png" | "image/jpeg"; width: number; height: number }> = {
+  piece: { type: "image/png", width: 300, height: 300 },
+  cover: { type: "image/jpeg", width: 1200, height: 630 },
+  avatar: { type: "image/jpeg", width: 512, height: 512 },
+};
+const MAX_BYTES = 1_000_000;
+const MAX_A_DAY = 20;
+const MAX_WAITING = 10;
+
+const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+
+/** Delete the files for good. The records stay for a month, without a picture, so
+ *  that uploading and deleting over and over still counts toward the daily limit. */
+async function purge(rows: Pick<Row, "id" | "path">[]) {
+  if (rows.length === 0) return;
+  const { artTable, ART_BUCKET } = await import("@/lib/art.server");
+  await (await admin()).storage.from(ART_BUCKET).remove(rows.map((r) => r.path));
+  await (await artTable()).update({ status: "replaced" }).in("id", rows.map((r) => r.id));
+}
+
+/** Put a picture on a piece (or take it off), also inside its maker's own
+ *  published games, the same way editing the piece does. */
+async function setPieceArt(pieceId: string, path: string | null) {
+  const db = await admin();
+  const { data: piece } = await db.from("custom_pieces").select("author_id, def").eq("id", pieceId).maybeSingle();
+  if (!piece) return;
+  const { imageUrl: _url, look, ...plain } = (piece.def ?? {}) as unknown as PieceDef;
+  const url = path ? artUrlForPath(path) : null;
+  // A look from the library would win over the picture, so a picture replaces it.
+  const def: PieceDef = url ? { ...plain, imageUrl: url } : { ...plain, ...(look ? { look } : {}) };
+  const { error } = await db.from("custom_pieces")
+    .update({ def: def as unknown as Json, image_path: path, image_url: url }).eq("id", pieceId);
+  if (error) throw new Error(error.message);
+  const { data: games } = await db.from("published_games").select("id, design").eq("author_id", piece.author_id);
+  for (const g of games ?? []) {
+    const design = g.design as unknown as { customPieces?: PieceDef[] } | null;
+    if (!design?.customPieces?.some((c) => c.id === def.id)) continue;
+    const customPieces = design.customPieces.map((c) => (c.id === def.id ? def : c));
+    await db.from("published_games").update({ design: { ...design, customPieces } as unknown as Json }).eq("id", g.id);
+  }
+}
+
+export const uploadArt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => {
+    if (!(input instanceof FormData)) throw new Error("No picture was sent.");
+    const meta = z.object({
+      kind: Kind,
+      targetId: z.string().uuid().nullable(),
+    }).parse({ kind: input.get("kind"), targetId: input.get("targetId") });
+    const file = input.get("file");
+    if (!(file instanceof File)) throw new Error("No picture was sent.");
+    return { ...meta, file };
+  })
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { artTable, ART_BUCKET, giveArtPass, isModerator } = await import("@/lib/art.server");
+    const db = await admin();
+
+    const { data: me } = await db.from("profiles")
+      .select("username, onboarded, age_confirmed, suspended_until").eq("id", userId).maybeSingle();
+    // While someone sets up a new account the 13+ box is ticked but not saved yet,
+    // so a profile picture may come before it. It still needs approval to show.
+    if (context.claims?.is_anonymous || !me || (data.kind !== "avatar" && !(me.onboarded && me.age_confirmed))) {
+      throw new Error("Finish setting up your account to add pictures.");
+    }
+    if (me.suspended_until && new Date(me.suspended_until).getTime() > Date.now()) {
+      throw new Error("Your account can't add pictures right now.");
+    }
+    const mod = await isModerator(userId);
+
+    // It has to be theirs.
+    const targetId = data.kind === "avatar" ? userId : data.targetId;
+    if (!targetId) throw new Error("Nothing to put the picture on.");
+    if (data.kind !== "avatar") {
+      const { data: target } = await db.from(data.kind === "piece" ? "custom_pieces" : "published_games")
+        .select("author_id").eq("id", targetId).maybeSingle();
+      if (!target || (target.author_id !== userId && !mod)) throw new Error("You can only change your own pictures.");
+    }
+
+    const table = await artTable();
+    if (!mod) {
+      const since = new Date(Date.now() - 86_400_000).toISOString();
+      const [{ count: today }, { count: waiting }] = await Promise.all([
+        table.select("id", { count: "exact", head: true }).eq("owner_id", userId).gte("created_at", since),
+        (await artTable()).select("id", { count: "exact", head: true }).eq("owner_id", userId).eq("status", "pending"),
+      ]);
+      if ((today ?? 0) >= MAX_A_DAY) throw new Error("That's a lot of pictures for one day. Try again tomorrow.");
+      if ((waiting ?? 0) >= MAX_WAITING) throw new Error("You have 10 pictures waiting for approval. Give us a little time to look at them.");
+    }
+
+    const rule = RULES[data.kind];
+    if (data.file.size > MAX_BYTES) throw new Error("That picture is too big.");
+    const { checkImage } = await import("@/lib/image-check");
+    const img = checkImage(new Uint8Array(await data.file.arrayBuffer()));
+    if (!img || img.type !== rule.type || img.width !== rule.width || img.height !== rule.height) {
+      throw new Error("We couldn't read that picture. Try another one.");
+    }
+
+    // A fresh address every time, so an approved picture can never be swapped.
+    const path = `${userId}/${data.kind}-${crypto.randomUUID()}.${img.ext}`;
+    const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
+    if (upErr) throw new Error("The picture didn't upload. Try again.");
+    const status: ArtStatus = mod ? "approved" : "pending";
+    const { data: row, error } = await (await artTable()).insert({
+      owner_id: userId, kind: data.kind, target_id: targetId, path, status, bytes: img.bytes.length,
+      ...(mod ? { reviewed_by: userId, reviewed_at: new Date().toISOString() } : {}),
+    }).select("id").single();
+    if (error) {
+      await db.storage.from(ART_BUCKET).remove([path]);
+      throw new Error("The picture didn't upload. Try again.");
+    }
+
+    if (data.kind === "piece") await setPieceArt(targetId, path);
+    if (data.kind === "cover" && mod) await db.from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", targetId);
+
+    // Earlier tries nobody approved have no use any more. Same for old profile pictures.
+    let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id).neq("status", "replaced");
+    if (data.kind !== "avatar") old = old.neq("status", "approved");
+    await purge((await old).data ?? []);
+
+    if (!mod) await tellModerators();
+    await giveArtPass(userId);
+    return { id: row.id as string, url: artUrlForPath(path), status };
+  });
+
+/** One note in each moderator's bell, not one for every picture. */
+async function tellModerators() {
+  const db = await admin();
+  const { data: mods } = await db.from("user_roles").select("user_id").in("role", ["admin", "moderator"]);
+  for (const id of new Set((mods ?? []).map((m) => m.user_id))) {
+    const { count } = await db.from("notifications").select("id", { count: "exact", head: true })
+      .eq("user_id", id).eq("kind", "art_waiting").is("read_at", null);
+    if (!count) {
+      await db.from("notifications").insert({
+        user_id: id, kind: "art_waiting", title: "New pictures to look at",
+        body: "Players added pictures. They stay hidden from others until you approve them.", link: "/admin/art",
+      });
+    }
+  }
+}
+
+/** Where the owner's newest picture for a piece, game or profile stands. */
+export const getMyArt = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ kind: Kind, targetId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { artTable, giveArtPass } = await import("@/lib/art.server");
+    const { data: row } = await (await artTable()).select("path, status")
+      .eq("kind", data.kind).eq("target_id", data.targetId).eq("owner_id", context.userId).neq("status", "replaced")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!row) return null;
+    await giveArtPass(context.userId);
+    return { url: artUrlForPath(row.path), status: row.status as ArtStatus };
+  });
+
+/** Take a picture off and delete it. */
+export const removeArt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ kind: Kind, targetId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { artTable, isModerator } = await import("@/lib/art.server");
+    const { data: rows } = await (await artTable()).select("id, path, owner_id").eq("kind", data.kind).eq("target_id", data.targetId).neq("status", "replaced");
+    const mine = (rows ?? []) as Row[];
+    const db = await admin();
+    const owner = data.kind === "avatar" ? data.targetId
+      : (await db.from(data.kind === "piece" ? "custom_pieces" : "published_games").select("author_id").eq("id", data.targetId).maybeSingle()).data?.author_id;
+    if (owner !== context.userId && !(await isModerator(context.userId))) throw new Error("You can only change your own pictures.");
+    if (data.kind === "piece") await setPieceArt(data.targetId, null);
+    if (data.kind === "cover") await db.from("published_games").update({ cover_url: null }).eq("id", data.targetId);
+    if (data.kind === "avatar") await db.from("profiles").update({ avatar_url: null }).eq("id", data.targetId);
+    await purge(mine);
+    return { ok: true };
+  });
+
+// ─── For moderators ────────────────────────────────────────────────────────
+async function onlyMods(userId: string) {
+  const { isModerator } = await import("@/lib/art.server");
+  if (!(await isModerator(userId))) throw new Error("Only moderators can do this.");
+}
+
+export type ArtReviewItem = {
+  id: string; kind: ArtKind; status: ArtStatus; url: string; created_at: string;
+  name: string; link: string | null; owner: string; reports: string[];
+};
+
+export const listArtForReview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ status: z.enum(["pending", "approved", "rejected"]) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyMods(context.userId);
+    const { artTable, giveArtPass } = await import("@/lib/art.server");
+    await giveArtPass(context.userId);
+    const db = await admin();
+    const { data: found, error } = await (await artTable()).select("id, owner_id, kind, target_id, path, status, created_at")
+      .eq("status", data.status).order("created_at", { ascending: data.status === "pending" }).limit(60);
+    if (error) throw new Error(error.message);
+    const rows = (found ?? []) as Row[];
+    const ids = (k: ArtKind) => rows.filter((r) => r.kind === k).map((r) => r.target_id);
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const [people, pieces, games, reports, waiting] = await Promise.all([
+      publicProfiles(rows.map((r) => r.owner_id)),
+      db.from("custom_pieces").select("id, name, slug, visibility").in("id", ids("piece")),
+      db.from("published_games").select("id, name, slug").in("id", ids("cover")),
+      db.from("reports").select("target_type, target_id, reason").eq("status", "open")
+        .in("target_type", ["piece", "cover", "avatar"]).in("target_id", rows.map((r) => r.target_id)),
+      (await artTable()).select("id", { count: "exact", head: true }).eq("status", "pending"),
+    ]);
+    const items: ArtReviewItem[] = rows.map((r) => {
+      const who = people.get(r.owner_id);
+      const piece = pieces.data?.find((p) => p.id === r.target_id);
+      const game = games.data?.find((g) => g.id === r.target_id);
+      const owner = who ? who.display_name ?? who.username : "a deleted player";
+      return {
+        id: r.id, kind: r.kind, status: r.status, created_at: r.created_at, url: artUrlForPath(r.path), owner,
+        name: r.kind === "piece" ? piece?.name ?? "A deleted piece" : r.kind === "cover" ? game?.name ?? "A deleted game" : owner,
+        link: r.kind === "piece" ? (piece?.visibility === "public" ? `/pieces/${piece.slug}` : null) : r.kind === "cover" && game ? `/g/${game.slug}` : null,
+        reports: (reports.data ?? []).filter((x) => x.target_type === r.kind && x.target_id === r.target_id).map((x) => x.reason),
+      };
+    });
+    // Reported pictures first: someone already said something is wrong.
+    items.sort((a, b) => b.reports.length - a.reports.length);
+    return { items, waiting: waiting.count ?? 0 };
+  });
+
+export const reviewArt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), approve: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyMods(context.userId);
+    const { artTable } = await import("@/lib/art.server");
+    const db = await admin();
+    const status: ArtStatus = data.approve ? "approved" : "rejected";
+    const { data: found, error } = await (await artTable())
+      .update({ status, reviewed_by: context.userId, reviewed_at: new Date().toISOString() })
+      .eq("id", data.id).neq("status", "replaced").select("id, owner_id, kind, target_id, path, status, created_at").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!found) throw new Error("That picture is gone.");
+    const row = found as Row;
+    const url = artUrlForPath(row.path);
+
+    let name = "your profile";
+    if (row.kind === "cover") {
+      const { data: g } = await db.from("published_games").select("name, cover_url").eq("id", row.target_id).maybeSingle();
+      name = g ? `"${g.name}"` : "your game";
+      const current = g?.cover_url ?? null;
+      if (data.approve) {
+        await db.from("published_games").update({ cover_url: url }).eq("id", row.target_id);
+        // The one it replaces is done.
+        const { data: old } = await (await artTable()).select("id, path").eq("kind", "cover").eq("target_id", row.target_id)
+          .eq("status", "approved").neq("id", row.id);
+        await purge(old ?? []);
+      } else if (artPathFromUrl(current)?.path === row.path) {
+        await db.from("published_games").update({ cover_url: null }).eq("id", row.target_id);
+      }
+    }
+    if (row.kind === "piece") {
+      const { data: p } = await db.from("custom_pieces").select("name").eq("id", row.target_id).maybeSingle();
+      name = p ? `"${p.name}"` : "your piece";
+    }
+
+    // Whatever was said about this picture has been dealt with.
+    await db.from("reports").update({
+      status: data.approve ? "dismissed" : "resolved", handled_by: context.userId, handled_at: new Date().toISOString(),
+      resolution: data.approve ? "Picture kept" : "Picture hidden",
+    }).eq("status", "open").eq("target_type", row.kind).eq("target_id", row.target_id);
+
+    if (row.owner_id !== context.userId) {
+      await db.from("notifications").insert({
+        user_id: row.owner_id, kind: "art_reviewed",
+        title: data.approve ? "Your picture is up" : "Your picture wasn't approved",
+        body: data.approve
+          ? `Everyone can now see your picture for ${name}.`
+          : `The picture for ${name} doesn't fit our rules, so other players won't see it. You can add a different one.`,
+        link: row.kind === "avatar" ? "/profile" : "/create",
+      });
+    }
+    await context.supabase.rpc("log_admin_action", {
+      _action: data.approve ? "art.approve" : "art.hide", _target_type: row.kind, _target_id: row.target_id, _details: { art_id: row.id } as never,
+    });
+    return { ok: true };
+  });

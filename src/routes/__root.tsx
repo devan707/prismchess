@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LOADING_SCREEN_CSS, LoadingScreen } from "../components/shell/LoadingScreen";
@@ -104,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#0B3D2E" },
+      { name: "theme-color", content: "#07110E" },
       { title: "Prism Chess — Design your own variant" },
       { name: "description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
       { name: "author", content: "Prism Chess" },
@@ -178,6 +179,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
+      <Toaster position="top-center" />
     </QueryClientProvider>
   );
 }

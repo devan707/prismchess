@@ -11,8 +11,10 @@ import { loadSavedGames, deleteSavedGame, tutorialForSaved, type SavedGame } fro
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listMyPublishedGames, unpublishGame, listMyLikedGames, toggleLike } from "@/lib/social.functions";
 import { listMyPieces, listMyLikedPieces, deletePiece, unlikePiece } from "@/lib/piece-builder.functions";
-import { supabase } from "@/integrations/supabase/client";
+import { getAccountUser } from "@/lib/guest";
+import { publishedDesign as designOf } from "@/lib/published-design";
 import { Hammer, Sparkles, Play, Trash2, Crown, Share2, Heart, MessageSquare, Pencil, ExternalLink, LogIn, Copy } from "lucide-react";
+import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { toast } from "sonner";
 
@@ -55,9 +57,8 @@ function Create() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.auth.getUser();
+      const authed = !!(await getAccountUser());
       if (cancelled) return;
-      const authed = !!data.user;
       setSignedIn(authed);
       if (!authed) return;
       setLoading(true);
@@ -194,6 +195,7 @@ function Create() {
                           <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols} · saved {new Date(g.createdAt).toLocaleDateString()}</div>
                         </div>
                         <Button size="sm" onClick={() => playDraft(g)}><Play className="h-3 w-3 mr-1" /> Play</Button>
+                        <InviteButton name={g.name} design={g.design} variant="ghost" iconOnly />
                         <Button size="sm" variant="ghost" onClick={() => editDraft(g)} aria-label="Edit"><Pencil className="h-3 w-3" /></Button>
                         <Button size="sm" variant="ghost" onClick={() => removeDraft(g.id)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>
                       </div>
@@ -228,8 +230,9 @@ function Create() {
                             <span>· {new Date(g.created_at).toLocaleDateString()}</span>
                           </div>
                         </div>
+                        <InviteButton name={g.name} design={() => designOf(g.slug)} variant="ghost" iconOnly />
                         <Link to="/g/$slug" params={{ slug: g.slug }}><Button size="sm" variant="ghost" aria-label="View"><ExternalLink className="h-3 w-3" /></Button></Link>
-                        <ShareGameButton slug={g.slug} name={g.name} description={g.description ?? undefined} size="sm" variant="ghost" iconOnly />
+                        <ShareGameButton slug={g.slug} name={g.name} size="sm" variant="ghost" iconOnly />
                         <Button size="sm" variant="ghost" onClick={() => editPublished(g)} aria-label="Edit"><Pencil className="h-3 w-3" /></Button>
                         <Link to="/sandbox" search={{ duplicate: g.id }}><Button size="sm" variant="ghost" aria-label="Duplicate" title="Duplicate as a new variant"><Copy className="h-3 w-3" /></Button></Link>
                         <Button size="sm" variant="ghost" onClick={() => handleDeleteGame(g)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>

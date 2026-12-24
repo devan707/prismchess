@@ -32,7 +32,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { generateGameTutorial, suggestGameDescription } from "@/lib/tutorial.functions";
 import { publishGame, getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
-import { VariantLookPanel } from "@/components/looks/VariantLookPanel";
+import { BoardBeside } from "@/components/looks/BoardBeside";
+import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksPanel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
 
 export const Route = createFileRoute("/sandbox")({
@@ -56,6 +58,8 @@ function Sandbox() {
   const [design, setDesign] = useState<Design>(() => buildDefaultDesign(8, 8, "classic"));
   const [paletteColor, setPaletteColor] = useState<Color>("w");
   const [mirror, setMirror] = useState(true);
+  const [tab, setTab] = useState<"rules" | "looks">("rules");
+  const [audience, setAudience] = useState<Audience>("everyone");
   const [saveName, setSaveName] = useState("");
   const [description, setDescription] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
@@ -124,6 +128,14 @@ function Sandbox() {
     ...BUILTIN_CUSTOM_IDS.map((id) => PIECE_LIBRARY[id]),
     ...design.customPieces,
   ], [design.customPieces]);
+
+  const piecesInGame = useMemo(
+    () =>
+      [...new Set(design.placements.map((p) => p.pieceId))]
+        .map((id) => registry[id])
+        .filter(Boolean),
+    [design.placements, registry],
+  );
 
   const setSize = (rows: number, cols: number) => {
     setDesign((d) => ({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }));
@@ -420,7 +432,7 @@ function Sandbox() {
   };
 
   return (
-    <VariantLooks art={design.art} asMade>
+    <VariantLooks art={design.art} asMade={audience === "everyone"}>
     <div className="min-h-screen bg-background text-foreground">
       <header className="max-w-7xl mx-auto px-4 pt-6 pb-4 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
@@ -485,127 +497,155 @@ function Sandbox() {
       </section>
 
 
-      <main className="max-w-7xl mx-auto px-4 pb-12 grid gap-4 lg:grid-cols-[260px_1fr_300px]">
-        <aside className="space-y-3">
-          <BoardSizePicker rows={design.rows} cols={design.cols} onChange={setSize} />
-          <PresetPicker
-            onApply={applyPreset}
-            userPresets={userPresets}
-            onSaveCurrentAsPreset={saveCurrentAsPreset}
-            onRenameUserPreset={renameUserPreset}
-            onDeleteUserPreset={removeUserPreset}
-          />
-          <VariantLookPanel
-            design={design}
-            registry={registry}
-            onChange={(art) => setDesign((d) => ({ ...d, art }))}
-          />
-          <div className="rounded-lg border bg-card p-3 space-y-2">
-            <h3 className="font-display text-sm font-semibold">Pawn swap</h3>
-            <p className="text-[11px] text-muted-foreground">
-              Convert every pawn currently on the board to (or from) a Shapeshifter Pawn.
-            </p>
-            <div className="flex flex-col gap-1.5">
-              <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
-                Pawns → Shapeshifters
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
-                Shapeshifters → Pawns
-              </Button>
-            </div>
-          </div>
-        </aside>
-
-
-        <section className="flex flex-col items-center gap-3">
-          <div className="w-full flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">
-              {design.rows} × {design.cols} · {design.placements.length} pieces placed
-            </span>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />
-              Mirror to Black
-            </label>
-          </div>
-          <DesignerBoard
-            design={design}
-            registry={registry}
-            onChange={setPlacements}
-            mirror={mirror}
-            selectedSquare={selectedSquare}
-            onSelectSquare={handleSelectSquare}
-          />
-          {selectedSquare && (
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">
-                Square selected — pick a piece on the right, or
-              </span>
-              <Button size="sm" variant="outline" onClick={clearSelectedSquare}>Clear square</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelectedSquare(null)}>Cancel</Button>
-            </div>
-          )}
-          {validationError && (
-            <div className="text-xs text-destructive flex items-center gap-1">
-              <Sparkles className="h-3 w-3" /> {validationError}
-            </div>
-          )}
-        </section>
-
-        <aside className="space-y-3">
-          <PiecePalette
-            pieces={allPieceDefs}
-            color={paletteColor}
-            onColorChange={setPaletteColor}
-            reserves={design.reserves}
-            onReserveChange={setReserve}
-            selectedPiece={selectedPiece}
-            onSelectPiece={handleSelectPiece}
-            hasSquareSelected={!!selectedSquare}
-            removableIds={design.customPieces.map((p) => p.id)}
-            onRemovePiece={(id) => {
-              setDesign((d) => ({
-                ...d,
-                customPieces: d.customPieces.filter((p) => p.id !== id),
-                placements: d.placements.filter((p) => p.pieceId !== id),
-                reserves: {
-                  w: Object.fromEntries(Object.entries(d.reserves.w).filter(([k]) => k !== id)) as typeof d.reserves.w,
-                  b: Object.fromEntries(Object.entries(d.reserves.b).filter(([k]) => k !== id)) as typeof d.reserves.b,
-                },
-              }));
-              if (selectedPiece === id) setSelectedPiece(null);
-              toast.success("Removed from this game.");
-            }}
-          />
-          <PieceLibraryPanel
-            alreadyInDesign={design.customPieces.map((p) => p.id)}
-            onAdd={(def) => {
-              setDesign((d) => ({
-                ...d,
-                customPieces: d.customPieces.some((p) => p.id === def.id)
-                  ? d.customPieces
-                  : [...d.customPieces, def],
-              }));
-            }}
-            onRemoveFromDesign={(id) => {
-              setDesign((d) => ({
-                ...d,
-                customPieces: d.customPieces.filter((p) => p.id !== id),
-                placements: d.placements.filter((p) => p.pieceId !== id),
-                reserves: {
-                  w: Object.fromEntries(Object.entries(d.reserves.w).filter(([k]) => k !== id)) as typeof d.reserves.w,
-                  b: Object.fromEntries(Object.entries(d.reserves.b).filter(([k]) => k !== id)) as typeof d.reserves.b,
-                },
-              }));
-              if (selectedPiece === id) setSelectedPiece(null);
-            }}
-          />
-          <div className="rounded-lg border bg-card p-3 space-y-2">
-            <h3 className="font-display text-sm font-semibold">Built-in custom pieces</h3>
-            <p className="text-[11px] text-muted-foreground">
-              Eleven custom pieces ship with the app: King's Hand, Archer, Dragon, Barricade, Portal, Necromancer, Shapeshifter Pawn, Juggernaut, Assassin, Wizard, and Prism. Hover any piece in the palette for details.
-            </p>
-          </div>
-        </aside>
+      <main className="max-w-7xl mx-auto px-4 pb-12">
+        <BoardBeside
+          wide
+          rows={design.rows}
+          cols={design.cols}
+          board={
+            <DesignerBoard
+              design={design}
+              registry={registry}
+              onChange={setPlacements}
+              mirror={mirror}
+              selectedSquare={selectedSquare}
+              onSelectSquare={(sq) => {
+                if (sq) setTab("rules");
+                handleSelectSquare(sq);
+              }}
+            />
+          }
+          note={
+            <>
+              {selectedSquare && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Pick a piece, or
+                  </span>
+                  <Button size="sm" variant="outline" onClick={clearSelectedSquare}>Clear square</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSelectedSquare(null)}>Cancel</Button>
+                </div>
+              )}
+              {validationError && (
+                <div className="text-xs text-destructive flex items-center gap-1">
+                  <Sparkles className="h-3 w-3" /> {validationError}
+                </div>
+              )}
+            </>
+          }
+        >
+          <Tabs value={tab} onValueChange={(v) => setTab(v as "rules" | "looks")}>
+            <TabsList className="grid h-auto w-full grid-cols-2">
+              <TabsTrigger value="rules" className="min-h-10">Rules</TabsTrigger>
+              <TabsTrigger value="looks" className="min-h-10">Looks</TabsTrigger>
+            </TabsList>
+            <TabsContent value="rules" className="mt-4 space-y-3">
+              <p className="text-sm">Change how pieces move and how you win.</p>
+              <div className="w-full flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">
+                  {design.rows} × {design.cols} · {design.placements.length} pieces placed
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />
+                  Mirror to Black
+                </label>
+              </div>
+              <div className="grid gap-3 xl:grid-cols-2">
+                <aside className="space-y-3">
+                  <BoardSizePicker rows={design.rows} cols={design.cols} onChange={setSize} />
+                  <PresetPicker
+                    onApply={applyPreset}
+                    userPresets={userPresets}
+                    onSaveCurrentAsPreset={saveCurrentAsPreset}
+                    onRenameUserPreset={renameUserPreset}
+                    onDeleteUserPreset={removeUserPreset}
+                  />
+                  <div className="rounded-lg border bg-card p-3 space-y-2">
+                    <h3 className="font-display text-sm font-semibold">Pawn swap</h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Convert every pawn currently on the board to (or from) a Shapeshifter Pawn.
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      <Button size="sm" variant="outline" onClick={() => swapPawns("P", "S")}>
+                        Pawns → Shapeshifters
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => swapPawns("S", "P")}>
+                        Shapeshifters → Pawns
+                      </Button>
+                    </div>
+                  </div>
+                </aside>
+                <aside className="space-y-3">
+                  <PiecePalette
+                    pieces={allPieceDefs}
+                    color={paletteColor}
+                    onColorChange={setPaletteColor}
+                    reserves={design.reserves}
+                    onReserveChange={setReserve}
+                    selectedPiece={selectedPiece}
+                    onSelectPiece={handleSelectPiece}
+                    hasSquareSelected={!!selectedSquare}
+                    removableIds={design.customPieces.map((p) => p.id)}
+                    onRemovePiece={(id) => {
+                      setDesign((d) => ({
+                        ...d,
+                        customPieces: d.customPieces.filter((p) => p.id !== id),
+                        placements: d.placements.filter((p) => p.pieceId !== id),
+                        reserves: {
+                          w: Object.fromEntries(Object.entries(d.reserves.w).filter(([k]) => k !== id)) as typeof d.reserves.w,
+                          b: Object.fromEntries(Object.entries(d.reserves.b).filter(([k]) => k !== id)) as typeof d.reserves.b,
+                        },
+                      }));
+                      if (selectedPiece === id) setSelectedPiece(null);
+                      toast.success("Removed from this game.");
+                    }}
+                  />
+                  <PieceLibraryPanel
+                    alreadyInDesign={design.customPieces.map((p) => p.id)}
+                    onAdd={(def) => {
+                      setDesign((d) => ({
+                        ...d,
+                        customPieces: d.customPieces.some((p) => p.id === def.id)
+                          ? d.customPieces
+                          : [...d.customPieces, def],
+                      }));
+                    }}
+                    onRemoveFromDesign={(id) => {
+                      setDesign((d) => ({
+                        ...d,
+                        customPieces: d.customPieces.filter((p) => p.id !== id),
+                        placements: d.placements.filter((p) => p.pieceId !== id),
+                        reserves: {
+                          w: Object.fromEntries(Object.entries(d.reserves.w).filter(([k]) => k !== id)) as typeof d.reserves.w,
+                          b: Object.fromEntries(Object.entries(d.reserves.b).filter(([k]) => k !== id)) as typeof d.reserves.b,
+                        },
+                      }));
+                      if (selectedPiece === id) setSelectedPiece(null);
+                    }}
+                  />
+                  <div className="rounded-lg border bg-card p-3 space-y-2">
+                    <h3 className="font-display text-sm font-semibold">Built-in custom pieces</h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Eleven custom pieces ship with the app: King's Hand, Archer, Dragon, Barricade, Portal, Necromancer, Shapeshifter Pawn, Juggernaut, Assassin, Wizard, and Prism. Hover any piece in the palette for details.
+                    </p>
+                  </div>
+                </aside>
+              </div>
+            </TabsContent>
+            <TabsContent value="looks" className="mt-4 space-y-5">
+              <p className="text-sm">{LOOKS_LINE}</p>
+              <LooksPanel
+                art={design.art}
+                maker={{
+                  audience,
+                  onAudience: setAudience,
+                  onArt: (art) => setDesign((d) => ({ ...d, art })),
+                  pieces: piecesInGame,
+                }}
+              />
+            </TabsContent>
+          </Tabs>
+        </BoardBeside>
       </main>
     </div>
     </VariantLooks>

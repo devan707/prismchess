@@ -1,6 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { InviteButton } from "@/components/multiplayer/InviteButton";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { publishedDesign as designOf } from "@/lib/published-design";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AppShell } from "@/components/shell/AppShell";
@@ -55,6 +58,7 @@ function Discover() {
 
   const renderCard = (g: DiscoveryGame) => (
     <Card key={g.id} className="p-4 flex flex-col">
+      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-4 -mt-4 mb-2 w-[calc(100%+2rem)] max-w-none h-auto rounded-t-[inherit]" />}
       <div className="flex items-center justify-between gap-2 mb-1">
         <h3 className="font-display font-semibold truncate">{g.name}</h3>
         {g.rows && g.cols && (
@@ -88,6 +92,8 @@ function Discover() {
               { label: "Delete permanently", destructive: true, confirm: `Delete "${g.name}"? This cannot be undone.`, onClick: async () => { await del({ data: { gameId: g.id } }); reload(); } },
             ]}
           />
+          <InviteButton name={g.name} design={() => designOf(g.slug)} variant="ghost" iconOnly />
+          <ShareGameButton slug={g.slug} name={g.name} variant="ghost" iconOnly />
           <Button size="sm" onClick={() => playPublished(g)}>
             <Play className="h-3 w-3 mr-1" /> Play
           </Button>
