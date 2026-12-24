@@ -104,12 +104,12 @@
 
   --board-light: oklch(0.92 0.02 90);
   --board-dark: oklch(0.45 0.05 280);
-  --board-highlight: oklch(0.78 0.16 90 / 0.55);
+  --board-highlight: oklch(0.87 0.1 95 / 0.62);
   --board-legal: oklch(0.74 0.18 200 / 0.6);
   --board-attack: oklch(0.78 0.18 65 / 0.7);
   --board-capture: oklch(0.65 0.24 25 / 0.8);
   --board-check: oklch(0.65 0.24 25 / 0.8);
-  --board-last: oklch(0.78 0.16 90 / 0.4);
+  --board-last: oklch(0.87 0.1 95 / 0.5);
   --board-inspect: oklch(0.78 0.18 65 / 0.6);
 }
 
