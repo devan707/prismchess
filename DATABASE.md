@@ -47,11 +47,31 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `dm_threads`, `dm_messages` — 1:1 DMs. Threads use canonical `(user_a, user_b)`.
 - `notifications`, `push_subscriptions` — in-app + web push.
 
+### Player pages
+
+- `player_page(username)` — everything `/u/$username` shows, for signed-in players only.
+  Leaves out the name until the player has chosen one, private and hidden creations, and
+  the stats while `profiles.show_stats` is off.
+- `profile_favorites` — up to three pinned pieces or games, set through `set_profile_favorites()`.
+
+### Support & email
+
+- `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
+- `email_subscribers` — people without an account who asked for updates. They count once
+  `confirmed_at` is set and `unsubscribed_at` is not. Players with an account keep their choices on `profiles`.
+  `profiles.email_choice_at` is when they answered; while it's empty, `AccountPrompts` asks once.
+- `creation_plays`, `play_notice_log` — how often others played a public piece or game,
+  and when its maker was last told. Handed out by `claim_play_notices()`.
+- `rate_limits` + `take_rate_limit()` — limits for forms that work without signing in.
+
 ### Forum & announcements
 
 - `forum_topics`, `forum_replies`, `forum_likes` — community forum.
 - `topic_suggestions` — user-submitted topic suggestions.
 - `announcements`, `announcement_reads` — admin announcements + welcome modal state.
+  An inactive one is a draft. Publishing one with `to_forum` opens a topic in the forum's
+  Updates section (`forum_topics.category = 'updates'`, with `update_kind` and `pictures`).
+- `latest_update()` — the newest "What's new" post for the home page, signed out or not.
 
 ### Admin
 

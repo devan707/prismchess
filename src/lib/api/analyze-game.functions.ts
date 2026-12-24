@@ -2,9 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
 
 const PlaybookSchema = z.object({
-  lessons: z.array(z.string()).max(24),
+  lessons: z.array(z.string().max(400)).max(24),
   pieceValueMultipliers: z.record(z.string(), z.number()).default({}),
   cautionMultiplier: z.number(),
   aggressionBonus: z.number(),
@@ -19,15 +20,15 @@ const TurnSchema = z.object({
 
 const InputSchema = z.object({
   design: z.object({
-    name: z.string().default("Custom"),
+    name: z.string().max(120).default("Custom"),
     rows: z.number().int(),
     cols: z.number().int(),
-    pieceLegend: z.string(), // "P=Pawn, W=Wizard, ..."
+    pieceLegend: z.string().max(8000), // "P=Pawn, W=Wizard, ..."
   }),
   aiSide: z.enum(["w", "b"]),
   aiDifficulty: z.enum(["easy", "medium", "hard"]),
   outcome: z.enum(["aiWon", "aiLost", "draw", "unknown"]),
-  moves: z.array(z.string()).max(400),
+  moves: z.array(z.string().max(300)).max(400),
   currentPlaybook: PlaybookSchema,
   priorTurns: z.array(TurnSchema).max(20).default([]),
   userMessage: z.string().max(2000).optional(),
@@ -135,7 +136,8 @@ export const analyzeGame = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }) => {
     const key = process.env.LOVABLE_API_KEY;
-    if (!key) throw new Error("Missing LOVABLE_API_KEY");
+    if (!key) return { ok: false as const, code: 503, error: AI_UNAVAILABLE };
+    if (!(await claimAiCall())) return { ok: false as const, code: 429, error: AI_RESTING };
 
     const gateway = createLovableAiGatewayProvider(key);
     const model = gateway("google/gemini-3-flash-preview");
@@ -194,9 +196,10 @@ export const analyzeGame = createServerFn({ method: "POST" })
       return { ok: true as const, analysis: parsed.analysis, updatedPlaybook: parsed.updatedPlaybook };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, code: 402, error: "AI credits exhausted. Add credits in Workspace → Usage." };
+      if (/402/.test(msg)) return { ok: false as const, code: 402, error: AI_UNAVAILABLE };
       if (/429/.test(msg)) return { ok: false as const, code: 429, error: "AI rate limit hit. Try again in a moment." };
-      return { ok: false as const, code: 500, error: msg };
+      console.error("Game review failed", msg);
+      return { ok: false as const, code: 500, error: AI_UNAVAILABLE };
     }
   });
 

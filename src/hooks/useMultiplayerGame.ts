@@ -92,41 +92,51 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     markFinishedFn({ data: { matchId, reason, winner } }).catch(() => {});
   }, [status, match.status, amPlayer, markFinishedFn, matchId]);
 
-  // Live updates stop when a phone puts the tab to sleep, which happens every
-  // time someone leaves to send the invite link. So catch up from the server when
-  // the tab comes back, and now and then while waiting on the other player.
+  // Load the match again from the server. Live updates are lost while a phone is
+  // locked or the connection drops, so this runs on every (re)connect and when
+  // the player comes back to the tab.
+  const getMatchFn = useServerFn(getMatch);
+  const [guestName, setGuestName] = useState<string | null>(null);
   const movesPlayed = useRef(moves.length);
   movesPlayed.current = moves.length;
-  const catchUp = useCallback(async () => {
+  const sync = useCallback(async () => {
     try {
-      const fresh = await fetchMatch({ data: { matchId } });
-      const serverMoves = (fresh.moves ?? []).map((m) => m.move as unknown as Move);
+      const fresh = await getMatchFn({ data: { matchId } });
+      const serverMoves = fresh.moves.map((m) => m.move as unknown as Move);
       // A move went through while this was on its way: this copy is out of date.
       if (serverMoves.length < movesPlayed.current) return;
-      setMoves((prev) => (serverMoves.length > prev.length ? serverMoves : prev));
-      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
-      setEvents((prev) => {
-        const known = new Set(prev.map((e) => e.id));
-        const added = ((fresh.events ?? []) as unknown as MatchEvent[]).filter((e) => !known.has(e.id));
-        return added.length ? [...prev, ...added] : prev;
-      });
+      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as MatchSnapshot), design: prev.design }));
+      setGuestName(fresh.match.guest?.display_name ?? fresh.match.guest?.username ?? null);
+      setMoves((prev) => (serverMoves.length >= prev.length ? serverMoves : prev));
+      setEvents((prev) => (fresh.events.length > prev.length ? (fresh.events as unknown as MatchEvent[]) : prev));
     } catch {
-      /* offline: the next try catches up */
+      // Offline or signed out. The next reconnect tries again.
     }
-  }, [fetchMatch, matchId]);
+  }, [getMatchFn, matchId]);
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === "visible") void sync(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
+  }, [sync]);
+  // A live update can also get lost without any sign of it, so look now and then
+  // while waiting on the other player.
   const waitingOnThem = match.status === "open" || match.status === "ready_check" || (match.status === "active" && match.turn !== myColor);
   useEffect(() => {
-    const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
-    document.addEventListener("visibilitychange", onShow);
-    window.addEventListener("online", onShow);
-    const every = waitingOnThem ? (match.status === "active" ? 10_000 : 4_000) : 0;
-    const timer = every ? window.setInterval(onShow, every) : undefined;
-    return () => {
-      document.removeEventListener("visibilitychange", onShow);
-      window.removeEventListener("online", onShow);
-      if (timer) window.clearInterval(timer);
-    };
-  }, [catchUp, waitingOnThem, match.status]);
+    if (!waitingOnThem) return;
+    const timer = window.setInterval(
+      () => { if (document.visibilityState === "visible") void sync(); },
+      match.status === "active" ? 10_000 : 4_000,
+    );
+    return () => window.clearInterval(timer);
+  }, [sync, waitingOnThem, match.status]);
+  // The opponent's name isn't known until they join.
+  useEffect(() => {
+    if (match.guest_id && !opts.initialMatch.guest_id) void sync();
+  }, [match.guest_id, opts.initialMatch.guest_id, sync]);
 
   // Realtime subscriptions
   useEffect(() => {
@@ -150,7 +160,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
             const next = [...prev];
             next[row.ply] = row.move;
             // Fill any gaps as safety (shouldn't happen)
-            for (let i = 0; i < next.length; i++) if (next[i] === undefined) return prev;
+            for (let i = 0; i < next.length; i++) if (next[i] === undefined) { void sync(); return prev; }
             return next;
           });
           if (row.move?.captured) sfx.capture(); else sfx.move();
@@ -171,9 +181,9 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
           }
         },
       )
-      .subscribe();
+      .subscribe((state) => { if (state === "SUBSCRIBED") void sync(); });
     return () => { supabase.removeChannel(channel); };
-  }, [matchId, meId]);
+  }, [matchId, meId, sync]);
 
   // A draw offer from either side is "pending" until a response or a subsequent move
   // (a new move auto-declines per chess convention).
@@ -263,12 +273,16 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
 
 
+  // Some royals take two steps in one turn, so a second move can be made before
+  // the first has reached the server. Send them one after the other.
+  const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
   const playMoveOptimistic = useCallback(
     (m: Move) => {
       const expectedPly = moves.length;
       setMoves((prev) => [...prev, m]);
       if (m.captured) sfx.capture(); else sfx.move();
-      submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } })
+      sendQueue.current = sendQueue.current
+        .then(() => submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } }))
         .catch((err: Error) => {
           // Rollback
           setMoves((prev) => prev.slice(0, expectedPly));
@@ -370,6 +384,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     state,
     status,
     terminal,
+    guestName,
     myColor,
     amPlayer,
     tryMove,

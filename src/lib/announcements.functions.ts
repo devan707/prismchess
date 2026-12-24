@@ -1,10 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
+import { MAX_PICTURES, PICTURE_SRC, UPDATES_CATEGORY, readPictures, updateLabel, type UpdatePicture } from "@/lib/updates";
 
 const KIND = z.enum([
   "welcome",
   "update",
+  "asked",
+  "question",
   "feature",
   "variant",
   "spotlight",
@@ -48,8 +52,10 @@ export const getNextUnseenAnnouncement = createServerFn({ method: "GET" })
       context.supabase.rpc("get_my_profile") as unknown as Promise<{ data: { welcomed_at: string | null } | null }>,
       context.supabase
         .from("announcements")
-        .select("id, title, body, cta_label, cta_href, kind, pinned, forum_topic_id, published_at")
+        .select("id, title, body, cta_label, cta_href, kind, pinned, pictures, forum_topic_id, published_at")
         .eq("active", true)
+        // Old news doesn't pop up for someone who just joined.
+        .gt("published_at", new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString())
         .order("pinned", { ascending: false })
         .order("published_at", { ascending: false }),
       context.supabase.from("announcement_reads").select("announcement_id").eq("user_id", context.userId),
@@ -81,6 +87,17 @@ export const markWelcomed = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** The newest "What's new" post, for the home page. Works signed out. */
+export const getLatestUpdate = createServerFn({ method: "GET" }).handler(async (): Promise<Json> => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supa.rpc("latest_update");
+  if (error) throw new Error(error.message);
+  return (data ?? null) as Json;
+});
+
 // ---------- Admin ----------
 
 export const listAllAnnouncementsAdmin = createServerFn({ method: "GET" })
@@ -89,7 +106,7 @@ export const listAllAnnouncementsAdmin = createServerFn({ method: "GET" })
     await requireAdmin(context);
     const { data, error } = await context.supabase
       .from("announcements")
-      .select("id, title, body, cta_label, cta_href, kind, pinned, active, forum_topic_id, published_at, created_at, updated_at, created_by")
+      .select("id, title, body, cta_label, cta_href, kind, pinned, active, pictures, to_forum, forum_topic_id, published_at, created_at, updated_at, created_by")
       .order("pinned", { ascending: false })
       .order("published_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -106,30 +123,43 @@ const upsertSchema = z.object({
   pinned: z.boolean().default(false),
   active: z.boolean().default(true),
   syncForumThread: z.boolean().default(true),
+  pictures: z
+    .array(z.object({ src: z.string().regex(PICTURE_SRC, "Pictures must be files in /updates/."), alt: z.string().trim().min(1).max(160) }))
+    .max(MAX_PICTURES)
+    .default([]),
 });
 
+interface Post {
+  title: string;
+  body: string;
+  kind: string;
+  pinned: boolean;
+  pictures: UpdatePicture[];
+}
+
+/** Opens the forum topic for an announcement, or brings an existing one up to date. */
 async function syncForumTopic(
   ctx: { supabase: any; userId: string },
-  opts: { existingTopicId: string | null; title: string; body: string },
-) {
-  const forumBody = `📣 Official announcement\n\n${opts.body}`;
-  if (opts.existingTopicId) {
-    const { error } = await ctx.supabase
-      .from("forum_topics")
-      .update({ title: opts.title, body: forumBody, is_announcement: true })
-      .eq("id", opts.existingTopicId);
+  existingTopicId: string | null,
+  post: Post,
+): Promise<string> {
+  const isUpdate = updateLabel(post.kind) !== null;
+  const row = {
+    title: post.title,
+    body: post.body,
+    pictures: post.pictures,
+    is_announcement: true,
+    category: isUpdate ? UPDATES_CATEGORY : null,
+    update_kind: isUpdate ? post.kind : null,
+  };
+  if (existingTopicId) {
+    const { error } = await ctx.supabase.from("forum_topics").update(row).eq("id", existingTopicId);
     if (error) throw new Error(error.message);
-    return opts.existingTopicId;
+    return existingTopicId;
   }
   const { data, error } = await ctx.supabase
     .from("forum_topics")
-    .insert({
-      title: opts.title,
-      body: forumBody,
-      author_id: ctx.userId,
-      is_announcement: true,
-      is_pinned: true,
-    })
+    .insert({ ...row, author_id: ctx.userId, is_pinned: post.pinned })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -141,14 +171,8 @@ export const createAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => upsertSchema.parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    let forumTopicId: string | null = null;
-    if (data.syncForumThread) {
-      forumTopicId = await syncForumTopic(context, {
-        existingTopicId: null,
-        title: data.title,
-        body: data.body,
-      });
-    }
+    // An inactive announcement is a draft, so nothing reaches the forum yet.
+    const forumTopicId = data.syncForumThread && data.active ? await syncForumTopic(context, null, data) : null;
     const { data: row, error } = await context.supabase
       .from("announcements")
       .insert({
@@ -159,6 +183,8 @@ export const createAnnouncement = createServerFn({ method: "POST" })
         cta_href: data.ctaHref ?? null,
         pinned: data.pinned,
         active: data.active,
+        pictures: data.pictures as unknown as Json,
+        to_forum: data.syncForumThread,
         forum_topic_id: forumTopicId,
         created_by: context.userId,
       })
@@ -177,18 +203,14 @@ export const updateAnnouncement = createServerFn({ method: "POST" })
     await requireAdmin(context);
     const { data: existing, error: fetchErr } = await context.supabase
       .from("announcements")
-      .select("forum_topic_id")
+      .select("forum_topic_id, active")
       .eq("id", data.id)
       .single();
     if (fetchErr) throw new Error(fetchErr.message);
 
     let forumTopicId: string | null = existing.forum_topic_id;
-    if (data.syncForumThread) {
-      forumTopicId = await syncForumTopic(context, {
-        existingTopicId: existing.forum_topic_id,
-        title: data.title,
-        body: data.body,
-      });
+    if (data.syncForumThread && data.active) {
+      forumTopicId = await syncForumTopic(context, existing.forum_topic_id, data);
     }
 
     const { error } = await context.supabase
@@ -201,7 +223,10 @@ export const updateAnnouncement = createServerFn({ method: "POST" })
         cta_href: data.ctaHref ?? null,
         pinned: data.pinned,
         active: data.active,
+        pictures: data.pictures as unknown as Json,
+        to_forum: data.syncForumThread,
         forum_topic_id: forumTopicId,
+        ...(data.active && !existing.active ? { published_at: new Date().toISOString() } : {}),
       })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -230,9 +255,24 @@ export const toggleActive = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
+    const { data: row, error: rowErr } = await context.supabase
+      .from("announcements")
+      .select("title, body, kind, pinned, pictures, active, to_forum, forum_topic_id")
+      .eq("id", data.id)
+      .single();
+    if (rowErr) throw new Error(rowErr.message);
+    const publishing = data.active && !row.active;
+    const topicId =
+      publishing && row.to_forum
+        ? await syncForumTopic(context, row.forum_topic_id, { ...row, pictures: readPictures(row.pictures) })
+        : row.forum_topic_id;
     const { error } = await context.supabase
       .from("announcements")
-      .update({ active: data.active })
+      .update({
+        active: data.active,
+        forum_topic_id: topicId,
+        ...(publishing ? { published_at: new Date().toISOString() } : {}),
+      })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

@@ -15,7 +15,7 @@ async function cardFor(kind: string, id: string): Promise<ShareCard | null> {
     const g = BUILTIN_GAMES.find((x) => x.id === id);
     return g ? { name: g.name, below: ["Play it free in your browser."], design: g.build() } : null;
   }
-  const { publicProfiles } = await import("@/lib/public-names.server");
+  const { publicProfiles } = await import("@/lib/public-profiles.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const nameOf = async (userId: string) => {
     const p = (await publicProfiles([userId])).get(userId);

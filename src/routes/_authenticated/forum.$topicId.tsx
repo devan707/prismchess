@@ -7,10 +7,13 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Gamepad2, Heart, Pin, Play, Star } from "lucide-react";
+import { ArrowLeft, Gamepad2, Heart, Megaphone, Pin, Play, Star } from "lucide-react";
 import { toast } from "sonner";
 import { saveDesign } from "@/game/design";
 import type { Design, PieceDef } from "@/game/types";
+import { PostBody } from "@/components/announcements/PostBody";
+import { ReportDialog } from "@/components/social/ReportDialog";
+import { updateLabel } from "@/lib/updates";
 import { PieceById } from "@/components/chess/PieceGlyph";
 
 export const Route = createFileRoute("/_authenticated/forum/$topicId")({
@@ -66,6 +69,11 @@ function TopicPage() {
         <article className={`rounded-xl border bg-card p-5 ${topic.is_featured ? "border-primary/60 bg-primary/5" : ""}`}>
           <div className="flex items-center gap-2 flex-wrap mb-2">
             {topic.is_pinned && <Pin className="h-3.5 w-3.5 text-muted-foreground" aria-label="Pinned" />}
+            {updateLabel(topic.update_kind) && (
+              <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
+                <Megaphone className="h-3 w-3" /> {updateLabel(topic.update_kind)}
+              </span>
+            )}
             {topic.is_featured && (
               <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
                 <Star className="h-3 w-3" /> Featured
@@ -76,7 +84,7 @@ function TopicPage() {
           <p className="text-xs text-muted-foreground mt-1">
             by {topic.author?.display_name ?? topic.author?.username ?? "unknown"} · {new Date(topic.created_at).toLocaleString()}
           </p>
-          <p className="mt-4 whitespace-pre-wrap text-sm">{topic.body}</p>
+          <div className="mt-4"><PostBody body={topic.body} pictures={topic.pictures} /></div>
           {topic.shared_design && (
             <div className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-3 flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-sm min-w-0">
@@ -145,12 +153,15 @@ function TopicPage() {
                   >
                     <Heart className={`h-3 w-3 ${r.liked_by_me ? "fill-current" : ""}`} /> {r.like_count}
                   </button>
+                  <span className="inline-flex items-center gap-1">
+                  <ReportDialog targetType="forum_reply" targetId={r.id} />
                   <AdminMenu
                     show={isModOrAdmin}
                     actions={[
                       { label: "Delete reply", destructive: true, confirm: "Delete this reply?", onClick: async () => { await delReply({ data: { replyId: r.id } }); load(); } },
                     ]}
                   />
+                  </span>
                 </div>
               </li>
             ))}

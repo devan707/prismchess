@@ -12,6 +12,9 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { LOADING_SCREEN_CSS, LoadingScreen } from "../components/shell/LoadingScreen";
+
+const FONTS = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap";
 
 function NotFoundComponent() {
   return (
@@ -102,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#0a0612" },
+      { name: "theme-color", content: "#0B3D2E" },
       { title: "Prism Chess — Design your own variant" },
       { name: "description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
       { name: "author", content: "Prism Chess" },
@@ -113,8 +116,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Prism Chess — Design your own variant" },
       { name: "twitter:description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
-      { property: "og:image", content: "https://prismchess.app/og-banner.jpg" },
-      { name: "twitter:image", content: "https://prismchess.app/og-banner.jpg" },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg" },
     ],
     links: [
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
@@ -122,8 +125,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" },
       { rel: "stylesheet", href: appCss },
+    ],
+    scripts: [
+      // Added by script so a slow font server can't hold back the first screen.
+      { children: `(function(d){var l=d.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(FONTS)};d.head.appendChild(l)})(document)` },
     ],
   }),
   shellComponent: RootShell,
@@ -134,11 +140,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <style dangerouslySetInnerHTML={{ __html: LOADING_SCREEN_CSS }} />
+        <noscript>
+          <style dangerouslySetInnerHTML={{ __html: "#pc-loading{display:none}" }} />
+        </noscript>
         <HeadContent />
       </head>
       <body>
+        <LoadingScreen />
         {children}
         <Scripts />
       </body>

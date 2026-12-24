@@ -29,6 +29,8 @@ import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
 import { AiThinkingIndicator } from "@/components/chess/AiThinkingIndicator";
 import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
+import { EmailAsk } from "@/components/EmailAsk";
+import { emailAskAudience, type EmailAskAudience } from "@/lib/email-ask";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -275,6 +277,17 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
     const t = setTimeout(() => setShowEndModal(true), 2200);
     return () => clearTimeout(t);
   }, [terminal]);
+
+  // After a full game, not one they gave up on, ask about email now and then.
+  const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
+  useEffect(() => {
+    if (!terminal || resignedBy) { setAskEmail(null); return; }
+    let cancelled = false;
+    emailAskAudience()
+      .then((who) => { if (!cancelled) setAskEmail(who); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [terminal, resignedBy]);
 
   // Persist the finished solo game once (if the user is signed in).
   const recordSoloFn = useServerFn(recordSoloGame);
@@ -618,6 +631,11 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
         >
           <div className="bg-card border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3">
             <div className="font-display text-xl font-bold">{statusLabel}</div>
+            {askEmail && (
+              <div className="rounded-lg border p-3">
+                <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <Button onClick={() => setReviewOpen(true)} variant="secondary">
                 <Brain className="h-4 w-4 mr-1" /> Review with AI

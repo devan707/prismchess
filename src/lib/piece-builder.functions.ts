@@ -410,7 +410,7 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
       created_at: string; author_id: string; image_url: string | null; is_hidden: boolean;
       is_featured: boolean; remixed_from_id: string | null; movement_summary: string | null;
     };
-    const { publicProfiles } = await import("@/lib/public-names.server");
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
     const prof = (await publicProfiles([typedRow.author_id])).get(typedRow.author_id) ?? null;
     // Look up the remix origin (only if still public/visible) for credit display.
     let remixedFrom: { slug: string; name: string; author: { username: string; display_name: string | null } | null } | null = null;
@@ -421,11 +421,10 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
         .eq("id", typedRow.remixed_from_id)
         .maybeSingle();
       if (orig && orig.visibility === "public" && !orig.is_hidden) {
-        const origProf = (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null;
-        remixedFrom = { slug: orig.slug, name: orig.name, author: (origProf ?? null) as { username: string; display_name: string | null } | null };
+        remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
-    return { ...typedRow, author: (prof ?? null) as { username: string; display_name: string | null } | null, remixedFrom };
+    return { ...typedRow, author: prof, remixedFrom };
   });
 
 // ---------- Forum showcase: anyone (signed-in) can create a topic for a piece ----------
@@ -499,7 +498,7 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
     // Verify caller owns the piece.
     const { data: piece, error: pErr } = await context.supabase
       .from("custom_pieces")
-      .select("id, author_id")
+      .select("id, author_id, name")
       .eq("id", data.pieceId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
@@ -515,6 +514,18 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    // The request is saved. A failed notice must never fail the player's save.
+    try {
+      const { notifyAdmins } = await import("./notify-admins.server");
+      await notifyAdmins({
+        kind: "ability_request",
+        title: `New request for "${piece.name}"`,
+        body: data.requestText,
+        link: "/admin/reports?tab=abilities",
+      });
+    } catch (e) {
+      console.warn("[ability-request] admin notice failed:", (e as Error).message);
+    }
     return { id: row.id };
   });
 

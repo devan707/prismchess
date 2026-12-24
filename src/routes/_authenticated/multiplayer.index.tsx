@@ -82,7 +82,8 @@ function LobbyPage() {
     }
   };
 
-  const activeMine = mine.filter((m) => m.status === "active" || m.status === "open" || m.status === "ready_check");
+  const readyMine = mine.filter((m) => m.status === "ready_check");
+  const activeMine = [...readyMine, ...mine.filter((m) => m.status === "active" || m.status === "open")];
   const finishedMine = mine.filter((m) => m.status === "finished" || m.status === "aborted");
 
   return (
@@ -138,6 +139,11 @@ function LobbyPage() {
 
         <section>
           <h2 className="font-display text-lg font-semibold mb-3">Your games</h2>
+          {readyMine.length > 0 && (
+            <p className="text-sm text-muted-foreground mb-3">
+              Someone is waiting to play you. Open the game and tap Ready to start the clock.
+            </p>
+          )}
           {activeMine.length === 0 && finishedMine.length === 0 ? (
             <div className="rounded-xl border border-dashed bg-card/40 p-6 text-center text-sm text-muted-foreground">
               You haven't played any multiplayer games yet.
@@ -174,14 +180,18 @@ function MyMatchRow({ m }: { m: MyMatch }) {
         : m.result === myColor
           ? "You won"
           : "You lost"
+      : m.status === "aborted"
+        ? "Not played"
       : m.status === "open"
         ? "Waiting for opponent"
+      : m.status === "ready_check"
+        ? "Ready to start"
         : (m.turn === myColor ? "Your move" : "Their move");
   return (
     <Link
       to="/multiplayer/$matchId"
       params={{ matchId: m.id }}
-      className="block rounded-lg border bg-card p-3 hover:border-primary transition"
+      className={`block rounded-lg border bg-card p-3 hover:border-primary transition ${m.status === "ready_check" ? "border-primary ring-1 ring-primary" : ""}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

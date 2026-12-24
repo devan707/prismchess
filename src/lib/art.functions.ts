@@ -216,7 +216,7 @@ export const listArtForReview = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const rows = (found ?? []) as Row[];
     const ids = (k: ArtKind) => rows.filter((r) => r.kind === k).map((r) => r.target_id);
-    const { publicProfiles } = await import("@/lib/public-names.server");
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
     const [people, pieces, games, reports, waiting] = await Promise.all([
       publicProfiles(rows.map((r) => r.owner_id)),
       db.from("custom_pieces").select("id, name, slug, visibility").in("id", ids("piece")),

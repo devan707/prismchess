@@ -3,7 +3,8 @@ import { expect, test } from "bun:test";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { allLegalMoves } from "../src/game/moves";
 import type { Color, Move } from "../src/game/types";
-import { currentState, designProblem, refereeMove } from "../src/lib/match-rules";
+import { designProblem } from "../src/lib/match-rules";
+import { matchState, playMatchMove } from "../src/game/match";
 import { checkImage } from "../src/lib/image-check";
 import { cleanDesignArt, isOwnArtUrl } from "../src/lib/art-url";
 import { clearBackground, contentBox, edgeColours, frameBox, hasClearParts, holdView, viewFor, type Pixels } from "../src/lib/image-edit";
@@ -21,14 +22,14 @@ test("the referee accepts every legal move of every built-in game and nothing el
     expect(designProblem(design)).toBeNull();
     const played: Move[] = [];
     for (let ply = 0; ply < 24; ply++) {
-      const state = currentState(design, played);
+      const state = matchState(design, played);
       const legal = allLegalMoves(state);
       if (!legal.length) break;
       const pick = legal[Math.floor(random() * legal.length)];
       const other: Color = state.turn === "w" ? "b" : "w";
-      expect(refereeMove(design, played, pick, other).ok).toBe(false);
-      const res = refereeMove(design, played, JSON.parse(JSON.stringify(pick)), state.turn);
-      if (!res.ok) throw new Error(`${g.id} ply ${ply}: ${res.error} ${JSON.stringify(pick)}`);
+      expect(playMatchMove(design, played, other, pick).ok).toBe(false);
+      const res = playMatchMove(design, played, state.turn, JSON.parse(JSON.stringify(pick)));
+      if (!res.ok) throw new Error(`${g.id} ply ${ply}: ${res.reason} ${JSON.stringify(pick)}`);
       played.push(res.move);
       if (res.status.kind !== "ongoing" && res.status.kind !== "check") break;
     }
@@ -37,10 +38,10 @@ test("the referee accepts every legal move of every built-in game and nothing el
 
 test("made-up moves are refused", () => {
   const design = BUILTIN_GAMES[0].build();
-  const [real] = allLegalMoves(currentState(design, []));
-  expect(refereeMove(design, [], { ...real, to: { r: 7, c: 4 } }, "w").ok).toBe(false);
-  expect(refereeMove(design, [], { ...real, from: { r: 99, c: -1 } }, "w").ok).toBe(false);
-  expect(refereeMove(design, [], {} as Move, "w").ok).toBe(false);
+  const [real] = allLegalMoves(matchState(design, []));
+  expect(playMatchMove(design, [], "w", { ...real, to: { r: 7, c: 4 } }).ok).toBe(false);
+  expect(playMatchMove(design, [], "w", { ...real, from: { r: 99, c: -1 } }).ok).toBe(false);
+  expect(playMatchMove(design, [], "w", {} as Move).ok).toBe(false);
 });
 
 test("pictures lose everything that isn't the picture", () => {

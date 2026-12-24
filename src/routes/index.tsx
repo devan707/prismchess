@@ -15,9 +15,10 @@ import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listDiscoveryGames } from "@/lib/social.functions";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { AppShell } from "@/components/shell/AppShell";
+import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { Card } from "@/components/ui/card";
 import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer } from "lucide-react";
-import logoUrl from "@/assets/logo.png";
+import logoUrl from "@/assets/logo.webp";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PIECE_LIBRARY } from "@/game/pieces";
 
@@ -28,11 +29,11 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play vs AI, and discuss strategy." },
       { property: "og:title", content: "Prism Chess" },
       { property: "og:description", content: "Design your own chess variant. Rule the board." },
-      { property: "og:image", content: "/og-banner.jpg" },
-      { property: "og:url", content: "https://mini-chess-buddy.lovable.app/" },
-      { name: "twitter:image", content: "/og-banner.jpg" },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg" },
+      { property: "og:url", content: "https://www.prismchess.app/" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg" },
     ],
-    links: [{ rel: "canonical", href: "https://mini-chess-buddy.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://www.prismchess.app/" }],
   }),
   component: Home,
 });
@@ -179,6 +180,8 @@ function Home() {
   return (
     <AppShell showPlayCta>
       <div className="space-y-6">
+        <WhatsNewCard />
+
         {/* RESUME */}
         {(activeMatch || lastVariant) && (
           <section className="space-y-2">

@@ -79,10 +79,10 @@ function MatchPage() {
     return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading match…</div>;
   }
 
-  return <Game matchId={matchId} bootstrap={bootstrap} onFriendJoined={load} />;
+  return <Game matchId={matchId} bootstrap={bootstrap} />;
 }
 
-function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>>; onFriendJoined: () => void }) {
+function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>> }) {
   const { user } = Route.useRouteContext();
   const initialMatch: MatchSnapshot = {
     id: bootstrap.match.id,
@@ -116,7 +116,6 @@ function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstr
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
       playingAsGuest={isGuestUser(user)}
-      onFriendJoined={onFriendJoined}
     />
     </VariantLooks>
   );
@@ -131,10 +130,9 @@ interface AGV {
   hostName: string;
   guestName: string | null;
   playingAsGuest: boolean;
-  onFriendJoined: () => void;
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, onFriendJoined }: AGV) {
+function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: initialGuestName, playingAsGuest }: AGV) {
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -159,6 +157,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
   } = game;
+  const guestName = game.guestName ?? initialGuestName;
 
   // When the rematch is accepted (by either side), both clients see the
   // accept event arrive via realtime and navigate to the new match.
@@ -182,7 +181,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     if (match.status !== "active") return;
     if (match.turn !== opponentColor) return;
     if (oppRemaining > 0) return;
-    if (match.time_control === "3day") return; // not auto-claimed on per-move 3day for simplicity
+    if (match.time_control === "3day") return; // slow games have a Claim win button instead
     setTimeoutClaimed(true);
     claimFn({ data: { matchId } }).catch(() => setTimeoutClaimed(false));
   }, [oppRemaining, match.status, match.turn, opponentColor, amPlayer, claimFn, matchId, timeoutClaimed, match.time_control]);
@@ -222,6 +221,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     banner = "Waiting for opponent…";
   } else if (match.status === "ready_check") {
     banner = myReady ? (oppReady ? "Starting…" : "Waiting for opponent to ready up") : "Tap Ready to start";
+  } else if (match.status === "aborted") {
+    banner = "This game was never started";
   } else if (match.status === "finished") {
     const winnerLabel = match.result === "draw" ? "Draw" :
       match.result === myColor ? "You won" : "You lost";
@@ -269,12 +270,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       navigate({ to: "/" });
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't cancel"); }
   };
-
-  // The friend's name isn't in the live update, so fetch it once they sit down.
-  const seatTaken = !!match.guest_id;
-  useEffect(() => {
-    if (seatTaken && !guestName) onFriendJoined();
-  }, [seatTaken, guestName, onFriendJoined]);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -349,6 +344,14 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             </div>
             {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} />}
             <Button variant="ghost" size="sm" className="w-full" onClick={handleCancelInvite}>Cancel this invite</Button>
+          </div>
+        )}
+        {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
+          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-2 text-sm">
+            <span>Your opponent ran out of time for this move.</span>
+            <Button size="sm" onClick={() => claimFn({ data: { matchId } }).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
+              Claim win
+            </Button>
           </div>
         )}
         <PlayerStrip name={topName} time={topTime} isTurn={topIsTurn} tc={match.time_control} />

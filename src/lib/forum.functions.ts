@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { UPDATES_CATEGORY } from "@/lib/updates";
 import type { Database } from "@/integrations/supabase/types";
 
 type Json = Database["public"]["Tables"]["forum_topics"]["Row"]["shared_design"];
@@ -29,12 +30,14 @@ export const listTopics = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     let q = context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, shared_design, shared_design_name")
+      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, update_kind, shared_design, shared_design_name")
       .order("is_pinned", { ascending: false })
       .order("is_featured", { ascending: false })
       .order("last_activity_at", { ascending: false })
       .limit(50);
     if (data?.category) q = q.eq("category", data.category);
+    // News has its own section, so it never buries what players start.
+    else q = q.or(`category.is.null,category.neq.${UPDATES_CATEGORY}`);
     const { data: topics, error } = await q;
     if (error) throw new Error(error.message);
     const authorIds = Array.from(new Set((topics ?? []).map((t) => t.author_id)));
@@ -65,7 +68,7 @@ export const getTopic = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, created_at, is_featured, is_pinned, shared_design, shared_design_name, shared_piece_id, is_showcase")
+      .select("id, title, body, author_id, reply_count, like_count, created_at, is_featured, is_pinned, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, is_showcase")
       .eq("id", data.topicId)
       .maybeSingle();
     if (error) throw new Error(error.message);

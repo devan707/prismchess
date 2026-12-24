@@ -10,13 +10,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Pin, MessageSquare } from "lucide-react";
+import { updateLabel } from "@/lib/updates";
+import { PostBody } from "./PostBody";
 
 export interface AnnouncementForModal {
   id: string;
   title: string;
   body: string;
   kind: string;
-  pinned: boolean;
+  pinned?: boolean;
+  pictures?: unknown;
   cta_label: string | null;
   cta_href: string | null;
   forum_topic_id: string | null;
@@ -35,7 +38,7 @@ export function AnnouncementModal({
   const a = announcement;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onDismiss(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             {a.pinned && (
@@ -43,15 +46,15 @@ export function AnnouncementModal({
                 <Pin className="h-3 w-3" /> Pinned
               </Badge>
             )}
-            <Badge variant="outline" className="text-[10px] capitalize">{a.kind}</Badge>
+            <Badge variant="outline" className="text-[10px] first-letter:uppercase">{updateLabel(a.kind) ?? a.kind}</Badge>
           </div>
           <DialogTitle className="font-display">{a.title}</DialogTitle>
           <DialogDescription className="text-xs">
             {new Date(a.published_at).toLocaleDateString()}
           </DialogDescription>
         </DialogHeader>
-        <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-          {a.body}
+        <div className="text-foreground/90">
+          <PostBody body={a.body} pictures={a.pictures} />
         </div>
         <DialogFooter className="gap-2 sm:gap-2 flex-col-reverse sm:flex-row">
           <Button variant="ghost" onClick={onDismiss}>Dismiss</Button>
