@@ -1,0 +1,11 @@
+{
+  "id": "emerald",
+  "name": "Emerald",
+  "author": "Prism Chess",
+  "order": 1,
+  "board": "slate",
+  "finish": {
+    "white": { "line": "#0b3d2e", "rim": "#d9a441", "fill": "#fdf6e3" },
+    "black": { "line": "#dfb35f", "rim": "#1f7a55", "fill": "#12211d" }
+  }
+}

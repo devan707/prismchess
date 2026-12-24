@@ -22,6 +22,8 @@ import {
 import { toast } from "sonner";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { LookSheet } from "@/components/looks/LookSheet";
+import { VariantLooks } from "@/looks/context";
 import { adminCancelMatch } from "@/lib/admin.functions";
 import { Shield } from "lucide-react";
 
@@ -99,6 +101,7 @@ function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<Retu
   const initialEvents = (bootstrap.events ?? []) as unknown as MatchEvent[];
 
   return (
+    <VariantLooks art={initialMatch.design.art}>
     <ActiveGameView
       matchId={matchId}
       meId={bootstrap.meId}
@@ -109,6 +112,7 @@ function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<Retu
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
     />
+    </VariantLooks>
   );
 }
 
@@ -257,6 +261,7 @@ function ActiveGameView({ matchId, meId, shareToken, initialMatch, initialMoves,
         </Link>
         <div className="text-sm font-display truncate">{banner}</div>
         <div className="flex items-center gap-1">
+          <LookSheet art={match.design.art} />
           {opponentId && amPlayer && (
             <Button variant="ghost" size="icon" aria-label="Add friend" title="Add opponent as friend" onClick={handleAddFriend}>
               <UserPlus className="h-4 w-4" />

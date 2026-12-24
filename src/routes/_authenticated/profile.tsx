@@ -13,6 +13,7 @@ import { ArrowLeft, Bell, BellOff } from "lucide-react";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
+import { MyLooks } from "@/components/looks/LookSheet";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { setShowStats } from "@/lib/player-page.functions";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
@@ -292,6 +293,11 @@ function ProfilePage() {
           </p>
           <PlayPrefsForm value={prefs} onChange={updatePrefs} />
           <p className="text-[11px] text-muted-foreground mt-2">Saved automatically.</p>
+        </section>
+
+        <section className="mt-10">
+          <h2 className="font-display text-lg font-semibold mb-3">Pieces and board</h2>
+          <MyLooks />
         </section>
 
         <section className="mt-10">

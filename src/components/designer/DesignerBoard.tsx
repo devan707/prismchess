@@ -2,6 +2,7 @@ import type { Design, PieceDef, PieceId, Placement, Square } from "@/game/types"
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { juggPartnerCandidates } from "@/game/design";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
+import { squareStyle, useLooks } from "@/looks/context";
 
 interface Props {
   design: Design;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function DesignerBoard({ design, registry, onChange, mirror, selectedSquare, onSelectSquare }: Props) {
+  const { board: theme } = useLooks();
   const { rows, cols } = design;
   const grid: (Placement | null)[][] = Array.from({ length: rows }, () => Array(cols).fill(null));
   for (const p of design.placements) {
@@ -102,7 +104,7 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
             <div
               key={`${r}-${c}`}
               className={`relative flex items-center justify-center select-none cursor-pointer ${isSelected ? "ring-2 ring-inset ring-primary z-10" : ""}`}
-              style={{ background: light ? "var(--color-board-light)" : "var(--color-board-dark)" }}
+              style={squareStyle(theme, light)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, { r, c })}
               onClick={() => handleClick({ r, c })}
@@ -122,7 +124,7 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
                   <PieceGlyph
                     piece={{ id: placement.pieceId, color: placement.color }}
                     def={def}
-                    className="text-[clamp(1.6rem,7vw,3.5rem)]"
+                    className="h-[94%] w-[94%] text-[clamp(1.6rem,7vw,3.5rem)]"
                   />
                 </span>
               )}
