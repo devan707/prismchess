@@ -1,7 +1,7 @@
 import { endArtPass } from "@/lib/art.functions";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAccountName } from "@/hooks/useAccountName";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LogIn, User as UserIcon, LogOut, MessagesSquare, Users, Mail, LifeBuoy } from "@/components/icons";
@@ -11,20 +11,13 @@ import { cancelMyOpenChallenges } from "@/lib/push.functions";
 import { NotificationsToggle } from "@/components/NotificationsToggle";
 
 export function UserMenu() {
-  const [email, setEmail] = useState<string | null>(null);
+  const name = useAccountName();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setEmail(session?.user?.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
 
-  if (!email) {
+  if (!name) {
     return (
       <Link to="/auth">
         <Button size="sm" variant="outline" className="gap-2">
@@ -54,11 +47,11 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <Button size="sm" variant="outline" className="gap-2">
           <UserIcon className="h-4 w-4" />
-          <span className="hidden sm:inline max-w-[10ch] truncate">{email}</span>
+          <span className="hidden sm:inline max-w-[10ch] truncate">{name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="z-[100]">
-        <DropdownMenuLabel className="truncate max-w-[16rem]">{email}</DropdownMenuLabel>
+        <DropdownMenuLabel className="truncate max-w-[16rem]">{name}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate({ to: "/profile" })}>
           <UserIcon className="h-4 w-4 mr-2" /> Profile

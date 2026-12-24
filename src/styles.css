@@ -203,13 +203,13 @@
    light one, so it stands out on both. */
 @utility prism-main {
   color: #161921;
-  background-color: #e9ebf1;
+  background-color: #eceef3;
   background-image:
-    radial-gradient(42% 150% at 0% 50%, oklch(0.84 0.09 15 / 0.85), transparent),
-    radial-gradient(34% 90% at 26% 0%, oklch(0.93 0.07 85 / 0.8), transparent),
-    radial-gradient(34% 90% at 52% 100%, oklch(0.91 0.07 155 / 0.7), transparent),
-    radial-gradient(34% 90% at 78% 0%, oklch(0.88 0.06 240 / 0.7), transparent),
-    radial-gradient(42% 150% at 100% 50%, oklch(0.84 0.09 310 / 0.85), transparent);
+    radial-gradient(26% 140% at 0% 50%, oklch(0.87 0.065 15 / 0.75), transparent),
+    radial-gradient(30% 60% at 24% 0%, oklch(0.94 0.05 85 / 0.6), transparent),
+    radial-gradient(32% 60% at 50% 100%, oklch(0.92 0.05 155 / 0.5), transparent),
+    radial-gradient(30% 60% at 76% 0%, oklch(0.9 0.045 240 / 0.6), transparent),
+    radial-gradient(26% 140% at 100% 50%, oklch(0.86 0.065 310 / 0.75), transparent);
   box-shadow:
     inset 0 0 0 1px oklch(1 0 0 / 0.75),
     0 1px 5px oklch(0 0 0 / 0.5);
