@@ -58,6 +58,7 @@ function Discover() {
 
   const renderCard = (g: DiscoveryGame) => (
     <Card key={g.id} className="p-4 flex flex-col">
+      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-4 -mt-4 mb-2 w-[calc(100%+2rem)] max-w-none h-auto rounded-t-[inherit]" />}
       <div className="flex items-center justify-between gap-2 mb-1">
         <h3 className="font-display font-semibold truncate">{g.name}</h3>
         {g.rows && g.cols && (

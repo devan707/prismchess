@@ -7,7 +7,11 @@ import { Flag } from "lucide-react";
 import { submitReport } from "@/lib/social.functions";
 import { toast } from "sonner";
 
-type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game";
+type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game" | "piece" | "cover" | "avatar";
+
+const NAMES: Partial<Record<TargetType, string>> = {
+  user: "player", dm_message: "message", match_message: "message", cover: "game or its cover", piece: "piece or its picture", avatar: "profile picture",
+};
 
 interface Props {
   targetType: TargetType;
@@ -28,7 +32,7 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
     setBusy(true);
     try {
       await send({ data: { targetType, targetId, reason: reason.trim() } });
-      toast.success("Thanks — our team will review this report.");
+      toast.success("Thanks. We'll look at it.");
       setOpen(false);
       setReason("");
     } catch (e) {
@@ -41,12 +45,12 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={variant} size={size} className="gap-1">
+        <Button variant={variant} size={size} className="gap-1" aria-label={label || "Report"}>
           <Flag className="h-3 w-3" /> {size !== "icon" && label}
         </Button>
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Report this {targetType.replace("_", " ")}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Report this {NAMES[targetType] ?? targetType}</DialogTitle></DialogHeader>
         <Textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}

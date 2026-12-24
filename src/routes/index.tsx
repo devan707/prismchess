@@ -281,7 +281,9 @@ function Home() {
                         style={{ background: signatureTileGradient(`pub:${g.id}`) }}
                       >
                         <div aria-hidden className="absolute inset-0 pointer-events-none" style={CHESSBOARD_OVERLAY_STYLE_WIDE} />
-                        {isCastleSiege ? (
+                        {g.cover_url ? (
+                          <img src={g.cover_url} alt="" loading="lazy" className="absolute inset-0 z-10 h-full w-full object-cover" />
+                        ) : isCastleSiege ? (
                           <img
                             src={juggernautArt}
                             alt=""
@@ -360,6 +362,7 @@ function Home() {
                 {discovery.newest.slice(0, 10).map((g) => (
                   <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className="w-56 shrink-0 snap-start block">
                     <Card className="p-3 h-full flex flex-col hover:border-primary transition">
+                      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-3 -mt-3 mb-2 w-[calc(100%+1.5rem)] max-w-none h-auto rounded-t-[inherit]" />}
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="font-semibold truncate text-sm">{g.name}</div>
                         {g.rows && g.cols && (
@@ -402,6 +405,7 @@ function Home() {
                 {discovery.popular.slice(0, 10).map((g) => (
                   <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className="w-56 shrink-0 snap-start block">
                     <Card className="p-3 h-full flex flex-col hover:border-primary transition">
+                      {g.cover_url && <img src={g.cover_url} alt="" loading="lazy" width={1200} height={630} className="-mx-3 -mt-3 mb-2 w-[calc(100%+1.5rem)] max-w-none h-auto rounded-t-[inherit]" />}
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="font-semibold truncate text-sm">{g.name}</div>
                         {g.rows && g.cols && (

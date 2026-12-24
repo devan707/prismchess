@@ -59,6 +59,9 @@ export interface PieceDef {
   /** Optional uploaded image URL (PNG 300×300 with transparent background).
    *  When set, takes precedence over `glyph`/`emoji` for rendering. */
   imageUrl?: string;
+  /** How to draw `imageUrl`: "color" as it is, "shape" as a one-colour shape in
+   *  the side's colour. Older pieces have none and count as "shape". */
+  artStyle?: "color" | "shape";
   /** Movement (and capture if `capture` not given). Legacy single-pattern. */
   movement?: MovementSpec;
   /** Optional separate capture pattern. */

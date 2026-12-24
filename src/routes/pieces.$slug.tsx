@@ -16,6 +16,7 @@ import {
 } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
+import { ReportDialog } from "@/components/social/ReportDialog";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { ArrowLeft, Heart, MessageSquarePlus, Wand2, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -209,6 +210,7 @@ function PieceDetail() {
               <button onClick={onLike} className="text-sm flex items-center gap-1 text-muted-foreground hover:text-rose-500">
                 <Heart className="h-4 w-4" /> {piece.like_count}
               </button>
+              {authed && <ReportDialog targetType="piece" targetId={piece.id} size="icon" label="" />}
             </div>
           </div>
         </section>

@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ImagePlus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  clearBackground, contentBox, drawView, edgeColours, exportView, frameBox, hasClearParts, holdView, openPicture, viewFor,
+  type View,
+} from "@/lib/image-edit";
+import type { ArtKind } from "@/lib/art.functions";
+
+export type EditedArt = { blob: Blob; style: "color" | "shape" };
+
+const SETUP: Record<ArtKind, { title: string; help: string; width: number; height: number; type: "image/png" | "image/jpeg" }> = {
+  piece: { title: "Your piece", help: "Drag to move it, slide to resize it.", width: 300, height: 300, type: "image/png" },
+  cover: { title: "Your cover", help: "Drag to choose what shows.", width: 1200, height: 630, type: "image/jpeg" },
+  avatar: { title: "Your picture", help: "Drag to choose what shows.", width: 512, height: 512, type: "image/jpeg" },
+};
+const MAX_ZOOM = 8;
+
+/** Button that asks for a photo or drawing, then opens the editor on it. */
+export function ArtPickButton({ kind, onDone, label, busy, variant = "outline" }: {
+  kind: ArtKind;
+  onDone: (art: EditedArt) => void | Promise<void>;
+  label: string;
+  busy?: boolean;
+  variant?: "outline" | "default";
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<HTMLCanvasElement | null>(null);
+
+  const open = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setSource(await openPicture(file));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn't open that picture.");
+    }
+  };
+
+  return (
+    <>
+      <Button type="button" variant={variant} className="min-h-11" disabled={busy} onClick={() => input.current?.click()}>
+        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : label}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        aria-label={label}
+        className="hidden"
+        onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }}
+      />
+      {source && (
+        <ArtEditor
+          kind={kind}
+          source={source}
+          onClose={() => setSource(null)}
+          onDone={(art) => { setSource(null); void onDone(art); }}
+        />
+      )}
+    </>
+  );
+}
+
+function ArtEditor({ kind, source, onClose, onDone }: {
+  kind: ArtKind; source: HTMLCanvasElement; onClose: () => void; onDone: (art: EditedArt) => void;
+}) {
+  const setup = SETUP[kind];
+  const aspect = setup.width / setup.height;
+  const isPiece = kind === "piece";
+  const pixels = useMemo(() => source.getContext("2d")!.getImageData(0, 0, source.width, source.height), [source]);
+  const alreadyClear = useMemo(() => isPiece && hasClearParts(pixels), [isPiece, pixels]);
+  const plain = useMemo(() => isPiece && !alreadyClear && edgeColours(pixels).even > 0.55, [isPiece, alreadyClear, pixels]);
+
+  const [cut, setCut] = useState(plain);
+  const [strength, setStrength] = useState(35);
+  // A photo with a busy background looks better as a round badge than as a square.
+  const [round, setRound] = useState(isPiece && !alreadyClear && !plain);
+  const [style, setStyle] = useState<"color" | "shape">("color");
+  const [saving, setSaving] = useState(false);
+
+  const { picture, empty, home } = useMemo(() => {
+    if (!isPiece || (!cut && !alreadyClear)) {
+      return { picture: source, empty: false, home: { cx: source.width / 2, cy: source.height / 2, zoom: 1 } as View };
+    }
+    const px = cut ? clearBackground(pixels, strength) : pixels;
+    const box = contentBox(px);
+    const canvas = document.createElement("canvas");
+    canvas.width = source.width; canvas.height = source.height;
+    const ctx = canvas.getContext("2d")!;
+    const img = ctx.createImageData(px.width, px.height);
+    img.data.set(px.data);
+    ctx.putImageData(img, 0, 0);
+    return { picture: canvas, empty: !box, home: viewFor(source, 1, box ?? { x: 0, y: 0, w: source.width, h: source.height }) };
+  }, [source, pixels, isPiece, cut, strength, alreadyClear]);
+
+  const hold = useCallback((v: View) => holdView(source, aspect, v, !isPiece), [source, aspect, isPiece]);
+  const [view, setView] = useState<View>(() => hold(home));
+  // Line it up again when the cut changes what is left of it.
+  useEffect(() => { setView(hold(home)); }, [home, hold]);
+
+  const frame = useRef<HTMLCanvasElement>(null);
+  const small = useRef<(HTMLCanvasElement | null)[]>([]);
+  useEffect(() => {
+    if (frame.current) drawView(frame.current, picture, view, { round: isPiece && round });
+    for (const c of small.current) if (c) drawView(c, picture, view, { round });
+  }, [picture, view, round, isPiece]);
+
+  // One finger moves, two fingers pinch, and the wheel zooms.
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const last = fingers.current.get(e.pointerId);
+    if (!last) return;
+    const before = spread();
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const after = spread();
+    const share = fingers.current.size;
+    const dx = (e.clientX - last.x) / share, dy = (e.clientY - last.y) / share;
+    const shown = e.currentTarget.getBoundingClientRect().width || 1;
+    setView((v) => {
+      const perPixel = frameBox(source, aspect, v).w / shown;
+      return hold({ cx: v.cx - dx * perPixel, cy: v.cy - dy * perPixel, zoom: before && after ? v.zoom * (after / before) : v.zoom });
+    });
+  };
+  const lift = (e: React.PointerEvent) => { fingers.current.delete(e.pointerId); };
+  const nudge = (e: React.KeyboardEvent) => {
+    const by = ({ ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, number[]>)[e.key];
+    if (!by) return;
+    e.preventDefault();
+    setView((v) => {
+      const f = frameBox(source, aspect, v);
+      return hold({ ...v, cx: v.cx + (by[0] * f.w) / 25, cy: v.cy + (by[1] * f.h) / 25 });
+    });
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      onDone({ blob: await exportView(picture, view, setup, setup.type, isPiece && round), style });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn't save that picture.");
+      setSaving(false);
+    }
+  };
+
+  const minZoom = isPiece ? 0.4 : 1;
+  const tile = (n: number, filter?: string) => (
+    <canvas ref={(c) => { small.current[n] = c; }} width={96} height={96} className="h-full w-full" style={{ filter }} aria-hidden />
+  );
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="sm:max-w-md max-h-[92dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display">{setup.title}</DialogTitle>
+          <DialogDescription>{setup.help}</DialogDescription>
+        </DialogHeader>
+
+        <canvas
+          ref={frame}
+          width={kind === "cover" ? 1000 : 600}
+          height={kind === "cover" ? 525 : 600}
+          tabIndex={0}
+          role="img"
+          aria-label="Your picture in its frame. Use the arrow keys to move it."
+          className={`mx-auto w-full touch-none select-none cursor-move border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            kind === "cover" ? "" : "max-w-64"} ${kind === "avatar" ? "rounded-full" : "rounded-md"}`}
+          style={isPiece ? {
+            background: "repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 100% 100%",
+          } : undefined}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }}
+          onPointerMove={onMove}
+          onPointerUp={lift}
+          onPointerCancel={lift}
+          onWheel={(e) => setView((v) => hold({ ...v, zoom: v.zoom * (e.deltaY < 0 ? 1.08 : 0.93) }))}
+          onKeyDown={nudge}
+        />
+
+        <Slider
+          label="Size"
+          value={(Math.log(view.zoom / minZoom) / Math.log(MAX_ZOOM / minZoom)) * 100}
+          onChange={(n) => setView((v) => hold({ ...v, zoom: minZoom * (MAX_ZOOM / minZoom) ** (n / 100) }))}
+        />
+
+        {isPiece && (
+          <>
+            {!alreadyClear && (
+              <div className="space-y-1">
+                <Toggle on={cut} onChange={(v) => { setCut(v); if (v) setRound(false); }}>Remove the background</Toggle>
+                {cut && (
+                  <>
+                    <Slider label="How much" value={strength} onChange={setStrength} />
+                    <p className="text-xs text-muted-foreground">
+                      {empty ? "That took everything away. Slide it back a little." : "Works best on a plain background, like a drawing on paper."}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+            <Toggle on={round} onChange={setRound}>Round frame</Toggle>
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">On the board</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <StyleChoice on={style === "color"} onClick={() => setStyle("color")} label="In color">
+                  <Square>{tile(0, `${EDGE_DARK}`)}</Square>
+                  <Square dark>{tile(1, `${EDGE_LIGHT}`)}</Square>
+                </StyleChoice>
+                <StyleChoice on={style === "shape"} onClick={() => setStyle("shape")} label="Black and white">
+                  <Square>{tile(2, `brightness(0) invert(1) ${EDGE_DARK}`)}</Square>
+                  <Square dark>{tile(3, `brightness(0) ${EDGE_LIGHT}`)}</Square>
+                </StyleChoice>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {style === "color"
+                  ? "Your picture as it is. The outline shows whose piece it is."
+                  : "A solid shape in each side's color, like the classic pieces."}
+              </p>
+            </fieldset>
+          </>
+        )}
+
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" className="flex-1 min-h-11" onClick={onClose}>Cancel</Button>
+          <Button type="button" className="flex-1 min-h-11" onClick={save} disabled={saving || empty}>Use this picture</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const EDGE_DARK = "drop-shadow(0 0 1.5px rgba(0,0,0,0.9))";
+const EDGE_LIGHT = "drop-shadow(0 0 1.5px rgba(255,255,255,0.95))";
+
+function Square({ dark, children }: { dark?: boolean; children: React.ReactNode }) {
+  return <span className="block h-12 w-12 p-1" style={{ background: dark ? "var(--board-dark)" : "var(--board-light)" }}>{children}</span>;
+}
+
+function StyleChoice({ on, onClick, label, children }: { on: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`flex flex-col items-center gap-2 rounded-md border-2 p-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "border-primary" : "border-border"}`}
+    >
+      <span className="flex">{children}</span>
+      {label}
+    </button>
+  );
+}
+
+function Toggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+      <input type="checkbox" className="h-5 w-5" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      {children}
+    </label>
+  );
+}
+
+function Slider({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 text-sm">
+      <span className="w-20 shrink-0">{label}</span>
+      <input type="range" className="h-8 w-full" min={0} max={100} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}

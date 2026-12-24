@@ -313,4 +313,25 @@ CREATE TRIGGER profiles_guard_avatar BEFORE INSERT OR UPDATE ON public.profiles
 -- Reports can be about a picture.
 ALTER TABLE public.reports DROP CONSTRAINT IF EXISTS reports_target_type_check;
 ALTER TABLE public.reports ADD CONSTRAINT reports_target_type_check
-  CHECK (target_type IN ('user','dm_message','match_message','comment','game','piece','cover','avatar'));
+  CHECK (target_type IN ('user','dm_message','match_message','comment','game','forum_reply','piece','cover','avatar'));
+
+-- Designs and pieces carry picture addresses into other people's browsers. Only
+-- addresses that go through the approval above are allowed, whoever writes them.
+CREATE OR REPLACE FUNCTION public.only_our_pictures()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $$
+BEGIN
+  IF (to_jsonb(NEW) ->> TG_ARGV[0]) ~ '"imageUrl"\s*:\s*"(?!/api/public/piece-img/[0-9a-f-]{36}/)' THEN
+    RAISE EXCEPTION 'Pictures have to be uploaded here first.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER custom_pieces_pictures BEFORE INSERT OR UPDATE OF def ON public.custom_pieces
+  FOR EACH ROW EXECUTE FUNCTION public.only_our_pictures('def');
+CREATE TRIGGER published_games_pictures BEFORE INSERT OR UPDATE OF design ON public.published_games
+  FOR EACH ROW EXECUTE FUNCTION public.only_our_pictures('design');
+CREATE TRIGGER matches_pictures BEFORE INSERT ON public.matches
+  FOR EACH ROW EXECUTE FUNCTION public.only_our_pictures('design');

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,8 +34,12 @@ import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
 import { estimatePiecePoints } from "@/game/pieceValue";
-import { requestPieceAbility, savePiece, suggestPieceEmoji, updatePiece, uploadPieceImage } from "@/lib/piece-builder.functions";
-import { Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
+import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
+import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
+import { ArtStatusNote } from "@/components/art/ArtStatusNote";
+import { ShapePicker } from "@/components/pieces/ShapePicker";
+import { Images, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 export interface PieceBuilderInitial {
@@ -130,13 +134,15 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
     initial?.name ?? (template ? `${template.name} (copy)` : ""),
   );
   const [description, setDescription] = useState(seed?.description ?? "");
-  const [iconPrompt, setIconPrompt] = useState("");
-  const [emoji, setEmoji] = useState(initDef && !hasUploadedImage ? (initDef.glyph || "") : "");
-  const [emojiBusy, setEmojiBusy] = useState(false);
-  const [imageMode, setImageMode] = useState<"emoji" | "upload">(hasUploadedImage ? "upload" : "emoji");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(seed?.imageUrl ?? initDef?.imageUrl ?? null);
-  const [imageError, setImageError] = useState<string | null>(null);
+  // The shape is always kept: it stands in for a picture that isn't approved yet.
+  const [emoji, setEmoji] = useState(initDef?.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "");
+  const [iconMode, setIconMode] = useState<"library" | "upload">(hasUploadedImage ? "upload" : "library");
+  // A picture already on the piece, or on the piece this one starts from.
+  const [kept, setKept] = useState<{ url: string; style: "color" | "shape" } | null>(
+    hasUploadedImage ? { url: (seed?.imageUrl ?? initDef?.imageUrl)!, style: initDef?.artStyle ?? "shape" } : null,
+  );
+  const [art, setArt] = useState<(EditedArt & { url: string }) | null>(null);
+  const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
   const [options, setOptions] = useState<MoveOption[]>(
     initDef?.options && initDef.options.length > 0 ? initDef.options : [defaultOption()],
   );
@@ -151,11 +157,26 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
   const [overridePts, setOverridePts] = useState<number>(initDef?.pointsOverride ?? 3);
   const [abilityRequest, setAbilityRequest] = useState("");
   const [saving, setSaving] = useState(false);
-  const suggest = useServerFn(suggestPieceEmoji);
   const save = useServerFn(savePiece);
   const update = useServerFn(updatePiece);
-  const uploadImage = useServerFn(uploadPieceImage);
+  const uploadPicture = useServerFn(uploadArt);
+  const removePicture = useServerFn(removeArt);
+  const myArt = useServerFn(getMyArt);
   const submitAbility = useServerFn(requestPieceAbility);
+
+  const editId = initial?.pieceId;
+  useEffect(() => {
+    if (!editId || !hasUploadedImage) return;
+    // Also lets this browser see the maker's own picture while it waits.
+    myArt({ data: { kind: "piece", targetId: editId } }).then((a) => {
+      if (!a) return;
+      setArtStatus(a.status);
+      setKept((k) => k && { ...k, url: a.url });
+    }).catch(() => {});
+  }, [editId, hasUploadedImage, myArt]);
+  useEffect(() => () => { if (art) URL.revokeObjectURL(art.url); }, [art]);
+
+  const picture = iconMode === "upload" ? (art ? { url: art.url, style: art.style } : kept) : null;
 
   // Edit reuses the original piece id; new pieces (including duplicates) get a fresh id.
   const [id] = useState<string>(() => (isEdit && initDef?.id) ? initDef.id : genId());
@@ -173,20 +194,20 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
 
   const validation = useMemo(() => {
     if (!name.trim()) return "Name your piece.";
-    if (imageMode === "emoji" && !emoji) return "Pick or generate an emoji icon (or upload an image).";
-    if (imageMode === "upload" && !imageFile) return "Upload a 300×300 PNG with a transparent background (or use an emoji).";
-    if (imageError) return imageError;
+    if (iconMode === "library" && !emoji) return "Pick a look for your piece.";
+    if (iconMode === "upload" && !picture) return "Add your picture, or pick a look from the library.";
     if (optionError) return optionError;
     if (compiledRanged.error) return compiledRanged.error;
     return null;
-  }, [name, emoji, imageMode, imageFile, imageError, optionError, compiledRanged]);
+  }, [name, emoji, iconMode, picture, optionError, compiledRanged]);
 
   const previewDef: PieceDef = {
     id,
     name: name || "New piece",
-    glyph: emoji || "❓",
+    glyph: emoji || (picture ? "♟" : "❓"),
     emoji: true,
-    imageUrl: imageMode === "upload" ? imagePreview ?? undefined : undefined,
+    imageUrl: picture?.url,
+    artStyle: picture?.style,
     options,
     description,
     rangedCapture: ranged.enabled && (compiledRanged.spec.leaps?.length ?? 0) > 0
@@ -251,61 +272,15 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
   const addOption = () => setOptions((arr) => [...arr, defaultOption()]);
   const removeOption = (idx: number) => setOptions((arr) => arr.filter((_, i) => i !== idx));
 
-  const handleEmoji = async () => {
-    if (!name.trim() && !iconPrompt.trim()) {
-      toast.info("Name the piece or describe the icon first.");
-      return;
-    }
-    setEmojiBusy(true);
-    try {
-      const res = await suggest({
-        data: { name: name.trim() || iconPrompt.trim(), description: iconPrompt.trim() || description.trim() },
-      });
-      if (res.ok) {
-        setEmoji(res.emoji);
-        toast.success(`AI picked ${res.emoji}`);
-      } else {
-        toast.error(res.error);
-      }
-    } finally {
-      setEmojiBusy(false);
-    }
-  };
-
-  const handleFile = (file: File | null) => {
-    setImageError(null);
-    setImageFile(null);
-    setImagePreview(null);
-    if (!file) return;
-    if (file.type !== "image/png") { setImageError("Image must be a PNG."); return; }
-    if (file.size > 1_000_000) { setImageError("Image must be under 1 MB."); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const url = reader.result as string;
-      const img = new Image();
-      img.onload = () => {
-        if (img.width !== 300 || img.height !== 300) {
-          setImageError(`Image must be exactly 300×300 (got ${img.width}×${img.height}).`);
-          return;
-        }
-        setImageFile(file);
-        setImagePreview(url);
-      };
-      img.onerror = () => setImageError("Couldn't read the image.");
-      img.src = url;
-    };
-    reader.onerror = () => setImageError("Couldn't read the image.");
-    reader.readAsDataURL(file);
-  };
-
   const doSave = async (visibility: "private" | "public") => {
     if (validation) { toast.error(validation); return; }
-    const effectiveEmoji = imageMode === "upload" ? "🖼️" : emoji;
     const def = buildPieceDef({
-      id, name: name.trim(), description: description.trim(), emoji: effectiveEmoji, options, ranged,
+      id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged,
       pointsOverride: overrideEnabled ? overridePts : undefined,
     });
     if ("error" in def) { toast.error(def.error); return; }
+    // A piece made from another one starts with that one's picture.
+    if (!isEdit && picture && !art) { def.imageUrl = picture.url; def.artStyle = picture.style; }
     setSaving(true);
     try {
       const row = isEdit
@@ -329,12 +304,24 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
             },
           });
 
-      if (imageMode === "upload" && imageFile) {
+      let waiting = false;
+      if (iconMode === "upload" && art) {
         const fd = new FormData();
-        fd.set("pieceId", row.id);
-        fd.set("file", imageFile, "piece.png");
-        const res = await uploadImage({ data: fd });
-        def.imageUrl = res.imageUrl;
+        fd.set("kind", "piece");
+        fd.set("targetId", row.id);
+        fd.set("style", art.style);
+        fd.set("file", art.blob, "piece.png");
+        try {
+          const res = await uploadPicture({ data: fd });
+          def.imageUrl = res.url;
+          def.artStyle = art.style;
+          waiting = res.status === "pending";
+        } catch (e) {
+          // The piece itself is safe, so say what is missing instead of failing it all.
+          toast.error(`Your piece is saved, but the picture isn't. ${e instanceof Error ? e.message : ""}`);
+        }
+      } else if (isEdit && iconMode === "library" && hasUploadedImage) {
+        await removePicture({ data: { kind: "piece", targetId: row.id } });
       }
 
       if (abilityRequest.trim()) {
@@ -360,11 +347,12 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
             : `Saved "${name.trim()}" to your library`,
         );
       }
+      if (waiting) toast.message("You can use your picture right away. Others see it once we approve it.");
       onSaved?.(row.id, def);
       if (!isEdit) {
         // Reset for the next piece (creation mode only).
-        setName(""); setDescription(""); setIconPrompt(""); setEmoji("");
-        setImageMode("emoji"); setImageFile(null); setImagePreview(null); setImageError(null);
+        setName(""); setDescription(""); setEmoji("");
+        setIconMode("library"); setArt(null); setKept(null);
         setOptions([defaultOption()]);
         setRanged(defaultRangedAttack());
         setOverrideEnabled(false);
@@ -396,68 +384,52 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
           </div>
         </section>
 
-        {/* Icon */}
+        {/* Look */}
         <section className="rounded-lg border bg-card p-4 space-y-3">
-          <h2 className="font-display text-lg font-semibold">2. Icon</h2>
-          <div className="flex gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setImageMode("emoji")}
-              className={`px-3 py-1 rounded-md border ${imageMode === "emoji" ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
-            >
-              AI emoji
-            </button>
-            <button
-              type="button"
-              onClick={() => setImageMode("upload")}
-              className={`px-3 py-1 rounded-md border ${imageMode === "upload" ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
-            >
-              Upload PNG
-            </button>
+          <h2 className="font-display text-lg font-semibold">2. Look</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { key: "library", label: "Pick from the library", icon: Images },
+              { key: "upload", label: "Upload your own", icon: Upload },
+            ] as const).map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={iconMode === key}
+                onClick={() => setIconMode(key)}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border-2 p-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${iconMode === key ? "border-primary bg-accent" : "border-border bg-background"}`}
+              >
+                <Icon className="h-5 w-5" /> {label}
+              </button>
+            ))}
           </div>
 
-          {imageMode === "emoji" ? (
-            <>
-              <p className="text-xs text-muted-foreground">
-                Describe what the piece looks like — the AI picks one emoji rendered in the same black-and-white style as built-in pieces.
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  value={iconPrompt}
-                  onChange={(e) => setIconPrompt(e.target.value)}
-                  placeholder="a coiled snake with bright fangs"
-                  maxLength={200}
-                  className="flex-1"
-                />
-                <Button onClick={handleEmoji} disabled={emojiBusy} variant="outline">
-                  <Wand2 className="h-4 w-4 mr-1" /> {emojiBusy ? "Picking…" : emoji ? "Regenerate" : "Generate"}
-                </Button>
-              </div>
-            </>
+          {iconMode === "library" ? (
+            <ShapePicker value={emoji} onPick={setEmoji} name={name} description={description} />
           ) : (
-            <>
-              <p className="text-xs text-muted-foreground">
-                Upload your own art. Required: <strong>PNG</strong>, exactly <strong>300×300 pixels</strong>,{" "}
-                <strong>transparent background</strong>. Max 1 MB. It will be rendered in your side's color (silhouette filter).
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Use a photo or a drawing. You can crop it and take the background away on your phone.
               </p>
               <div className="flex items-center gap-3">
-                <input
-                  type="file"
-                  accept="image/png"
-                  onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-                  className="text-xs"
-                />
-                {imageFile && (
-                  <Button size="sm" variant="ghost" onClick={() => handleFile(null)}>Clear</Button>
+                {picture && (
+                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md p-1" style={{ background: "var(--board-light)" }}>
+                    <img src={picture.url} alt="Your picture" className="max-h-full max-w-full object-contain" />
+                  </span>
                 )}
+                <ArtPickButton
+                  kind="piece"
+                  label={picture ? "Change picture" : "Add a picture"}
+                  busy={saving}
+                  onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); }}
+                />
               </div>
-              {imageError && <p className="text-xs text-destructive">{imageError}</p>}
-              {imagePreview && !imageError && (
-                <p className="text-xs text-muted-foreground">
-                  Ready: <span className="font-mono">{imageFile?.name}</span> · {(imageFile!.size / 1024).toFixed(0)} KB
-                </p>
-              )}
-            </>
+              {!art && <ArtStatusNote status={artStatus} />}
+              <p className="text-xs text-muted-foreground">
+                Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games
+                right away. Others see it once we approve it.
+              </p>
+            </div>
           )}
         </section>
 

@@ -10,6 +10,7 @@ import { getAccountUser } from "@/lib/guest";
 import {
   getPublishedGame, listComments, addComment, deleteComment, toggleLike, getMyLikeState,
 } from "@/lib/social.functions";
+import { CoverEditor } from "@/components/art/CoverEditor";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeleteGameComment, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
@@ -33,8 +34,8 @@ export const Route = createFileRoute("/g/$slug")({
         title: `${g.name}${by} | Prism Chess`,
         description: g.description || `A chess variant${by}. Play it free in your browser.`,
         path: `/g/${g.slug}`,
-        image: shareImagePath("g", g.slug),
-        imageAlt: `The starting board of ${g.name}`,
+        image: g.cover_url ?? shareImagePath("g", g.slug),
+        imageAlt: g.cover_url ? `The cover of ${g.name}` : `The starting board of ${g.name}`,
       }),
     };
   },
@@ -166,8 +167,11 @@ function SharedGamePage() {
                 </div>
               )}
             </div>
-            <ReportDialog targetType="game" targetId={game.id} size="icon" label="" />
+            <ReportDialog targetType={game.cover_url ? "cover" : "game"} targetId={game.id} size="icon" label="" />
           </div>
+          {game.cover_url && (
+            <img src={game.cover_url} alt={`Cover of ${game.name}`} width={1200} height={630} className="w-full h-auto rounded-md mb-3" />
+          )}
           <p className="text-sm whitespace-pre-wrap">{game.description}</p>
 
           {game.design ? (
@@ -182,7 +186,7 @@ function SharedGamePage() {
             <Button size="sm" variant={liked ? "default" : "outline"} onClick={handleLike}>
               <Heart className={`h-3 w-3 mr-1 ${liked ? "fill-current" : ""}`} /> {likeCount}
             </Button>
-            <ShareGameButton slug={game.slug} name={game.name} />
+            <ShareGameButton slug={game.slug} name={game.name} image={game.cover_url ?? undefined} />
             {(meId === game.author_id || isModOrAdmin) ? (
               <Button size="sm" variant="outline" onClick={() => navigate({ to: "/sandbox", search: { edit: game.id } as never })}>
                 <Pencil className="h-3 w-3 mr-1" /> Edit
@@ -239,6 +243,8 @@ function SharedGamePage() {
 
           </div>
         </section>
+
+        {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}
 
         <section>
           <h2 className="font-display font-semibold mb-2">Comments</h2>

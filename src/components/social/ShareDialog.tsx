@@ -83,7 +83,7 @@ export function ShareDialog({ open, onOpenChange, name, path, text, image }: Sha
           </div>
           {image && imageOk && (
             <Button asChild variant="ghost" className="w-full h-11">
-              <a href={image} download={`${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-prism-chess.png`}>
+              <a href={image} download={`${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-prism-chess.${image.endsWith(".jpg") ? "jpg" : "png"}`}>
                 <Download className="h-4 w-4 mr-2" /> Save the picture
               </a>
             </Button>
