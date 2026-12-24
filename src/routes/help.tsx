@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BookOpen, Play } from "@/components/icons";
+import { BookOpen, Play } from "@/components/icons";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -70,20 +71,13 @@ function HelpPage() {
   };
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-4xl mx-auto px-4 pt-6 pb-4 flex items-center gap-3">
-        <Link to="/">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Menu
-          </Button>
-        </Link>
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Help & tutorials</h1>
-          <p className="text-sm text-muted-foreground">Learn how each game works before you jump in.</p>
-        </div>
-      </header>
+    <AppShell>
+      <div className="mb-8 px-1">
+        <h1 className="font-display text-2xl font-bold">Help & tutorials</h1>
+        <p className="text-sm text-muted-foreground">Learn how each game works, or write to us.</p>
+      </div>
 
-      <main className="max-w-4xl mx-auto px-4 pb-16 space-y-10">
+      <div className="space-y-10 px-1">
         <section>
           <h2 className="font-display text-xl font-semibold mb-3">Three things to try</h2>
           <ol className="grid gap-3 sm:grid-cols-3">
@@ -191,7 +185,7 @@ function HelpPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
 
       {open && (
         <TutorialDialog
@@ -202,6 +196,6 @@ function HelpPage() {
           onOpenChange={(o) => { if (!o) setOpen(null); }}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

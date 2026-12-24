@@ -67,6 +67,10 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 ### Forum & announcements
 
 - `forum_topics`, `forum_replies`, `forum_likes` — community forum.
+  Any signed-in player can start topics and reply. The `check_forum_post` trigger keeps the staff
+  fields (pinned, featured, section) out of players' hands and limits them to 5 topics a day and
+  10 replies in 10 minutes. `edited_at` is set when the text changes. `topic_suggestions` is no
+  longer used.
 - `topic_suggestions` — user-submitted topic suggestions.
 - `announcements`, `announcement_reads` — admin announcements + welcome modal state.
   An inactive one is a draft. Publishing one with `to_forum` opens a topic in the forum's
