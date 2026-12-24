@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/chess/Board";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, X } from "@/components/icons";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw } from "@/components/icons";
 import { applyMove, initialStateFromDesign } from "@/game/rules";
 import { standardDesign } from "@/game/standard";
 import type { Color, GameState, Move } from "@/game/types";
@@ -10,6 +10,7 @@ import { reviewGame, type GameReview, type MoveReview } from "@/game/chess/revie
 import { toSan } from "@/game/chess/notation";
 import { loadStockfish } from "@/game/chess/stockfish";
 import { RATINGS } from "@/game/chess/rating";
+import { BackArrow, BAR } from "@/components/shell/PageBar";
 import { BoardMarks } from "./BoardMarks";
 import { EvalBar, scoreWords } from "./EvalBar";
 import { ReviewGraph } from "./ReviewGraph";
@@ -32,8 +33,7 @@ export function ReviewScreen(props: Props) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent
-        className="left-0 top-0 h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none border-0 p-0 sm:rounded-none [&>button:last-child]:hidden"
-        aria-describedby={undefined}
+        className="left-0 top-0 block h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0 bg-background p-0 text-foreground sm:p-0 [&>button:last-child]:hidden"
       >
         {props.open && <Review {...props} />}
       </DialogContent>
@@ -96,18 +96,18 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
   const looked = review?.moves.length ?? 0;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-3 pb-8">
-      <header className="sticky top-0 z-30 -mx-3 flex items-center justify-between gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur">
-        <div className="min-w-0">
-          <DialogTitle className="font-display text-lg leading-tight">Game review</DialogTitle>
-          <DialogDescription className="truncate text-xs">{result ?? "Every move, rated by Stockfish"}</DialogDescription>
+    <div className="min-h-full pb-8">
+      <header className={BAR}>
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 pl-1 pr-3">
+          <BackArrow onClick={() => onOpenChange(false)} />
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="truncate text-lg font-bold leading-tight">Game review</DialogTitle>
+            <DialogDescription className="truncate text-xs first-letter:uppercase">{result ?? "Every move, rated"}</DialogDescription>
+          </div>
         </div>
-        <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Close the review" onClick={() => onOpenChange(false)}>
-          <X />
-        </Button>
       </header>
 
-      <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mx-auto mt-3 grid w-full max-w-5xl gap-4 px-3 md:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="mx-auto w-full max-w-[min(100%,34rem)] space-y-2">
           <EvalBar standing={standing} side={side} />
           <div className="relative w-full [&>div:first-child]:max-w-none">
@@ -119,18 +119,18 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
             />
           </div>
 
-          <div aria-live="polite" className="flex min-h-[4.5rem] items-center gap-3 rounded-lg border bg-card px-3 py-2">
+          <div aria-live="polite" className="flex min-h-[4.5rem] items-center gap-3 prism-panel rounded-xl border px-3 py-2">
             {at === 0 ? (
               <p className="text-sm text-muted-foreground">Step through the game to see how each move did.</p>
             ) : current ? (
               <>
                 <Sign rating={current.rating} className="h-8 w-8 text-sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
+                  <p className="title-card">
                     {current.san} <span className="font-normal text-muted-foreground">{RATING_LOOK[current.rating].name}</span>
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {better ? `Better was ${current.line.slice(0, 4).join(" ")}` : describeMove(current)}
+                    {better ? `The better way: ${current.line.slice(0, 4).join(" ")}` : describeMove(current)}
                   </p>
                 </div>
                 {!wasBest && (
@@ -154,7 +154,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
 
         <div className="space-y-4">
           {failed ? (
-            <div role="alert" className="space-y-2 rounded-lg border bg-card p-3 text-sm">
+            <div role="alert" className="space-y-2 prism-panel rounded-xl border p-3 text-sm">
               <p>The review couldn't load. Check your connection and try again. You can still step through the moves.</p>
               <Button variant="secondary" className="h-11" onClick={() => setAttempt((n) => n + 1)}><RefreshCw /> Try again</Button>
             </div>
@@ -197,7 +197,7 @@ function Sign({ rating, className = "" }: { rating: MoveReview["rating"]; classN
 function Summary({ review, names, side }: { review: GameReview; names: Record<Color, string>; side: Color }) {
   const order: Color[] = side === "w" ? ["w", "b"] : ["b", "w"];
   return (
-    <table className="w-full overflow-hidden rounded-lg border bg-card text-sm">
+    <table className="w-full overflow-hidden prism-panel rounded-xl border text-sm">
       <thead>
         <tr className="border-b">
           <th scope="col" className="px-3 py-2 text-left font-normal text-muted-foreground">Accuracy</th>
@@ -259,7 +259,7 @@ function MoveList({ review, states, history, at, onPick }: {
     );
   };
   return (
-    <ol ref={box} className="relative max-h-72 overflow-y-auto rounded-lg border bg-card p-1" aria-label="Moves">
+    <ol ref={box} className="relative max-h-72 overflow-y-auto prism-panel rounded-xl border p-1" aria-label="Moves">
       {Array.from({ length: Math.ceil(history.length / 2) }, (_, i) => (
         <li key={i} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-1">
           <span className="text-right text-xs tabular-nums text-muted-foreground">{i + 1}.</span>

@@ -152,16 +152,18 @@ export async function reviewGame(
   };
 
   /**
-   * A checkmate that was seen before the engine's own first choice is still there
-   * after it. A shorter look from there sometimes misses it, and would put a dip
-   * in the graph that never happened.
+   * After the engine's own first choice, the position is as good as it said it
+   * would be. A shorter look from there sometimes misses that, and would put a dip
+   * in the graph that never happened. A checkmate found there is always real.
    */
   const settle = (ply: number, before: EngineAnswer, after: Standing): Standing => {
     const top = before.lines[0];
-    if (!top || top.move !== uci[ply] || !((top.score.mate ?? 0) > 0) || after.score.mate !== undefined) return after;
-    const mate = Math.max(1, top.score.mate! - 1);
-    const score = { mate: states[ply].turn === "w" ? mate : -mate };
-    return { chance: chanceFromScore(score), score };
+    if (!top || top.move !== uci[ply] || after.score.mate !== undefined) return after;
+    if (gameStatus(states[ply + 1]).kind !== "playing") return after;
+    const promised = states[ply].turn === "w" ? top.score : flip(top.score);
+    const chance = chanceFromScore(promised);
+    const drop = states[ply].turn === "w" ? chance - after.chance : after.chance - chance;
+    return drop > 0.03 ? { chance, score: promised } : after;
   };
 
   const answers: (EngineAnswer | null)[] = [await answerAt(0)];
