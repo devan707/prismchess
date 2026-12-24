@@ -39,6 +39,7 @@ import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, Volume2, VolumeX, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
@@ -474,6 +475,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
                   </div>
                   <Switch checked={tipsOn} onCheckedChange={setTipsOn} />
                 </div>
+                <AnimationSwitch />
                 <div className="border-t pt-3 space-y-2">
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
