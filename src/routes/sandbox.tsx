@@ -208,11 +208,14 @@ function Sandbox() {
   const setPlacements = (placements: Placement[]) => setDesign((d) => ({ ...d, placements }));
 
 
+  /** Off-board reserves follow "Mirror to Black" too, so both sides start with the same. */
   const setReserve = (pieceId: PieceId, color: Color, count: number) => {
-    setDesign((d) => ({
-      ...d,
-      reserves: { ...d.reserves, [color]: { ...d.reserves[color], [pieceId]: count } },
-    }));
+    const sides: Color[] = mirror ? ["w", "b"] : [color];
+    setDesign((d) => {
+      const reserves = { ...d.reserves };
+      for (const side of sides) reserves[side] = { ...reserves[side], [pieceId]: count };
+      return { ...d, reserves };
+    });
   };
 
   /** Write a piece (or empty) at a square, honoring mirror. Juggernauts auto-place their partner. */
