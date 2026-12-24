@@ -753,21 +753,3 @@ export const submitReport = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
-
-export const getPublicProfile = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ username: z.string().min(1).max(40) }).parse(i))
-  .handler(async ({ data, context }) => {
-    const supa = context.supabase;
-    const { data: profile } = await supa
-      .from("profiles").select("id, username, display_name, avatar, created_at").eq("username", data.username).maybeSingle();
-    if (!profile) return null;
-    const { data: games } = await supa
-      .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at")
-      .eq("author_id", profile.id)
-      .eq("is_hidden", false)
-      .order("created_at", { ascending: false });
-    return { profile, games: games ?? [] };
-  });
-=======
