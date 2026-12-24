@@ -10,8 +10,6 @@ interface Props {
   bar?: ReactNode;
   /** Shown under the board and pinned with it. Keep it to a line. */
   note?: ReactNode;
-  /** Space for two columns of settings on wide screens. */
-  wide?: boolean;
 }
 
 /**
@@ -21,14 +19,10 @@ interface Props {
  *
  * Its scrolling parent must not clip it: no `overflow-hidden` in between.
  */
-export function BoardBeside({ board, rows, cols, children, bar, note, wide }: Props) {
+export function BoardBeside({ board, rows, cols, children, bar, note }: Props) {
   return (
-    <div
-      className={`beside:grid beside:items-start beside:gap-x-6 beside:grid-cols-[minmax(0,1fr)_minmax(15rem,24rem)] ${
-        wide ? "xl:grid-cols-[minmax(0,1fr)_37rem]" : ""
-      }`}
-    >
-      <div className="sticky top-0 z-20 -mx-4 space-y-2 bg-background px-4 py-2 shadow-[0_10px_12px_-10px_rgb(0_0_0/0.6)] beside:mx-0 beside:px-0 beside:shadow-none">
+    <div className="beside:grid beside:items-start beside:gap-x-6 beside:grid-cols-[minmax(0,1fr)_minmax(15rem,24rem)]">
+      <div className="sticky top-0 z-20 -mx-4 space-y-2 border-b border-border bg-background px-4 py-2.5 beside:mx-0 beside:border-b-0 beside:px-0">
         {bar}
         <div
           className="mx-auto w-[min(100%,calc(38svh*var(--shape)))] beside:w-[min(100%,40rem,calc((100svh-5.5rem)*var(--shape)))]"
