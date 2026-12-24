@@ -4,6 +4,8 @@ import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
 
+const FINISHED_ONLY = "These notes are for finished games. Come back when your online game is over.";
+
 const PlaybookSchema = z.object({
   lessons: z.array(z.string().max(400)).max(24),
   pieceValueMultipliers: z.record(z.string(), z.number()).default({}),
@@ -135,6 +137,9 @@ Your job:
 export const analyzeGame = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }) => {
+    const { gameInPlay } = await import("@/lib/game-in-play.server");
+    const said = [data.moves.join("\n"), data.design.pieceLegend, ...data.priorTurns.map((t) => t.content), data.userMessage ?? ""];
+    if (data.outcome === "unknown" || (await gameInPlay(said))) return { ok: false as const, code: 409, error: FINISHED_ONLY };
     const key = process.env.LOVABLE_API_KEY;
     if (!key) return { ok: false as const, code: 503, error: AI_UNAVAILABLE };
     if (!(await claimAiCall())) return { ok: false as const, code: 429, error: AI_RESTING };
@@ -146,7 +151,7 @@ export const analyzeGame = createServerFn({ method: "POST" })
       data.outcome === "aiWon" ? "The AI won."
         : data.outcome === "aiLost" ? "The AI lost."
           : data.outcome === "draw" ? "Drawn game."
-            : "Outcome unknown / game still in progress.";
+            : "Outcome unknown.";
 
     const playbookJson = JSON.stringify(data.currentPlaybook, null, 2);
     const movesList = data.moves.length
