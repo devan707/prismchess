@@ -47,7 +47,6 @@ export function SupportForm() {
       <div className="space-y-3" role="status">
         <p>Thanks, we got your message. A person reads every one.</p>
         <Button
-          size="sm"
           variant="outline"
           onClick={() => { setMessage(""); openedAt.current = Date.now(); setState("editing"); }}
         >
@@ -65,7 +64,7 @@ export function SupportForm() {
           id="support-topic"
           value={topic}
           onChange={(e) => setTopic(e.target.value as Topic)}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
         >
           {SUPPORT_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
@@ -103,7 +102,7 @@ export function SupportForm() {
         <input id="support-website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" size="sm" disabled={state === "sending"}>
+      <Button type="submit" disabled={state === "sending"}>
         {state === "sending" ? "Sending" : "Send message"}
       </Button>
     </form>
