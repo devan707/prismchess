@@ -1,0 +1,11 @@
+{
+  "id": "rose-gold",
+  "name": "Rose gold",
+  "author": "Prism Chess",
+  "order": 8,
+  "board": "rose-gold",
+  "finish": {
+    "white": { "line": "#190b0c", "rim": "#c98f84", "fill": "linear-gradient(160deg, #fff1ea, #e6bdb2)" },
+    "black": { "line": "#f3c3ae", "rim": "#9a5a5c", "fill": "linear-gradient(160deg, #5f2032, #260a13)" }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "sapphire",
+  "name": "Silver and sapphire",
+  "author": "Prism Chess",
+  "order": 7,
+  "board": "night",
+  "finish": {
+    "white": { "line": "#0a0d18", "rim": "#8f9cc0", "fill": "linear-gradient(160deg, #f3f6ff, #bcc6e0)" },
+    "black": { "line": "#c3d0ff", "rim": "#5168b5", "fill": "linear-gradient(160deg, #1f3380, #0a1438)" }
+  }
+}

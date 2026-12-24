@@ -1,0 +1,11 @@
+{
+  "id": "boxwood",
+  "name": "Boxwood and ebony",
+  "author": "Prism Chess",
+  "order": 4,
+  "board": "walnut",
+  "finish": {
+    "white": { "line": "#150d06", "rim": "#a8743a", "fill": "linear-gradient(160deg, #f6dcae, #cf9d5c)" },
+    "black": { "line": "#e3bd87", "rim": "#7a4a28", "fill": "linear-gradient(160deg, #4c2614, #1c0d06)" }
+  }
+}
