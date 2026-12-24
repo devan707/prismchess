@@ -38,7 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
 
 export const Route = createFileRoute("/sandbox")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string } => ({
     edit: typeof search.edit === "string" ? search.edit : undefined,
     duplicate: typeof search.duplicate === "string" ? search.duplicate : undefined,
     remix: typeof search.remix === "string" ? search.remix : undefined,
