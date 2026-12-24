@@ -7,6 +7,7 @@ import { isAiDebugEnabled } from "@/lib/ai-debug";
 import { loadPlaybook, mergeCloudPlaybook, difficultyCloudScale, type Playbook } from "@/game/ai/playbook";
 import { getVariantPlaybook, submitGameReport, type ReportedMove } from "@/lib/ai-learning.functions";
 import { loadCurrentMeta } from "@/game/design";
+import { recordCreationPlays } from "@/lib/player-email.functions";
 import { recordVariantPlay } from "@/lib/variant-stats.functions";
 import type { Color, Design, Difficulty, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { sfx } from "@/lib/sfx";
@@ -290,6 +291,22 @@ export function useGame(opts: UseGameOptions) {
       }
     })();
   }, []);
+
+  // Count the game toward the makers of what's in it, once a real move is made.
+  const countedRef = useRef(false);
+  const started = state.history.length > 0;
+  useEffect(() => {
+    if (!started || countedRef.current) return;
+    countedRef.current = true;
+    const metaId = loadCurrentMeta()?.id ?? "";
+    const onBoard = new Set(opts.design.placements.map((p) => p.pieceId));
+    const pieceDefIds = [...onBoard].filter((id) => /^u:[a-z0-9]{1,20}$/.test(id)).slice(0, 40);
+    const gameId = metaId.startsWith("published:") ? metaId.slice("published:".length) : null;
+    if (pieceDefIds.length === 0 && !gameId) return;
+    recordCreationPlays({ data: { pieceDefIds, gameId } }).catch(() => {
+      // Best effort.
+    });
+  }, [started, opts.design]);
 
   const legalFor = useCallback(
     (from: Square | null): MoveTarget[] => {

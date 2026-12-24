@@ -126,7 +126,7 @@ function More() {
           <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Settings</h2>
           <Card className="divide-y">
             <Row to="/profile" icon={Bell} label="Notifications & profile" hint="Avatar, emails, push notifications" />
-            <Row to="/help" icon={BookOpen} label="Help & support" />
+            <Row to="/help" icon={BookOpen} label="Help & support" hint="Tutorials, and how to reach us" />
             <Row
               onClick={() => {
                 if (!confirm("Reset the AI's memory across every variant? This wipes all learned lessons, piece weights, and tactical notes.")) return;

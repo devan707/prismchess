@@ -94,8 +94,8 @@ function Lobby() {
                   <UserPlus className="h-5 w-5" />
                 </div>
                 <div className="flex-1">
-                  <div className="font-semibold">Create a Challenge</div>
-                  <div className="text-xs text-muted-foreground">Pick any variant and send a link</div>
+                  <div className="font-semibold">Invite a Friend</div>
+                  <div className="text-xs text-muted-foreground">Pick any game and send a link. They don't need an account.</div>
                 </div>
                 <ChevronRight className="h-5 w-5 text-muted-foreground" />
               </button>

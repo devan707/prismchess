@@ -16,6 +16,7 @@ import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { GameTutorial } from "@/game/tutorials";
+import { SupportForm } from "@/components/SupportForm";
 import { useNavigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/help")({
@@ -119,6 +120,17 @@ function HelpPage() {
               <li>Open <strong>Sandbox</strong> to design your own variant. Add a description and we'll generate a tutorial for it automatically.</li>
               <li>You can replay any tutorial here at any time.</li>
             </ul>
+          </div>
+        </section>
+
+        <section>
+          <h2 id="contact" className="font-display text-xl font-semibold mb-3">Contact support</h2>
+          <div className="rounded-xl border bg-card p-4 text-sm space-y-3 text-foreground/90">
+            <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
+            <SupportForm />
+            <p className="text-xs text-muted-foreground">
+              Want something new for a piece you made? Use the special request box in the piece builder.
+            </p>
           </div>
         </section>
 

@@ -29,6 +29,8 @@ import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
 import { AiThinkingIndicator } from "@/components/chess/AiThinkingIndicator";
 import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
+import { EmailAsk } from "@/components/EmailAsk";
+import { emailAskAudience, type EmailAskAudience } from "@/lib/email-ask";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,8 +39,8 @@ import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, Volume2, VolumeX, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
+import { PlayShareSheet } from "@/components/social/PlayShareSheet";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -278,6 +280,17 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
     return () => clearTimeout(t);
   }, [terminal]);
 
+  // After a full game, not one they gave up on, ask about email now and then.
+  const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
+  useEffect(() => {
+    if (!terminal || resignedBy) { setAskEmail(null); return; }
+    let cancelled = false;
+    emailAskAudience()
+      .then((who) => { if (!cancelled) setAskEmail(who); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [terminal, resignedBy]);
+
   // Persist the finished solo game once (if the user is signed in).
   const recordSoloFn = useServerFn(recordSoloGame);
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -464,9 +477,6 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
                 </div>
                 <AnimationSwitch />
                 <div className="border-t pt-3 space-y-2">
-                  <ChallengeFriendButton design={design} />
-                </div>
-                <div className="border-t pt-3 space-y-2">
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="outline" size="sm" className="w-full" disabled={terminal}>
@@ -507,7 +517,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
               </div>
             </SheetContent>
           </Sheet>
-          <ShareGameButton design={design} />
+          <PlayShareSheet design={design} />
         </div>
       </header>
 
@@ -629,6 +639,11 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
         >
           <div className="bg-card border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3">
             <div className="font-display text-xl font-bold">{statusLabel}</div>
+            {askEmail && (
+              <div className="rounded-lg border p-3">
+                <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <Button onClick={() => setReviewOpen(true)} variant="secondary">
                 <Brain className="h-4 w-4 mr-1" /> Review with AI
@@ -680,104 +695,5 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
         <AiDebugPanel stats={aiStats} thinking={aiThinking} />
       )}
     </div>
-  );
-}
-
-function ShareGameButton({ design }: { design: Design }) {
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const gameName = `${design.rows}×${design.cols} ${design.placements.length}-piece variant`;
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/` : "https://kingdom-chess.lovable.app/";
-  const shareText = `I'm playing ${gameName} on Prism Chess — design your own variant and play vs AI.`;
-
-  const stashDesign = () => {
-    try {
-      localStorage.setItem(
-        "forum:pendingShare",
-        JSON.stringify({ design, name: gameName }),
-      );
-    } catch {}
-  };
-
-  const nativeShare = async () => {
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "Prism Chess", text: shareText, url: shareUrl });
-        setOpen(false);
-      } else {
-        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
-        toast.success("Share text copied to clipboard");
-      }
-    } catch {}
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success("Link copied");
-    } catch {
-      toast.error("Couldn't copy");
-    }
-  };
-
-  const shareToCommunity = () => {
-    stashDesign();
-    setOpen(false);
-    navigate({ to: "/forum/suggest" });
-  };
-
-  const tweet = () => {
-    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Share game">
-          <Share2 className="h-4 w-4" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="right" className="w-80">
-        <SheetHeader>
-          <SheetTitle>Share this game</SheetTitle>
-        </SheetHeader>
-        <div className="mt-4 space-y-2 text-sm">
-          <p className="text-muted-foreground text-xs">{gameName}</p>
-          <Button onClick={nativeShare} className="w-full justify-start" variant="outline">
-            <Share2 className="h-4 w-4 mr-2" /> Share via…
-          </Button>
-          <Button onClick={shareToCommunity} className="w-full justify-start">
-            <MessagesSquare className="h-4 w-4 mr-2" /> Post to community
-          </Button>
-          <Button onClick={tweet} className="w-full justify-start" variant="outline">
-            <Twitter className="h-4 w-4 mr-2" /> Share on X
-          </Button>
-          <Button onClick={copyLink} className="w-full justify-start" variant="outline">
-            <Copy className="h-4 w-4 mr-2" /> Copy link
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function ChallengeFriendButton({ design }: { design: Design }) {
-  const [open, setOpen] = useState(false);
-  const meta = useMemo(() => loadCurrentMeta(), []);
-  const name = meta?.name ?? `${design.rows}×${design.cols} Custom`;
-  return (
-    <>
-      <Button variant="outline" size="sm" className="w-full" onClick={() => setOpen(true)}>
-        <UserPlus className="h-4 w-4 mr-1" /> Create a challenge with this game
-      </Button>
-      <CreateChallengeDialog
-        open={open}
-        onOpenChange={setOpen}
-        presetDesign={{ design, name }}
-        defaultVisibility="link"
-        lockVisibility
-      />
-    </>
   );
 }

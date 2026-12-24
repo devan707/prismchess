@@ -16,6 +16,7 @@ import { AvatarUploader } from "@/components/AvatarUploader";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { LOOKS_LINE } from "@/components/looks/LooksPanel";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { setShowStats } from "@/lib/player-page.functions";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 
 const AVATAR_OPTIONS = [
@@ -34,6 +35,7 @@ function ProfilePage() {
   const update = useServerFn(updateMyProfile);
   const updateAvatar = useServerFn(updateMyAvatar);
   const updatePrefsFn = useServerFn(updateNotificationPrefs);
+  const saveShowStats = useServerFn(setShowStats);
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -41,8 +43,10 @@ function ProfilePage() {
   const [prefs, setPrefs] = useState<PlayPrefs>(DEFAULT_PREFS);
   const [emojiAvatar, setEmojiAvatar] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [marketing, setMarketing] = useState(false);
-  const [community, setCommunity] = useState(false);
+  const [emailUpdates, setEmailUpdates] = useState(false);
+  const [playEmails, setPlayEmails] = useState(false);
+  const [savedUsername, setSavedUsername] = useState<string | null>(null);
+  const [showStats, setShowStatsState] = useState(true);
   const [gameplay, setGameplay] = useState(true);
   const [tosShown, setTosShown] = useState<string | null>(null);
   const push = usePushNotifications();
@@ -54,8 +58,10 @@ function ProfilePage() {
         setDisplayName(p.display_name ?? p.username);
         setEmojiAvatar(p.avatar ?? null);
         setAvatarUrl(p.avatar_url ?? null);
-        setMarketing(!!p.marketing_opt_in);
-        setCommunity(!!p.community_updates_opt_in);
+        setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
+        setPlayEmails(!!p.play_email_opt_in);
+        setShowStatsState(p.show_stats !== false);
+        setSavedUsername(p.username ?? null);
         setGameplay(p.gameplay_notify_opt_in !== false);
         setTosShown(p.tos_version ?? null);
       }
@@ -89,15 +95,38 @@ function ProfilePage() {
     }
   };
 
-  const togglePref = async (
-    key: "marketing_opt_in" | "community_updates_opt_in" | "gameplay_notify_opt_in",
-    value: boolean,
-  ) => {
-    if (key === "marketing_opt_in") setMarketing(value);
-    if (key === "community_updates_opt_in") setCommunity(value);
-    if (key === "gameplay_notify_opt_in") setGameplay(value);
+  const toggleGameplay = async (value: boolean) => {
+    setGameplay(value);
     try {
-      await updatePrefsFn({ data: { [key]: value } });
+      await updatePrefsFn({ data: { gameplay_notify_opt_in: value } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleShowStats = async (value: boolean) => {
+    setShowStatsState(value);
+    try {
+      await saveShowStats({ data: { show: value } });
+    } catch (err) {
+      setShowStatsState(!value);
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const togglePlayEmails = async (value: boolean) => {
+    setPlayEmails(value);
+    try {
+      await updatePrefsFn({ data: { play_email_opt_in: value } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleEmailUpdates = async (value: boolean) => {
+    setEmailUpdates(value);
+    try {
+      await updatePrefsFn({ data: { marketing_opt_in: value, community_updates_opt_in: value } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
@@ -112,7 +141,7 @@ function ProfilePage() {
       </header>
       <main className="max-w-xl mx-auto px-4 py-6">
         <h1 className="font-display text-2xl font-bold mb-1">Your profile</h1>
-        <p className="text-sm text-muted-foreground mb-6">This is the name people see on the forum.</p>
+        <p className="text-sm text-muted-foreground mb-6">This is the name other players see.</p>
 
         <section className="mb-8">
           <h2 className="font-display text-lg font-semibold mb-3">Avatar</h2>
@@ -174,10 +203,26 @@ function ProfilePage() {
         </form>
 
         <section className="mt-10">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold">Your page</h2>
+            {savedUsername && (
+              <Link to="/u/$username" params={{ username: savedUsername }} className="text-sm underline">See your page</Link>
+            )}
+          </div>
+          <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+            <Checkbox checked={showStats} onCheckedChange={(v) => toggleShowStats(v === true)} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Show my stats to other players</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">Games played, won and drawn.</span>
+            </span>
+          </label>
+        </section>
+
+        <section className="mt-10">
           <h2 className="font-display text-lg font-semibold mb-3">Notifications &amp; email</h2>
           <div className="rounded-lg border bg-card divide-y">
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={gameplay} onCheckedChange={(v) => togglePref("gameplay_notify_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={gameplay} onCheckedChange={(v) => toggleGameplay(v === true)} className="mt-0.5" />
               <span>
                 <span className="font-medium">Gameplay events</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
@@ -186,20 +231,20 @@ function ProfilePage() {
               </span>
             </label>
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={marketing} onCheckedChange={(v) => togglePref("marketing_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={emailUpdates} onCheckedChange={(v) => toggleEmailUpdates(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Prism Chess product updates</span>
+                <span className="font-medium">Email me about Prism Chess</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  New features and new signature variants.
+                  New pieces, games and features.
                 </span>
               </span>
             </label>
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={community} onCheckedChange={(v) => togglePref("community_updates_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={playEmails} onCheckedChange={(v) => togglePlayEmails(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Periodic community updates</span>
+                <span className="font-medium">Email me when people play what I share</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  Forum highlights and popular variants. No fixed schedule.
+                  Your public pieces and games. Once a day at most.
                 </span>
               </span>
             </label>

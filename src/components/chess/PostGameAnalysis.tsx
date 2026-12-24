@@ -75,7 +75,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
           aiSide: aiColor,
           aiDifficulty: difficulty,
           outcome,
-          moves,
+          moves: moves.slice(-400),
           currentPlaybook: playbook,
           priorTurns: turns,
           userMessage,

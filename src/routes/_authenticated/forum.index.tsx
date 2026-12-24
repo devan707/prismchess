@@ -8,10 +8,22 @@ import { AdminMenu } from "@/components/admin/AdminMenu";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Heart, MessageSquare, PlusCircle, Lightbulb, Pin, Star, Gamepad2, Play, Megaphone } from "lucide-react";
 import { toast } from "sonner";
+import { UPDATES_CATEGORY, updateLabel } from "@/lib/updates";
 import { saveDesign } from "@/game/design";
 import type { Design } from "@/game/types";
 
+const SECTIONS = [
+  { value: "all", label: "Discussions", icon: null },
+  { value: UPDATES_CATEGORY, label: "Updates", icon: Megaphone },
+  { value: "featured-showcase", label: "Featured showcase", icon: Star },
+] as const;
+type Section = (typeof SECTIONS)[number]["value"];
+
 export const Route = createFileRoute("/_authenticated/forum/")({
+  validateSearch: (s: Record<string, unknown>): { section?: Section } => {
+    const section = SECTIONS.find((x) => x.value === s.section && x.value !== "all")?.value;
+    return section ? { section } : {};
+  },
   head: () => ({
     meta: [
       { title: "Community — Prism Chess" },
@@ -30,15 +42,16 @@ function ForumPage() {
   const like = useServerFn(toggleLike);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [category, setCategory] = useState<"all" | "featured-showcase">("all");
+  const category = Route.useSearch().section ?? "all";
   const setFlags = useServerFn(adminSetTopicFlags);
   const delTopic = useServerFn(adminDeleteForumTopic);
 
-  const load = (cat: "all" | "featured-showcase" = category) =>
+  const load = (cat: Section = category) =>
     fetchTopics({ data: cat === "all" ? undefined : { category: cat } })
       .then(setTopics)
       .catch((e) => toast.error(e.message));
   useEffect(() => {
+    setTopics(null);
     load(category);
     fetchRole({}).then((r) => setIsAdmin(r.isAdmin || r.isModerator)).catch(() => {});
     // eslint-disable-next-line
@@ -74,27 +87,25 @@ function ForumPage() {
         <h1 className="font-display text-3xl font-bold">Community</h1>
         <p className="text-muted-foreground text-sm mb-4">Strategy, variant designs, bug reports.</p>
 
-        <div className="inline-flex rounded-md border bg-card p-0.5 mb-4">
-          <button
-            onClick={() => setCategory("all")}
-            className={`px-3 py-1.5 text-xs rounded ${category === "all" ? "bg-primary text-primary-foreground" : ""}`}
-          >
-            All discussions
-          </button>
-          <button
-            onClick={() => setCategory("featured-showcase")}
-            className={`px-3 py-1.5 text-xs rounded inline-flex items-center gap-1 ${category === "featured-showcase" ? "bg-primary text-primary-foreground" : ""}`}
-          >
-            <Star className="h-3 w-3" /> Featured showcase
-          </button>
+        <div className="flex w-fit max-w-full overflow-x-auto rounded-md border bg-card p-0.5 mb-4">
+          {SECTIONS.map(({ value, label, icon: Icon }) => (
+            <Link
+              key={value}
+              to="/forum"
+              search={value === "all" ? {} : { section: value }}
+              aria-current={category === value ? "page" : undefined}
+              className={`shrink-0 px-3 py-1.5 text-xs rounded inline-flex items-center gap-1 ${category === value ? "bg-primary text-primary-foreground" : ""}`}
+            >
+              {Icon && <Icon className="h-3 w-3" aria-hidden />} {label}
+            </Link>
+          ))}
         </div>
-
 
         {topics === null ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : topics.length === 0 ? (
           <div className="rounded-xl border border-dashed bg-card/40 p-8 text-center text-sm text-muted-foreground">
-            No topics yet.
+            {category === UPDATES_CATEGORY ? "No updates yet. News about the game will show up here." : "No topics yet."}
           </div>
         ) : (
           <ul className="space-y-2">
@@ -109,7 +120,7 @@ function ForumPage() {
                       {t.is_pinned && <Pin className="h-3 w-3 text-muted-foreground" aria-label="Pinned" />}
                       {t.is_announcement && (
                         <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
-                          <Megaphone className="h-3 w-3" /> Announcement
+                          <Megaphone className="h-3 w-3" /> {updateLabel(t.update_kind) ?? "Announcement"}
                         </span>
                       )}
                       {t.is_featured && (
@@ -127,7 +138,7 @@ function ForumPage() {
                     <p className="text-xs text-muted-foreground mt-0.5">
                       by {t.author?.display_name ?? t.author?.username ?? "unknown"} · {new Date(t.last_activity_at).toLocaleDateString()}
                     </p>
-                    <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{t.body}</p>
+                    <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{t.body.replaceAll("**", "")}</p>
                   </Link>
                   <div className="flex flex-col items-end gap-2 shrink-0">
                     {t.shared_design && (

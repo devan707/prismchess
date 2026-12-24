@@ -2,10 +2,15 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { emailAskAudience } from "@/lib/email-ask";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
+import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
 import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyProfile } from "@/lib/profile.functions";
+import { getAccountUser } from "@/lib/guest";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({
@@ -26,6 +31,27 @@ function NewPiece() {
   const { from } = Route.useSearch();
   const getMine = useServerFn(getMyPieceBySlug);
   const getPublic = useServerFn(getPieceBySlug);
+  const fetchProfile = useServerFn(getMyProfile);
+  const [savedPrompt, setSavedPrompt] = useState<PieceSavedPrompt | null>(null);
+
+  const leave = () => navigate({ to: "/sandbox" });
+
+  const afterSave = async (def: PieceDef) => {
+    try {
+      const profile = await fetchProfile({});
+      if (profile?.onboarded === false) {
+        setSavedPrompt({ pieceName: def.name, ask: "setup" });
+        return;
+      }
+      if ((await emailAskAudience()) === "player") {
+        setSavedPrompt({ pieceName: def.name, ask: "email" });
+        return;
+      }
+    } catch {
+      /* the piece is saved either way */
+    }
+    leave();
+  };
 
   const { data: source, isLoading } = useQuery({
     queryKey: ["piece-template", from],
@@ -34,12 +60,12 @@ function NewPiece() {
       // Try the user's own piece first (preserves "duplicate one of mine" UX).
       // If not found (not signed in, or someone else's piece), fall back to the
       // public detail fetch so any public piece can be remixed.
-      const { data: sess } = await supabase.auth.getSession();
-      const mine = sess.session ? await getMine({ data: { slug: from } }).catch(() => null) : null;
+      const me = await getAccountUser();
+      const mine = me ? await getMine({ data: { slug: from } }).catch(() => null) : null;
       if (mine) return { ...mine, _ownByMe: true as const };
       const pub = await getPublic({ data: { slug: from } });
       if (!pub) return null;
-      const myId = sess.session?.user.id ?? null;
+      const myId = me?.id ?? null;
       return { ...pub, _ownByMe: !!myId && pub.author_id === myId };
     },
     enabled: !!from,
@@ -96,10 +122,11 @@ function NewPiece() {
             // `key` forces a fresh form state once the template arrives.
             key={template?.pieceId ?? "blank"}
             template={template}
-            onSaved={() => navigate({ to: "/sandbox" })}
+            onSaved={(_id, def) => void afterSave(def)}
           />
         )}
       </main>
+      <PieceSavedDialog prompt={savedPrompt} onDone={leave} />
     </div>
   );
 }

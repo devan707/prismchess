@@ -72,6 +72,10 @@ function TermsPage() {
           account per human; bots and automated accounts are not permitted unless we
           authorize them in writing.
         </p>
+        <p>
+          We may email you about your account and to answer requests you send us. We send news
+          and updates only if you ask for them, and you can stop those at any time.
+        </p>
 
         <h2 id="ugc">2. Your variants, pieces, and other content</h2>
         <p>
@@ -195,8 +199,8 @@ function TermsPage() {
 
         <h2 id="contact">12. Contact</h2>
         <p>
-          For questions about these Terms or to report a violation, please reach out
-          through the in-app help screen or contact the project owner. Governing law and
+          For questions about these Terms or to report a violation,{" "}
+          <Link to="/help" hash="contact" className="underline">write to us</Link>. Governing law and
           jurisdiction will be specified once the operator has filled them in.
         </p>
 
