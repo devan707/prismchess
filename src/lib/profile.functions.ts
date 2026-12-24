@@ -56,6 +56,39 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Saves the first setup step on its own, so the age and email answers survive
+ *  if the player leaves before picking a name. */
+export const saveConsent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        age_confirmed: z.literal(true),
+        tos_version: z.string().min(1).max(40),
+        privacy_version: z.string().min(1).max(40),
+        email_updates: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.tos_version !== TOS_VERSION || data.privacy_version !== PRIVACY_VERSION) {
+      throw new Error("Please review and accept the current Terms and Privacy Policy.");
+    }
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({
+        age_confirmed: true,
+        tos_version: data.tos_version,
+        tos_accepted_at: new Date().toISOString(),
+        privacy_version: data.privacy_version,
+        marketing_opt_in: data.email_updates,
+        community_updates_opt_in: data.email_updates,
+      })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const completeOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>

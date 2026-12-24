@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authenticated")({
     if (location.pathname !== "/onboarding") {
       const { data: profile } = await supabase.rpc("get_my_profile");
       if (profile && profile.onboarded === false) {
-        throw redirect({ to: "/onboarding" });
+        throw redirect({ to: "/onboarding", search: { redirect: location.href } as never });
       }
     }
     return { user: data.user };

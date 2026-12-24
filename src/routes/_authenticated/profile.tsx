@@ -39,8 +39,7 @@ function ProfilePage() {
   const [prefs, setPrefs] = useState<PlayPrefs>(DEFAULT_PREFS);
   const [emojiAvatar, setEmojiAvatar] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [marketing, setMarketing] = useState(false);
-  const [community, setCommunity] = useState(false);
+  const [emailUpdates, setEmailUpdates] = useState(false);
   const [gameplay, setGameplay] = useState(true);
   const [tosShown, setTosShown] = useState<string | null>(null);
   const push = usePushNotifications();
@@ -52,8 +51,7 @@ function ProfilePage() {
         setDisplayName(p.display_name ?? p.username);
         setEmojiAvatar(p.avatar ?? null);
         setAvatarUrl(p.avatar_url ?? null);
-        setMarketing(!!p.marketing_opt_in);
-        setCommunity(!!p.community_updates_opt_in);
+        setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
         setGameplay(p.gameplay_notify_opt_in !== false);
         setTosShown(p.tos_version ?? null);
       }
@@ -87,15 +85,19 @@ function ProfilePage() {
     }
   };
 
-  const togglePref = async (
-    key: "marketing_opt_in" | "community_updates_opt_in" | "gameplay_notify_opt_in",
-    value: boolean,
-  ) => {
-    if (key === "marketing_opt_in") setMarketing(value);
-    if (key === "community_updates_opt_in") setCommunity(value);
-    if (key === "gameplay_notify_opt_in") setGameplay(value);
+  const toggleGameplay = async (value: boolean) => {
+    setGameplay(value);
     try {
-      await updatePrefsFn({ data: { [key]: value } });
+      await updatePrefsFn({ data: { gameplay_notify_opt_in: value } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleEmailUpdates = async (value: boolean) => {
+    setEmailUpdates(value);
+    try {
+      await updatePrefsFn({ data: { marketing_opt_in: value, community_updates_opt_in: value } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
@@ -175,7 +177,7 @@ function ProfilePage() {
           <h2 className="font-display text-lg font-semibold mb-3">Notifications &amp; email</h2>
           <div className="rounded-lg border bg-card divide-y">
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={gameplay} onCheckedChange={(v) => togglePref("gameplay_notify_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={gameplay} onCheckedChange={(v) => toggleGameplay(v === true)} className="mt-0.5" />
               <span>
                 <span className="font-medium">Gameplay events</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
@@ -184,20 +186,11 @@ function ProfilePage() {
               </span>
             </label>
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={marketing} onCheckedChange={(v) => togglePref("marketing_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={emailUpdates} onCheckedChange={(v) => toggleEmailUpdates(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Prism Chess product updates</span>
+                <span className="font-medium">Email me about Prism Chess</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  New features and new signature variants.
-                </span>
-              </span>
-            </label>
-            <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={community} onCheckedChange={(v) => togglePref("community_updates_opt_in", v === true)} className="mt-0.5" />
-              <span>
-                <span className="font-medium">Periodic community updates</span>
-                <span className="block text-xs text-muted-foreground mt-0.5">
-                  Forum highlights and popular variants. No fixed schedule.
+                  New pieces, games and features.
                 </span>
               </span>
             </label>

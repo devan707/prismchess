@@ -9,8 +9,11 @@ import { toast } from "sonner";
 import { Bell, BellOff, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  completeOnboarding, getMyProfile, isUsernameAvailable,
+  completeOnboarding, getMyProfile, isUsernameAvailable, saveConsent,
 } from "@/lib/profile.functions";
+import { forgetSignupChoices, readSignupChoices } from "@/lib/signup-choices";
+import { safeRedirectFromSearch } from "@/lib/redirect-after-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { suggestDisplayName, suggestUsername } from "@/lib/chess-names";
 import { isReservedUsername, TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 import { AvatarUploader } from "@/components/AvatarUploader";
@@ -35,15 +38,16 @@ function OnboardingPage() {
   const fetchProfile = useServerFn(getMyProfile);
   const checkUsername = useServerFn(isUsernameAvailable);
   const complete = useServerFn(completeOnboarding);
+  const recordConsent = useServerFn(saveConsent);
 
   const [step, setStep] = useState<Step>("consent");
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Consent
+  const [isOldEnough, setIsOldEnough] = useState(false);
   const [agree, setAgree] = useState(false);
-  const [marketing, setMarketing] = useState(false);
-  const [community, setCommunity] = useState(false);
+  const [emailUpdates, setEmailUpdates] = useState(false);
   const [gameplay, setGameplay] = useState(true);
 
   // Identity
@@ -62,10 +66,35 @@ function OnboardingPage() {
 
   useEffect(() => {
     fetchProfile({})
-      .then((p) => {
+      .then(async (p) => {
         if (p?.onboarded) {
-          navigate({ to: "/", replace: true });
+          window.location.replace(safeRedirectFromSearch() ?? "/");
           return;
+        }
+        // Skip the first step for anyone who already answered it.
+        if (p?.age_confirmed && p.tos_version === TOS_VERSION && p.privacy_version === PRIVACY_VERSION) {
+          setIsOldEnough(true);
+          setAgree(true);
+          setEmailUpdates(!!p.marketing_opt_in);
+          setStep("name");
+        } else {
+          const { data } = await supabase.auth.getUser();
+          const choices = readSignupChoices(data.user);
+          if (choices) {
+            await recordConsent({
+              data: {
+                age_confirmed: true,
+                tos_version: TOS_VERSION,
+                privacy_version: PRIVACY_VERSION,
+                email_updates: choices.email_updates,
+              },
+            });
+            forgetSignupChoices();
+            setIsOldEnough(true);
+            setAgree(true);
+            setEmailUpdates(choices.email_updates);
+            setStep("name");
+          }
         }
         const u = initial;
         setUsername(u);
@@ -76,7 +105,7 @@ function OnboardingPage() {
         toast.error(e.message);
         setLoaded(true);
       });
-  }, [fetchProfile, initial, navigate]);
+  }, [fetchProfile, initial, recordConsent]);
 
   // Live username availability check (debounced) once user reaches name step.
   useEffect(() => {
@@ -108,12 +137,24 @@ function OnboardingPage() {
     if (idx > 0) setStep(STEPS[idx - 1]);
   };
 
-  const onConsentNext = () => {
-    if (!agree) {
-      toast.error("Please accept the Terms and Privacy Policy to continue.");
-      return;
+  const onConsentNext = async () => {
+    if (!isOldEnough || !agree) return;
+    setBusy(true);
+    try {
+      await recordConsent({
+        data: {
+          age_confirmed: true,
+          tos_version: TOS_VERSION,
+          privacy_version: PRIVACY_VERSION,
+          email_updates: emailUpdates,
+        },
+      });
+      goNext();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save that.");
+    } finally {
+      setBusy(false);
     }
-    goNext();
   };
 
   const onNameNext = (e: React.FormEvent) => {
@@ -145,15 +186,14 @@ function OnboardingPage() {
           age_confirmed: true,
           tos_version: TOS_VERSION,
           privacy_version: PRIVACY_VERSION,
-          marketing_opt_in: marketing,
-          community_updates_opt_in: community,
+          marketing_opt_in: emailUpdates,
+          community_updates_opt_in: emailUpdates,
           gameplay_notify_opt_in: gameplay,
         },
       });
       toast.success(`Welcome, ${displayName.trim()}!`);
-      const sp = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
-      const redirect = sp.get("redirect");
-      if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+      const redirect = safeRedirectFromSearch();
+      if (redirect) {
         window.location.assign(redirect);
         return;
       }
@@ -203,48 +243,32 @@ function OnboardingPage() {
 
         {step === "consent" && (
           <div className="space-y-4">
-            <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
-              <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" />
-              <span>
-                <span className="font-medium">Required.</span>{" "}
-                I&rsquo;m 13 or older and agree to the{" "}
-                <Link to="/terms" className="underline" target="_blank" rel="noreferrer">Terms</Link> and{" "}
-                <Link to="/privacy" className="underline" target="_blank" rel="noreferrer">Privacy Policy</Link>.
-              </span>
-            </label>
-
             <div className="rounded-lg border bg-card divide-y">
               <label className="flex items-start gap-3 p-3 text-sm">
-                <Checkbox checked={marketing} onCheckedChange={(v) => setMarketing(v === true)} className="mt-0.5" />
-                <span>
-                  <span className="font-medium">Email me about Prism Chess updates.</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">
-                    New features, new signature variants, the occasional product news. Unsubscribe anytime.
-                  </span>
-                </span>
+                <Checkbox checked={isOldEnough} onCheckedChange={(v) => setIsOldEnough(v === true)} className="mt-0.5" />
+                <span>I&rsquo;m 13 or older.</span>
               </label>
               <label className="flex items-start gap-3 p-3 text-sm">
-                <Checkbox checked={community} onCheckedChange={(v) => setCommunity(v === true)} className="mt-0.5" />
+                <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" />
                 <span>
-                  <span className="font-medium">Send me periodic community updates.</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">
-                    Forum highlights, popular variants, and what people are creating. No fixed schedule.
-                  </span>
-                </span>
-              </label>
-              <label className="flex items-start gap-3 p-3 text-sm">
-                <Checkbox checked={gameplay} onCheckedChange={(v) => setGameplay(v === true)} className="mt-0.5" />
-                <span>
-                  <span className="font-medium">Let me know about gameplay events.</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">
-                    Your move, challenge accepted, friend requests, and direct messages. Browser permission asked
-                    separately.
-                  </span>
+                  I agree to the{" "}
+                  <Link to="/terms" className="underline" target="_blank" rel="noreferrer">Terms</Link> and{" "}
+                  <Link to="/privacy" className="underline" target="_blank" rel="noreferrer">Privacy Policy</Link>.
                 </span>
               </label>
             </div>
 
-            <Button onClick={onConsentNext} className="w-full" disabled={!agree}>
+            <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+              <Checkbox checked={emailUpdates} onCheckedChange={(v) => setEmailUpdates(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Email me about Prism Chess.</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  New pieces, games and features. Optional, and you can stop anytime.
+                </span>
+              </span>
+            </label>
+
+            <Button onClick={onConsentNext} className="w-full" disabled={busy || !isOldEnough || !agree}>
               Continue
             </Button>
           </div>
@@ -353,6 +377,15 @@ function OnboardingPage() {
 
         {step === "notify" && (
           <div className="space-y-4">
+            <label className="flex items-start gap-3 rounded-lg border bg-card p-3 text-sm">
+              <Checkbox checked={gameplay} onCheckedChange={(v) => setGameplay(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Let me know about gameplay events.</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Your move, challenge accepted, friend requests, and direct messages.
+                </span>
+              </span>
+            </label>
             {!push.supported || push.isPreview ? (
               <div className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
                 Push notifications aren&rsquo;t available here. You can turn them on later from the published app.

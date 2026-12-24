@@ -106,7 +106,13 @@ export function NotificationsBell() {
                     <div className={`flex-1 min-w-0 ${!n.read_at ? "" : "pl-3"}`}>
                       <p className="text-sm font-medium leading-snug">{n.title}</p>
                       {n.body && (
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>
+                        <p
+                          className={`text-xs text-muted-foreground mt-0.5 ${
+                            n.kind === "ability_reply" ? "whitespace-pre-wrap" : "line-clamp-2"
+                          }`}
+                        >
+                          {n.body}
+                        </p>
                       )}
                       <p className="text-[10px] text-muted-foreground/70 mt-1">
                         {new Date(n.created_at).toLocaleString()}

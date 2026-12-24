@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { TOS_VERSION } from "@/lib/legal";
+import { SUPPORT_EMAIL, TOS_VERSION } from "@/lib/legal";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -195,8 +195,8 @@ function TermsPage() {
 
         <h2 id="contact">12. Contact</h2>
         <p>
-          For questions about these Terms or to report a violation, please reach out
-          through the in-app help screen or contact the project owner. Governing law and
+          For questions about these Terms or to report a violation, email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>. Governing law and
           jurisdiction will be specified once the operator has filled them in.
         </p>
 

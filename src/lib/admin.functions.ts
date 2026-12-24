@@ -472,13 +472,16 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z.object({
       requestId: z.string().uuid(),
-      status: z.enum(["approved", "declined"]),
-      adminNote: z.string().max(500).optional(),
+      // "pending" sends a reply and leaves the request open.
+      status: z.enum(["pending", "approved", "declined"]),
+      adminNote: z.string().trim().max(500).optional(),
+    }).refine((v) => v.status !== "pending" || !!v.adminNote, {
+      message: "Write a reply first.",
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
     await assertMod(context);
-    const { error } = await context.supabase
+    const { data: request, error } = await context.supabase
       .from("piece_ability_requests")
       .update({
         status: data.status,
@@ -486,8 +489,22 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
         reviewed_by: context.userId,
         reviewed_at: new Date().toISOString(),
       })
-      .eq("id", data.requestId);
+      .eq("id", data.requestId)
+      .select("author_id, piece:custom_pieces(name, slug)")
+      .single();
     if (error) throw new Error(error.message);
+    // Players never see admin_note anywhere else, so deliver it to their bell.
+    if (data.adminNote) {
+      const piece = request.piece as { name: string; slug: string } | null;
+      const { error: noticeError } = await context.supabase.from("notifications").insert({
+        user_id: request.author_id,
+        kind: "ability_reply",
+        title: piece ? `About your request for "${piece.name}"` : "About your request",
+        body: data.adminNote,
+        link: piece ? `/pieces/${piece.slug}` : null,
+      });
+      if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
+    }
     await log(context, "ability_request.resolve", "ability_request", data.requestId, {
       status: data.status,
       adminNote: data.adminNote ?? null,

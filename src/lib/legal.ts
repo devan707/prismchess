@@ -4,6 +4,9 @@
 export const TOS_VERSION = "2026-06-19";
 export const PRIVACY_VERSION = "2026-06-19";
 
+/** Where players write for help, privacy requests and account deletion. */
+export const SUPPORT_EMAIL = "support@prismchess.app";
+
 /** Display label, e.g. "Terms v2026-06-19". */
 export function legalVersionLabel(prefix: string, version: string): string {
   return `${prefix} v${version}`;

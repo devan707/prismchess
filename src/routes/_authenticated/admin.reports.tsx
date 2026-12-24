@@ -13,6 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/reports")({
+  validateSearch: (search: Record<string, unknown>): { tab?: "abilities" } => ({
+    tab: search.tab === "abilities" ? "abilities" : undefined,
+  }),
   head: () => ({ meta: [{ title: "Admin · Reports — Prism Chess" }] }),
   component: ReportsPage,
 });
@@ -29,7 +32,8 @@ function ReportsPage() {
   const listAbilities = useServerFn(adminListAbilityRequests);
   const resolveAbility = useServerFn(adminResolveAbilityRequest);
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<Tab>("reports");
+  const { tab: initialTab } = Route.useSearch();
+  const [tab, setTab] = useState<Tab>(initialTab ?? "reports");
   const [rows, setRows] = useState<Report[]>([]);
   const [abilities, setAbilities] = useState<AbilityReq[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +129,7 @@ function ReportsPage() {
                 onResolve={async (status, note) => {
                   try {
                     await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
-                    toast.success(`Marked ${status}`);
+                    toast.success(status === "pending" ? "Reply sent" : `Marked ${status}`);
                     reload();
                   } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
                 }}
@@ -138,7 +142,7 @@ function ReportsPage() {
   );
 }
 
-function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "approved" | "declined", note: string) => void }) {
+function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "approved" | "declined", note: string) => void }) {
   const [note, setNote] = useState("");
   const r = row as any;
   return (
@@ -166,13 +170,17 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
       {row.status === "pending" ? (
         <div className="space-y-2">
           <Textarea
-            placeholder="Optional note to the author (e.g. 'Approved — coming in v2.', 'Too close to Necromancer.')"
+            placeholder="Reply to the player. They see it under their bell."
             value={note}
             onChange={(e) => setNote(e.target.value.slice(0, 500))}
             rows={2}
           />
+          {row.admin_note ? (
+            <p className="text-xs text-muted-foreground">Last reply: {row.admin_note}</p>
+          ) : null}
           <div className="flex gap-2">
-            <Button size="sm" onClick={() => onResolve("approved", note)}>Approve</Button>
+            <Button size="sm" disabled={!note.trim()} onClick={() => onResolve("pending", note)}>Send reply</Button>
+            <Button size="sm" variant="outline" onClick={() => onResolve("approved", note)}>Approve</Button>
             <Button size="sm" variant="outline" onClick={() => onResolve("declined", note)}>Decline</Button>
           </div>
         </div>

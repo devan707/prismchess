@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { LogIn, User as UserIcon, LogOut, MessagesSquare, Users, Mail } from "lucide-react";
+import { LogIn, User as UserIcon, LogOut, MessagesSquare, Users, Mail, LifeBuoy } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelMyOpenChallenges } from "@/lib/push.functions";
@@ -69,6 +69,9 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/forum" })}>
           <MessagesSquare className="h-4 w-4 mr-2" /> Community
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => navigate({ to: "/help" })}>
+          <LifeBuoy className="h-4 w-4 mr-2" /> Help &amp; support
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { PRIVACY_VERSION } from "@/lib/legal";
+import { PRIVACY_VERSION, SUPPORT_EMAIL } from "@/lib/legal";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -164,7 +164,7 @@ function PrivacyPage() {
         <p>
           Prism Chess is not directed to children under 13 and we do not knowingly collect
           personal information from anyone under 13. If you believe a child under 13 has
-          created an account, please contact us so we can remove it.
+          created an account, please <a href="#contact" className="underline">contact us</a> so we can remove it.
         </p>
 
         <h2 id="security">7. Security</h2>
@@ -184,8 +184,8 @@ function PrivacyPage() {
 
         <h2 id="contact">9. Contact</h2>
         <p>
-          For privacy questions, data requests, or account deletion, contact us through
-          the in-app help screen or the project owner.
+          For privacy questions, data requests, or account deletion, email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>.
         </p>
 
         <hr className="my-8" />

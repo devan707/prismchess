@@ -742,6 +742,18 @@ export const submitReport = createServerFn({ method: "POST" })
       .from("reports")
       .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason: data.reason });
     if (error) throw new Error(error.message);
+    // The report is saved. A failed notice must never fail it.
+    try {
+      const { notifyAdmins } = await import("./notify-admins.server");
+      await notifyAdmins({
+        kind: "report",
+        title: `New report about a ${data.targetType.replace("_", " ")}`,
+        body: data.reason,
+        link: "/admin/reports",
+      });
+    } catch (e) {
+      console.warn("[report] admin notice failed:", (e as Error).message);
+    }
     return { ok: true };
   });
 
