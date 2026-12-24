@@ -220,7 +220,8 @@ describe("sounds", () => {
       const [launch, landing] = plan.sounds;
       const fly = plan.cues.find((c) => c.t === "fly") as Cue & { t: "fly" };
       expect(plan.sounds).toHaveLength(2);
-      expect(launch).toEqual({ name: flies.sound!, delay: fly.delay });
+      // A trebuchet creaks before it lets go, so its sound starts with the arm.
+      expect(launch).toEqual({ name: flies.sound!, delay: 0 });
       expect(landing).toEqual({ name: hit.sound, delay: fly.delay + fly.ms });
     }
   });
