@@ -53,8 +53,6 @@ export interface MovePlan {
 const SLIDE = 160;
 /** A shot takes this long to cross a square. */
 const PACE = 90;
-/** A single picture pops and fades instead of playing frames. */
-const POP = 280;
 
 export const squareKey = (s: Square) => `${s.r},${s.c}`;
 const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
@@ -89,7 +87,7 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
     const lands = attack(plan, pick, from, to, lost);
     plan.motion[squareKey(to)] = FX[pick].leap
-      ? { kind: "leap", from, delay: Math.max(0, lands - 360), ms: 360 }
+      ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
       : { kind: "slide", from, delay: lands, ms: SLIDE };
     if (def?.special === "wizard" && !move.captured) {
       plan.cues.push(sprite("sparkle", from), sprite("sparkle", to));
@@ -103,7 +101,7 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
 }
 
 function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
-  return { t: "sprite", sheet, at: square, delay, ms: SHEETS[sheet].ms || POP, under };
+  return { t: "sprite", sheet, at: square, delay, ms: SHEETS[sheet].ms, under };
 }
 
 /** Adds one attack. Returns when the target square is clear. */
@@ -111,7 +109,9 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
   const { shot, hit, beam, leap } = FX[id];
   let clock = 0;
   if (shot) {
-    const flight = Math.min(700, Math.max(180, PACE * Math.hypot(to.r - from.r, to.c - from.c)));
+    const dist = Math.hypot(to.r - from.r, to.c - from.c);
+    const flight = Math.min(700, Math.max(180, PACE * dist));
+    const short = (shot.nose ?? 0) / dist;
     clock = shot.windup ?? 0;
     if (shot.windup) {
       plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: shot.windup + 140 };
@@ -120,7 +120,7 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
       t: "fly",
       sheet: shot.sheet,
       from,
-      to,
+      to: { r: to.r - (to.r - from.r) * short, c: to.c - (to.c - from.c) * short },
       delay: clock,
       ms: flight,
       arc: shot.arc,

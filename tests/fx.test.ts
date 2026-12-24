@@ -72,10 +72,10 @@ describe("a shot", () => {
   test("flies from shooter to target, and the target stays until it lands", () => {
     expect(sheets(plan.cues)).toEqual(["ghost", "arrow", "hit-star"]);
     const [ghost, fly] = plan.cues as [Cue & { t: "ghost" }, Cue & { t: "fly" }];
-    expect([fly.from, fly.to]).toEqual([
-      { r: 1, c: 1 },
-      { r: 4, c: 4 },
-    ]);
+    expect(fly.from).toEqual({ r: 1, c: 1 });
+    // The arrow stops when its tip, not its middle, reaches the target.
+    expect(Math.hypot(4 - fly.to.r, 4 - fly.to.c)).toBeCloseTo(0.5);
+    expect(fly.to.r).toBeCloseTo(fly.to.c);
     expect(ghost.at).toEqual({ r: 4, c: 4 });
     expect(ghost.piece).toEqual({ id: "N", color: "b" });
     expect(ghost.ms).toBeGreaterThanOrEqual(fly.ms);

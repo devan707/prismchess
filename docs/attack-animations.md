@@ -55,18 +55,29 @@ A variant with different animations is not a different variant: `rulesOf` in
 someone touches it, it follows the device's reduce motion setting. Off means no
 pictures are loaded and pieces change squares at once.
 
+## The look
+
+Fun, but grown up: thin light, fine sparks, glass, smoke that fades, and weight in
+the way pieces move. No cartoon stars, thick outlines, bouncing or screen shake.
+Prism colors stay soft and hazy, never full rainbow stripes.
+
 ## Adding or changing art
 
 ```sh
-python3 scripts/pack-fx.py <animations folder> <effects folder> src/assets/fx
+python3 scripts/draw-fx.py          # draws all of them
+python3 scripts/draw-fx.py shark    # or just one
 ```
 
-Needs Python and Pillow. To add one: list it in `pack-fx.py`, run it, then add it
-to `FX` in `src/fx/catalog.ts` and to the choices there. `gone` is when the
-captured piece disappears, in milliseconds.
+The effects are drawn by that script, so there is no art to license or keep
+elsewhere. It needs Python with Pillow and numpy; the game itself doesn't. To use
+a hand-drawn one instead, save it as `src/assets/fx/<name>.webp`: one row, with
+the number of frames `sheets.json` gives. To add one, draw it there, then add it
+to `FX` in `src/fx/catalog.ts` and to the choices. `gone` is when the captured
+piece disappears, in milliseconds.
 
-All the sheets together are about 520 KB, and the largest is 83 KB. A game loads
-only the ones its pieces can use, once the page is idle.
+All the sheets together are about 1.2 MB, and the largest is 170 KB. A game loads
+only the ones its pieces can use, once the page is idle, and a normal chess game
+loads none.
 
 ## Tests
 

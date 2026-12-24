@@ -10,8 +10,9 @@ export const SHEETS: Record<Sheet, { w: number; h: number; frames: number; ms: n
 
 interface FxSpec {
   name: string;
-  /** Something that flies to the target first. */
-  shot?: { sheet: Sheet; arc?: number; windup?: number };
+  /** Something that flies to the target first. `nose` is how far its front is
+   *  ahead of its middle, in squares, so that the tip is what lands. */
+  shot?: { sheet: Sheet; nose?: number; arc?: number; windup?: number };
   /** Plays on the target. `gone` is when the captured piece disappears. */
   hit?: { sheet: Sheet; gone: number };
   /** Stretches from the attacker to the target. */
@@ -24,12 +25,12 @@ export const FX: Record<AttackFx, FxSpec> = {
   none: { name: "No animation" },
   arrow: {
     name: "Glowing arrow",
-    shot: { sheet: "arrow" },
+    shot: { sheet: "arrow", nose: 0.5 },
     hit: { sheet: "hit-star", gone: 40 },
   },
   "arrow-explosion": {
     name: "Glowing arrow that explodes",
-    shot: { sheet: "arrow" },
+    shot: { sheet: "arrow", nose: 0.5 },
     hit: { sheet: "explosion", gone: 150 },
   },
   boulder: {
@@ -44,21 +45,21 @@ export const FX: Record<AttackFx, FxSpec> = {
   },
   fireball: {
     name: "Fireball",
-    shot: { sheet: "fireball" },
+    shot: { sheet: "fireball", nose: 0.3 },
     hit: { sheet: "hit-fire", gone: 60 },
   },
-  ice: { name: "Ice shard", shot: { sheet: "ice" }, hit: { sheet: "hit-magic", gone: 60 } },
-  bolt: { name: "Magic bolt", shot: { sheet: "bolt" }, hit: { sheet: "hit-magic", gone: 60 } },
+  ice: { name: "Ice shard", shot: { sheet: "ice", nose: 0.4 }, hit: { sheet: "hit-magic", gone: 60 } },
+  bolt: { name: "Magic bolt", shot: { sheet: "bolt", nose: 0.35 }, hit: { sheet: "hit-magic", gone: 60 } },
   dagger: {
     name: "Thrown dagger",
-    shot: { sheet: "dagger" },
+    shot: { sheet: "dagger", nose: 0.35 },
     hit: { sheet: "hit-star", gone: 40 },
   },
   lightning: { name: "Lightning bolt", hit: { sheet: "lightning", gone: 150 } },
   explosion: { name: "Explosion", hit: { sheet: "explosion", gone: 150 } },
-  chomp: { name: "Jump, then chomp", hit: { sheet: "chomp", gone: 260 }, leap: true },
-  shark: { name: "Shark", hit: { sheet: "shark", gone: 520 } },
-  fire: { name: "Fire breath", beam: { sheet: "fire", gone: 290 } },
+  chomp: { name: "Jump, then chomp", hit: { sheet: "chomp", gone: 300 }, leap: true },
+  shark: { name: "Shark", hit: { sheet: "shark", gone: 540 } },
+  fire: { name: "Fire breath", beam: { sheet: "fire", gone: 320 } },
   burst: { name: "Magic burst", hit: { sheet: "burst", gone: 160 } },
 };
 

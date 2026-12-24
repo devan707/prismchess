@@ -140,21 +140,14 @@ function CueView({ cue, place, registry, turned, wide }: ViewProps) {
     const { w, h, frames } = SHEETS[cue.sheet];
     // Tall ones stand on the square: lightning comes from above on any board.
     const top = h > w ? y + 0.5 - h : y - h / 2;
-    const timing = `${cue.ms}ms ${cue.delay}ms`;
     return (
       <div style={{ position: "absolute", left: sq(x - w / 2), top: sq(top) }}>
-        {frames > 1 ? (
-          <Frames
-            sheet={cue.sheet}
-            w={w}
-            h={h}
-            animation={`fx-frames ${timing} steps(${frames})`}
-          />
-        ) : (
-          <div style={{ opacity: 0, animation: `fx-pop ${timing} ease-out` }}>
-            <Frames sheet={cue.sheet} w={w} h={h} />
-          </div>
-        )}
+        <Frames
+          sheet={cue.sheet}
+          w={w}
+          h={h}
+          animation={`fx-frames ${cue.ms}ms ${cue.delay}ms steps(${frames})`}
+        />
       </div>
     );
   }
