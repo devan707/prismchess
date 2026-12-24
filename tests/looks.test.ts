@@ -37,6 +37,7 @@ const show = (o: Partial<ResolveInput>) =>
         name: "Fox",
         group: "animals",
         art: { white: "/fox_w", black: "/fox_b" },
+        finishes: { crystal: { white: "/crystal-fox_w", black: "/crystal-fox_b" } },
       },
     },
     src: (s) => (s.startsWith("http") ? null : s),
@@ -71,6 +72,11 @@ describe("custom pieces", () => {
     expect(wear({ from: "library", id: "animals/fox" } as never)).toEqual({
       kind: "side",
       src: "/fox_w",
+    });
+    // Drawn to match the set that is showing, where there is one.
+    expect(wear({ from: "library", id: "animals/fox" } as never, { set: partial })).toEqual({
+      kind: "side",
+      src: "/crystal-fox_w",
     });
     expect(wear({ from: "set", piece: "K" } as never, { set: partial })).toEqual({
       kind: "side",
