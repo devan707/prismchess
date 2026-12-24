@@ -1,0 +1,43 @@
+/** Every sound the game knows. The file is src/assets/sfx/<name>.mp3. */
+interface Spec {
+  /** Loudness beside the others, 0 to 1. Moves are the softest. */
+  level: number;
+  /** What plays while there is no file. Null is nothing at all. */
+  instead: "move" | "capture" | null;
+}
+
+export const SOUNDS = {
+  // Every game
+  move: { level: 0.35, instead: null },
+  capture: { level: 0.55, instead: null },
+  check: { level: 0.5, instead: null },
+  checkmate: { level: 0.7, instead: null },
+  // When a shot leaves
+  "launch-arrow": { level: 0.5, instead: null },
+  "launch-boulder": { level: 0.6, instead: null },
+  "launch-cannon": { level: 0.7, instead: null },
+  "launch-fireball": { level: 0.6, instead: null },
+  "launch-ice": { level: 0.5, instead: null },
+  "launch-magic": { level: 0.5, instead: null },
+  "launch-dagger": { level: 0.45, instead: null },
+  // When it lands
+  "hit-arrow": { level: 0.6, instead: "capture" },
+  "hit-stone": { level: 0.75, instead: "capture" },
+  "hit-fire": { level: 0.65, instead: "capture" },
+  "hit-magic": { level: 0.6, instead: "capture" },
+  "hit-blade": { level: 0.6, instead: "capture" },
+  explosion: { level: 0.8, instead: "capture" },
+  // Attacks with no shot
+  lightning: { level: 0.75, instead: "capture" },
+  chomp: { level: 0.7, instead: "capture" },
+  shark: { level: 0.7, instead: "capture" },
+  "fire-breath": { level: 0.7, instead: "capture" },
+  "magic-burst": { level: 0.7, instead: "capture" },
+  // Pieces with their own move
+  sparkle: { level: 0.4, instead: "move" },
+  portal: { level: 0.55, instead: "move" },
+  raise: { level: 0.55, instead: "move" },
+  charge: { level: 0.7, instead: "move" },
+} as const satisfies Record<string, Spec>;
+
+export type SoundName = keyof typeof SOUNDS;

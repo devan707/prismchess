@@ -1,23 +1,68 @@
-// Tiny WebAudio sfx; no asset dependencies.
-let ctx: AudioContext | null = null;
-let muted = false;
+/** Sound effects. Files live in src/assets/sfx. Until one is there, the four
+ *  basic sounds are short tones made on the spot. */
+import { afterTouch, audio } from "@/audio/context";
+import { gainOf, onSoundPrefs, soundPrefs } from "@/audio/prefs";
+import { SOUNDS, type SoundName } from "@/audio/sounds";
 
-function ac(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  if (!ctx) {
-    try {
-      ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch {
-      return null;
-    }
-  }
-  return ctx;
+const urls = import.meta.glob<string>("../assets/sfx/*.mp3", {
+  eager: true,
+  query: "?url&no-inline",
+  import: "default",
+});
+const urlOf = (name: SoundName) => urls[`../assets/sfx/${name}.mp3`];
+
+const buffers = new Map<SoundName, AudioBuffer>();
+const asked = new Set<SoundName>();
+/** Waiting or playing, so an undo can call them off. */
+const active = new Set<{ stop: () => void; startsAt: number }>();
+/** The same sound twice in this time is one event drawn on two boards. */
+const SAME = 0.08;
+const lastAt = new Map<SoundName, number>();
+let out: GainNode | null = null;
+
+function output(a: AudioContext): GainNode {
+  if (out) return out;
+  const g = a.createGain();
+  const set = () => g.gain.setTargetAtTime(gainOf(soundPrefs().effects), a.currentTime, 0.015);
+  g.gain.value = gainOf(soundPrefs().effects);
+  onSoundPrefs(set);
+  // Two loud sounds together never crackle.
+  const limit = a.createDynamicsCompressor();
+  limit.threshold.value = -8;
+  limit.ratio.value = 12;
+  limit.attack.value = 0.002;
+  g.connect(limit).connect(a.destination);
+  return (out = g);
 }
 
-function tone(freq: number, duration: number, type: OscillatorType = "sine", gain = 0.15, delay = 0) {
-  const a = ac();
-  if (!a || muted) return;
-  const t0 = a.currentTime + delay;
+async function fetchSound(name: SoundName) {
+  const a = audio();
+  const url = urlOf(name);
+  if (!a || !url) return;
+  try {
+    const bytes = await (await fetch(url)).arrayBuffer();
+    buffers.set(name, await a.decodeAudioData(bytes));
+  } catch {
+    asked.delete(name); // try again next time
+  }
+}
+
+/** Gets these ready after the first tap. Off means nothing is downloaded. */
+function load(names: Iterable<SoundName>) {
+  const wanted = [...names].filter((n) => urlOf(n) && !asked.has(n));
+  if (!wanted.length || !soundPrefs().effects.on) return;
+  wanted.forEach((n) => asked.add(n));
+  afterTouch(() => wanted.forEach((n) => void fetchSound(n)));
+}
+
+function tone(
+  a: AudioContext,
+  t0: number,
+  freq: number,
+  duration: number,
+  type: OscillatorType,
+  gain: number,
+) {
   const osc = a.createOscillator();
   const g = a.createGain();
   osc.type = type;
@@ -25,21 +70,92 @@ function tone(freq: number, duration: number, type: OscillatorType = "sine", gai
   g.gain.setValueAtTime(0, t0);
   g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-  osc.connect(g).connect(a.destination);
+  osc.connect(g).connect(output(a));
   osc.start(t0);
   osc.stop(t0 + duration + 0.05);
+  keep(osc, t0);
 }
 
-export const sfx = {
-  setMuted(m: boolean) { muted = m; },
-  isMuted() { return muted; },
-  move() { tone(440, 0.08, "triangle", 0.12); },
-  capture() { tone(180, 0.18, "sawtooth", 0.18); tone(120, 0.22, "sine", 0.12, 0.02); },
-  check() { tone(880, 0.12, "square", 0.1); tone(1175, 0.14, "square", 0.1, 0.08); },
-  checkmate() {
-    tone(523, 0.18, "triangle", 0.18);
-    tone(659, 0.2, "triangle", 0.18, 0.12);
-    tone(784, 0.3, "triangle", 0.2, 0.26);
-    tone(392, 0.4, "sine", 0.18, 0.5);
-  },
+function keep(source: AudioScheduledSourceNode, startsAt: number) {
+  const entry = { stop: () => source.stop(), startsAt };
+  active.add(entry);
+  source.onended = () => active.delete(entry);
+}
+
+/** Tones for the basics. Quiet, because they used to be the harsh part. */
+const TONES: Partial<Record<SoundName, [number, number, OscillatorType, number, number][]>> = {
+  move: [[440, 0.08, "triangle", 0.5, 0]],
+  capture: [
+    [180, 0.18, "triangle", 0.7, 0],
+    [120, 0.22, "sine", 0.5, 0.02],
+  ],
+  check: [
+    [880, 0.12, "triangle", 0.5, 0],
+    [1175, 0.14, "triangle", 0.5, 0.08],
+  ],
+  checkmate: [
+    [523, 0.18, "triangle", 0.6, 0],
+    [659, 0.2, "triangle", 0.6, 0.12],
+    [784, 0.3, "triangle", 0.65, 0.26],
+    [392, 0.4, "sine", 0.6, 0.5],
+  ],
 };
+
+/** What to play for a name right now: its own file, or what stands in for it. */
+function voice(name: SoundName): SoundName | null {
+  if (buffers.has(name)) return name;
+  const other = SOUNDS[name].instead;
+  if (other) return voice(other);
+  return TONES[name] ? name : null;
+}
+
+/** Plays one sound, `delay` milliseconds from now. */
+function play(name: SoundName, delay = 0) {
+  if (!soundPrefs().effects.on) return;
+  load([name]);
+  const a = audio();
+  if (!a) return;
+  if (a.state !== "running") {
+    // Asleep, its clock stands still, and everything saved up would play at
+    // once later. So wait only a moment, then let this one go.
+    const asked = performance.now();
+    void a
+      .resume()
+      .then(() => {
+        const late = performance.now() - asked;
+        if (a.state === "running" && late < 200) play(name, Math.max(0, delay - late));
+      })
+      .catch(() => {});
+    return;
+  }
+  const real = voice(name);
+  if (!real) return;
+  const at = a.currentTime + delay / 1000;
+  const before = lastAt.get(real);
+  if (before !== undefined && Math.abs(at - before) < SAME) return;
+  lastAt.set(real, at);
+  const { level } = SOUNDS[real];
+  const buffer = buffers.get(real);
+  if (!buffer) {
+    for (const [freq, length, type, gain, wait] of TONES[real]!) {
+      tone(a, at + wait, freq, length, type, gain * level);
+    }
+    return;
+  }
+  const source = a.createBufferSource();
+  const g = a.createGain();
+  source.buffer = buffer;
+  g.gain.value = level;
+  source.connect(g).connect(output(a));
+  source.start(at);
+  keep(source, at);
+}
+
+/** Calls off sounds that haven't started: the move was undone. */
+function cancel() {
+  const now = audio()?.currentTime ?? 0;
+  for (const s of active) if (s.startsAt > now) s.stop();
+  lastAt.clear();
+}
+
+export const sfx = { load, play, cancel };

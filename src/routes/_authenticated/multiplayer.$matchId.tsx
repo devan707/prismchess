@@ -25,6 +25,8 @@ import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useMusic } from "@/audio/music";
+import { SoundButton } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -136,6 +138,7 @@ interface AGV {
 }
 
 function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, onFriendJoined }: AGV) {
+  useMusic();
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -287,6 +290,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         </Link>
         <div className="text-sm font-display truncate">{banner}</div>
         <div className="flex items-center gap-1">
+          <SoundButton />
           <LookSheet
             art={match.design.art}
             rows={state.rows}

@@ -3,6 +3,7 @@
  * it. Pure: no React, no pictures, no clock. Times are in milliseconds from the
  * moment the move appears. Squares may be fractions (halfway between two).
  */
+import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
 import { captureFx, FX, SHEETS, shotFx, type Sheet } from "./catalog";
 import type { AttackFx } from "./types";
@@ -42,15 +43,25 @@ export type Motion =
   | { kind: "slide" | "leap"; from: Square; delay: number; ms: number }
   | { kind: "grow" | "rise" | "toss"; delay: number; ms: number };
 
+/** One sound, timed from the same numbers as the picture it belongs to. */
+export interface SoundCue {
+  name: SoundName;
+  delay: number;
+}
+
 export interface MovePlan {
   cues: Cue[];
   /** By square, "r,c". */
   motion: Record<string, Motion>;
+  /** At most a launch and a landing, in that order. */
+  sounds: SoundCue[];
   /** When the last cue ends. */
   ms: number;
 }
 
 const SLIDE = 160;
+/** A sliding piece slows into its square. This is when it touches down. */
+const TOUCH = 110;
 /** A shot takes this long to cross a square. */
 const PACE = 90;
 
@@ -71,7 +82,7 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
   const from = move.from;
   const to = move.to;
   const def = next.registry[move.piece.id];
-  const plan: MovePlan = { cues: [], motion: {}, ms: 0 };
+  const plan: MovePlan = { cues: [], motion: {}, sounds: [], ms: 0 };
   const lost = lostPieces(prev, next, move);
 
   if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
@@ -79,10 +90,15 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
   } else if (move.kind === "portalSwap") {
     swap(plan, prev, from, to);
   } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
+    plan.sounds.push({ name: "raise", delay: 0 });
     plan.cues.push(sprite("raise", to));
     plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };
   } else if (def?.special === "juggernaut") {
     juggernaut(plan, prev, next, move, from, lost);
+    const quiet = lost.length ? "capture" : "move";
+    plan.sounds.push(
+      move.kind === "juggCharge" ? { name: "charge", delay: 0 } : { name: quiet, delay: TOUCH },
+    );
   } else {
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
     const lands = attack(plan, pick, from, to, lost);
@@ -91,6 +107,11 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
       : { kind: "slide", from, delay: lands, ms: SLIDE };
     if (def?.special === "wizard" && !move.captured) {
       plan.cues.push(sprite("sparkle", from), sprite("sparkle", to));
+      plan.sounds.push({ name: "sparkle", delay: 0 });
+    }
+    if (!plan.sounds.length) {
+      const takes = !!(move.captured || move.partnerCaptured);
+      plan.sounds.push({ name: takes ? "capture" : "move", delay: lands + TOUCH });
     }
   }
 
@@ -98,6 +119,25 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
   plan.cues.sort((a, b) => +(b.t === "ghost") - +(a.t === "ghost"));
   for (const c of plan.cues) plan.ms = Math.max(plan.ms, ("delay" in c ? c.delay : 0) + c.ms);
   return plan;
+}
+
+/** What to hear when the board changes, or null when it didn't go forward by
+ *  exactly one move. With animations off there is one sound, at once. */
+export function soundsOf(
+  prev: GameState,
+  next: GameState,
+  plan: MovePlan | null,
+  animated: boolean,
+): SoundCue[] | null {
+  if (next.history.length !== prev.history.length + 1) return null;
+  if (prev.rows !== next.rows || prev.cols !== next.cols) return null;
+  // A piece placed from the side has nothing to animate, only a sound.
+  if (!plan) {
+    const { captured } = next.history[next.history.length - 1];
+    return [{ name: captured ? "capture" : "move", delay: 0 }];
+  }
+  if (animated) return plan.sounds;
+  return plan.sounds.slice(-1).map((s) => ({ ...s, delay: 0 }));
 }
 
 function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
@@ -113,6 +153,7 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
     const flight = Math.min(700, Math.max(180, PACE * dist));
     const short = (shot.nose ?? 0) / dist;
     clock = shot.windup ?? 0;
+    if (shot.sound) plan.sounds.push({ name: shot.sound, delay: clock });
     if (shot.windup) {
       plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: shot.windup + 140 };
     }
@@ -129,12 +170,14 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
   }
   if (beam) {
     plan.cues.push({ t: "beam", sheet: beam.sheet, from, to, delay: 0, ms: SHEETS[beam.sheet].ms });
+    plan.sounds.push({ name: beam.sound, delay: 0 });
     clock = beam.gone;
   }
   if (hit) {
     // The jaws open while the piece is in the air, and shut as it lands.
     if (leap) clock = 100;
     plan.cues.push(sprite(hit.sheet, to, clock));
+    plan.sounds.push({ name: hit.sound, delay: clock + (hit.heard ?? 0) });
     clock += hit.gone;
   }
   if (clock) for (const l of lost) plan.cues.push({ t: "ghost", ...l, ms: clock });
@@ -142,6 +185,7 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
 }
 
 function swap(plan: MovePlan, prev: GameState, from: Square, to: Square) {
+  plan.sounds.push({ name: "portal", delay: 0 });
   for (const s of [from, to]) {
     plan.cues.push(sprite("portal", s, 0, true));
     const p = at(prev, s);

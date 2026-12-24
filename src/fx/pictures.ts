@@ -1,4 +1,4 @@
-import type { GameState } from "@/game/types";
+import type { GameState, PieceDef } from "@/game/types";
 import { sheetsFor, type Sheet } from "./catalog";
 
 const files = import.meta.glob<string>("../assets/fx/*.webp", {
@@ -10,12 +10,15 @@ export const picture = (sheet: Sheet) => files[`../assets/fx/${sheet}.webp`];
 
 const asked = new Set<string>();
 
+/** The pieces this game can put on the board. */
+export const pieces = (state: GameState): PieceDef[] =>
+  (state.startingPieceIds ?? Object.keys(state.registry))
+    .map((id) => state.registry[id])
+    .filter(Boolean);
+
 /** Fetches the sheets this game's pieces can use, once the page is idle. */
 export function preloadFx(state: GameState): () => void {
-  const ids = state.startingPieceIds ?? Object.keys(state.registry);
-  const urls = new Set(
-    ids.flatMap((id) => (state.registry[id] ? sheetsFor(state.registry[id]) : [])).map(picture),
-  );
+  const urls = new Set(pieces(state).flatMap(sheetsFor).map(picture));
   const load = () => {
     for (const url of urls) {
       if (asked.has(url)) continue;

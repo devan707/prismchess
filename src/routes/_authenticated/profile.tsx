@@ -13,6 +13,7 @@ import { ArrowLeft, Bell, BellOff } from "lucide-react";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
+import { SoundSettings } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { LOOKS_LINE } from "@/components/looks/LooksPanel";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
@@ -300,6 +301,11 @@ function ProfilePage() {
           <h2 className="font-display text-lg font-semibold mb-1">Looks</h2>
           <p className="mb-3 text-sm text-muted-foreground">{LOOKS_LINE}</p>
           <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
+        </section>
+
+        <section className="mt-10 max-w-md">
+          <h2 className="font-display text-lg font-semibold mb-2">Sound</h2>
+          <SoundSettings />
         </section>
 
         <section className="mt-10">
