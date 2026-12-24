@@ -1,0 +1,11 @@
+{
+  "id": "jade",
+  "name": "Jade",
+  "author": "Prism Chess",
+  "order": 6,
+  "board": "emerald",
+  "finish": {
+    "white": { "line": "#08130e", "rim": "#7fae93", "fill": "linear-gradient(160deg, #eef9ee, #b4d5c0)" },
+    "black": { "line": "#b9e8cd", "rim": "#3d8465", "fill": "linear-gradient(160deg, #125340, #052116)" }
+  }
+}

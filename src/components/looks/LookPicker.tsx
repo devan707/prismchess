@@ -29,6 +29,9 @@ interface Choice {
   look: PieceLook;
 }
 
+const LOOKS = Object.values(LIBRARY).sort(
+  (a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name),
+);
 const CHOICES: Choice[] = [
   ...MATCHABLE_PIECES.map((id) => ({
     key: `set:${id}`,
@@ -36,7 +39,7 @@ const CHOICES: Choice[] = [
     group: SETS_GROUP,
     look: { from: "set", piece: id } as PieceLook,
   })),
-  ...Object.values(LIBRARY).map((l) => ({
+  ...LOOKS.map((l) => ({
     key: `library:${l.id}`,
     name: l.name,
     group: l.group.charAt(0).toUpperCase() + l.group.slice(1).replace(/-/g, " "),
