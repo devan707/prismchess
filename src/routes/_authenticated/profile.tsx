@@ -14,6 +14,7 @@ import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { LookSheet } from "@/components/looks/LookSheet";
+import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { LOOKS_LINE } from "@/components/looks/LooksPanel";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { setShowStats } from "@/lib/player-page.functions";
@@ -171,7 +172,7 @@ function ProfilePage() {
                   aria-checked={selected}
                   onClick={() => saveEmojiAvatar(selected ? null : a)}
                   className={`aspect-square rounded-lg border text-xl flex items-center justify-center transition-colors ${
-                    selected ? "border-primary bg-primary/10 ring-2 ring-primary" : "border-border bg-card hover:bg-accent"
+                    selected ? "prism-edge bg-primary/10" : "border-border bg-card hover:bg-accent"
                   }`}
                 >
                   <span aria-hidden>{a}</span>
@@ -300,6 +301,10 @@ function ProfilePage() {
           <h2 className="font-display text-lg font-semibold mb-1">Looks</h2>
           <p className="mb-3 text-sm text-muted-foreground">{LOOKS_LINE}</p>
           <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
+          <h3 className="mb-2 mt-5 text-sm font-semibold">Background</h3>
+          <div className="max-w-xs">
+            <ThemeChoice />
+          </div>
         </section>
 
         <section className="mt-10">

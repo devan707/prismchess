@@ -406,7 +406,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                 type="button"
                 aria-pressed={iconMode === key}
                 onClick={() => setIconMode(key)}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border-2 p-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${iconMode === key ? "border-primary bg-accent" : "border-border bg-background"}`}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border-2 p-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${iconMode === key ? "prism-edge border-transparent bg-accent" : "border-border bg-background"}`}
               >
                 <Icon className="h-5 w-5" /> {label}
               </button>

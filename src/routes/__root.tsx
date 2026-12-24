@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { THEME_SCRIPT } from "../lib/theme";
 import { LOADING_SCREEN_CSS, LoadingScreen } from "../components/shell/LoadingScreen";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap";
@@ -105,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#07110E" },
+      { name: "theme-color", content: "#0c1113" },
       { title: "Prism Chess — Design your own variant" },
       { name: "description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
       { name: "author", content: "Prism Chess" },
@@ -142,6 +143,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <style dangerouslySetInnerHTML={{ __html: LOADING_SCREEN_CSS }} />
         <noscript>
           <style dangerouslySetInnerHTML={{ __html: "#pc-loading{display:none}" }} />

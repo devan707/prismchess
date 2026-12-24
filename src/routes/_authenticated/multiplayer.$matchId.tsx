@@ -420,7 +420,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         </div>
 
         {match.status === "finished" && (
-          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3">
+          <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card p-4 text-center space-y-3 ${match.result === myColor ? "prism-edge" : ""}`}>
             <div className="font-display font-semibold">{banner}</div>
             {amPlayer && incomingRematchOffer && (
               <div className="rounded-md border bg-background p-3 flex items-center justify-between gap-2">
@@ -503,7 +503,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 function PlayerStrip({ name, time, isTurn, tc }: { name: string; time: number; isTurn: boolean; tc: string }) {
   const low = time < 30_000 && tc !== "3day";
   return (
-    <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between ${isTurn ? "ring-2 ring-primary/60" : ""}`}>
+    <div className={`w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between ${isTurn ? "prism-edge" : ""}`}>
       <div className="font-display font-semibold truncate">{name}</div>
       <div className={`flex items-center gap-1 font-mono text-sm tabular-nums ${low ? "text-destructive" : ""}`}>
         <Clock className="h-3 w-3" /> {formatClock(time)}

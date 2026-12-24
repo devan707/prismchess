@@ -107,7 +107,7 @@ function Option({
       aria-checked={selected}
       onClick={onClick}
       className={`flex cursor-pointer flex-col overflow-hidden rounded-md border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        selected ? "border-foreground ring-2 ring-foreground" : "hover:border-foreground/40"
+        selected ? "prism-edge" : "hover:border-foreground/40"
       }`}
     >
       {children}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
+import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -125,6 +126,10 @@ function More() {
         <section className="space-y-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Settings</h2>
           <Card className="divide-y">
+            <div className="space-y-2 p-3">
+              <div className="text-sm font-medium">Background</div>
+              <ThemeChoice />
+            </div>
             <Row to="/profile" icon={Bell} label="Notifications & profile" hint="Avatar, emails, push notifications" />
             <Row to="/help" icon={BookOpen} label="Help & support" hint="Tutorials, and how to reach us" />
             <Row

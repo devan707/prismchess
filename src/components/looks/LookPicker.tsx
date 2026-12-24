@@ -107,7 +107,7 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
               onClick={() => onChange(c.look)}
               className={`cursor-pointer rounded-md border p-1.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 c.key === current
-                  ? "border-foreground ring-2 ring-foreground"
+                  ? "prism-edge"
                   : "hover:border-foreground/40"
               }`}
             >

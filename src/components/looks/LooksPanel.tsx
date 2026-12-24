@@ -149,8 +149,8 @@ function ForEveryone({ art, maker }: { art: VariantArt; maker: NonNullable<Props
                 onClick={() => setEditing(p.id)}
                 title={p.name}
                 aria-label={`Change the look of ${p.name}`}
-                className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-md border bg-stone-200 hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  art.looks?.[p.id] ? "ring-2 ring-foreground" : ""
+                className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-md border bg-stone-200 dark:bg-stone-600 hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  art.looks?.[p.id] ? "prism-edge" : ""
                 }`}
               >
                 <PieceById id={p.id} color="w" def={p} className="text-2xl" />
@@ -220,7 +220,7 @@ function Who({
       aria-checked={selected}
       onClick={onClick}
       className={`flex min-h-14 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        selected ? "border-foreground ring-2 ring-foreground" : "hover:border-foreground/40"
+        selected ? "prism-edge" : "hover:border-foreground/40"
       }`}
     >
       <span className="shrink-0">{icon}</span>

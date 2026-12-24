@@ -15,7 +15,7 @@ export function PieceWorthBadge({ id, def, className }: Props) {
   if (def?.royal) {
     return (
       <span
-        className={`inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-md ring-1 ring-amber-500/40 bg-amber-500/10 text-amber-300 tabular-nums ${className ?? ""}`}
+        className={`inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-md ring-1 ring-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 tabular-nums ${className ?? ""}`}
         title="Royal piece — loss ends the game"
       >
         Royal
@@ -27,7 +27,7 @@ export function PieceWorthBadge({ id, def, className }: Props) {
   const display = Number.isInteger(pts) ? pts : pts.toFixed(1);
   return (
     <span
-      className={`inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-md ring-1 ring-sky-500/40 bg-sky-500/10 text-sky-300 tabular-nums ${className ?? ""}`}
+      className={`inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-md ring-1 ring-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 tabular-nums ${className ?? ""}`}
       title="Point value (P=1, N/B=3, R=5, Q=9)"
     >
       Worth {display} {pts === 1 ? "pt" : "pts"}
