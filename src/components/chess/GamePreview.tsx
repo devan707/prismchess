@@ -74,10 +74,11 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
             aspectRatio: `${cols} / ${rows}`,
           }}
         >
-          {Array.from({ length: rows }, (_, r) =>
+          {/* White at the bottom, as on the board you play on. */}
+          {Array.from({ length: rows }, (_, i) => rows - 1 - i).map((r) =>
             Array.from({ length: cols }, (_, c) => {
               const cell = byCell.get(`${r},${c}`);
-              const dark = (r + c) % 2 === 1;
+              const dark = (r + c) % 2 === 0;
               const clickable = !!cell && !!registry[cell.pieceId];
               return (
                 <button
