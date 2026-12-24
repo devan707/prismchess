@@ -128,6 +128,21 @@ async function pollChanges() {
 const app = (await import("../dist/server/server.js")).default as { fetch(r: Request, env: unknown, ctx: unknown): Promise<Response> };
 /** When someone last used it, so an update doesn't land in the middle of a game. */
 let lastUse = Date.now();
+const SLOW = `<script>(() => {
+  const seen = new WeakSet();
+  new MutationObserver((list) => {
+    for (const m of list) for (const n of m.addedNodes) {
+      const layer = n.parentElement?.closest?.("[data-fx-layer]");
+      if (!layer || n.nodeType !== 1 || layer.dataset.slow || seen.has(n)) continue;
+      seen.add(n);
+      let twin = layer.parentElement.querySelector('[data-slow="' + layer.dataset.fxLayer + '"]');
+      if (!twin) { twin = layer.cloneNode(false); twin.dataset.slow = layer.dataset.fxLayer; twin.append(layer.firstElementChild.cloneNode(false)); layer.after(twin); layer.style.visibility = "hidden"; }
+      const copy = n.cloneNode(true); twin.firstElementChild.append(copy);
+      for (const a of copy.getAnimations({ subtree: true })) a.playbackRate = 0.08;
+      setTimeout(() => copy.remove(), 22000);
+    }
+  }).observe(document, { childList: true, subtree: true });
+})()</script>`;
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/players" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy of 1.2: pick a player</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
@@ -142,6 +157,7 @@ ${link("2", "Mossy Rook", "the other side of that game, for a second phone or br
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
 ${link("new", "A brand new player", "starts at sign-up setup")}
 ${link("out", "Signed out", "a visitor with no account")}
+<p>To see every attack animation, open <a href="/g/attack-show-jqppj">Attack Show</a> and tap a piece, then a target.</p>
 <p>Everything resets when the copy goes to sleep.</p>`);
   }
   let s: ReturnType<typeof session> | null = null;
@@ -184,6 +200,10 @@ Bun.serve<WsData>({
     if (!(h.get("content-type") ?? "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
     // /?loading=1 leaves the loading screen up, to look at it.
     if (u.searchParams.has("loading")) return new HTMLRewriter().on("script", { element(el) { el.remove(); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    // ?slow=1 plays attack animations about 12 times slower, to look at them. ?slow=0 stops that.
+    if (u.searchParams.has("slow")) h.append("set-cookie", `slow=${u.searchParams.get("slow")}; path=/`);
+    const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
+    if (slow === "1") return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + SLOW, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     return new HTMLRewriter().on("body", { element(el) { el.append(BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
