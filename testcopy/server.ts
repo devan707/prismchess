@@ -157,7 +157,7 @@ ${link("2", "Mossy Rook", "the other side of that game, for a second phone or br
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
 ${link("new", "A brand new player", "starts at sign-up setup")}
 ${link("out", "Signed out", "a visitor with no account")}
-<p>To see every attack animation, open <a href="/g/attack-show-jqppj">Attack Show</a> and tap a piece, then a target.</p>
+<p>To see every attack animation, open <a href="/g/attack-show-msz71">Attack Show</a> and tap a piece, then a target.</p>
 <p>Everything resets when the copy goes to sleep.</p>`);
   }
   let s: ReturnType<typeof session> | null = null;
