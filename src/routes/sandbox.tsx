@@ -499,7 +499,6 @@ function Sandbox() {
 
       <main className="max-w-7xl mx-auto px-4 pb-12">
         <BoardBeside
-          wide
           rows={design.rows}
           cols={design.cols}
           board={
@@ -550,7 +549,7 @@ function Sandbox() {
                   Mirror to Black
                 </label>
               </div>
-              <div className="grid gap-3 xl:grid-cols-2">
+              <div className="space-y-3">
                 <aside className="space-y-3">
                   <BoardSizePicker rows={design.rows} cols={design.cols} onChange={setSize} />
                   <PresetPicker
