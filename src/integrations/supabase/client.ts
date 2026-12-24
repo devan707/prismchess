@@ -2,6 +2,30 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
+// Test copy only: looks like a WebSocket, and sends everything over plain requests.
+class PollSocket {
+  static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+  CONNECTING = 0; OPEN = 1; CLOSING = 2; CLOSED = 3;
+  readyState = 0; binaryType = ''; bufferedAmount = 0; protocol = ''; url: string;
+  onopen: ((e: unknown) => void) | null = null; onclose: ((e: unknown) => void) | null = null;
+  onerror: ((e: unknown) => void) | null = null; onmessage: ((e: unknown) => void) | null = null;
+  private at = `/two/poll?id=${crypto.randomUUID()}`; private line: Promise<unknown> = Promise.resolve();
+  constructor(url: string) { this.url = url; void this.run(); }
+  private async run() {
+    try {
+      if (!(await fetch(`${this.at}&open=1`, { method: 'POST' })).ok) throw new Error('refused');
+      this.readyState = 1; this.onopen?.({});
+      while (this.readyState === 1) {
+        const r = await fetch(this.at); if (!r.ok) throw new Error('closed');
+        for (const data of (await r.json()) as string[]) this.onmessage?.({ data });
+      }
+    } catch { this.end(1006); }
+  }
+  private end(code: number) { if (this.readyState === 3) return; this.readyState = 3; this.onclose?.({ code, wasClean: code === 1000, reason: '' }); }
+  send(data: string) { this.line = this.line.then(() => fetch(this.at, { method: 'POST', body: data })).catch(() => this.end(1006)); }
+  close(code = 1000) { this.end(code); }
+}
+
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
   // Fall back to process.env for SSR (server-side rendering)
@@ -20,6 +44,8 @@ function createSupabaseClient() {
   }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    // Test copy only: /two works in a browser that can't open sockets.
+    ...(typeof window !== 'undefined' && /^side-\d$/.test(window.name) ? { realtime: { transport: PollSocket as never } } : {}),
     auth: {
       // Test copy only: each side of /two has a sign-in of its own.
       ...(typeof window !== 'undefined' && /^side-\d$/.test(window.name) ? { storageKey: `sb-${window.location.hostname.split('.')[0]}-auth-token-${window.name}` } : {}),
