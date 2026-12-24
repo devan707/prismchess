@@ -166,6 +166,14 @@ A new set also needs a `set.json` beside its pictures:
 
 Copy the one in `src/assets/sets/prism` and change the colors.
 
+A set can also be made from art that is already there, with no new pictures.
+`"extends": "marble"` fills in every piece the set has no picture for, and
+`"wears": { "K": "animals/lion" }` puts a gallery look on a piece. See
+`src/assets/sets/animals`.
+
+`scripts/tint-set.py` recolors the marble set into a new one. Boxwood, Gold,
+Jade, Sapphire and Rose gold were made that way.
+
 See-through pieces let the board show, which can make White look like Black on
 a dark square. Glass is packed with a tint of 60 behind each piece:
 
