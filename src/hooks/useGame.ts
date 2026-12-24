@@ -45,7 +45,7 @@ export function useGame(opts: UseGameOptions) {
   const [ended, setEnded] = useState<GameEnd | null>(null);
   const status = useMemo(() => gameStatus(state), [state]);
   const gameOver = isOver(status) || ended !== null;
-  const outcome: GameEnd | null = ended ?? outcomeOf(status);
+  const outcome = useMemo<GameEnd | null>(() => ended ?? outcomeOf(status), [ended, status]);
   const computer: Color = opts.humanColor === "w" ? "b" : "w";
 
   const setting = state.standard ? (opts.clock ?? null) : null;
