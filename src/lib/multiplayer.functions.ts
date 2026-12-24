@@ -26,8 +26,11 @@ async function publicName(userId: string | null | undefined): Promise<PublicName
   if (!userId) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
-    .from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
-  return data ? { username: data.username, display_name: data.display_name } : null;
+    .from("profiles").select("username, display_name, onboarded").eq("id", userId).maybeSingle();
+  // Only a name the player picked, or a guest's made-up one. Older accounts can
+  // still carry a name taken from their email or Google account.
+  if (!data || !(data.onboarded || data.username.startsWith("guest_"))) return null;
+  return { username: data.username, display_name: data.display_name };
 }
 function budgetMsFor(tc: string): number {
   if (tc === "3day") return THREE_DAY_MS;
