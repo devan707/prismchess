@@ -16,6 +16,7 @@ import { Star, EyeOff, Trash2, Pencil, Eye } from "@/components/icons";
 import { toast } from "sonner";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/content")({
@@ -72,13 +73,8 @@ function ContentPage() {
 
   useEffect(() => { void reload(); }, [reload]);
 
-  if (allowed === null) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
-  if (!allowed) return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-center p-6">
-      <h1 className="font-display text-xl font-bold">Not authorized</h1>
-      <Link to="/"><Button size="sm">Home</Button></Link>
-    </div>
-  );
+  if (allowed === null) return <AppShell title="Games and pieces" back="/more" width="wide"><EmptyState title="Loading…" /></AppShell>;
+  if (!allowed) return <AppShell title="Games and pieces" back="/more" width="wide"><EmptyState art="lost" title="This page is for the team" /></AppShell>;
 
   const filters: { v: Filter; label: string }[] = [
     { v: "all", label: "All" },
