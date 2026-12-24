@@ -1427,6 +1427,8 @@ export type Database = {
       }
       share_active_match: { Args: { _a: string; _b: string }; Returns: boolean }
       latest_update: { Args: never; Returns: Json }
+      public_forum_topic: { Args: { _id: string }; Returns: Json }
+      public_forum_topics: { Args: { _category?: string; _limit?: number; _offset?: number }; Returns: Json }
       player_page: { Args: { _username: string }; Returns: Json }
       record_creation_plays: {
         Args: { _game_id: string | null; _piece_def_ids: string[]; _player: string | null }

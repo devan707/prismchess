@@ -71,6 +71,10 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   fields (pinned, featured, section) out of players' hands and limits them to 5 topics a day and
   10 replies in 10 minutes. `edited_at` is set when the text changes. `topic_suggestions` is no
   longer used.
+  Anyone can read the forum, but the tables stay closed to visitors. They get
+  `public_forum_topics` and `public_forum_topic`, which leave out who a player is beyond the
+  name they chose, any private piece, email addresses and every post with an open report.
+  The `forum_needs_setup` trigger makes a player pick a name before the first post.
 - `topic_suggestions` — user-submitted topic suggestions.
 - `announcements`, `announcement_reads` — admin announcements + welcome modal state.
   An inactive one is a draft. Publishing one with `to_forum` opens a topic in the forum's
