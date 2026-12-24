@@ -27,7 +27,7 @@ export function PlayShareSheet({ design }: { design: Design }) {
   const postToForum = () => {
     try { localStorage.setItem("forum:pendingShare", JSON.stringify({ design, name })); } catch { /* storage full */ }
     setOpen(false);
-    navigate({ to: "/forum/suggest" });
+    navigate({ to: "/forum/new" });
   };
 
   return (

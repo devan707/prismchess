@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
-import { Home, Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "@/components/icons";
+import { Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "@/components/icons";
 import {
   getFriendshipWith, sendFriendRequest, respondFriendRequest, removeFriend,
   blockUser, openOrCreateDmThread,
@@ -50,8 +51,8 @@ function UserProfilePage() {
   };
   useEffect(() => { refresh(); }, [username]);
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
-  if (!data) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Player not found.</div>;
+  if (loading) return <AppShell><p className="py-24 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  if (!data) return <AppShell><p className="py-24 text-center text-sm text-muted-foreground">Player not found.</p></AppShell>;
 
   const { profile } = data;
   const shownName = profile.has_chosen_name ? (profile.display_name ?? profile.username) : "New player";
@@ -86,13 +87,8 @@ function UserProfilePage() {
   else if (friendship) { friendLabel = "Accept request"; FriendIcon = UserCheck; }
 
   return (
-    <div className="min-h-screen text-foreground">
-      <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
-        <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
-        <h1 className="font-display text-lg font-semibold truncate">{shownName}</h1>
-        <div className="w-10" />
-      </header>
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+    <AppShell>
+      <div className="space-y-6 px-1 py-2">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center text-2xl">
             {profile.avatar_url
@@ -100,7 +96,7 @@ function UserProfilePage() {
               : (profile.avatar ?? shownName[0]?.toUpperCase())}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="font-display text-xl font-semibold truncate">{shownName}</div>
+            <h1 className="font-display text-xl font-semibold truncate">{shownName}</h1>
             <div className="text-xs text-muted-foreground">
               {profile.has_chosen_name ? `@${profile.username} · ` : ""}Joined {joinedText(profile.joined)}
             </div>
@@ -123,7 +119,7 @@ function UserProfilePage() {
         )}
 
         <PlayerShowcase page={data} isSelf={isSelf} onPickFavorites={() => setPicking(true)} />
-      </main>
+      </div>
       {picking && (
         <FavoritesDialog
           current={data.favorites}
@@ -131,7 +127,7 @@ function UserProfilePage() {
           onSaved={() => { setPicking(false); void refresh(); }}
         />
       )}
-    </div>
+    </AppShell>
   );
 }
 
