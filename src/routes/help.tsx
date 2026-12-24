@@ -135,6 +135,27 @@ function HelpPage() {
         </section>
 
         <section>
+          <h2 className="font-display text-xl font-semibold mb-3">Classic Chess</h2>
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              Play the computer at six levels, from Beginner to Master, or play a friend. Pick how many
+              minutes each side gets and the bonus seconds per move, or play without a clock. Against the
+              clock, moves can't be taken back.
+            </p>
+            <p>
+              When the game is over, choose Review the game to step through it. Each move gets a rating,
+              and you can see what would have been better.
+            </p>
+            <p>
+              The computer player and the review use Stockfish 19, free software under the GPL v3.{" "}
+              <a className="underline underline-offset-2" href="/engine/README.txt" target="_blank" rel="noreferrer">
+                License and source
+              </a>
+            </p>
+          </div>
+        </section>
+
+        <section>
           <h2 className="font-display text-xl font-semibold mb-3">Built-in games</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {builtins.map(({ g }) => (

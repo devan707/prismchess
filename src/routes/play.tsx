@@ -31,6 +31,7 @@ import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { MoveDiagram } from "@/components/chess/MoveDiagram";
 import { useMusic } from "@/audio/music";
+import { GameReview } from "@/components/chess/review/GameReview";
 import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
 import { AiThinkingIndicator } from "@/components/chess/AiThinkingIndicator";
 import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
@@ -675,7 +676,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
             )}
             <div className="flex flex-col gap-2">
               <Button onClick={() => setReviewOpen(true)} variant="secondary">
-                <Brain className="h-4 w-4 mr-1" /> Review with AI
+                <Brain className="h-4 w-4 mr-1" /> {standard ? "Review the game" : "Review with AI"}
               </Button>
               <Button onClick={handleNewGame}>
                 <RefreshCw className="h-4 w-4 mr-1" /> New game
@@ -689,8 +690,19 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
         overlayHost,
       )}
 
+      {standard && (
+        <GameReview
+          open={reviewOpen && terminal}
+          onOpenChange={setReviewOpen}
+          history={state.history}
+          side={humanColor}
+          names={{ [humanColor]: "You", [computerColor]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>}
+          result={`${statusLabel} ${endReason}`.trim()}
+        />
+      )}
+
       <PostGameAnalysis
-        open={reviewOpen}
+        open={reviewOpen && !standard}
         onOpenChange={setReviewOpen}
         state={state}
         design={design}
