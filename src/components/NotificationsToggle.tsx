@@ -34,14 +34,14 @@ export function NotificationsToggle({ variant = "button" }: Props) {
           return;
         }
         await enable();
-        toast.success("Notifications enabled");
+        toast.success("Notifications on");
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't update notifications");
     }
   };
 
-  const label = subscribed ? "Turn off notifications" : "Enable notifications";
+  const label = subscribed ? "Turn off notifications" : "Turn on notifications";
   const Icon = subscribed ? BellOff : Bell;
 
   if (variant === "menuitem") {
@@ -50,9 +50,9 @@ export function NotificationsToggle({ variant = "button" }: Props) {
         type="button"
         onClick={handleClick}
         disabled={busy}
-        className="relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent focus:bg-accent disabled:pointer-events-none disabled:opacity-50"
+        className="relative flex w-full cursor-pointer min-h-10 select-none items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm outline-none transition-colors hover:bg-accent focus:bg-accent disabled:pointer-events-none disabled:opacity-50"
       >
-        <Icon className="h-4 w-4 mr-2" /> {label}
+        <Icon className="h-4 w-4" /> {label}
       </button>
     );
   }

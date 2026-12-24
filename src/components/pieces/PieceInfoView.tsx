@@ -56,13 +56,11 @@ export function PieceInfoView({
         </div>
       </div>}
 
-      <div className="grid sm:grid-cols-[auto_1fr] gap-4 items-start">
-        <div className="flex justify-center sm:block">
+      <div className="space-y-3">
+        <h4 className="title-card">How it moves</h4>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <PieceReachPreview def={def} size={previewSize} />
-        </div>
-        <div className="space-y-2">
-          <h4 className="title-card">How it moves</h4>
-          {movementSummary && <p className="whitespace-pre-wrap text-sm leading-relaxed">{movementSummary}</p>}
+          {movementSummary && <p className="flex-1 whitespace-pre-wrap text-sm leading-relaxed">{movementSummary}</p>}
         </div>
       </div>
     </div>
