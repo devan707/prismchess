@@ -1,3 +1,5 @@
+import type { PieceLook, VariantArt } from "@/looks/types";
+
 export type Color = "w" | "b";
 
 // Piece identifiers. Built-in:
@@ -59,9 +61,9 @@ export interface PieceDef {
   /** Optional uploaded image URL (PNG 300×300 with transparent background).
    *  When set, takes precedence over `glyph`/`emoji` for rendering. */
   imageUrl?: string;
-  /** How to draw `imageUrl`: "color" as it is, "shape" as a one-colour shape in
-   *  the side's colour. Older pieces have none and count as "shape". */
-  artStyle?: "color" | "shape";
+  /** What the piece wears, for display only. Wins over `imageUrl` and `glyph`.
+   *  See docs/looks.md. */
+  look?: PieceLook;
   /** Movement (and capture if `capture` not given). Legacy single-pattern. */
   movement?: MovementSpec;
   /** Optional separate capture pattern. */
@@ -193,4 +195,7 @@ export interface Design {
   reserves: { w: Reserves; b: Reserves };
   /** Pieces defined (or overridden) by the user, keyed by id. */
   customPieces: PieceDef[];
+  /** Set, board and one-off looks the maker picked. Display only: the rules
+   *  and the computer opponent never read it. */
+  art?: VariantArt;
 }

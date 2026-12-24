@@ -4,6 +4,7 @@ import { buildRegistry } from "@/game/pieces";
 import { PieceById } from "./PieceGlyph";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
+import { squareStyle, useLooks, VariantLooks } from "@/looks/context";
 
 interface Props {
   design: Design;
@@ -17,7 +18,16 @@ interface Props {
  * generation. Used on game detail pages so visitors can see what they're
  * about to play.
  */
-export function GamePreview({ design, maxBoardPx = 320 }: Props) {
+export function GamePreview(props: Props) {
+  return (
+    <VariantLooks art={props.design.art}>
+      <Preview {...props} />
+    </VariantLooks>
+  );
+}
+
+function Preview({ design, maxBoardPx = 320 }: Props) {
+  const { board: theme } = useLooks();
   const registry = useMemo(
     () => buildRegistry(design.customPieces ?? []),
     [design.customPieces],
@@ -76,10 +86,11 @@ export function GamePreview({ design, maxBoardPx = 320 }: Props) {
                   onClick={clickable ? () => setActivePieceId(cell!.pieceId) : undefined}
                   disabled={!clickable}
                   title={clickable ? `View ${registry[cell!.pieceId]?.name ?? cell!.pieceId}` : undefined}
-                  className={`relative flex items-center justify-center ${dark ? "bg-stone-400/40 dark:bg-stone-700/60" : "bg-stone-200/40 dark:bg-stone-800/40"} ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
+                  style={squareStyle(theme, !dark)}
+                  className={`relative flex items-center justify-center ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
                 >
                   {cell && (
-                    <div className="absolute inset-[10%] flex items-center justify-center pointer-events-none">
+                    <div className="absolute inset-[3%] flex items-center justify-center pointer-events-none">
                       <PieceById
                         id={cell.pieceId}
                         color={cell.color}

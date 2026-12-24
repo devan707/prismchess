@@ -9,7 +9,7 @@ import {
 } from "@/lib/image-edit";
 import type { ArtKind } from "@/lib/art.functions";
 
-export type EditedArt = { blob: Blob; style: "color" | "shape" };
+export type EditedArt = { blob: Blob };
 
 const SETUP: Record<ArtKind, { title: string; help: string; width: number; height: number; type: "image/png" | "image/jpeg" }> = {
   piece: { title: "Your piece", help: "Drag to move it, slide to resize it.", width: 300, height: 300, type: "image/png" },
@@ -77,7 +77,6 @@ function ArtEditor({ kind, source, onClose, onDone }: {
   const [strength, setStrength] = useState(35);
   // A photo with a busy background looks better as a round badge than as a square.
   const [round, setRound] = useState(isPiece && !alreadyClear && !plain);
-  const [style, setStyle] = useState<"color" | "shape">("color");
   const [saving, setSaving] = useState(false);
 
   const { picture, empty, home } = useMemo(() => {
@@ -141,7 +140,7 @@ function ArtEditor({ kind, source, onClose, onDone }: {
   const save = async () => {
     setSaving(true);
     try {
-      onDone({ blob: await exportView(picture, view, setup, setup.type, isPiece && round), style });
+      onDone({ blob: await exportView(picture, view, setup, setup.type, isPiece && round) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "We couldn't save that picture.");
       setSaving(false);
@@ -149,8 +148,10 @@ function ArtEditor({ kind, source, onClose, onDone }: {
   };
 
   const minZoom = isPiece ? 0.4 : 1;
-  const tile = (n: number, filter?: string) => (
-    <canvas ref={(c) => { small.current[n] = c; }} width={96} height={96} className="h-full w-full" style={{ filter }} aria-hidden />
+  const tile = (n: number, side: "w" | "b") => (
+    <span className="flex h-full w-full items-center justify-center rounded-full border p-2" style={{ background: side === "w" ? "#fdf6e3" : "#12211d" }}>
+      <canvas ref={(c) => { small.current[n] = c; }} width={96} height={96} className="h-full w-full" aria-hidden />
+    </span>
   );
 
   return (
@@ -206,24 +207,13 @@ function ArtEditor({ kind, source, onClose, onDone }: {
               </div>
             )}
             <Toggle on={round} onChange={setRound}>Round frame</Toggle>
-            <fieldset className="space-y-1.5">
-              <legend className="text-sm font-medium">On the board</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <StyleChoice on={style === "color"} onClick={() => setStyle("color")} label="In color">
-                  <Square>{tile(0, `${EDGE_DARK}`)}</Square>
-                  <Square dark>{tile(1, `${EDGE_LIGHT}`)}</Square>
-                </StyleChoice>
-                <StyleChoice on={style === "shape"} onClick={() => setStyle("shape")} label="Black and white">
-                  <Square>{tile(2, `brightness(0) invert(1) ${EDGE_DARK}`)}</Square>
-                  <Square dark>{tile(3, `brightness(0) ${EDGE_LIGHT}`)}</Square>
-                </StyleChoice>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {style === "color"
-                  ? "Your picture as it is. The outline shows whose piece it is."
-                  : "A solid shape in each side's color, like the classic pieces."}
-              </p>
-            </fieldset>
+            <div className="flex items-center gap-3">
+              <span className="flex">
+                <Square>{tile(0, "w")}</Square>
+                <Square dark>{tile(1, "b")}</Square>
+              </span>
+              <p className="text-sm text-muted-foreground">On the board it stands on a light disc for White and a dark one for Black.</p>
+            </div>
           </>
         )}
 
@@ -236,25 +226,8 @@ function ArtEditor({ kind, source, onClose, onDone }: {
   );
 }
 
-const EDGE_DARK = "drop-shadow(0 0 1.5px rgba(0,0,0,0.9))";
-const EDGE_LIGHT = "drop-shadow(0 0 1.5px rgba(255,255,255,0.95))";
-
 function Square({ dark, children }: { dark?: boolean; children: React.ReactNode }) {
-  return <span className="block h-12 w-12 p-1" style={{ background: dark ? "var(--board-dark)" : "var(--board-light)" }}>{children}</span>;
-}
-
-function StyleChoice({ on, onClick, label, children }: { on: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`flex flex-col items-center gap-2 rounded-md border-2 p-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "border-primary" : "border-border"}`}
-    >
-      <span className="flex">{children}</span>
-      {label}
-    </button>
-  );
+  return <span className="block h-14 w-14 p-1" style={{ background: dark ? "var(--board-dark)" : "var(--board-light)" }}>{children}</span>;
 }
 
 function Toggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {

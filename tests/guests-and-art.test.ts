@@ -9,6 +9,8 @@ import { cleanDesignArt, isOwnArtUrl } from "../src/lib/art-url";
 import { clearBackground, contentBox, edgeColours, frameBox, hasClearParts, holdView, viewFor, type Pixels } from "../src/lib/image-edit";
 import { decodePng, drawShareCard } from "../src/lib/share-image.server";
 
+const finish = { line: "#111111", rim: "#888888", fill: "#ffffff" };
+const kit = { loadArt: async () => null, looks: { drawing: () => ({ kind: "symbol" as const }), finish: () => finish, plain: () => true, board: () => null } };
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 
 test("the referee accepts every legal move of every built-in game and nothing else", () => {
@@ -60,6 +62,8 @@ test("only our own picture addresses survive in a design", () => {
   }
   const d = { ...BUILTIN_GAMES[0].build(), customPieces: [{ id: "u:1", name: "a", glyph: "a", imageUrl: "https://x.test/a.png" }] };
   expect(cleanDesignArt(d).customPieces[0].imageUrl).toBeUndefined();
+  const looks = { K: { from: "upload" as const, white: "data:image/png;base64,xx" }, Q: { from: "upload" as const, white: mine }, R: { from: "library" as const, id: "animals/fox" } };
+  expect(Object.keys(cleanDesignArt({ ...d, art: { looks } }).art!.looks!)).toEqual(["Q", "R"]);
 });
 
 /** A dark circle on slightly uneven paper, like a phone photo of a drawing. */
@@ -97,7 +101,7 @@ test("a cover always fills its frame", () => {
 
 test("share pictures come out as real 1200x630 PNGs, whatever the name", async () => {
   for (const name of ["Menagerie", "مرحبا 你好", "A".repeat(200), ""]) {
-    const png = await drawShareCard({ name, below: ["x"], design: BUILTIN_GAMES[0].build() }, async () => null);
+    const png = await drawShareCard({ name, below: ["x"], design: BUILTIN_GAMES[0].build() }, kit);
     const ok = checkImage(png)!;
     expect([ok.width, ok.height]).toEqual([1200, 630]);
   }

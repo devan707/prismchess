@@ -38,6 +38,8 @@ import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Home, RotateCcw, Undo, RefreshCw, FlipVertical2, Volume2, VolumeX, ScrollText, Settings2, Flag, DoorOpen, Info, X, Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Share2, Copy, MessagesSquare, Twitter, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
+import { LookSheet } from "@/components/looks/LookSheet";
+import { VariantLooks } from "@/looks/context";
 
 
 export const Route = createFileRoute("/play")({
@@ -75,7 +77,7 @@ function PlayRoute() {
       : null;
 
   return (
-    <>
+    <VariantLooks art={design.art}>
       <Play design={design} />
       {meta && tutorial && (
         <TutorialDialog
@@ -88,7 +90,7 @@ function PlayRoute() {
           customPieces={design.customPieces}
         />
       )}
-    </>
+    </VariantLooks>
   );
 }
 
@@ -344,6 +346,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
             <Info className="h-4 w-4" />
           </Button>
 
+          <LookSheet art={design.art} />
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Move history">

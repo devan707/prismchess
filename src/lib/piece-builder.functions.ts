@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanPieceArt } from "@/lib/art-url";
+import type { PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 
 const UuidSchema = z.string().uuid();
@@ -170,10 +171,9 @@ export const updatePiece = createServerFn({ method: "POST" })
     if (!isOwner && !isAdminEdit) throw new Error("You can only edit your own pieces.");
 
     // The picture is changed by uploadArt only, so an edit keeps what is there.
-    const had = existing.def as unknown as { artStyle?: string } | null;
-    const { imageUrl: _url, artStyle: _style, ...plain } = data.def;
+    const { imageUrl: _url, ...plain } = cleanPieceArt(data.def as Partial<PieceDef>);
     const defWithImage = existing.image_url
-      ? { ...plain, imageUrl: existing.image_url, artStyle: had?.artStyle ?? "shape" }
+      ? { ...plain, imageUrl: existing.image_url }
       : plain;
 
     const movementSummary = await generateMovementSummaryFromDef({

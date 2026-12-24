@@ -64,8 +64,10 @@ export const Route = createFileRoute("/api/public/share-img/$")({
         try {
           const card = await cardFor(m[1], m[2]);
           if (!card) return plain();
-          const [{ drawShareCard }, { approvedArt }] = await Promise.all([import("@/lib/share-image.server"), import("@/lib/art.server")]);
-          const png = await drawShareCard(card, approvedArt);
+          const [{ drawShareCard }, { approvedArt }, { wardrobe }] = await Promise.all([
+            import("@/lib/share-image.server"), import("@/lib/art.server"), import("@/lib/share-looks.server"),
+          ]);
+          const png = await drawShareCard(card, { loadArt: approvedArt, looks: wardrobe });
           return new Response(png as BodyInit, {
             headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" },
           });

@@ -1,5 +1,7 @@
 import type { Color, Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
+import type { Drawing } from "@/looks/resolve";
+import type { SideFinish, VariantArt } from "@/looks/types";
 
 /**
  * Draws the 1200x630 pictures that show up when someone shares a game, a piece
@@ -59,18 +61,23 @@ class Canvas {
     this.px[i + 1] += (g - this.px[i + 1]) * a;
     this.px[i + 2] += (b - this.px[i + 2]) * a;
   }
+  disc(cx: number, cy: number, r: number, color: RGB) {
+    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+      this.blend(x, y, color, Math.max(0, Math.min(1, r + 0.5 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy))));
+    }
+  }
   /** Stamp a mask at its own size. */
   stamp(mask: Uint8Array, w: number, h: number, x: number, y: number, color: RGB) {
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) this.blend(x + c, y + r, color, mask[r * w + c] / 255);
   }
   /** Draw art into a square. One-colour shapes get the side's colour and an
    *  outline in the other, the way pieces look on the board. */
-  piece(art: Art, x: number, y: number, size: number, side: Color) {
+  piece(art: Art, x: number, y: number, size: number, side: Color, width = size) {
     const color = side === "w" ? ([255, 255, 255] as RGB) : ([12, 12, 16] as RGB);
     const edge = side === "w" ? ([12, 12, 16] as RGB) : ([255, 255, 255] as RGB);
-    const k = Math.min(size / art.w, size / art.h);
+    const k = Math.min(width / art.w, size / art.h);
     const w = Math.round(art.w * k), h = Math.round(art.h * k);
-    const ox = x + ((size - w) >> 1), oy = y + ((size - h) >> 1);
+    const ox = x + ((width - w) >> 1), oy = y + ((size - h) >> 1);
     if ("rgba" in art) {
       const px = scaleRgba(art.rgba, art.w, art.h, w, h);
       for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
@@ -215,25 +222,76 @@ async function write(p: Pack, cv: Canvas, face: Face, text: string, x: number, y
 /** Reads one approved picture. Null when it can't be shown. */
 export type LoadArt = (url: string) => Promise<Uint8Array | null>;
 
-async function artFor(p: Pack, def: PieceDef | undefined, loadArt: LoadArt): Promise<Art> {
-  if (def?.imageUrl) {
-    const png = await loadArt(def.imageUrl).catch(() => null);
-    const pic = png ? await decodePng(png).catch(() => null) : null;
-    if (pic && def.artStyle === "color") return pic;
-    if (pic) {
-      const mask = new Uint8Array(pic.w * pic.h);
-      for (let i = 0; i < mask.length; i++) mask[i] = pic.rgba[i * 4 + 3];
-      return { w: pic.w, h: pic.h, mask };
-    }
+/** The look rules of the game, handed in so this file stays free of page code.
+ *  See src/lib/share-looks.server.ts. */
+export type Wardrobe = {
+  drawing: (piece: { id: string; color: Color }, def: PieceDef | undefined, art?: VariantArt | null) => Drawing;
+  finish: (art: VariantArt | null | undefined, side: Color) => SideFinish;
+  /** Built-in pieces, and everything in the classic set, draw as plain symbols. */
+  plain: (id: string, art?: VariantArt | null) => boolean;
+  board: (art?: VariantArt | null) => string | null;
+};
+type Kit = { loadArt: LoadArt; looks: Wardrobe };
+
+type Packed = [w: number, h: number, colours: number, at: number, len: number];
+async function sprite(p: Pack, s: Packed | undefined): Promise<Art | null> {
+  if (!s) return null;
+  const [w, h, n, at, len] = s;
+  const raw = await shape(p, at, len);
+  const rgba = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) rgba.set(raw.subarray(raw[n * 4 + i] * 4, raw[n * 4 + i] * 4 + 4), i * 4);
+  return { w, h, rgba };
+}
+const asMask = (a: Art): Art =>
+  "mask" in a ? a : { w: a.w, h: a.h, mask: Uint8Array.from({ length: a.w * a.h }, (_, i) => a.rgba[i * 4 + 3]) };
+
+async function pictureAt(p: Pack, src: string, kit: Kit): Promise<Art | null> {
+  if (src.startsWith("art:")) return sprite(p, p.index.art[src]);
+  const png = await kit.loadArt(src).catch(() => null);
+  return png ? decodePng(png).catch(() => null) : null;
+}
+
+/** What one piece looks like, ready to draw. `token` puts it on the set's disc. */
+type Outfit = { art: Art; token?: SideFinish };
+
+async function outfit(p: Pack, id: string, side: Color, def: PieceDef | undefined, va: VariantArt | null | undefined, kit: Kit): Promise<Outfit> {
+  const d = kit.looks.drawing({ id, color: side }, def, va);
+  if (d.kind !== "symbol") {
+    const art = await pictureAt(p, d.src, kit);
+    if (art) return { art, token: d.kind === "shared" ? kit.looks.finish(va, side) : undefined };
   }
-  if (def?.special === "juggernaut") {
-    const [w, h, at, len] = p.index.juggernaut;
-    return { w, h, rgba: await shape(p, at, len), flipForWhite: true };
+  const plain = kit.looks.plain((d.kind === "symbol" && d.piece) || id, va);
+  const glyph = Array.from(def?.glyph ?? "").find((c) => c in p.index.piece || c in p.index.emoji) ?? "♟";
+  if (plain && def?.special === "juggernaut") {
+    const art = (await sprite(p, p.index.juggernaut))!;
+    return { art: { ...art, flipForWhite: true } as Art };
   }
-  if (def?.special === "prism") return prismArt();
-  const glyph = Array.from(def?.glyph ?? "").find((c) => c in p.index.piece) ?? "♟";
-  const [at, len] = p.index.piece[glyph];
-  return { w: p.index.box, h: p.index.box, mask: await shape(p, at, len) };
+  if (plain && def?.special === "prism") return { art: prismArt() };
+  const symbol: Art = glyph in p.index.piece
+    ? { w: p.index.box, h: p.index.box, mask: await shape(p, p.index.piece[glyph][0], p.index.piece[glyph][1]) }
+    : (await sprite(p, p.index.emoji[glyph]))!;
+  return plain ? { art: asMask(symbol) } : { art: symbol, token: kit.looks.finish(va, side) };
+}
+
+/** First colour in a CSS colour or gradient. */
+function cssColour(css: string): RGB {
+  const m = /#([0-9a-f]{6})/i.exec(css);
+  const n = parseInt(m?.[1] ?? "808080", 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+
+function drawOutfit(cv: Canvas, o: Outfit, x: number, y: number, size: number, side: Color) {
+  if (!o.token) { cv.piece(o.art, x, y, size, side); return; }
+  const r = size * 0.47, cx = x + size / 2, cy = y + size / 2, edge = Math.max(1.5, size * 0.03);
+  cv.disc(cx, cy, r, cssColour(o.token.line));
+  cv.disc(cx, cy, r - edge, cssColour(o.token.rim));
+  cv.disc(cx, cy, r - edge * 1.8, cssColour(o.token.fill));
+  const inner = Math.round(size * 0.68), at = Math.round((size - inner) / 2);
+  // Chess symbols have no colour of their own, so they take the token's line.
+  if ("mask" in o.art) {
+    const m = scaleMask(o.art.mask, o.art.w, o.art.h, inner, inner);
+    cv.stamp(m, inner, inner, x + at, y + at, cssColour(o.token.line));
+  } else cv.piece(o.art, x + at, y + at, inner, side);
 }
 
 function prismArt(): Art {
@@ -250,23 +308,51 @@ function prismArt(): Art {
   return { w: n, h: n, rgba };
 }
 
-async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: number, box: number, loadArt: LoadArt) {
+/** The two squares of the board this variant uses, at one square's size. */
+async function squares(p: Pack, kit: Kit, art: VariantArt | null | undefined, cell: number) {
+  const theme = kit.looks.board(art);
+  const tile = async (part: "light" | "dark") => {
+    const t = theme ? await sprite(p, p.index.board[`${theme}_${part}`]) : null;
+    return t && "rgba" in t ? scaleRgba(t.rgba, t.w, t.h, cell, cell) : null;
+  };
+  const [light, dark] = await Promise.all([tile("light"), tile("dark")]);
+  return (cv: Canvas, x: number, y: number, isDark: boolean) => {
+    cv.fill(x, y, cell, cell, isDark ? DARK : LIGHT);
+    const px = isDark ? dark : light;
+    if (!px) return;
+    for (let r = 0; r < cell; r++) for (let c = 0; c < cell; c++) {
+      const i = (r * cell + c) * 4;
+      cv.blend(x + c, y + r, [px[i], px[i + 1], px[i + 2]], px[i + 3] / 255);
+    }
+  };
+}
+
+async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: number, box: number, kit: Kit) {
   const rows = Math.max(1, Math.min(16, design.rows | 0)), cols = Math.max(1, Math.min(16, design.cols | 0));
   const cell = Math.floor(box / Math.max(rows, cols));
   const bw = cell * cols, bh = cell * rows;
   const ox = x + ((box - bw) >> 1), oy = y + ((box - bh) >> 1);
   cv.fill(ox - 5, oy - 5, bw + 10, bh + 10, PAPER);
+  const square = await squares(p, kit, design.art, cell);
   // White at the bottom, like the board looks to the player who opens it.
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    cv.fill(ox + c * cell, oy + (rows - 1 - r) * cell, cell, cell, (r + c) % 2 === 0 ? DARK : LIGHT);
-  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) square(cv, ox + c * cell, oy + (rows - 1 - r) * cell, (r + c) % 2 === 0);
   const registry = buildRegistry(design.customPieces ?? []);
-  const arts = new Map<string, Promise<Art>>();
-  const inset = Math.max(2, Math.round(cell * 0.09));
-  for (const pl of (design.placements ?? []).slice(0, 256)) {
-    if (pl.r < 0 || pl.c < 0 || pl.r >= rows || pl.c >= cols) continue;
-    if (!arts.has(pl.pieceId)) arts.set(pl.pieceId, artFor(p, registry[pl.pieceId], loadArt));
-    cv.piece(await arts.get(pl.pieceId)!, ox + pl.c * cell + inset, oy + (rows - 1 - pl.r) * cell + inset, cell - inset * 2, pl.color);
+  const outfits = new Map<string, Promise<Outfit>>();
+  const inset = Math.max(1, Math.round(cell * 0.04));
+  const placements = (design.placements ?? []).slice(0, 256).filter((q) => q.r >= 0 && q.c >= 0 && q.r < rows && q.c < cols);
+  const halves = new Set<string>();
+  for (const pl of placements) {
+    if (halves.has(`${pl.r},${pl.c}`)) continue;
+    const key = `${pl.pieceId}:${pl.color}`;
+    if (!outfits.has(key)) outfits.set(key, outfit(p, pl.pieceId, pl.color, registry[pl.pieceId], design.art, kit));
+    const o = await outfits.get(key)!;
+    // A Juggernaut stands on two squares.
+    const wide = registry[pl.pieceId]?.special === "juggernaut"
+      && placements.some((q) => q.pieceId === pl.pieceId && q.color === pl.color && q.r === pl.r && q.c === pl.c + 1);
+    if (wide) halves.add(`${pl.r},${pl.c + 1}`);
+    const size = cell - inset * 2, left = ox + pl.c * cell + inset, top = oy + (rows - 1 - pl.r) * cell + inset;
+    if (wide && !o.token) cv.piece(o.art, left, top, size, pl.color, cell * 2 - inset * 2);
+    else drawOutfit(cv, o, left, top, size, pl.color);
   }
 }
 
@@ -279,7 +365,7 @@ export type ShareCard = {
   below: string[];
 } & ({ design: Design } | { piece: PieceDef });
 
-export async function drawShareCard(card: ShareCard, loadArt: LoadArt): Promise<Uint8Array> {
+export async function drawShareCard(card: ShareCard, kit: Kit): Promise<Uint8Array> {
   const p = await pack();
   const cv = new Canvas();
   cv.fill(0, 0, W, H, INK);
@@ -289,8 +375,7 @@ export async function drawShareCard(card: ShareCard, loadArt: LoadArt): Promise<
   }
 
   const left = 56, textWidth = 510;
-  const [lw, lh, lat, llen] = p.index.logo;
-  cv.piece({ w: lw, h: lh, rgba: await shape(p, lat, llen) }, left, 44, 64, "w");
+  cv.piece((await sprite(p, p.index.logo))!, left, 44, 64, "w");
   await write(p, cv, "body", "Prism Chess", left + 80, 58, PAPER);
 
   const title = wrap(p, "title", card.name, textWidth, 3);
@@ -305,14 +390,12 @@ export async function drawShareCard(card: ShareCard, loadArt: LoadArt): Promise<
   for (const l of below) { await write(p, cv, "body", l, left, y, SOFT); y += 42; }
 
   if ("design" in card) {
-    await drawBoard(p, cv, card.design, 616, 40, 536, loadArt);
+    await drawBoard(p, cv, card.design, 616, 40, 536, kit);
   } else {
-    const art = await artFor(p, card.piece, loadArt);
     cv.fill(616, 40, 536, 536, PAPER);
-    cv.fill(621, 45, 526, 526, LIGHT);
-    cv.fill(884, 45, 263, 263, DARK);
-    cv.fill(621, 308, 263, 263, DARK);
-    cv.piece(art, 684, 108, 400, "w");
+    const square = await squares(p, kit, null, 263);
+    for (const [c, r] of [[0, 0], [1, 0], [0, 1], [1, 1]]) square(cv, 621 + c * 263, 45 + r * 263, (c + r) % 2 === 1);
+    drawOutfit(cv, await outfit(p, card.piece.id, "w", card.piece, null, kit), 704, 128, 360, "w");
   }
   return encodePng(cv.px);
 }

@@ -1,5 +1,8 @@
 import type { Color } from "@/game/types";
-import juggernautArt from "@/assets/juggernaut-top.png";
+import { PIECE_LIBRARY } from "@/game/pieces";
+import { drawingFor } from "@/looks/catalog";
+import { useLooks } from "@/looks/context";
+import juggernautArt from "@/assets/juggernaut-top.webp";
 
 interface Props {
   color: Color;
@@ -18,11 +21,39 @@ interface Props {
  */
 export function JuggernautGlyph({ color, orientation, facing }: Props) {
   const horizontal = orientation === "horizontal";
+  const { set, overrides } = useLooks();
+  const drawing = drawingFor({ id: "J", color }, PIECE_LIBRARY.J, set, overrides);
 
   // Wrapper spans 2 cells along the orientation axis.
   const wrapperStyle: React.CSSProperties = horizontal
     ? { position: "absolute", top: "2%", bottom: "2%", left: "2%", width: "196%" }
     : { position: "absolute", left: "2%", right: "2%", top: "2%", height: "196%" };
+
+  // A set's picture is a front view, so it stays upright across two columns and
+  // only turns when the pair is stacked in one column.
+  if (drawing.kind !== "symbol") {
+    const turned: React.CSSProperties = horizontal
+      ? { width: "100%", height: "100%" }
+      : {
+          position: "absolute",
+          top: "50%",
+          left: "50%",
+          width: "200%",
+          height: "50%",
+          transform: `translate(-50%, -50%) rotate(${facing === "left" ? -90 : 90}deg)`,
+        };
+    return (
+      <div style={{ ...wrapperStyle, pointerEvents: "none", zIndex: 5 }} aria-hidden>
+        <img
+          src={drawing.src}
+          alt=""
+          draggable={false}
+          decoding="sync"
+          style={{ ...turned, maxWidth: "none", objectFit: "contain" }}
+        />
+      </div>
+    );
+  }
 
   // The art is laid out horizontally (2:1, crest up). Rotate to match facing.
   let rotation = 0;

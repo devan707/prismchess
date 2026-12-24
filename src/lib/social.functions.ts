@@ -367,6 +367,14 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
+/** A variant without its look: a new coat of paint isn't a new variant. */
+function rulesOf(design: unknown): unknown {
+  if (!design || typeof design !== "object") return design;
+  const { art: _art, ...rules } = design as Record<string, unknown>;
+  void _art;
+  return rules;
+}
+
 // Admin/mod helper inline (avoid cross-file import cycle).
 async function _callerIsModOrAdmin(ctx: { supabase: any; userId: string }): Promise<boolean> {
   const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId);
@@ -411,7 +419,7 @@ export const publishGame = createServerFn({ method: "POST" })
       const rows = siblings ?? [];
       const nameClash = rows.find((r) => r.id !== data.gameId && (r.name as string).toLowerCase() === nameLower);
       if (nameClash) throw new Error(`That author already has a variant named "${nameClash.name}". Choose a different name.`);
-      const dupDesign = rows.find((r) => r.id !== data.gameId && jsonEqual(r.design, data.design));
+      const dupDesign = rows.find((r) => r.id !== data.gameId && jsonEqual(rulesOf(r.design), rulesOf(data.design)));
       if (dupDesign) throw new Error(`This board is identical to "${dupDesign.name}". Update that one instead.`);
 
       const upd = supabase
@@ -450,7 +458,7 @@ export const publishGame = createServerFn({ method: "POST" })
     if (sameName) {
       throw new Error(`You already published a variant named "${sameName.name}". Open it from your library to update it instead of creating a new listing.`);
     }
-    const sameDesign = rows.find((r) => jsonEqual(r.design, data.design));
+    const sameDesign = rows.find((r) => jsonEqual(rulesOf(r.design), rulesOf(data.design)));
     if (sameDesign) {
       throw new Error(`This board is identical to your published variant "${sameDesign.name}". Update that one instead of publishing a duplicate.`);
     }

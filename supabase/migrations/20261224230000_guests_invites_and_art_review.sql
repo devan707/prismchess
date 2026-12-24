@@ -325,7 +325,7 @@ LANGUAGE plpgsql
 SET search_path TO ''
 AS $$
 BEGIN
-  IF (to_jsonb(NEW) ->> TG_ARGV[0]) ~ '"imageUrl"\s*:\s*"(?!/api/public/piece-img/[0-9a-f-]{36}/)' THEN
+  IF (to_jsonb(NEW) ->> TG_ARGV[0]) ~ '"(imageUrl|white|black)"\s*:\s*"(?!/api/public/piece-img/[0-9a-f-]{36}/)' THEN
     RAISE EXCEPTION 'Pictures have to be uploaded here first.';
   END IF;
   RETURN NEW;

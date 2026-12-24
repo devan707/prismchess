@@ -39,13 +39,14 @@ async function purge(rows: Pick<Row, "id" | "path">[]) {
 
 /** Put a picture on a piece (or take it off), also inside its maker's own
  *  published games, the same way editing the piece does. */
-async function setPieceArt(pieceId: string, path: string | null, style?: "color" | "shape") {
+async function setPieceArt(pieceId: string, path: string | null) {
   const db = await admin();
   const { data: piece } = await db.from("custom_pieces").select("author_id, def").eq("id", pieceId).maybeSingle();
   if (!piece) return;
-  const { imageUrl: _url, artStyle: _style, ...plain } = (piece.def ?? {}) as unknown as PieceDef;
+  const { imageUrl: _url, look, ...plain } = (piece.def ?? {}) as unknown as PieceDef;
   const url = path ? artUrlForPath(path) : null;
-  const def = url ? { ...plain, imageUrl: url, artStyle: style ?? _style ?? "shape" } : plain;
+  // A look from the library would win over the picture, so a picture replaces it.
+  const def: PieceDef = url ? { ...plain, imageUrl: url } : { ...plain, ...(look ? { look } : {}) };
   const { error } = await db.from("custom_pieces")
     .update({ def: def as unknown as Json, image_path: path, image_url: url }).eq("id", pieceId);
   if (error) throw new Error(error.message);
@@ -65,8 +66,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     const meta = z.object({
       kind: Kind,
       targetId: z.string().uuid().nullable(),
-      style: z.enum(["color", "shape"]).nullable(),
-    }).parse({ kind: input.get("kind"), targetId: input.get("targetId"), style: input.get("style") });
+    }).parse({ kind: input.get("kind"), targetId: input.get("targetId") });
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
     return { ...meta, file };
@@ -130,7 +130,7 @@ export const uploadArt = createServerFn({ method: "POST" })
       throw new Error("The picture didn't upload. Try again.");
     }
 
-    if (data.kind === "piece") await setPieceArt(targetId, path, data.style ?? "shape");
+    if (data.kind === "piece") await setPieceArt(targetId, path);
     if (data.kind === "cover" && mod) await db.from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", targetId);
 
     // Earlier tries nobody approved have no use any more. Same for old profile pictures.

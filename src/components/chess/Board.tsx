@@ -4,6 +4,7 @@ import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { findRoyals } from "@/game/board";
 import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { squareStyle, useLooks } from "@/looks/context";
 
 interface BoardProps {
   state: GameState;
@@ -26,6 +27,7 @@ interface BoardProps {
 }
 
 export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect = false, showHints = true }: BoardProps) {
+  const { board: theme } = useLooks();
   const [selected, setSelected] = useState<Square | null>(null);
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
 
@@ -333,6 +335,8 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
         aspectRatio: `${cols} / ${rows}`,
+        // Lets pieces size themselves from this board, however wide it is.
+        containerType: "inline-size",
       }}
     >
       {displayRows.map((r) =>
@@ -381,8 +385,8 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               key={`${r}-${c}`}
               className="relative flex items-center justify-center select-none cursor-pointer"
               style={{
-                background: light ? "var(--color-board-light)" : "var(--color-board-dark)",
-                fontSize: `calc(min(92vw, 640px) / ${cols} * 0.6)`,
+                ...squareStyle(theme, light),
+                fontSize: `${60 / cols}cqw`,
               }}
               onClick={() => handleSquareClick(sq)}
               onDragOver={(e) => { if (dragFrom) e.preventDefault(); }}
@@ -460,16 +464,16 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                   style={{ color: light ? "oklch(0.3 0.04 145)" : "oklch(0.92 0.02 85)" }}>{rankLabel}</span>
               )}
               {markerKind === "move" && (
-                <div className="absolute rounded-full pointer-events-none"
+                <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-legal)" }} />
               )}
               {markerKind === "attack" && (
-                <div className="absolute rounded-full pointer-events-none"
+                <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
               )}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
                 <div
-                  className="absolute rounded-full pointer-events-none flex items-center justify-center"
+                  className="absolute z-[2] rounded-full pointer-events-none flex items-center justify-center"
                   style={{
                     width: "42%",
                     height: "42%",
@@ -492,11 +496,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 </div>
               )}
               {markerKind === "capture" && !juggFoot && (
-                <div className="absolute inset-1 rounded-full pointer-events-none ring-4"
+                <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"
                   style={{ borderColor: "var(--color-board-capture)", boxShadow: "inset 0 0 0 4px var(--color-board-capture)" }} />
               )}
               {isDropTarget && (
-                <div className="absolute inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
+                <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />
               )}
               {arrowAnim && arrowAnim.from.r === r && arrowAnim.from.c === c && (
@@ -583,7 +587,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                       animation: "piece-slide 160ms ease-out",
                     } : undefined}
                   >
-                    <PieceGlyph piece={piece} def={def} />
+                    <PieceGlyph piece={piece} def={def} className="w-[94%] h-[94%]" />
                   </div>
                 );
               })()}
@@ -616,7 +620,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                       aria-hidden
                       title={`Ghost ${gdef?.name ?? g.id}${isEnemy ? " — will rise as Undead" : ""}${g.occupied ? " — square occupied, clear to raise" : ""}`}
                     >
-                      <PieceGlyph piece={{ id: g.id, color: g.color, undead: isEnemy }} def={gdef} />
+                      <PieceGlyph piece={{ id: g.id, color: g.color, undead: isEnemy }} def={gdef} className="w-[94%] h-[94%]" />
                     </div>
                   </>
                 );

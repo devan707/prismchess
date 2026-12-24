@@ -1,0 +1,11 @@
+{
+  "id": "crystal",
+  "name": "Crystal",
+  "author": "Prism Chess",
+  "order": 3,
+  "board": "crystal",
+  "finish": {
+    "white": { "line": "#2e2b57", "rim": "#a9bfe8", "fill": "linear-gradient(135deg, #ffffff 0 34%, #dbe6f8 34% 66%, #f4f8ff 66%)" },
+    "black": { "line": "#d9ccff", "rim": "#6f5fc4", "fill": "linear-gradient(135deg, #3b3370 0 34%, #1d1a35 34% 66%, #2b2654 66%)" }
+  }
+}

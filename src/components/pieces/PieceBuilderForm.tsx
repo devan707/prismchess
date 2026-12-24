@@ -38,7 +38,9 @@ import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder
 import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
 import { ArtStatusNote } from "@/components/art/ArtStatusNote";
-import { ShapePicker } from "@/components/pieces/ShapePicker";
+import { EmojiFinder } from "@/components/pieces/EmojiFinder";
+import { LookPicker } from "@/components/looks/LookPicker";
+import type { PieceLook } from "@/looks/types";
 import { Images, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -134,12 +136,13 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
     initial?.name ?? (template ? `${template.name} (copy)` : ""),
   );
   const [description, setDescription] = useState(seed?.description ?? "");
-  // The shape is always kept: it stands in for a picture that isn't approved yet.
+  // The emoji always stays on the piece. It shows wherever a look or picture can't.
+  const [look, setLook] = useState<PieceLook | undefined>(initDef?.look);
   const [emoji, setEmoji] = useState(initDef?.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "");
   const [iconMode, setIconMode] = useState<"library" | "upload">(hasUploadedImage ? "upload" : "library");
   // A picture already on the piece, or on the piece this one starts from.
-  const [kept, setKept] = useState<{ url: string; style: "color" | "shape" } | null>(
-    hasUploadedImage ? { url: (seed?.imageUrl ?? initDef?.imageUrl)!, style: initDef?.artStyle ?? "shape" } : null,
+  const [kept, setKept] = useState<string | null>(
+    hasUploadedImage ? (seed?.imageUrl ?? initDef?.imageUrl)! : null,
   );
   const [art, setArt] = useState<(EditedArt & { url: string }) | null>(null);
   const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
@@ -171,12 +174,12 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
     myArt({ data: { kind: "piece", targetId: editId } }).then((a) => {
       if (!a) return;
       setArtStatus(a.status);
-      setKept((k) => k && { ...k, url: a.url });
+      setKept((k) => k && a.url);
     }).catch(() => {});
   }, [editId, hasUploadedImage, myArt]);
   useEffect(() => () => { if (art) URL.revokeObjectURL(art.url); }, [art]);
 
-  const picture = iconMode === "upload" ? (art ? { url: art.url, style: art.style } : kept) : null;
+  const picture = iconMode === "upload" ? art?.url ?? kept : null;
 
   // Edit reuses the original piece id; new pieces (including duplicates) get a fresh id.
   const [id] = useState<string>(() => (isEdit && initDef?.id) ? initDef.id : genId());
@@ -194,20 +197,20 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
 
   const validation = useMemo(() => {
     if (!name.trim()) return "Name your piece.";
-    if (iconMode === "library" && !emoji) return "Pick a look for your piece.";
+    if (iconMode === "library" && !look && !emoji) return "Pick a look for your piece.";
     if (iconMode === "upload" && !picture) return "Add your picture, or pick a look from the library.";
     if (optionError) return optionError;
     if (compiledRanged.error) return compiledRanged.error;
     return null;
-  }, [name, emoji, iconMode, picture, optionError, compiledRanged]);
+  }, [name, emoji, look, iconMode, picture, optionError, compiledRanged]);
 
   const previewDef: PieceDef = {
     id,
     name: name || "New piece",
-    glyph: emoji || (picture ? "♟" : "❓"),
+    glyph: emoji || (picture || look ? "♟" : "❓"),
     emoji: true,
-    imageUrl: picture?.url,
-    artStyle: picture?.style,
+    imageUrl: picture ?? undefined,
+    look: iconMode === "library" ? look : undefined,
     options,
     description,
     rangedCapture: ranged.enabled && (compiledRanged.spec.leaps?.length ?? 0) > 0
@@ -280,7 +283,8 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
     });
     if ("error" in def) { toast.error(def.error); return; }
     // A piece made from another one starts with that one's picture.
-    if (!isEdit && picture && !art) { def.imageUrl = picture.url; def.artStyle = picture.style; }
+    if (!isEdit && picture && !art) { def.imageUrl = picture; }
+    if (iconMode === "library" && look) def.look = look;
     setSaving(true);
     try {
       const row = isEdit
@@ -309,12 +313,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         const fd = new FormData();
         fd.set("kind", "piece");
         fd.set("targetId", row.id);
-        fd.set("style", art.style);
         fd.set("file", art.blob, "piece.png");
         try {
           const res = await uploadPicture({ data: fd });
           def.imageUrl = res.url;
-          def.artStyle = art.style;
           waiting = res.status === "pending";
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
@@ -352,7 +354,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
       if (!isEdit) {
         // Reset for the next piece (creation mode only).
         setName(""); setDescription(""); setEmoji("");
-        setIconMode("library"); setArt(null); setKept(null);
+        setIconMode("library"); setLook(undefined); setArt(null); setKept(null);
         setOptions([defaultOption()]);
         setRanged(defaultRangedAttack());
         setOverrideEnabled(false);
@@ -405,7 +407,15 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
           </div>
 
           {iconMode === "library" ? (
-            <ShapePicker value={emoji} onPick={setEmoji} name={name} description={description} />
+            <>
+              <LookPicker value={look} onChange={setLook} />
+              <EmojiFinder
+                value={look ? "" : emoji}
+                onPick={(e) => { setEmoji(e); setLook(undefined); }}
+                name={name}
+                description={description}
+              />
+            </>
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
@@ -414,7 +424,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
               <div className="flex items-center gap-3">
                 {picture && (
                   <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md p-1" style={{ background: "var(--board-light)" }}>
-                    <img src={picture.url} alt="Your picture" className="max-h-full max-w-full object-contain" />
+                    <img src={picture} alt="Your picture" className="max-h-full max-w-full object-contain" />
                   </span>
                 )}
                 <ArtPickButton

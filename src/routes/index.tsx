@@ -18,7 +18,8 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
 import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer } from "lucide-react";
 import logoUrl from "@/assets/logo.png";
-import juggernautArt from "@/assets/juggernaut-top.png";
+import { PieceById } from "@/components/chess/PieceGlyph";
+import { PIECE_LIBRARY } from "@/game/pieces";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -42,13 +43,14 @@ interface LastVariant {
   description?: string;
 }
 
-function signatureGlyphs(id: string): [string, string, string] {
+/** Three pieces that stand for a built-in game, by piece id. */
+function signaturePieces(id: string): [string, string, string] {
   switch (id) {
-    case "classic-8": return ["♞", "♛", "♝"];
-    case "mini-6": return ["♜", "♚", "♛"];
-    case "menagerie-8": return ["🏹", "🧙", "🐉"];
-    case "grand-menagerie-12": return ["👑", "☠️", "🔺"];
-    default: return ["♟", "♚", "♟"];
+    case "classic-8": return ["N", "Q", "B"];
+    case "mini-6": return ["R", "K", "Q"];
+    case "menagerie-8": return ["A", "W", "D"];
+    case "grand-menagerie-12": return ["G", "L", "Y"];
+    default: return ["P", "K", "P"];
   }
 }
 
@@ -284,12 +286,9 @@ function Home() {
                         {g.cover_url ? (
                           <img src={g.cover_url} alt="" loading="lazy" className="absolute inset-0 z-10 h-full w-full object-cover" />
                         ) : isCastleSiege ? (
-                          <img
-                            src={juggernautArt}
-                            alt=""
-                            aria-hidden
-                            className="relative z-10 h-20 w-20 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]"
-                          />
+                          <span aria-hidden className="relative z-10 flex h-20 w-32 items-center justify-center">
+                            <PieceById id="J" color="w" def={PIECE_LIBRARY.J} className="w-full" />
+                          </span>
                         ) : (
                           <span className="relative z-10 font-display font-black text-5xl text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
                             {initial}
@@ -307,7 +306,7 @@ function Home() {
                 );
               })}
               {BUILTIN_GAMES.map((g) => {
-                const glyphs = signatureGlyphs(g.id);
+                const pieces = signaturePieces(g.id);
                 return (
                   <Link
                     key={g.id}
@@ -321,10 +320,16 @@ function Home() {
                         style={{ background: signatureTileGradient(g.id) }}
                       >
                         <div aria-hidden className="absolute inset-0 pointer-events-none" style={CHESSBOARD_OVERLAY_STYLE_WIDE} />
-                        <span className="relative z-10 flex items-end gap-1 text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                          <span className="text-3xl opacity-80">{glyphs[0]}</span>
-                          <span className="text-5xl">{glyphs[1]}</span>
-                          <span className="text-3xl opacity-80">{glyphs[2]}</span>
+                        <span aria-hidden className="relative z-10 flex items-end">
+                          {pieces.map((id, i) => (
+                            <PieceById
+                              key={i}
+                              id={id}
+                              color="w"
+                              def={PIECE_LIBRARY[id]}
+                              className={i === 1 ? "text-5xl" : "text-3xl"}
+                            />
+                          ))}
                         </span>
                       </div>
                       <div className="font-display font-bold text-sm tracking-wide uppercase truncate">{g.name}</div>
