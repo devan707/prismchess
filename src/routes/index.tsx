@@ -18,7 +18,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { FirstVisitIntro } from "@/components/intro/Intro";
 import { Card } from "@/components/ui/card";
-import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer } from "@/components/icons";
+import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer, Crown } from "@/components/icons";
 import logoUrl from "@/assets/logo.webp";
 import { menuPicture } from "@/components/menuPicture";
 
@@ -235,6 +235,9 @@ function Home() {
               />
             </div>
           </Card>
+          <Button asChild variant="outline" className="h-11 w-full">
+            <Link to="/chess"><Crown className="mr-1 h-4 w-4" /> Play chess</Link>
+          </Button>
         </section>
 
 
@@ -242,7 +245,7 @@ function Home() {
         <section className="space-y-2">
           <div className="flex items-end justify-between px-1">
             <h2 className="text-[11px] font-display font-bold uppercase tracking-[0.22em] text-foreground/80">Signature Games</h2>
-            <Link to="/lobby" className="text-xs font-semibold text-primary inline-flex items-center gap-0.5">
+            <Link to="/variants" className="text-xs font-semibold text-primary inline-flex items-center gap-0.5">
               All <ChevronRight className="h-3 w-3" />
             </Link>
           </div>
