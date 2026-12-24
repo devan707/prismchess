@@ -14,7 +14,7 @@ const READY = "data-app-ready";
  * are for phones and the wide ones for everything else. Then raise the number
  * below, so browsers don't mix old and new pictures.
  */
-const ART = (name: string) => `/loading/${name}.webp?v=3`;
+const ART = (name: string) => `/loading/${name}.webp?v=4`;
 
 export const LOADING_SCREEN_CSS = `
 html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-scheme:light}
