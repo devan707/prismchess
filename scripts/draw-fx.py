@@ -299,9 +299,9 @@ def boulder(t):
 
 def glint(t):
     f = Frame(1, 1)
-    f.orb(0.5, 0.5, 0.05 + 0.12 * out(t), GOLD, 1.3 * (1 - t) ** 2.2)
+    f.orb(0.5, 0.5, 0.07 + 0.17 * out(t), GOLD, 1.6 * (1 - t) ** 2.2)
     f.orb(0.5, 0.5, 0.05, IVORY, 1.8 * (1 - t) ** 4)
-    f.ring(0.5, 0.5, 0.06 + 0.3 * out(t), 0.007, GOLD, 0.9 * (1 - t) ** 1.4)
+    f.ring(0.5, 0.5, 0.06 + 0.37 * out(t), 0.01, GOLD, 1.3 * (1 - t) ** 1.4)
     spray(f, t, 0.5, 0.5, 14, 0.44, 3, [GOLD, AMBER, GOLD], length=0.16, width=0.017, gravity=0.06)
     return f
 
@@ -317,24 +317,24 @@ def embers(t):
 
 def shimmer(t):
     f = Frame(1, 1)
-    f.orb(0.5, 0.5, 0.06 + 0.1 * out(t), VIOLET, 1.2 * (1 - t) ** 2)
+    f.orb(0.5, 0.5, 0.08 + 0.17 * out(t), VIOLET, 1.6 * (1 - t) ** 2)
     f.orb(0.5, 0.5, 0.05, (0.95, 0.95, 1), 1.8 * (1 - t) ** 4)
-    f.ring(0.5, 0.5, 0.05 + 0.32 * out(t), 0.008, None, 1.1 * (1 - t) ** 1.3, prism=True, spin=0.15 * t)
+    f.ring(0.5, 0.5, 0.05 + 0.38 * out(t), 0.012, None, 1.5 * (1 - t) ** 1.3, prism=True, spin=0.15 * t)
     spray(f, t, 0.5, 0.5, 16, 0.44, 9, [ICE, VIOLET, PRISM[0]], length=0.12, width=0.016)
     return f
 
 
 def shards(t):
     f = Frame(1.1, 1.1)
-    f.haze(0.55, 0.62, 0.14 + 0.28 * out(t), (0.55, 0.52, 0.48), 0.55 * (1 - ramp(t, 0.25, 1)) * ramp(t, 0, 0.12), 4, 0.62)
+    f.haze(0.55, 0.62, 0.2 + 0.32 * out(t), (0.6, 0.56, 0.51), 0.85 * (1 - ramp(t, 0.25, 1)) * ramp(t, 0, 0.12), 4, 0.62)
     rnd = random.Random(21)
     for i in range(9):
-        a, reach = i / 9 * 2 * math.pi + rnd.random() * 0.5, rnd.uniform(0.2, 0.42)
-        size, spin = rnd.uniform(0.022, 0.055), rnd.uniform(-5, 5)
+        a, reach = i / 9 * 2 * math.pi + rnd.random() * 0.5, rnd.uniform(0.24, 0.48)
+        size, spin = rnd.uniform(0.035, 0.085), rnd.uniform(-5, 5)
         d = reach * out(t)
         y = 0.56 + math.sin(a) * d * 0.7 - 0.22 * t + 0.45 * t * t
         rock(f, 0.55 + math.cos(a) * d, y, size, spin * t + i, 30 + i, 1 - ramp(t, 0.5, 0.95))
-    f.orb(0.55, 0.58, 0.09, IVORY, 0.7 * (1 - t) ** 5)
+    f.orb(0.55, 0.58, 0.16, IVORY, 1.2 * (1 - t) ** 5)
     return f
 
 

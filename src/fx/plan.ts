@@ -183,7 +183,7 @@ function juggernaut(
   }
   if (!charge || !dist) return;
   const mid = half ? { r: (from.r + half.r) / 2, c: (from.c + half.c) / 2 } : from;
-  const back = { r: mid.r - (dr / dist) * 1.2, c: mid.c - (dc / dist) * 1.2 };
+  const back = { r: mid.r - (dr / dist) * 0.9, c: mid.c - (dc / dist) * 0.9 };
   plan.cues.push({
     t: "fly",
     sheet: "charge",
