@@ -438,7 +438,8 @@ export const adminGetStats = createServerFn({ method: "GET" })
       sb.from("variant_play_stats").select("variant_key, total_plays").order("total_plays", { ascending: false }).limit(10),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
     ]);
-    // A play is counted under a key: "builtin:mini-6", "published:<id>", "saved:<id>", or a bare id.
+    // A play is counted under a key: "builtin:mini-6", "published:<id>", "saved:<id>",
+    // "draft:8x8:32" for one tried from Create, or a bare id.
     const { BUILTIN_GAMES } = await import("@/game/library");
     const played: { variant_key: string | null; total_plays: number | null }[] = topVariants.data ?? [];
     const idOf = (key: string | null) => (key ?? "").split(":").pop() ?? "";
@@ -448,7 +449,7 @@ export const adminGetStats = createServerFn({ method: "GET" })
       const id = idOf(key);
       return shared.find((g: { id: string; name: string }) => g.id === id)?.name
         ?? BUILTIN_GAMES.find((g) => g.id === id)?.name
-        ?? (key?.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(id) ? "A game no longer shared" : id);
+        ?? (key?.startsWith("draft:") ? `Unfinished ${key.split(":")[1]?.replace("x", "×")} games` : key?.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(id) ? "A game no longer shared" : id);
     };
     return {
       users: users.count ?? 0,
