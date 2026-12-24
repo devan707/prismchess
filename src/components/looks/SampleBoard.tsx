@@ -14,6 +14,7 @@ export function StillBoard({ state, flipped = false }: { state: GameState; flipp
       legalFor={() => []}
       onMove={() => false}
       disabled
+      quiet
     />
   );
 }

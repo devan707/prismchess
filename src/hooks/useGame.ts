@@ -10,7 +10,6 @@ import { loadCurrentMeta } from "@/game/design";
 import { recordCreationPlays } from "@/lib/player-email.functions";
 import { recordVariantPlay } from "@/lib/variant-stats.functions";
 import type { Color, Design, Difficulty, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
-import { sfx } from "@/lib/sfx";
 
 export interface UseGameOptions {
   humanColor: Color;
@@ -92,14 +91,7 @@ export function useGame(opts: UseGameOptions) {
   }, [opts.design, opts.humanColor]);
 
   const playMove = useCallback((move: Move) => {
-    setState((s) => {
-      const next = applyMove(s, move);
-      if (move.captured) sfx.capture(); else sfx.move();
-      const st = gameStatus(next);
-      if (st.kind === "checkmate" || st.kind === "royal-loss") sfx.checkmate();
-      else if (st.kind === "playing" && st.check) sfx.check();
-      return next;
-    });
+    setState((s) => applyMove(s, move));
   }, []);
 
   const tryMove = useCallback(

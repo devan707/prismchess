@@ -55,6 +55,26 @@ A variant with different animations is not a different variant: `rulesOf` in
 someone touches it, it follows the device's reduce motion setting. Off means no
 pictures are loaded and pieces change squares at once.
 
+## Sound
+
+`planMove` also lists the sounds: at most one when a shot leaves and one when it
+lands, timed from the same numbers as the pictures. `soundsOf` decides what is
+heard: nothing on an undo, a reload or several moves at once, and one sound at
+once when animations are off. `useMoveFx` plays them, plus check and checkmate.
+
+- **Files:** `src/assets/sfx/<name>.mp3`, with the names and loudness in
+  `src/audio/sounds.ts`. A missing file falls back to the plain capture or move,
+  and those to a soft tone. A game downloads only what its pieces can use, after
+  the player's first tap, and nothing when effects are off.
+- **Adding some:** name the originals after their sound and run
+  `scripts/pack-sfx.sh <folder>`.
+- **Music:** put a calm loop in `src/assets/music`. The music control stays
+  hidden until there is one, and music starts switched off.
+- **Settings:** `<SoundSettings />` has a switch and a volume for each, on the
+  profile. `<SoundButton />` opens the same from a game's top bar and the piece
+  builder. Kept on the device.
+- `<Board quiet />` is for a second board that shows a game already on screen.
+
 ## The look
 
 Fun, but grown up: thin light, fine sparks, glass, smoke that fades, and weight in

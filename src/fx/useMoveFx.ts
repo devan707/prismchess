@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { gameStatus } from "@/game/rules";
 import type { GameState } from "@/game/types";
-import { preloadFx } from "./pictures";
-import { planMove, type Cue, type MovePlan, type Motion } from "./plan";
+import { sfx } from "@/lib/sfx";
+import { soundsFor } from "./catalog";
+import { pieces, preloadFx } from "./pictures";
+import { planMove, soundsOf, type Cue, type Motion, type SoundCue } from "./plan";
 import { useAnimations } from "./prefs";
 
 export interface Run {
@@ -16,9 +19,12 @@ interface Track {
   seq: number;
   runs: Run[];
   motion: Record<string, Motion>;
+  /** For the move that brought us here. Null when it wasn't one move. */
+  sounds: SoundCue[] | null;
 }
 
 const STILL: Record<string, Motion> = {};
+const BASICS = ["move", "capture", "check", "checkmate"] as const;
 
 function follow(track: Track, state: GameState, on: boolean): Track {
   const seq = track.seq + 1;
@@ -26,19 +32,27 @@ function follow(track: Track, state: GameState, on: boolean): Track {
   const has = state.history.length;
   // The same position again, such as a refresh from the server: let it finish.
   if (has === had && has > 0) return { ...track, state };
-  const plan: MovePlan | null = on ? planMove(track.state, state) : null;
-  if (!plan) return { state, seq, runs: [], motion: STILL };
+  const plan = planMove(track.state, state);
+  const sounds = soundsOf(track.state, state, plan, on);
+  if (!plan || !on) return { state, seq, runs: [], motion: STILL, sounds };
   // A quick reply can come while the last attack is still playing. Its picture
   // finishes, but a captured piece never lingers over the new position.
   const runs: Run[] = track.runs.map((r) => ({ ...r, quick: true }));
   if (plan.cues.length) runs.push({ id: seq, cues: plan.cues, ms: plan.ms });
-  return { state, seq, runs, motion: plan.motion };
+  return { state, seq, runs, motion: plan.motion, sounds };
 }
 
-/** Plays each move once, when the board goes forward by exactly one move. */
-export function useMoveFx(state: GameState) {
+/** Plays each move once, picture and sound, when the board goes forward by
+ *  exactly one move. `quiet` is for a second board that shows the same game. */
+export function useMoveFx(state: GameState, quiet = false) {
   const on = useAnimations();
-  const [track, setTrack] = useState<Track>(() => ({ state, seq: 0, runs: [], motion: STILL }));
+  const [track, setTrack] = useState<Track>(() => ({
+    state,
+    seq: 0,
+    runs: [],
+    motion: STILL,
+    sounds: null,
+  }));
   let now = track;
   if (track.state !== state) {
     // Set while rendering, so the first picture of the new position is already
@@ -48,6 +62,25 @@ export function useMoveFx(state: GameState) {
   }
 
   useEffect(() => (on ? preloadFx(state) : undefined), [on, state.registry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!quiet) sfx.load([...BASICS, ...pieces(state).flatMap(soundsFor)]);
+  }, [quiet, state.registry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const heard = useRef(0);
+  useEffect(() => {
+    if (quiet || heard.current === now.seq) return;
+    heard.current = now.seq;
+    if (!now.sounds) return sfx.cancel();
+    let last = 0;
+    for (const s of now.sounds) {
+      sfx.play(s.name, s.delay);
+      last = s.delay;
+    }
+    const st = gameStatus(now.state);
+    if (st.kind === "checkmate" || st.kind === "royal-loss") sfx.play("checkmate", last + 180);
+    else if (st.kind === "playing" && st.check) sfx.play("check", last + 180);
+  }, [quiet, now]);
 
   // Switched off: forget the last move, or switching on again would replay it.
   useEffect(() => {

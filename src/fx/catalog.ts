@@ -1,3 +1,4 @@
+import type { SoundName } from "@/audio/sounds";
 import type { PieceDef } from "@/game/types";
 import sheetInfo from "@/assets/fx/sheets.json";
 import type { AttackFx } from "./types";
@@ -12,11 +13,12 @@ interface FxSpec {
   name: string;
   /** Something that flies to the target first. `nose` is how far its front is
    *  ahead of its middle, in squares, so that the tip is what lands. */
-  shot?: { sheet: Sheet; nose?: number; arc?: number; windup?: number };
-  /** Plays on the target. `gone` is when the captured piece disappears. */
-  hit?: { sheet: Sheet; gone: number };
+  shot?: { sheet: Sheet; sound?: SoundName; nose?: number; arc?: number; windup?: number };
+  /** Plays on the target. `gone` is when the captured piece disappears, and
+   *  `heard` is when its sound starts, if not with the first frame. */
+  hit?: { sheet: Sheet; gone: number; sound: SoundName; heard?: number };
   /** Stretches from the attacker to the target. */
-  beam?: { sheet: Sheet; gone: number };
+  beam?: { sheet: Sheet; gone: number; sound: SoundName };
   /** The attacker leaps in instead of sliding. */
   leap?: boolean;
 }
@@ -25,50 +27,57 @@ export const FX: Record<AttackFx, FxSpec> = {
   none: { name: "No animation" },
   arrow: {
     name: "Glowing arrow",
-    shot: { sheet: "arrow", nose: 0.5 },
-    hit: { sheet: "hit-star", gone: 40 },
+    shot: { sheet: "arrow", sound: "launch-arrow", nose: 0.5 },
+    hit: { sheet: "hit-star", gone: 40, sound: "hit-arrow" },
   },
   "arrow-explosion": {
     name: "Glowing arrow that explodes",
-    shot: { sheet: "arrow", nose: 0.5 },
-    hit: { sheet: "explosion", gone: 150 },
+    shot: { sheet: "arrow", sound: "launch-arrow", nose: 0.5 },
+    hit: { sheet: "explosion", gone: 150, sound: "explosion" },
   },
   boulder: {
     name: "Flying boulder",
-    shot: { sheet: "boulder", arc: 1.1, windup: 160 },
-    hit: { sheet: "hit-stone", gone: 40 },
+    shot: { sheet: "boulder", sound: "launch-boulder", arc: 1.1, windup: 160 },
+    hit: { sheet: "hit-stone", gone: 40, sound: "hit-stone" },
   },
   cannonball: {
     name: "Cannonball",
-    shot: { sheet: "cannonball" },
-    hit: { sheet: "explosion", gone: 150 },
+    shot: { sheet: "cannonball", sound: "launch-cannon" },
+    hit: { sheet: "explosion", gone: 150, sound: "explosion" },
   },
   fireball: {
     name: "Fireball",
-    shot: { sheet: "fireball", nose: 0.3 },
-    hit: { sheet: "hit-fire", gone: 60 },
+    shot: { sheet: "fireball", sound: "launch-fireball", nose: 0.3 },
+    hit: { sheet: "hit-fire", gone: 60, sound: "hit-fire" },
   },
   ice: {
     name: "Ice shard",
-    shot: { sheet: "ice", nose: 0.4 },
-    hit: { sheet: "hit-magic", gone: 60 },
+    shot: { sheet: "ice", sound: "launch-ice", nose: 0.4 },
+    hit: { sheet: "hit-magic", gone: 60, sound: "hit-magic" },
   },
   bolt: {
     name: "Magic bolt",
-    shot: { sheet: "bolt", nose: 0.35 },
-    hit: { sheet: "hit-magic", gone: 60 },
+    shot: { sheet: "bolt", sound: "launch-magic", nose: 0.35 },
+    hit: { sheet: "hit-magic", gone: 60, sound: "hit-magic" },
   },
   dagger: {
     name: "Thrown dagger",
-    shot: { sheet: "dagger", nose: 0.35 },
-    hit: { sheet: "hit-star", gone: 40 },
+    shot: { sheet: "dagger", sound: "launch-dagger", nose: 0.35 },
+    hit: { sheet: "hit-star", gone: 40, sound: "hit-blade" },
   },
-  lightning: { name: "Lightning bolt", hit: { sheet: "lightning", gone: 150 } },
-  explosion: { name: "Explosion", hit: { sheet: "explosion", gone: 150 } },
-  chomp: { name: "Jump, then chomp", hit: { sheet: "chomp", gone: 300 }, leap: true },
-  shark: { name: "Shark", hit: { sheet: "shark", gone: 540 } },
-  fire: { name: "Fire breath", beam: { sheet: "fire", gone: 320 } },
-  burst: { name: "Magic burst", hit: { sheet: "burst", gone: 160 } },
+  lightning: {
+    name: "Lightning bolt",
+    hit: { sheet: "lightning", gone: 150, sound: "lightning", heard: 110 },
+  },
+  explosion: { name: "Explosion", hit: { sheet: "explosion", gone: 150, sound: "explosion" } },
+  chomp: {
+    name: "Jump, then chomp",
+    hit: { sheet: "chomp", gone: 300, sound: "chomp", heard: 290 },
+    leap: true,
+  },
+  shark: { name: "Shark", hit: { sheet: "shark", gone: 540, sound: "shark", heard: 300 } },
+  fire: { name: "Fire breath", beam: { sheet: "fire", gone: 320, sound: "fire-breath" } },
+  burst: { name: "Magic burst", hit: { sheet: "burst", gone: 160, sound: "magic-burst" } },
 };
 
 /** What the piece builder offers, in order. */
@@ -117,15 +126,35 @@ export function captureFx(def: FxPiece | undefined): AttackFx {
   return def?.special === "wizard" ? "burst" : "none";
 }
 
-/** Every sheet a piece may need, so a game loads only what it can show. */
-export function sheetsFor(def: PieceDef): Sheet[] {
+/** Every attack a piece can make. */
+function attacksOf(def: PieceDef): AttackFx[] {
   const picks: AttackFx[] = [captureFx(def)];
   if (def.rangedCapture || def.special === "archer" || def.special === "dragon") {
     picks.push(shotFx(def));
   }
-  const out = picks.flatMap((id) => {
+  return picks;
+}
+
+const there = <T>(x: T | undefined): x is T => x !== undefined;
+
+/** Every sheet a piece may need, so a game loads only what it can show. */
+export function sheetsFor(def: PieceDef): Sheet[] {
+  const out = attacksOf(def).flatMap((id) => {
     const { shot, hit, beam } = FX[id];
-    return [shot?.sheet, hit?.sheet, beam?.sheet].filter((s): s is Sheet => !!s);
+    return [shot?.sheet, hit?.sheet, beam?.sheet].filter(there);
+  });
+  if (def.special === "wizard") out.push("sparkle");
+  if (def.special === "portal") out.push("portal");
+  if (def.special === "necromancer") out.push("raise");
+  if (def.special === "juggernaut") out.push("charge");
+  return out;
+}
+
+/** Every sound a piece may need, beside the ones in every game. */
+export function soundsFor(def: PieceDef): SoundName[] {
+  const out = attacksOf(def).flatMap((id) => {
+    const { shot, hit, beam } = FX[id];
+    return [shot?.sound, hit?.sound, beam?.sound].filter(there);
   });
   if (def.special === "wizard") out.push("sparkle");
   if (def.special === "portal") out.push("portal");

@@ -13,6 +13,8 @@ interface BoardProps {
   state: GameState;
   humanColor: "w" | "b";
   flipped: boolean;
+  /** No sounds: this is a second look at a game that has its own board. */
+  quiet?: boolean;
   legalFor: (sq: Square | null) => MoveTarget[];
   onMove: (from: Square, to: Square) => boolean;
   /** Currently-selected drop piece (renders legal-drop indicators). */
@@ -29,9 +31,9 @@ interface BoardProps {
   showHints?: boolean;
 }
 
-export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect = false, showHints = true }: BoardProps) {
+export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect = false, showHints = true, quiet }: BoardProps) {
   const { board: theme } = useLooks();
-  const fx = useMoveFx(state);
+  const fx = useMoveFx(state, quiet);
   const [selected, setSelected] = useState<Square | null>(null);
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
 
