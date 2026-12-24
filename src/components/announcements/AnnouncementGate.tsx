@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -20,8 +20,13 @@ export function AnnouncementGate() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [ann, setAnn] = useState<AnnouncementForModal | null>(null);
 
+  // Never over a running game, or while someone sets up their account.
+  const quiet = pathname === "/onboarding" || /^\/multiplayer\/./.test(pathname);
+  const asked = useRef(false);
+
   useEffect(() => {
-    if (pathname === "/onboarding" || pathname.startsWith("/auth")) return;
+    if (quiet || asked.current) return;
+    asked.current = true;
     if (sessionStorage.getItem(SESSION_SNOOZE_KEY) === "1") return;
     let cancelled = false;
     fetchNext({})
@@ -42,7 +47,7 @@ export function AnnouncementGate() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [quiet]);
 
   const dismissWelcome = () => {
     setWelcomeOpen(false);

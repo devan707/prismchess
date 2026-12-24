@@ -22,10 +22,17 @@ const boardFiles = import.meta.glob<string>("../assets/boards/*.webp", {
   query: "?url&no-inline",
   import: "default",
 });
-const setInfo = import.meta.glob<Omit<PieceSet, "looks"> & { order?: number }>(
-  "../assets/sets/*/set.json",
-  { eager: true, import: "default" },
-);
+type SetInfo = Omit<PieceSet, "looks"> & {
+  order?: number;
+  /** Another set that fills in every piece this one has no picture for. */
+  extends?: string;
+  /** Pieces that wear a gallery look: { "K": "animals/lion" }. */
+  wears?: Record<string, string>;
+};
+const setInfo = import.meta.glob<SetInfo>("../assets/sets/*/set.json", {
+  eager: true,
+  import: "default",
+});
 
 const title = (s: string) => {
   const t = s.replace(/-/g, " ");
@@ -74,13 +81,32 @@ const CLASSIC: PieceSet = {
 export const SETS: PieceSet[] = [
   ...Object.values(setInfo)
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
-    .map((info) => ({ ...info, looks: setLooks[info.id] ?? {} })),
+    .map(({ extends: from, wears = {}, ...info }) => ({
+      ...info,
+      looks: {
+        ...(from && setLooks[from]),
+        ...setLooks[info.id],
+        ...Object.fromEntries(Object.entries(wears).map(([piece, id]) => [piece, LIBRARY[id].art])),
+      },
+    })),
   CLASSIC,
 ];
 export const DEFAULT_SET = "emerald";
 
 /** Calm boards first, colorful ones last. A new one goes at the end. */
-const BOARD_ORDER = ["slate", "stone", "walnut", "emerald", "night", "classic", "crystal", "rose-gold"];
+const BOARD_ORDER = [
+  "slate",
+  "marble",
+  "stone",
+  "walnut",
+  "sage",
+  "emerald",
+  "night",
+  "classic",
+  "onyx",
+  "crystal",
+  "rose-gold",
+];
 const place = (id: string) => BOARD_ORDER.indexOf(id) + 1 || BOARD_ORDER.length + 1;
 
 const boardIds = Object.keys(boardFiles).map((p) => /([^/]+)_(light|dark)\.webp$/.exec(p)![1]);
