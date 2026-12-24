@@ -182,13 +182,16 @@ export const getMatchByToken = createServerFn({ method: "GET" })
     z.object({ token: z.string().min(1).max(64) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: match, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: found, error } = await supabaseAdmin
       .from("matches")
-      .select("id, host_id, status, design_name, time_control, host_color")
+      .select("id, host_id, guest_id, status, design_name, time_control, host_color")
       .eq("share_token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!match) throw new Error("Challenge not found.");
+    const mine = found?.host_id === context.userId || found?.guest_id === context.userId;
+    if (!found || (found.status !== "open" && !mine)) throw new Error("Challenge not found.");
+    const { guest_id: _guest, ...match } = found;
     const { data: host } = await context.supabase
       .from("profiles")
       .select("id, username, display_name")
@@ -210,12 +213,13 @@ export const joinMatch = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const filter = data.matchId ? { id: data.matchId } : { share_token: data.token! };
-    const { data: match, error: fErr } = await context.supabase
-      .from("matches")
-      .select("id, host_id, guest_id, status, design_name")
-      .match(filter)
-      .maybeSingle();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // An id opens lobby games and your own; anything else needs its link.
+    const fields = "id, host_id, guest_id, status, design_name";
+    const { data: match, error: fErr } = data.token
+      ? await supabaseAdmin.from("matches").select(fields).eq("share_token", data.token).maybeSingle()
+      : await context.supabase.from("matches").select(fields).eq("id", data.matchId!)
+          .or(`visibility.eq.public,host_id.eq.${context.userId},guest_id.eq.${context.userId}`).maybeSingle();
     if (fErr) throw new Error(fErr.message);
     if (!match) throw new Error("Match not found.");
     if (match.status !== "open") {
@@ -226,7 +230,6 @@ export const joinMatch = createServerFn({ method: "POST" })
     if (match.host_id === context.userId) throw new Error("You can't join your own challenge.");
 
     const now = new Date().toISOString();
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("matches")
       .update({
@@ -339,10 +342,12 @@ export const getChallengePreview = createServerFn({ method: "POST" })
     const sb = createClient(url, key, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
-    const { data: match, error } = await sb
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: match, error } = await supabaseAdmin
       .from("matches")
       .select("id, host_id, design_name, time_control, host_color, status")
       .eq("share_token", data.token)
+      .eq("status", "open")
       .maybeSingle();
     if (error || !match) return { match: null as null, host: null };
     const { data: host } = await sb
