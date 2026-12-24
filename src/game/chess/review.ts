@@ -6,7 +6,7 @@ import type { Color, GameState, Move } from "../types";
 import type { EngineAnswer, Score, Stockfish } from "./stockfish";
 import { fromUci, toSan, toUci } from "./notation";
 import { chanceFromScore, gameAccuracy, moveAccuracy, rateMove, RATINGS, type Rating } from "./rating";
-import { isSacrifice } from "./sacrifice";
+import { isPlainGain, isSacrifice } from "./sacrifice";
 
 export interface MoveReview {
   /** 0 is White's first move. */
@@ -124,7 +124,9 @@ export async function reviewGame(
       isBest,
       forced: allLegalMoves(s).length === 1,
       sacrifice: nearlyBest && isSacrifice(s, move),
-      recapture: !!move.captured && !!previous?.captured && previous.to.r === move.to.r && previous.to.c === move.to.c,
+      obvious:
+        isPlainGain(s, move) ||
+        (!!move.captured && !!previous?.captured && previous.to.r === move.to.r && previous.to.c === move.to.c),
     });
     // In the first moves many choices are equally sound, and naming one as better means little.
     const opening = !isBest && ply < OPENING && best - played < 0.03;

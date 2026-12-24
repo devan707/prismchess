@@ -110,7 +110,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
       <div className="mx-auto mt-3 grid w-full max-w-5xl gap-4 px-3 md:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="mx-auto w-full max-w-[min(100%,34rem)] space-y-2">
           <EvalBar standing={standing} side={side} />
-          <div className="relative w-full [&>div:first-child]:max-w-none">
+          <div className="pointer-events-none relative w-full [&>div:first-child]:max-w-none">
             <Board state={shown} humanColor={side} flipped={false} quiet legalFor={() => []} onMove={() => false} disabled />
             <BoardMarks
               side={side}
