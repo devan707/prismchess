@@ -28,7 +28,7 @@ function AuditPage() {
 
   return (
     <AppShell title="Staff log" back="/more" width="wide">
-      <div className="prism-panel overflow-x-auto rounded-xl border">
+      <div className="prism-panel relative overflow-x-auto rounded-xl border">
         <table className="w-full text-xs">
           <thead className="bg-muted/40 text-left">
             <tr>

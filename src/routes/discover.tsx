@@ -48,7 +48,7 @@ function Discover() {
   );
 
   return (
-    <AppShell title="Discover" intro="Games and pieces made by players." showPlayCta>
+    <AppShell title="Discover" intro="Games and pieces made by players.">
       <nav aria-label="Discover" className="mb-6 grid grid-cols-3 gap-1.5">
         <span aria-current="page" className="pick px-2">Games</span>
         <Link to="/pieces" className="pick px-2">Pieces</Link>

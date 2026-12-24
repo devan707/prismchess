@@ -223,7 +223,7 @@ function Home() {
               All <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 overflow-x-auto">
+          <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 relative overflow-x-auto">
             <div className="flex gap-3 pb-2 snap-x">
               {(discovery?.featured ?? []).map((g) => {
                 const nameLower = (g.name ?? "").toLowerCase();
@@ -302,7 +302,7 @@ function Home() {
               <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>
             </EmptyState>
           ) : (
-            <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 overflow-x-auto">
+            <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 relative overflow-x-auto">
               <div className="flex gap-3 pb-2 snap-x">
                 {discovery.newest.slice(0, 10).map((g) => <GameCard key={g.id} game={g} className="w-64 shrink-0 snap-start" />)}
               </div>
@@ -319,7 +319,7 @@ function Home() {
                 See all <ChevronRight className="h-4 w-4" />
               </Link>
             </div>
-            <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 overflow-x-auto">
+            <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 relative overflow-x-auto">
               <div className="flex gap-3 pb-2 snap-x">
                 {discovery.popular.slice(0, 10).map((g) => <GameCard key={g.id} game={g} className="w-64 shrink-0 snap-start" />)}
               </div>
