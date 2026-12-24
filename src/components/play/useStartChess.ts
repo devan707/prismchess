@@ -10,6 +10,10 @@ import { drawColor, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
 import { ensurePlayer, getAccountUser, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { createChallenge, joinMatch } from "@/lib/multiplayer.functions";
 
+/** The server's own sentence, or a plain one when it answered with a list of field problems. */
+const plainError = (e: unknown) =>
+  e instanceof Error && e.message && !/^\s*[[{]/.test(e.message) ? e.message : "Couldn't start the game. Try again.";
+
 /** Starts normal chess from the choices on the Chess screen. */
 export function useStartChess() {
   const navigate = useNavigate();
@@ -78,7 +82,7 @@ export function useStartChess() {
       if (e instanceof GuestsOffError) {
         toast.message("Make a free account to invite a friend.");
         signIn();
-      } else toast.error(e instanceof Error ? e.message : "Couldn't start the game. Try again.");
+      } else toast.error(plainError(e));
     } finally {
       setBusy(false);
     }

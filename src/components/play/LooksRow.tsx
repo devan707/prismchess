@@ -20,7 +20,7 @@ export function LooksRow() {
         <MiniBoard className="w-32 shrink-0" />
         <div className="min-w-0 space-y-3">
           <div>
-            <div className="text-sm font-semibold">{set.name} pieces</div>
+            <div className="text-sm font-semibold">{set.name} set</div>
             <div className="text-sm text-muted-foreground">{board.name} board</div>
           </div>
           <LookSheet
