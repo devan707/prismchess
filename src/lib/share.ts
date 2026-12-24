@@ -1,6 +1,6 @@
 /** Everything about how a page looks and travels when someone shares it. */
 
-export const SITE_ORIGIN = "https://prismchess.app";
+export const SITE_ORIGIN = "https://www.prismchess.app";
 export const DEFAULT_SHARE_IMAGE = `${SITE_ORIGIN}/og-banner.jpg`;
 
 /** Address of the picture made for a shared page. */
