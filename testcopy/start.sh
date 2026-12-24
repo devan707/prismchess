@@ -2,7 +2,8 @@
 # Test copy only: starts a fresh throwaway database with made-up players, then the game.
 set -e
 cd "$(dirname "$0")"
-export TESTCOPY_SECRET=$(head -c 32 /dev/urandom | base64 | tr -d '\n=+/')
+# A fixed secret keeps people signed in when it restarts.
+export TESTCOPY_SECRET=${TESTCOPY_SECRET:-$(head -c 32 /dev/urandom | base64 | tr -d '\n=+/')}
 B=$(ls -d /usr/lib/postgresql/*/bin | tail -1); D=/tmp/pgdata; rm -rf $D; mkdir -p $D; chown postgres $D
 as() { if [ "$(id -u)" = 0 ]; then su postgres -c "$1"; else bash -c "$1"; fi; }
 as "$B/initdb -D $D -A trust -U postgres" >/dev/null

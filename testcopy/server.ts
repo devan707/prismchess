@@ -24,11 +24,12 @@ const claimsOf = (req: Request): Record<string, any> | null => {
   return JSON.parse(Buffer.from(p, "base64url").toString());
 };
 const userJson = (id: string, email: string) => ({
+  is_anonymous: !email,
   id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {},
   identities: [], created_at: new Date().toISOString(), email_confirmed_at: new Date().toISOString(),
 });
 const session = (id: string, email: string) => ({
-  access_token: jwt({ sub: id, email, role: "authenticated", aud: "authenticated", iss: "test-copy" }, 86400 * 7),
+  access_token: jwt({ sub: id, email, is_anonymous: !email, role: "authenticated", aud: "authenticated", iss: "test-copy" }, 86400 * 7),
   token_type: "bearer", expires_in: 86400 * 7, expires_at: Math.floor(Date.now() / 1000) + 86400 * 7,
   refresh_token: `${id}~${createHmac("sha256", SECRET).update(id).digest("base64url")}`, user: userJson(id, email),
 });
@@ -44,7 +45,7 @@ async function auth(req: Request, u: URL): Promise<Response> {
     const [id, sig] = String(body.refresh_token ?? "").split("~");
     if (!sig || createHmac("sha256", SECRET).update(id).digest("base64url") !== sig) return no("Please sign in again.");
     const [row] = await sql`select email from auth.users where id = ${id}`;
-    return row ? json(session(id, row.email)) : no("Please sign in again.");
+    return row ? json(session(id, row.email ?? "")) : no("Please sign in again.");
   }
   if (path === "/token") {
     const [row] = await sql`select id from auth.users where email = ${email}`;
@@ -52,6 +53,12 @@ async function auth(req: Request, u: URL): Promise<Response> {
     return json(session(row.id, email));
   }
   if (path === "/signup") {
+    if (!email && !body.password) {
+      // A guest who came through an invite link.
+      const id = randomUUID();
+      await sql`insert into auth.users(id, is_anonymous) values (${id}, true)`;
+      return json(session(id, ""));
+    }
     if (!email.includes("@")) return no("That email doesn't look right.");
     const [old] = await sql`select 1 from auth.users where email = ${email}`;
     if (old) return no("User already registered");
@@ -59,7 +66,7 @@ async function auth(req: Request, u: URL): Promise<Response> {
     await sql`insert into auth.users(id, email, raw_user_meta_data) values (${id}, ${email}, ${body.data ?? {}})`;
     return json(session(id, email));
   }
-  if (path === "/user") { const c = claimsOf(req); return c?.sub ? json(userJson(c.sub, c.email)) : no("Not signed in.", 401); }
+  if (path === "/user") { const c = claimsOf(req); return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
   if (path === "/logout") return new Response(null, { status: 204, headers: cors });
   if (path === "/.well-known/jwks.json") return json({ keys: [] });
   return no("Google sign-in and email links don't work on the test copy. Use an email and any password.");
@@ -119,6 +126,8 @@ async function pollChanges() {
 }
 
 const app = (await import("../dist/server/server.js")).default as { fetch(r: Request, env: unknown, ctx: unknown): Promise<Response> };
+/** When someone last used it, so an update doesn't land in the middle of a game. */
+let lastUse = Date.now();
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/players" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy of 1.2: pick a player</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
@@ -150,6 +159,8 @@ Bun.serve<WsData>({
       const up = await fetch(`${REST}/published_games?select=id&limit=1`).then((r) => r.ok, () => false);
       return new Response(up ? "ok" : "starting", { status: up ? 200 : 503 });
     }
+    if (u.pathname === "/quiet-for") return new Response(String(Math.round((Date.now() - lastUse) / 1000)));
+    lastUse = Date.now();
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
