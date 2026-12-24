@@ -244,7 +244,7 @@ export const adminCancelMatch = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("matches").update({
       status: "finished",
       result: "draw",
-      result_reason: data.reason ? `admin_cancel:${data.reason}` : "admin_cancel",
+      result_reason: "aborted",
       finished_at: new Date().toISOString(),
     }).eq("id", data.matchId);
     if (error) throw new Error(error.message);

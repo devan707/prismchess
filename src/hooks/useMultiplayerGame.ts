@@ -5,7 +5,7 @@ import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/ga
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { sfx } from "@/lib/sfx";
-import { submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
+import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
 import { toast } from "sonner";
 
 export interface MatchEvent {
@@ -91,6 +91,37 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     markFinishedFn({ data: { matchId, reason, winner } }).catch(() => {});
   }, [status, match.status, amPlayer, markFinishedFn, matchId]);
 
+  // Load the match again from the server. Live updates are lost while a phone is
+  // locked or the connection drops, so this runs on every (re)connect and when
+  // the player comes back to the tab.
+  const getMatchFn = useServerFn(getMatch);
+  const [guestName, setGuestName] = useState<string | null>(null);
+  const sync = useCallback(async () => {
+    try {
+      const fresh = await getMatchFn({ data: { matchId } });
+      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as MatchSnapshot), design: prev.design }));
+      setGuestName(fresh.match.guest?.display_name ?? fresh.match.guest?.username ?? null);
+      const serverMoves = fresh.moves.map((m) => m.move as unknown as Move);
+      setMoves((prev) => (serverMoves.length >= prev.length ? serverMoves : prev));
+      setEvents((prev) => (fresh.events.length > prev.length ? (fresh.events as unknown as MatchEvent[]) : prev));
+    } catch {
+      // Offline or signed out. The next reconnect tries again.
+    }
+  }, [getMatchFn, matchId]);
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === "visible") void sync(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
+  }, [sync]);
+  // The opponent's name isn't known until they join.
+  useEffect(() => {
+    if (match.guest_id && !opts.initialMatch.guest_id) void sync();
+  }, [match.guest_id, opts.initialMatch.guest_id, sync]);
+
   // Realtime subscriptions
   useEffect(() => {
     const channel = supabase
@@ -113,7 +144,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
             const next = [...prev];
             next[row.ply] = row.move;
             // Fill any gaps as safety (shouldn't happen)
-            for (let i = 0; i < next.length; i++) if (next[i] === undefined) return prev;
+            for (let i = 0; i < next.length; i++) if (next[i] === undefined) { void sync(); return prev; }
             return next;
           });
           if (row.move?.captured) sfx.capture(); else sfx.move();
@@ -134,9 +165,9 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
           }
         },
       )
-      .subscribe();
+      .subscribe((state) => { if (state === "SUBSCRIBED") void sync(); });
     return () => { supabase.removeChannel(channel); };
-  }, [matchId, meId]);
+  }, [matchId, meId, sync]);
 
   // A draw offer from either side is "pending" until a response or a subsequent move
   // (a new move auto-declines per chess convention).
@@ -226,12 +257,16 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
 
 
+  // Some royals take two steps in one turn, so a second move can be made before
+  // the first has reached the server. Send them one after the other.
+  const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
   const playMoveOptimistic = useCallback(
     (m: Move) => {
       const expectedPly = moves.length;
       setMoves((prev) => [...prev, m]);
       if (m.captured) sfx.capture(); else sfx.move();
-      submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } })
+      sendQueue.current = sendQueue.current
+        .then(() => submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } }))
         .catch((err: Error) => {
           // Rollback
           setMoves((prev) => prev.slice(0, expectedPly));
@@ -333,6 +368,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     state,
     status,
     terminal,
+    guestName,
     myColor,
     amPlayer,
     tryMove,

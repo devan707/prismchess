@@ -102,6 +102,7 @@ function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<Retu
     <ActiveGameView
       matchId={matchId}
       meId={bootstrap.meId}
+      shareToken={bootstrap.match.share_token}
       initialMatch={initialMatch}
       initialMoves={initialMoves}
       initialEvents={initialEvents}
@@ -114,6 +115,7 @@ function Game({ matchId, bootstrap }: { matchId: string; bootstrap: Awaited<Retu
 interface AGV {
   matchId: string;
   meId: string;
+  shareToken: string;
   initialMatch: MatchSnapshot;
   initialMoves: Move[];
   initialEvents: MatchEvent[];
@@ -121,7 +123,7 @@ interface AGV {
   guestName: string | null;
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName }: AGV) {
+function ActiveGameView({ matchId, meId, shareToken, initialMatch, initialMoves, initialEvents, hostName, guestName: initialGuestName }: AGV) {
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -144,6 +146,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
   } = game;
+  const guestName = game.guestName ?? initialGuestName;
 
   // When the rematch is accepted (by either side), both clients see the
   // accept event arrive via realtime and navigate to the new match.
@@ -167,7 +170,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     if (match.status !== "active") return;
     if (match.turn !== opponentColor) return;
     if (oppRemaining > 0) return;
-    if (match.time_control === "3day") return; // not auto-claimed on per-move 3day for simplicity
+    if (match.time_control === "3day") return; // slow games have a Claim win button instead
     setTimeoutClaimed(true);
     claimFn({ data: { matchId } }).catch(() => setTimeoutClaimed(false));
   }, [oppRemaining, match.status, match.turn, opponentColor, amPlayer, claimFn, matchId, timeoutClaimed, match.time_control]);
@@ -207,6 +210,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     banner = "Waiting for opponent…";
   } else if (match.status === "ready_check") {
     banner = myReady ? (oppReady ? "Starting…" : "Waiting for opponent to ready up") : "Tap Ready to start";
+  } else if (match.status === "aborted") {
+    banner = "This game was never started";
   } else if (match.status === "finished") {
     const winnerLabel = match.result === "draw" ? "Draw" :
       match.result === myColor ? "You won" : "You lost";
@@ -236,7 +241,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     try { await resignFn({ data: { matchId } }); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
-  const shareUrl = `${typeof window === "undefined" ? "" : window.location.origin}/multiplayer/join/${match.id}`;
+  const shareUrl = `${typeof window === "undefined" ? "" : window.location.origin}/multiplayer/join/${encodeURIComponent(shareToken)}`;
   const copyShare = () => {
     navigator.clipboard.writeText(shareUrl).then(
       () => toast.success("Link copied"),
@@ -311,6 +316,14 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {myPendingDrawOffer && amPlayer && !incomingDrawOffer && (
           <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card/50 px-3 py-1.5 text-xs text-muted-foreground text-center">
             Draw offer sent — waiting for opponent
+          </div>
+        )}
+        {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
+          <div className="w-full max-w-[min(92vw,640px)] rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-2 text-sm">
+            <span>Your opponent ran out of time for this move.</span>
+            <Button size="sm" onClick={() => claimFn({ data: { matchId } }).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
+              Claim win
+            </Button>
           </div>
         )}
         <PlayerStrip name={topName} time={topTime} isTurn={topIsTurn} tc={match.time_control} />
