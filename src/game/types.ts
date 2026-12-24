@@ -1,3 +1,4 @@
+import type { PieceFx } from "@/fx/types";
 import type { PieceLook, VariantArt } from "@/looks/types";
 
 export type Color = "w" | "b";
@@ -64,6 +65,9 @@ export interface PieceDef {
   /** What the piece wears, for display only. Wins over `imageUrl` and `glyph`.
    *  See docs/looks.md. */
   look?: PieceLook;
+  /** Attack animations the maker picked, for display only.
+   *  See docs/attack-animations.md. */
+  fx?: PieceFx;
   /** Movement (and capture if `capture` not given). Legacy single-pattern. */
   movement?: MovementSpec;
   /** Optional separate capture pattern. */

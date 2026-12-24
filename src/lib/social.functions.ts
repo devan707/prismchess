@@ -372,7 +372,10 @@ function rulesOf(design: unknown): unknown {
   if (!design || typeof design !== "object") return design;
   const { art: _art, ...rules } = design as Record<string, unknown>;
   void _art;
-  return rules;
+  if (Array.isArray(rules.customPieces)) {
+    rules.customPieces = rules.customPieces.map((p) => (p && typeof p === "object" ? { ...p, look: undefined, fx: undefined } : p));
+  }
+  return JSON.parse(JSON.stringify(rules));
 }
 
 // Admin/mod helper inline (avoid cross-file import cycle).

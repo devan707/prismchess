@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { User, Users } from "lucide-react";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import type { PieceDef, PieceId } from "@/game/types";
 import { DEFAULT_SET } from "@/looks/catalog";
 import { useLooks, VariantLooks } from "@/looks/context";
@@ -100,6 +101,7 @@ function ForMe({ art }: { art?: VariantArt | null }) {
           }
         />
       </Part>
+      <AnimationSwitch />
     </>
   );
 }
