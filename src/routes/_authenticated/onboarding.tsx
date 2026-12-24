@@ -359,7 +359,7 @@ function OnboardingPage() {
                       className={cn(
                         "aspect-square rounded-lg border text-2xl flex items-center justify-center transition-colors",
                         selected
-                          ? "border-primary bg-primary/10 ring-2 ring-primary"
+                          ? "prism-edge bg-primary/10"
                           : "border-border bg-card hover:bg-accent",
                       )}
                     >

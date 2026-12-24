@@ -215,7 +215,7 @@ function AnnouncementsAdmin() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-red-600"
+                      className="text-red-600 dark:text-red-400"
                       onClick={async () => {
                         if (!confirm(`Delete "${r.title}"?`)) return;
                         await del({ data: { id: r.id } });

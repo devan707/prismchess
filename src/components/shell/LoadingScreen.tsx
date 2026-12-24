@@ -17,6 +17,7 @@ const READY = "data-app-ready";
 const ART = (name: string) => `/loading/${name}.webp?v=3`;
 
 export const LOADING_SCREEN_CSS = `
+html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-scheme:light}
 #pc-loading{position:fixed;inset:0;z-index:2147483646;background:#050b09;overflow:hidden;opacity:1;transition:opacity .22s ease-out,visibility 0s linear .22s;animation:pc-giveup 0s linear 12s forwards}
 #pc-loading picture,#pc-loading picture img{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}

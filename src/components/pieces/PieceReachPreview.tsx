@@ -270,8 +270,8 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
           return (
             <div
               key={i}
-              className="relative flex items-center justify-center aspect-square"
-              style={{ background: isDark ? "rgb(120 113 108 / 0.35)" : "rgb(245 245 244 / 0.6)" }}
+              className="relative flex items-center justify-center aspect-square text-stone-900"
+              style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
             >
               {isCenter && <span className="text-base leading-none">●</span>}
               {!isCenter && dot(kind, isCond)}
@@ -283,12 +283,12 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
         <p className="text-[11px] text-destructive">{error}</p>
       ) : (
         <p className="text-[11px] text-muted-foreground leading-snug">
-          ● piece · <span className="text-emerald-600">●</span> move/cap ·{" "}
-          <span className="text-emerald-600">○</span> move only ·{" "}
-          <span className="text-red-600">●</span> capture only ·{" "}
-          <span className="text-sky-600">●</span> slide
-          {effRanged && (effRanged.leaps?.length ?? 0) > 0 && (<> · <span className="text-orange-600">◎</span> ranged</>)}
-          {" · "}<span className="text-amber-600">ring</span> = conditional
+          ● piece · <span className="text-emerald-600 dark:text-emerald-400">●</span> move/cap ·{" "}
+          <span className="text-emerald-600 dark:text-emerald-400">○</span> move only ·{" "}
+          <span className="text-red-600 dark:text-red-400">●</span> capture only ·{" "}
+          <span className="text-sky-600 dark:text-sky-400">●</span> slide
+          {effRanged && (effRanged.leaps?.length ?? 0) > 0 && (<> · <span className="text-orange-600 dark:text-orange-400">◎</span> ranged</>)}
+          {" · "}<span className="text-amber-600 dark:text-amber-400">ring</span> = conditional
         </p>
       )}
     </div>

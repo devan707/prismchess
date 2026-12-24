@@ -105,7 +105,7 @@ function UsersPage() {
                   </td>
                   <td className="p-2 text-xs text-muted-foreground whitespace-nowrap">{new Date(u.created_at).toLocaleDateString()}</td>
                   <td className="p-2 text-xs">{u.roles.length ? u.roles.join(", ") : "—"}</td>
-                  <td className="p-2 text-xs">{suspended ? <span className="text-red-600">suspended until {new Date(u.suspended_until!).toLocaleDateString()}</span> : "active"}</td>
+                  <td className="p-2 text-xs">{suspended ? <span className="text-red-600 dark:text-red-400">suspended until {new Date(u.suspended_until!).toLocaleDateString()}</span> : "active"}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
                       <Button size="sm" variant="outline" onClick={async () => {

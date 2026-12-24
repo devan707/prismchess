@@ -630,7 +630,7 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div className="bg-card border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3">
+          <div className={`bg-popover border rounded-xl shadow-2xl p-6 text-center max-w-xs space-y-3 ${winner && winner === humanColor ? "prism-edge" : ""}`}>
             <div className="font-display text-xl font-bold">{statusLabel}</div>
             {askEmail && (
               <div className="rounded-lg border p-3">
