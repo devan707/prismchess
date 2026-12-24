@@ -14,7 +14,7 @@ import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
 
-export const Route = createFileRoute("/_authenticated/history/$id")({
+export const Route = createFileRoute("/_authenticated/history_/$id")({
   head: () => ({
     meta: [{ title: "Game replay — Prism Chess" }],
   }),

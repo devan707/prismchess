@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { getMyPieceBySlug } from "@/lib/piece-builder.functions";
 import type { PieceDef } from "@/game/types";
 
-export const Route = createFileRoute("/pieces/$slug/edit")({
+export const Route = createFileRoute("/pieces/$slug_/edit")({
   head: () => ({
     meta: [
       { title: "Edit piece — Prism Chess" },
