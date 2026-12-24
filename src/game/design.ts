@@ -1,3 +1,4 @@
+import type { ChessSetup } from "@/lib/chess-setup";
 import type { Design, PieceDef, PieceId, Placement, Reserves } from "./types";
 import { PIECE_LIBRARY } from "./pieces";
 
@@ -298,6 +299,8 @@ export interface CurrentGameMeta {
   description?: string;
   /** Serialized GameTutorial — kept loose here to avoid a circular import. */
   tutorial?: { slides: Array<{ title: string; body?: string; bullets?: string[]; pieceId?: string }> };
+  /** Set when the game was started from the Chess screen. */
+  setup?: ChessSetup;
 }
 export function saveCurrentMeta(meta: CurrentGameMeta) {
   try { sessionStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}
