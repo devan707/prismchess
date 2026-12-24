@@ -127,6 +127,7 @@ async function pollChanges() {
 
 const app = (await import("../dist/server/server.js")).default as { fetch(r: Request, env: unknown, ctx: unknown): Promise<Response> };
 /** When someone last used it, so an update doesn't land in the middle of a game. */
+let lastPath = "";
 let lastUse = Date.now();
 const SLOW = `<script>(() => {
   const seen = new WeakSet();
@@ -175,8 +176,8 @@ Bun.serve<WsData>({
       const up = await fetch(`${REST}/published_games?select=id&limit=1`).then((r) => r.ok, () => false);
       return new Response(up ? "ok" : "starting", { status: up ? 200 : 503 });
     }
-    if (u.pathname === "/quiet-for") return new Response(String(Math.round((Date.now() - lastUse) / 1000)));
-    lastUse = Date.now();
+    if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
+    lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
