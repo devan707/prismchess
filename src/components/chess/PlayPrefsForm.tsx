@@ -2,27 +2,30 @@ import type { Difficulty } from "@/game/types";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { CHESS_LEVELS, variantLevel } from "@/game/chess/levels";
 import type { PlayPrefs } from "@/lib/play-prefs";
 
 interface Props {
   value: PlayPrefs;
   onChange: (next: PlayPrefs) => void;
   compact?: boolean;
+  /** Normal chess has more levels than the variants. */
+  standard?: boolean;
 }
 
 /** Shared controls for difficulty + show-move-hints + show-piece-info-window. */
-export function PlayPrefsForm({ value, onChange, compact }: Props) {
+export function PlayPrefsForm({ value, onChange, compact, standard }: Props) {
   const set = <K extends keyof PlayPrefs>(k: K, v: PlayPrefs[K]) => onChange({ ...value, [k]: v });
   return (
     <div className={compact ? "space-y-3" : "space-y-4"}>
       <div>
         <Label className="text-xs text-muted-foreground">Difficulty</Label>
-        <Select value={value.difficulty} onValueChange={(v) => set("difficulty", v as Difficulty)}>
+        <Select value={standard ? value.difficulty : variantLevel(value.difficulty)} onValueChange={(v) => set("difficulty", v as Difficulty)}>
           <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="easy">Easy</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="hard">Hard</SelectItem>
+            {CHESS_LEVELS.filter((l) => standard || variantLevel(l.id) === l.id).map((l) => (
+              <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
