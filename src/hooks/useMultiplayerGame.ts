@@ -265,6 +265,11 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       setMoves((prev) => [...prev, m]);
       sendQueue.current = sendQueue.current
         .then(() => submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } }))
+        .then(({ ok, ...now }) => {
+          // Skip it if the answer to this move is already on the board.
+          if (!ok || movesPlayed.current > expectedPly + 1) return;
+          setMatch((prev) => ({ ...prev, ...(now as Partial<MatchSnapshot>) }));
+        })
         .catch((err: Error) => {
           // Rollback
           setMoves((prev) => prev.slice(0, expectedPly));
