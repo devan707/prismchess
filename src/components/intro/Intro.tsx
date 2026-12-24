@@ -70,7 +70,7 @@ export function IntroPicture({ step }: { step: Step }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none flex min-h-48 items-center justify-center overflow-hidden rounded-md bg-black/20 p-3"
+      className="pointer-events-none flex h-52 items-center justify-center overflow-hidden rounded-sm border bg-muted/40 p-3"
     >
       {step.picture}
     </div>

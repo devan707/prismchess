@@ -446,7 +446,7 @@ function Sandbox() {
             <p className="text-xs text-muted-foreground">Design a board, describe it, then save or play.</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             value={saveName}
             onChange={(e) => setSaveName(e.target.value)}
