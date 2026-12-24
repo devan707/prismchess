@@ -67,7 +67,7 @@ export async function serveArt(path: string, cookieHeader: string | null): Promi
   const missing = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   const { data: row } = await (await artTable()).select("status, kind, owner_id, target_id").eq("path", path).maybeSingle();
   const viewer = row && row.status !== "approved" ? await passHolder(cookieHeader) : null;
-  const allowed = row && (row.status === "approved"
+  const allowed = row && row.status !== "replaced" && (row.status === "approved"
     || (viewer === row.owner_id && row.status === "pending")
     || (viewer && (await isModerator(viewer))));
   if (!allowed) {

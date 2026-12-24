@@ -28,12 +28,13 @@ const MAX_WAITING = 10;
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
-/** Delete pictures for good: the file first, then the record. */
+/** Delete the files for good. The records stay for a month, without a picture, so
+ *  that uploading and deleting over and over still counts toward the daily limit. */
 async function purge(rows: Pick<Row, "id" | "path">[]) {
   if (rows.length === 0) return;
   const { artTable, ART_BUCKET } = await import("@/lib/art.server");
   await (await admin()).storage.from(ART_BUCKET).remove(rows.map((r) => r.path));
-  await (await artTable()).delete().in("id", rows.map((r) => r.id));
+  await (await artTable()).update({ status: "replaced" }).in("id", rows.map((r) => r.id));
 }
 
 /** Put a picture on a piece (or take it off), also inside its maker's own
@@ -133,7 +134,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     if (data.kind === "cover" && mod) await db.from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", targetId);
 
     // Earlier tries nobody approved have no use any more. Same for old profile pictures.
-    let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id);
+    let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id).neq("status", "replaced");
     if (data.kind !== "avatar") old = old.neq("status", "approved");
     await purge((await old).data ?? []);
 
@@ -165,7 +166,7 @@ export const getMyArt = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { artTable, giveArtPass } = await import("@/lib/art.server");
     const { data: row } = await (await artTable()).select("path, status")
-      .eq("kind", data.kind).eq("target_id", data.targetId).eq("owner_id", context.userId)
+      .eq("kind", data.kind).eq("target_id", data.targetId).eq("owner_id", context.userId).neq("status", "replaced")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!row) return null;
     await giveArtPass(context.userId);
@@ -178,7 +179,7 @@ export const removeArt = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ kind: Kind, targetId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { artTable, isModerator } = await import("@/lib/art.server");
-    const { data: rows } = await (await artTable()).select("id, path, owner_id").eq("kind", data.kind).eq("target_id", data.targetId);
+    const { data: rows } = await (await artTable()).select("id, path, owner_id").eq("kind", data.kind).eq("target_id", data.targetId).neq("status", "replaced");
     const mine = (rows ?? []) as Row[];
     const db = await admin();
     const owner = data.kind === "avatar" ? data.targetId
@@ -251,7 +252,7 @@ export const reviewArt = createServerFn({ method: "POST" })
     const status: ArtStatus = data.approve ? "approved" : "rejected";
     const { data: found, error } = await (await artTable())
       .update({ status, reviewed_by: context.userId, reviewed_at: new Date().toISOString() })
-      .eq("id", data.id).select("id, owner_id, kind, target_id, path, status, created_at").maybeSingle();
+      .eq("id", data.id).neq("status", "replaced").select("id, owner_id, kind, target_id, path, status, created_at").maybeSingle();
     if (error) throw new Error(error.message);
     if (!found) throw new Error("That picture is gone.");
     const row = found as Row;

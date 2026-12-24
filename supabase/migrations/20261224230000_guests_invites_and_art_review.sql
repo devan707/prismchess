@@ -139,6 +139,7 @@ AS $$
 DECLARE
   removed int;
 BEGIN
+  DELETE FROM public.art_uploads WHERE status = 'replaced' AND created_at < now() - interval '30 days';
   WITH gone AS (
     DELETE FROM auth.users u
     WHERE u.is_anonymous IS TRUE
@@ -191,7 +192,8 @@ CREATE TABLE public.art_uploads (
   -- piece: custom_pieces.id, cover: published_games.id, avatar: profiles.id
   target_id uuid NOT NULL,
   path text NOT NULL UNIQUE,
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  -- 'replaced': the file is deleted, the line stays a while so daily limits count.
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','replaced')),
   bytes integer,
   created_at timestamptz NOT NULL DEFAULT now(),
   reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,

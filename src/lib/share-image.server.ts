@@ -117,6 +117,23 @@ function scaleMask(src: Uint8Array, sw: number, sh: number, w: number, h: number
 function scaleRgba(src: Uint8Array, sw: number, sh: number, w: number, h: number): Uint8Array {
   const out = new Uint8Array(w * h * 4);
   const kx = sw / w, ky = sh / h;
+  // Growing: blend the four nearest pixels, so edges stay smooth.
+  if (kx < 1) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const fx = Math.max(0, Math.min(sw - 1, (x + 0.5) * kx - 0.5)), fy = Math.max(0, Math.min(sh - 1, (y + 0.5) * ky - 0.5));
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(sw - 1, x0 + 1), y1 = Math.min(sh - 1, y0 + 1);
+      const tx = fx - x0, ty = fy - y0, o = (y * w + x) * 4;
+      const corners = [[x0, y0, (1 - tx) * (1 - ty)], [x1, y0, tx * (1 - ty)], [x0, y1, (1 - tx) * ty], [x1, y1, tx * ty]];
+      let r = 0, g = 0, b = 0, a = 0;
+      for (const [cx, cy, k] of corners) {
+        const i = (cy * sw + cx) * 4, al = src[i + 3] * k;
+        r += src[i] * al; g += src[i + 1] * al; b += src[i + 2] * al; a += al;
+      }
+      if (a) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; }
+      out[o + 3] = a;
+    }
+    return out;
+  }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const x0 = Math.floor(x * kx), x1 = Math.max(x0 + 1, Math.min(sw, Math.ceil((x + 1) * kx)));
     const y0 = Math.floor(y * ky), y1 = Math.max(y0 + 1, Math.min(sh, Math.ceil((y + 1) * ky)));
