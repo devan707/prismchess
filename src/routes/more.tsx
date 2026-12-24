@@ -81,7 +81,7 @@ function More() {
         <h1 className="font-display text-2xl font-bold px-1">More</h1>
 
         {email ? (
-          <Link to="/profile">
+          <Link to="/profile" className="block">
             <Card className="p-4 flex items-center gap-3 hover:border-primary transition">
               <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                 <UserIcon className="h-6 w-6" />
@@ -94,7 +94,7 @@ function More() {
             </Card>
           </Link>
         ) : (
-          <Link to="/auth">
+          <Link to="/auth" className="block">
             <Card className="p-4 flex items-center gap-3 hover:border-primary transition">
               <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                 <LogIn className="h-6 w-6" />

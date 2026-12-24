@@ -156,7 +156,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
                 const inDesign = alreadyInDesign.includes(def.id);
                 return (
                   <li key={row.id} className="flex items-center gap-2 rounded border bg-background p-1.5">
-                    <div className="w-8 h-8 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
+                    <div className="w-8 h-8 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
                       <PieceById id={def.id} color="w" def={def} className="text-2xl" />
                     </div>
                     <div className="min-w-0 flex-1">

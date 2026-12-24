@@ -57,7 +57,7 @@ function Row({
             return (
               <span
                 key={id}
-                className="relative inline-flex items-center justify-center rounded-md ring-1 ring-border"
+                className="relative inline-flex items-center justify-center rounded-md bg-piece-tile"
                 style={{ width: "2rem", height: "2rem" }}
                 title={def?.name ?? id}
               >

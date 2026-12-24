@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Color } from "@/game/types";
@@ -111,7 +112,10 @@ function Option({
       }`}
     >
       {children}
-      <span className="block break-words px-2 py-1.5 text-xs font-medium">{name}</span>
+      <span className="flex items-start justify-between gap-1 px-2 py-1.5 text-xs font-medium">
+        <span className="min-w-0 break-words">{name}</span>
+        {selected && <Check aria-hidden className="h-3.5 w-3.5 shrink-0" />}
+      </span>
     </button>
   );
 }

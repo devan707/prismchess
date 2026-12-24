@@ -27,7 +27,9 @@ export function ReservesPanel({ state, color, selectedDrop, onSelectDrop, disabl
             className={`relative flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${selected ? "prism-edge bg-accent/40" : "bg-background hover:bg-accent/30"} disabled:opacity-50`}
             onClick={() => onSelectDrop(selected ? null : id)}
           >
-            <PieceById id={id} color={color} def={def} className="text-xl" />
+            <span className="flex rounded-sm bg-piece-tile p-0.5">
+              <PieceById id={id} color={color} def={def} className="text-xl" />
+            </span>
             <span className="font-mono">×{n}</span>
           </button>
         );

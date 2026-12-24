@@ -122,7 +122,7 @@ function Card({ kind, slug, name, note, children }: { kind: "piece" | "game"; sl
 
 function PiecePicture({ id, def, imageUrl }: { id: string; def: PieceDef; imageUrl: string | null }) {
   return (
-    <span aria-hidden="true" className="flex h-3/4 w-3/4 items-center justify-center rounded-md bg-stone-200 dark:bg-stone-700">
+    <span aria-hidden="true" className="flex h-3/4 w-3/4 items-center justify-center rounded-md bg-piece-tile">
       <PieceById id={id} color="w" def={{ ...def, imageUrl: imageUrl ?? def.imageUrl }} className="h-full w-full text-5xl leading-none" />
     </span>
   );

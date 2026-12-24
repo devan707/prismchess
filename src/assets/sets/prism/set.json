@@ -2,7 +2,7 @@
   "id": "prism",
   "name": "Prism",
   "author": "Prism Chess",
-  "order": 4,
+  "order": 6,
   "board": "prism",
   "finish": {
     "white": { "line": "#2b2850", "rim": "#ffffff", "fill": "linear-gradient(135deg, #ffd9d2, #fff6d6, #d9f7e4, #d6e9ff, #f0dcff)" },

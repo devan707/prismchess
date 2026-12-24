@@ -77,7 +77,7 @@ export const SETS: PieceSet[] = [
 export const DEFAULT_SET = "emerald";
 
 /** Calm boards first, colorful ones last. A new one goes at the end. */
-const BOARD_ORDER = ["slate", "walnut", "emerald", "night", "classic", "crystal", "rose-gold"];
+const BOARD_ORDER = ["slate", "stone", "walnut", "emerald", "night", "classic", "crystal", "rose-gold"];
 const place = (id: string) => BOARD_ORDER.indexOf(id) + 1 || BOARD_ORDER.length + 1;
 
 const boardIds = Object.keys(boardFiles).map((p) => /([^/]+)_(light|dark)\.webp$/.exec(p)![1]);
