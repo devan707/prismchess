@@ -95,6 +95,22 @@ upload nothing. They only report the choice.
   is still editing, `blob:` and `data:` PNG, WebP or JPEG also work.
   `isOwnPicture` in `resolve.ts` is the one place that decides this.
 
+## The look screens
+
+- `LooksPanel` holds every choice: who sees it, the set, the board, and one
+  piece's look. Pass `maker` only where the player can edit the game. It turns
+  on "Just me" or "Everyone who plays my game".
+- `BoardBeside` keeps a board in view while settings change. On an upright phone
+  it sticks to the top at 38% of the screen's height. On a computer, or a phone
+  on its side, it sits on the left. Use it for any settings that change a board.
+  Nothing between it and the scrolling parent may clip it.
+- `LookSheet` is the full-screen version for a player, with a Done button. Pass
+  the game's own board, or leave it out to show a sample game.
+
+The first-time intro is `src/components/intro/Intro.tsx`. It shows once on a
+device and counts as the account's welcome too. The Help page shows the same
+three steps.
+
 ## Showing a variant somewhere new
 
 Wrap it, so the maker's look applies:

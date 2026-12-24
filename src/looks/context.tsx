@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
-import { BOARDS, DEFAULT_SET, findBoard, findSet } from "./catalog";
+import { DEFAULT_SET, findBoard, findSet } from "./catalog";
 import { useLookPrefs } from "./prefs";
 import type { BoardTheme, PieceSet, VariantArt } from "./types";
 
@@ -31,7 +31,7 @@ export function useLooks(): Looks {
     const mine = asMade ? null : prefs;
     const set = findSet(mine?.set) ?? findSet(art?.set) ?? findSet(DEFAULT_SET)!;
     const board =
-      findBoard(mine?.board) ?? findBoard(art?.board) ?? findBoard(set.board) ?? BOARDS[0];
+      findBoard(mine?.board) ?? findBoard(art?.board) ?? findBoard(set.board) ?? findBoard("classic")!;
     return { set, board, overrides: art?.looks };
   }, [art, asMade, prefs]);
 }
