@@ -171,6 +171,15 @@ A set can also be made from art that is already there, with no new pictures.
 `"wears": { "K": "animals/lion" }` puts a gallery look on a piece. See
 `src/assets/sets/animals`.
 
+After packing a set or a group of looks, give its black pieces a light edge in
+the color of their outline, or they fade into dark squares on a phone:
+
+```sh
+python3 scripts/light-edge.py "#c9d1dd" src/assets/looks/<group>
+```
+
+Emerald, Glass and Crystal were drawn with a wide outline and don't need it.
+
 `scripts/tint-set.py` recolors the marble set into a new one. Boxwood, Gold,
 Jade, Sapphire and Rose gold were made that way.
 

@@ -199,8 +199,8 @@ function Home() {
                 <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{featured.description}</p>
               </div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2 *:flex-1 sm:flex-nowrap sm:*:flex-none">
-              <Button variant="secondary" className="basis-full sm:flex-1! sm:basis-0" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+              <Button variant="secondary" className="col-span-2 sm:flex-1" onClick={() => playBuiltin(featured)}><Play /> Play</Button>
               <Button asChild variant="outline"><Link to="/v/$id" params={{ id: featured.id }}>View</Link></Button>
               <InviteButton
                 name={featured.name}

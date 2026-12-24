@@ -46,7 +46,7 @@ export function AnnouncementModal({
                 <Pin className="h-3 w-3" /> Pinned
               </Badge>
             )}
-            <Badge variant="outline" className="text-xs first-letter:uppercase">{updateLabel(a.kind) ?? a.kind}</Badge>
+            <Badge variant="outline" className="text-xs">{updateLabel(a.kind) ?? a.kind.charAt(0).toUpperCase() + a.kind.slice(1)}</Badge>
           </div>
           <DialogTitle className="font-display">{a.title}</DialogTitle>
           <DialogDescription className="text-xs">

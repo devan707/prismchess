@@ -103,7 +103,31 @@ async function storage(req: Request, u: URL): Promise<Response> {
 type Sub = { topic: string; ref: string | null; token: string; wants: Array<{ id: number; event: string; table: string; filter?: string }> };
 type WsData = { subs: Map<string, Sub>; array: boolean };
 type Ws = Bun.ServerWebSocket<WsData>;
-const sockets = new Set<Ws>();
+type Pipe = { data: WsData; send(s: string): unknown; terminate(): void };
+const sockets = new Set<Pipe>();
+// Some browsers can't open sockets, ours for testing is one. /two sends the same messages over plain requests.
+type Poll = Pipe & { box: string[]; wake?: () => void; seen: number };
+const polls = new Map<string, Poll>();
+async function poll(req: Request, u: URL): Promise<Response> {
+  const id = u.searchParams.get("id") ?? "";
+  if (req.method === "POST") {
+    let p = polls.get(id);
+    if (!p) {
+      if (u.searchParams.get("open") !== "1") return no("Closed", 410);
+      const made: Poll = { data: { subs: new Map(), array: true }, box: [], seen: Date.now(), send(x) { made.box.push(x); made.wake?.(); }, terminate() { polls.delete(id); sockets.delete(made); made.wake?.(); } };
+      p = made; polls.set(id, made); sockets.add(made);
+    }
+    const text = await req.text(); if (text) hear(p, text);
+    return new Response("ok");
+  }
+  const p = polls.get(id); if (!p) return no("Closed", 410);
+  p.seen = Date.now();
+  if (!p.box.length) await new Promise<void>((r) => { p.wake = r; setTimeout(r, 15_000); });
+  if (!polls.has(id)) return no("Closed", 410);
+  return json(p.box.splice(0));
+}
+setInterval(() => { for (const p of [...polls.values()]) if (Date.now() - p.seen > 40_000) p.terminate(); }, 10_000);
+
 async function announce(change: { table: string; type: string; id: Record<string, string> }) {
   const q = Object.entries(change.id).map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join("&");
   for (const ws of sockets) for (const sub of ws.data.subs.values()) {
@@ -184,6 +208,22 @@ if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.hei
 if(!--left)document.title="Screens ready"};f.src=p});
 </script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
 
+function hear(ws: Pipe, raw: string) {
+  let m = JSON.parse(raw);
+  const array = (ws.data.array = Array.isArray(m));
+  if (array) m = { join_ref: m[0], ref: m[1], topic: m[2], event: m[3], payload: m[4] };
+  const say = (event: string, payload: unknown, ref = m.ref) => ws.send(JSON.stringify(array ? [m.join_ref, ref, m.topic, event, payload] : { topic: m.topic, event, ref, payload }));
+  if (m.event === "phx_join") {
+    if (cutOff(subOf(m.payload?.access_token))) { ws.terminate(); return; }
+    const wants = (m.payload?.config?.postgres_changes ?? []).map((w: any, i: number) => ({ ...w, id: Number(randomBytes(3).readUIntBE(0, 3)) * 10 + i }));
+    ws.data.subs.set(m.topic, { topic: m.topic, ref: m.join_ref, token: m.payload?.access_token ?? "", wants });
+    say("phx_reply", { status: "ok", response: { postgres_changes: wants } });
+    say("system", { status: "ok", extension: "postgres_changes", message: "Subscribed to PostgreSQL", channel: m.topic.replace("realtime:", "") }, null);
+  } else if (m.event === "access_token") { const s = ws.data.subs.get(m.topic); if (s) s.token = m.payload?.access_token ?? s.token; }
+  else if (m.event === "phx_leave") { ws.data.subs.delete(m.topic); say("phx_reply", { status: "ok", response: {} }); }
+  else if (m.event === "heartbeat") say("phx_reply", { status: "ok", response: {} });
+}
+
 // Two players side by side in one window, each with a sign-in of their own. /two?a=1&b=2&to=/multiplayer
 // "Cut" takes that player's connection away until it is pressed again.
 const cut = new Set<string>();
@@ -193,7 +233,8 @@ const two = (u: URL) => {
   const pick = (k: string, d: string) => (/^[1-9]$/.test(u.searchParams.get(k) ?? "") ? u.searchParams.get(k)! : d);
   const to = /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to")! : "/multiplayer";
   const side = (i: number, n: string) => `<section><p>Player ${n} <button data-n="${n}">Cut</button></p><iframe name="side-${i}" src="/players?as=${n}&to=${to}"></iframe></section>`;
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Two players</title><style>body{margin:0;display:flex;gap:6px;background:#333;color:#fff;font:600 14px system-ui}section{flex:1}p{margin:4px 8px}iframe{border:0;width:100%;height:calc(100vh - 34px)}</style>${side(1, pick("a", "1"))}${side(2, pick("b", "2"))}<script>for(const b of document.querySelectorAll("button"))b.onclick=async()=>{const on=b.textContent==="Cut";await fetch("/two/cut?n="+b.dataset.n+"&on="+(on?1:0));b.textContent=on?"Reconnect":"Cut"}</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Two players</title><style>body{margin:0;display:flex;gap:6px;background:#333;color:#fff;font:600 14px system-ui}section{flex:1}p{margin:4px 8px}iframe{border:0;width:100%;height:calc(100vh - 34px)}</style>${side(1, pick("a", "1"))}${side(2, pick("b", "2"))}<script>for(const b of document.querySelectorAll("button"))b.onclick=async()=>{const on=b.textContent==="Cut";await fetch("/two/cut?n="+b.dataset.n+"&on="+(on?1:0));b.textContent=on?"Reconnect":"Cut"}
+const say=(t)=>document.title="Two players, sockets "+t;try{const w=new WebSocket(location.origin.replace("http","ws")+"/realtime/v1/websocket");w.onopen=()=>{say("work");w.close()};w.onerror=()=>say("are blocked here")}catch{say("are blocked here")}</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
 };
 
 Bun.serve<WsData>({
@@ -218,6 +259,7 @@ Bun.serve<WsData>({
     }
     if (cutOff(claimsOf(req)?.sub)) return no("Cut off, on purpose", 503);
     if (u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
+    if (u.pathname === "/two/poll") return poll(req, u);
     if (u.pathname.startsWith("/realtime/v1")) return server.upgrade(req, { data: { subs: new Map(), array: false } }) ? undefined : no("Expected a socket", 426);
     if (u.pathname.startsWith("/auth/v1")) return auth(req, u);
     if (u.pathname.startsWith("/storage/v1/object")) return storage(req, u);
@@ -248,21 +290,7 @@ Bun.serve<WsData>({
   websocket: {
     open(ws) { sockets.add(ws); },
     close(ws) { sockets.delete(ws); },
-    message(ws, raw) {
-      let m = JSON.parse(String(raw));
-      const array = (ws.data.array = Array.isArray(m));
-      if (array) m = { join_ref: m[0], ref: m[1], topic: m[2], event: m[3], payload: m[4] };
-      const say = (event: string, payload: unknown, ref = m.ref) => ws.send(JSON.stringify(array ? [m.join_ref, ref, m.topic, event, payload] : { topic: m.topic, event, ref, payload }));
-      if (m.event === "phx_join") {
-        if (cutOff(subOf(m.payload?.access_token))) { ws.terminate(); return; }
-        const wants = (m.payload?.config?.postgres_changes ?? []).map((w: any, i: number) => ({ ...w, id: Number(randomBytes(3).readUIntBE(0, 3)) * 10 + i }));
-        ws.data.subs.set(m.topic, { topic: m.topic, ref: m.join_ref, token: m.payload?.access_token ?? "", wants });
-        say("phx_reply", { status: "ok", response: { postgres_changes: wants } });
-        say("system", { status: "ok", extension: "postgres_changes", message: "Subscribed to PostgreSQL", channel: m.topic.replace("realtime:", "") }, null);
-      } else if (m.event === "access_token") { const s = ws.data.subs.get(m.topic); if (s) s.token = m.payload?.access_token ?? s.token; }
-      else if (m.event === "phx_leave") { ws.data.subs.delete(m.topic); say("phx_reply", { status: "ok", response: {} }); }
-      else if (m.event === "heartbeat") say("phx_reply", { status: "ok", response: {} });
-    },
+    message(ws, raw) { hear(ws, String(raw)); },
   },
 });
 pollChanges();
