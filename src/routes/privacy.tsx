@@ -66,7 +66,9 @@ function PrivacyPage() {
           <li>
             <strong>Gameplay data:</strong> the variants you create, your published pieces,
             forum posts and comments, friendships, direct messages, matches, moves,
-            ratings, and other activity that makes the service work.
+            ratings, and other activity that makes the service work. Anyone can read the
+            forum, even without an account. Your posts there show the name you chose and can
+            appear in search engines.
           </li>
           <li>
             <strong>Notification tokens:</strong> if you enable browser push notifications,

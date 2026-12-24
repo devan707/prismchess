@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
+import { ask } from "@/components/ui/ask";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "@/components/icons";
 import {
@@ -51,14 +53,23 @@ function UserProfilePage() {
   };
   useEffect(() => { refresh(); }, [username]);
 
-  if (loading) return <AppShell><p className="py-24 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
-  if (!data) return <AppShell><p className="py-24 text-center text-sm text-muted-foreground">Player not found.</p></AppShell>;
+  if (loading) return <AppShell title="Player" back="/friends"><p role="status" className="py-24 text-center text-sm text-muted-foreground">Loading…</p></AppShell>;
+  if (!data) {
+    return (
+      <AppShell title="Player" back="/friends">
+        <EmptyState art="lost" title="Player not found" line="The name may have changed, or the account is gone.">
+          <Button asChild variant="outline"><Link to="/friends">Find friends</Link></Button>
+        </EmptyState>
+      </AppShell>
+    );
+  }
 
   const { profile } = data;
   const shownName = profile.has_chosen_name ? (profile.display_name ?? profile.username) : "New player";
   const isSelf = meId === profile.id;
 
   const friendAction = async () => {
+    if (friendship?.status === "accepted" && !(await ask({ title: `Remove ${shownName} from your friends?`, yes: "Remove", danger: true }))) return;
     try {
       if (!friendship) await reqFriend({ data: { targetId: profile.id } });
       else if (friendship.status === "accepted") await unfriend({ data: { otherId: profile.id } });
@@ -76,7 +87,13 @@ function UserProfilePage() {
   };
 
   const blockAction = async () => {
-    if (!confirm(`Block ${shownName}?`)) return;
+    const sure = await ask({
+      title: `Block ${shownName}?`,
+      line: "You won't see their forum posts, and they can't message you.",
+      yes: "Block",
+      danger: true,
+    });
+    if (!sure) return;
     try { await block({ data: { targetId: profile.id } }); toast.success("Blocked"); await refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
@@ -87,7 +104,7 @@ function UserProfilePage() {
   else if (friendship) { friendLabel = "Accept request"; FriendIcon = UserCheck; }
 
   return (
-    <AppShell>
+    <AppShell title={shownName} back="/friends">
       <div className="space-y-6 px-1 py-2">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center text-2xl">
@@ -96,24 +113,22 @@ function UserProfilePage() {
               : (profile.avatar ?? shownName[0]?.toUpperCase())}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-xl font-semibold truncate">{shownName}</h1>
-            <div className="text-xs text-muted-foreground">
-              {profile.has_chosen_name ? `@${profile.username} · ` : ""}Joined {joinedText(profile.joined)}
-            </div>
+            {profile.has_chosen_name && <p className="title-card truncate">@{profile.username}</p>}
+            <p className="text-sm text-muted-foreground">Joined {joinedText(profile.joined)}</p>
           </div>
         </div>
 
         {isSelf && (
-          <Button asChild size="sm" variant="outline">
-            <Link to="/profile"><Pencil className="h-3 w-3 mr-1" /> Edit profile</Link>
+          <Button asChild variant="outline">
+            <Link to="/profile"><Pencil className="mr-1 h-4 w-4" /> Edit profile</Link>
           </Button>
         )}
 
         {!isSelf && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={friendAction}><FriendIcon className="h-3 w-3 mr-1" /> {friendLabel}</Button>
-            <Button size="sm" variant="outline" onClick={messageAction}><MessageCircle className="h-3 w-3 mr-1" /> Message</Button>
-            <Button size="sm" variant="ghost" onClick={blockAction}><Shield className="h-3 w-3 mr-1" /> Block</Button>
+            <Button onClick={friendAction}><FriendIcon className="mr-1 h-4 w-4" /> {friendLabel}</Button>
+            <Button variant="outline" onClick={messageAction}><MessageCircle className="mr-1 h-4 w-4" /> Message</Button>
+            <Button variant="ghost" onClick={blockAction}><Shield className="mr-1 h-4 w-4" /> Block</Button>
             <ReportDialog targetType="user" targetId={profile.id} />
           </div>
         )}

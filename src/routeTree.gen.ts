@@ -24,13 +24,14 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
-import { Route as AuthenticatedForumRouteImport } from './routes/_authenticated/forum'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedMultiplayerRouteImport } from './routes/_authenticated/multiplayer'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as ForumIndexRouteImport } from './routes/forum.index'
+import { Route as ForumTopicIdRouteImport } from './routes/forum.$topicId'
 import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as PiecesIndexRouteImport } from './routes/pieces.index'
 import { Route as PiecesSlugRouteImport } from './routes/pieces.$slug'
@@ -43,8 +44,6 @@ import { Route as AuthenticatedAdminContentRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
 import { Route as AuthenticatedAdminStatsRouteImport } from './routes/_authenticated/admin.stats'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
-import { Route as AuthenticatedForumIndexRouteImport } from './routes/_authenticated/forum.index'
-import { Route as AuthenticatedForumTopicIdRouteImport } from './routes/_authenticated/forum.$topicId'
 import { Route as AuthenticatedForumNewRouteImport } from './routes/_authenticated/forum.new'
 import { Route as AuthenticatedForumSuggestRouteImport } from './routes/_authenticated/forum.suggest'
 import { Route as AuthenticatedHistoryIdRouteImport } from './routes/_authenticated/history_.$id'
@@ -135,11 +134,6 @@ const VariantsRoute = VariantsRouteImport.update({
   path: '/variants',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedForumRoute = AuthenticatedForumRouteImport.update({
-  id: '/forum',
-  path: '/forum',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedFriendsRoute = AuthenticatedFriendsRouteImport.update({
   id: '/friends',
   path: '/friends',
@@ -170,6 +164,16 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ForumIndexRoute = ForumIndexRouteImport.update({
+  id: '/forum/',
+  path: '/forum/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForumTopicIdRoute = ForumTopicIdRouteImport.update({
+  id: '/forum/$topicId',
+  path: '/forum/$topicId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const GSlugRoute = GSlugRouteImport.update({
   id: '/g/$slug',
@@ -234,27 +238,16 @@ const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   path: '/admin/users',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedForumIndexRoute = AuthenticatedForumIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AuthenticatedForumRoute,
-} as any)
-const AuthenticatedForumTopicIdRoute =
-  AuthenticatedForumTopicIdRouteImport.update({
-    id: '/$topicId',
-    path: '/$topicId',
-    getParentRoute: () => AuthenticatedForumRoute,
-  } as any)
 const AuthenticatedForumNewRoute = AuthenticatedForumNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => AuthenticatedForumRoute,
+  id: '/forum/new',
+  path: '/forum/new',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedForumSuggestRoute =
   AuthenticatedForumSuggestRouteImport.update({
-    id: '/suggest',
-    path: '/suggest',
-    getParentRoute: () => AuthenticatedForumRoute,
+    id: '/forum/suggest',
+    path: '/forum/suggest',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHistoryIdRoute = AuthenticatedHistoryIdRouteImport.update({
   id: '/history_/$id',
@@ -343,17 +336,18 @@ export interface FileRoutesByFullPath {
   '/sandbox': typeof SandboxRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
-  '/forum': typeof AuthenticatedForumRouteWithChildren
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/messages': typeof AuthenticatedMessagesRouteWithChildren
   '/multiplayer': typeof AuthenticatedMultiplayerRouteWithChildren
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
   '/v/$id': typeof VIdRoute
+  '/forum/': typeof ForumIndexRoute
   '/pieces/': typeof PiecesIndexRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/admin/art': typeof AuthenticatedAdminArtRoute
@@ -362,7 +356,6 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
-  '/forum/$topicId': typeof AuthenticatedForumTopicIdRoute
   '/forum/new': typeof AuthenticatedForumNewRoute
   '/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
@@ -372,7 +365,6 @@ export interface FileRoutesByFullPath {
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
-  '/forum/': typeof AuthenticatedForumIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
@@ -399,10 +391,12 @@ export interface FileRoutesByTo {
   '/history': typeof AuthenticatedHistoryRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
   '/v/$id': typeof VIdRoute
+  '/forum': typeof ForumIndexRoute
   '/pieces': typeof PiecesIndexRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/admin/art': typeof AuthenticatedAdminArtRoute
@@ -411,7 +405,6 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
-  '/forum/$topicId': typeof AuthenticatedForumTopicIdRoute
   '/forum/new': typeof AuthenticatedForumNewRoute
   '/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
@@ -421,7 +414,6 @@ export interface FileRoutesByTo {
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug/edit': typeof PiecesSlugEditRoute
-  '/forum': typeof AuthenticatedForumIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
@@ -446,17 +438,18 @@ export interface FileRoutesById {
   '/sandbox': typeof SandboxRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
-  '/_authenticated/forum': typeof AuthenticatedForumRouteWithChildren
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteWithChildren
   '/_authenticated/multiplayer': typeof AuthenticatedMultiplayerRouteWithChildren
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
   '/v/$id': typeof VIdRoute
+  '/forum/': typeof ForumIndexRoute
   '/pieces/': typeof PiecesIndexRoute
   '/_authenticated/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
   '/_authenticated/admin/art': typeof AuthenticatedAdminArtRoute
@@ -465,7 +458,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
-  '/_authenticated/forum/$topicId': typeof AuthenticatedForumTopicIdRoute
   '/_authenticated/forum/new': typeof AuthenticatedForumNewRoute
   '/_authenticated/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/_authenticated/history_/$id': typeof AuthenticatedHistoryIdRoute
@@ -475,7 +467,6 @@ export interface FileRoutesById {
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
   '/pieces/$slug_/edit': typeof PiecesSlugEditRoute
-  '/_authenticated/forum/': typeof AuthenticatedForumIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
@@ -500,17 +491,18 @@ export interface FileRouteTypes {
     | '/sandbox'
     | '/terms'
     | '/variants'
-    | '/forum'
     | '/friends'
     | '/history'
     | '/messages'
     | '/multiplayer'
     | '/onboarding'
     | '/profile'
+    | '/forum/$topicId'
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
     | '/v/$id'
+    | '/forum/'
     | '/pieces/'
     | '/admin/announcements'
     | '/admin/art'
@@ -519,7 +511,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/stats'
     | '/admin/users'
-    | '/forum/$topicId'
     | '/forum/new'
     | '/forum/suggest'
     | '/history/$id'
@@ -529,7 +520,6 @@ export interface FileRouteTypes {
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
-    | '/forum/'
     | '/messages/'
     | '/multiplayer/'
     | '/api/public/hooks/cleanup-stale-challenges'
@@ -556,10 +546,12 @@ export interface FileRouteTypes {
     | '/history'
     | '/onboarding'
     | '/profile'
+    | '/forum/$topicId'
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
     | '/v/$id'
+    | '/forum'
     | '/pieces'
     | '/admin/announcements'
     | '/admin/art'
@@ -568,7 +560,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/stats'
     | '/admin/users'
-    | '/forum/$topicId'
     | '/forum/new'
     | '/forum/suggest'
     | '/history/$id'
@@ -578,7 +569,6 @@ export interface FileRouteTypes {
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug/edit'
-    | '/forum'
     | '/messages'
     | '/multiplayer'
     | '/api/public/hooks/cleanup-stale-challenges'
@@ -602,17 +592,18 @@ export interface FileRouteTypes {
     | '/sandbox'
     | '/terms'
     | '/variants'
-    | '/_authenticated/forum'
     | '/_authenticated/friends'
     | '/_authenticated/history'
     | '/_authenticated/messages'
     | '/_authenticated/multiplayer'
     | '/_authenticated/onboarding'
     | '/_authenticated/profile'
+    | '/forum/$topicId'
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
     | '/v/$id'
+    | '/forum/'
     | '/pieces/'
     | '/_authenticated/admin/announcements'
     | '/_authenticated/admin/art'
@@ -621,7 +612,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/stats'
     | '/_authenticated/admin/users'
-    | '/_authenticated/forum/$topicId'
     | '/_authenticated/forum/new'
     | '/_authenticated/forum/suggest'
     | '/_authenticated/history_/$id'
@@ -631,7 +621,6 @@ export interface FileRouteTypes {
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
     | '/pieces/$slug_/edit'
-    | '/_authenticated/forum/'
     | '/_authenticated/messages/'
     | '/_authenticated/multiplayer/'
     | '/api/public/hooks/cleanup-stale-challenges'
@@ -656,10 +645,12 @@ export interface RootRouteChildren {
   SandboxRoute: typeof SandboxRoute
   TermsRoute: typeof TermsRoute
   VariantsRoute: typeof VariantsRoute
+  ForumTopicIdRoute: typeof ForumTopicIdRoute
   GSlugRoute: typeof GSlugRoute
   PiecesSlugRoute: typeof PiecesSlugRoute
   PiecesNewRoute: typeof PiecesNewRoute
   VIdRoute: typeof VIdRoute
+  ForumIndexRoute: typeof ForumIndexRoute
   PiecesIndexRoute: typeof PiecesIndexRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   MultiplayerJoinTokenRoute: typeof MultiplayerJoinTokenRoute
@@ -777,13 +768,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/forum': {
-      id: '/_authenticated/forum'
-      path: '/forum'
-      fullPath: '/forum'
-      preLoaderRoute: typeof AuthenticatedForumRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/friends': {
       id: '/_authenticated/friends'
       path: '/friends'
@@ -825,6 +809,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/forum/': {
+      id: '/forum/'
+      path: '/forum'
+      fullPath: '/forum/'
+      preLoaderRoute: typeof ForumIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forum/$topicId': {
+      id: '/forum/$topicId'
+      path: '/forum/$topicId'
+      fullPath: '/forum/$topicId'
+      preLoaderRoute: typeof ForumTopicIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/g/$slug': {
       id: '/g/$slug'
@@ -910,33 +908,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/forum/': {
-      id: '/_authenticated/forum/'
-      path: '/'
-      fullPath: '/forum/'
-      preLoaderRoute: typeof AuthenticatedForumIndexRouteImport
-      parentRoute: typeof AuthenticatedForumRoute
-    }
-    '/_authenticated/forum/$topicId': {
-      id: '/_authenticated/forum/$topicId'
-      path: '/$topicId'
-      fullPath: '/forum/$topicId'
-      preLoaderRoute: typeof AuthenticatedForumTopicIdRouteImport
-      parentRoute: typeof AuthenticatedForumRoute
-    }
     '/_authenticated/forum/new': {
       id: '/_authenticated/forum/new'
-      path: '/new'
+      path: '/forum/new'
       fullPath: '/forum/new'
       preLoaderRoute: typeof AuthenticatedForumNewRouteImport
-      parentRoute: typeof AuthenticatedForumRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/forum/suggest': {
       id: '/_authenticated/forum/suggest'
-      path: '/suggest'
+      path: '/forum/suggest'
       fullPath: '/forum/suggest'
       preLoaderRoute: typeof AuthenticatedForumSuggestRouteImport
-      parentRoute: typeof AuthenticatedForumRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/history_/$id': {
       id: '/_authenticated/history_/$id'
@@ -1032,23 +1016,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AuthenticatedForumRouteChildren {
-  AuthenticatedForumTopicIdRoute: typeof AuthenticatedForumTopicIdRoute
-  AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
-  AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
-  AuthenticatedForumIndexRoute: typeof AuthenticatedForumIndexRoute
-}
-
-const AuthenticatedForumRouteChildren: AuthenticatedForumRouteChildren = {
-  AuthenticatedForumTopicIdRoute: AuthenticatedForumTopicIdRoute,
-  AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
-  AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
-  AuthenticatedForumIndexRoute: AuthenticatedForumIndexRoute,
-}
-
-const AuthenticatedForumRouteWithChildren =
-  AuthenticatedForumRoute._addFileChildren(AuthenticatedForumRouteChildren)
-
 interface AuthenticatedMessagesRouteChildren {
   AuthenticatedMessagesThreadIdRoute: typeof AuthenticatedMessagesThreadIdRoute
   AuthenticatedMessagesIndexRoute: typeof AuthenticatedMessagesIndexRoute
@@ -1081,7 +1048,6 @@ const AuthenticatedMultiplayerRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedForumRoute: typeof AuthenticatedForumRouteWithChildren
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRouteWithChildren
@@ -1095,12 +1061,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminStatsRoute: typeof AuthenticatedAdminStatsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
+  AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
   AuthenticatedUUsernameRoute: typeof AuthenticatedUUsernameRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedForumRoute: AuthenticatedForumRouteWithChildren,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRouteWithChildren,
@@ -1114,6 +1081,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
   AuthenticatedAdminStatsRoute: AuthenticatedAdminStatsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
+  AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
   AuthenticatedUUsernameRoute: AuthenticatedUUsernameRoute,
 }
@@ -1137,10 +1106,12 @@ const rootRouteChildren: RootRouteChildren = {
   SandboxRoute: SandboxRoute,
   TermsRoute: TermsRoute,
   VariantsRoute: VariantsRoute,
+  ForumTopicIdRoute: ForumTopicIdRoute,
   GSlugRoute: GSlugRoute,
   PiecesSlugRoute: PiecesSlugRoute,
   PiecesNewRoute: PiecesNewRoute,
   VIdRoute: VIdRoute,
+  ForumIndexRoute: ForumIndexRoute,
   PiecesIndexRoute: PiecesIndexRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   MultiplayerJoinTokenRoute: MultiplayerJoinTokenRoute,
