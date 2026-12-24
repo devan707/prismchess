@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { InviteReady, type CreatedGame } from "@/components/multiplayer/InviteReady";
 import { createChallenge } from "@/lib/multiplayer.functions";
+import { timeControlOf } from "@/lib/chess-setup";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
 import type { Color, Design } from "@/game/types";
@@ -39,6 +40,7 @@ export function CreateChallengeDialog({
   const [selectedKey, setSelectedKey] = useState<string>("builtin:classic-8");
   const [pace, setPace] = useState<Pace>("10min");
   const [customMinutes, setCustomMinutes] = useState<number>(5);
+  const [bonus, setBonus] = useState(0);
   const [side, setSide] = useState<Side>("random");
   const [visibility, setVisibility] = useState<"public" | "link">(defaultVisibility);
   const [busy, setBusy] = useState(false);
@@ -79,7 +81,10 @@ export function CreateChallengeDialog({
         data: {
           design: design as unknown as Record<string, unknown>,
           designName: name.trim().slice(0, 80) || "Custom game",
-          timeControl: pace === "custom" ? `${Math.max(1, Math.min(180, Math.floor(customMinutes || 1)))}min` : pace,
+          timeControl: timeControlOf({
+            minutes: pace === "3day" ? null : pace === "custom" ? Math.max(1, Math.min(180, Math.floor(customMinutes || 1))) : parseInt(pace, 10),
+            increment: bonus,
+          }),
           hostColor: side === "random" ? (Math.random() < 0.5 ? "w" : "b") : side,
           visibility,
         },
@@ -178,6 +183,19 @@ export function CreateChallengeDialog({
                     className="h-11 w-24 rounded-md border bg-background px-2 text-base"
                   />
                 )}
+              </div>
+            )}
+
+            {pace !== "3day" && (
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="invite-bonus" className="text-sm font-normal text-muted-foreground">Bonus time for every move</Label>
+                <Select value={String(bonus)} onValueChange={(v) => setBonus(Number(v))}>
+                  <SelectTrigger id="invite-bonus" className="h-11 w-36"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">None</SelectItem>
+                    {[2, 5, 10, 30].map((n) => <SelectItem key={n} value={String(n)}>{n} seconds</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
             )}
 

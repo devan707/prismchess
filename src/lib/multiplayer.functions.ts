@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { Design, Move, Color } from "@/game/types";
-import { currentState, designProblem, outcomeOf, refereeMove } from "@/lib/match-rules";
+import { currentState, designProblem, outcomeOf, refereeMove, timeBudget, timeoutOutcome } from "@/lib/match-rules";
 import { gameStatus } from "@/game/rules";
 import { cleanDesignArt } from "@/lib/art-url";
 
@@ -25,22 +25,11 @@ async function publicName(userId: string | null | undefined): Promise<PublicName
   const p = (await publicProfiles([userId])).get(userId);
   return p ? { username: p.username, display_name: p.display_name } : null;
 }
-function budgetMsFor(tc: string): number {
-  if (tc === "3day") return THREE_DAY_MS;
-  const m = /^(\d+)min$/.exec(tc);
-  if (m) return Math.max(1, parseInt(m[1], 10)) * 60 * 1000;
-  return 10 * 60 * 1000;
-}
-function isPerMove(tc: string): boolean {
-  return tc === "3day";
-}
+const budgetMsFor = (tc: string): number => timeBudget(tc)?.startMs ?? 10 * 60 * 1000;
+const isPerMove = (tc: string): boolean => timeBudget(tc)?.perMove ?? false;
 
-// Accept either `<N>min` (1–180) or `3day`.
-const TimeControl = z.string().regex(/^(\d+min|3day)$/).refine((v) => {
-  if (v === "3day") return true;
-  const n = parseInt(v, 10);
-  return n >= 1 && n <= 180;
-}, { message: "Invalid time control" });
+// "10min", "10min+5s" or "3day". See src/lib/chess-setup.ts.
+const TimeControl = z.string().max(12).refine((v) => timeBudget(v) !== null, { message: "Invalid time control" });
 const Visibility = z.enum(["public", "link"]);
 const ColorSchema = z.enum(["w", "b"]);
 
@@ -460,22 +449,23 @@ export const submitMove = createServerFn({ method: "POST" })
     const elapsed = Math.max(0, now - lastAt);
     const budget = budgetMsFor(match.time_control);
     const perMove = isPerMove(match.time_control);
+    const bonus = timeBudget(match.time_control)?.bonusMs ?? 0;
 
     const remainingBefore = meColor === "w" ? match.white_time_ms : match.black_time_ms;
     const remainingAfter = Math.max(0, remainingBefore - elapsed);
 
     if (remainingAfter <= 0 && !perMove) {
-      // Timeout — opponent wins.
-      const winner: Color = meColor === "w" ? "b" : "w";
+      // Out of time. The opponent wins, if they have the pieces for it.
+      const end = timeoutOutcome(match.design as unknown as Design, played, meColor);
       await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
         status: "finished",
-        result: winner,
-        result_reason: "timeout",
+        result: end.result,
+        result_reason: end.reason,
         finished_at: new Date().toISOString(),
         white_time_ms: meColor === "w" ? 0 : match.white_time_ms,
         black_time_ms: meColor === "b" ? 0 : match.black_time_ms,
       }).eq("id", data.matchId).eq("status", "active");
-      throw new Error("Time's up — you lost on time.");
+      throw new Error(end.result === "draw" ? "Time's up. It's a draw." : "Time's up. You lost on time.");
     }
 
     // The rules decide, not the sender: check the move against the real position
@@ -483,9 +473,9 @@ export const submitMove = createServerFn({ method: "POST" })
     const ruling = refereeMove(match.design as unknown as Design, played, data.move as unknown as Move, meColor);
     if (!ruling.ok) throw new Error(ruling.error);
 
-    // After the move, reset to budget on per-move time control.
+    // After the move, reset to budget on per-move time control, or add the bonus.
     // (A two-step king keeps its clock running until the second step.)
-    const moverNewTime = perMove && ruling.nextTurn !== meColor ? budget : remainingAfter;
+    const moverNewTime = ruling.nextTurn === meColor ? remainingAfter : perMove ? budget : remainingAfter + bonus;
     const outcome = outcomeOf(ruling.status);
     const update: Record<string, unknown> = {
       // A King's Hand, Regent or Lich King keeps the turn for its second step.
@@ -579,7 +569,9 @@ export const markFinished = createServerFn({ method: "POST" })
     z
       .object({
         matchId: z.string().uuid(),
-        reason: z.enum(["checkmate", "stalemate", "royal_loss", "repetition", "bare_kings"]),
+        reason: z.enum([
+          "checkmate", "stalemate", "royal_loss", "repetition", "bare_kings", "insufficient_material", "fifty_moves",
+        ]),
         winner: z.enum(["w", "b"]).nullable(),
       })
       .parse(input),
@@ -746,7 +738,7 @@ export const claimTimeout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error } = await context.supabase
       .from("matches")
-      .select("host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control")
+      .select("host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design")
       .eq("id", data.matchId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -760,11 +752,14 @@ export const claimTimeout = createServerFn({ method: "POST" })
     const lastAt = match.last_clock_update_at ? new Date(match.last_clock_update_at).getTime() : Date.now();
     const elapsed = Math.max(0, Date.now() - lastAt);
     if (remaining - elapsed > 0) throw new Error("Opponent still has time.");
-    const winner: Color = sideToMove === "w" ? "b" : "w";
+    const { data: rows } = await context.supabase
+      .from("match_moves").select("move").eq("match_id", data.matchId).order("ply", { ascending: true });
+    const moves = (rows ?? []).map((r) => r.move as unknown as Move);
+    const end = timeoutOutcome(match.design as unknown as Design, moves, sideToMove);
     await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
       status: "finished",
-      result: winner,
-      result_reason: "timeout",
+      result: end.result,
+      result_reason: end.reason,
       finished_at: new Date().toISOString(),
       white_time_ms: sideToMove === "w" ? 0 : match.white_time_ms,
       black_time_ms: sideToMove === "b" ? 0 : match.black_time_ms,

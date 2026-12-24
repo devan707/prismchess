@@ -38,7 +38,7 @@ export function cleanSetup(v: unknown): ChessSetup {
   const minutes = o.minutes === null ? null : (whole(o.minutes, 1, MAX_MINUTES) ?? DEFAULT_SETUP.minutes);
   return {
     opponent: oneOf(o.opponent, ["computer", "friend", "online"], DEFAULT_SETUP.opponent),
-    level: oneOf(o.level, ["easy", "medium", "hard"], DEFAULT_SETUP.level),
+    level: oneOf(o.level, ["beginner", "easy", "medium", "hard", "expert", "master"], DEFAULT_SETUP.level),
     color: oneOf(o.color, ["w", "b", "random"], DEFAULT_SETUP.color),
     minutes,
     increment: minutes === null ? 0 : (whole(o.increment, 0, MAX_INCREMENT) ?? 0),
