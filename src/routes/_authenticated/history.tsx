@@ -115,6 +115,8 @@ const REASON_LABEL: Record<string, string> = {
   draw_agreed: "agreement",
   stalemate: "stalemate",
   royal_loss: "royal captured",
+  repetition: "same position three times",
+  bare_kings: "only the kings are left",
   aborted: "aborted",
 };
 

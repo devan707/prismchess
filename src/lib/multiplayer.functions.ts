@@ -579,7 +579,7 @@ export const markFinished = createServerFn({ method: "POST" })
     z
       .object({
         matchId: z.string().uuid(),
-        reason: z.enum(["checkmate", "stalemate", "royal_loss"]),
+        reason: z.enum(["checkmate", "stalemate", "royal_loss", "repetition", "bare_kings"]),
         winner: z.enum(["w", "b"]).nullable(),
       })
       .parse(input),

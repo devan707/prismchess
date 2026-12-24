@@ -23,6 +23,7 @@ import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
+import { END_REASON_LABEL } from "@/game/rules";
 import type { Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
@@ -231,10 +232,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   } else if (match.status === "finished") {
     const winnerLabel = match.result === "draw" ? "Draw" :
       match.result === myColor ? "You won" : "You lost";
-    const reasonLabel = ({
-      checkmate: "by checkmate", resign: "by resignation", timeout: "on time",
-      draw_agreed: "by agreement", royal_loss: "royal captured", stalemate: "stalemate", aborted: "aborted",
-    } as Record<string, string>)[match.result_reason ?? ""] ?? "";
+    const reasonLabel = END_REASON_LABEL[match.result_reason ?? ""] ?? "";
     banner = `${winnerLabel} ${reasonLabel}`.trim();
   } else if (!amPlayer) {
     banner = "Spectating";

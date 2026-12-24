@@ -68,17 +68,7 @@ export function refereeMove(design: Design, moves: Move[], sent: Move, mover: Co
   return { ok: true, move: match, nextTurn: next.turn, status: gameStatus(next) };
 }
 
-/** What a finished position means for the match row, or null while it's still going. */
-export function outcomeOf(
-  status: GameStatus,
-): { result: Color | "draw"; reason: "checkmate" | "stalemate" | "royal_loss" } | null {
-  switch (status.kind) {
-    case "checkmate": return { result: status.winner, reason: "checkmate" };
-    case "royal-loss": return { result: status.winner, reason: "royal_loss" };
-    case "stalemate": return { result: "draw", reason: "stalemate" };
-    default: return null;
-  }
-}
+export { outcomeOf } from "@/game/rules";
 
 const MAX_SIDE = 16;
 

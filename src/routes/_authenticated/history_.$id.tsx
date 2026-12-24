@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home } from "lu
 import { Board } from "@/components/chess/Board";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { getSoloGame, type SoloGameDetail } from "@/lib/history.functions";
-import { initialStateFromDesign, replayMoves } from "@/game/rules";
+import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
 import { fmtMove } from "@/lib/api/analyze-game.functions";
 import type { MoveTarget, Square } from "@/game/types";
 import { LookSheet } from "@/components/looks/LookSheet";
@@ -119,7 +119,7 @@ function HistoryDetail() {
 
       <main className="max-w-3xl mx-auto px-3 py-4 space-y-3">
         <div className="text-xs text-muted-foreground">
-          vs Computer · {game.difficulty} · by {game.resultReason} · {when}
+          vs Computer · {game.difficulty} · {END_REASON_LABEL[game.resultReason] ?? game.resultReason} · {when}
         </div>
 
         <div className="rounded-lg border bg-card p-3 space-y-2">

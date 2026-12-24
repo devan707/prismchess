@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { loadDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
-import { initialStateFromDesign, replayMoves } from "@/game/rules";
+import { initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
 import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { MoveDiagram } from "@/components/chess/MoveDiagram";
@@ -257,11 +257,12 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
     ? (resignedBy === "w" ? "b" : "w")
     : (status.kind === "checkmate" || status.kind === "royal-loss" ? status.winner : null);
 
-  const terminal = resignedBy !== null || status.kind === "checkmate" || status.kind === "royal-loss" || status.kind === "stalemate";
+  const terminal = resignedBy !== null || isOver(status);
 
   const winnerName = winner === "w" ? "White" : winner === "b" ? "Black" : null;
   const endTitle =
     status.kind === "stalemate" ? "Draw — Stalemate"
+    : status.kind === "draw" ? (status.reason === "repetition" ? "Draw — Same position three times" : "Draw — Only the kings are left")
     : resignedBy ? `${winnerName} wins by resignation`
     : status.kind === "checkmate" ? `${winnerName} wins by checkmate`
     : status.kind === "royal-loss" ? `${winnerName} wins — Royal captured`
@@ -296,18 +297,10 @@ function GameView({ humanColor, difficulty, showHints, tipsOn, design, flipped, 
   const [savedKey, setSavedKey] = useState<string | null>(null);
   useEffect(() => {
     if (!terminal) return;
-    const reason =
-      resignedBy ? "resign"
-      : status.kind === "checkmate" ? "checkmate"
-      : status.kind === "royal-loss" ? "royal_loss"
-      : status.kind === "stalemate" ? "stalemate"
-      : null;
+    const outcome = outcomeOf(status);
+    const reason = resignedBy ? "resign" : outcome?.reason;
     if (!reason) return;
-    const result: "w" | "b" | "draw" =
-      reason === "stalemate" ? "draw"
-      : reason === "resign" ? (resignedBy === "w" ? "b" : "w")
-      : (status.kind === "checkmate" || status.kind === "royal-loss") ? status.winner
-      : "draw";
+    const result = resignedBy ? (resignedBy === "w" ? "b" : "w") : outcome!.result;
     const key = `${state.history.length}:${reason}:${result}`;
     if (savedKey === key) return;
     setSavedKey(key);

@@ -1278,6 +1278,23 @@ export class Position {
     return false;
   }
 
+  /** Only two plain kings left and nothing to drop: a draw, as in rules.ts. */
+  bareKings(): boolean {
+    if (this.count[0] + this.count[1] > 8) return false;
+    const types = this.R.types;
+    for (const c of [0, 1]) {
+      let kings = 0;
+      for (let i = 0; i < this.count[c]; i++) {
+        const T = types[typeOf(this.bd[this.list[c][i]])];
+        if (T.special === S_PRISM) continue;
+        if (!T.isKing || ++kings > 1) return false;
+      }
+      if (kings !== 1) return false;
+      for (const n of this.reserves[c]) if (n) return false;
+    }
+    return true;
+  }
+
   /** Could `by` capture a (non-barricade) enemy standing on `s`? */
   attacked(s: number, by: number): boolean {
     const l = this.list[by];
@@ -1422,67 +1439,6 @@ export class Position {
     return a || b ? 2 : 1;
   }
 
-  /** Castling only: would any pseudo-move of `by` land on the empty square `s`?
-   *  Mirrors the rulebook, where a pawn push counts and a pawn's diagonal doesn't. */
-  private landsOn(s: number, by: number): boolean {
-    const R = this.R,
-      l = this.list[by],
-      bd = this.bd;
-    for (let i = 0; i < this.count[by]; i++) {
-      const from = l[i],
-        code = bd[from],
-        T = R.types[typeOf(code)];
-      let ok = false;
-      if (T.special === S_PAWN || T.special === S_SHIFTER) {
-        const fwd = (R.wide ? 1 : R.cols) * (by === 0 ? 1 : -1);
-        if (s === from + fwd && this.sameLane(from, s)) ok = true;
-        else if (
-          s === from + 2 * fwd &&
-          this.sameLane(from, s) &&
-          !bd[from + fwd] &&
-          this.onStart(from, by)
-        )
-          ok = true;
-        else if (s === this.ep && T.hit[by][from * R.N + s]) {
-          const v = bd[this.epVictim(from, s)];
-          ok = v !== 0 && (v & 1) !== by && R.types[typeOf(v)].special === S_PAWN;
-        }
-      } else if (T.special === S_DRAGON || T.special === S_PORTAL || T.immobile) ok = false;
-      else if (T.special === S_NECRO) {
-        ok = T.hit[by][from * R.N + s] === 1 && !this.raisable(s);
-      } else if (T.special === S_ARCHER) {
-        const cols = R.cols,
-          dr = Math.abs(((s / cols) | 0) - ((from / cols) | 0)),
-          dc = Math.abs((s % cols) - (from % cols));
-        ok = (dr <= 1 && dc <= 1) || (dr === 2 && dc === 0) || (dr === 0 && dc === 2);
-      } else if (T.special === S_NONE) {
-        for (const pt of T.patterns[by]) {
-          if (!pt.move || (pt.startOnly && this.touched[from])) continue;
-          for (const q of pt.leaps[from]) if (q === s) ok = true;
-          for (const ray of pt.rays[from])
-            for (const q of ray) {
-              if (q === s) {
-                ok = true;
-                break;
-              }
-              if (bd[q]) break;
-            }
-        }
-        if (T.hand && !ok)
-          for (const [dr, dc] of KING8) {
-            const a = this.shift(from, dr, dc);
-            if (a < 0 || bd[a]) continue;
-            if (this.shift(a, dr, dc) === s) ok = true;
-          }
-      } else {
-        if (this.hits(from, s)) return true;
-        continue;
-      }
-      if (ok && !(this.auraList.length && T.flips && !this.aura[from] && this.crosses(from, s)))
-        return true;
-    }
-    return false;
-  }
   private sameLane(a: number, b: number): boolean {
     const cols = this.R.cols;
     return (
@@ -1917,13 +1873,12 @@ export class Position {
         if (this.rFrom[us][q]) continue;
         const a = this.shift(k, dr, dc),
           b = this.shift(k, 2 * dr, 2 * dc);
-        // The rulebook lets a king with its rook right beside it jump off the board; never choose that.
         if (a < 0 || b < 0 || a === q) continue;
         if (!checked) {
           if (this.royalAttacked(us)) return n;
           checked = true;
         }
-        if (this.castleSafe(a, them) && this.castleSafe(b, them)) out[n++] = mk(k, b, K_CASTLE);
+        if (this.castleSafe(k, a, them) && this.castleSafe(k, b, them)) out[n++] = mk(k, b, K_CASTLE);
       } else if (T.special === S_JUGG && !this.jMoved[us]) {
         const p = this.partner(q, us);
         if (p !== q + d) continue;
@@ -1934,17 +1889,26 @@ export class Position {
           checked = true;
         }
         if (
-          this.castleSafe(k + d, them) &&
-          this.castleSafe(k + 2 * d, them) &&
-          this.castleSafe(to, them)
+          this.castleSafe(k, k + d, them) &&
+          this.castleSafe(k, k + 2 * d, them) &&
+          this.castleSafe(k, to, them)
         )
           out[n++] = mk(k, to, K_JCASTLE);
       }
     }
     return n;
   }
-  private castleSafe(s: number, them: number): boolean {
-    return this.bd[s] ? !this.attacked(s, them) : !this.landsOn(s, them);
+  /** Would the king at `k` be safe standing on `s`? */
+  private castleSafe(k: number, s: number, them: number): boolean {
+    const bd = this.bd,
+      king = bd[k],
+      was = bd[s];
+    bd[k] = 0;
+    bd[s] = king;
+    const safe = !this.attacked(s, them);
+    bd[s] = was;
+    bd[k] = king;
+    return safe;
   }
 }
 

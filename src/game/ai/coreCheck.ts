@@ -10,7 +10,7 @@
  */
 import type { Design, GameState, Move, PieceDef, PieceId } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
-import { applyMove, initialStateFromDesign } from "../rules";
+import { applyMove, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
 import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf } from "./core";
@@ -213,22 +213,6 @@ function randomDesign(): Design {
   return { rows, cols, placements, reserves, customPieces: TEST_PIECES };
 }
 
-/** A king right beside its rook: the rulebook lets it jump past; the core never does. */
-function oddCastle(m: Move): boolean {
-  return (
-    m.kind === "castle" &&
-    !!m.from &&
-    !!m.rookFrom &&
-    Math.abs(m.from.r - m.rookFrom.r) + Math.abs(m.from.c - m.rookFrom.c) === 1
-  );
-}
-
-/** The rulebook lets sliding pieces take a Prism, which is meant to be indestructible. The core never does. */
-function takesPrism(s: GameState, m: Move): boolean {
-  const q = s.board[m.to.r]?.[m.to.c];
-  return !!q && !!m.from && s.registry[q.id]?.special === "prism";
-}
-
 function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|`;
   for (let s = 0; s < R.N; s++)
@@ -253,8 +237,7 @@ if (import.meta.main) {
   let games = 0,
     positions = 0,
     applied = 0,
-    bad = 0,
-    thrown = 0;
+    bad = 0;
   const fail = (what: string, s: GameState, detail: string) => {
     if (bad++ < 6)
       console.log(
@@ -274,20 +257,13 @@ if (import.meta.main) {
     games++;
     let live = null as Position | null;
     for (let ply = 0; ply < 80; ply++) {
-      let all: Move[];
-      // On wide boards that same king jump makes the rulebook itself throw.
-      try {
-        all = allLegalMoves(s);
-      } catch {
-        thrown++;
-        break;
-      }
-      const legal = all.filter((m) => !oddCastle(m) && !takesPrism(s, m));
+      const legal = allLegalMoves(s);
       p.load(s);
       if (live && (live.hA !== p.hA || live.hB !== p.hB)) fail("hash after playing on", s, "");
       if (live && (live.mat[0] !== p.mat[0] || live.mat[1] !== p.mat[1]))
         fail("material sum", s, "");
       positions++;
+      if (onlyBareKings(s) !== p.bareKings()) fail("bare kings", s, "");
       const wantCheck = inCheck(s, s.turn);
       if (wantCheck !== p.royalAttacked(p.stm)) fail("check", s, `rules ${wantCheck}`);
       const want = new Set(legal.map((m) => moveKeyOf(m, R)));
@@ -343,7 +319,7 @@ if (import.meta.main) {
     }
   }
   console.log(
-    `${games} games, ${positions} positions, ${applied} moves compared, ${bad} differences, rulebook threw ${thrown} times`,
+    `${games} games, ${positions} positions, ${applied} moves compared, ${bad} differences`,
   );
   process.exit(bad ? 1 : 0);
 }

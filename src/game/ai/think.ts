@@ -3,8 +3,8 @@
  *
  * Levels
  *   easy    looks two moves ahead and plays a random move one time in three.
- *           It also steers its last pieces away from getting stuck, because
- *           beginners who were winning kept ending in a stalemate.
+ *           It also steers its last pieces away from getting stuck and from
+ *           repeating, because beginners who were winning kept ending in a draw.
  *   medium  sees short tactics and takes what is free, but its judgement
  *           wobbles, so a careful player can beat it.
  *   hard    everything the engine has, within a time limit.
@@ -14,6 +14,7 @@
  */
 import type { Difficulty, GameState, Move } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
+import { applyMove, drawReason } from "../rules";
 import { Brain, MATE_NEAR, WEIGHTS, type Limits } from "./brain";
 import { Rules, coreSupports, matchMove } from "./core";
 import { getActivePlaybook, type Playbook } from "./playbook";
@@ -89,6 +90,7 @@ export class Thinker {
         nodes: level.nodes,
         exactRoot: level.exactRoot || spread,
         stuck: level.stuck,
+        draws: (m) => drawReason(applyMove(state, map.get(m)!)) !== null,
       },
       allowed,
     );

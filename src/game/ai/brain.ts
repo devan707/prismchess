@@ -66,6 +66,8 @@ export interface Limits {
   exactRoot?: boolean;
   /** Score for being stuck without a move. Normally 0, a draw. */
   stuck?: number;
+  /** Would this move end the game in a draw, such as the same position for the third time? */
+  draws?: (m: number) => boolean;
 }
 export interface Thought {
   /** Root moves, best first. Scores after the first are upper bounds unless `exactRoot`. */
@@ -95,6 +97,7 @@ export class Brain {
   private readonly lmr = new Uint8Array(64 * 64);
   private startMat = 1;
   private seen = new Set<string>();
+  private drawn = new Set<number>();
   private lastPly = -1;
   private nodes = 0;
   private deadline = 0;
@@ -505,6 +508,7 @@ export class Brain {
     const buf = new Int32Array(4096),
       n = P.gen(buf);
     const roots: Array<{ m: number; score: number }> = [];
+    this.drawn.clear();
     for (let i = 0; i < n; i++) {
       const m = buf[i];
       if (allowed && !allowed(m)) continue;
@@ -514,6 +518,7 @@ export class Brain {
       if (P.make(m)) {
         P.unmake();
         roots.push({ m, score: 0 });
+        if (lim.draws?.(m)) this.drawn.add(m);
       }
     }
     let depth = 0;
@@ -594,7 +599,8 @@ export class Brain {
         this.depthInPos = 1;
         const same = P.stm === side;
         let score: number;
-        if (this.seen.has(`${P.hA},${P.hB}`)) score = this.repeatScore(same, depth);
+        if (this.drawn.has(r.m)) score = this.stuck;
+        else if (this.seen.has(`${P.hA},${P.hB}`)) score = this.repeatScore(same, depth);
         else if (i === 0 || exact) score = this.child(same, depth, exact ? -INF : a, INF, 1);
         else {
           let red = 0;
@@ -643,6 +649,7 @@ export class Brain {
       them = us ^ 1;
     if (P.royals[us].length === 0) return -(MATE - ply);
     if (P.royals[them].length === 0) return MATE - ply;
+    if (P.bareKings()) return 0;
     const inPending = P.pending >= 0;
     const check = !inPending && P.royalAttacked(us);
     if (check && ply < this.rootDepth * 2 + 6) depth++;
