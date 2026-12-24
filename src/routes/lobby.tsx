@@ -15,8 +15,8 @@ export const Route = createFileRoute("/lobby")({
 });
 
 const DOORS = [
-  { to: "/chess" as const, name: "Chess", line: "The game you know, at your speed.", picture: "classic-8" },
-  { to: "/variants" as const, name: "Variants", line: "Menagerie, Mini Chess, your saved games.", picture: "menagerie-8" },
+  { to: "/chess" as const, name: "Chess", line: "The game you know, at your speed.", picture: "classic-wide" },
+  { to: "/variants" as const, name: "Variants", line: "Menagerie, Mini Chess, your saved games.", picture: "menagerie-wide" },
 ];
 
 function PlayPage() {
@@ -30,7 +30,7 @@ function PlayPage() {
             className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Card className="overflow-hidden transition hover:border-foreground/40">
-              <img src={menuPicture(d.picture)} alt="" width={600} height={450} className="h-[195px] w-full object-cover object-[50%_45%]" />
+              <img src={menuPicture(d.picture)} alt="" width={1200} height={494} className="h-auto w-full" />
               <div className="flex items-center gap-3 border-t px-4 py-3.5">
                 <div className="min-w-0 flex-1">
                   <h2 className="title-card text-xl">{d.name}</h2>

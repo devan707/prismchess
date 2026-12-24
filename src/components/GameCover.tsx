@@ -44,7 +44,7 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
         <span aria-hidden className="cover-squares absolute inset-0" />
       )}
       {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white">{corner}</span>}
-      <span className="absolute inset-x-0 bottom-0 flex h-3/4 items-end bg-gradient-to-t from-black/90 via-black/55 to-transparent px-[5cqw] pb-[4cqw]">
+      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 via-55% to-transparent px-[5cqw] pb-[4cqw] pt-[12cqw]">
         <Name
           className="cover-name w-full break-words"
           style={{ fontSize: `min(${coverNameSize(name, lines)}cqw, 2.75rem)`, WebkitLineClamp: lines + 1 }}

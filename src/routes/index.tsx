@@ -180,8 +180,8 @@ function Home() {
                 name={featured.name}
                 id={featured.id}
                 src={menuPicture(featured.id)}
-                position="object-[50%_40%]"
-                className="mb-3 aspect-video w-full rounded-md sm:mb-0 sm:w-80"
+                position="object-bottom"
+                className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80"
               />
               <p className="min-w-0 flex-1 text-sm text-muted-foreground">{featured.description}</p>
             </div>
