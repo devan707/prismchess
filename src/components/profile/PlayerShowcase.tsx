@@ -79,7 +79,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col-reverse prism-panel rounded-xl border p-3 text-center">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-display text-xl font-semibold tabular-nums">{value}</dd>
+      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }

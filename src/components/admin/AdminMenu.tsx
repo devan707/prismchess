@@ -46,7 +46,7 @@ export function AdminMenu({ show, label = "Admin", actions }: { show: boolean; l
           onClick={(e) => e.stopPropagation()}
         >
           <Shield className="h-3 w-3" />
-          <span className="text-xs">{label}</span>
+          <span className="sr-only text-xs sm:not-sr-only">{label}</span>
           <MoreVertical className="h-3 w-3" />
         </Button>
       </DropdownMenuTrigger>

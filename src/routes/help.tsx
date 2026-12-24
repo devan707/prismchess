@@ -127,7 +127,7 @@ function HelpPage() {
 
         <section>
           <h2 className="title-section mb-3">Classic Chess</h2>
-          <div className="space-y-3 text-sm text-muted-foreground">
+          <div className="prism-panel space-y-3 rounded-xl border p-4 text-sm text-foreground/90">
             <p>
               Play the computer at six levels, from Beginner to Master, or play a friend. Pick how many
               minutes each side gets and the bonus seconds per move, or play without a clock. Against the

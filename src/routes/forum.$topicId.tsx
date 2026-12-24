@@ -193,7 +193,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
 
   return (
     <div className="space-y-6">
-      <article className="prism-panel rounded-xl border p-4 sm:p-5">
+      <article className="prism-panel rounded-xl border p-4 pb-1 sm:p-5 sm:pb-2">
         <TopicLabels kind={topic.update_kind} featured={topic.is_featured} />
         <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
         <div className="mt-3"><Byline author={topic.author} at={topic.created_at} edited={!!topic.edited_at} /></div>
@@ -221,7 +221,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
 
       <section id="replies" className="scroll-mt-20 space-y-2">
         <h2 className="title-section">
-          {replies.length === 0 ? "No replies yet" : `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
+          {replies.length === 0 ? "No replies yet" : <>Replies <span className="font-sans text-base font-normal text-muted-foreground">{replies.length}</span></>}
         </h2>
         <ul className="space-y-2">
           {replies.map((r) => (
