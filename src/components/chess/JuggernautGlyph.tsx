@@ -1,5 +1,5 @@
 import type { Color } from "@/game/types";
-import juggernautArt from "@/assets/juggernaut-top.png";
+import juggernautArt from "@/assets/juggernaut-top.webp";
 
 interface Props {
   color: Color;

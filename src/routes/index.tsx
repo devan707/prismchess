@@ -14,8 +14,8 @@ import { listMyMatches } from "@/lib/multiplayer.functions";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
 import { Play, Heart, MessageSquare, ChevronRight, Swords, Hammer } from "lucide-react";
-import logoUrl from "@/assets/logo.png";
-import juggernautArt from "@/assets/juggernaut-top.png";
+import logoUrl from "@/assets/logo.webp";
+import juggernautArt from "@/assets/juggernaut-top.webp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,11 +24,11 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play vs AI, and discuss strategy." },
       { property: "og:title", content: "Prism Chess" },
       { property: "og:description", content: "Design your own chess variant. Rule the board." },
-      { property: "og:image", content: "/og-banner.jpg" },
-      { property: "og:url", content: "https://mini-chess-buddy.lovable.app/" },
-      { name: "twitter:image", content: "/og-banner.jpg" },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg" },
+      { property: "og:url", content: "https://www.prismchess.app/" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg" },
     ],
-    links: [{ rel: "canonical", href: "https://mini-chess-buddy.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://www.prismchess.app/" }],
   }),
   component: Home,
 });

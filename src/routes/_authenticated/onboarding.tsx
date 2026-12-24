@@ -15,7 +15,7 @@ import { suggestDisplayName, suggestUsername } from "@/lib/chess-names";
 import { isReservedUsername, TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
-import logoUrl from "@/assets/logo.png";
+import logoUrl from "@/assets/logo.webp";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({ meta: [{ title: "Welcome — Prism Chess" }] }),

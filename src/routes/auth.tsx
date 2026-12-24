@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import logoUrl from "@/assets/logo.png";
+import logoUrl from "@/assets/logo.webp";
 import { ArrowLeft } from "lucide-react";
 import { safeRedirectFromSearch, withRedirect } from "@/lib/redirect-after-auth";
 

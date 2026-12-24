@@ -3,7 +3,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { AdminBadge } from "@/components/admin/AdminBadge";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 import { BottomTabs } from "./BottomTabs";
-import logoUrl from "@/assets/logo.png";
+import logoUrl from "@/assets/logo.webp";
 import type { ReactNode } from "react";
 
 function PrismPlayIcon({ className = "h-5 w-5" }: { className?: string }) {

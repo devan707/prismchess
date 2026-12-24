@@ -676,7 +676,7 @@ function ShareGameButton({ design }: { design: Design }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const gameName = `${design.rows}×${design.cols} ${design.placements.length}-piece variant`;
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/` : "https://kingdom-chess.lovable.app/";
+  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/` : "https://www.prismchess.app/";
   const shareText = `I'm playing ${gameName} on Prism Chess — design your own variant and play vs AI.`;
 
   const stashDesign = () => {
