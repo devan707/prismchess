@@ -111,12 +111,12 @@ export function materialDiff(state: GameState, color: Color): number {
   const opp: Color = color === "w" ? "b" : "w";
   let mine = 0;
   let theirs = 0;
-  // captured[c] = pieces of color c that died (captured BY !c).
-  for (const p of state.captured[opp]) {
+  // captured[c] = pieces that c has taken, so they belonged to the other side.
+  for (const p of state.captured[color]) {
     if (ROYAL_OR_FIXTURE_IDS.has(p.id)) continue;
     mine += getPiecePoints(p.id, state.registry[p.id]);
   }
-  for (const p of state.captured[color]) {
+  for (const p of state.captured[opp]) {
     if (ROYAL_OR_FIXTURE_IDS.has(p.id)) continue;
     theirs += getPiecePoints(p.id, state.registry[p.id]);
   }
