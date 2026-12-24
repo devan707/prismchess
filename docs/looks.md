@@ -148,6 +148,13 @@ A new set also needs a `set.json` beside its pictures:
 
 Copy the one in `src/assets/sets/prism` and change the colors.
 
+See-through pieces let the board show, which can make White look like Black on
+a dark square. Glass is packed with a tint of 60 behind each piece:
+
+```sh
+python3 scripts/pack-art.py set <folder> src/assets/sets/glass 60
+```
+
 ## Sets made by players, later
 
 A set is already plain data: id, name, author and looks by piece. A table of
