@@ -49,7 +49,11 @@ export const FX: Record<AttackFx, FxSpec> = {
   },
   ice: { name: "Ice shard", shot: { sheet: "ice" }, hit: { sheet: "hit-magic", gone: 60 } },
   bolt: { name: "Magic bolt", shot: { sheet: "bolt" }, hit: { sheet: "hit-magic", gone: 60 } },
-  dagger: { name: "Thrown dagger", shot: { sheet: "dagger" }, hit: { sheet: "hit-star", gone: 40 } },
+  dagger: {
+    name: "Thrown dagger",
+    shot: { sheet: "dagger" },
+    hit: { sheet: "hit-star", gone: 40 },
+  },
   lightning: { name: "Lightning bolt", hit: { sheet: "lightning", gone: 150 } },
   explosion: { name: "Explosion", hit: { sheet: "explosion", gone: 150 } },
   chomp: { name: "Jump, then chomp", hit: { sheet: "chomp", gone: 260 }, leap: true },

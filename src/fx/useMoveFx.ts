@@ -8,6 +8,8 @@ export interface Run {
   id: number;
   cues: Cue[];
   ms: number;
+  /** The next move is already here: stop showing pieces that have left. */
+  quick?: boolean;
 }
 interface Track {
   state: GameState;
@@ -28,7 +30,7 @@ function follow(track: Track, state: GameState, on: boolean): Track {
   if (!plan) return { state, seq, runs: [], motion: STILL };
   // A quick reply can come while the last attack is still playing. Its picture
   // finishes, but a captured piece never lingers over the new position.
-  const runs: Run[] = track.runs.map((r) => ({ ...r, cues: r.cues.filter((c) => c.t !== "ghost") }));
+  const runs: Run[] = track.runs.map((r) => ({ ...r, quick: true }));
   if (plan.cues.length) runs.push({ id: seq, cues: plan.cues, ms: plan.ms });
   return { state, seq, runs, motion: plan.motion };
 }

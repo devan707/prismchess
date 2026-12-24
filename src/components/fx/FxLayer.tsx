@@ -56,7 +56,8 @@ export const FxLayer = memo(function FxLayer({
         {runs.map((run) => (
           <RunCues key={run.id} run={run} onDone={onDone}>
             {run.cues.map((cue, i) =>
-              ("under" in cue && !!cue.under) === under ? (
+              (run.quick && cue.t === "ghost") ||
+              ("under" in cue && !!cue.under) !== under ? null : (
                 <CueView
                   key={i}
                   cue={cue}
@@ -65,7 +66,7 @@ export const FxLayer = memo(function FxLayer({
                   turned={turned}
                   wide={cols > rows}
                 />
-              ) : null,
+              ),
             )}
           </RunCues>
         ))}
@@ -143,7 +144,12 @@ function CueView({ cue, place, registry, turned, wide }: ViewProps) {
     return (
       <div style={{ position: "absolute", left: sq(x - w / 2), top: sq(top) }}>
         {frames > 1 ? (
-          <Frames sheet={cue.sheet} w={w} h={h} animation={`fx-frames ${timing} steps(${frames})`} />
+          <Frames
+            sheet={cue.sheet}
+            w={w}
+            h={h}
+            animation={`fx-frames ${timing} steps(${frames})`}
+          />
         ) : (
           <div style={{ opacity: 0, animation: `fx-pop ${timing} ease-out` }}>
             <Frames sheet={cue.sheet} w={w} h={h} />
@@ -212,7 +218,9 @@ function CueView({ cue, place, registry, turned, wide }: ViewProps) {
             w={w}
             h={h}
             animation={
-              frames > 1 ? `fx-frames ${loop}ms ${cue.delay}ms steps(${frames}) infinite` : undefined
+              frames > 1
+                ? `fx-frames ${loop}ms ${cue.delay}ms steps(${frames}) infinite`
+                : undefined
             }
           />
         </div>

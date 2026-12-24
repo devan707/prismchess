@@ -96,6 +96,8 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     }
   }
 
+  // Later cues are drawn over earlier ones: the shark goes over what it eats.
+  plan.cues.sort((a, b) => +(b.t === "ghost") - +(a.t === "ghost"));
   for (const c of plan.cues) plan.ms = Math.max(plan.ms, ("delay" in c ? c.delay : 0) + c.ms);
   return plan;
 }
@@ -193,7 +195,10 @@ function juggernaut(
     under: true,
   });
   for (const l of lost) {
-    const reach = Math.max(Math.abs(l.at.r - from.r) * +(dr !== 0), Math.abs(l.at.c - from.c) * +(dc !== 0));
+    const reach = Math.max(
+      Math.abs(l.at.r - from.r) * +(dr !== 0),
+      Math.abs(l.at.c - from.c) * +(dc !== 0),
+    );
     plan.cues.push({ t: "ghost", ...l, ms: Math.max(60, (ms * reach) / dist - 40) });
   }
 }

@@ -35,7 +35,12 @@ const shooter = (fx?: PieceDef["fx"], id = "u:test"): PieceDef => ({
   options: [
     {
       steps: [
-        { direction: { kind: "absolute", dir: "any-orth" }, distance: "unlimited", jumps: false, captures: true },
+        {
+          direction: { kind: "absolute", dir: "any-orth" },
+          distance: "unlimited",
+          jumps: false,
+          captures: true,
+        },
       ],
       kind: "move-or-capture",
       condition: "none",
@@ -65,8 +70,8 @@ describe("a shot", () => {
   const s = setup(8, 8, [...KINGS, ["u:test", "w", 1, 1], ["N", "b", 4, 4]], [shooter()]);
   const { next, plan } = go(s, { r: 1, c: 1 }, { r: 4, c: 4 });
   test("flies from shooter to target, and the target stays until it lands", () => {
-    expect(sheets(plan.cues)).toEqual(["arrow", "hit-star", "ghost"]);
-    const [fly, , ghost] = plan.cues as [Cue & { t: "fly" }, Cue, Cue & { t: "ghost" }];
+    expect(sheets(plan.cues)).toEqual(["ghost", "arrow", "hit-star"]);
+    const [ghost, fly] = plan.cues as [Cue & { t: "ghost" }, Cue & { t: "fly" }];
     expect([fly.from, fly.to]).toEqual([
       { r: 1, c: 1 },
       { r: 4, c: 4 },
@@ -87,7 +92,12 @@ describe("a shot", () => {
 
 describe("a capture by moving", () => {
   const take = (capture?: AttackFx) => {
-    const s = setup(8, 8, [...KINGS, ["u:test", "w", 1, 1], ["N", "b", 1, 5]], [shooter({ capture })]);
+    const s = setup(
+      8,
+      8,
+      [...KINGS, ["u:test", "w", 1, 1], ["N", "b", 1, 5]],
+      [shooter({ capture })],
+    );
     return go(s, { r: 1, c: 1 }, { r: 1, c: 5 }).plan;
   };
   test("no pick: the usual slide and nothing else", () => {
@@ -99,7 +109,7 @@ describe("a capture by moving", () => {
   });
   test("lightning strikes first, then the piece moves in", () => {
     const plan = take("lightning");
-    expect(sheets(plan.cues)).toEqual(["lightning", "ghost"]);
+    expect(sheets(plan.cues)).toEqual(["ghost", "lightning"]);
     expect(plan.motion["1,5"]).toMatchObject({ kind: "slide", delay: 150 });
   });
   test("chomp: the piece leaps in and lands as the jaws shut", () => {
@@ -116,14 +126,33 @@ describe("a capture by moving", () => {
 
 test("every shot ends within a second and a half, even across the board", () => {
   for (const shot of SHOT_CHOICES) {
-    const def = { ...shooter({ shot }), rangedCapture: { spec: { leaps: [{ dr: 0, dc: 10 }] }, timing: "replace" as const } };
-    const s = setup(12, 12, [["K", "w", 0, 7], ["K", "b", 11, 7], ["u:test", "w", 5, 0], ["N", "b", 5, 10]], [def]);
+    const def = {
+      ...shooter({ shot }),
+      rangedCapture: { spec: { leaps: [{ dr: 0, dc: 10 }] }, timing: "replace" as const },
+    };
+    const s = setup(
+      12,
+      12,
+      [
+        ["K", "w", 0, 7],
+        ["K", "b", 11, 7],
+        ["u:test", "w", 5, 0],
+        ["N", "b", 5, 10],
+      ],
+      [def],
+    );
     expect(go(s, { r: 5, c: 0 }, { r: 5, c: 10 }).plan.ms, FX[shot].name).toBeLessThan(1700);
   }
 });
 
 test("a Juggernaut's charge knocks pieces over as it reaches them", () => {
-  const s = setup(8, 8, [...KINGS, ["J", "w", 0, 2], ["J", "w", 0, 3], ["P", "b", 2, 2], ["P", "b", 4, 3]]);
+  const s = setup(8, 8, [
+    ...KINGS,
+    ["J", "w", 0, 2],
+    ["J", "w", 0, 3],
+    ["P", "b", 2, 2],
+    ["P", "b", 4, 3],
+  ]);
   const { plan } = go(s, { r: 0, c: 2 }, { r: 5, c: 2 });
   const ghosts = plan.cues.filter((c) => c.t === "ghost");
   expect(ghosts.map((g) => [g.at.r, g.at.c])).toEqual([
@@ -137,7 +166,7 @@ test("a Juggernaut's charge knocks pieces over as it reaches them", () => {
 test("a Portal swap plays at both ends", () => {
   const s = setup(8, 8, [...KINGS, ["T", "w", 0, 0], ["R", "w", 3, 3]]);
   const { plan } = go(s, { r: 0, c: 0 }, { r: 3, c: 3 });
-  expect(sheets(plan.cues)).toEqual(["portal", "ghost", "portal", "ghost"]);
+  expect(sheets(plan.cues)).toEqual(["ghost", "ghost", "portal", "portal"]);
   expect(Object.keys(plan.motion).sort()).toEqual(["0,0", "3,3"]);
 });
 
