@@ -27,7 +27,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Prism Chess: design your own chess" },
-      { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play vs AI, and discuss strategy." },
+      { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play against the computer, and discuss strategy." },
       { property: "og:title", content: "Prism Chess" },
       { property: "og:description", content: "Design your own chess variant. Rule the board." },
       { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },

@@ -82,7 +82,7 @@ function Variants() {
 
   if (vs === "computer") {
     return (
-      <AppShell title="Play the computer" back="/variants">
+      <AppShell title="Play computer" back="/variants">
         <div className="space-y-6">
           <section className="space-y-2">
             <h2 className="title-section">Pick a variant</h2>
@@ -106,7 +106,7 @@ function Variants() {
           </Button>
           <Card className="divide-y">
             <Link to="/variants" search={{ vs: "computer" }} className="block">
-              <Way icon={Bot} name="Play the computer" line="Pick any variant" />
+              <Way icon={Bot} name="Play computer" line="Pick any variant" />
             </Link>
             <button type="button" onClick={() => setChallengeOpen(true)} className="w-full cursor-pointer text-left">
               <Way icon={UserPlus} name="Invite a friend" line="Pick any game and send a link. They don't need an account." />

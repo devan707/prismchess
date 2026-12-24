@@ -57,7 +57,7 @@ export const Route = createFileRoute("/play")({
   head: () => ({
     meta: [
       { title: "Play · Prism Chess" },
-      { name: "description", content: "Play your chosen chess game against the AI." },
+      { name: "description", content: "Play your chosen chess game against the computer." },
     ],
   }),
   component: PlayRoute,
