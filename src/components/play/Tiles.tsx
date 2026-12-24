@@ -13,7 +13,7 @@ export function Tiles<T extends string>({ title, value, onChange, options, colum
   const id = useId();
   return (
     <section className="space-y-2">
-      <h2 id={id} className="px-1 font-display text-base font-semibold">{title}</h2>
+      <h2 id={id} className="title-section">{title}</h2>
       <div
         role="radiogroup"
         aria-labelledby={id}
@@ -27,9 +27,7 @@ export function Tiles<T extends string>({ title, value, onChange, options, colum
             role="radio"
             aria-checked={value === o.value}
             onClick={() => onChange(o.value)}
-            className={`flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md border bg-card px-1 py-2 text-center text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              value === o.value ? "prism-edge" : "border-input hover:border-foreground/60"
-            }`}
+            className="pick min-h-12 flex-col gap-0.5 px-1 py-2 font-semibold"
           >
             {o.icon}
             <span>{o.label}</span>
