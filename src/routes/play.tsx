@@ -62,6 +62,9 @@ function PlayRoute() {
   const [design, setDesign] = useState<Design | null>(null);
   const [meta, setMeta] = useState<CurrentGameMeta | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  // The tutorial waits until the "Ready to play?" box is closed, so a first-time
+  // player gets one box at a time.
+  const [askingSettings, setAskingSettings] = useState(true);
 
   useEffect(() => {
     const d = loadDesign();
@@ -83,13 +86,13 @@ function PlayRoute() {
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} />
+      <Play design={design} onAskingSettings={setAskingSettings} />
       {meta && tutorial && (
         <TutorialDialog
           gameId={meta.id}
           gameName={meta.name}
           tutorial={tutorial}
-          open={tutorialOpen}
+          open={tutorialOpen && !askingSettings}
           onOpenChange={setTutorialOpen}
           isFirstTime={!hasSeenTutorial(meta.id)}
           customPieces={design.customPieces}
@@ -99,7 +102,7 @@ function PlayRoute() {
   );
 }
 
-function Play({ design }: { design: Design }) {
+function Play({ design, onAskingSettings }: { design: Design; onAskingSettings: (open: boolean) => void }) {
   const [humanColor, setHumanColor] = useState<Color>("w");
   // Initialise from saved defaults so the user's profile prefs apply on first render.
   const initialPrefs = useMemo(() => loadDefaultPrefs(), []);
@@ -110,6 +113,7 @@ function Play({ design }: { design: Design }) {
   const [resetKey, setResetKey] = useState(0);
   // Pre-game settings dialog — shown each time a fresh game starts.
   const [preGameOpen, setPreGameOpen] = useState(true);
+  useEffect(() => onAskingSettings(preGameOpen), [preGameOpen, onAskingSettings]);
   const [pendingPrefs, setPendingPrefs] = useState<PlayPrefs>(initialPrefs);
   const designMemo = useMemo(() => design, [design]);
 

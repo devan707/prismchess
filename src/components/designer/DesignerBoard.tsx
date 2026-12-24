@@ -2,6 +2,8 @@ import type { Design, PieceDef, PieceId, Placement, Square } from "@/game/types"
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { juggPartnerCandidates } from "@/game/design";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
+import { JuggernautGlyph, juggernautPose } from "@/components/chess/JuggernautGlyph";
+import { juggernautPairs } from "@/game/juggernautPairs";
 import { squareStyle, useLooks } from "@/looks/context";
 
 interface Props {
@@ -82,6 +84,11 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
     }
   };
 
+  const juggPairs = juggernautPairs(rows, cols, (r, c) => {
+    const p = grid[r]?.[c];
+    return p?.pieceId === "J" ? p.color : null;
+  });
+
   const rowOrder = Array.from({ length: rows }, (_, i) => rows - 1 - i);
   const colOrder = Array.from({ length: cols }, (_, i) => i);
 
@@ -101,6 +108,7 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
           const light = (r + c) % 2 === 1;
           const placement = grid[r][c];
           const def = placement ? (registry[placement.pieceId] ?? PIECE_LIBRARY[placement.pieceId]) : undefined;
+          const twin = juggPairs.get(`${r},${c}`);
           const isSelected = selectedSquare?.r === r && selectedSquare?.c === c;
           return (
             <div
@@ -121,13 +129,20 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
                   onDragEnd={(e) => {
                     if (e.dataTransfer.dropEffect === "none") writeAt(r, c, null, "w");
                   }}
-                  className="flex items-center justify-center w-full h-full cursor-grab pointer-events-auto"
+                  className="relative flex items-center justify-center w-full h-full cursor-grab pointer-events-auto"
                 >
-                  <PieceGlyph
-                    piece={{ id: placement.pieceId, color: placement.color }}
-                    def={def}
-                    className="h-[94%] w-[94%] text-[clamp(1.6rem,7vw,3.5rem)]"
-                  />
+                  {/* One big piece over both squares, drawn from the left or upper half. */}
+                  {twin ? (
+                    (twin.r < r || twin.c > c) && (
+                      <JuggernautGlyph color={placement.color} {...juggernautPose(rows, cols, placement.color)} />
+                    )
+                  ) : (
+                    <PieceGlyph
+                      piece={{ id: placement.pieceId, color: placement.color }}
+                      def={def}
+                      className="h-[94%] w-[94%] text-[clamp(1.6rem,7vw,3.5rem)]"
+                    />
+                  )}
                 </span>
               )}
             </div>
