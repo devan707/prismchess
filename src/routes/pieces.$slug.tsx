@@ -57,7 +57,7 @@ export const Route = createFileRoute("/pieces/$slug")({
   errorComponent: ({ error }) => (
     <div className="min-h-screen bg-background text-foreground p-6 max-w-md mx-auto text-center">
       <h1 className="font-display text-2xl font-semibold mb-2">Something went wrong</h1>
-      <p className="text-sm text-muted-foreground mb-4">{error.message}</p>
+      <p className="text-sm text-muted-foreground mb-4">{(error instanceof Error ? error.message : "Something went wrong")}</p>
       <Link to="/pieces"><Button variant="outline">Back to library</Button></Link>
     </div>
   ),

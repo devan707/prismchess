@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/history_/$id")({
     const router = useRouter();
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-sm text-destructive">{error?.message ?? "Failed to load game"}</p>
+        <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Failed to load game"}</p>
         <Button onClick={() => { reset(); router.invalidate(); }} size="sm">Retry</Button>
         <Link to="/history"><Button variant="ghost" size="sm">Back to history</Button></Link>
       </div>
