@@ -82,8 +82,8 @@ test("castling and promotion: the player is told when a swap ends them", () => {
   expect(lostPromotion(slot(swapPiece(base, "P", PIECE_LIBRARY.S), "S"))).toBe(false);
   const guards = swapPiece(base, "P", PIECE_LIBRARY.H);
   expect(lostPromotion(slot(guards, "H"))).toBe(true);
-  expect(describeGame(chess, guards, base)).toBe("Standard chess, with King's Hand in place of Pawn. What stands in for the pawns doesn't promote.");
-  expect(describeGame(chess, swapPiece(base, "R", PIECE_LIBRARY.D), base)).toBe("Standard chess, with Dragon in place of Rook. There is no castling.");
+  expect(describeGame(chess, guards, base)).toBe("Standard chess, with the King's Hand in place of the Pawn. What stands in for the pawns doesn't promote.");
+  expect(describeGame(chess, swapPiece(base, "R", PIECE_LIBRARY.D), base)).toBe("Standard chess, with the Dragon in place of the Rook. There is no castling.");
 });
 
 test("the builder's version of each normal piece moves like the real one", () => {

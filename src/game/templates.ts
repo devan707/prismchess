@@ -212,12 +212,15 @@ export const lostPromotion = (slot: Slot) =>
 
 const several = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
+/** "the Dragon", and "The Boss" as its maker wrote it. */
+const the = (name: string) => (/^the /i.test(name) ? name : `the ${name}`);
+
 /** How the game works, for players who open it. The maker can change it. */
 export function describeGame(template: Pick<Template, "name">, design: Design, base: Design): string {
   const changed = slotsOf(design, base).filter((s) => s.was.length > 0);
   const same = design.placements.length === base.placements.length;
   if (!changed.length) return same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
-  const parts = changed.map((s) => `${s.def.name} in place of ${several(s.was.map((d) => d.name))}`);
+  const parts = changed.map((s) => `${the(s.def.name)} in place of ${several(s.was.map((d) => the(d.name)))}`);
   return [
     `${template.name}, with ${several(parts)}.`,
     lostCastling(design, base) ? "There is no castling." : "",
