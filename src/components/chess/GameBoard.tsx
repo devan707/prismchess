@@ -50,17 +50,18 @@ export function GameBoard({ standard, hurry, ending, onBusy, ...board }: Props) 
   );
 }
 
-/** The switch among a game's tools. Nothing where there is no 3D board to switch to. */
+/** What to tell someone whose browser can't draw in 3D. */
+export const NO_3D = "This browser can't show 3D. Try Chrome, or another phone.";
+
+/** The switch among a game's tools. Nothing in games that have no 3D board. */
 export function BoardTool({ standard }: { standard: boolean }) {
-  const deep = useBoardChoice() === "3d";
-  if (!standard || !canShow3D()) return null;
-  return (
-    <GameTool
-      icon={Box}
-      label={deep ? "2D board" : "3D board"}
-      onClick={() => saveBoard(deep ? "2d" : "3d")}
-    />
-  );
+  const deep = useBoardChoice() === "3d" && canShow3D();
+  if (!standard) return null;
+  const change = () => {
+    if (!canShow3D()) return void toast.message(NO_3D);
+    saveBoard(deep ? "2d" : "3d");
+  };
+  return <GameTool icon={Box} label={deep ? "2D board" : "3D board"} onClick={change} />;
 }
 
 /** The download can fail on a poor line, and then the game goes on in 2D. */
