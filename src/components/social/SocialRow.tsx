@@ -5,6 +5,8 @@ import { like, openComments, openShare, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 
 const BUTTON = "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-1.5 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+/** On a card half a phone wide, where four things with big numbers still fit on one line. */
+const TIGHT = "min-w-8 gap-1 px-[3px] text-xs [&_svg]:h-4 [&_svg]:w-4";
 const QUIET = "text-muted-foreground hover:text-foreground";
 
 /** Under every game and piece, as under a post: a heart, the comments, how often it was
@@ -15,7 +17,7 @@ export function SocialRow({ post, given, off, tight, share = true, onComments, i
   given?: Counts;
   /** Its maker turned comments off. */
   off?: boolean;
-  /** For a narrow card: without the plays. */
+  /** For a narrow card: closer together. */
   tight?: boolean;
   share?: boolean;
   /** On its own page, the comments are right there. */
@@ -27,21 +29,21 @@ export function SocialRow({ post, given, off, tight, share = true, onComments, i
 }) {
   const { comments, plays } = usePost(post, given);
   return (
-    <div data-social={postKey(post)} className={cn("flex items-center justify-between px-1.5 pb-1", className)}>
-      <HeartButton post={post} given={given} />
+    <div data-social={postKey(post)} className={cn("flex items-center justify-between pb-1", tight ? "px-1" : "px-1.5", className)}>
+      <HeartButton post={post} given={given} className={tight ? TIGHT : undefined} />
       {!off && (
         <button
           type="button"
           aria-label={`Comments on ${post.name}${comments ? `, ${comments} so far` : ""}`}
           onClick={() => (onComments ? onComments() : openComments(post))}
-          className={cn(BUTTON, QUIET)}
+          className={cn(BUTTON, QUIET, tight && TIGHT)}
         >
           <MessageSquare className="h-[1.125rem] w-[1.125rem]" aria-hidden /> {comments > 0 && short(comments)}
         </button>
       )}
-      {!tight && plays > 0 && (
-        <span className="inline-flex h-11 items-center gap-1 px-1 text-sm tabular-nums text-muted-foreground">
-          <Play className="h-3.5 w-3.5" aria-hidden /> {short(plays)}
+      {plays > 0 && (
+        <span className={cn("inline-flex h-11 items-center gap-1 px-1 text-sm tabular-nums text-muted-foreground", tight && "gap-0.5 px-0 text-xs")}>
+          <Play className={tight ? "h-3 w-3" : "h-3.5 w-3.5"} aria-hidden /> {short(plays)}
           <span className="sr-only">{plays === 1 ? "play" : "plays"}</span>
         </span>
       )}
@@ -51,7 +53,7 @@ export function SocialRow({ post, given, off, tight, share = true, onComments, i
           type="button"
           aria-label={`Share ${post.name}`}
           onClick={() => openShare({ post, name: post.name, path: pageOf(post), image })}
-          className={cn(BUTTON, QUIET)}
+          className={cn(BUTTON, QUIET, tight && TIGHT)}
         >
           <Share2 className="h-[1.125rem] w-[1.125rem]" aria-hidden />
         </button>

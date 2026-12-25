@@ -78,7 +78,11 @@ export async function turnOnPush(): Promise<NotificationPermission> {
   if (isPreviewHost()) throw new Error("Notifications only work on the published app, not the editor preview.");
   const answer = await Notification.requestPermission();
   if (answer !== "granted") return answer;
-  await save(await subscribe());
+  // The browser's own service can keep us waiting for good.
+  await Promise.race([
+    subscribe().then(save),
+    new Promise((_, no) => setTimeout(() => no(new Error("That took too long. Try again.")), 20_000)),
+  ]);
   write(OFF_KEY, null);
   return answer;
 }

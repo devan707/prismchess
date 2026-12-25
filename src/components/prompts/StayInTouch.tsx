@@ -13,7 +13,9 @@ function Ask({ touch, title, line }: { touch: StayInTouch; title: ReactNode; lin
     <div className="flex flex-col items-center text-center">
       <img src={icon} alt="" width={112} height={112} className="h-28 w-28 drop-shadow-[0_0_28px_rgb(150_190_255/0.25)]" />
       {title}
-      {line(steps
+      {line(busy
+        ? "Your browser is asking now. Tap Allow."
+        : steps
         ? "Three steps in your browser. Open it from there, and it will ask about notifications."
         : offer === "iphone"
           ? "On an iPhone that starts with putting Prism Chess on your home screen."
@@ -29,7 +31,7 @@ function Ask({ touch, title, line }: { touch: StayInTouch; title: ReactNode; lin
       <Button size="lg" className="mt-6 min-h-14 w-full text-base" onClick={() => void go()} disabled={busy}>
         {steps ? "Got it" : offer === "iphone" ? "Show me how" : <><Bell /> Turn on notifications</>}
       </Button>
-      {!steps && <Button variant="ghost" size="sm" className="mt-1 min-h-11 px-6 text-muted-foreground" onClick={notNow} disabled={busy}>Not now</Button>}
+      {!steps && <Button variant="ghost" size="sm" className="mt-1 min-h-11 px-6 text-muted-foreground" onClick={notNow}>Not now</Button>}
     </div>
   );
 }
@@ -53,7 +55,7 @@ export function StayInTouchPage({ touch }: { touch: StayInTouch }) {
 /** The same over a page, for accounts that were already there. */
 export function StayInTouchBox({ touch }: { touch: StayInTouch }) {
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !touch.busy) (touch.steps ? void touch.go() : touch.notNow()); }}>
+    <Dialog open onOpenChange={(open) => { if (!open) (touch.steps ? void touch.go() : touch.notNow()); }}>
       <DialogContent className="pb-4 pt-8 sm:max-w-md">
         <Ask
           touch={touch}
@@ -73,7 +75,7 @@ export function StayInTouchLine({ touch, text }: { touch: StayInTouch; text: str
         <Button variant="secondary" className="min-h-11 min-w-0 flex-1 whitespace-normal" onClick={() => void touch.go()} disabled={touch.busy}>
           <Bell /> {text}
         </Button>
-        <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground" aria-label="No thanks" title="No thanks" onClick={touch.notNow} disabled={touch.busy}><X /></Button>
+        <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground" aria-label="No thanks" title="No thanks" onClick={touch.notNow}><X /></Button>
       </div>
       {touch.steps && <StayInTouchBox touch={touch} />}
     </>
