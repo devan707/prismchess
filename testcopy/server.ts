@@ -381,11 +381,11 @@ Bun.serve<WsData>({
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
+    if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "My Winter Game", meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "My Winter Game" } });
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 7 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
     if (u.pathname === "/own") return page(`<p>One moment…</p><script>localStorage.removeItem("pc:shareAsks");localStorage.setItem("designer:savedGames",JSON.stringify([{id:"own-1",name:"Alien Invasion",description:"Aliens land on both sides.",design:${safe(ready.alien.design)},createdAt:Date.now()}]));location.replace("/create")</script>`);
-    if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "My Winter Game", meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "My Winter Game" } });
     if (u.pathname === "/play-same") return begin({ ...ready["2d"], meta: { ...ready["2d"].meta, setup: { opponent: "same", level: "easy", color: "w", minutes: null, increment: 0 } } as never });
     if (u.pathname.startsWith("/test-covers/")) { const f = Bun.file(new URL(`./covers/${u.pathname.slice(13).replace(/[^\w.-]/g, "")}`, import.meta.url)); return (await f.exists()) ? new Response(f, { headers: { "cache-control": "public, max-age=3600" } }) : no("Not found", 404); }
     if (u.pathname === "/stored") return stored();
