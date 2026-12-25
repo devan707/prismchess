@@ -7,7 +7,10 @@ import { useAnimations } from "@/fx/prefs";
 import { findRoyals } from "@/game/board";
 import { inCheck, moveTargetsFrom } from "@/game/moves";
 import { applyMove } from "@/game/rules";
-import type { GameState, MoveTarget, Square } from "@/game/types";
+import type { GameState, MoveTarget, Piece, Square } from "@/game/types";
+import { toast } from "sonner";
+import { lookAt } from "@/game/look";
+import { ONLY_LOOKING } from "./Board";
 import { musicByItself } from "@/audio/prefs";
 import type { SoundName } from "@/audio/sounds";
 import { sfx } from "@/lib/sfx";
@@ -71,6 +74,8 @@ interface Props {
   legalFor: (sq: Square | null) => MoveTarget[];
   onMove: (from: Square, to: Square) => boolean;
   disabled?: boolean;
+  /** As on the 2D board: any piece can be viewed at while it's disabled. */
+  explore?: string;
   onSelectionChange?: (sq: Square | null) => void;
   allowEnemyInspect?: boolean;
   showHints?: boolean;
@@ -94,8 +99,9 @@ export default function Board3D({
   legalFor,
   onMove,
   disabled,
+  explore,
   onSelectionChange,
-  allowEnemyInspect = false,
+  allowEnemyInspect,
   showHints = true,
   hurry = false,
   ending = null,
@@ -107,6 +113,8 @@ export default function Board3D({
   const [engine, setEngine] = useState<Engine | null>(null);
   const [caption, setCaption] = useState<{ word: string; line: string } | null>(null);
   const [selected, setSelected] = useState<Square | null>(null);
+  const [viewed, setViewed] = useState<Piece | null>(null);
+  const looksOnly = !!disabled && explore !== undefined;
   const [closeup, setCloseup] = useState(false);
   const [look, setLook] = useState({ above: false, turned: false });
   const [bar, setBar] = useState<HTMLElement | null>(null);
@@ -300,13 +308,29 @@ export default function Board3D({
     onSelectionChange?.(selected);
   }, [selected, onSelectionChange]);
 
+  useEffect(() => {
+    if (!looksOnly || !selected) return;
+    const p = state.board[selected.r]?.[selected.c] ?? null;
+    setViewed(p);
+    if (!p) setSelected(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [looksOnly]);
+  useEffect(() => {
+    if (!selected || !viewed) return;
+    const p = state.board[selected.r]?.[selected.c];
+    if (p?.id === viewed.id && p.color === viewed.color) return;
+    setSelected(null);
+    setViewed(null);
+  }, [state, selected, viewed]);
+
   const held = selected ? state.board[selected.r][selected.c] : null;
   const mine = held?.color === humanColor;
   const targets = useMemo(() => {
     if (!selected || !held) return [];
+    if (viewed) return lookAt(state, selected);
     if (!mine) return moveTargetsFrom(state, selected, false);
     return legalFor(selected);
-  }, [selected, held, mine, state, legalFor]);
+  }, [selected, held, viewed, mine, state, legalFor]);
 
   const last = lastOf(state);
   useEffect(() => {
@@ -325,12 +349,30 @@ export default function Board3D({
                 : [{ ...toSpot(t.square), kind: t.kind }],
             ),
       check: king ? toSpot(king) : null,
+      quiet: !!viewed,
     });
-  }, [engine, state, last, selected, held, mine, targets, showHints]);
+  }, [engine, state, last, selected, held, viewed, mine, targets, showHints]);
 
   const tapSquare = (sq: Square) => {
-    if (disabled) return;
     const p = state.board[sq.r][sq.c];
+    if (disabled) {
+      if (!looksOnly) return;
+      const again = selected?.r === sq.r && selected.c === sq.c;
+      if (p && !again && (p.color === humanColor || allowEnemyInspect !== false)) {
+        setSelected(sq);
+        setViewed(p);
+      } else if (!p && mine && targets.some((t) => t.square.r === sq.r && t.square.c === sq.c)) {
+        toast.message(explore, { id: ONLY_LOOKING });
+      } else {
+        setSelected(null);
+        setViewed(null);
+      }
+      return;
+    }
+    if (viewed) {
+      setViewed(null);
+      return setSelected(p && (p.color === humanColor || allowEnemyInspect) ? sq : null);
+    }
     if (selected && held) {
       if (selected.r === sq.r && selected.c === sq.c) return setSelected(null);
       if (onMove(selected, sq)) return setSelected(null);
@@ -353,8 +395,9 @@ export default function Board3D({
     const own = (s: Spot | null) => !!s && state.board[s.r][s.f]?.color === humanColor;
     // A tall piece can stand in front of a lit square. Whatever is touched wins, unless it means nothing.
     const at = goes(square) && piece && !goes(piece) && !own(piece) ? square : (piece ?? square);
-    if (at) tapSquare(toSquare(at));
-    else setSelected(null);
+    if (at) return tapSquare(toSquare(at));
+    setSelected(null);
+    setViewed(null);
   };
 
   // ---------- fingers: a tap plays, a drag only turns the camera

@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { MatchNotices } from "@/components/multiplayer/MatchNotices";
 import { AppShell } from "@/components/shell/AppShell";
 import { AskHost } from "@/components/ui/ask";
 import { KeepWaitingBadge } from "@/components/badges/KeepWaitingBadge";
@@ -172,6 +173,7 @@ function RootComponent() {
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
       <AskHost />
+      <MatchNotices />
     </QueryClientProvider>
   );
 }

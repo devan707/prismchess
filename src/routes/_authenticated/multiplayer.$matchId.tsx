@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
@@ -10,17 +10,18 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
 import { GuideButton } from "@/components/chess/GuideButton";
+import { EndTool, type Way } from "@/components/chess/EndTool";
 import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
-import { ScrollText, Settings2, Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
+import { DoorOpen, ScrollText, Settings2, Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { getFriendshipWith, sendFriendRequest } from "@/lib/social.functions";
 import {
-  cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady,
+  backOut, cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady,
 } from "@/lib/multiplayer.functions";
 import {
   liveTimeRemaining, useMultiplayerGame, type MatchEvent, type MatchSnapshot,
@@ -48,11 +49,13 @@ import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
+import { lastBackOut } from "@/lib/back-out";
+import { sfx } from "@/lib/sfx";
 import { linesHere } from "@/game/explain";
 import { secondStepLine } from "@/game/moves";
 import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
-import type { Square, Color, Move } from "@/game/types";
+import type { Square, Color, Move, PieceId } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
 import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
@@ -140,6 +143,7 @@ function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstr
     design_name: bootstrap.match.design_name,
     ready_w: (bootstrap.match as { ready_w?: boolean }).ready_w ?? false,
     ready_b: (bootstrap.match as { ready_b?: boolean }).ready_b ?? false,
+    visibility: bootstrap.match.visibility,
   };
   const initialMoves = (bootstrap.moves ?? []).map((m) => m.move as unknown as Move);
   const initialEvents = (bootstrap.events ?? []) as unknown as MatchEvent[];
@@ -154,6 +158,7 @@ function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstr
       initialEvents={initialEvents}
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
+      guestShown={bootstrap.match.guest_id}
       playingAsGuest={isGuestUser(user)}
       opponentHasAccount={hasAccount(bootstrap.match.host_id === bootstrap.meId ? bootstrap.match.guest : bootstrap.match.host)}
       onFriendJoined={onFriendJoined}
@@ -170,12 +175,14 @@ interface AGV {
   initialEvents: MatchEvent[];
   hostName: string;
   guestName: string | null;
+  /** Whose name `guestName` is. Someone else may have the seat by now. */
+  guestShown: string | null;
   playingAsGuest: boolean;
   opponentHasAccount: boolean;
   onFriendJoined: () => void;
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
+function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: knownGuest, guestShown, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
   useMusic();
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
@@ -184,6 +191,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const addFriendFn = useServerFn(sendFriendRequest);
   const readyFn = useServerFn(markReady);
   const cancelFn = useServerFn(cancelChallenge);
+  const backOutFn = useServerFn(backOut);
   const inviteLinkFn = useServerFn(getMyInviteLink);
 
   const [flipped] = useState(false);
@@ -195,7 +203,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   }, []);
 
   const {
-    match, state, status, terminal, myColor, amPlayer, catchUp, cutOff,
+    match, state, status, terminal, myColor, amPlayer, letGo, events, catchUp, cutOff,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
     pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     incomingDrawOffer, myPendingDrawOffer, drawDeclined, sendDrawOffer, respondToDraw,
@@ -228,6 +236,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     claimFn({ data: { matchId } }).then(catchUp).catch(() => setTimeoutClaimed(false));
   }, [oppRemaining, match.status, match.turn, opponentColor, amPlayer, claimFn, matchId, timeoutClaimed, match.time_control, catchUp]);
 
+  const guestName = match.guest_id && match.guest_id === guestShown ? knownGuest : null;
   const playerWhiteName = match.host_color === "w" ? hostName : (guestName ?? "Waiting…");
   const playerBlackName = match.host_color === "b" ? hostName : (guestName ?? "Waiting…");
 
@@ -264,6 +273,39 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
     finally { setReadyBusy(false); }
   };
+
+  // Before both are ready, either player can still go. Nobody loses.
+  const [leaving, setLeaving] = useState(false);
+  const home = () => navigate({ to: playingAsGuest ? "/" : "/multiplayer" });
+  const handleBackOut = async () => {
+    setLeaving(true);
+    try {
+      const { reopened } = await backOutFn({ data: { matchId } });
+      if (reopened && meId === match.host_id) {
+        toast.success("Your challenge is open again");
+        await catchUp();
+        setLeaving(false);
+      } else {
+        toast.success("You backed out. Nobody loses.");
+        home();
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't back out. Try again.");
+      void catchUp();
+      setLeaving(false);
+    }
+  };
+
+  // Heard here when someone sits down or is ready. Anywhere else, the notice makes the sound.
+  const heard = useRef({ status: match.status, oppReady });
+  useEffect(() => {
+    const before = heard.current;
+    heard.current = { status: match.status, oppReady };
+    if (!amPlayer) return;
+    if (before.status === "open" && match.status !== "open") sfx.play("joined");
+    else if (match.status === "active" && before.status === "ready_check") sfx.play("ready");
+    else if (match.status === "ready_check" && oppReady && !before.oppReady) sfx.play("ready");
+  }, [match.status, oppReady, amPlayer]);
 
   let banner: string;
   if (match.status === "open") {
@@ -307,14 +349,27 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const oneScreen = match.status === "active";
   const timeline = useTimeline(state, match.design);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [held, setHeld] = useState<Square | null>(null);
+  const [held, setHeldSquare] = useState<Square | null>(null);
+  /** A piece beside the board that someone looks at while it isn't their turn. */
+  const [spare, setSpare] = useState<{ id: PieceId; color: Color } | null>(null);
+  const setHeld = useCallback((sq: Square | null) => { setHeldSquare(sq); if (sq) setSpare(null); }, []);
+  const pickDrop = (id: PieceId | null) => { setSpare(null); setSelectedDrop(id); };
+  const lookAtSpare = (color: Color) => (id: PieceId) => setSpare((s) => (s?.id === id && s.color === color ? null : { id, color }));
   const [tipsOn] = useState(() => loadDefaultPrefs().showTips);
-  const heldPiece = held && timeline.shown.board[held.r]?.[held.c];
+  const heldPiece = spare ?? (held && timeline.shown.board[held.r]?.[held.c]);
   const heldDef = heldPiece && state.registry[heldPiece.id];
   const extra = heldDef ? linesHere(heldDef.id, state) : undefined;
   useStillPage(oneScreen);
   const beside = useBeside(state) && oneScreen;
-  const hint = usePieceHint(state, { picked: !!heldPiece, off: !tipsOn || !oneScreen, beside });
+  const hint = usePieceHint(state, { picked: !!heldPiece, off: !tipsOn || !["open", "ready_check", "active"].includes(match.status), beside });
+  const myTurn = amPlayer && !terminal && match.status === "active" && match.turn === myColor && !timeline.past;
+  // What a tap on a piece they can't move answers.
+  const explore = match.status === "open" ? "The game starts when someone joins."
+    : match.status === "ready_check" ? "The game starts when you're both ready."
+    : timeline.past ? "You're looking back. Go forward to make a move."
+    : terminal || match.status !== "active" ? "This game is over."
+    : !amPlayer ? "You're watching this game."
+    : "It's your opponent's move.";
   const tip = !tipsOn || !heldPiece || !heldDef ? undefined
     : beside ? <PieceBeside piece={heldPiece} def={heldDef} extra={extra} />
     : <PieceTip piece={heldPiece} def={heldDef} extra={extra} hint={hint.more} />;
@@ -349,10 +404,46 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   };
 
   // The friend's name isn't in the live update, so fetch it once they sit down.
-  const seatTaken = !!match.guest_id;
+  // And again for the next one, when the first backed out.
+  const seated = match.guest_id;
   useEffect(() => {
-    if (seatTaken && !guestName) onFriendJoined();
-  }, [seatTaken, guestName, onFriendJoined]);
+    if (seated && seated !== guestShown) onFriendJoined();
+  }, [seated, guestShown, onFriendJoined]);
+
+  const opponentName = match.host_id === meId ? guestName : hostName;
+  // Someone who plays by link without an account can't write here, or be written to.
+  const canChat = amPlayer && !playingAsGuest && opponentHasAccount && ["ready_check", "active", "finished"].includes(match.status);
+  const lastOut = waiting ? lastBackOut(events) : null;
+  const leftUs = !!lastOut && lastOut.actor_id !== meId;
+
+  const comeBack = playingAsGuest ? "Open the invite link again to come back." : "Find it again under Your games.";
+  const leave: Way = { icon: DoorOpen, label: "Leave for now", line: "", onPick: home };
+  const ways: Way[] = !amPlayer ? (match.status === "active" ? [{ ...leave, label: "Leave", line: "The game goes on without you." }] : [])
+    : match.status === "open" ? [
+      { icon: Flag, label: inLobby ? "Stop looking" : "Cancel this invite", line: "Takes your challenge down.", onPick: handleCancelInvite },
+      { ...leave, line: `Your challenge stays open. ${comeBack}` },
+    ]
+    : match.status === "ready_check" ? [
+      { icon: Flag, label: "Back out", line: "Nobody loses, and the challenge is open again.", onPick: handleBackOut, disabled: leaving },
+      { ...leave, line: `The clock starts when you're both ready. ${comeBack}` },
+    ]
+    : match.status === "active" ? [
+      { icon: Handshake, label: myPendingDrawOffer ? "Draw offered" : "Offer a draw", line: "If your opponent says yes, nobody wins.", onPick: offerDraw, disabled: !!myPendingDrawOffer || !!incomingDrawOffer },
+      { icon: Flag, label: "Resign", line: "Your opponent gets the win.", onPick: handleResign, danger: true },
+      { ...leave, line: `${match.time_control === "3day" ? "The game waits, with 3 days for each move." : "Your clock keeps running on your turns."} ${comeBack}` },
+    ]
+    : [];
+
+  if (letGo) {
+    if (leaving) return null; // their own choice, and on the way out
+    return (
+      <AppShell title={match.design_name} back={playingAsGuest ? "/" : "/multiplayer"} prompts={false}>
+        <EmptyState art="nothing" title="Your opponent couldn't wait" line={`The game never started, so nobody loses. ${match.visibility === "public" ? "It's open to others now." : "Your friend's link still works."}`}>
+          <Button onClick={home}>{playingAsGuest ? "See the games" : "Find another game"}</Button>
+        </EmptyState>
+      </AppShell>
+    );
+  }
 
   return (
     <div className={`text-foreground ${oneScreen ? "game-screen" : "flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]"}`}>
@@ -401,8 +492,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {waiting && (
-          <div className="w-full board-width prism-panel rounded-xl border p-4 space-y-3">
+          <div className="w-full board-width prism-panel rounded-xl border p-3 space-y-2">
             <div className="text-center space-y-1">
+              {leftUs && <p role="status" className="text-sm font-semibold">Your opponent backed out before the start. Your game is open again.</p>}
               <h2 className="title-card">{inLobby ? "Looking for a player" : "Send this link to your friend"}</h2>
               <p className="text-xs text-muted-foreground">
                 {inLobby
@@ -410,8 +502,12 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                   : "They tap it and play. You can close this page and come back."}
               </p>
             </div>
-            {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} />}
-            <Button variant="ghost" className="w-full" onClick={handleCancelInvite}>{inLobby ? "Stop looking" : "Cancel this invite"}</Button>
+            {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} snug />}
+            <div className="grid auto-cols-fr grid-flow-col gap-2">
+              {!standard && <GuideButton id={matchId} name={match.design_name} design={match.design} done="Done" />}
+              <Button variant="ghost" className="min-h-11 w-full px-1" onClick={handleCancelInvite}>{inLobby ? "Stop looking" : "Cancel this invite"}</Button>
+            </div>
+            {!playingAsGuest && <YourMove waiting joining />}
           </div>
         )}
         <PlayerStrip
@@ -423,11 +519,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           under={<Took state={timeline.shown} by={myColor === "w" ? "b" : "w"} />}
           instead={beside ? undefined : tip}
         >
-          {reservesFitBars(state) && <BarReserves state={timeline.shown} color={opponentColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
+          {reservesFitBars(state) && <BarReserves state={timeline.shown} color={opponentColor} selectedDrop={null} onSelectDrop={() => {}} disabled onLook={lookAtSpare(opponentColor)} />}
         </PlayerStrip>
 
         {match.status === "ready_check" && amPlayer && (
-          <div className="w-full board-width prism-panel rounded-xl border p-4 text-center space-y-2">
+          <div className="w-full board-width prism-panel rounded-xl border p-3 text-center space-y-2">
             <h2 className="title-card">You're both here</h2>
             <p className="text-sm text-muted-foreground">The clock starts when you both tap Ready.</p>
             <div className="flex items-center justify-center gap-4 text-sm">
@@ -438,9 +534,14 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                 You: {myReady ? "ready" : "not yet"}
               </span>
             </div>
-            <Button onClick={handleReady} disabled={myReady || readyBusy} className="w-full">
-              {myReady ? "Waiting for your opponent" : readyBusy ? "One moment…" : "Ready"}
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={handleReady} disabled={myReady || readyBusy || leaving} className="min-h-11 flex-1">
+                {myReady ? "Waiting for your opponent" : readyBusy ? "One moment…" : "Ready"}
+              </Button>
+              <Button variant="outline" onClick={handleBackOut} disabled={leaving || readyBusy} className="min-h-11">
+                {leaving ? "One moment…" : "Back out"}
+              </Button>
+            </div>
           </div>
         )}
 
@@ -449,8 +550,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             state={state}
             color={amPlayer ? myColor : "w"}
             selectedDrop={selectedDrop}
-            onSelectDrop={setSelectedDrop}
-            disabled={!amPlayer || terminal || match.status !== "active" || match.turn !== myColor}
+            onSelectDrop={pickDrop}
+            disabled={!myTurn}
+            onLook={lookAtSpare(amPlayer ? myColor : "w")}
           />
         )}
 
@@ -464,7 +566,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             dropPiece={selectedDrop}
             dropTargets={selectedDrop ? legalDropSquares(selectedDrop) : []}
             onDrop={(id, to) => tryDrop(id, to)}
-            disabled={!amPlayer || terminal || match.status !== "active" || match.turn !== myColor || timeline.past}
+            disabled={!myTurn}
+            explore={explore}
             onSelectionChange={setHeld}
           />
         </div>
@@ -483,11 +586,19 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               state={timeline.shown}
               color={myColor}
               selectedDrop={selectedDrop}
-              onSelectDrop={setSelectedDrop}
-              disabled={!amPlayer || terminal || match.status !== "active" || match.turn !== myColor || timeline.past}
+              onSelectDrop={pickDrop}
+              disabled={!myTurn}
+              onLook={lookAtSpare(myColor)}
             />
           )}
         </PlayerStrip>
+
+        {match.status === "aborted" && amPlayer && (
+          <div className="w-full board-width prism-panel space-y-3 rounded-xl border p-3 text-center">
+            <p className="text-sm">{(lastBackOut(events)?.actor_id ?? meId) !== meId ? "Your opponent had to go before the start. Nobody loses." : "This game never started, so nobody loses."}</p>
+            <Button variant="outline" className="min-h-11 w-full" onClick={home}>{playingAsGuest ? "See the games" : "Other games"}</Button>
+          </div>
+        )}
 
         {match.status === "finished" && (
           <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
@@ -591,8 +702,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       )}
       <GameTools>
         <TimelineTools timeline={timeline} />
-        {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
-          <MatchChatPanel matchId={matchId} meId={meId} />
+        {canChat && opponentId && (
+          <MatchChatPanel matchId={matchId} meId={meId} opponentId={opponentId} opponentName={opponentName ?? "Your opponent"} />
+        )}
+        {ways.length > 0 && (
+          match.status === "active" && amPlayer
+            ? <EndTool label="End" title="End or leave the game" ways={ways} />
+            : <EndTool label="Leave" title="Leave the game" icon={DoorOpen} ways={ways} />
         )}
         <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
           <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>

@@ -1,16 +1,20 @@
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
+import type { GameState, MoveTarget, Piece, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
+import { lookAt } from "@/game/look";
 import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, prismForbids } from "@/game/moves";
 import { squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
 import { useMoveFx } from "@/fx/useMoveFx";
+
+/** Why nothing moves, said once at a time. */
+export const ONLY_LOOKING = "only-looking";
 
 /** One toast, however often someone taps elsewhere between two steps. */
 const SECOND_STEP = "second-step";
@@ -28,6 +32,9 @@ interface BoardProps {
   dropTargets?: Square[];
   onDrop?: (pieceId: PieceId, to: Square) => boolean;
   disabled?: boolean;
+  /** While it's disabled, a tap on any piece still shows where it can go, and never moves it.
+   *  The words say why, to someone who tries. */
+  explore?: string;
   /** Notified whenever the on-board selection changes (or clears). */
   onSelectionChange?: (sq: Square | null) => void;
   /** Allow clicking an opponent piece to inspect its move/attack pattern.
@@ -37,11 +44,16 @@ interface BoardProps {
   showHints?: boolean;
 }
 
-export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect = false, showHints = true, quiet }: BoardProps) {
+export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore }: BoardProps) {
   const { board: theme } = useLooks();
   const fx = useMoveFx(state, quiet);
   const [selected, setSelected] = useState<Square | null>(null);
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
+  // Set while the selected piece is only being looked at. It stays that way when the turn
+  // comes, so a tap meant for looking is never a move.
+  const [looked, setLooked] = useState<Piece | null>(null);
+  const looksOnly = !!disabled && explore !== undefined;
+  const looking = !!selected && !!looked;
 
   useEffect(() => { onSelectionChange?.(selected); }, [selected, onSelectionChange]);
 
@@ -50,20 +62,39 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   useEffect(() => {
     const ph = state.pendingHand;
     if (!ph) return;
+    if (looksOnly && looked) return; // the other player's turn, and they're looking at something
+    setLooked(null);
     setSelected({ r: ph.r, c: ph.c });
     // Once that turn is over, let go of the piece, or the other player is left
     // looking at its moves.
     return () => setSelected((s) => (s?.r === ph.r && s.c === ph.c ? null : s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.pendingHand?.r, state.pendingHand?.c]);
 
+  // A piece in hand when the turn ends, or when they step back through the game: now it's to look at.
+  useEffect(() => {
+    if (!looksOnly || !selected) return;
+    const p = state.board[selected.r]?.[selected.c] ?? null;
+    setLooked(p);
+    if (!p) setSelected(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [looksOnly]);
+  // The piece they look at was taken or has moved.
+  useEffect(() => {
+    if (!selected || !looked) return;
+    const p = state.board[selected.r]?.[selected.c];
+    if (p?.id === looked.id && p.color === looked.color) return;
+    setSelected(null);
+    setLooked(null);
+  }, [state, selected, looked]);
 
   const rows = state.board.length;
   const cols = state.board[0]?.length ?? 0;
   const selectedPieceForInspect = selected ? state.board[selected.r][selected.c] : null;
   const isEnemyInspect = !!selectedPieceForInspect && selectedPieceForInspect.color !== humanColor;
-  const selectedTargets = isEnemyInspect && selected
-    ? moveTargetsFrom(state, selected, false)
-    : legalFor(selected ?? dragFrom);
+  const lookTargets = useMemo(() => (looked && selected ? lookAt(state, selected) : null), [state, selected, looked]);
+  const selectedTargets = lookTargets
+    ?? (isEnemyInspect && selected ? moveTargetsFrom(state, selected, false) : legalFor(selected ?? dragFrom));
   const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const walkToo = new Set(selectedTargets.filter((t) => t.walks).map((t) => squareKey(t.square)));
   const last = state.history[state.history.length - 1];
@@ -243,8 +274,34 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     return () => { clearTimeout(timer); toast.dismiss(SECOND_STEP); };
   }, [owesStep]);
 
+  const look = (sq: Square) => {
+    const p = state.board[sq.r][sq.c];
+    const again = !!selected && ((selected.r === sq.r && selected.c === sq.c) || (selectedPartner?.r === sq.r && selectedPartner.c === sq.c));
+    if (p && !again && (p.color === humanColor || allowEnemyInspect !== false)) {
+      setSelected(sq);
+      setLooked(p);
+    } else if (!p && looked?.color === humanColor && targetKindBySquare.has(`${sq.r},${sq.c}`)) {
+      toast.message(explore, { id: ONLY_LOOKING });
+    } else {
+      setSelected(null);
+      setLooked(null);
+    }
+  };
+
   const handleSquareClick = (sq: Square) => {
-    if (disabled) return;
+    if (disabled) {
+      if (looksOnly) look(sq);
+      return;
+    }
+    if (looked) {
+      // Picked before it was their turn. This first tap only picks.
+      setLooked(null);
+      if (!owesStep && !dropPiece) {
+        const p = state.board[sq.r][sq.c];
+        setSelected(p && (p.color === humanColor || allowEnemyInspect) ? sq : null);
+        return;
+      }
+    }
     if (owesStep) {
       // The turn isn't over, so nothing else can move. Its own square means staying there.
       if (onMove(pendingHand, sq)) {
@@ -296,10 +353,14 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
 
   };
 
+  // Filled where the piece can go now, a thin ring where someone only looks.
+  const dot = (color: string): React.CSSProperties => (looking ? { boxShadow: `inset 0 0 0 2px ${color}` } : { background: color });
+
   // Aspect ratio: cols / rows
   const grid = (
     <div
-      className="relative isolate grid w-full rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border"
+      data-looking={looking || undefined}
+      className="relative isolate grid w-full rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border data-[looking]:[&>div>svg]:opacity-60"
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -364,7 +425,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               onDragOver={(e) => { if (dragFrom) e.preventDefault(); }}
               onDrop={(e) => {
                 e.preventDefault();
-                if (dragFrom) { onMove(dragFrom, sq); setDragFrom(null); setSelected(null); }
+                if (dragFrom && !disabled) { onMove(dragFrom, sq); setDragFrom(null); setSelected(null); }
               }}
             >
               {isLast && (
@@ -391,12 +452,12 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               {juggFoot && (
                 <div className="absolute inset-0 pointer-events-none"
                   style={{
-                    background: "color-mix(in oklab, var(--color-board-legal) 30%, transparent)",
+                    background: looking ? undefined : "color-mix(in oklab, var(--color-board-legal) 30%, transparent)",
                     boxShadow: "inset 0 0 0 2px var(--color-board-legal)",
                   }} />
               )}
               {isSelected && (
-                <div className="absolute inset-0 pointer-events-none" style={{ background: "var(--color-board-highlight)" }} />
+                <div className="absolute inset-0 pointer-events-none" style={looking ? { boxShadow: "inset 0 0 0 3px var(--color-board-highlight)" } : { background: "var(--color-board-highlight)" }} />
               )}
               {isPendingHandSquare && staying && (
                 <>
@@ -430,11 +491,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               )}
               {markerKind === "move" && (
                 <div className="absolute z-[2] rounded-full pointer-events-none"
-                  style={{ width: "30%", height: "30%", background: "var(--color-board-legal)" }} />
+                  style={{ width: "30%", height: "30%", ...dot("var(--color-board-legal)") }} />
               )}
               {(markerKind === "attack" || markerKind === "castle") && (
                 <div className="absolute z-[2] rounded-full pointer-events-none"
-                  style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
+                  style={{ width: "30%", height: "30%", ...dot("var(--color-board-attack)") }} />
               )}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
                 <ShootMark
@@ -444,8 +505,8 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 />
               )}
               {markerKind === "capture" && !juggFoot && (
-                <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"
-                  style={{ borderColor: "var(--color-board-capture)", boxShadow: "inset 0 0 0 4px var(--color-board-capture)" }} />
+                <div className={`absolute z-[2] inset-1 rounded-full pointer-events-none ${looking ? "" : "ring-4"}`}
+                  style={{ borderColor: "var(--color-board-capture)", boxShadow: `inset 0 0 0 ${looking ? 2 : 4}px var(--color-board-capture)` }} />
               )}
               {markerKind === "swap" && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none"

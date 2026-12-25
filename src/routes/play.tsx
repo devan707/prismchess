@@ -59,6 +59,7 @@ import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Gift, Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
+import { EndTool } from "@/components/chess/EndTool";
 import { ask } from "@/components/ui/ask";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
@@ -401,6 +402,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             dropTargets={dropTargets}
             onDrop={(id, to) => viewingPast ? false : tryDrop(id, to)}
             disabled={viewingPast || terminal}
+            explore={viewingPast ? "You're looking back. Go forward to make a move." : "This game is over."}
             onSelectionChange={handleSelectionChange}
             allowEnemyInspect={enemyInspect}
             showHints={showHints}
@@ -510,6 +512,17 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         )}
         <TimelineTools timeline={timeline} />
         <span id={BOARD_TOOLS} className="contents" />
+        {!terminal && (
+          <EndTool
+            label="End"
+            title="End or leave the game"
+            ways={[
+              ...(standard ? [{ icon: Handshake, label: offering ? "Asking…" : "Offer a draw", line: "If the computer says yes, nobody wins.", onPick: () => void handleDraw(), disabled: !canOfferDraw }] : []),
+              { icon: Flag, label: "Resign", line: "The computer gets the win.", onPick: () => void handleResign(), danger: true },
+              { icon: DoorOpen, label: "Leave the game", line: "It isn't saved, so you'd start over.", onPick: () => void handleQuit() },
+            ]}
+          />
+        )}
         <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
           <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
           <SheetContent className="overflow-y-auto">

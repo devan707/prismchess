@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { useAnimations } from "@/fx/prefs";
+import { NOTICES_CHANGED } from "@/lib/match-notices";
 import {
   listMyNotifications,
   markNotificationRead,
@@ -58,7 +59,9 @@ export function NotificationsBell() {
   useEffect(() => {
     void load();
     const t = setInterval(() => { void load(); }, 60_000);
-    return () => clearInterval(t);
+    const now = () => void load();
+    window.addEventListener(NOTICES_CHANGED, now);
+    return () => { clearInterval(t); window.removeEventListener(NOTICES_CHANGED, now); };
   }, [load]);
 
   // Refresh when opened to catch immediate updates.
