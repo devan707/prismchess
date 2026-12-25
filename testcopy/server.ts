@@ -232,14 +232,17 @@ type Ready = { name: string; line: string; design: unknown; meta: { id: string; 
 const ready = games as unknown as Record<string, Ready>;
 const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
-const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
+const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/start?m=ready", "1. Someone joined your challenge", "Alone. You have 2 minutes to tap Ready. Tap it, or let the time run out."],
-  ["/start?m=joined", "2. You joined someone's challenge", "Alone. They have 2 minutes to start, and nobody is there. See what you're offered."],
-  ["/start?m=down", "3. You came back too late", "Alone. Your challenge came off the list. One tap puts it back up."],
-  ["/players?as=1&to=/multiplayer", "4. Two players: post a challenge", "On this phone you're Test Player. Tap New game."],
-  ["/players?as=2&to=/multiplayer", "5. Two players: join it", "On a second phone, or an incognito tab. You're Mossy Rook."],
+  ["/players?as=1&to=/", "1. Home and Play", "You're Test Player. Hearts, comments, plays and share are on every card."],
+  ["/players?as=1&to=/g/the-knight-before-christmas-test", "2. A game with many comments", "Reply, like a comment, or share it to the forum."],
+  ["/players?as=2&to=/g/the-knight-before-christmas-test", "3. Your own game", "You're Mossy Rook, its maker. You can turn comments off here."],
+  ["/try?g=mate", "4. One move from winning", "Queen to g7, then see what comes up after the game."],
+  ["/play-same", "5. Two people on one phone", "Classic Chess on the same device."],
+  ["/players?as=out&to=/", "6. Without an account", "Tap a heart, then sign up with any made-up email. You come back to the same spot."],
+  ["/players?as=new", "7. Signing up", "Ends with the notifications screen."],
+  ["/players?as=4&to=/", "8. An account that's already there", "You're Quiet Otter. The same question, once, over Home."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
@@ -294,7 +297,7 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
     await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
   }
   if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${n === "back" ? 'const w=new Set(JSON.parse(localStorage.getItem("tutorials:seen")||"[]"));w.add("intro");localStorage.setItem("tutorials:seen",JSON.stringify([...w]));' : ""}${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/?=-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);for(const x of Object.keys(localStorage))if(x.startsWith("pc:askedToNotify")||x.startsWith("pc:closedReminders"))localStorage.removeItem(x);${s && /^[1-35-9]$/.test(n) ? `localStorage.setItem("pc:askedToNotify:${s.user.id}","1");` : ""}${n === "back" ? 'const w=new Set(JSON.parse(localStorage.getItem("tutorials:seen")||"[]"));w.add("intro");localStorage.setItem("tutorials:seen",JSON.stringify([...w]));' : ""}${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/?=-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // What this browser keeps: whether the notification worker registers, and how long pages and files stay stored, here and on the live game.
@@ -379,6 +382,8 @@ Bun.serve<WsData>({
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 7 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
+    if (u.pathname === "/play-same") return begin({ ...ready["2d"], meta: { ...ready["2d"].meta, setup: { opponent: "same", level: "easy", color: "w", minutes: null, increment: 0 } } as never });
+    if (u.pathname.startsWith("/test-covers/")) { const f = Bun.file(new URL(`./covers/${u.pathname.slice(13).replace(/[^\w.-]/g, "")}`, import.meta.url)); return (await f.exists()) ? new Response(f, { headers: { "cache-control": "public, max-age=3600" } }) : no("Not found", 404); }
     if (u.pathname === "/stored") return stored();
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
