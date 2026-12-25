@@ -25,6 +25,8 @@ import {
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
+import { FirstGame } from "@/components/prompts/FirstGame";
+import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
@@ -260,6 +262,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   const finished = amPlayer && match.status === "finished";
   useEffect(() => { if (finished) noteFinished(); }, [finished]);
+  const firstGame = useReminder("first-game", finished && !playingAsGuest);
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
@@ -473,6 +476,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
+        {firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
         <div className="w-full board-width space-y-3">
           <MoveHistory state={state} />

@@ -18,3 +18,19 @@ INSERT INTO public.forum_replies (topic_id, author_id, body, created_at) VALUES
   ('00000000-0000-4000-8000-00000000f001', '00000000-0000-4000-8000-000000000005', 'Keep a knight next to your king. It takes the square the Dragon wants.', now() - interval '1 day'),
   ('00000000-0000-4000-8000-00000000f002', '00000000-0000-4000-8000-000000000003', 'On 6×6 it can reach most of the board in two moves, so I would make it worth four points.', now() - interval '2 hours');
 UPDATE public.forum_topics t SET last_activity_at = (SELECT max(created_at) FROM public.forum_replies r WHERE r.topic_id = t.id) WHERE EXISTS (SELECT 1 FROM public.forum_replies r WHERE r.topic_id = t.id);
+
+-- Ivy and Basil, to see the reminders. Ivy has done nothing yet. Basil shared a game and has been away.
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-4000-8000-00000000000a', 'ivy@prism.test'), ('00000000-0000-4000-8000-00000000000b', 'basil@prism.test') ON CONFLICT DO NOTHING;
+UPDATE public.profiles SET username = v.username, display_name = v.name, onboarded = true, age_confirmed = true, avatar = v.avatar,
+  tos_version = p.tos_version, privacy_version = p.privacy_version, tos_accepted_at = now(), email_choice_at = now()
+  FROM (VALUES ('00000000-0000-4000-8000-00000000000a'::uuid, 'ivy_pawn', 'Ivy Pawn', NULL), ('00000000-0000-4000-8000-00000000000b'::uuid, 'basil_stone', 'Basil Stone', '♜')) v(id, username, name, avatar),
+       (SELECT tos_version, privacy_version FROM public.profiles WHERE id = '00000000-0000-4000-8000-000000000002') p
+ WHERE profiles.id = v.id;
+INSERT INTO public.published_games (id, author_id, slug, name, description, design)
+  SELECT '00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-00000000000b', 'siege-at-dawn-b1', 'Siege at Dawn', 'Castle Siege, with a faster start.', design FROM public.published_games WHERE slug = 'castle-siege-jqopj';
+INSERT INTO public.game_comments (game_id, author_id, body) VALUES
+  ('00000000-0000-4000-8000-00000000e001', '00000000-0000-4000-8000-000000000002', 'The Trebuchets make the first ten moves so tense. Did you try it on a smaller board?');
+INSERT INTO public.notifications (user_id, kind, title, body, link, created_at) VALUES
+  ('00000000-0000-4000-8000-00000000000b', 'made_liked', 'Quiet Otter likes your game', 'Siege at Dawn', '/g/siege-at-dawn-b1', now() - interval '3 hours'),
+  ('00000000-0000-4000-8000-00000000000b', 'game_comment', 'Mossy Rook commented on your game', 'Siege at Dawn', '/g/siege-at-dawn-b1', now() - interval '1 hour');

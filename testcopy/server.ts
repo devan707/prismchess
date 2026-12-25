@@ -24,9 +24,11 @@ const claimsOf = (req: Request): Record<string, any> | null => {
   return JSON.parse(Buffer.from(p, "base64url").toString());
 };
 const subOf = (token = "") => claimsOf(new Request("http://x", { headers: { authorization: `Bearer ${token}` } }))?.sub;
+// What the game keeps on an account, such as which reminders were closed.
+const kept = new Map<string, Record<string, unknown>>();
 const userJson = (id: string, email: string) => ({
   is_anonymous: !email,
-  id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {},
+  id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: kept.get(id) ?? {},
   identities: [], created_at: new Date().toISOString(), email_confirmed_at: new Date().toISOString(),
 });
 const session = (id: string, email: string) => ({
@@ -40,7 +42,7 @@ const no = (msg: string, status = 400) => json({ code: status, error_code: "test
 
 async function auth(req: Request, u: URL): Promise<Response> {
   const path = u.pathname.slice("/auth/v1".length);
-  const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+  const body = req.method === "POST" || req.method === "PUT" ? await req.json().catch(() => ({})) : {};
   const email = String(body.email ?? "").trim().toLowerCase();
   if (path === "/token" && u.searchParams.get("grant_type") === "refresh_token") {
     const [id, sig] = String(body.refresh_token ?? "").split("~");
@@ -67,7 +69,9 @@ async function auth(req: Request, u: URL): Promise<Response> {
     await sql`insert into auth.users(id, email, raw_user_meta_data) values (${id}, ${email}, ${body.data ?? {}})`;
     return json(session(id, email));
   }
-  if (path === "/user") { const c = claimsOf(req); return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
+  if (path === "/user") { const c = claimsOf(req);
+    if (c?.sub && req.method === "PUT" && body.data) kept.set(c.sub, { ...kept.get(c.sub), ...body.data });
+    return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
   if (path === "/logout") return new Response(null, { status: 204, headers: cors });
   if (path === "/.well-known/jwks.json") return json({ keys: [] });
   return no("Google sign-in and email links don't work on the test copy. Use an email and any password.");
@@ -184,13 +188,17 @@ ${link("9", "Test Boss", "also sees the staff pages, under More")}
 ${link("new", "A brand new player", "starts at sign-up setup")}
 ${link("3", "Penny Forks", "joined before the new terms, so the terms notice shows")}
 ${link("out", "A first-time visitor", "no account, and nothing played yet")}
+<h2>See the reminders</h2><p>Tapping a name again starts their reminders over.</p>
+${link("a", "Ivy Pawn", "just finished sign-up: the Get started card, then the first game, first piece and first post")}
+${link("b", "Basil Stone", "someone commented on their game while they were away")}
 <p>To see every attack animation, open <a href="/g/attack-show-n784c">Attack Show</a> and tap a piece, then a target.</p>
 <p>Everything resets when the copy goes to sleep.</p>`);
   }
   let s: ReturnType<typeof session> | null = null;
   if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
-  else if (/^[1-9]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();sessionStorage.clear();" : ""}localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
+  if (s) kept.delete(s.user.id);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more

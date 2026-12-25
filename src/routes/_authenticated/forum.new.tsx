@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AppShell } from "@/components/shell/AppShell";
 import { errorText, PostingAs } from "@/components/forum/parts";
+import { FirstPost } from "@/components/prompts/FirstPost";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,6 +79,7 @@ function NewTopicPage() {
   return (
     <AppShell title="New topic" back="/forum" width="narrow">
       <form onSubmit={submit} className="space-y-4">
+        <FirstPost writing />
         {share && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 py-1 pl-3 pr-1 text-sm">
             <span className="inline-flex min-w-0 items-center gap-2">
