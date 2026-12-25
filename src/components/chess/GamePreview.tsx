@@ -7,6 +7,7 @@ import { PieceById } from "./PieceGlyph";
 import { JuggernautGlyph, juggernautPose } from "./JuggernautGlyph";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
+import { useBackCloses } from "@/hooks/useBackCloses";
 import { squareStyle, useLooks, VariantLooks } from "@/looks/context";
 
 interface Props {
@@ -36,6 +37,7 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
     [design.customPieces],
   );
   const [activePieceId, setActivePieceId] = useState<string | null>(null);
+  useBackCloses(!!activePieceId, () => setActivePieceId(null));
   const activeDef: PieceDef | undefined = activePieceId ? registry[activePieceId] : undefined;
 
   // Map placements by `${r},${c}` for O(1) lookup.

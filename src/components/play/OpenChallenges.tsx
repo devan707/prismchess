@@ -3,7 +3,8 @@ import { GameCover } from "@/components/GameCover";
 import { Row, Section } from "@/components/home/Section";
 import { Plus } from "@/components/icons";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
-import type { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
+import { ChallengeDetails } from "@/components/multiplayer/ChallengeDetails";
+import type { Challenge, useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { shortTimeControl } from "@/lib/time-control";
@@ -18,6 +19,7 @@ export function OpenChallenges({ lobby, pictureOf }: {
 }) {
   const { open, refresh, join, cancel, busy } = lobby;
   const [posting, setPosting] = useState(false);
+  const [looking, setLooking] = useState<Challenge | null>(null);
   return (
     <Section title="Open challenges" to={open?.length ? "/multiplayer" : undefined} more="See all">
       {!open?.length ? (
@@ -27,8 +29,8 @@ export function OpenChallenges({ lobby, pictureOf }: {
         </Card>
       ) : (
         <Row>
-          {open.slice(0, SHOWN).map((c, i) => (
-            <Card key={c.id ?? `${i}:${c.game}`} className="flex w-72 shrink-0 snap-start overflow-hidden">
+          {open.slice(0, SHOWN).map((c) => (
+            <Card key={c.id} className="flex w-72 shrink-0 snap-start overflow-hidden">
               <GameCover name={c.game} id={c.game} src={pictureOf(c.game)} className="w-28 shrink-0" lines={3} />
               <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
                 <div className="text-xs leading-snug text-muted-foreground">
@@ -36,9 +38,12 @@ export function OpenChallenges({ lobby, pictureOf }: {
                   <p>{shortTimeControl(c.time)}</p>
                   <p>{c.mine === (c.color === "b") ? "You play White" : "You play Black"}</p>
                 </div>
-                {c.mine
-                  ? <Button size="sm" variant="outline" className="min-h-11" onClick={() => cancel(c)}>Cancel</Button>
-                  : <Button size="sm" className="min-h-11" disabled={busy !== null} onClick={() => join(c)} aria-label={`Join ${c.who ?? "a player"} at ${c.game}`}>Join</Button>}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button size="sm" variant="outline" className="min-h-11 px-1" onClick={() => setLooking(c)} aria-label={`Details of ${c.game}`}>Details</Button>
+                  {c.mine
+                    ? <Button size="sm" variant="outline" className="min-h-11 px-1" onClick={() => cancel(c)}>Cancel</Button>
+                    : <Button size="sm" className="min-h-11 px-1" disabled={busy !== null} onClick={() => join(c)} aria-label={`Join ${c.who ?? "a player"} at ${c.game}`}>Join</Button>}
+                </div>
               </div>
             </Card>
           ))}
@@ -51,6 +56,7 @@ export function OpenChallenges({ lobby, pictureOf }: {
           </button>
         </Row>
       )}
+      {looking && <ChallengeDetails challenge={looking} lobby={lobby} onClose={() => setLooking(null)} />}
       <CreateChallengeDialog open={posting} onOpenChange={setPosting} onCreated={refresh} />
     </Section>
   );
