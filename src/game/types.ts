@@ -1,3 +1,6 @@
+import type { PieceFx } from "@/fx/types";
+import type { PieceLook, VariantArt } from "@/looks/types";
+
 export type Color = "w" | "b";
 
 // Piece identifiers. Built-in:
@@ -59,6 +62,12 @@ export interface PieceDef {
   /** Optional uploaded image URL (PNG 300×300 with transparent background).
    *  When set, takes precedence over `glyph`/`emoji` for rendering. */
   imageUrl?: string;
+  /** What the piece wears, for display only. Wins over `imageUrl` and `glyph`.
+   *  See docs/looks.md. */
+  look?: PieceLook;
+  /** Attack animations the maker picked, for display only.
+   *  See docs/attack-animations.md. */
+  fx?: PieceFx;
   /** Movement (and capture if `capture` not given). Legacy single-pattern. */
   movement?: MovementSpec;
   /** Optional separate capture pattern. */
@@ -75,6 +84,10 @@ export interface PieceDef {
     spec: MovementSpec;
     timing: "before" | "after" | "replace";
   };
+  /** Movement is drawn from its owner's side: up is toward the opponent, for
+   *  White and Black alike. Pieces saved before version 1.2 don't have this and
+   *  keep moving the way they always did, so older games don't change. */
+  facesForward?: true;
   /** Special hand-coded behavior. */
   special?: "pawn" | "dragon" | "portal" | "necromancer" | "shapeshifter" | "juggernaut" | "assassin" | "wizard" | "prism" | "archer" | "shadowKnight" | "twinTower";
   /** Royal: loss of all royal pieces of a color = game over. */
@@ -170,9 +183,20 @@ export interface GameState {
    *  set, so you can only promote into pieces actually present in the
    *  starting game. */
   startingPieceIds?: PieceId[];
+  /** How often each position has come up in this game, and how often this one
+   *  has. Filled in by `applyMove` in rules.ts. The third time is a draw. */
+  seen?: Record<string, number>;
+  repeats?: number;
+  /** Set for normal chess only. Turns on the draw rules that count on it. */
+  standard?: true;
+  /** Normal chess: moves by either side since a pawn moved or a piece was taken. */
+  quietPlies?: number;
 }
 
-export type Difficulty = "easy" | "medium" | "hard";
+/** Normal chess has all six. Other variants use the middle three. */
+export type Difficulty = "beginner" | "easy" | "medium" | "hard" | "expert" | "master";
+/** The levels of the game's own engine, which plays every variant. */
+export type VariantDifficulty = Extract<Difficulty, "easy" | "medium" | "hard">;
 
 /** Designer-level configuration. */
 export interface Placement {
@@ -190,4 +214,7 @@ export interface Design {
   reserves: { w: Reserves; b: Reserves };
   /** Pieces defined (or overridden) by the user, keyed by id. */
   customPieces: PieceDef[];
+  /** Set, board and one-off looks the maker picked. Display only: the rules
+   *  and the computer opponent never read it. */
+  art?: VariantArt;
 }

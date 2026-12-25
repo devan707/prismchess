@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { cleanDesignArt } from "@/lib/art-url";
+import type { Design } from "@/game/types";
 
 // ===== Helpers =====
 function canonicalPair(a: string, b: string): [string, string] {
@@ -288,6 +290,10 @@ export const sendDm = createServerFn({ method: "POST" })
         url: `/messages/${data.threadId}`,
         tag: `dm:${data.threadId}`,
       });
+      const { bellAboutMessage } = await import("./player-message.server");
+      await bellAboutMessage(recipient, data.threadId, senderName).catch((e) =>
+        console.warn("[dm] bell notice failed:", (e as Error).message),
+      );
     }
 
     return inserted;
@@ -302,6 +308,13 @@ export const markDmRead = createServerFn({ method: "POST" })
       .update({ read_at: new Date().toISOString() })
       .eq("thread_id", data.threadId)
       .neq("sender_id", context.userId)
+      .is("read_at", null);
+    // Reading the conversation answers its bell notice too.
+    await context.supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", context.userId)
+      .eq("link", `/messages/${data.threadId}`)
       .is("read_at", null);
     return { ok: true };
   });
@@ -365,6 +378,17 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
+/** A variant without its look: a new coat of paint isn't a new variant. */
+function rulesOf(design: unknown): unknown {
+  if (!design || typeof design !== "object") return design;
+  const { art: _art, ...rules } = design as Record<string, unknown>;
+  void _art;
+  if (Array.isArray(rules.customPieces)) {
+    rules.customPieces = rules.customPieces.map((p) => (p && typeof p === "object" ? { ...p, look: undefined, fx: undefined } : p));
+  }
+  return JSON.parse(JSON.stringify(rules));
+}
+
 // Admin/mod helper inline (avoid cross-file import cycle).
 async function _callerIsModOrAdmin(ctx: { supabase: any; userId: string }): Promise<boolean> {
   const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId);
@@ -385,6 +409,8 @@ export const publishGame = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const nameLower = data.name.toLowerCase();
+    // Pictures only from our own approval, never any other web address.
+    data.design = cleanDesignArt(data.design as unknown as Design) as unknown as Record<string, unknown>;
 
     // If updating an existing record, verify ownership OR admin/mod, then update.
     if (data.gameId) {
@@ -407,7 +433,7 @@ export const publishGame = createServerFn({ method: "POST" })
       const rows = siblings ?? [];
       const nameClash = rows.find((r) => r.id !== data.gameId && (r.name as string).toLowerCase() === nameLower);
       if (nameClash) throw new Error(`That author already has a variant named "${nameClash.name}". Choose a different name.`);
-      const dupDesign = rows.find((r) => r.id !== data.gameId && jsonEqual(r.design, data.design));
+      const dupDesign = rows.find((r) => r.id !== data.gameId && jsonEqual(rulesOf(r.design), rulesOf(data.design)));
       if (dupDesign) throw new Error(`This board is identical to "${dupDesign.name}". Update that one instead.`);
 
       const upd = supabase
@@ -446,7 +472,7 @@ export const publishGame = createServerFn({ method: "POST" })
     if (sameName) {
       throw new Error(`You already published a variant named "${sameName.name}". Open it from your library to update it instead of creating a new listing.`);
     }
-    const sameDesign = rows.find((r) => jsonEqual(r.design, data.design));
+    const sameDesign = rows.find((r) => jsonEqual(rulesOf(r.design), rulesOf(data.design)));
     if (sameDesign) {
       throw new Error(`This board is identical to your published variant "${sameDesign.name}". Update that one instead of publishing a duplicate.`);
     }
@@ -495,11 +521,8 @@ export const listPublishedGames = createServerFn({ method: "GET" })
       .limit(50);
     if (error) throw new Error(error.message);
     const rows = data ?? [];
-    const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
-    const profiles = authorIds.length
-      ? (await supa.from("profiles").select("id, username, display_name, avatar").in("id", authorIds)).data ?? []
-      : [];
-    const byId = new Map(profiles.map((p: { id: string; username: string; display_name: string | null; avatar: string | null }) => [p.id, p]));
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const byId = await publicProfiles(rows.map((r) => r.author_id));
     return rows.map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
   });
 
@@ -515,7 +538,7 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
-    const cols = "id, slug, name, description, like_count, comment_count, created_at, author_id, design";
+    const cols = "id, slug, name, description, like_count, comment_count, created_at, author_id, design, cover_url";
     const [newestRes, popularRes, archiveRes, featuredRes] = await Promise.all([
       supa.from("published_games").select(cols).eq("is_hidden", false).order("created_at", { ascending: false }).limit(10),
       supa.from("published_games").select(cols).eq("is_hidden", false).order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(10),
@@ -536,11 +559,8 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     const archive = archiveAll.filter((g) => !featuredIds.has(g.id));
 
     const all = [...newest, ...popular, ...archive, ...featuredPub];
-    const authorIds = Array.from(new Set(all.map((r) => r.author_id)));
-    const profiles = authorIds.length
-      ? (await supa.from("profiles").select("id, username, display_name, avatar").in("id", authorIds)).data ?? []
-      : [];
-    const byId = new Map(profiles.map((p: { id: string; username: string; display_name: string | null; avatar: string | null }) => [p.id, p]));
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const byId = await publicProfiles(all.map((r) => r.author_id));
     const decorate = (r: typeof newest[number]) => {
       const d = r.design as { rows?: number; cols?: number } | null;
       const { design: _design, ...rest } = r;
@@ -562,12 +582,14 @@ export const getPublishedGame = createServerFn({ method: "POST" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
+    // Links carry the slug; the play page only knows the id. Both work.
     const { data: game, error } = await supa
-      .from("published_games").select("*").eq("slug", data.slug).maybeSingle();
+      .from("published_games").select("*")
+      .eq(UuidSchema.safeParse(data.slug).success ? "id" : "slug", data.slug).maybeSingle();
     if (error) throw new Error(error.message);
     if (!game) return null;
-    const { data: author } = await supa
-      .from("profiles").select("id, username, display_name, avatar").eq("id", game.author_id).maybeSingle();
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const author = (await publicProfiles([game.author_id])).get(game.author_id) ?? null;
     // Resolve remix origin for credit display (only if origin still visible).
     let remixedFrom: { slug: string; name: string; author: { username: string; display_name: string | null } | null } | null = null;
     const remixId = (game as { remixed_from_id?: string | null }).remixed_from_id ?? null;
@@ -578,9 +600,7 @@ export const getPublishedGame = createServerFn({ method: "POST" })
         .eq("id", remixId)
         .maybeSingle();
       if (orig && !orig.is_hidden) {
-        const { data: origProf } = await supa
-          .from("profiles").select("username, display_name").eq("id", orig.author_id).maybeSingle();
-        remixedFrom = { slug: orig.slug, name: orig.name, author: (origProf ?? null) as { username: string; display_name: string | null } | null };
+        remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
     return { game, author, remixedFrom };
@@ -591,7 +611,7 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at")
+      .select("id, slug, name, description, like_count, comment_count, created_at, cover_url")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -666,6 +686,10 @@ export const toggleLike = createServerFn({ method: "POST" })
     const { error } = await context.supabase
       .from("game_likes").insert({ game_id: data.gameId, user_id: context.userId });
     if (error && error.code !== "23505") throw new Error(error.message);
+    if (!error) {
+      const { noticeLike } = await import("./made-notices.server");
+      await noticeLike("game", data.gameId, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
+    }
     return { liked: true };
   });
 
@@ -694,11 +718,8 @@ export const listComments = createServerFn({ method: "POST" })
       .order("created_at", { ascending: true })
       .limit(500);
     if (error) throw new Error(error.message);
-    const authorIds = Array.from(new Set((rows ?? []).map((r) => r.author_id)));
-    const profiles = authorIds.length
-      ? (await supa.from("profiles").select("id, username, display_name, avatar").in("id", authorIds)).data ?? []
-      : [];
-    const byId = new Map(profiles.map((p: { id: string; username: string; display_name: string | null; avatar: string | null }) => [p.id, p]));
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const byId = await publicProfiles((rows ?? []).map((r) => r.author_id));
     return (rows ?? []).map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
   });
 
@@ -715,6 +736,8 @@ export const addComment = createServerFn({ method: "POST" })
       .insert({ game_id: data.gameId, parent_id: data.parentId ?? null, author_id: context.userId, body: data.body })
       .select("id").single();
     if (error) throw new Error(error.message);
+    const { noticeComment } = await import("./made-notices.server");
+    await noticeComment(data.gameId, context.userId).catch((e) => console.warn("[comments] notice failed:", (e as Error).message));
     return inserted;
   });
 
@@ -733,7 +756,7 @@ export const deleteComment = createServerFn({ method: "POST" })
 export const submitReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
-    targetType: z.enum(["user","dm_message","match_message","comment","game"]),
+    targetType: z.enum(["user","dm_message","match_message","comment","game","forum_topic","forum_reply","piece","cover","avatar"]),
     targetId: UuidSchema,
     reason: z.string().trim().min(1).max(500),
   }).parse(i))
@@ -742,25 +765,17 @@ export const submitReport = createServerFn({ method: "POST" })
       .from("reports")
       .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason: data.reason });
     if (error) throw new Error(error.message);
+    // The report is saved. A failed notice must never fail it.
+    try {
+      const { notifyAdmins } = await import("./notify-admins.server");
+      await notifyAdmins({
+        kind: "report",
+        title: `New report about a ${data.targetType.replace("_", " ")}`,
+        body: data.reason,
+        link: "/admin/reports",
+      });
+    } catch (e) {
+      console.warn("[report] admin notice failed:", (e as Error).message);
+    }
     return { ok: true };
-  });
-
-// ============ PROFILE LOOKUP ============
-
-export const getPublicProfile = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => z.object({ username: z.string().min(1).max(40) }).parse(i))
-  .handler(async ({ data }) => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data: profile } = await supa
-      .from("profiles").select("id, username, display_name, avatar, created_at").eq("username", data.username).maybeSingle();
-    if (!profile) return null;
-    const { data: games } = await supa
-      .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at")
-      .eq("author_id", profile.id)
-      .order("created_at", { ascending: false });
-    return { profile, games: games ?? [] };
   });

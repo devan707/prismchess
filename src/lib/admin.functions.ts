@@ -241,13 +241,16 @@ export const adminCancelMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertMod(context);
-    const { error } = await context.supabase.from("matches").update({
+    // Staff aren't players in the match, so the server does this after the check above.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: closed, error } = await supabaseAdmin.from("matches").update({
       status: "finished",
       result: "draw",
-      result_reason: data.reason ? `admin_cancel:${data.reason}` : "admin_cancel",
+      result_reason: "aborted",
       finished_at: new Date().toISOString(),
-    }).eq("id", data.matchId);
+    }).eq("id", data.matchId).in("status", ["open", "ready_check", "active"]).select("id");
     if (error) throw new Error(error.message);
+    if (!closed?.length) throw new Error("That game is already over.");
     await log(context, "match.cancel", "match", data.matchId, { reason: data.reason ?? null });
     return { ok: true };
   });
@@ -256,7 +259,8 @@ export const adminPurgeStaleChallenges = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertMod(context);
-    const { data, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("matches").delete()
       .eq("status", "open")
       .lt("expires_at", new Date().toISOString())
@@ -279,7 +283,19 @@ export const adminListReports = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return data ?? [];
+    // Show what a reported forum post says and where it is.
+    const replyIds = (data ?? []).filter((r) => r.target_type === "forum_reply").map((r) => r.target_id);
+    const replies = new Map<string, { topic_id: string; body: string }>();
+    if (replyIds.length) {
+      const { data: found } = await context.supabase.from("forum_replies").select("id, topic_id, body").in("id", replyIds);
+      for (const f of found ?? []) replies.set(f.id, { topic_id: f.topic_id, body: f.body.slice(0, 500) });
+    }
+    const topicIds = (data ?? []).filter((r) => r.target_type === "forum_topic").map((r) => r.target_id);
+    if (topicIds.length) {
+      const { data: found } = await context.supabase.from("forum_topics").select("id, title, body").in("id", topicIds);
+      for (const f of found ?? []) replies.set(f.id, { topic_id: f.id, body: `${f.title}\n${f.body}`.slice(0, 500) });
+    }
+    return (data ?? []).map((r) => ({ ...r, reply: replies.get(r.target_id) ?? null }));
   });
 
 export const adminResolveReport = createServerFn({ method: "POST" })
@@ -413,20 +429,34 @@ export const adminGetStats = createServerFn({ method: "GET" })
     await assertMod(context);
     const sb = context.supabase;
     const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [users, signups7, activeMatches, finished7, topVariants, topPieces] = await Promise.all([
       sb.from("profiles").select("id", { count: "exact", head: true }),
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
-      sb.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
-      sb.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
-      sb.from("variant_plays").select("variant_key, plays").order("plays", { ascending: false }).limit(10),
+      supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
+      supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
+      sb.from("variant_play_stats").select("variant_key, total_plays").order("total_plays", { ascending: false }).limit(10),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
     ]);
+    // A play is counted under a key: "builtin:mini-6", "published:<id>", "saved:<id>",
+    // "draft:8x8:32" for one tried from Create, or a bare id.
+    const { BUILTIN_GAMES } = await import("@/game/library");
+    const played: { variant_key: string | null; total_plays: number | null }[] = topVariants.data ?? [];
+    const idOf = (key: string | null) => (key ?? "").split(":").pop() ?? "";
+    const ids = played.map((v) => idOf(v.variant_key)).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const shared = ids.length ? (await sb.from("published_games").select("id, name").in("id", ids)).data ?? [] : [] as { id: string; name: string }[];
+    const nameOf = (key: string | null) => {
+      const id = idOf(key);
+      return shared.find((g: { id: string; name: string }) => g.id === id)?.name
+        ?? BUILTIN_GAMES.find((g) => g.id === id)?.name
+        ?? (key?.startsWith("draft:") ? `Unfinished ${key.split(":")[1]?.replace("x", "×")} games` : key?.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(id) ? "A game no longer shared" : id);
+    };
     return {
       users: users.count ?? 0,
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,
-      topVariants: topVariants.data ?? [],
+      topVariants: played.map((v) => ({ key: v.variant_key ?? "", name: nameOf(v.variant_key), plays: v.total_plays ?? 0 })),
       topPieces: topPieces.data ?? [],
     };
   });
@@ -472,13 +502,16 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z.object({
       requestId: z.string().uuid(),
-      status: z.enum(["approved", "declined"]),
-      adminNote: z.string().max(500).optional(),
+      // "pending" sends a reply and leaves the request open.
+      status: z.enum(["pending", "approved", "declined"]),
+      adminNote: z.string().trim().max(1000).optional(),
+    }).refine((v) => v.status !== "pending" || !!v.adminNote, {
+      message: "Write a reply first.",
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
     await assertMod(context);
-    const { error } = await context.supabase
+    const { data: request, error } = await context.supabase
       .from("piece_ability_requests")
       .update({
         status: data.status,
@@ -486,8 +519,25 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
         reviewed_by: context.userId,
         reviewed_at: new Date().toISOString(),
       })
-      .eq("id", data.requestId);
+      .eq("id", data.requestId)
+      .select("author_id, piece:custom_pieces(name, slug)")
+      .single();
     if (error) throw new Error(error.message);
+    // Players never see admin_note itself. They get it as a message they can
+    // answer, and in full under their bell.
+    if (data.adminNote) {
+      const { messagePlayer } = await import("./player-message.server");
+      const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
+      const piece = request.piece as { name: string; slug: string } | null;
+      const { error: noticeError } = await context.supabase.from("notifications").insert({
+        user_id: request.author_id,
+        kind: "ability_reply",
+        title: piece ? `About your request for "${piece.name}"` : "About your request",
+        body: data.adminNote,
+        link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
+      });
+      if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
+    }
     await log(context, "ability_request.resolve", "ability_request", data.requestId, {
       status: data.status,
       adminNote: data.adminNote ?? null,

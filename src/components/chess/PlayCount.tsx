@@ -1,4 +1,4 @@
-import { Users, Play } from "lucide-react";
+import { Users, Play } from "@/components/icons";
 
 interface Props {
   unique: number;
@@ -11,7 +11,7 @@ export function PlayCount({ unique, total, className }: Props) {
   if (unique === 0 && total === 0) return null;
   return (
     <div
-      className={`pointer-events-none flex items-center gap-2 text-[10px] text-muted-foreground ${className ?? ""}`}
+      className={`pointer-events-none flex items-center gap-2 text-xs text-muted-foreground ${className ?? ""}`}
       title={`${unique} unique players · ${total} total games played`}
     >
       <span className="inline-flex items-center gap-0.5">

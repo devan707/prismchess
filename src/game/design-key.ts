@@ -1,0 +1,25 @@
+import type { Design, PieceDef } from "./types";
+
+/** The same text for the same value, whatever order its keys came back in. */
+const steady = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(steady).join()}]`;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${k}:${steady(o[k])}`).join()}}`;
+  }
+  return JSON.stringify(v ?? null);
+};
+
+const rules = ({ look: _l, fx: _f, imageUrl: _i, glyph: _g, emoji: _e, ...p }: PieceDef) => p;
+const held = (r?: Record<string, number | undefined>) =>
+  Object.fromEntries(Object.entries(r ?? {}).filter(([, n]) => n));
+
+/** Two designs with the same key play the same game. Pictures don't count. */
+export function designKey(d: Design): string {
+  return steady({
+    size: [d.rows, d.cols],
+    placements: d.placements.map((p) => steady(p)).sort(),
+    reserves: { w: held(d.reserves?.w), b: held(d.reserves?.b) },
+    pieces: (d.customPieces ?? []).map((p) => steady(rules(p))).sort(),
+  });
+}

@@ -1,49 +1,62 @@
-import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Loader2, Upload, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { User as UserIcon, X } from "@/components/icons";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { fileToSquareJpeg, uploadAvatar, type UploadedAvatar } from "@/lib/avatar";
+import { Button } from "@/components/ui/button";
+import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
+import { ArtStatusNote } from "@/components/art/ArtStatusNote";
+import { getMyArt, removeArt, type ArtStatus } from "@/lib/art.functions";
+import { uploadAvatar, type UploadedAvatar } from "@/lib/avatar";
+import { getAccountUser } from "@/lib/guest";
 
 interface Props {
-  /** Existing avatar URL to show as preview (signed URL or null). */
+  /** Picture to show now, if any. */
   value?: string | null;
-  /** Existing storage path (for deletion when replaced). */
+  /** No longer needed: the server deletes the one before. Kept for callers. */
   previousPath?: string | null;
-  /** Called with the uploaded avatar details once the file is in storage. */
   onUploaded: (uploaded: UploadedAvatar) => void;
-  /** Optional clear handler — shown only when value is set. */
+  /** Shown only when there is a picture. */
   onClear?: () => void;
   size?: number;
 }
 
-export function AvatarUploader({ value, previousPath, onUploaded, onClear, size = 96 }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function AvatarUploader({ value, onUploaded, onClear, size = 96 }: Props) {
+  const status = useServerFn(getMyArt);
+  const remove = useServerFn(removeArt);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string | null>(value ?? null);
+  const [shown, setShown] = useState<string | null>(null);
+  const [state, setState] = useState<ArtStatus | null>(null);
 
-  const handleFile = async (file: File) => {
+  useEffect(() => {
+    if (!value) { setShown(null); setState(null); return; }
+    let alive = true;
+    (async () => {
+      const me = await getAccountUser();
+      // Also lets this browser see the player's own picture while it waits.
+      const mine = me ? await status({ data: { kind: "avatar", targetId: me.id } }).catch(() => null) : null;
+      if (!alive) return;
+      setState(mine?.status ?? null);
+      setShown(value);
+    })();
+    return () => { alive = false; };
+  }, [value, status]);
+
+  const save = async ({ blob }: EditedArt) => {
     setBusy(true);
     try {
-      const { data: userRes, error: userErr } = await supabase.auth.getUser();
-      if (userErr || !userRes.user) throw new Error("Please sign in again to upload.");
-      const blob = await fileToSquareJpeg(file);
-      // Show local preview immediately for snappy feedback.
-      const localUrl = URL.createObjectURL(blob);
-      setPreview(localUrl);
-      const uploaded = await uploadAvatar(userRes.user.id, blob, previousPath ?? null);
-      // Swap the local preview for the canonical signed URL.
-      URL.revokeObjectURL(localUrl);
-      setPreview(uploaded.signedUrl);
-      onUploaded(uploaded);
-      toast.success("Photo uploaded");
+      onUploaded(await uploadAvatar(blob));
     } catch (e) {
-      setPreview(value ?? null);
-      toast.error(e instanceof Error ? e.message : "Couldn't upload photo");
+      toast.error(e instanceof Error ? e.message : "The picture didn't upload.");
     } finally {
       setBusy(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
+  };
+
+  const clear = async () => {
+    setShown(null);
+    onClear?.();
+    const me = await getAccountUser();
+    if (me) await remove({ data: { kind: "avatar", targetId: me.id } }).catch(() => {});
   };
 
   return (
@@ -51,49 +64,20 @@ export function AvatarUploader({ value, previousPath, onUploaded, onClear, size 
       <div
         className="rounded-full overflow-hidden border bg-muted flex items-center justify-center shrink-0"
         style={{ width: size, height: size }}
-        aria-label="Avatar preview"
       >
-        {preview ? (
-          <img src={preview} alt="Your avatar" className="w-full h-full object-cover" />
-        ) : (
-          <Upload className="h-6 w-6 text-muted-foreground" aria-hidden />
-        )}
+        {shown && state !== "rejected"
+          ? <img src={shown} alt="Your profile picture" className="w-full h-full object-cover" />
+          : <UserIcon className="h-8 w-8 text-muted-foreground" aria-hidden />}
       </div>
-      <div className="flex flex-col gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          {busy ? (<><Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />Uploading…</>) : (
-            <><Upload className="h-3.5 w-3.5 mr-1" />{preview ? "Replace photo" : "Upload photo"}</>
-          )}
-        </Button>
-        {preview && onClear && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => { setPreview(null); onClear(); }}
-          >
-            <X className="h-3.5 w-3.5 mr-1" /> Remove photo
+      <div className="flex flex-col items-start gap-2">
+        <ArtPickButton kind="avatar" label={shown ? "Change picture" : "Add a picture"} busy={busy} onDone={save} />
+        {shown && onClear && (
+          <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={clear}>
+            <X className="h-4 w-4 mr-1" /> Remove
           </Button>
         )}
-        <p className="text-[11px] text-muted-foreground">JPG, PNG, or WebP. Up to 3 MB. Cropped square.</p>
+        <ArtStatusNote status={state} />
       </div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) handleFile(f);
-        }}
-      />
     </div>
   );
 }

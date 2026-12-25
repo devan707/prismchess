@@ -1,0 +1,11 @@
+{
+  "id": "glass",
+  "name": "Glass",
+  "author": "Prism Chess",
+  "order": 9,
+  "board": "slate",
+  "finish": {
+    "white": { "line": "#1d4a55", "rim": "#8fd3da", "fill": "linear-gradient(180deg, #ffffff 0 30%, #cdeff2)" },
+    "black": { "line": "#a9dde4", "rim": "#4f8d97", "fill": "linear-gradient(180deg, #46596a 0 30%, #1a2029)" }
+  }
+}

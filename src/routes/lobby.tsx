@@ -1,197 +1,140 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import soonStill from "@/assets/teaser/3d-tall.webp";
+import { GameCover } from "@/components/GameCover";
+import { PlayerGames } from "@/components/home/PlayerGames";
+import { Section } from "@/components/home/Section";
+import { YourGames } from "@/components/home/YourGames";
+import { menuPicture } from "@/components/menuPicture";
+import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
+import { GameTile } from "@/components/play/GameTile";
+import { OpenChallenges } from "@/components/play/OpenChallenges";
 import { AppShell } from "@/components/shell/AppShell";
-import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved, type GameType, type SavedGame } from "@/game/library";
-import { saveCurrentMeta, saveDesign } from "@/game/design";
-import { listDiscoveryGames, getPublishedGame } from "@/lib/social.functions";
-import { Swords, Bot, Users, Trophy, Play, ChevronRight, UserPlus } from "lucide-react";
-import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
+import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
+import { STANDARD_ID } from "@/game/standard";
+import type { Match } from "@/lib/home";
+import { listMyMatches } from "@/lib/multiplayer.functions";
+import { recentGames, type RecentGame } from "@/lib/recent-games";
+import { listDiscoveryGames } from "@/lib/social.functions";
 
 export const Route = createFileRoute("/lobby")({
   head: () => ({
     meta: [
-      { title: "New Game — Prism Chess" },
-      { name: "description", content: "Start a multiplayer match, create a challenge, or play a variant against the AI." },
+      { title: "Play · Prism Chess" },
+      { name: "description", content: "Pick a game: classic chess, Menagerie, Mini Chess or one that players made. Then play the computer, a friend or someone online." },
     ],
   }),
-  component: Lobby,
+  component: PlayPage,
 });
 
-type FeaturedPub = Awaited<ReturnType<typeof listDiscoveryGames>>["featured"][number];
+type Discovery = Awaited<ReturnType<typeof listDiscoveryGames>>;
 
-function Lobby() {
-  const navigate = useNavigate();
-  const [pickAi, setPickAi] = useState(false);
+/** Pick what to play. Who, how fast and which color come after. */
+function PlayPage() {
   const [saved, setSaved] = useState<SavedGame[]>([]);
-  const [featured, setFeatured] = useState<FeaturedPub[]>([]);
-  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [recent, setRecent] = useState<RecentGame[]>([]);
+  const [discovery, setDiscovery] = useState<Discovery | null>(null);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [player, setPlayer] = useState(false);
+  const lobby = useOpenChallenges();
+
   useEffect(() => {
+    let alive = true;
     setSaved(loadSavedGames());
-    listDiscoveryGames().then((d) => setFeatured(d.featured ?? [])).catch(() => { /* best-effort */ });
+    setRecent(recentGames());
+    listDiscoveryGames().then((d) => alive && setDiscovery(d)).catch(() => { /* best-effort */ });
+    (async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.auth.getSession();
+      if (!alive || !data.session) return;
+      setPlayer(data.session.user.is_anonymous !== true);
+      const mine = await listMyMatches();
+      if (alive) setMatches(mine);
+    })().catch(() => { /* best-effort */ });
+    return () => { alive = false; };
   }, []);
 
-  const playBuiltin = (g: GameType) => {
-    saveDesign(g.build());
-    saveCurrentMeta({ id: `builtin:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForBuiltin(g) });
-    navigate({ to: "/play" });
-  };
-  const playSaved = (g: SavedGame) => {
-    saveDesign(g.design);
-    saveCurrentMeta({ id: `saved:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForSaved(g) });
-    navigate({ to: "/play" });
-  };
-  const playFeatured = async (g: FeaturedPub) => {
-    const res = await getPublishedGame({ data: { slug: g.slug } });
-    if (!res) return;
-    saveDesign(res.game.design as never);
-    saveCurrentMeta({
-      id: `published:${res.game.id}`,
-      name: res.game.name,
-      description: res.game.description,
-      tutorial: (res.game.tutorial as never) ?? undefined,
-    });
-    navigate({ to: "/play" });
-  };
+  // Your own open challenge shows in the lobby, so not up here as well.
+  const posted = useMemo(() => new Set(lobby.open?.filter((c) => c.mine).map((c) => c.id)), [lobby.open]);
+  const resume = useMemo(() => matches.filter((m) => !posted.has(m.id)), [matches, posted]);
+  const featured = discovery?.featured ?? [];
+  const pictures = useMemo(() => {
+    const all = discovery ? [...discovery.archive, ...discovery.popular, ...discovery.newest, ...discovery.featured] : [];
+    return new Map<string, string | null | undefined>([
+      ...all.map((g) => [g.name, g.cover_url] as const),
+      ...BUILTIN_GAMES.map((g) => [g.name, menuPicture(g.id)] as const),
+    ]);
+  }, [discovery]);
 
   return (
-    <AppShell>
-      <div className="space-y-3">
-        <h1 className="font-display text-2xl font-bold px-1">New Game</h1>
-
-        {!pickAi ? (
-          <>
-            <Link to="/multiplayer" className="block">
-              <Button size="lg" className="w-full h-16 text-base font-bold justify-between">
-                <span className="inline-flex items-center gap-3">
-                  <Swords className="h-6 w-6" /> Play Online
-                </span>
-                <ChevronRight className="h-5 w-5" />
-              </Button>
+    <AppShell title="Play">
+      <div className="space-y-6">
+        <YourGames matches={resume} recent={recent} signedIn={player} />
+        <OpenChallenges lobby={lobby} pictureOf={(name) => pictures.get(name)} />
+        <Section title="Classic Chess">
+          <div className="grid grid-cols-2 gap-3">
+            <Link to="/chess" className={CHOICE}>
+              <Choice name="2D" line="The game you know, at your speed." src={menuPicture("classic-wide")} />
             </Link>
-
-            <Card>
-              <button
-                onClick={() => setPickAi(true)}
-                className="w-full flex items-center gap-3 p-4 hover:bg-muted/50 transition text-left"
-              >
-                <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Play vs AI</div>
-                  <div className="text-xs text-muted-foreground">Pick any variant and play offline</div>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-              </button>
-              <div className="border-t" />
-              <button
-                onClick={() => setChallengeOpen(true)}
-                className="w-full flex items-center gap-3 p-4 hover:bg-muted/50 transition text-left"
-              >
-                <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
-                  <UserPlus className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Create a Challenge</div>
-                  <div className="text-xs text-muted-foreground">Pick any variant and send a link</div>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-              </button>
-              <div className="border-t" />
-              <Link to="/multiplayer" className="flex items-center gap-3 p-4 hover:bg-muted/50 transition">
-                <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Public Lobby</div>
-                  <div className="text-xs text-muted-foreground">Browse open challenges</div>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-              </Link>
-              <div className="border-t" />
-              <div className="flex items-center gap-3 p-4 opacity-50 cursor-not-allowed">
-                <div className="h-10 w-10 rounded bg-muted flex items-center justify-center text-muted-foreground">
-                  <Trophy className="h-5 w-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold">Tournaments</div>
-                  <div className="text-xs text-muted-foreground">Coming soon</div>
-                </div>
-              </div>
-            </Card>
-          </>
-        ) : (
-          <>
-            <button onClick={() => setPickAi(false)} className="text-sm text-primary font-medium px-1">
-              ← Back
-            </button>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Built-in</h2>
-            <Card className="divide-y">
-              {BUILTIN_GAMES.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => playBuiltin(g)}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm flex items-center gap-2">
-                      {g.name}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-normal">{g.rows}×{g.cols}</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground line-clamp-1">{g.description}</div>
-                  </div>
-                  <Play className="h-4 w-4 text-primary" />
-                </button>
+            <Soon3D signedIn={player} />
+          </div>
+        </Section>
+        <div id="signature" className="scroll-mt-16">
+          <Section title="Signature games">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => (
+                <GameTile key={g.id} id={`builtin:${g.id}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} />
               ))}
               {featured.map((g) => (
-                <button
-                  key={`feat-${g.id}`}
-                  onClick={() => playFeatured(g)}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm flex items-center gap-2">
-                      {g.name}
-                      {g.rows && g.cols && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-normal">{g.rows}×{g.cols}</span>
-                      )}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">Signature</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground line-clamp-1">{g.description}</div>
-                  </div>
-                  <Play className="h-4 w-4 text-primary" />
-                </button>
+                <GameTile key={g.id} id={`published:${g.slug}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={g.cover_url} />
               ))}
-            </Card>
-
-            {saved.length > 0 && (
-              <>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1 mt-4">Your saved variants</h2>
-                <Card className="divide-y">
-                  {saved.map((g) => (
-                    <button
-                      key={g.id}
-                      onClick={() => playSaved(g)}
-                      className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition text-left"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm flex items-center gap-2">
-                          {g.name}
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-normal">{g.design.rows}×{g.design.cols}</span>
-                        </div>
-                      </div>
-                      <Play className="h-4 w-4 text-primary" />
-                    </button>
-                  ))}
-                </Card>
-              </>
-            )}
-          </>
+            </div>
+          </Section>
+        </div>
+        <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />
+        {saved.length > 0 && (
+          <Section title="Your saved games" to="/create" more="Edit">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {saved.map((g) => (
+                <GameTile key={g.id} id={`saved:${g.id}`} name={g.name} rows={g.design.rows} cols={g.design.cols} line={g.description} />
+              ))}
+            </div>
+          </Section>
         )}
+        <p className="px-1 text-sm text-muted-foreground">Tournaments are coming later.</p>
       </div>
-      <CreateChallengeDialog open={challengeOpen} onOpenChange={setChallengeOpen} defaultVisibility="link" />
     </AppShell>
+  );
+}
+
+const CHOICE = "block w-full cursor-pointer rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function Choice({ name, line, src, position }: { name: string; line: ReactNode; src?: string; position?: string }) {
+  return (
+    <Card className="flex h-full flex-col overflow-hidden transition hover:border-foreground/40">
+      <GameCover as="span" name={name} id={`classic:${name}`} src={src} position={position} className="aspect-[4/3]" />
+      <span className="p-3 text-sm text-muted-foreground">{line}</span>
+    </Card>
+  );
+}
+
+/** 3D chess isn't in the game yet: its tile opens the same look at it that Home has. */
+function Soon3D({ signedIn }: { signedIn: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={CHOICE} onClick={() => setOpen(true)}>
+        <Choice name="3D" line="Coming soon. Take a look." src={soonStill} position="object-[50%_25%]" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="p-0 sm:max-w-xl" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">3D chess, coming soon</DialogTitle>
+          <ComingSoon3D signedIn={signedIn} />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

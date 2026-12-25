@@ -2,6 +2,9 @@ import type { Design, PieceDef, PieceId, Placement, Square } from "@/game/types"
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { juggPartnerCandidates } from "@/game/design";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
+import { JuggernautGlyph, juggernautPose } from "@/components/chess/JuggernautGlyph";
+import { juggernautPairs } from "@/game/juggernautPairs";
+import { squareStyle, useLooks } from "@/looks/context";
 
 interface Props {
   design: Design;
@@ -13,6 +16,7 @@ interface Props {
 }
 
 export function DesignerBoard({ design, registry, onChange, mirror, selectedSquare, onSelectSquare }: Props) {
+  const { board: theme } = useLooks();
   const { rows, cols } = design;
   const grid: (Placement | null)[][] = Array.from({ length: rows }, () => Array(cols).fill(null));
   for (const p of design.placements) {
@@ -80,6 +84,11 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
     }
   };
 
+  const juggPairs = juggernautPairs(rows, cols, (r, c) => {
+    const p = grid[r]?.[c];
+    return p?.pieceId === "J" ? p.color : null;
+  });
+
   const rowOrder = Array.from({ length: rows }, (_, i) => rows - 1 - i);
   const colOrder = Array.from({ length: cols }, (_, i) => i);
 
@@ -90,6 +99,8 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
         aspectRatio: `${cols} / ${rows}`,
+        containerType: "inline-size",
+        fontSize: `${60 / cols}cqw`,
       }}
     >
       {rowOrder.map((r) =>
@@ -97,12 +108,13 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
           const light = (r + c) % 2 === 1;
           const placement = grid[r][c];
           const def = placement ? (registry[placement.pieceId] ?? PIECE_LIBRARY[placement.pieceId]) : undefined;
+          const twin = juggPairs.get(`${r},${c}`);
           const isSelected = selectedSquare?.r === r && selectedSquare?.c === c;
           return (
             <div
               key={`${r}-${c}`}
               className={`relative flex items-center justify-center select-none cursor-pointer ${isSelected ? "ring-2 ring-inset ring-primary z-10" : ""}`}
-              style={{ background: light ? "var(--color-board-light)" : "var(--color-board-dark)" }}
+              style={squareStyle(theme, light)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, { r, c })}
               onClick={() => handleClick({ r, c })}
@@ -117,13 +129,20 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
                   onDragEnd={(e) => {
                     if (e.dataTransfer.dropEffect === "none") writeAt(r, c, null, "w");
                   }}
-                  className="flex items-center justify-center w-full h-full cursor-grab pointer-events-auto"
+                  className="relative flex items-center justify-center w-full h-full cursor-grab pointer-events-auto"
                 >
-                  <PieceGlyph
-                    piece={{ id: placement.pieceId, color: placement.color }}
-                    def={def}
-                    className="text-[clamp(1.6rem,7vw,3.5rem)]"
-                  />
+                  {/* One big piece over both squares, drawn from the left or upper half. */}
+                  {twin ? (
+                    (twin.r < r || twin.c > c) && (
+                      <JuggernautGlyph color={placement.color} {...juggernautPose(rows, cols, placement.color)} />
+                    )
+                  ) : (
+                    <PieceGlyph
+                      piece={{ id: placement.pieceId, color: placement.color }}
+                      def={def}
+                      className="h-[94%] w-[94%] text-[clamp(1.6rem,7vw,3.5rem)]"
+                    />
+                  )}
                 </span>
               )}
             </div>

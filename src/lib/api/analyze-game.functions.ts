@@ -2,9 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+
+const FINISHED_ONLY = "These notes are for finished games. Come back when your online game is over.";
 
 const PlaybookSchema = z.object({
-  lessons: z.array(z.string()).max(24),
+  lessons: z.array(z.string().max(400)).max(24),
   pieceValueMultipliers: z.record(z.string(), z.number()).default({}),
   cautionMultiplier: z.number(),
   aggressionBonus: z.number(),
@@ -19,15 +22,17 @@ const TurnSchema = z.object({
 
 const InputSchema = z.object({
   design: z.object({
-    name: z.string().default("Custom"),
+    name: z.string().max(120).default("Custom"),
     rows: z.number().int(),
     cols: z.number().int(),
-    pieceLegend: z.string(), // "P=Pawn, W=Wizard, ..."
+    pieceLegend: z.string().max(8000), // "P=Pawn, W=Wizard, ..."
   }),
   aiSide: z.enum(["w", "b"]),
-  aiDifficulty: z.enum(["easy", "medium", "hard"]),
+  aiDifficulty: z.enum(["beginner", "easy", "medium", "hard", "expert", "master"]),
+  /** Normal chess. Its computer is Stockfish, which doesn't learn from the playbook. */
+  normalChess: z.boolean().default(false),
   outcome: z.enum(["aiWon", "aiLost", "draw", "unknown"]),
-  moves: z.array(z.string()).max(400),
+  moves: z.array(z.string().max(300)).max(400),
   currentPlaybook: PlaybookSchema,
   priorTurns: z.array(TurnSchema).max(20).default([]),
   userMessage: z.string().max(2000).optional(),
@@ -131,11 +136,17 @@ Your job:
 
 6. If the user explicitly asks you to forget or change something, honor it.`;
 
+const NORMAL_CHESS_NOTE = `This was a game of normal chess against Stockfish. Stockfish does not read the playbook and does not learn, so never promise that the computer will play differently next time. Return the playbook exactly as it came, with no new lessons. Put everything into the "analysis": the turning points, what the human did well, what they should have done differently with move numbers, and straight answers to what they ask.`;
+
 export const analyzeGame = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }) => {
+    const { gameInPlay } = await import("@/lib/game-in-play.server");
+    const said = [data.moves.join("\n"), data.design.pieceLegend, ...data.priorTurns.map((t) => t.content), data.userMessage ?? ""];
+    if (data.outcome === "unknown" || (await gameInPlay(said))) return { ok: false as const, code: 409, error: FINISHED_ONLY };
     const key = process.env.LOVABLE_API_KEY;
-    if (!key) throw new Error("Missing LOVABLE_API_KEY");
+    if (!key) return { ok: false as const, code: 503, error: AI_UNAVAILABLE };
+    if (!(await claimAiCall())) return { ok: false as const, code: 429, error: AI_RESTING };
 
     const gateway = createLovableAiGatewayProvider(key);
     const model = gateway("google/gemini-3-flash-preview");
@@ -144,7 +155,7 @@ export const analyzeGame = createServerFn({ method: "POST" })
       data.outcome === "aiWon" ? "The AI won."
         : data.outcome === "aiLost" ? "The AI lost."
           : data.outcome === "draw" ? "Drawn game."
-            : "Outcome unknown / game still in progress.";
+            : "Outcome unknown.";
 
     const playbookJson = JSON.stringify(data.currentPlaybook, null, 2);
     const movesList = data.moves.length
@@ -158,6 +169,7 @@ export const analyzeGame = createServerFn({ method: "POST" })
       outcomeLabel,
       `Current playbook (JSON):\n${playbookJson}`,
       `Move list:\n${movesList}`,
+      ...(data.normalChess ? [NORMAL_CHESS_NOTE] : []),
     ];
     if (data.userMessage) {
       promptParts.push(`User message:\n${data.userMessage}`);
@@ -194,9 +206,10 @@ export const analyzeGame = createServerFn({ method: "POST" })
       return { ok: true as const, analysis: parsed.analysis, updatedPlaybook: parsed.updatedPlaybook };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, code: 402, error: "AI credits exhausted. Add credits in Workspace → Usage." };
+      if (/402/.test(msg)) return { ok: false as const, code: 402, error: AI_UNAVAILABLE };
       if (/429/.test(msg)) return { ok: false as const, code: 429, error: "AI rate limit hit. Try again in a moment." };
-      return { ok: false as const, code: 500, error: msg };
+      console.error("Game review failed", msg);
+      return { ok: false as const, code: 500, error: AI_UNAVAILABLE };
     }
   });
 

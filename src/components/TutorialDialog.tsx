@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, BookOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, BookOpen } from "@/components/icons";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { MoveDiagram } from "@/components/chess/MoveDiagram";
 import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
@@ -80,7 +80,7 @@ export function TutorialDialog({
             <span aria-hidden>·</span>
             <span className="truncate">{gameName}</span>
           </div>
-          <DialogTitle className="font-display text-xl mt-1">{slide.title}</DialogTitle>
+          <DialogTitle className="title-section mt-1">{slide.title}</DialogTitle>
         </DialogHeader>
 
         <div className="px-5 pb-3 min-h-[180px]">
@@ -96,10 +96,10 @@ export function TutorialDialog({
                   />
                 </div>
                 <div>
-                  <div className="font-display text-sm font-semibold">
+                  <div className="title-card">
                     {slideDef.name}
                   </div>
-                  <div className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wide">
                     Custom piece
                   </div>
                 </div>
@@ -114,7 +114,7 @@ export function TutorialDialog({
                     size={9}
                   />
                 ) : (
-                  <p className="text-[11px] text-muted-foreground italic">
+                  <p className="text-xs text-muted-foreground italic">
                     Movement diagram unavailable for this piece.
                   </p>
                 )}

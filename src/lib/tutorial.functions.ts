@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
 
 const SlideSchema = z.object({
   title: z.string().min(1).max(80),
@@ -66,7 +67,8 @@ export const suggestGameDescription = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => DescriptionInput.parse(input))
   .handler(async ({ data }) => {
     const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: "AI is not configured." };
+    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
+    if (!(await claimAiCall())) return { ok: false as const, error: AI_RESTING };
     try {
       const gateway = createLovableAiGatewayProvider(key);
       const { text } = await generateText({
@@ -80,7 +82,7 @@ export const suggestGameDescription = createServerFn({ method: "POST" })
       return { ok: true as const, description };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: "AI credits exhausted. Add credits in Workspace → Usage." };
+      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
       if (/429/.test(msg)) return { ok: false as const, error: "AI rate limit hit — try again in a moment." };
       return { ok: false as const, error: "Couldn't generate a description right now." };
     }
@@ -90,7 +92,8 @@ export const generateGameTutorial = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => TutorialInput.parse(input))
   .handler(async ({ data }) => {
     const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: "AI is not configured." };
+    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
+    if (!(await claimAiCall())) return { ok: false as const, error: AI_RESTING };
 
     const customList = data.customPieces.length
       ? data.customPieces
@@ -142,7 +145,7 @@ Write the tutorial JSON now.`;
       return { ok: true as const, slides: validated.data.slides };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: "AI credits exhausted. Add credits in Workspace → Usage." };
+      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
       if (/429/.test(msg)) return { ok: false as const, error: "AI rate limit hit — try again in a moment." };
       return { ok: false as const, error: "Couldn't generate a tutorial right now." };
     }

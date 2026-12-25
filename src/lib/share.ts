@@ -1,0 +1,45 @@
+/** Everything about how a page looks and travels when someone shares it. */
+
+export const SITE_ORIGIN = "https://www.prismchess.app";
+export const DEFAULT_SHARE_IMAGE = `${SITE_ORIGIN}/og-banner.jpg?v=3`;
+
+/** Address of the picture made for a shared page. */
+export function shareImagePath(kind: "v" | "g" | "p" | "m", id: string): string {
+  return `/api/public/share-img/${kind}/${encodeURIComponent(id)}.png`;
+}
+
+/** Title, description and picture tags for one shared page. */
+export function shareMeta(o: { title: string; description: string; path: string; image: string; imageAlt: string }) {
+  const url = `${SITE_ORIGIN}${o.path}`;
+  const image = o.image.startsWith("http") ? o.image : `${SITE_ORIGIN}${o.image}`;
+  const description = o.description.replace(/\s+/g, " ").trim().slice(0, 200);
+  return [
+    { title: o.title },
+    { name: "description", content: description },
+    { property: "og:title", content: o.title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
+    { property: "og:image", content: image },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { property: "og:image:alt", content: o.imageAlt },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: o.title },
+    { name: "twitter:description", content: description },
+    { name: "twitter:image", content: image },
+  ];
+}
+
+export type ShareTarget = { label: string; href: string };
+
+/** Ready-made share pages of the big networks. */
+export function shareTargets(url: string, text: string): ShareTarget[] {
+  const u = encodeURIComponent(url);
+  const t = encodeURIComponent(text);
+  return [
+    { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}` },
+    { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+    { label: "X", href: `https://twitter.com/intent/tweet?text=${t}&url=${u}` },
+    { label: "Reddit", href: `https://www.reddit.com/submit?title=${t}&url=${u}` },
+  ];
+}

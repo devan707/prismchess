@@ -223,23 +223,14 @@ export function mergeCloudPlaybook(
     return { ...base, openingBook: cloud?.openingBook, cloudScale: difficultyScale };
   }
   const scale = Math.max(0, Math.min(1, difficultyScale));
-  const pieceMults = { ...base.pieceValueMultipliers };
-  for (const [pid, t] of Object.entries(cloud.pieceTradeOutcomes ?? {})) {
-    const total = t.wins + t.losses + t.draws;
-    if (total < 4) continue;
-    const winrate = (t.wins + t.draws * 0.5) / total;
-    // Centre at 0.5 → multiplier in [0.75 .. 1.25] before scaling.
-    const delta = (winrate - 0.5) * 0.5;
-    const mult = 1 + delta * scale;
-    pieceMults[pid] = clampMult((pieceMults[pid] ?? 1) * mult);
-  }
+  // Trade results don't change what pieces are worth. Players win most games, so
+  // that only marked every piece down, and it lost rating points in test games.
   const totalGames = cloud.games;
   const overall = totalGames > 0 ? (cloud.aiWins + cloud.aiDraws * 0.5) / totalGames : 0.5;
   // -50..+50 cp aggression nudge based on how the AI is doing overall.
   const aggression = Math.round((overall - 0.5) * 100 * scale);
   return {
     ...base,
-    pieceValueMultipliers: pieceMults,
     aggressionBonus: Math.max(-150, Math.min(150, base.aggressionBonus + aggression)),
     openingBook: cloud.openingBook ?? {},
     cloudScale: scale,

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import type { AiSearchStats } from "@/game/ai/engine";
 import { setAiDebugEnabled } from "@/lib/ai-debug";
 import { Button } from "@/components/ui/button";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 
 interface Props {
   stats: AiSearchStats | null;
@@ -86,7 +86,7 @@ export function AiDebugPanel({ stats, thinking }: Props) {
           ) : (
             <>
               {stats.zobristFailed && (
-                <div className="mb-1 rounded bg-red-500/15 text-red-600 px-1 py-0.5">
+                <div className="mb-1 rounded bg-red-500/15 text-red-600 dark:text-red-400 px-1 py-0.5">
                   Zobrist verify failed — TT disabled this search. See console.
                 </div>
               )}
@@ -126,9 +126,9 @@ export function AiDebugPanel({ stats, thinking }: Props) {
                         key={i}
                         className={
                           c.selected
-                            ? "rounded bg-emerald-500/15 text-emerald-700 px-1"
+                            ? "rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1"
                             : c.rejected
-                              ? "rounded bg-red-500/10 text-red-600 px-1"
+                              ? "rounded bg-red-500/10 text-red-600 dark:text-red-400 px-1"
                               : "px-1"
                         }
                         title={c.rejectReason ?? (c.selected ? "selected" : "")}
@@ -163,7 +163,7 @@ export function AiDebugPanel({ stats, thinking }: Props) {
 
 function Row({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div className={`flex justify-between ${highlight ? "text-amber-600" : ""}`}>
+    <div className={`flex justify-between ${highlight ? "text-amber-600 dark:text-amber-400" : ""}`}>
       <span className="text-muted-foreground">{label}</span>
       <span>{value}</span>
     </div>

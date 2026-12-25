@@ -12,12 +12,15 @@ import {
 } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Star, EyeOff, Trash2, Pencil, Eye } from "lucide-react";
+import { Star, EyeOff, Trash2, Pencil, Eye } from "@/components/icons";
 import { toast } from "sonner";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
 
+import { EmptyState } from "@/components/ui/empty-state";
+import { AppShell } from "@/components/shell/AppShell";
+import { ask, askText } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/content")({
-  head: () => ({ meta: [{ title: "Admin · Content library — Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Games and pieces · Prism Chess" }, { name: "robots", content: "noindex" }] }),
   component: ContentPage,
 });
 
@@ -70,13 +73,8 @@ function ContentPage() {
 
   useEffect(() => { void reload(); }, [reload]);
 
-  if (allowed === null) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
-  if (!allowed) return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-center p-6">
-      <h1 className="font-display text-xl font-bold">Not authorized</h1>
-      <Link to="/"><Button size="sm">Home</Button></Link>
-    </div>
-  );
+  if (allowed === null) return <AppShell title="Games and pieces" back="/more" width="wide"><EmptyState title="Loading…" /></AppShell>;
+  if (!allowed) return <AppShell title="Games and pieces" back="/more" width="wide"><EmptyState art="lost" title="This page is for the team" /></AppShell>;
 
   const filters: { v: Filter; label: string }[] = [
     { v: "all", label: "All" },
@@ -86,27 +84,22 @@ function ContentPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between border-b">
-        <h1 className="font-display text-lg font-semibold">Content library</h1>
-        <Link to="/"><Button size="sm" variant="ghost">Home</Button></Link>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 py-6 space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border bg-card p-0.5">
-            <button onClick={() => setTab("pieces")} className={`px-3 py-1.5 text-sm rounded ${tab === "pieces" ? "bg-primary text-primary-foreground" : ""}`}>Pieces</button>
-            <button onClick={() => setTab("variants")} className={`px-3 py-1.5 text-sm rounded ${tab === "variants" ? "bg-primary text-primary-foreground" : ""}`}>Variants</button>
+    <AppShell title="Games and pieces" back="/more" width="wide">
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" aria-pressed={tab === "pieces"} onClick={() => setTab("pieces")} className="pick">Pieces</button>
+            <button type="button" aria-pressed={tab === "variants"} onClick={() => setTab("variants")} className="pick">Games</button>
           </div>
-          <div className="inline-flex rounded-md border bg-card p-0.5">
+          <div className="flex flex-wrap gap-1.5">
             {filters.map((f) => (
-              <button key={f.v} onClick={() => setFilter(f.v)} className={`px-2.5 py-1.5 text-xs rounded ${filter === f.v ? "bg-secondary" : ""}`}>{f.label}</button>
+              <button key={f.v} type="button" aria-pressed={filter === f.v} onClick={() => setFilter(f.v)} className="pick flex-1 px-2">{f.label}</button>
             ))}
           </div>
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search by name…"
-            className="h-9 max-w-xs"
           />
         </div>
 
@@ -122,7 +115,7 @@ function ContentPage() {
               reload();
             }}
             onArchive={async (r) => {
-              if (!r.is_hidden && !window.confirm(`Archive "${r.name}"?`)) return;
+              if (!r.is_hidden && !(await ask({ title: `Hide ${r.name}?`, line: "Players won't find it any more.", yes: "Hide" }))) return;
               await setPieceFlags({ data: { pieceId: r.id, isHidden: !r.is_hidden } });
               toast.success(r.is_hidden ? "Unarchived" : "Archived");
               reload();
@@ -130,8 +123,9 @@ function ContentPage() {
             onEdit={(r) => navigate({ to: "/pieces/$slug/edit", params: { slug: r.slug } })}
             onView={(r) => navigate({ to: "/pieces/$slug", params: { slug: r.slug } })}
             onDelete={async (r) => {
-              const confirm = window.prompt(`Type the piece name to permanently delete:\n${r.name}`);
-              if (confirm !== r.name) { toast.error("Name mismatch — delete cancelled"); return; }
+              const confirm = await askText({ title: `Delete ${r.name}?`, line: "It can't be brought back. Type its name to delete it.", field: { label: "Name", value: "" }, yes: "Delete", danger: true });
+              if (!confirm) return;
+              if (confirm !== r.name) { toast.error("The names don't match, so nothing was deleted"); return; }
               await delPiece({ data: { pieceId: r.id } });
               toast.success("Deleted");
               reload();
@@ -147,7 +141,7 @@ function ContentPage() {
               reload();
             }}
             onArchive={async (r) => {
-              if (!r.is_hidden && !window.confirm(`Archive "${r.name}"?`)) return;
+              if (!r.is_hidden && !(await ask({ title: `Hide ${r.name}?`, line: "Players won't find it any more.", yes: "Hide" }))) return;
               await setGameFlags({ data: { gameId: r.id, isHidden: !r.is_hidden } });
               toast.success(r.is_hidden ? "Unarchived" : "Archived");
               reload();
@@ -155,17 +149,18 @@ function ContentPage() {
             onEdit={(r) => navigate({ to: "/sandbox", search: { edit: r.id } as never })}
             onView={(r) => navigate({ to: "/g/$slug", params: { slug: r.slug } })}
             onDelete={async (r) => {
-              const confirm = window.prompt(`Type the variant name to permanently delete:\n${r.name}`);
-              if (confirm !== r.name) { toast.error("Name mismatch — delete cancelled"); return; }
+              const confirm = await askText({ title: `Delete ${r.name}?`, line: "It can't be brought back. Type its name to delete it.", field: { label: "Name", value: "" }, yes: "Delete", danger: true });
+              if (!confirm) return;
+              if (confirm !== r.name) { toast.error("The names don't match, so nothing was deleted"); return; }
               await delGame({ data: { gameId: r.id } });
               toast.success("Deleted");
               reload();
             }}
           />
         )}
-      </main>
+      </div>
       <PromoteAnnouncementDialog target={promoTarget} onClose={() => setPromoTarget(null)} />
-    </div>
+    </AppShell>
   );
 }
 
@@ -181,16 +176,16 @@ type RowActions<T> = {
 function StatusBadges({ featured, hidden }: { featured: boolean; hidden: boolean }) {
   return (
     <div className="flex gap-1">
-      {featured && <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 text-[10px] font-medium"><Star className="h-2.5 w-2.5" /> Signature</span>}
-      {hidden && <span className="inline-flex items-center gap-0.5 rounded bg-muted text-muted-foreground px-1.5 py-0.5 text-[10px] font-medium"><EyeOff className="h-2.5 w-2.5" /> Archived</span>}
+      {featured && <span className="inline-flex items-center gap-0.5 rounded bg-primary/15 px-1.5 py-0.5 text-xs text-foreground font-medium"><Star className="h-2.5 w-2.5" /> Signature</span>}
+      {hidden && <span className="inline-flex items-center gap-0.5 rounded bg-muted text-muted-foreground px-1.5 py-0.5 text-xs font-medium"><EyeOff className="h-2.5 w-2.5" /> Archived</span>}
     </div>
   );
 }
 
 function PieceTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: RowActions<PieceRow>) {
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No pieces match.</p>;
+  if (rows.length === 0) return <EmptyState title="No pieces match" />;
   return (
-    <ul className="divide-y rounded-md border bg-card">
+    <ul className="prism-panel divide-y rounded-xl border">
       {rows.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-3 p-3">
           <div className="flex-1 min-w-0">
@@ -211,7 +206,7 @@ function PieceTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: Ro
             <Button size="sm" variant="outline" onClick={() => onArchive(r)} title={r.is_hidden ? "Unarchive" : "Archive"}>
               <EyeOff className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-red-600 hover:text-red-700">
+            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-destructive hover:text-red-700 dark:hover:text-red-300">
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -222,9 +217,9 @@ function PieceTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: Ro
 }
 
 function VariantTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: RowActions<GameRow>) {
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No variants match.</p>;
+  if (rows.length === 0) return <EmptyState title="No games match" />;
   return (
-    <ul className="divide-y rounded-md border bg-card">
+    <ul className="prism-panel divide-y rounded-xl border">
       {rows.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-3 p-3">
           <div className="flex-1 min-w-0">
@@ -245,7 +240,7 @@ function VariantTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: 
             <Button size="sm" variant="outline" onClick={() => onArchive(r)} title={r.is_hidden ? "Unarchive" : "Archive"}>
               <EyeOff className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-red-600 hover:text-red-700">
+            <Button size="sm" variant="outline" onClick={() => onDelete(r)} title="Delete" className="text-destructive hover:text-red-700 dark:hover:text-red-300">
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>

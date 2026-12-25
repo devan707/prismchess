@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, Send, X, RefreshCw } from "lucide-react";
+import { Sparkles, Send, X, RefreshCw } from "@/components/icons";
 import { toast } from "sonner";
 import {
   draftPromotionAnnouncement,

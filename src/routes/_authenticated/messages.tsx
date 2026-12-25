@@ -1,13 +1,14 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Home } from "lucide-react";
+import { AppShell } from "@/components/shell/AppShell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { listDmThreads } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/messages")({
-  head: () => ({ meta: [{ title: "Messages — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Messages · Prism Chess" }] }),
   component: MessagesLayout,
 });
 
@@ -18,7 +19,6 @@ function MessagesLayout() {
   const [loading, setLoading] = useState(true);
 
   const refresh = async () => {
-    setLoading(true);
     try { setThreads(await fetchThreads()); } finally { setLoading(false); }
   };
   useEffect(() => { refresh(); }, []);
@@ -33,53 +33,53 @@ function MessagesLayout() {
     return () => { supabase.removeChannel(ch); };
   }, []);
 
+  const { threadId } = useParams({ strict: false }) as { threadId?: string };
+  const open = threads.find((t) => t.id === threadId);
+  const name = open ? (open.other.display_name ?? open.other.username) : "Messages";
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between border-b">
-        <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
-        <h1 className="font-display text-lg font-semibold">Messages</h1>
-        <div className="w-10" />
-      </header>
-      <div className="max-w-5xl mx-auto grid md:grid-cols-[280px_1fr] min-h-[calc(100vh-3.5rem)]">
-        <aside className="border-r overflow-y-auto">
+    <AppShell title={threadId ? name : "Messages"} back={threadId ? "/messages" : "/more"} width="wide" className="px-0 pb-14 pt-0 sm:px-0">
+      <div className="grid md:h-[calc(100dvh-7rem)] md:grid-cols-[18rem_1fr]">
+        {/* A phone shows the list or one conversation, never both. */}
+        <aside className={`md:block md:overflow-y-auto md:border-r ${threadId ? "hidden" : ""}`}>
           {loading ? (
-            <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+            <p role="status" className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
           ) : threads.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              No conversations yet. Message friends from the <Link to="/friends" className="underline">friends page</Link> or your opponent in a match.
-            </p>
+            <EmptyState art="messages" title="No messages yet" line="Write to a friend, or to someone you've played.">
+              <Button asChild variant="outline"><Link to="/friends">Your friends</Link></Button>
+            </EmptyState>
           ) : (
-            <ul>
+            <ul className="divide-y">
               {threads.map((t) => (
                 <li key={t.id}>
                   <Link
                     to="/messages/$threadId"
                     params={{ threadId: t.id }}
                     activeProps={{ className: "bg-accent" }}
-                    className="flex items-center gap-3 p-3 hover:bg-accent/50 border-b"
+                    className="flex min-h-16 items-center gap-3 px-3 py-2 hover:bg-accent/50"
                   >
-                    <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center">
+                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-lg">
                       {t.other.avatar ?? t.other.username[0]?.toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="font-medium truncate">{t.other.display_name ?? t.other.username}</div>
-                        {t.unread > 0 && (
-                          <span className="text-[10px] bg-primary text-primary-foreground rounded-full px-1.5 py-0.5">{t.unread}</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground truncate">{t.last?.body ?? "No messages yet"}</div>
-                    </div>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{t.other.display_name ?? t.other.username}</span>
+                      <span className={`block truncate text-sm ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.last?.body ?? "No messages yet"}</span>
+                    </span>
+                    {t.unread > 0 && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                        {t.unread}<span className="sr-only"> unread</span>
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}
             </ul>
           )}
         </aside>
-        <section className="min-h-0">
+        <section className={`min-h-0 md:block ${threadId ? "" : "hidden"}`}>
           <Outlet />
         </section>
       </div>
-    </div>
+    </AppShell>
   );
 }

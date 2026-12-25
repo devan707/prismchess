@@ -56,6 +56,63 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Saves the answers from the sign-up form on their own, so they survive if the
+ *  player leaves before picking a name. */
+export const saveConsent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        age_confirmed: z.literal(true),
+        tos_version: z.string().min(1).max(40),
+        privacy_version: z.string().min(1).max(40),
+        email_updates: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.tos_version !== TOS_VERSION || data.privacy_version !== PRIVACY_VERSION) {
+      throw new Error("Please review and accept the current Terms and Privacy Policy.");
+    }
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({
+        age_confirmed: true,
+        tos_version: data.tos_version,
+        tos_accepted_at: new Date().toISOString(),
+        privacy_version: data.privacy_version,
+        marketing_opt_in: data.email_updates,
+        community_updates_opt_in: data.email_updates,
+        email_choice_at: new Date().toISOString(),
+      })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** For a player who finished setup under older terms. Leaves their age and email
+ *  answers alone. */
+export const acceptTerms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ tos_version: z.string().max(40), privacy_version: z.string().max(40) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.tos_version !== TOS_VERSION || data.privacy_version !== PRIVACY_VERSION) {
+      throw new Error("Please review and accept the current Terms and Privacy Policy.");
+    }
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({
+        tos_version: data.tos_version,
+        privacy_version: data.privacy_version,
+        tos_accepted_at: new Date().toISOString(),
+      })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const completeOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -83,8 +140,10 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .update({
         username: data.username,
         display_name: data.display_name,
-        avatar: data.avatar ?? null,
-        avatar_url: data.avatar_url ?? null,
+        // Setup no longer asks for these, so leave any earlier answer alone.
+        ...("avatar" in data ? { avatar: data.avatar ?? null } : {}),
+        ...("avatar_url" in data ? { avatar_url: data.avatar_url ?? null } : {}),
+        ...(typeof data.gameplay_notify_opt_in === "boolean" ? { gameplay_notify_opt_in: data.gameplay_notify_opt_in } : {}),
         onboarded: true,
         age_confirmed: true,
         tos_version: data.tos_version,
@@ -92,7 +151,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         privacy_version: data.privacy_version,
         marketing_opt_in: data.marketing_opt_in ?? false,
         community_updates_opt_in: data.community_updates_opt_in ?? false,
-        gameplay_notify_opt_in: data.gameplay_notify_opt_in ?? true,
+        email_choice_at: new Date().toISOString(),
       })
       .eq("id", context.userId);
     if (error) {
@@ -109,6 +168,7 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
       .object({
         marketing_opt_in: z.boolean().optional(),
         community_updates_opt_in: z.boolean().optional(),
+        play_email_opt_in: z.boolean().optional(),
         gameplay_notify_opt_in: z.boolean().optional(),
       })
       .parse(input),
@@ -117,10 +177,16 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
     const patch: {
       marketing_opt_in?: boolean;
       community_updates_opt_in?: boolean;
+      play_email_opt_in?: boolean;
       gameplay_notify_opt_in?: boolean;
+      email_choice_at?: string;
     } = {};
-    if (typeof data.marketing_opt_in === "boolean") patch.marketing_opt_in = data.marketing_opt_in;
+    if (typeof data.marketing_opt_in === "boolean") {
+      patch.marketing_opt_in = data.marketing_opt_in;
+      patch.email_choice_at = new Date().toISOString();
+    }
     if (typeof data.community_updates_opt_in === "boolean") patch.community_updates_opt_in = data.community_updates_opt_in;
+    if (typeof data.play_email_opt_in === "boolean") patch.play_email_opt_in = data.play_email_opt_in;
     if (typeof data.gameplay_notify_opt_in === "boolean") patch.gameplay_notify_opt_in = data.gameplay_notify_opt_in;
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await context.supabase.from("profiles").update(patch).eq("id", context.userId);

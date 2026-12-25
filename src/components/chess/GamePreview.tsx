@@ -1,9 +1,12 @@
 import { useMemo, useState } from "react";
 import type { Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
+import { juggernautPairs } from "@/game/juggernautPairs";
 import { PieceById } from "./PieceGlyph";
+import { JuggernautGlyph, juggernautPose } from "./JuggernautGlyph";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
+import { squareStyle, useLooks, VariantLooks } from "@/looks/context";
 
 interface Props {
   design: Design;
@@ -17,7 +20,16 @@ interface Props {
  * generation. Used on game detail pages so visitors can see what they're
  * about to play.
  */
-export function GamePreview({ design, maxBoardPx = 320 }: Props) {
+export function GamePreview(props: Props) {
+  return (
+    <VariantLooks art={props.design.art}>
+      <Preview {...props} />
+    </VariantLooks>
+  );
+}
+
+function Preview({ design, maxBoardPx = 320 }: Props) {
+  const { board: theme } = useLooks();
   const registry = useMemo(
     () => buildRegistry(design.customPieces ?? []),
     [design.customPieces],
@@ -50,6 +62,10 @@ export function GamePreview({ design, maxBoardPx = 320 }: Props) {
 
   const rows = design.rows;
   const cols = design.cols;
+  const juggPairs = juggernautPairs(rows, cols, (r, c) => {
+    const cell = byCell.get(`${r},${c}`);
+    return cell && registry[cell.pieceId]?.special === "juggernaut" ? cell.color : null;
+  });
 
   return (
     <div className="space-y-3">
@@ -64,11 +80,13 @@ export function GamePreview({ design, maxBoardPx = 320 }: Props) {
             aspectRatio: `${cols} / ${rows}`,
           }}
         >
-          {Array.from({ length: rows }, (_, r) =>
+          {/* White at the bottom, as on the board you play on. */}
+          {Array.from({ length: rows }, (_, i) => rows - 1 - i).map((r) =>
             Array.from({ length: cols }, (_, c) => {
               const cell = byCell.get(`${r},${c}`);
-              const dark = (r + c) % 2 === 1;
+              const dark = (r + c) % 2 === 0;
               const clickable = !!cell && !!registry[cell.pieceId];
+              const twin = juggPairs.get(`${r},${c}`);
               return (
                 <button
                   type="button"
@@ -76,10 +94,14 @@ export function GamePreview({ design, maxBoardPx = 320 }: Props) {
                   onClick={clickable ? () => setActivePieceId(cell!.pieceId) : undefined}
                   disabled={!clickable}
                   title={clickable ? `View ${registry[cell!.pieceId]?.name ?? cell!.pieceId}` : undefined}
-                  className={`relative flex items-center justify-center ${dark ? "bg-stone-400/40 dark:bg-stone-700/60" : "bg-stone-200/40 dark:bg-stone-800/40"} ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
+                  style={squareStyle(theme, !dark)}
+                  className={`relative flex items-center justify-center ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
                 >
-                  {cell && (
-                    <div className="absolute inset-[10%] flex items-center justify-center pointer-events-none">
+                  {cell && twin && (twin.r < r || twin.c > c) && (
+                    <JuggernautGlyph color={cell.color} {...juggernautPose(rows, cols, cell.color)} />
+                  )}
+                  {cell && !twin && (
+                    <div className="absolute inset-[3%] flex items-center justify-center pointer-events-none">
                       <PieceById
                         id={cell.pieceId}
                         color={cell.color}
@@ -96,8 +118,8 @@ export function GamePreview({ design, maxBoardPx = 320 }: Props) {
       </div>
 
       <div>
-        <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
-          Pieces in play · {rows}×{cols}
+        <div className="mb-1.5 text-sm text-muted-foreground">
+          The pieces, on a {rows}×{cols} board
         </div>
         <ul className="flex flex-wrap gap-1.5">
           {uniquePieces.map(({ id, def }) => (

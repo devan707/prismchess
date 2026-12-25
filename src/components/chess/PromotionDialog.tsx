@@ -23,7 +23,7 @@ export function PromotionDialog({ open, color, options, registry, onChoose }: Pr
             <Button
               key={id}
               variant="outline"
-              className="h-20 w-20 text-4xl"
+              className="h-20 w-20 bg-piece-tile text-4xl hover:bg-piece-tile hover:brightness-110"
               onClick={() => onChoose(id)}
             >
               <PieceById id={id} color={color} def={registry[id]} className="text-5xl" />

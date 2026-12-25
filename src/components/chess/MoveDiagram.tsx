@@ -345,7 +345,7 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
         aria-hidden
       >
         {cells.map(({ r, c, kind }) => {
-          const checker = (r + c) % 2 === 0 ? "bg-background/60" : "bg-muted/60";
+          const checker = (r + c) % 2 === 0 ? "bg-piece-tile" : "bg-piece-tile/70";
           let overlay: React.ReactNode = null;
           if (kind === "m") {
             overlay = (
@@ -422,7 +422,7 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
         })}
       </div>
 
-      <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <span
             className="inline-block rounded-full"
@@ -457,7 +457,7 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
       </div>
 
       {diag.note && (
-        <p className="text-[10px] text-muted-foreground italic text-center max-w-[220px] leading-snug">
+        <p className="text-xs text-muted-foreground italic text-center max-w-[220px] leading-snug">
           {diag.note}
         </p>
       )}
@@ -569,7 +569,7 @@ function ScenarioGrid({
         {Array.from({ length: scenario.rows * scenario.cols }, (_, idx) => {
           const r = Math.floor(idx / scenario.cols);
           const c = idx % scenario.cols;
-          const checker = (r + c) % 2 === 0 ? "bg-background/60" : "bg-muted/60";
+          const checker = (r + c) % 2 === 0 ? "bg-piece-tile" : "bg-piece-tile/70";
           const isSelf = scenario.self.r === r && scenario.self.c === c;
           const friend = friendAt(r, c);
           const enemy = enemyAt(r, c);
@@ -667,7 +667,7 @@ function ScenarioGrid({
         </span>
       </div>
 
-      <p className="text-[10px] text-muted-foreground italic text-center max-w-[240px] leading-snug">
+      <p className="text-xs text-muted-foreground italic text-center max-w-[240px] leading-snug">
         {scenario.caption}
       </p>
     </div>

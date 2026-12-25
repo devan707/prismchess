@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BookOpen, Play } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { BookOpen, Play } from "@/components/icons";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -10,16 +12,18 @@ import {
   type GameType,
   type SavedGame,
 } from "@/game/library";
-import { saveCurrentMeta, saveDesign } from "@/game/design";
+import { startOf } from "@/lib/playable";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
+import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { GameTutorial } from "@/game/tutorials";
-import { useNavigate } from "@tanstack/react-router";
+import { SupportForm } from "@/components/SupportForm";
 
 export const Route = createFileRoute("/help")({
   head: () => ({
     meta: [
-      { title: "Help — Prism Chess" },
+      { title: "Help · Prism Chess" },
       { name: "description", content: "Tutorials, game guides, and tips for every Prism Chess variant." },
     ],
   }),
@@ -33,7 +37,6 @@ interface Open {
 }
 
 function HelpPage() {
-  const navigate = useNavigate();
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
 
@@ -55,37 +58,39 @@ function HelpPage() {
     setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g) });
   };
 
-  const playBuiltin = (g: GameType) => {
-    saveDesign(g.build());
-    saveCurrentMeta({ id: `builtin:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForBuiltin(g) });
-    navigate({ to: "/play" });
-  };
-  const playSaved = (g: SavedGame) => {
-    saveDesign(g.design);
-    saveCurrentMeta({ id: `saved:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForSaved(g) });
-    navigate({ to: "/play" });
-  };
-
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-4xl mx-auto px-4 pt-6 pb-4 flex items-center gap-3">
-        <Link to="/">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Menu
-          </Button>
-        </Link>
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Help & tutorials</h1>
-          <p className="text-sm text-muted-foreground">Learn how each game works before you jump in.</p>
-        </div>
-      </header>
+    <AppShell title="Help" back="/more" intro="Learn how each game works, or write to us.">
 
-      <main className="max-w-4xl mx-auto px-4 pb-16 space-y-10">
+      <div className="space-y-10 px-1">
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Getting started</h2>
-          <div className="rounded-xl border bg-card p-4 text-sm space-y-2 text-foreground/90">
+          <h2 className="title-section mb-3">Three things to try</h2>
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {INTRO_STEPS.map((step, i) => (
+              <li key={step.id} className="flex flex-col gap-3 prism-panel rounded-xl border p-4">
+                <IntroPicture step={step} />
+                <div className="flex-1">
+                  <h3 className="title-card">{i + 1}. {step.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{step.line}</p>
+                </div>
+                {step.id === "play" && (
+                  <Button asChild variant="outline"><Link to="/lobby">See the games</Link></Button>
+                )}
+                {step.id === "looks" && (
+                  <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
+                )}
+                {step.id === "invent" && (
+                  <Button asChild variant="outline"><Link to="/pieces/new">Make a piece</Link></Button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section>
+          <h2 className="title-section mb-3">Getting started</h2>
+          <div className="prism-panel rounded-xl border p-4 text-sm space-y-2 text-foreground/90">
             <p>
-              Prism Chess lets you play chess variants — built-in ones we curate, and games you design yourself in the Sandbox.
+              Prism Chess lets you play chess variants: the built-in games, and ones you design yourself in the Sandbox.
             </p>
             <ul className="list-disc pl-5 space-y-1">
               <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
@@ -97,24 +102,56 @@ function HelpPage() {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Built-in games</h2>
+          <h2 id="contact" className="title-section mb-3">Contact support</h2>
+          <div className="prism-panel rounded-xl border p-4 text-sm space-y-3 text-foreground/90">
+            <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
+            <SupportForm />
+            <p className="text-xs text-muted-foreground">
+              Want something new for a piece you made? Use the special request box in the piece builder.
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="title-section mb-3">Classic Chess</h2>
+          <div className="prism-panel space-y-3 rounded-xl border p-4 text-sm text-foreground/90">
+            <p>
+              Play the computer at six levels, from Beginner to Master, or play a friend. Pick how many
+              minutes each side gets and the bonus seconds per move, or play without a clock. Against the
+              clock, moves can't be taken back.
+            </p>
+            <p>
+              When the game is over, choose Review the game to step through it. Each move gets a rating,
+              and you can see what would have been better.
+            </p>
+            <p>
+              The computer player and the review use Stockfish 19, free software under the GPL v3.{" "}
+              <a className="underline underline-offset-2" href="/engine/README.txt" target="_blank" rel="noreferrer">
+                License and source
+              </a>
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="title-section mb-3">Built-in games</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {builtins.map(({ g }) => (
-              <div key={g.id} className="rounded-xl border bg-card p-4">
+              <div key={g.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-center justify-between mb-1">
-                  <h3 className="font-display font-semibold">{g.name}</h3>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                  <h3 className="title-card">{g.name}</h3>
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                     {g.rows}×{g.cols}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">{g.description}</p>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => viewBuiltin(g)}>
-                    <BookOpen className="h-3 w-3 mr-1" /> Tutorial
+                  <Button variant="outline" onClick={() => viewBuiltin(g)}>
+                    <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                   </Button>
-                  <Button size="sm" onClick={() => playBuiltin(g)}>
-                    <Play className="h-3 w-3 mr-1" /> Play
-                  </Button>
+                  <Button asChild><Link {...startOf(`builtin:${g.id}`)}>
+                    <Play className="mr-1 h-4 w-4" /> Play
+                  </Link></Button>
                 </div>
               </div>
             ))}
@@ -122,18 +159,18 @@ function HelpPage() {
         </section>
 
         <section>
-          <h2 className="font-display text-xl font-semibold mb-3">Your saved games</h2>
+          <h2 className="title-section mb-3">Your saved games</h2>
           {saved.length === 0 ? (
-            <div className="rounded-xl border border-dashed bg-card/40 p-6 text-center text-sm text-muted-foreground">
-              No saved games yet. Design one in the Sandbox and we'll create a tutorial for it.
-            </div>
+            <EmptyState art="games" title="No saved games yet" line="Design one in the Sandbox and it gets its own tutorial here.">
+              <Button asChild variant="outline"><Link to="/sandbox">Open the Sandbox</Link></Button>
+            </EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {saved.map((g) => (
-                <div key={g.id} className="rounded-xl border bg-card p-4">
+                <div key={g.id} className="prism-panel rounded-xl border p-4">
                   <div className="flex items-center justify-between mb-1">
-                    <h3 className="font-display font-semibold truncate">{g.name}</h3>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                    <h3 className="title-card truncate">{g.name}</h3>
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {g.design.rows}×{g.design.cols}
                     </span>
                   </div>
@@ -141,19 +178,19 @@ function HelpPage() {
                     {g.description || "No description provided."}
                   </p>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => viewSaved(g)}>
-                      <BookOpen className="h-3 w-3 mr-1" /> Tutorial
+                    <Button variant="outline" onClick={() => viewSaved(g)}>
+                      <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                     </Button>
-                    <Button size="sm" onClick={() => playSaved(g)}>
-                      <Play className="h-3 w-3 mr-1" /> Play
-                    </Button>
+                    <Button asChild><Link {...startOf(`saved:${g.id}`)}>
+                      <Play className="mr-1 h-4 w-4" /> Play
+                    </Link></Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </section>
-      </main>
+      </div>
 
       {open && (
         <TutorialDialog
@@ -164,6 +201,6 @@ function HelpPage() {
           onOpenChange={(o) => { if (!o) setOpen(null); }}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

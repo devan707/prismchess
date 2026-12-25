@@ -47,11 +47,39 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `dm_threads`, `dm_messages` — 1:1 DMs. Threads use canonical `(user_a, user_b)`.
 - `notifications`, `push_subscriptions` — in-app + web push.
 
+### Player pages
+
+- `player_page(username)` — everything `/u/$username` shows, for signed-in players only.
+  Leaves out the name until the player has chosen one, private and hidden creations, and
+  the stats while `profiles.show_stats` is off.
+- `profile_favorites` — up to three pinned pieces or games, set through `set_profile_favorites()`.
+
+### Support & email
+
+- `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
+- `email_subscribers` — people without an account who asked for updates. They count once
+  `confirmed_at` is set and `unsubscribed_at` is not. Players with an account keep their choices on `profiles`.
+  `profiles.email_choice_at` is when they answered; while it's empty, `AccountPrompts` asks once.
+- `creation_plays`, `play_notice_log` — how often others played a public piece or game,
+  and when its maker was last told. Handed out by `claim_play_notices()`.
+- `rate_limits` + `take_rate_limit()` — limits for forms that work without signing in.
+
 ### Forum & announcements
 
 - `forum_topics`, `forum_replies`, `forum_likes` — community forum.
+  Any signed-in player can start topics and reply. The `check_forum_post` trigger keeps the staff
+  fields (pinned, featured, section) out of players' hands and limits them to 5 topics a day and
+  10 replies in 10 minutes. `edited_at` is set when the text changes. `topic_suggestions` is no
+  longer used.
+  Anyone can read the forum, but the tables stay closed to visitors. They get
+  `public_forum_topics` and `public_forum_topic`, which leave out who a player is beyond the
+  name they chose, any private piece, email addresses and every post with an open report.
+  The `forum_needs_setup` trigger makes a player pick a name before the first post.
 - `topic_suggestions` — user-submitted topic suggestions.
 - `announcements`, `announcement_reads` — admin announcements + welcome modal state.
+  An inactive one is a draft. Publishing one with `to_forum` opens a topic in the forum's
+  Updates section (`forum_topics.category = 'updates'`, with `update_kind` and `pictures`).
+- `latest_update()` — the newest "What's new" post for the home page, signed out or not.
 
 ### Admin
 
@@ -84,6 +112,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 **Important RLS helpers (all SECURITY DEFINER):**
 - `has_role(uid, role)` — role check.
 - `is_match_participant(match_id, uid)` — gate for `match_*` rows.
+- `has_accepted_terms()` — true for guests and for accounts that accepted the
+  terms. The "Terms come first" policies use it on everything a player can add.
+- `staff_wrote_to_me(thread_id)` — lets a player answer a message from staff.
 - `are_friends(a, b)`, `is_blocked_either(a, b)`, `share_active_match(a, b)`
   — social gates used by DM / friend-request policies.
 

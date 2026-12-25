@@ -1,3 +1,4 @@
+import type { ChessSetup } from "@/lib/chess-setup";
 import type { Design, PieceDef, PieceId, Placement, Reserves } from "./types";
 import { PIECE_LIBRARY } from "./pieces";
 
@@ -208,7 +209,7 @@ export const PRESETS: Preset[] = [
   {
     id: "house-of-mirrors",
     name: "House of Mirrors",
-    description: "Classical chess with magical symmetry. Each side's Rooks become Twin Towers and Knights become Shadow Knights — every linked pair moves together as one. Familiar opening theory, completely different coordination.",
+    description: "Classical chess with magical symmetry. Each side's Rooks become Twin Towers and Knights become Shadow Knights, and every linked pair moves together as one. Familiar opening theory, completely different coordination.",
     build: (rows, cols) => {
       if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
       // Back rank template (8-wide): V E B Q K B E V — Twin Towers on the corners,
@@ -298,6 +299,8 @@ export interface CurrentGameMeta {
   description?: string;
   /** Serialized GameTutorial — kept loose here to avoid a circular import. */
   tutorial?: { slides: Array<{ title: string; body?: string; bullets?: string[]; pieceId?: string }> };
+  /** What the player chose before the game. */
+  setup?: ChessSetup;
 }
 export function saveCurrentMeta(meta: CurrentGameMeta) {
   try { sessionStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}

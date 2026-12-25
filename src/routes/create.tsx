@@ -7,19 +7,23 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AppShell } from "@/components/shell/AppShell";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import type { PieceDef } from "@/game/types";
-import { loadSavedGames, deleteSavedGame, tutorialForSaved, type SavedGame } from "@/game/library";
+import { loadSavedGames, deleteSavedGame, type SavedGame } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listMyPublishedGames, unpublishGame, listMyLikedGames, toggleLike } from "@/lib/social.functions";
 import { listMyPieces, listMyLikedPieces, deletePiece, unlikePiece } from "@/lib/piece-builder.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { Hammer, Sparkles, Play, Trash2, Crown, Share2, Heart, MessageSquare, Pencil, ExternalLink, LogIn, Copy } from "lucide-react";
-import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { getAccountUser } from "@/lib/guest";
+import { publishedDesign as designOf } from "@/lib/published-design";
+import { Hammer, Play, Crown, Heart, MessageSquare } from "@/components/icons";
+import { RowMenu } from "@/components/social/RowMenu";
+import { ask } from "@/components/ui/ask";
+import { EmptyState } from "@/components/ui/empty-state";
+import { startOf } from "@/lib/playable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
     meta: [
-      { title: "Create — Prism Chess" },
+      { title: "Create · Prism Chess" },
       { name: "description", content: "Your custom games, pieces, drafts, and favorites." },
     ],
   }),
@@ -55,9 +59,8 @@ function Create() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.auth.getUser();
+      const authed = !!(await getAccountUser());
       if (cancelled) return;
-      const authed = !!data.user;
       setSignedIn(authed);
       if (!authed) return;
       setLoading(true);
@@ -82,25 +85,24 @@ function Create() {
     return () => { cancelled = true; };
   }, [fetchMyGames, fetchMyPieces, fetchLikedGames, fetchLikedPieces]);
 
-  const playDraft = (g: SavedGame) => {
-    saveDesign(g.design);
-    saveCurrentMeta({ id: `saved:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForSaved(g) });
-    navigate({ to: "/play" });
-  };
+  const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
   const editDraft = (g: SavedGame) => {
     saveDesign(g.design);
     navigate({ to: "/sandbox" });
   };
-  const removeDraft = (id: string) => {
-    deleteSavedGame(id);
+  const removeDraft = async (g: SavedGame) => {
+    if (!(await ask({ title: `Delete ${g.name}?`, line: "It's only on this device, so this can't be undone.", yes: "Delete", danger: true }))) return;
+    deleteSavedGame(g.id);
     setDrafts(loadSavedGames());
   };
+
+  const playShared = (slug: string) => navigate(startOf(`published:${slug}`));
 
   const editPublished = (g: MyGame) => {
     navigate({ to: "/sandbox", search: { edit: g.id } as never });
   };
   const handleDeleteGame = async (g: MyGame) => {
-    if (!confirm(`Delete "${g.name}"? It will be permanently removed from the discover feed. Your local draft is unaffected.`)) return;
+    if (!(await ask({ title: `Delete ${g.name}?`, line: "Players won't find it in Discover any more, and this can't be undone. A copy on this device stays.", yes: "Delete", danger: true }))) return;
     try {
       await unpublishFn({ data: { gameId: g.id } });
       setMyGames((prev) => prev.filter((x) => x.id !== g.id));
@@ -111,7 +113,7 @@ function Create() {
   };
 
   const handleDeletePiece = async (p: MyPiece) => {
-    if (!confirm(`Delete "${p.name}"? Games that already use this piece keep it locally.`)) return;
+    if (!(await ask({ title: `Delete ${p.name}?`, line: "Games that already use it keep their copy. This can't be undone.", yes: "Delete", danger: true }))) return;
     try {
       await deletePieceFn({ data: { pieceId: p.id } });
       setMyPieces((prev) => prev.filter((x) => x.id !== p.id));
@@ -139,34 +141,32 @@ function Create() {
   };
 
   return (
-    <AppShell>
+    <AppShell title="Create">
       <div className="space-y-6">
-        <h1 className="font-display text-2xl font-bold px-1">Create</h1>
-
         <div className="grid grid-cols-2 gap-3">
           <Link to="/sandbox">
-            <Card className="p-4 h-32 flex flex-col items-center justify-center gap-2 hover:border-primary transition text-center">
+            <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
               <Hammer className="h-8 w-8 text-primary" />
-              <div className="font-semibold text-sm">Design a Game</div>
-              <div className="text-[10px] text-muted-foreground">Board + pieces</div>
+              <div className="title-card">Design a game</div>
+              <div className="text-xs text-muted-foreground">Board and pieces</div>
             </Card>
           </Link>
           <Link to="/pieces/new">
-            <Card className="p-4 h-32 flex flex-col items-center justify-center gap-2 hover:border-primary transition text-center">
+            <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
               <Crown className="h-8 w-8 text-primary" />
-              <div className="font-semibold text-sm">Design a Piece</div>
-              <div className="text-[10px] text-muted-foreground">Movement + icon</div>
+              <div className="title-card">Design a piece</div>
+              <div className="text-xs text-muted-foreground">How it moves and looks</div>
             </Card>
           </Link>
         </div>
 
         <section className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">My Creations</h2>
+          <h2 className="title-section">Your games and pieces</h2>
           <Tabs defaultValue="games">
-            <TabsList className="grid grid-cols-3 w-full">
+            <TabsList>
               <TabsTrigger value="games">Games</TabsTrigger>
               <TabsTrigger value="pieces">Pieces</TabsTrigger>
-              <TabsTrigger value="favorites">Favorites</TabsTrigger>
+              <TabsTrigger value="favorites">Liked</TabsTrigger>
             </TabsList>
 
             {/* ============ GAMES ============ */}
@@ -174,28 +174,20 @@ function Create() {
               {/* Drafts (local) */}
               <div className="space-y-2">
                 <div className="flex items-end justify-between px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Drafts (this device)</h3>
-                  <Link to="/sandbox">
-                    <Button size="sm" variant="ghost" className="text-primary">
-                      <Sparkles className="h-4 w-4 mr-1" /> New
-                    </Button>
-                  </Link>
+                  <h3 className="title-card">On this device</h3>
                 </div>
                 {drafts.length === 0 ? (
-                  <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                    No drafts yet. Tap <span className="font-medium text-foreground">Design a Game</span> to start.
-                  </Card>
+                  <EmptyState art="games" title="No games yet" line="Tap Design a game to make your first." />
                 ) : (
                   <Card className="divide-y">
                     {drafts.map((g) => (
                       <div key={g.id} className="flex items-center gap-2 p-3">
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium text-sm truncate">{g.name}</div>
+                          <div className="title-card truncate">{g.name}</div>
                           <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols} · saved {new Date(g.createdAt).toLocaleDateString()}</div>
                         </div>
-                        <Button size="sm" onClick={() => playDraft(g)}><Play className="h-3 w-3 mr-1" /> Play</Button>
-                        <Button size="sm" variant="ghost" onClick={() => editDraft(g)} aria-label="Edit"><Pencil className="h-3 w-3" /></Button>
-                        <Button size="sm" variant="ghost" onClick={() => removeDraft(g.id)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>
+                        <Button variant="secondary" onClick={() => playDraft(g)}><Play /> Play</Button>
+                        <RowMenu name={g.name} onEdit={() => editDraft(g)} invite={g.design} onDelete={() => void removeDraft(g)} />
                       </div>
                     ))}
                   </Card>
@@ -205,34 +197,36 @@ function Create() {
               {/* Published */}
               <div className="space-y-2">
                 <div className="flex items-end justify-between px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Published</h3>
-                  {signedIn && <span className="text-[10px] text-muted-foreground">Shared in Discover</span>}
+                  <h3 className="title-card">Shared with everyone</h3>
                 </div>
                 {signedIn === false ? (
-                  <SignInPrompt msg="Sign in to see games you've published." />
+                  <SignInPrompt msg="Sign in to see the games you've shared." />
                 ) : loading ? (
-                  <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">Loading…</Card>
+                  <Loading />
                 ) : myGames.length === 0 ? (
-                  <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                    Nothing published yet. Open a draft in the Sandbox and hit <span className="font-medium text-foreground">Publish public</span>.
-                  </Card>
+                  <EmptyState title="Nothing shared yet" line="Edit one of your games, then tap Save and Share with everyone." />
                 ) : (
                   <Card className="divide-y">
                     {myGames.map((g) => (
                       <div key={g.id} className="flex items-center gap-2 p-3">
                         <div className="flex-1 min-w-0">
-                          <Link to="/g/$slug" params={{ slug: g.slug }} className="font-medium text-sm truncate hover:underline block">{g.name}</Link>
+                          <Link to="/g/$slug" params={{ slug: g.slug }} className="title-card block truncate hover:underline">{g.name}</Link>
                           <div className="text-xs text-muted-foreground flex items-center gap-3 mt-0.5">
                             <span className="flex items-center gap-1"><Heart className="h-3 w-3" /> {g.like_count}</span>
                             <span className="flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {g.comment_count}</span>
                             <span>· {new Date(g.created_at).toLocaleDateString()}</span>
                           </div>
                         </div>
-                        <Link to="/g/$slug" params={{ slug: g.slug }}><Button size="sm" variant="ghost" aria-label="View"><ExternalLink className="h-3 w-3" /></Button></Link>
-                        <ShareGameButton slug={g.slug} name={g.name} description={g.description ?? undefined} size="sm" variant="ghost" iconOnly />
-                        <Button size="sm" variant="ghost" onClick={() => editPublished(g)} aria-label="Edit"><Pencil className="h-3 w-3" /></Button>
-                        <Link to="/sandbox" search={{ duplicate: g.id }}><Button size="sm" variant="ghost" aria-label="Duplicate" title="Duplicate as a new variant"><Copy className="h-3 w-3" /></Button></Link>
-                        <Button size="sm" variant="ghost" onClick={() => handleDeleteGame(g)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>
+                        <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
+                        <RowMenu
+                          name={g.name}
+                          page={`/g/${g.slug}`}
+                          onEdit={() => editPublished(g)}
+                          onDuplicate={() => void navigate({ to: "/sandbox", search: { duplicate: g.id } as never })}
+                          invite={() => designOf(g.slug)}
+                          share
+                          onDelete={() => void handleDeleteGame(g)}
+                        />
                       </div>
                     ))}
                   </Card>
@@ -243,33 +237,35 @@ function Create() {
             {/* ============ PIECES ============ */}
             <TabsContent value="pieces" className="space-y-2">
               {signedIn === false ? (
-                <SignInPrompt msg="Sign in to see custom pieces you've built." />
+                <SignInPrompt msg="Sign in to see the pieces you've made." />
               ) : loading ? (
-                <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">Loading…</Card>
+                <Loading />
               ) : myPieces.length === 0 ? (
-                <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                  No custom pieces yet. Tap <span className="font-medium text-foreground">Design a Piece</span> above.
-                </Card>
+                <EmptyState art="pieces" title="No pieces yet" line="Tap Design a piece to make your first." />
               ) : (
                 <Card className="divide-y">
                   {myPieces.map((p) => {
                     const def: PieceDef = { ...(p.def as unknown as PieceDef), imageUrl: p.image_url ?? (p.def as unknown as PieceDef).imageUrl };
                     return (
                       <div key={p.id} className="flex items-center gap-3 p-3">
-                        <div className="w-10 h-10 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
+                        <div className="w-10 h-10 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
                           <PieceById id={def.id} color="w" def={def} className="text-2xl" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <Link to="/pieces/$slug" params={{ slug: p.slug }} className="font-medium text-sm truncate hover:underline block">{p.name}</Link>
+                          <Link to="/pieces/$slug" params={{ slug: p.slug }} className="title-card block truncate hover:underline">{p.name}</Link>
                           <div className="text-xs text-muted-foreground flex items-center gap-3 mt-0.5">
-                            <span className="capitalize">{p.visibility}</span>
+                            <span>{p.visibility === "public" ? "Shared" : "Only you"}</span>
                             <span className="flex items-center gap-1"><Heart className="h-3 w-3" /> {p.like_count}</span>
                           </div>
                         </div>
-                        <Link to="/pieces/$slug" params={{ slug: p.slug }}><Button size="sm" variant="ghost" aria-label="View"><ExternalLink className="h-3 w-3" /></Button></Link>
-                        <Link to="/pieces/$slug/edit" params={{ slug: p.slug }}><Button size="sm" variant="ghost" aria-label="Edit" title="Edit in place (refreshes your own games that use it)"><Pencil className="h-3 w-3" /></Button></Link>
-                        <Link to="/pieces/new" search={{ from: p.slug }}><Button size="sm" variant="ghost" aria-label="Duplicate" title="Save as a new piece (preserves the original)"><Copy className="h-3 w-3" /></Button></Link>
-                        <Button size="sm" variant="ghost" onClick={() => handleDeletePiece(p)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>
+                        <RowMenu
+                          name={p.name}
+                          page={`/pieces/${p.slug}`}
+                          onEdit={() => void navigate({ to: "/pieces/$slug/edit", params: { slug: p.slug } })}
+                          onDuplicate={() => void navigate({ to: "/pieces/new", search: { from: p.slug } })}
+                          share={p.visibility === "public"}
+                          onDelete={() => void handleDeletePiece(p)}
+                        />
                       </div>
                     );
                   })}
@@ -280,30 +276,30 @@ function Create() {
             {/* ============ FAVORITES ============ */}
             <TabsContent value="favorites" className="space-y-4">
               {signedIn === false ? (
-                <SignInPrompt msg="Sign in to keep track of games and pieces you've liked." />
+                <SignInPrompt msg="Sign in to keep the games and pieces you like." />
               ) : (
                 <>
                   <div className="space-y-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">Liked games</h3>
+                    <h3 className="title-card px-1">Liked games</h3>
                     {loading ? (
-                      <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">Loading…</Card>
+                      <Loading />
                     ) : likedGames.length === 0 ? (
-                      <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                        Browse <Link to="/discover" className="underline text-foreground">Discover</Link> and tap the heart on games you love.
-                      </Card>
+                      <EmptyState art="nothing" title="No liked games yet" line="Tap the heart on a game to keep it here.">
+                        <Button asChild variant="outline"><Link to="/discover">Find games</Link></Button>
+                      </EmptyState>
                     ) : (
                       <Card className="divide-y">
                         {likedGames.map((g) => (
                           <div key={g.id} className="flex items-center gap-2 p-3">
                             <div className="flex-1 min-w-0">
-                              <Link to="/g/$slug" params={{ slug: g.slug }} className="font-medium text-sm truncate hover:underline block">{g.name}</Link>
+                              <Link to="/g/$slug" params={{ slug: g.slug }} className="title-card block truncate hover:underline">{g.name}</Link>
                               <div className="text-xs text-muted-foreground">
                                 {g.author ? `by ${g.author.display_name ?? g.author.username}` : ""} · <Heart className="inline h-3 w-3" /> {g.like_count}
                               </div>
                             </div>
-                            <Link to="/g/$slug" params={{ slug: g.slug }}><Button size="sm" variant="ghost"><ExternalLink className="h-3 w-3" /></Button></Link>
-                            <Button size="sm" variant="ghost" onClick={() => handleUnlikeGame(g)} aria-label="Unlike">
-                              <Heart className="h-3 w-3 fill-current text-rose-500" />
+                            <Button variant="secondary" onClick={() => void playShared(g.slug)}><Play /> Play</Button>
+                            <Button size="icon" variant="ghost" onClick={() => handleUnlikeGame(g)} aria-label={`Unlike ${g.name}`}>
+                              <Heart className="fill-current" />
                             </Button>
                           </div>
                         ))}
@@ -312,29 +308,28 @@ function Create() {
                   </div>
 
                   <div className="space-y-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">Liked pieces</h3>
+                    <h3 className="title-card px-1">Liked pieces</h3>
                     {loading ? (
-                      <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">Loading…</Card>
+                      <Loading />
                     ) : likedPieces.length === 0 ? (
-                      <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                        Browse the <Link to="/pieces" className="underline text-foreground">piece library</Link> and tap the heart on pieces you love.
-                      </Card>
+                      <EmptyState title="No liked pieces yet" line="Tap the heart on a piece to keep it here.">
+                        <Button asChild variant="outline"><Link to="/pieces">Find pieces</Link></Button>
+                      </EmptyState>
                     ) : (
                       <Card className="divide-y">
                         {likedPieces.map((p) => {
                           const def: PieceDef = { ...(p.def as unknown as PieceDef), imageUrl: p.image_url ?? (p.def as unknown as PieceDef).imageUrl };
                           return (
                             <div key={p.id} className="flex items-center gap-3 p-3">
-                              <div className="w-10 h-10 rounded bg-stone-200 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
+                              <div className="w-10 h-10 rounded bg-piece-tile flex items-center justify-center flex-shrink-0">
                                 <PieceById id={def.id} color="w" def={def} className="text-2xl" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <Link to="/pieces/$slug" params={{ slug: p.slug }} className="font-medium text-sm truncate hover:underline block">{p.name}</Link>
+                                <Link to="/pieces/$slug" params={{ slug: p.slug }} className="title-card block truncate hover:underline">{p.name}</Link>
                                 <div className="text-xs text-muted-foreground"><Heart className="inline h-3 w-3" /> {p.like_count}</div>
                               </div>
-                              <Link to="/pieces/$slug" params={{ slug: p.slug }}><Button size="sm" variant="ghost"><ExternalLink className="h-3 w-3" /></Button></Link>
-                              <Button size="sm" variant="ghost" onClick={() => handleUnlikePiece(p)} aria-label="Unlike">
-                                <Heart className="h-3 w-3 fill-current text-rose-500" />
+                              <Button size="icon" variant="ghost" onClick={() => handleUnlikePiece(p)} aria-label={`Unlike ${p.name}`}>
+                                <Heart className="fill-current" />
                               </Button>
                             </div>
                           );
@@ -352,11 +347,12 @@ function Create() {
   );
 }
 
+const Loading = () => <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</p>;
+
 function SignInPrompt({ msg }: { msg: string }) {
   return (
-    <Card className="p-6 text-center text-sm text-muted-foreground border-dashed space-y-3">
-      <p>{msg}</p>
-      <Link to="/auth"><Button size="sm"><LogIn className="h-4 w-4 mr-1" /> Sign in</Button></Link>
-    </Card>
+    <EmptyState title="You're not signed in" line={msg}>
+      <Button asChild><Link to="/auth">Sign in</Link></Button>
+    </EmptyState>
   );
 }

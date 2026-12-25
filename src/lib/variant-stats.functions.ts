@@ -45,20 +45,14 @@ export interface VariantStats {
 
 /**
  * Public read of aggregate play stats for a batch of variant keys.
- * Uses the publishable-key server client so unauthenticated visitors on the
- * landing page still see counts.
+ * Read on the server, totals only, so visitors who aren't signed in still see
+ * the counts.
  */
 export const getVariantStats = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => StatsInput.parse(input))
   .handler(async ({ data }): Promise<Record<string, VariantStats>> => {
     if (data.variantKeys.length === 0) return {};
-    const { createClient } = await import("@supabase/supabase-js");
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) return {};
-    const sb = createClient(url, key, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
+    const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await sb
       .from("variant_play_stats")
       .select("variant_key, unique_players, total_plays")

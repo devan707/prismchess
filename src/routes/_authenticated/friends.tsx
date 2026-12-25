@@ -1,8 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Home, Check, X, Trash2, MessageCircle, ShieldOff, ShieldAlert } from "lucide-react";
+import { AppShell } from "@/components/shell/AppShell";
+import { ask } from "@/components/ui/ask";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { MessageCircle, UserX, X } from "@/components/icons";
 import {
   listFriends, respondFriendRequest, removeFriend,
   listBlocks, unblockUser, openOrCreateDmThread,
@@ -10,7 +14,7 @@ import {
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/friends")({
-  head: () => ({ meta: [{ title: "Friends — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Friends · Prism Chess" }] }),
   component: FriendsPage,
 });
 
@@ -29,12 +33,15 @@ function FriendsPage() {
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
+
   const refresh = async () => {
-    setLoading(true);
     try {
       const [f, b] = await Promise.all([fetchFriends(), fetchBlocks()]);
       setRows(f); setBlocks(b);
-    } finally { setLoading(false); }
+      setFailed(false);
+    } catch { setFailed(true); }
+    finally { setLoading(false); }
   };
   useEffect(() => { refresh(); }, []);
 
@@ -46,7 +53,8 @@ function FriendsPage() {
     try { await respond({ data: { friendshipId: id, accept } }); await refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
-  const handleRemove = async (otherId: string) => {
+  const handleRemove = async (otherId: string, name: string) => {
+    if (!(await ask({ title: `Remove ${name}?`, line: "You can ask to be friends again later.", yes: "Remove", danger: true }))) return;
     try { await remove({ data: { otherId } }); await refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
@@ -62,90 +70,82 @@ function FriendsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between border-b">
-        <Link to="/"><Button variant="ghost" size="icon"><Home className="h-4 w-4" /></Button></Link>
-        <h1 className="font-display text-lg font-semibold">Friends</h1>
-        <div className="w-10" />
-      </header>
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-8">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : (
-          <>
-            {incoming.length > 0 && (
-              <section>
-                <h2 className="font-display font-semibold mb-2">Friend requests</h2>
-                <ul className="space-y-2">
-                  {incoming.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between rounded-lg border bg-card p-3">
-                      <UserRow user={r.other} />
-                      <div className="flex gap-1">
-                        <Button size="sm" onClick={() => handleRespond(r.id, true)}><Check className="h-3 w-3" /></Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleRespond(r.id, false)}><X className="h-3 w-3" /></Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+    <AppShell title="Friends" back="/more">
+      {loading ? (
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+      ) : failed ? (
+        <EmptyState art="offline" title="Couldn't load your friends" line="Check your connection, then try again.">
+          <Button onClick={() => void refresh()}>Try again</Button>
+        </EmptyState>
+      ) : (
+        <div className="space-y-6">
+          {incoming.length > 0 && (
+            <People title="Want to be friends">
+              {incoming.map((r) => (
+                <Row key={r.id} user={r.other}>
+                  <Button onClick={() => handleRespond(r.id, true)}>Accept</Button>
+                  <Button size="icon" variant="ghost" aria-label={`No thanks to ${r.other.username}`} onClick={() => handleRespond(r.id, false)}><X /></Button>
+                </Row>
+              ))}
+            </People>
+          )}
 
-            <section>
-              <h2 className="font-display font-semibold mb-2">Friends ({accepted.length})</h2>
-              {accepted.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No friends yet. Find players in the multiplayer lobby or community.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {accepted.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between rounded-lg border bg-card p-3">
-                      <UserRow user={r.other} />
-                      <div className="flex gap-1">
-                        <Button size="sm" variant="outline" onClick={() => handleMessage(r.other.id)}>
-                          <MessageCircle className="h-3 w-3 mr-1" /> Message
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleRemove(r.other.id)}><Trash2 className="h-3 w-3" /></Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+          {accepted.length === 0 ? (
+            <EmptyState art="friends" title="No friends yet" line="Open a player's page and tap Add friend. You'll find players in online games and the community.">
+              <Button asChild variant="outline"><Link to="/multiplayer">Online games</Link></Button>
+              <Button asChild variant="outline"><Link to="/forum">Community</Link></Button>
+            </EmptyState>
+          ) : (
+            <People title="Your friends">
+              {accepted.map((r) => (
+                <Row key={r.id} user={r.other}>
+                  <Button variant="outline" onClick={() => handleMessage(r.other.id)}><MessageCircle /> Message</Button>
+                  <Button size="icon" variant="ghost" aria-label={`Remove ${r.other.username}`} onClick={() => handleRemove(r.other.id, r.other.display_name ?? r.other.username)}><UserX /></Button>
+                </Row>
+              ))}
+            </People>
+          )}
 
-            {outgoing.length > 0 && (
-              <section>
-                <h2 className="font-display font-semibold mb-2">Pending sent</h2>
-                <ul className="space-y-2">
-                  {outgoing.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between rounded-lg border bg-card p-3">
-                      <UserRow user={r.other} />
-                      <Button size="sm" variant="ghost" onClick={() => handleRespond(r.id, false)}>Cancel</Button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+          {outgoing.length > 0 && (
+            <People title="Waiting for an answer">
+              {outgoing.map((r) => (
+                <Row key={r.id} user={r.other}>
+                  <Button variant="ghost" onClick={() => handleRespond(r.id, false)}>Cancel</Button>
+                </Row>
+              ))}
+            </People>
+          )}
 
-            {blocks.length > 0 && (
-              <section>
-                <h2 className="font-display font-semibold mb-2 flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4" /> Blocked
-                </h2>
-                <ul className="space-y-2">
-                  {blocks.map((b) => (
-                    <li key={b.id} className="flex items-center justify-between rounded-lg border bg-card p-3">
-                      <UserRow user={b} />
-                      <Button size="sm" variant="ghost" onClick={() => handleUnblock(b.id)}>
-                        <ShieldOff className="h-3 w-3 mr-1" /> Unblock
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
-        )}
-      </main>
-    </div>
+          {blocks.length > 0 && (
+            <People title="Blocked">
+              {blocks.map((b) => (
+                <Row key={b.id} user={b}>
+                  <Button variant="ghost" onClick={() => handleUnblock(b.id)}>Unblock</Button>
+                </Row>
+              ))}
+            </People>
+          )}
+        </div>
+      )}
+    </AppShell>
+  );
+}
+
+function People({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="title-section">{title}</h2>
+      <Card><ul className="divide-y">{children}</ul></Card>
+    </section>
+  );
+}
+
+function Row({ user, children }: { user: Parameters<typeof UserRow>[0]["user"]; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-1 p-3">
+      <UserRow user={user} />
+      {children}
+    </li>
   );
 }
 
@@ -154,9 +154,9 @@ function UserRow({ user }: { user: { username: string; display_name: string | nu
     <Link
       to="/u/$username"
       params={{ username: user.username }}
-      className="flex items-center gap-3 min-w-0 hover:underline"
+      className="flex min-w-0 flex-1 items-center gap-3 hover:underline"
     >
-      <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center text-base">
+      <div className="flex h-10 w-10 shrink-0 rounded-full bg-muted items-center justify-center text-lg">
         {user.avatar ?? user.username[0]?.toUpperCase()}
       </div>
       <div className="min-w-0">

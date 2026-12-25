@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/game/rules";
+import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
-import { sfx } from "@/lib/sfx";
-import { submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
+import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
 import { toast } from "sonner";
 
 export interface MatchEvent {
@@ -33,6 +32,7 @@ export interface MatchSnapshot {
   design_name: string;
   ready_w: boolean;
   ready_b: boolean;
+  visibility?: string;
 }
 
 export interface UseMultiplayerGameOpts {
@@ -51,6 +51,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
   const [selectedDrop, setSelectedDrop] = useState<PieceId | null>(null);
   const submitFn = useServerFn(submitMove);
+  const fetchMatch = useServerFn(getMatch);
   const markFinishedFn = useServerFn(markFinished);
   const offerDrawFn = useServerFn(offerDraw);
   const respondDrawFn = useServerFn(respondDraw);
@@ -70,26 +71,64 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
   const status = useMemo(() => gameStatus(state), [state]);
   const terminal =
-    match.status === "finished" ||
-    status.kind === "checkmate" ||
-    status.kind === "stalemate" ||
-    status.kind === "royal-loss";
+    match.status === "finished" || isOver(status);
 
   // Report terminal board state to server (first player to notice wins the race; idempotent on server).
   useEffect(() => {
     if (match.status !== "active") return;
     if (!amPlayer) return;
-    let reason: "checkmate" | "stalemate" | "royal_loss" | null = null;
-    let winner: Color | null = null;
-    if (status.kind === "checkmate") { reason = "checkmate"; winner = status.winner; }
-    else if (status.kind === "royal-loss") { reason = "royal_loss"; winner = status.winner; }
-    else if (status.kind === "stalemate") { reason = "stalemate"; winner = null; }
-    if (!reason) return;
+    const outcome = outcomeOf(status);
+    if (!outcome) return;
+    const { reason } = outcome;
+    const winner = outcome.result === "draw" ? null : outcome.result;
     const key = `${reason}:${winner ?? "draw"}`;
     if (lastTerminalReportedRef.current === key) return;
     lastTerminalReportedRef.current = key;
     markFinishedFn({ data: { matchId, reason, winner } }).catch(() => {});
   }, [status, match.status, amPlayer, markFinishedFn, matchId]);
+
+  // Live updates stop when a phone puts the tab to sleep, which happens every
+  // time someone leaves to send the invite link. So catch up from the server when
+  // the tab comes back, and now and then while waiting on the other player.
+  const movesPlayed = useRef(moves.length);
+  movesPlayed.current = moves.length;
+  // Their connection dropped: the board on screen may be behind, so say so.
+  const [cutOff, setCutOff] = useState(false);
+  const catchUp = useCallback(async () => {
+    try {
+      const fresh = await fetchMatch({ data: { matchId } });
+      setCutOff(false);
+      const serverMoves = (fresh.moves ?? []).map((m) => m.move as unknown as Move);
+      // A move went through while this was on its way: this copy is out of date.
+      if (serverMoves.length < movesPlayed.current) return;
+      setMoves((prev) => (serverMoves.length > prev.length ? serverMoves : prev));
+      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
+      setEvents((prev) => {
+        const known = new Set(prev.map((e) => e.id));
+        const added = ((fresh.events ?? []) as unknown as MatchEvent[]).filter((e) => !known.has(e.id));
+        return added.length ? [...prev, ...added] : prev;
+      });
+    } catch {
+      setCutOff(true); // the next try catches up
+    }
+  }, [fetchMatch, matchId]);
+  const waitingOnThem = match.status === "open" || match.status === "ready_check" || (match.status === "active" && match.turn !== myColor);
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
+    document.addEventListener("visibilitychange", onShow);
+    const onOffline = () => setCutOff(true);
+    window.addEventListener("online", onShow);
+    window.addEventListener("offline", onOffline);
+    // On your own turn too, because the other player can resign or offer a draw.
+    const every = cutOff ? 3_000 : match.status === "active" ? (waitingOnThem ? 10_000 : 20_000) : waitingOnThem ? 4_000 : 0;
+    const timer = every ? window.setInterval(onShow, every) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("online", onShow);
+      window.removeEventListener("offline", onOffline);
+      if (timer) window.clearInterval(timer);
+    };
+  }, [catchUp, waitingOnThem, match.status, cutOff]);
 
   // Realtime subscriptions
   useEffect(() => {
@@ -113,10 +152,9 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
             const next = [...prev];
             next[row.ply] = row.move;
             // Fill any gaps as safety (shouldn't happen)
-            for (let i = 0; i < next.length; i++) if (next[i] === undefined) return prev;
+            for (let i = 0; i < next.length; i++) if (next[i] === undefined) { void catchUp(); return prev; }
             return next;
           });
-          if (row.move?.captured) sfx.capture(); else sfx.move();
         },
       )
       .on(
@@ -134,9 +172,12 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
           }
         },
       )
-      .subscribe();
+      .subscribe((state) => {
+        // A dropped line shows up here first, so ask the server right away if it's still there.
+        if (state === "SUBSCRIBED" || state === "CHANNEL_ERROR" || state === "TIMED_OUT") void catchUp();
+      });
     return () => { supabase.removeChannel(channel); };
-  }, [matchId, meId]);
+  }, [matchId, meId, catchUp]);
 
   // A draw offer from either side is "pending" until a response or a subsequent move
   // (a new move auto-declines per chess convention).
@@ -160,18 +201,20 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     try {
       await offerDrawFn({ data: { matchId } });
       toast.success("Draw offer sent");
+      void catchUp();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to send offer");
     }
-  }, [offerDrawFn, matchId]);
+  }, [offerDrawFn, matchId, catchUp]);
 
   const respondToDraw = useCallback(async (accept: boolean) => {
     try {
       await respondDrawFn({ data: { matchId, accept } });
+      void catchUp();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to respond");
     }
-  }, [respondDrawFn, matchId]);
+  }, [respondDrawFn, matchId, catchUp]);
 
   // Rematch state derived from match_events. The latest of these wins,
   // and an "accept" carries the new match id in payload so both sides can navigate.
@@ -226,19 +269,29 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
 
 
+  // Some royals take two steps in one turn, so a second move can be made before
+  // the first has reached the server. Send them one after the other.
+  const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
   const playMoveOptimistic = useCallback(
     (m: Move) => {
       const expectedPly = moves.length;
       setMoves((prev) => [...prev, m]);
-      if (m.captured) sfx.capture(); else sfx.move();
-      submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } })
+      sendQueue.current = sendQueue.current
+        .then(() => submitFn({ data: { matchId, ply: expectedPly, move: m as unknown as Record<string, unknown> } }))
+        .then(({ ok, ...now }) => {
+          // Skip it if the answer to this move is already on the board.
+          if (!ok || movesPlayed.current > expectedPly + 1) return;
+          setMatch((prev) => ({ ...prev, ...(now as Partial<MatchSnapshot>) }));
+        })
         .catch((err: Error) => {
           // Rollback
           setMoves((prev) => prev.slice(0, expectedPly));
-          toast.error(err.message || "Move rejected");
+          const noLine = err instanceof TypeError || !navigator.onLine;
+          toast.error(noLine ? "Your move didn't go through. Try it again in a moment." : err.message || "That move wasn't accepted");
+          void catchUp(); // it may have arrived even though the answer didn't
         });
     },
-    [moves.length, submitFn, matchId],
+    [moves.length, submitFn, matchId, catchUp],
   );
 
   const tryMove = useCallback(
@@ -328,6 +381,8 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   }, [state.registry, state.startingPieceIds]);
 
   return {
+    catchUp,
+    cutOff,
     match,
     moves,
     state,
@@ -360,24 +415,6 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       tryMove(pendingPromotion.from, pendingPromotion.to, piece);
     },
   };
-}
-
-/** Formats clock ms as MM:SS or D:HH:MM for long games. */
-export function formatClock(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s >= 24 * 3600) {
-    const d = Math.floor(s / (24 * 3600));
-    const h = Math.floor((s % (24 * 3600)) / 3600);
-    return `${d}d ${h}h`;
-  }
-  if (s >= 3600) {
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return `${h}:${String(m).padStart(2, "0")}`;
-  }
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
 /** Live remaining time for a side, given the server snapshot. */

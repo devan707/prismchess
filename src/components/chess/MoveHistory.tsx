@@ -18,7 +18,8 @@ function notation(state: GameState, m: Move): string {
   return `${letter}${from}${sep}${to}${promo}${ep}`;
 }
 
-export function MoveHistory({ state }: { state: GameState }) {
+/** `bare` leaves the title off, for a sheet that already has one. */
+export function MoveHistory({ state, bare }: { state: GameState; bare?: boolean }) {
   const rows: { n: number; w?: Move; b?: Move }[] = [];
   state.history.forEach((m, i) => {
     const n = Math.floor(i / 2);
@@ -26,11 +27,9 @@ export function MoveHistory({ state }: { state: GameState }) {
     else rows[rows.length - 1].b = m;
   });
   return (
-    <div className="rounded-lg border bg-card overflow-hidden">
-      <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b">
-        Moves
-      </div>
-      <div className="max-h-48 overflow-y-auto text-sm font-mono">
+    <div className="prism-panel rounded-lg border overflow-hidden">
+      {!bare && <h3 className="title-card border-b px-3 py-2">Moves</h3>}
+      <div className={`overflow-y-auto text-sm tabular-nums ${bare ? "max-h-[60dvh]" : "max-h-48"}`}>
         {rows.length === 0 ? (
           <div className="px-3 py-4 text-muted-foreground text-center">No moves yet</div>
         ) : (
@@ -53,15 +52,19 @@ export function Captured({ state }: { state: GameState }) {
       <span className="text-xs text-muted-foreground w-16">{label}</span>
       <div className="flex flex-wrap gap-0.5 text-2xl leading-none">
         {pieces.length === 0 ? (
-          <span className="text-xs text-muted-foreground italic">—</span>
+          <span className="text-xs text-muted-foreground">None yet</span>
         ) : (
-          pieces.map((p, i) => <PieceGlyph key={i} piece={p} def={state.registry[p.id]} className="text-2xl" />)
+          pieces.map((p, i) => (
+            <span key={i} className="flex rounded-sm bg-piece-tile p-0.5">
+              <PieceGlyph piece={p} def={state.registry[p.id]} className="text-2xl" />
+            </span>
+          ))
         )}
       </div>
     </div>
   );
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2">
+    <div className="prism-panel rounded-lg border p-3 space-y-2">
       <Row label="White took" pieces={state.captured.w} />
       <Row label="Black took" pieces={state.captured.b} />
     </div>

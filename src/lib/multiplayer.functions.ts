@@ -1,25 +1,35 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 import type { Design, Move, Color } from "@/game/types";
+import { currentState, designProblem, outcomeOf, refereeMove, timeBudget, timeoutOutcome } from "@/lib/match-rules";
+import { gameStatus } from "@/game/rules";
+import { cleanDesignArt } from "@/lib/art-url";
 
 const THREE_DAY_MS = 3 * 24 * 60 * 60 * 1000;
-function budgetMsFor(tc: string): number {
-  if (tc === "3day") return THREE_DAY_MS;
-  const m = /^(\d+)min$/.exec(tc);
-  if (m) return Math.max(1, parseInt(m[1], 10)) * 60 * 1000;
-  return 10 * 60 * 1000;
-}
-function isPerMove(tc: string): boolean {
-  return tc === "3day";
+/** Lobby challenges vanish within the hour when nobody joins. A link sent to a friend waits. */
+const LOBBY_INVITE_MS = 60 * 60 * 1000;
+const LINK_INVITE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Signed in without an account: may play by link, nothing else. */
+function isGuest(claims: unknown): boolean {
+  return (claims as { is_anonymous?: boolean } | null)?.is_anonymous === true;
 }
 
-// Accept either `<N>min` (1–180) or `3day`.
-const TimeControl = z.string().regex(/^(\d+min|3day)$/).refine((v) => {
-  if (v === "3day") return true;
-  const n = parseInt(v, 10);
-  return n >= 1 && n <= 180;
-}, { message: "Invalid time control" });
+type PublicName = { username: string; display_name: string | null };
+
+async function publicName(userId: string | null | undefined): Promise<PublicName | null> {
+  if (!userId) return null;
+  const { publicProfiles } = await import("@/lib/public-profiles.server");
+  const p = (await publicProfiles([userId])).get(userId);
+  return p ? { username: p.username, display_name: p.display_name } : null;
+}
+const budgetMsFor = (tc: string): number => timeBudget(tc)?.startMs ?? 10 * 60 * 1000;
+const isPerMove = (tc: string): boolean => timeBudget(tc)?.perMove ?? false;
+
+// "10min", "10min+5s" or "3day". See src/lib/chess-setup.ts.
+const TimeControl = z.string().max(12).refine((v) => timeBudget(v) !== null, { message: "Invalid time control" });
 const Visibility = z.enum(["public", "link"]);
 const ColorSchema = z.enum(["w", "b"]);
 
@@ -44,14 +54,19 @@ export const createChallenge = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const budget = budgetMsFor(data.timeControl);
-    // Open challenges auto-expire after 15 min of inactivity so unjoined invites
-    // don't pile up if the host closes the tab without cancelling.
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    if (isGuest(context.claims) && data.visibility !== "link") {
+      throw new Error("Make a free account to post in the public lobby.");
+    }
+    const problem = designProblem(data.design);
+    if (problem) throw new Error(problem);
+    const lifetime =
+      data.visibility === "link" ? LINK_INVITE_MS : isPerMove(data.timeControl) ? THREE_DAY_MS : LOBBY_INVITE_MS;
+    const expiresAt = new Date(Date.now() + lifetime).toISOString();
     const { data: row, error } = await context.supabase
       .from("matches")
       .insert({
         host_id: context.userId,
-        design: data.design as never,
+        design: cleanDesignArt(data.design as unknown as Design) as never,
         design_name: data.designName,
         time_control: data.timeControl,
         host_color: data.hostColor,
@@ -77,6 +92,7 @@ export const listOpenChallenges = createServerFn({ method: "GET" })
       .select("id, host_id, design_name, time_control, host_color, rated, created_at, visibility")
       .eq("status", "open")
       .eq("visibility", "public")
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw new Error(error.message);
@@ -95,6 +111,22 @@ export const listOpenChallenges = createServerFn({ method: "GET" })
       is_mine: r.host_id === context.userId,
     }));
   });
+
+/** The same lobby for someone who isn't signed in: which games, and nothing about
+ *  who posted them or how to reach them. */
+export const peekOpenChallenges = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: rows, error } = await supabaseAdmin
+    .from("matches")
+    .select("design_name, time_control, host_color")
+    .eq("status", "open")
+    .eq("visibility", "public")
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("created_at", { ascending: false })
+    .limit(12);
+  if (error) throw new Error("Couldn't load the lobby.");
+  return rows ?? [];
+});
 
 export const listMyMatches = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -175,31 +207,6 @@ export const getMatch = createServerFn({ method: "GET" })
     };
   });
 
-// ─── Get by token (for the join landing page) ──────────────────────────────
-export const getMatchByToken = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ token: z.string().min(1).max(64) }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: found, error } = await supabaseAdmin
-      .from("matches")
-      .select("id, host_id, guest_id, status, design_name, time_control, host_color")
-      .eq("share_token", data.token)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    const mine = found?.host_id === context.userId || found?.guest_id === context.userId;
-    if (!found || (found.status !== "open" && !mine)) throw new Error("Challenge not found.");
-    const { guest_id: _guest, ...match } = found;
-    const { data: host } = await context.supabase
-      .from("profiles")
-      .select("id, username, display_name")
-      .eq("id", match.host_id)
-      .maybeSingle();
-    return { match, host, meId: context.userId };
-  });
-
 // ─── Join ──────────────────────────────────────────────────────────────────
 export const joinMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -213,43 +220,78 @@ export const joinMatch = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Private invites can't be listed, so the server looks this one up by its
+    // exact link (or id, for the public lobby).
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // An id opens lobby games and your own; anything else needs its link.
-    const fields = "id, host_id, guest_id, status, design_name";
-    const { data: match, error: fErr } = data.token
-      ? await supabaseAdmin.from("matches").select(fields).eq("share_token", data.token).maybeSingle()
-      : await context.supabase.from("matches").select(fields).eq("id", data.matchId!)
-          .or(`visibility.eq.public,host_id.eq.${context.userId},guest_id.eq.${context.userId}`).maybeSingle();
+    const guest = isGuest(context.claims);
+    const base = supabaseAdmin
+      .from("matches")
+      .select("id, host_id, guest_id, status, design_name, visibility, expires_at, time_control");
+    const { data: match, error: fErr } = await (data.token
+      ? base.eq("share_token", data.token)
+      : base.eq("id", data.matchId!)
+    ).maybeSingle();
     if (fErr) throw new Error(fErr.message);
-    if (!match) throw new Error("Match not found.");
-    if (match.status !== "open") {
-      // If already joined as this user, just return success.
-      if (match.guest_id === context.userId) return { id: match.id };
-      throw new Error("This challenge is no longer open.");
+    // Without the link, only lobby games and your own games exist.
+    const mine = !!match && (match.host_id === context.userId || match.guest_id === context.userId);
+    if (!match || (!data.token && match.visibility !== "public" && !mine)) {
+      throw new Error("This invite isn't available any more.");
     }
-    if (match.host_id === context.userId) throw new Error("You can't join your own challenge.");
+    if (mine) return { id: match.id };
+    if (match.status !== "open") throw new Error("Someone already took this game.");
+    if (match.expires_at && new Date(match.expires_at).getTime() < Date.now()) {
+      throw new Error("This invite has run out. Ask for a new link.");
+    }
+    if (guest && !data.token) throw new Error("Make a free account to play in the public lobby.");
 
+    const { data: me } = await supabaseAdmin
+      .from("profiles").select("display_name, username, suspended_until, onboarded, tos_accepted_at").eq("id", context.userId).maybeSingle();
+    if (!guest && !me?.onboarded && !me?.tos_accepted_at) throw new Error("Finish setting up your account first.");
+    if (me?.suspended_until && new Date(me.suspended_until).getTime() > Date.now()) {
+      throw new Error("Your account is paused.");
+    }
+    const { data: block } = await supabaseAdmin
+      .from("blocks").select("blocker_id")
+      .or(`and(blocker_id.eq.${match.host_id},blocked_id.eq.${context.userId}),and(blocker_id.eq.${context.userId},blocked_id.eq.${match.host_id})`)
+      .limit(1);
+    if (block && block.length > 0) throw new Error("This invite isn't available any more.");
+
+    // Days-per-move games start at once: the players are rarely there together.
+    // Shorter games still wait until both tap Ready.
+    const startsNow = isPerMove(match.time_control);
     const now = new Date().toISOString();
-    const { error } = await supabaseAdmin
+    const { data: taken, error } = await supabaseAdmin
       .from("matches")
       .update({
         guest_id: context.userId,
-        status: "ready_check",
+        status: startsNow ? "active" : "ready_check",
         started_at: now,
-        last_clock_update_at: null,
+        last_clock_update_at: startsNow ? now : null,
         expires_at: null,
-        ready_w: false,
-        ready_b: false,
+        ready_w: startsNow,
+        ready_b: startsNow,
       } as never)
       .eq("id", match.id)
-      .eq("status", "open");
+      .eq("status", "open")
+      .select("id");
     if (error) throw new Error(error.message);
+    // Two friends tapping the same link at once: only one gets the seat.
+    if (!taken || taken.length === 0) throw new Error("Someone already took this game.");
+
+    const joinerName = me?.display_name ?? me?.username ?? "Someone";
+    await supabaseAdmin.from("notifications").insert({
+      user_id: match.host_id,
+      kind: "match_joined",
+      title: `${joinerName} joined your game`,
+      body: startsNow ? `"${match.design_name}" has started.` : `Tap to start "${match.design_name}".`,
+      link: `/multiplayer/${match.id}`,
+    } as never);
 
     // Notify the host that their challenge was accepted — they need to tap Ready.
     const { sendPushBackground } = await import("./push.server");
     sendPushBackground(match.host_id, {
-      title: "Opponent joined",
-      body: `Someone joined your "${match.design_name}" challenge — tap to start.`,
+      title: `${joinerName} joined your game`,
+      body: startsNow ? `"${match.design_name}" has started.` : `Tap to start "${match.design_name}".`,
       url: `/multiplayer/${match.id}`,
       tag: `match:${match.id}:joined`,
     });
@@ -279,18 +321,24 @@ export const markReady = createServerFn({ method: "POST" })
       context.userId === match.host_id ? (match.host_color as Color)
       : (match.host_color === "w" ? "b" : "w");
     const myFlag = meColor === "w" ? "ready_w" : "ready_b";
-    const otherFlag = meColor === "w" ? "ready_b" : "ready_w";
-    const otherReady = (match as Record<string, unknown>)[otherFlag] === true;
 
+    // Set my flag first, then look at both. Reading first would leave the game
+    // stuck when both players tap at the same moment.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (otherReady) {
-      const startedAt = new Date().toISOString();
-      const { error: uErr } = await supabaseAdmin.from("matches").update({
-        [myFlag]: true,
+    const { data: now, error: flagErr } = await supabaseAdmin.from("matches")
+      .update({ [myFlag]: true } as never)
+      .eq("id", data.matchId).eq("status", "ready_check")
+      .select("ready_w, ready_b").maybeSingle();
+    if (flagErr) throw new Error(flagErr.message);
+    if (!now) return { ok: true, started: true };
+    if (now.ready_w && now.ready_b) {
+      const { data: started, error: uErr } = await supabaseAdmin.from("matches").update({
         status: "active",
-        last_clock_update_at: startedAt,
-      } as never).eq("id", data.matchId).eq("status", "ready_check");
+        last_clock_update_at: new Date().toISOString(),
+      }).eq("id", data.matchId).eq("status", "ready_check").select("id");
       if (uErr) throw new Error(uErr.message);
+      // The other player's tap already started it.
+      if (!started?.length) return { ok: true, started: true };
 
       const { sendPushBackground } = await import("./push.server");
       const firstMoverId =
@@ -310,11 +358,6 @@ export const markReady = createServerFn({ method: "POST" })
       });
       return { ok: true, started: true };
     } else {
-      const { error: uErr } = await supabaseAdmin.from("matches").update({
-        [myFlag]: true,
-      } as never).eq("id", data.matchId).eq("status", "ready_check");
-      if (uErr) throw new Error(uErr.message);
-
       const otherId = context.userId === match.host_id ? match.guest_id : match.host_id;
       if (otherId) {
         const { sendPushBackground } = await import("./push.server");
@@ -335,36 +378,35 @@ export const getChallengePreview = createServerFn({ method: "POST" })
     z.object({ token: z.string().min(1).max(64) }).parse(input),
   )
   .handler(async ({ data }) => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) throw new Error("Server not configured.");
-    const sb = createClient(url, key, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: match, error } = await supabaseAdmin
       .from("matches")
-      .select("id, host_id, design_name, time_control, host_color, status")
+      .select("host_id, design, design_name, time_control, host_color, status, expires_at")
       .eq("share_token", data.token)
-      .eq("status", "open")
       .maybeSingle();
     if (error || !match) return { match: null as null, host: null };
-    const { data: host } = await sb
-      .from("profiles")
-      .select("username, display_name")
-      .eq("id", match.host_id as string)
-      .maybeSingle();
+    const expired =
+      match.status === "open" && !!match.expires_at && new Date(match.expires_at).getTime() < Date.now();
     return {
       match: {
-        id: match.id as string,
+        design: match.design as Json,
         design_name: match.design_name as string,
         time_control: match.time_control as string,
         host_color: match.host_color as Color,
-        status: match.status as string,
+        state: (expired ? "expired" : match.status === "open" ? "open" : "taken") as "open" | "taken" | "expired",
       },
-      host: host ? { username: host.username as string, display_name: host.display_name as string | null } : null,
+      host: await publicName(match.host_id),
     };
+  });
+
+/** The link to send, for the host of a game nobody has joined yet. */
+export const getMyInviteLink = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ matchId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase
+      .from("matches").select("share_token").eq("id", data.matchId).eq("host_id", context.userId).maybeSingle();
+    return { shareToken: (row?.share_token as string | undefined) ?? null };
   });
 
 // ─── Cancel ────────────────────────────────────────────────────────────────
@@ -397,7 +439,7 @@ export const submitMove = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error: mErr } = await context.supabase
       .from("matches")
-      .select("id, host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control")
+      .select("id, host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design")
       .eq("id", data.matchId)
       .maybeSingle();
     if (mErr) throw new Error(mErr.message);
@@ -410,71 +452,105 @@ export const submitMove = createServerFn({ method: "POST" })
       : (() => { throw new Error("Not a player in this match."); })();
     if (match.turn !== meColor) throw new Error("Not your turn.");
 
-    const { count, error: cErr } = await context.supabase
+    const { data: playedRows, error: cErr } = await context.supabase
       .from("match_moves")
-      .select("*", { count: "exact", head: true })
-      .eq("match_id", data.matchId);
+      .select("move")
+      .eq("match_id", data.matchId)
+      .order("ply", { ascending: true });
     if (cErr) throw new Error(cErr.message);
-    if ((count ?? 0) !== data.ply) throw new Error("Move out of order — try again.");
+    const played = (playedRows ?? []).map((r) => r.move as unknown as Move);
+    if (played.length !== data.ply) throw new Error("Move out of order — try again.");
 
     const now = Date.now();
     const lastAt = match.last_clock_update_at ? new Date(match.last_clock_update_at).getTime() : now;
     const elapsed = Math.max(0, now - lastAt);
     const budget = budgetMsFor(match.time_control);
     const perMove = isPerMove(match.time_control);
+    const bonus = timeBudget(match.time_control)?.bonusMs ?? 0;
 
     const remainingBefore = meColor === "w" ? match.white_time_ms : match.black_time_ms;
     const remainingAfter = Math.max(0, remainingBefore - elapsed);
 
     if (remainingAfter <= 0 && !perMove) {
-      // Timeout — opponent wins.
-      const winner: Color = meColor === "w" ? "b" : "w";
+      // Out of time. The opponent wins, if they have the pieces for it.
+      const end = timeoutOutcome(match.design as unknown as Design, played, meColor);
       await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
         status: "finished",
-        result: winner,
-        result_reason: "timeout",
+        result: end.result,
+        result_reason: end.reason,
         finished_at: new Date().toISOString(),
         white_time_ms: meColor === "w" ? 0 : match.white_time_ms,
         black_time_ms: meColor === "b" ? 0 : match.black_time_ms,
-      }).eq("id", data.matchId);
-      throw new Error("Time's up — you lost on time.");
+      }).eq("id", data.matchId).eq("status", "active");
+      throw new Error(end.result === "draw" ? "Time's up. It's a draw." : "Time's up. You lost on time.");
     }
 
-    // After the move, reset to budget on per-move time control.
-    const moverNewTime = perMove ? budget : remainingAfter;
+    // The rules decide, not the sender: check the move against the real position
+    // and save the engine's own copy of it.
+    const ruling = refereeMove(match.design as unknown as Design, played, data.move as unknown as Move, meColor);
+    if (!ruling.ok) throw new Error(ruling.error);
+
+    // After the move, reset to budget on per-move time control, or add the bonus.
+    // (A two-step king keeps its clock running until the second step.)
+    const moverNewTime = ruling.nextTurn === meColor ? remainingAfter : perMove ? budget : remainingAfter + bonus;
+    const outcome = outcomeOf(ruling.status);
     const update: Record<string, unknown> = {
-      turn: meColor === "w" ? "b" : "w",
+      // A King's Hand, Regent or Lich King keeps the turn for its second step.
+      turn: ruling.nextTurn,
+      ...(outcome
+        ? {
+            status: "finished",
+            result: outcome.result,
+            result_reason: outcome.reason,
+            finished_at: new Date(now).toISOString(),
+          }
+        : {}),
       white_time_ms: meColor === "w" ? moverNewTime : match.white_time_ms,
       black_time_ms: meColor === "b" ? moverNewTime : match.black_time_ms,
       last_clock_update_at: new Date(now).toISOString(),
     };
-    const { error: uErr } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update(update as never).eq("id", data.matchId);
-    if (uErr) throw new Error(uErr.message);
-
-    const { supabaseAdmin: _sbA1 } = await import("@/integrations/supabase/client.server");
-    const { error: iErr } = await _sbA1.from("match_moves").insert({
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Move first: each turn number can only be used once, so a double tap or a
+    // race fails here before the clock and turn change.
+    const { error: iErr } = await supabaseAdmin.from("match_moves").insert({
       match_id: data.matchId,
       ply: data.ply,
-      move: data.move as never,
+      move: ruling.move as never,
       actor_id: context.userId,
       time_left_ms: moverNewTime,
     } as never);
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) throw new Error(iErr.code === "23505" ? "Move out of order — try again." : iErr.message);
+    const { error: uErr } = await supabaseAdmin
+      .from("matches").update(update as never).eq("id", data.matchId).eq("status", "active");
+    if (uErr) {
+      await supabaseAdmin.from("match_moves").delete().eq("match_id", data.matchId).eq("ply", data.ply);
+      throw new Error(uErr.message);
+    }
 
     // Notify the opponent that it's their turn.
     const opponentId =
       context.userId === match.host_id ? match.guest_id : match.host_id;
-    if (opponentId) {
+    if (opponentId && (outcome || ruling.nextTurn !== meColor)) {
       const { sendPushBackground } = await import("./push.server");
       sendPushBackground(opponentId, {
-        title: "Your move",
-        body: "Your opponent just played — your turn.",
+        title: outcome ? "Game over" : "Your move",
+        body: outcome ? "Your opponent played the last move." : "Your opponent just played. Your turn.",
         url: `/multiplayer/${data.matchId}`,
         tag: `match:${data.matchId}:turn`,
       });
     }
 
-    return { ok: true };
+    // The mover's own screen goes by this, so it's right even when live updates are down.
+    return {
+      ok: true,
+      turn: ruling.nextTurn as string,
+      status: outcome ? "finished" : "active",
+      result: (outcome?.result ?? null) as string | null,
+      result_reason: (outcome?.reason ?? null) as string | null,
+      white_time_ms: meColor === "w" ? moverNewTime : Number(match.white_time_ms),
+      black_time_ms: meColor === "b" ? moverNewTime : Number(match.black_time_ms),
+      last_clock_update_at: new Date(now).toISOString(),
+    };
   });
 
 // ─── Resign ────────────────────────────────────────────────────────────────
@@ -502,7 +578,7 @@ export const resign = createServerFn({ method: "POST" })
       result: winner,
       result_reason: "resign",
       finished_at: new Date().toISOString(),
-    }).eq("id", data.matchId);
+    }).eq("id", data.matchId).eq("status", "active");
     if (uErr) throw new Error(uErr.message);
     await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("match_events").insert({
       match_id: data.matchId,
@@ -520,7 +596,9 @@ export const markFinished = createServerFn({ method: "POST" })
     z
       .object({
         matchId: z.string().uuid(),
-        reason: z.enum(["checkmate", "stalemate", "royal_loss"]),
+        reason: z.enum([
+          "checkmate", "stalemate", "royal_loss", "repetition", "bare_kings", "insufficient_material", "fifty_moves",
+        ]),
         winner: z.enum(["w", "b"]).nullable(),
       })
       .parse(input),
@@ -528,7 +606,7 @@ export const markFinished = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error } = await context.supabase
       .from("matches")
-      .select("host_id, guest_id, status")
+      .select("host_id, guest_id, status, design")
       .eq("id", data.matchId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -537,13 +615,18 @@ export const markFinished = createServerFn({ method: "POST" })
     if (context.userId !== match.host_id && context.userId !== match.guest_id) {
       throw new Error("Not a player in this match.");
     }
-    const result = data.winner ?? "draw";
+    // Don't take the player's word for it: look at the board.
+    const { data: rows } = await context.supabase
+      .from("match_moves").select("move").eq("match_id", data.matchId).order("ply", { ascending: true });
+    const moves = (rows ?? []).map((r) => r.move as unknown as Move);
+    const outcome = outcomeOf(gameStatus(currentState(match.design as unknown as Design, moves)));
+    if (!outcome) return { ok: true };
     const { error: uErr } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
       status: "finished",
-      result,
-      result_reason: data.reason,
+      result: outcome.result,
+      result_reason: outcome.reason,
       finished_at: new Date().toISOString(),
-    }).eq("id", data.matchId);
+    }).eq("id", data.matchId).eq("status", "active");
     if (uErr) throw new Error(uErr.message);
     return { ok: true };
   });
@@ -682,7 +765,7 @@ export const claimTimeout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error } = await context.supabase
       .from("matches")
-      .select("host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control")
+      .select("host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design")
       .eq("id", data.matchId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -696,15 +779,18 @@ export const claimTimeout = createServerFn({ method: "POST" })
     const lastAt = match.last_clock_update_at ? new Date(match.last_clock_update_at).getTime() : Date.now();
     const elapsed = Math.max(0, Date.now() - lastAt);
     if (remaining - elapsed > 0) throw new Error("Opponent still has time.");
-    const winner: Color = sideToMove === "w" ? "b" : "w";
+    const { data: rows } = await context.supabase
+      .from("match_moves").select("move").eq("match_id", data.matchId).order("ply", { ascending: true });
+    const moves = (rows ?? []).map((r) => r.move as unknown as Move);
+    const end = timeoutOutcome(match.design as unknown as Design, moves, sideToMove);
     await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
       status: "finished",
-      result: winner,
-      result_reason: "timeout",
+      result: end.result,
+      result_reason: end.reason,
       finished_at: new Date().toISOString(),
       white_time_ms: sideToMove === "w" ? 0 : match.white_time_ms,
       black_time_ms: sideToMove === "b" ? 0 : match.black_time_ms,
-    }).eq("id", data.matchId);
+    }).eq("id", data.matchId).eq("status", "active");
     return { ok: true };
   });
 

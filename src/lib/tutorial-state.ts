@@ -1,3 +1,5 @@
+import { recentGames } from "@/lib/recent-games";
+
 const KEY = "tutorials:seen";
 
 function read(): string[] {
@@ -37,3 +39,9 @@ export function resetTutorialSeen(gameId: string) {
     // ignore
   }
 }
+
+/** The games whose rules were read here. The welcome isn't a game. */
+export const gamesOpened = () => read().filter((id) => id !== "intro");
+
+/** True once this device has played a game or read a game's rules. */
+export const hasPlayedBefore = () => gamesOpened().length > 0 || recentGames().length > 0;

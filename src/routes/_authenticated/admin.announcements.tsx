@@ -29,27 +29,32 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ArrowLeft, Pin, Plus, Trash2, MessageSquare, Pencil } from "lucide-react";
+import { MAX_PICTURES, PICTURE_SRC, UPDATE_KINDS, readPictures, updateLabel, type UpdatePicture } from "@/lib/updates";
+import { ArrowLeft, Pin, Plus, Trash2, MessageSquare, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 
+import { AppShell } from "@/components/shell/AppShell";
+import { ask } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/announcements")({
   component: AnnouncementsAdmin,
 });
 
 type Row = Awaited<ReturnType<typeof listAllAnnouncementsAdmin>>[number];
 
-const KINDS = ["welcome", "update", "feature", "variant", "spotlight", "challenge", "general"] as const;
+/** What an announcement can be. The last few are older kinds without a forum section. */
+const KINDS = [...UPDATE_KINDS, ...(["welcome", "feature", "variant", "challenge", "general"] as const).map((value) => ({ value, label: value }))];
 
 interface FormState {
   id?: string;
   title: string;
   body: string;
-  kind: (typeof KINDS)[number];
+  kind: (typeof KINDS)[number]["value"];
   ctaLabel: string;
   ctaHref: string;
   pinned: boolean;
   active: boolean;
   syncForumThread: boolean;
+  pictures: UpdatePicture[];
 }
 
 const emptyForm: FormState = {
@@ -59,8 +64,9 @@ const emptyForm: FormState = {
   ctaLabel: "",
   ctaHref: "",
   pinned: false,
-  active: true,
+  active: false,
   syncForumThread: true,
+  pictures: [],
 };
 
 function AnnouncementsAdmin() {
@@ -83,6 +89,9 @@ function AnnouncementsAdmin() {
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
 
+  const setPicture = (i: number, patch: Partial<UpdatePicture>) =>
+    setForm({ ...form, pictures: form.pictures.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+
   const openNew = () => { setForm(emptyForm); setOpen(true); };
   const openEdit = (r: Row) => {
     setForm({
@@ -94,7 +103,8 @@ function AnnouncementsAdmin() {
       ctaHref: r.cta_href ?? "",
       pinned: r.pinned,
       active: r.active,
-      syncForumThread: true,
+      syncForumThread: r.to_forum,
+      pictures: readPictures(r.pictures),
     });
     setOpen(true);
   };
@@ -102,6 +112,8 @@ function AnnouncementsAdmin() {
   const save = async () => {
     if (form.title.trim().length < 3) { toast.error("Title is too short."); return; }
     if (form.body.trim().length < 1) { toast.error("Body is required."); return; }
+    const badPicture = form.pictures.find((p) => p.src.trim() && (!PICTURE_SRC.test(p.src.trim()) || !p.alt.trim()));
+    if (badPicture) { toast.error("Each picture needs a file address starting with /updates/ and a few words saying what it shows."); return; }
     setSaving(true);
     try {
       const payload = {
@@ -113,13 +125,14 @@ function AnnouncementsAdmin() {
         pinned: form.pinned,
         active: form.active,
         syncForumThread: form.syncForumThread,
+        pictures: form.pictures.map((p) => ({ src: p.src.trim(), alt: p.alt.trim() })).filter((p) => p.src),
       };
       if (form.id) {
         await update({ data: { id: form.id, ...payload } });
         toast.success("Announcement updated");
       } else {
         await create({ data: payload });
-        toast.success("Announcement created");
+        toast.success(form.active ? "Published" : "Draft saved. Only admins can see it.");
       }
       setOpen(false);
       load();
@@ -131,19 +144,12 @@ function AnnouncementsAdmin() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-4xl mx-auto px-4 pt-6 flex items-center justify-between">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Home
-        </Link>
-        <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> New announcement</Button>
-      </header>
-      <main className="max-w-4xl mx-auto px-4 py-6">
-        <h1 className="font-display text-3xl font-bold">Announcements</h1>
-        <p className="text-muted-foreground text-sm mb-6">
-          Shown as modals to signed-in users. Each can optionally mirror to a forum thread for permanent reference.
-        </p>
-
+    <AppShell
+      title="Announcements"
+      back="/more"
+      intro="A published post pops up once for signed-in players. The newest “What's new” post also shows on Home."
+      actions={<Button size="sm" className="h-11" onClick={openNew}><Plus /> New post</Button>}
+    >
         {rows === null ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : rows.length === 0 ? (
@@ -153,28 +159,28 @@ function AnnouncementsAdmin() {
         ) : (
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="rounded-xl border bg-card p-4">
+              <li key={r.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      {r.pinned && <Badge variant="secondary" className="gap-1 text-[10px]"><Pin className="h-3 w-3" /> Pinned</Badge>}
-                      <Badge variant={r.active ? "default" : "outline"} className="text-[10px]">
-                        {r.active ? "Active" : "Inactive"}
+                      {r.pinned && <Badge variant="secondary" className="gap-1 text-xs"><Pin className="h-3 w-3" /> Pinned</Badge>}
+                      <Badge variant={r.active ? "default" : "outline"} className="text-xs">
+                        {r.active ? "Published" : "Draft"}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] capitalize">{r.kind}</Badge>
+                      <Badge variant="outline" className="text-xs first-letter:uppercase">{updateLabel(r.kind) ?? r.kind}</Badge>
                       {r.forum_topic_id && (
                         <Link
                           to="/forum/$topicId"
                           params={{ topicId: r.forum_topic_id }}
-                          className="text-[10px] inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                          className="text-xs inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
                         >
                           <MessageSquare className="h-3 w-3" /> Thread
                         </Link>
                       )}
                     </div>
-                    <h2 className="font-display font-semibold">{r.title}</h2>
+                    <h2 className="title-card">{r.title}</h2>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{r.body}</p>
-                    <p className="text-[11px] text-muted-foreground mt-2">
+                    <p className="text-xs text-muted-foreground mt-2">
                       {new Date(r.published_at).toLocaleString()}
                     </p>
                   </div>
@@ -192,16 +198,21 @@ function AnnouncementsAdmin() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={async () => { await setActive({ data: { id: r.id, active: !r.active } }); load(); }}
+                      onClick={async () => {
+                        if (!r.active && !(await ask({ title: `Publish “${r.title}”?`, line: "Every player sees it.", yes: "Publish" }))) return;
+                        try { await setActive({ data: { id: r.id, active: !r.active } }); }
+                        catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+                        load();
+                      }}
                     >
-                      {r.active ? "Deactivate" : "Activate"}
+                      {r.active ? "Take down" : "Publish"}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-red-600"
+                      className="text-destructive"
                       onClick={async () => {
-                        if (!confirm(`Delete "${r.title}"?`)) return;
+                        if (!(await ask({ title: `Delete “${r.title}”?`, line: "This can't be undone.", yes: "Delete", danger: true }))) return;
                         await del({ data: { id: r.id } });
                         load();
                       }}
@@ -214,10 +225,10 @@ function AnnouncementsAdmin() {
             ))}
           </ul>
         )}
-      </main>
+
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{form.id ? "Edit announcement" : "New announcement"}</DialogTitle>
           </DialogHeader>
@@ -235,6 +246,23 @@ function AnnouncementsAdmin() {
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
               />
             </div>
+            <div className="space-y-2">
+              <Label>Pictures (optional)</Label>
+              {form.pictures.map((p, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input aria-label={`Picture ${i + 1} file`} placeholder="/updates/1-2/crystal.webp" value={p.src} onChange={(e) => setPicture(i, { src: e.target.value })} />
+                  <Input aria-label={`Picture ${i + 1} description`} placeholder="What it shows" value={p.alt} maxLength={160} onChange={(e) => setPicture(i, { alt: e.target.value })} />
+                  <Button type="button" size="icon" variant="ghost" aria-label={`Remove picture ${i + 1}`} onClick={() => setForm({ ...form, pictures: form.pictures.filter((_, j) => j !== i) })}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              {form.pictures.length < MAX_PICTURES && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setForm({ ...form, pictures: [...form.pictures, { src: "", alt: "" }] })}>
+                  <Plus className="h-4 w-4 mr-1" /> Add a picture
+                </Button>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>Kind</Label>
@@ -242,7 +270,7 @@ function AnnouncementsAdmin() {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {KINDS.map((k) => (
-                      <SelectItem key={k} value={k} className="capitalize">{k}</SelectItem>
+                      <SelectItem key={k.value} value={k.value} className="first-letter:uppercase">{k.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -275,25 +303,25 @@ function AnnouncementsAdmin() {
             </div>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
-                <Label className="text-sm">Active</Label>
-                <p className="text-xs text-muted-foreground">Inactive announcements aren't shown to users.</p>
+                <Label className="text-sm">Published</Label>
+                <p className="text-xs text-muted-foreground">Leave this off to save a draft that only admins can see.</p>
               </div>
               <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
             </div>
             <div className="flex items-center justify-between rounded-lg border p-3">
               <div>
-                <Label className="text-sm">Also {form.id ? "update" : "post"} forum thread</Label>
-                <p className="text-xs text-muted-foreground">Mirrors this announcement into the community forum.</p>
+                <Label className="text-sm">Post in the forum too</Label>
+                <p className="text-xs text-muted-foreground">Goes in the Updates section, where players can reply.</p>
               </div>
               <Switch checked={form.syncForumThread} onCheckedChange={(v) => setForm({ ...form, syncForumThread: v })} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving}>{saving ? "Saving…" : form.id ? "Save changes" : "Publish"}</Button>
+            <Button onClick={save} disabled={saving}>{saving ? "Saving…" : form.active ? "Save and publish" : "Save draft"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AppShell>
   );
 }

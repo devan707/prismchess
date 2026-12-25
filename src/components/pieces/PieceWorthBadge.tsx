@@ -8,15 +8,15 @@ interface Props {
 }
 
 /**
- * Inline badge: "Worth 5 pts" — shown next to piece names/descriptions
+ * Inline badge: "Worth 5 points" — shown next to piece names/descriptions
  * to surface relative strength.
  */
 export function PieceWorthBadge({ id, def, className }: Props) {
   if (def?.royal) {
     return (
       <span
-        className={`inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-md ring-1 ring-amber-500/40 bg-amber-500/10 text-amber-300 tabular-nums ${className ?? ""}`}
-        title="Royal piece — loss ends the game"
+        className={`inline-flex items-center rounded-md border border-input px-2 py-0.5 text-xs font-medium leading-tight text-foreground tabular-nums ${className ?? ""}`}
+        title="Lose it and the game is over"
       >
         Royal
       </span>
@@ -27,10 +27,10 @@ export function PieceWorthBadge({ id, def, className }: Props) {
   const display = Number.isInteger(pts) ? pts : pts.toFixed(1);
   return (
     <span
-      className={`inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-md ring-1 ring-sky-500/40 bg-sky-500/10 text-sky-300 tabular-nums ${className ?? ""}`}
-      title="Point value (P=1, N/B=3, R=5, Q=9)"
+      className={`inline-flex items-center rounded-md border border-input px-2 py-0.5 text-xs font-medium leading-tight text-foreground tabular-nums ${className ?? ""}`}
+      title="A pawn is worth 1, a rook 5, a queen 9"
     >
-      Worth {display} {pts === 1 ? "pt" : "pts"}
+      Worth {display} {pts === 1 ? "point" : "points"}
     </span>
   );
 }

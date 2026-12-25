@@ -1,148 +1,153 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
-import { Home } from "lucide-react";
-import { getChallengePreview, joinMatch } from "@/lib/multiplayer.functions";
-import { supabase } from "@/integrations/supabase/client";
+import { AppShell } from "@/components/shell/AppShell";
+import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
+import { longTimeControl } from "@/lib/time-control";
+import { Button } from "@/components/ui/button";
+import { GamePreview } from "@/components/chess/GamePreview";
+import { getChallengePreview, joinMatch } from "@/lib/multiplayer.functions";
+import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
+import { shareImagePath, shareMeta } from "@/lib/share";
+import { supabase } from "@/integrations/supabase/client";
+import type { Design } from "@/game/types";
 
 export const Route = createFileRoute("/multiplayer/join/$token")({
-  ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Join challenge — Prism Chess" },
-      { name: "description", content: "You've been invited to a multiplayer chess challenge." },
-    ],
-  }),
+  loader: ({ params }) => getChallengePreview({ data: { token: params.token } }),
+  head: ({ params, loaderData }) => {
+    const m = loaderData?.match;
+    const host = loaderData?.host?.display_name ?? loaderData?.host?.username ?? "A friend";
+    return {
+      meta: [
+        ...shareMeta({
+          title: m ? `${host} challenged you to ${m.design_name}` : "Invite to play on Prism Chess",
+          description: "Tap to play in your browser. No account needed.",
+          path: `/multiplayer/join/${encodeURIComponent(params.token)}`,
+          image: shareImagePath("m", params.token),
+          imageAlt: m ? `The starting board of ${m.design_name}` : "Prism Chess",
+        }),
+        // Private invites stay out of search results.
+        { name: "robots", content: "noindex" },
+      ],
+    };
+  },
   component: JoinPage,
 });
 
+/** Set when someone chose to sign in first, so they join without a second tap. */
 const PENDING_KEY = "pendingJoinToken";
 
-function formatTc(tc: string): string {
-  if (tc === "3day") return "3 days/move";
-  const m = /^(\d+)min$/.exec(tc);
-  return m ? `${m[1]} minute${m[1] === "1" ? "" : "s"}` : tc;
-}
+type Me = { kind: "loading" } | { kind: "nobody" } | { kind: "guest" } | { kind: "account" };
 
 function JoinPage() {
   const { token } = Route.useParams();
+  const { match: m, host } = Route.useLoaderData();
   const navigate = useNavigate();
-  const fetchPreview = useServerFn(getChallengePreview);
   const join = useServerFn(joinMatch);
-
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof getChallengePreview>> | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
-  const [meId, setMeId] = useState<string | null>(null);
+  const [me, setMe] = useState<Me>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [guestsOff, setGuestsOff] = useState(false);
 
-  useEffect(() => {
-    fetchPreview({ data: { token } })
-      .then((p) => {
-        if (!p.match) setError("Challenge not found or no longer active.");
-        setPreview(p);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load challenge"));
-    supabase.auth.getUser().then(({ data }) => {
-      setSignedIn(!!data.user);
-      setMeId(data.user?.id ?? null);
-      setAuthChecked(true);
-    });
-  }, [fetchPreview, token]);
+  const signIn = () => {
+    try { sessionStorage.setItem(PENDING_KEY, token); } catch { /* private mode */ }
+    navigate({ to: "/auth", search: { redirect: `/multiplayer/join/${encodeURIComponent(token)}` } as never });
+  };
 
-  const accept = async () => {
+  const play = async () => {
     setBusy(true);
     try {
+      await ensurePlayer();
       const res = await join({ data: { token } });
-      sessionStorage.removeItem(PENDING_KEY);
+      try { sessionStorage.removeItem(PENDING_KEY); } catch { /* private mode */ }
       navigate({ to: "/multiplayer/$matchId", params: { matchId: res.id } });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't join");
+      if (e instanceof GuestsOffError) setGuestsOff(true);
+      else toast.error(e instanceof Error ? e.message : "Couldn't join");
       setBusy(false);
     }
   };
 
-  const signInToAccept = () => {
-    try { sessionStorage.setItem(PENDING_KEY, token); } catch {}
-    const here = `/multiplayer/join/${encodeURIComponent(token)}`;
-    navigate({ to: "/auth", search: { redirect: here } });
-  };
-
-  // Auto-accept on return from sign-up / sign-in if this token matches what we stored.
   useEffect(() => {
-    if (!authChecked || !signedIn || !preview?.match) return;
-    if (preview.match.status !== "open") return;
-    if (meId && preview.match.id && false) return; // (guarded below)
-    let pending: string | null = null;
-    try { pending = sessionStorage.getItem(PENDING_KEY); } catch {}
-    if (pending === token) {
-      accept();
-    }
+    supabase.auth.getUser().then(({ data }) => {
+      setMe({ kind: !data.user ? "nobody" : isGuestUser(data.user) ? "guest" : "account" });
+      if (!data.user) return;
+      // Came back from sign-in, or already sitting in this game: go straight in.
+      let pending: string | null = null;
+      try { pending = sessionStorage.getItem(PENDING_KEY); } catch { /* private mode */ }
+      if (m && ((pending === token && !isGuestUser(data.user)) || m.state === "taken")) {
+        join({ data: { token } })
+          .then((res) => {
+            try { sessionStorage.removeItem(PENDING_KEY); } catch { /* private mode */ }
+            navigate({ to: "/multiplayer/$matchId", params: { matchId: res.id }, replace: true });
+          })
+          .catch(() => { /* not theirs: the page says so */ });
+      }
+    });
+    // Once per link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authChecked, signedIn, preview, token]);
+  }, [token]);
 
-  if (error) {
+  const hostName = host?.display_name ?? host?.username ?? "A friend";
+
+  if (!m || m.state !== "open") {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center px-4">
-        <div className="w-full max-w-sm rounded-xl border bg-card p-6 text-center space-y-4">
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Link to="/"><Button size="sm" variant="outline"><Home className="h-4 w-4 mr-1" /> Home</Button></Link>
-        </div>
-      </div>
+      <Shell>
+        <h1 className="title-page">
+          {m?.state === "taken" ? "This game already has two players" : "This invite has ended"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {m?.state === "taken"
+            ? "Someone else took the seat. You can still try the game yourself."
+            : "Invites last 7 days. Ask your friend for a new one, or have a look around."}
+        </p>
+        <Button asChild className="w-full"><Link to="/">See the games</Link></Button>
+      </Shell>
     );
   }
-  if (!preview || !preview.match || !authChecked) {
-    return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading challenge…</div>;
-  }
-
-  const m = preview.match;
-  const hostName = preview.host?.display_name ?? preview.host?.username ?? "Someone";
-  const youPlay = m.host_color === "w" ? "Black" : "White";
-  const isMyOwn = signedIn && meId && false; // we can't tell host_id without auth; rely on accept errors
-  void isMyOwn;
-
-  const stillOpen = m.status === "open";
-  const alreadyTaken = m.status !== "open";
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-xl border bg-card p-6 text-center space-y-4">
-        <Link to="/" className="inline-flex text-muted-foreground hover:text-foreground"><Home className="h-4 w-4" /></Link>
-        <h1 className="font-display text-xl font-bold">You're invited</h1>
-        <p className="text-sm">
-          <span className="font-semibold">{hostName}</span> wants to play you at{" "}
-          <span className="font-semibold">{m.design_name}</span>.
+    <Shell>
+      <h1 className="title-page">{hostName} wants to play you</h1>
+      <div className="space-y-1">
+        <p className="font-semibold">{m.design_name}</p>
+        <p className="text-sm text-muted-foreground">
+          {longTimeControl(m.time_control)}. You play {m.host_color === "w" ? "black" : "white"}.
         </p>
-        <p className="text-xs text-muted-foreground">
-          {formatTc(m.time_control)} · You'll play {youPlay}.
-        </p>
-
-        {alreadyTaken ? (
-          <>
-            <p className="text-sm text-muted-foreground">This challenge has already been accepted.</p>
-            <Link to="/multiplayer"><Button size="sm" variant="outline">Browse the lobby</Button></Link>
-          </>
-        ) : signedIn ? (
-          <Button onClick={accept} disabled={busy || !stillOpen} className="w-full">
-            {busy ? "Joining…" : "Accept challenge"}
-          </Button>
-        ) : (
-          <>
-            <Button onClick={signInToAccept} disabled={busy} className="w-full">
-              Sign up & accept
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              You'll need a quick account so we can save the game. Already have one? You can sign in.
-            </p>
-          </>
-        )}
-        <Link to="/multiplayer" className="block text-xs text-muted-foreground underline">
-          Or browse the lobby
-        </Link>
       </div>
-    </div>
+      {guestsOff || me.kind === "account" ? null : (
+        <p className="text-sm">No account needed.</p>
+      )}
+      {guestsOff ? (
+        <>
+          <Button onClick={signIn} className="h-12 w-full text-base">Make a free account to play</Button>
+          <p className="text-xs text-muted-foreground">It takes a minute, then you go straight to the board.</p>
+        </>
+      ) : (
+        <Button onClick={play} disabled={busy || me.kind === "loading"} className="h-12 w-full text-base">
+          {busy ? "Setting up the board…" : "Play now"}
+        </Button>
+      )}
+      {!guestsOff && (me.kind === "nobody" || me.kind === "guest") && (
+        <button type="button" onClick={signIn} className="text-sm underline min-h-11 px-2">
+          I have an account, sign me in
+        </button>
+      )}
+      <GamePreview design={m.design as unknown as Design} maxBoardPx={300} />
+      {me.kind !== "account" && (
+        <p className="text-xs text-muted-foreground">
+          By playing you agree to the <Link to="/terms" className="underline">Terms</Link> and{" "}
+          <Link to="/privacy" className="underline">Privacy Policy</Link>.
+        </p>
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <AppShell width="narrow" prompts={false}>
+      <Card className="space-y-4 p-5 text-center">{children}</Card>
+    </AppShell>
   );
 }

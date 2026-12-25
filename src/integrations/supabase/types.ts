@@ -141,6 +141,8 @@ export type Database = {
       }
       announcements: {
         Row: {
+          to_forum: boolean
+          pictures: Json
           active: boolean
           body: string
           created_at: string
@@ -156,6 +158,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          to_forum?: boolean
+          pictures?: Json
           active?: boolean
           body: string
           created_at?: string
@@ -171,6 +175,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          to_forum?: boolean
+          pictures?: Json
           active?: boolean
           body?: string
           created_at?: string
@@ -194,6 +200,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      art_uploads: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          id: string
+          kind: string
+          owner_id: string
+          path: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          target_id: string
+        }
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          kind: string
+          owner_id: string
+          path: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          target_id: string
+        }
+        Update: {
+          bytes?: number | null
+          created_at?: string
+          id?: string
+          kind?: string
+          owner_id?: string
+          path?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          target_id?: string
+        }
+        Relationships: []
       }
       blocks: {
         Row: {
@@ -343,6 +388,30 @@ export type Database = {
         }
         Relationships: []
       }
+      email_subscribers: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          email: string
+          id: string
+          unsubscribed_at: string | null
+        }
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          unsubscribed_at?: string | null
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          unsubscribed_at?: string | null
+        }
+        Relationships: []
+      }
       forum_likes: {
         Row: {
           created_at: string
@@ -372,6 +441,7 @@ export type Database = {
           author_id: string
           body: string
           created_at: string
+          edited_at: string | null
           id: string
           like_count: number
           topic_id: string
@@ -381,6 +451,7 @@ export type Database = {
           author_id: string
           body: string
           created_at?: string
+          edited_at?: string | null
           id?: string
           like_count?: number
           topic_id: string
@@ -390,6 +461,7 @@ export type Database = {
           author_id?: string
           body?: string
           created_at?: string
+          edited_at?: string | null
           id?: string
           like_count?: number
           topic_id?: string
@@ -407,10 +479,13 @@ export type Database = {
       }
       forum_topics: {
         Row: {
+          update_kind: string | null
+          pictures: Json
           author_id: string
           body: string
           category: string | null
           created_at: string
+          edited_at: string | null
           id: string
           is_announcement: boolean
           is_featured: boolean
@@ -426,10 +501,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          update_kind?: string | null
+          pictures?: Json
           author_id: string
           body: string
           category?: string | null
           created_at?: string
+          edited_at?: string | null
           id?: string
           is_announcement?: boolean
           is_featured?: boolean
@@ -445,10 +523,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          update_kind?: string | null
+          pictures?: Json
           author_id?: string
           body?: string
           category?: string | null
           created_at?: string
+          edited_at?: string | null
           id?: string
           is_announcement?: boolean
           is_featured?: boolean
@@ -880,9 +961,12 @@ export type Database = {
           gameplay_notify_opt_in: boolean
           id: string
           is_founder: boolean
+          email_choice_at: string | null
           marketing_opt_in: boolean
           onboarded: boolean
+          play_email_opt_in: boolean
           privacy_version: string | null
+          show_stats: boolean
           suspended_until: string | null
           tos_accepted_at: string | null
           tos_version: string | null
@@ -900,9 +984,12 @@ export type Database = {
           gameplay_notify_opt_in?: boolean
           id: string
           is_founder?: boolean
+          email_choice_at?: string | null
           marketing_opt_in?: boolean
           onboarded?: boolean
+          play_email_opt_in?: boolean
           privacy_version?: string | null
+          show_stats?: boolean
           suspended_until?: string | null
           tos_accepted_at?: string | null
           tos_version?: string | null
@@ -920,9 +1007,12 @@ export type Database = {
           gameplay_notify_opt_in?: boolean
           id?: string
           is_founder?: boolean
+          email_choice_at?: string | null
           marketing_opt_in?: boolean
           onboarded?: boolean
+          play_email_opt_in?: boolean
           privacy_version?: string | null
+          show_stats?: boolean
           suspended_until?: string | null
           tos_accepted_at?: string | null
           tos_version?: string | null
@@ -936,6 +1026,7 @@ export type Database = {
         Row: {
           author_id: string
           comment_count: number
+          cover_url: string | null
           created_at: string
           description: string
           design: Json
@@ -952,6 +1043,7 @@ export type Database = {
         Insert: {
           author_id: string
           comment_count?: number
+          cover_url?: string | null
           created_at?: string
           description?: string
           design: Json
@@ -968,6 +1060,7 @@ export type Database = {
         Update: {
           author_id?: string
           comment_count?: number
+          cover_url?: string | null
           created_at?: string
           description?: string
           design?: Json
@@ -1135,6 +1228,36 @@ export type Database = {
         }
         Relationships: []
       }
+      support_messages: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          reply_email: string | null
+          status: string
+          topic: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          reply_email?: string | null
+          status?: string
+          topic: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          reply_email?: string | null
+          status?: string
+          topic?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       topic_suggestions: {
         Row: {
           body: string
@@ -1239,6 +1362,16 @@ export type Database = {
         }[]
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
+      claim_play_notices: {
+        Args: { _limit?: number }
+        Returns: {
+          kind: string
+          name: string
+          new_plays: number
+          owner_id: string
+          slug: string
+        }[]
+      }
       get_my_profile: {
         Args: never
         Returns: {
@@ -1251,9 +1384,12 @@ export type Database = {
           gameplay_notify_opt_in: boolean
           id: string
           is_founder: boolean
+          email_choice_at: string | null
           marketing_opt_in: boolean
           onboarded: boolean
+          play_email_opt_in: boolean
           privacy_version: string | null
+          show_stats: boolean
           suspended_until: string | null
           tos_accepted_at: string | null
           tos_version: string | null
@@ -1290,6 +1426,23 @@ export type Database = {
         Returns: string
       }
       share_active_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      latest_update: { Args: never; Returns: Json }
+      public_forum_topic: { Args: { _id: string }; Returns: Json }
+      public_forum_topics: { Args: { _category?: string; _limit?: number; _offset?: number }; Returns: Json }
+      player_page: { Args: { _username: string }; Returns: Json }
+      record_creation_plays: {
+        Args: { _game_id: string | null; _piece_def_ids: string[]; _player: string | null }
+        Returns: undefined
+      }
+      set_profile_favorites: {
+        Args: { _ids: string[]; _kinds: string[] }
+        Returns: undefined
+      }
+      take_rate_limit: {
+        Args: { _key: string; _max: number; _seconds: number }
+        Returns: boolean
+      }
+      tidy_player_email: { Args: never; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

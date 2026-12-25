@@ -1,0 +1,45 @@
+import { loadCurrentMeta } from "@/game/design";
+
+// The games played on this device. A game against the computer isn't kept when
+// someone leaves it, so Home offers to play it again, not to carry on.
+const KEY = "pc:recentGames";
+const FINISHED_KEY = "pc:finishedGame";
+const KEEP = 12;
+
+/** `id` is the one a started game carries: builtin:…, saved:… or published:… */
+export interface RecentGame {
+  id: string;
+  name: string;
+}
+
+export function recentGames(): RecentGame[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((g) => typeof g?.id === "string" && typeof g?.name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function keep(list: RecentGame[]) {
+  try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, KEEP))); } catch { /* private mode */ }
+}
+
+/** Call once the first move is played, so a look at the board doesn't count. */
+export function notePlaying() {
+  const meta = loadCurrentMeta();
+  // A board from the sandbox or the forum can't be found again later.
+  if (meta && /^(builtin|saved|published):/.test(meta.id)) keep([{ id: meta.id, name: meta.name }, ...recentGames().filter((g) => g.id !== meta.id)]);
+}
+
+export function forgetGame(id: string) {
+  keep(recentGames().filter((g) => g.id !== id));
+}
+
+/** Someone reached the end of a game here, against anyone. */
+export function noteFinished() {
+  try { localStorage.setItem(FINISHED_KEY, "1"); } catch { /* private mode */ }
+}
+export function hasFinishedGame(): boolean {
+  try { return localStorage.getItem(FINISHED_KEY) === "1"; } catch { return false; }
+}

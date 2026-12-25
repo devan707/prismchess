@@ -1,196 +1,145 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Bell, Copy, X } from "lucide-react";
 import { toast } from "sonner";
+import { InviteReady, type CreatedGame } from "@/components/multiplayer/InviteReady";
 import { createChallenge } from "@/lib/multiplayer.functions";
+import { drawColor, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
+import { ColorPick, SpeedPick } from "@/components/play/SpeedPick";
+import { Tiles } from "@/components/play/Tiles";
+import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
-import type { Color, Design } from "@/game/types";
-import { usePushNotifications } from "@/hooks/usePushNotifications";
+import type { Design } from "@/game/types";
 
 export interface CreateChallengeDialogProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   /** Pre-filled design + name (e.g. the variant the user is currently playing). */
   presetDesign?: { design: Design; name: string } | null;
-  /** Default visibility — "link" hides the public-lobby toggle entirely if true. */
+  /** Default visibility. */
   defaultVisibility?: "public" | "link";
-  /** Lock visibility to the default. */
+  /** Only offer the default: "link" makes this a plain "Invite a friend" box. */
   lockVisibility?: boolean;
   onCreated?: () => void;
 }
 
+/** Pick a game, a pace and a side, get a link. No account needed for links. */
 export function CreateChallengeDialog({
   open, onOpenChange, presetDesign, defaultVisibility = "public", lockVisibility, onCreated,
 }: CreateChallengeDialogProps) {
+  const navigate = useNavigate();
   const create = useServerFn(createChallenge);
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [selectedKey, setSelectedKey] = useState<string>("builtin:classic-8");
-  const [timeControl, setTimeControl] = useState<"2min" | "10min" | "30min" | "3day" | "custom">("10min");
-  const [customMinutes, setCustomMinutes] = useState<number>(5);
-  const [hostColor, setHostColor] = useState<Color>("w");
+  const [time, setTime] = useState<Pick<ChessSetup, "minutes" | "increment">>({ minutes: 10, increment: 0 });
+  const [side, setSide] = useState<ChessSetup["color"]>("random");
   const [visibility, setVisibility] = useState<"public" | "link">(defaultVisibility);
   const [busy, setBusy] = useState(false);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedGame | null>(null);
 
-  // One-off nudge: if push is available but the user hasn't enabled it yet,
-  // offer to turn it on so they get notified when someone joins. Dismissals
-  // persist per browser so we don't nag.
-  const push = usePushNotifications();
-  const NUDGE_KEY = "pc:push-nudge-challenge:dismissed";
-  const [nudgeDismissed, setNudgeDismissed] = useState(false);
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    setNudgeDismissed(window.localStorage.getItem(NUDGE_KEY) === "1");
-  }, []);
-  const showPushNudge =
-    !nudgeDismissed &&
-    push.supported &&
-    !push.isPreview &&
-    !push.subscribed &&
-    push.permission !== "denied";
+    if (!open) return;
+    setSaved(loadSavedGames());
+    setCreated(null);
+    setVisibility(defaultVisibility);
+  }, [open, defaultVisibility]);
 
-  useEffect(() => { if (open) setSaved(loadSavedGames()); }, [open]);
-  useEffect(() => { if (open) { setShareUrl(null); setVisibility(defaultVisibility); } }, [open, defaultVisibility]);
+  const inviteOnly = !!lockVisibility && defaultVisibility === "link";
 
-  const usingPreset = !!presetDesign;
+  const chosen = (): { design: Design; name: string } => {
+    if (presetDesign) return presetDesign;
+    if (selectedKey.startsWith("builtin:")) {
+      const g = BUILTIN_GAMES.find((x) => x.id === selectedKey.slice("builtin:".length)) ?? BUILTIN_GAMES[0];
+      return { design: g.build(), name: g.name };
+    }
+    const s = saved.find((x) => x.id === selectedKey.slice("saved:".length));
+    if (!s) throw new Error("That saved game is gone.");
+    return { design: s.design, name: s.name };
+  };
 
   const submit = async () => {
     setBusy(true);
     try {
-      let design: Design;
-      let name: string;
-      if (usingPreset) {
-        design = presetDesign!.design;
-        name = presetDesign!.name;
-      } else if (selectedKey.startsWith("builtin:")) {
-        const id = selectedKey.slice("builtin:".length);
-        const g = BUILTIN_GAMES.find((x) => x.id === id) ?? BUILTIN_GAMES[0];
-        design = g.build();
-        name = g.name;
-      } else {
-        const id = selectedKey.slice("saved:".length);
-        const s = saved.find((x) => x.id === id);
-        if (!s) throw new Error("Saved design not found");
-        design = s.design;
-        name = s.name;
+      const { design, name } = chosen();
+      const player = await ensurePlayer();
+      const guest = isGuestUser(player);
+      if (guest && visibility === "public") {
+        toast.message("The public lobby needs a free account. You can still send a link to a friend.");
+        setVisibility("link");
+        return;
       }
-      const resolvedTc =
-        timeControl === "custom"
-          ? `${Math.max(1, Math.min(180, Math.floor(customMinutes || 1)))}min`
-          : timeControl;
       const res = await create({
         data: {
           design: design as unknown as Record<string, unknown>,
-          designName: name,
-          timeControl: resolvedTc,
-          hostColor,
+          designName: name.trim().slice(0, 80) || "Custom game",
+          timeControl: timeControlOf(time),
+          hostColor: drawColor(side),
           visibility,
         },
       });
-      const url = `${window.location.origin}/multiplayer/join/${encodeURIComponent(res.shareToken)}`;
-      setShareUrl(url);
+      setCreated({
+        id: res.id,
+        url: `${window.location.origin}/multiplayer/join/${encodeURIComponent(res.shareToken)}`,
+        name,
+        public: visibility === "public",
+        guest,
+      });
       onCreated?.();
-      if (visibility === "public") toast.success("Challenge posted to lobby");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to create challenge");
+      if (e instanceof GuestsOffError) {
+        toast.message("Make a free account to invite a friend.");
+        navigate({ to: "/auth", search: { redirect: window.location.pathname } as never });
+        return;
+      }
+      toast.error(e instanceof Error ? e.message : "Couldn't make the invite");
     } finally {
       setBusy(false);
     }
   };
 
-  const copyShare = () => {
-    if (!shareUrl) return;
-    navigator.clipboard.writeText(shareUrl).then(
-      () => toast.success("Link copied"),
-      () => toast.error("Couldn't copy"),
-    );
-  };
+  const title = created
+    ? "Your invite is ready"
+    : presetDesign ? `Play ${presetDesign.name} ${lockVisibility ? "with a friend" : "online"}` : inviteOnly ? "Invite a friend" : "New game";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Create a challenge</DialogTitle>
+          <DialogTitle className="font-display">{title}</DialogTitle>
           <DialogDescription>
-            {usingPreset
-              ? `Create a challenge for "${presetDesign!.name}". Share the link or post it to the lobby.`
-              : "Pick a design and a time control. Post it to the public lobby or share a private link."}
+            {created
+              ? "Send the link. Your friend taps it and plays, no account needed."
+              : visibility === "link"
+                ? "You get a link to send. Your friend taps it and plays."
+                : "Anyone in the lobby can take this game."}
           </DialogDescription>
         </DialogHeader>
 
-        {shareUrl ? (
-          <div className="space-y-3">
-            <p className="text-sm">Send this link to your opponent:</p>
-            <div className="flex gap-2">
-              <input readOnly value={shareUrl} className="flex-1 rounded-md border bg-muted/40 px-2 py-1 text-xs" />
-              <Button size="sm" onClick={copyShare}><Copy className="h-3 w-3 mr-1" /> Copy</Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              When they open it they can sign up and accept. The clock won't start until both of you tap Ready.
-            </p>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>Done</Button>
-            </DialogFooter>
-          </div>
+        {created ? (
+          <InviteReady created={created} onLeave={() => onOpenChange(false)} />
         ) : (
-          <div className="space-y-3">
-            {showPushNudge && (
-              <div className="rounded-md border bg-card/60 px-3 py-2 flex items-start gap-2 text-xs">
-                <Bell className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0" />
-                <div className="flex-1">
-                  <p className="font-medium text-foreground">Get pinged when someone joins.</p>
-                  <p className="text-muted-foreground">Turn on push so you don&rsquo;t miss it.</p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  disabled={push.busy}
-                  onClick={async () => {
-                    try { await push.enable(); toast.success("Notifications on"); }
-                    catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't enable"); }
-                  }}
-                >
-                  Enable
-                </Button>
-                <button
-                  type="button"
-                  aria-label="Dismiss"
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() => {
-                    setNudgeDismissed(true);
-                    try { window.localStorage.setItem(NUDGE_KEY, "1"); } catch { /* noop */ }
-                  }}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-            {!usingPreset && (
-              <div>
-                <Label>Design</Label>
+          <div className="space-y-4">
+            {!presetDesign && (
+              <div className="space-y-1.5">
+                <Label htmlFor="invite-game">Game</Label>
                 <Select value={selectedKey} onValueChange={setSelectedKey}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="invite-game" className="h-11"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {saved.length > 0 && (
                       <>
-                        <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">Your saved variants</div>
+                        <div className="px-2 py-1 text-xs text-muted-foreground">Saved on this device</div>
                         {saved.map((s) => (
                           <SelectItem key={s.id} value={`saved:${s.id}`}>{s.name}</SelectItem>
                         ))}
-                        <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-t mt-1">Built-in</div>
                       </>
                     )}
-                    {saved.length === 0 && (
-                      <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">Built-in</div>
-                    )}
+                    <div className="px-2 py-1 text-xs text-muted-foreground">Built in</div>
                     {BUILTIN_GAMES.map((g) => (
                       <SelectItem key={g.id} value={`builtin:${g.id}`}>{g.name}</SelectItem>
                     ))}
@@ -198,56 +147,25 @@ export function CreateChallengeDialog({
                 </Select>
               </div>
             )}
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <Label>Time control</Label>
-                <Select value={timeControl} onValueChange={(v) => setTimeControl(v as typeof timeControl)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2min">Blitz · 2 min</SelectItem>
-                    <SelectItem value="10min">10 min</SelectItem>
-                    <SelectItem value="30min">30 min</SelectItem>
-                    <SelectItem value="3day">3 days / move</SelectItem>
-                    <SelectItem value="custom">Custom…</SelectItem>
-                  </SelectContent>
-                </Select>
-                {timeControl === "custom" && (
-                  <div className="mt-2">
-                    <Label className="text-xs text-muted-foreground">Minutes per player</Label>
-                    <input
-                      type="number" min={1} max={180}
-                      value={customMinutes}
-                      onChange={(e) => setCustomMinutes(Number(e.target.value))}
-                      className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm"
-                    />
-                  </div>
-                )}
-              </div>
-              <div>
-                <Label>Play as</Label>
-                <Select value={hostColor} onValueChange={(v) => setHostColor(v as Color)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="w">White</SelectItem>
-                    <SelectItem value="b">Black</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Visibility</Label>
-                <Select value={visibility} onValueChange={(v) => setVisibility(v as "public" | "link")} disabled={lockVisibility}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="public">Public lobby</SelectItem>
-                    <SelectItem value="link">Link only</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button onClick={submit} disabled={busy}>{busy ? "Creating…" : "Create challenge"}</Button>
-            </DialogFooter>
+
+            <SpeedPick value={time} onChange={setTime} person />
+            <ColorPick value={side} onChange={setSide} />
+
+            {!lockVisibility && (
+              <Tiles
+                title="Who can join?"
+                value={visibility}
+                onChange={setVisibility}
+                options={[
+                  { value: "link", label: "A friend", hint: "With your link" },
+                  { value: "public", label: "Anyone", hint: "Public lobby" },
+                ]}
+              />
+            )}
+
+            <Button className="w-full h-11" onClick={submit} disabled={busy}>
+              {busy ? "One moment…" : visibility === "link" ? "Get the invite link" : "Post to the lobby"}
+            </Button>
           </div>
         )}
       </DialogContent>

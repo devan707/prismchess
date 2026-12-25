@@ -2,7 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { cleanPieceArt } from "@/lib/art-url";
+import type { PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
 
 const UuidSchema = z.string().uuid();
 const PieceDefJson = z.record(z.string(), z.unknown());
@@ -27,9 +30,10 @@ const EmojiInput = z.object({
 export const suggestPieceEmoji = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => EmojiInput.parse(i))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: "AI is not configured." };
+    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
+    if (!(await claimAiCall(context.userId))) return { ok: false as const, error: AI_RESTING };
     try {
       const gateway = createLovableAiGatewayProvider(key);
       const { text } = await generateText({
@@ -48,7 +52,7 @@ export const suggestPieceEmoji = createServerFn({ method: "POST" })
       return { ok: true as const, emoji };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: "AI credits exhausted." };
+      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
       if (/429/.test(msg)) return { ok: false as const, error: "AI rate-limited. Try again shortly." };
       return { ok: false as const, error: "Couldn't pick an emoji right now." };
     }
@@ -59,9 +63,11 @@ export const suggestPieceEmoji = createServerFn({ method: "POST" })
 async function generateMovementSummaryFromDef(opts: {
   name: string;
   def: unknown;
+  userId: string;
 }): Promise<string | null> {
   const key = process.env.LOVABLE_API_KEY;
-  if (!key) return null;
+  // The summary is an extra: past the day's share, the piece saves without one.
+  if (!key || !(await claimAiCall(opts.userId))) return null;
   try {
     const gateway = createLovableAiGatewayProvider(key);
     const { text } = await generateText({
@@ -103,10 +109,11 @@ export const savePiece = createServerFn({ method: "POST" })
     const movementSummary = await generateMovementSummaryFromDef({
       name: data.name,
       def: data.def,
+      userId: context.userId,
     });
     const defWithSummary = movementSummary
-      ? { ...data.def, movementSummary }
-      : data.def;
+      ? { ...cleanPieceArt(data.def), movementSummary }
+      : cleanPieceArt(data.def);
     for (let attempt = 0; attempt < 5; attempt++) {
       const slug = slugify(data.name);
       const { data: row, error } = await context.supabase
@@ -168,13 +175,16 @@ export const updatePiece = createServerFn({ method: "POST" })
     const isAdminEdit = !isOwner && (await callerIsModOrAdmin(context));
     if (!isOwner && !isAdminEdit) throw new Error("You can only edit your own pieces.");
 
+    // The picture is changed by uploadArt only, so an edit keeps what is there.
+    const { imageUrl: _url, ...plain } = cleanPieceArt(data.def as Partial<PieceDef>);
     const defWithImage = existing.image_url
-      ? { ...data.def, imageUrl: existing.image_url }
-      : data.def;
+      ? { ...plain, imageUrl: existing.image_url }
+      : plain;
 
     const movementSummary = await generateMovementSummaryFromDef({
       name: data.name,
       def: defWithImage,
+      userId: context.userId,
     });
     const defWithSummary = movementSummary
       ? { ...defWithImage, movementSummary }
@@ -351,6 +361,10 @@ export const likePiece = createServerFn({ method: "POST" })
       .from("piece_likes")
       .insert({ piece_id: data.pieceId, user_id: context.userId });
     if (error && error.code !== "23505") throw new Error(error.message);
+    if (!error) {
+      const { noticeLike } = await import("./made-notices.server");
+      await noticeLike("piece", data.pieceId, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
+    }
     return { ok: true };
   });
 
@@ -406,11 +420,8 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
       created_at: string; author_id: string; image_url: string | null; is_hidden: boolean;
       is_featured: boolean; remixed_from_id: string | null; movement_summary: string | null;
     };
-    const { data: prof } = await sb
-      .from("profiles")
-      .select("username, display_name")
-      .eq("id", typedRow.author_id)
-      .maybeSingle();
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const prof = (await publicProfiles([typedRow.author_id])).get(typedRow.author_id) ?? null;
     // Look up the remix origin (only if still public/visible) for credit display.
     let remixedFrom: { slug: string; name: string; author: { username: string; display_name: string | null } | null } | null = null;
     if (typedRow.remixed_from_id) {
@@ -420,112 +431,10 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
         .eq("id", typedRow.remixed_from_id)
         .maybeSingle();
       if (orig && orig.visibility === "public" && !orig.is_hidden) {
-        const { data: origProf } = await sb
-          .from("profiles").select("username, display_name").eq("id", orig.author_id).maybeSingle();
-        remixedFrom = { slug: orig.slug, name: orig.name, author: (origProf ?? null) as { username: string; display_name: string | null } | null };
+        remixedFrom = { slug: orig.slug, name: orig.name, author: (await publicProfiles([orig.author_id])).get(orig.author_id) ?? null };
       }
     }
-    return { ...typedRow, author: (prof ?? null) as { username: string; display_name: string | null } | null, remixedFrom };
-  });
-
-// ---------- Upload / clear image (PNG 300×300 transparent) ----------
-
-/** Parse PNG width/height/color-type from the first 26 bytes of the file. */
-function parsePngHeader(buf: Uint8Array): { width: number; height: number; colorType: number } | null {
-  if (buf.length < 26) return null;
-  // Signature: 89 50 4E 47 0D 0A 1A 0A
-  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  for (let i = 0; i < 8; i++) if (buf[i] !== sig[i]) return null;
-  // IHDR chunk starts at byte 8; width = bytes 16..19, height = 20..23, colorType = 25
-  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const width = view.getUint32(16, false);
-  const height = view.getUint32(20, false);
-  const colorType = buf[25];
-  return { width, height, colorType };
-}
-
-export const uploadPieceImage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => {
-    if (!(input instanceof FormData)) throw new Error("Expected multipart upload.");
-    const pieceId = String(input.get("pieceId") ?? "");
-    if (!UuidSchema.safeParse(pieceId).success) throw new Error("Invalid pieceId.");
-    const file = input.get("file");
-    if (!(file instanceof File)) throw new Error("Missing file.");
-    return { pieceId, file };
-  })
-  .handler(async ({ data, context }) => {
-    const { pieceId, file } = data;
-    if (file.size > 1_000_000) throw new Error("Image must be under 1 MB.");
-    if (file.type && file.type !== "image/png") throw new Error("Image must be a PNG.");
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const header = parsePngHeader(bytes);
-    if (!header) throw new Error("File is not a valid PNG.");
-    if (header.width !== 300 || header.height !== 300) {
-      throw new Error(`Image must be exactly 300×300 (got ${header.width}×${header.height}).`);
-    }
-    // PNG colour types with alpha: 4 (grayscale+alpha), 6 (RGBA), or 3 (paletted, may have tRNS).
-    if (header.colorType !== 4 && header.colorType !== 6 && header.colorType !== 3) {
-      throw new Error("Image must have a transparent background (PNG with alpha channel).");
-    }
-
-    // Confirm ownership before writing — RLS would also block this, but a
-    // clear error message beats a generic 'row violates policy'.
-    const { data: piece, error: ownErr } = await context.supabase
-      .from("custom_pieces")
-      .select("id, slug, author_id")
-      .eq("id", pieceId)
-      .maybeSingle();
-    if (ownErr) throw new Error(ownErr.message);
-    if (!piece) throw new Error("Piece not found.");
-    if (piece.author_id !== context.userId) throw new Error("You can only edit your own pieces.");
-
-    const path = `${context.userId}/${piece.id}.png`;
-    const { error: upErr } = await context.supabase.storage
-      .from("piece-images")
-      .upload(path, bytes, { contentType: "image/png", upsert: true });
-    if (upErr) throw new Error(upErr.message);
-
-    const url = `/api/public/piece-img/${path}?v=${Date.now()}`;
-    // Also patch the embedded def so games that snapshot the piece def
-    // (sandbox saves, published games) keep the image when rendered later.
-    const { data: existing } = await context.supabase
-      .from("custom_pieces")
-      .select("def")
-      .eq("id", piece.id)
-      .maybeSingle();
-    const nextDef = {
-      ...(existing?.def && typeof existing.def === "object" ? (existing.def as Record<string, unknown>) : {}),
-      imageUrl: url,
-    };
-    const { error: updErr } = await context.supabase
-      .from("custom_pieces")
-      .update({ image_path: path, image_url: url, def: nextDef as never })
-      .eq("id", piece.id);
-    if (updErr) throw new Error(updErr.message);
-    return { ok: true as const, imageUrl: url };
-  });
-
-export const clearPieceImage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ pieceId: UuidSchema }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { data: piece } = await context.supabase
-      .from("custom_pieces")
-      .select("id, image_path, author_id")
-      .eq("id", data.pieceId)
-      .maybeSingle();
-    if (!piece || piece.author_id !== context.userId) throw new Error("Not allowed.");
-    if (piece.image_path) {
-      await context.supabase.storage.from("piece-images").remove([piece.image_path]);
-    }
-    const { error } = await context.supabase
-      .from("custom_pieces")
-      .update({ image_path: null, image_url: null })
-      .eq("id", data.pieceId);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return { ...typedRow, author: prof, remixedFrom };
   });
 
 // ---------- Forum showcase: anyone (signed-in) can create a topic for a piece ----------
@@ -599,7 +508,7 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
     // Verify caller owns the piece.
     const { data: piece, error: pErr } = await context.supabase
       .from("custom_pieces")
-      .select("id, author_id")
+      .select("id, author_id, name")
       .eq("id", data.pieceId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
@@ -615,6 +524,18 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    // The request is saved. A failed notice must never fail the player's save.
+    try {
+      const { notifyAdmins } = await import("./notify-admins.server");
+      await notifyAdmins({
+        kind: "ability_request",
+        title: `New request for "${piece.name}"`,
+        body: data.requestText,
+        link: "/admin/reports?tab=abilities",
+      });
+    } catch (e) {
+      console.warn("[ability-request] admin notice failed:", (e as Error).message);
+    }
     return { id: row.id };
   });
 

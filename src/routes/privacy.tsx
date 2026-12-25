@@ -1,18 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { AppShell } from "@/components/shell/AppShell";
 import { PRIVACY_VERSION } from "@/lib/legal";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — Prism Chess" },
+      { title: "Privacy Policy · Prism Chess" },
       {
         name: "description",
         content:
           "How Prism Chess collects, uses, and protects your data, including gameplay history, profile information, and push notification tokens.",
       },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "Privacy Policy — Prism Chess" },
+      { property: "og:title", content: "Privacy Policy · Prism Chess" },
       {
         property: "og:description",
         content: "How Prism Chess collects, uses, and protects your data.",
@@ -24,14 +24,8 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-3xl mx-auto px-4 pt-6">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Back
-        </Link>
-      </header>
-      <main className="max-w-3xl mx-auto px-4 py-8 prose prose-invert prose-sm md:prose-base max-w-none">
-        <h1 className="font-display text-3xl md:text-4xl font-bold">Privacy Policy</h1>
+    <AppShell title="Privacy Policy" back="/more" actions={<span />}>
+      <article className="prose-page">
         <p className="text-sm text-muted-foreground">
           Last updated: {PRIVACY_VERSION} · Version {PRIVACY_VERSION}
         </p>
@@ -42,7 +36,7 @@ function PrivacyPage() {
           the Prism Chess website and apps.
         </p>
 
-        <nav aria-label="Table of contents" className="rounded-lg border bg-card p-4 not-prose my-6">
+        <nav aria-label="Table of contents" className="prism-panel rounded-lg border p-4 not-prose my-6">
           <p className="font-semibold mb-2 text-sm">Contents</p>
           <ol className="list-decimal pl-5 space-y-1 text-sm">
             <li><a href="#collect" className="underline">Information we collect</a></li>
@@ -72,7 +66,9 @@ function PrivacyPage() {
           <li>
             <strong>Gameplay data:</strong> the variants you create, your published pieces,
             forum posts and comments, friendships, direct messages, matches, moves,
-            ratings, and other activity that makes the service work.
+            ratings, and other activity that makes the service work. Anyone can read the
+            forum, even without an account. Your posts there show the name you chose and can
+            appear in search engines.
           </li>
           <li>
             <strong>Notification tokens:</strong> if you enable browser push notifications,
@@ -82,6 +78,14 @@ function PrivacyPage() {
           <li>
             <strong>Technical data:</strong> IP address, user agent, language, and basic
             request logs used for security, abuse prevention, and debugging.
+          </li>
+          <li>
+            <strong>Support messages:</strong> what you write in the support form, and the
+            email address you give if you want a reply.
+          </li>
+          <li>
+            <strong>Email list:</strong> if you ask for updates without an account, your email
+            address and when you confirmed it.
           </li>
           <li>
             <strong>Consents:</strong> the version of the Terms and Privacy Policy you
@@ -97,7 +101,10 @@ function PrivacyPage() {
           <li>To send gameplay-related notifications (your move, challenge accepted, new
               direct message, friend request) when you have opted in and granted browser
               permission.</li>
-          <li>To send you product updates about Prism Chess if you opted in.</li>
+          <li>To email you about your account and things related to it, like an answer to a
+              request you made in the piece builder or a message you sent us.</li>
+          <li>To send you news about Prism Chess, only if you asked for it.</li>
+          <li>To email you when people play something you shared, if you asked for that.</li>
           <li>To send periodic community updates (forum highlights, popular variants) if
               you opted in. We don&rsquo;t commit to a fixed schedule.</li>
           <li>To detect, investigate, and prevent fraud, cheating, and abuse.</li>
@@ -127,8 +134,8 @@ function PrivacyPage() {
             (such as Mozilla, Apple, and Google&rsquo;s push gateways) when you enable push.
           </li>
           <li>
-            <strong>Email delivery:</strong> the email provider used to send transactional
-            and (if you opted in) product/community emails.
+            <strong>Email delivery:</strong> the email provider used to send emails about your
+            account and your requests, and news if you asked for it.
           </li>
         </ul>
         <p>
@@ -141,7 +148,7 @@ function PrivacyPage() {
         <h2 id="choices">4. Your choices</h2>
         <ul>
           <li>You can change your marketing, community, and gameplay notification
-              opt-ins at any time in your profile settings.</li>
+              opt-ins at any time in your profile settings. Emails we send for them have a link to stop them.</li>
           <li>You can turn browser push notifications on or off at any time.</li>
           <li>You can edit or remove your profile information, including your avatar.</li>
           <li>You can delete published variants, pieces, forum posts, and comments,
@@ -164,7 +171,7 @@ function PrivacyPage() {
         <p>
           Prism Chess is not directed to children under 13 and we do not knowingly collect
           personal information from anyone under 13. If you believe a child under 13 has
-          created an account, please contact us so we can remove it.
+          created an account, please <a href="#contact" className="underline">contact us</a> so we can remove it.
         </p>
 
         <h2 id="security">7. Security</h2>
@@ -184,15 +191,15 @@ function PrivacyPage() {
 
         <h2 id="contact">9. Contact</h2>
         <p>
-          For privacy questions, data requests, or account deletion, contact us through
-          the in-app help screen or the project owner.
+          For privacy questions, data requests, or account deletion,{" "}
+          <Link to="/help" hash="contact" className="underline">write to us</Link>.
         </p>
 
         <hr className="my-8" />
         <p className="text-xs text-muted-foreground">
           See also our <Link to="/terms" className="underline">Terms of Service</Link>.
         </p>
-      </main>
-    </div>
+      </article>
+    </AppShell>
   );
 }

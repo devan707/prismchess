@@ -1,35 +1,27 @@
+import { endArtPass } from "@/lib/art.functions";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAccountName } from "@/hooks/useAccountName";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { LogIn, User as UserIcon, LogOut, MessagesSquare, Users, Mail } from "lucide-react";
+import { User as UserIcon, LogOut, MessagesSquare, Users, Mail, LifeBuoy } from "@/components/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelMyOpenChallenges } from "@/lib/push.functions";
 import { NotificationsToggle } from "@/components/NotificationsToggle";
 
 export function UserMenu() {
-  const [email, setEmail] = useState<string | null>(null);
+  const name = useAccountName();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setEmail(session?.user?.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
 
-  if (!email) {
+  if (!name) {
     return (
-      <Link to="/auth">
-        <Button size="sm" variant="outline" className="gap-2">
-          <LogIn className="h-4 w-4" /> Sign in
-        </Button>
-      </Link>
+      <Button asChild size="sm" variant="outline" className="h-11">
+        <Link to="/auth">Sign in</Link>
+      </Button>
     );
   }
 
@@ -43,6 +35,7 @@ export function UserMenu() {
     }
     await qc.cancelQueries();
     qc.clear();
+    await endArtPass().catch(() => {});
     await supabase.auth.signOut();
     navigate({ to: "/", replace: true });
   };
@@ -50,25 +43,28 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" className="gap-2">
-          <UserIcon className="h-4 w-4" />
-          <span className="hidden sm:inline max-w-[10ch] truncate">{email}</span>
+        <Button variant="outline" aria-label="Your account" className="w-11 px-0 sm:w-auto sm:px-3">
+          <UserIcon />
+          <span className="hidden sm:inline max-w-[10ch] truncate">{name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="z-[100]">
-        <DropdownMenuLabel className="truncate max-w-[16rem]">{email}</DropdownMenuLabel>
+        <DropdownMenuLabel className="truncate max-w-[16rem]">{name}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate({ to: "/profile" })}>
-          <UserIcon className="h-4 w-4 mr-2" /> Profile
+          <UserIcon /> Profile
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/friends" })}>
-          <Users className="h-4 w-4 mr-2" /> Friends
+          <Users /> Friends
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/messages" })}>
-          <Mail className="h-4 w-4 mr-2" /> Messages
+          <Mail /> Messages
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/forum" })}>
-          <MessagesSquare className="h-4 w-4 mr-2" /> Community
+          <MessagesSquare /> Community
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => navigate({ to: "/help" })}>
+          <LifeBuoy /> Help &amp; support
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
@@ -76,7 +72,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={signOut}>
-          <LogOut className="h-4 w-4 mr-2" /> Sign out
+          <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

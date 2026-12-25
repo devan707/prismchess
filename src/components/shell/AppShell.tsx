@@ -1,51 +1,55 @@
-import { Link } from "@tanstack/react-router";
-import { UserMenu } from "@/components/UserMenu";
-import { AdminBadge } from "@/components/admin/AdminBadge";
-import { NotificationsBell } from "@/components/notifications/NotificationsBell";
-import { BottomTabs } from "./BottomTabs";
-import logoUrl from "@/assets/logo.png";
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import logoUrl from "@/assets/logo-small.webp";
+import wordmarkUrl from "@/assets/wordmark.webp";
+import { AccountPrompts } from "@/components/AccountPrompts";
+import { AdminBadge } from "@/components/admin/AdminBadge";
+import { Play } from "@/components/icons";
+import { NotificationsBell } from "@/components/notifications/NotificationsBell";
+import { UserMenu } from "@/components/UserMenu";
+import { cn } from "@/lib/utils";
+import { BottomTabs } from "./BottomTabs";
+import { BAR, PageBar } from "./PageBar";
 
-function PrismPlayIcon({ className = "h-5 w-5" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="prismPlayGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="oklch(0.78 0.13 25)" />
-          <stop offset="25%" stopColor="oklch(0.82 0.12 70)" />
-          <stop offset="50%" stopColor="oklch(0.84 0.11 150)" />
-          <stop offset="75%" stopColor="oklch(0.80 0.12 230)" />
-          <stop offset="100%" stopColor="oklch(0.78 0.13 320)" />
-        </linearGradient>
-      </defs>
-      <path d="M8 5v14l11-7z" fill="url(#prismPlayGrad)" />
-    </svg>
-  );
-}
+const WIDTHS = { narrow: "max-w-xl", normal: "max-w-3xl", wide: "max-w-5xl", full: "max-w-7xl" };
 
 interface AppShellProps {
   children: ReactNode;
+  /** The page's name. On a tab page it sits under the logo bar. */
+  title?: string;
+  /** A page inside a tab: a back arrow and the title replace the logo. The value
+   *  is where the arrow goes when there is nothing to go back to. */
+  back?: string;
+  /** One plain sentence under the title. */
+  intro?: ReactNode;
+  /** Buttons at the right end of the bar, on a page with `back`. */
+  actions?: ReactNode;
+  width?: keyof typeof WIDTHS;
+  /** The large Play button above the tabs. */
   showPlayCta?: boolean;
-  showTopBar?: boolean;
+  /** Asks a player to finish their account or about news. Only on the tab pages,
+   *  unless told otherwise. */
+  prompts?: boolean;
+  className?: string;
 }
 
-export function AppShell({ children, showPlayCta = false, showTopBar = true }: AppShellProps) {
+/** The frame around every screen except a running game: a bar at the top, the
+ *  page, and the five tabs. */
+export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, prompts = !back, className }: AppShellProps) {
+  const max = WIDTHS[width];
   return (
-    <div className="prism-aura min-h-screen text-foreground">
-      <div className="prism-aura-bg" aria-hidden />
-      {showTopBar && (
-        <header className="sticky top-0 z-30 border-b border-foreground/10 bg-background/60 backdrop-blur-xl">
-          <div className="max-w-3xl mx-auto px-3 h-16 flex items-center justify-between gap-2">
-            <Link to="/" className="group flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              <img src={logoUrl} alt="Prism Chess" width={44} height={44} className="h-9 w-9 shrink-0 sm:h-11 sm:w-11" />
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="font-display whitespace-nowrap text-[13px] font-bold tracking-[0.08em] uppercase text-foreground sm:text-lg sm:tracking-[0.22em]">
-                  Prism Chess
-                </span>
-                <span className="hidden font-display text-[10px] tracking-[0.28em] uppercase text-foreground/55 sm:block">
-                  Design your own chess
-                </span>
-              </span>
+    <div className="min-h-dvh text-foreground [--bar:calc(3.5rem+env(safe-area-inset-top))]">
+      {back ? (
+        <PageBar title={title} back={back} width={max}>
+          {actions ?? <><NotificationsBell /><AdminBadge /><UserMenu /></>}
+        </PageBar>
+      ) : (
+        <header className={BAR}>
+          <div className={`mx-auto flex h-14 items-center justify-between gap-2 px-3 ${max}`}>
+            <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+              <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+              {/* The title from the loading screen. On a light page it's dark steel, to stand out. */}
+              <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className="h-auto w-32 min-w-0 sm:w-48 [:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125" />
             </Link>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <NotificationsBell />
@@ -56,21 +60,26 @@ export function AppShell({ children, showPlayCta = false, showTopBar = true }: A
         </header>
       )}
 
-      <main className={`max-w-3xl mx-auto px-3 sm:px-4 pt-3 ${showPlayCta ? "pb-40" : "pb-24"}`}>
+      <main
+        className={cn(
+          "mx-auto px-3 pt-4 sm:px-4",
+          max,
+          showPlayCta ? "pb-[calc(9rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
+          className,
+        )}
+      >
+        {prompts && <AccountPrompts />}
+        {title && !back && <h1 className={cn("title-page", intro ? "mb-1" : "mb-4")}>{title}</h1>}
+        {intro && <p className="mb-4 px-1 text-sm text-muted-foreground">{intro}</p>}
         {children}
       </main>
 
       {showPlayCta && (
-        <div className="fixed left-0 right-0 bottom-14 z-30 pointer-events-none">
-          <div className="max-w-3xl mx-auto px-0 sm:px-4 pointer-events-auto">
-            <Link
-              to="/lobby"
-              className="prism-border prism-border-hover flex h-14 items-center justify-center gap-2 shadow-lg shadow-black/20 sm:rounded-sm"
-            >
-              <PrismPlayIcon className="h-6 w-6" />
-              <span className="font-display font-bold text-base tracking-[0.22em] uppercase text-white">
-                Play
-              </span>
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30">
+          <div className="mx-auto max-w-3xl sm:px-4">
+            <Link to="/lobby" className="prism-main flex h-14 items-center justify-center gap-2 sm:rounded-sm">
+              <Play className="h-6 w-6" />
+              <span className="font-display text-base font-bold uppercase tracking-[0.22em]">Play</span>
             </Link>
           </div>
         </div>

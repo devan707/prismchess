@@ -14,8 +14,8 @@ export function ReservesPanel({ state, color, selectedDrop, onSelectDrop, disabl
   const entries = Object.entries(reserves).filter(([, n]) => n > 0);
   if (entries.length === 0) return null;
   return (
-    <div className="rounded-lg border bg-card p-2 flex items-center gap-2 flex-wrap">
-      <span className="text-xs text-muted-foreground">{color === "w" ? "White" : "Black"} reserves:</span>
+    <div className="prism-panel rounded-lg border p-2 flex items-center gap-2 flex-wrap">
+      <span className="text-xs text-muted-foreground">{color === "w" ? "White" : "Black"} can still add:</span>
       {entries.map(([id, n]) => {
         const def = state.registry[id];
         if (!def) return null;
@@ -24,16 +24,18 @@ export function ReservesPanel({ state, color, selectedDrop, onSelectDrop, disabl
           <button
             key={id}
             disabled={disabled}
-            className={`relative flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${selected ? "ring-2 ring-primary bg-accent/40" : "bg-background hover:bg-accent/30"} disabled:opacity-50`}
+            type="button" className={`relative flex min-h-11 items-center gap-1 px-2 py-1 rounded-md border text-xs ${selected ? "prism-edge bg-accent/40" : "bg-background hover:bg-accent/30"} disabled:opacity-50`}
             onClick={() => onSelectDrop(selected ? null : id)}
           >
-            <PieceById id={id} color={color} def={def} className="text-xl" />
+            <span className="flex rounded-sm bg-piece-tile p-0.5">
+              <PieceById id={id} color={color} def={def} className="text-xl" />
+            </span>
             <span className="font-mono">×{n}</span>
           </button>
         );
       })}
       {selectedDrop && (
-        <span className="text-[11px] text-muted-foreground">Click an empty square to drop.</span>
+        <span className="text-xs text-muted-foreground">Tap an empty square.</span>
       )}
     </div>
   );

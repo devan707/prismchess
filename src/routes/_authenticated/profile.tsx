@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,20 +10,21 @@ import { toast } from "sonner";
 import {
   getMyProfile, updateMyProfile, updateMyAvatar, updateNotificationPrefs,
 } from "@/lib/profile.functions";
-import { ArrowLeft, Bell, BellOff } from "lucide-react";
+import { Bell, BellOff } from "@/components/icons";
 import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import { AvatarUploader } from "@/components/AvatarUploader";
+import { SoundSettings } from "@/components/audio/SoundSettings";
+import { LookSheet } from "@/components/looks/LookSheet";
+import { ThemeChoice } from "@/components/shell/ThemeChoice";
+import { LOOKS_LINE } from "@/components/looks/LooksPanel";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { setShowStats } from "@/lib/player-page.functions";
+import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 
-const AVATAR_OPTIONS = [
-  "♚", "♛", "♜", "♝", "♞", "♟",
-  "🐉", "🏹", "🔮", "⚔️", "🛡️", "👑",
-];
-
 export const Route = createFileRoute("/_authenticated/profile")({
-  head: () => ({ meta: [{ title: "Your profile — Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Your profile · Prism Chess" }] }),
   component: ProfilePage,
 });
 
@@ -32,6 +34,7 @@ function ProfilePage() {
   const update = useServerFn(updateMyProfile);
   const updateAvatar = useServerFn(updateMyAvatar);
   const updatePrefsFn = useServerFn(updateNotificationPrefs);
+  const saveShowStats = useServerFn(setShowStats);
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -39,8 +42,10 @@ function ProfilePage() {
   const [prefs, setPrefs] = useState<PlayPrefs>(DEFAULT_PREFS);
   const [emojiAvatar, setEmojiAvatar] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [marketing, setMarketing] = useState(false);
-  const [community, setCommunity] = useState(false);
+  const [emailUpdates, setEmailUpdates] = useState(false);
+  const [playEmails, setPlayEmails] = useState(false);
+  const [savedUsername, setSavedUsername] = useState<string | null>(null);
+  const [showStats, setShowStatsState] = useState(true);
   const [gameplay, setGameplay] = useState(true);
   const [tosShown, setTosShown] = useState<string | null>(null);
   const push = usePushNotifications();
@@ -52,8 +57,10 @@ function ProfilePage() {
         setDisplayName(p.display_name ?? p.username);
         setEmojiAvatar(p.avatar ?? null);
         setAvatarUrl(p.avatar_url ?? null);
-        setMarketing(!!p.marketing_opt_in);
-        setCommunity(!!p.community_updates_opt_in);
+        setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
+        setPlayEmails(!!p.play_email_opt_in);
+        setShowStatsState(p.show_stats !== false);
+        setSavedUsername(p.username ?? null);
         setGameplay(p.gameplay_notify_opt_in !== false);
         setTosShown(p.tos_version ?? null);
       }
@@ -87,33 +94,49 @@ function ProfilePage() {
     }
   };
 
-  const togglePref = async (
-    key: "marketing_opt_in" | "community_updates_opt_in" | "gameplay_notify_opt_in",
-    value: boolean,
-  ) => {
-    if (key === "marketing_opt_in") setMarketing(value);
-    if (key === "community_updates_opt_in") setCommunity(value);
-    if (key === "gameplay_notify_opt_in") setGameplay(value);
+  const toggleGameplay = async (value: boolean) => {
+    setGameplay(value);
     try {
-      await updatePrefsFn({ data: { [key]: value } });
+      await updatePrefsFn({ data: { gameplay_notify_opt_in: value } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleShowStats = async (value: boolean) => {
+    setShowStatsState(value);
+    try {
+      await saveShowStats({ data: { show: value } });
+    } catch (err) {
+      setShowStatsState(!value);
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const togglePlayEmails = async (value: boolean) => {
+    setPlayEmails(value);
+    try {
+      await updatePrefsFn({ data: { play_email_opt_in: value } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleEmailUpdates = async (value: boolean) => {
+    setEmailUpdates(value);
+    try {
+      await updatePrefsFn({ data: { marketing_opt_in: value, community_updates_opt_in: value } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="max-w-xl mx-auto px-4 pt-6">
-        <Link to="/" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4 mr-1" /> Back
-        </Link>
-      </header>
-      <main className="max-w-xl mx-auto px-4 py-6">
-        <h1 className="font-display text-2xl font-bold mb-1">Your profile</h1>
-        <p className="text-sm text-muted-foreground mb-6">This is the name people see on the forum.</p>
+    <AppShell title="Your profile" back="/more" intro="This is how other players see you." width="narrow">
+      <div>
 
         <section className="mb-8">
-          <h2 className="font-display text-lg font-semibold mb-3">Avatar</h2>
+          <h2 className="title-section mb-3">Avatar</h2>
           <AvatarUploader
             value={avatarUrl}
             onUploaded={async ({ path: _path, signedUrl }) => {
@@ -128,9 +151,9 @@ function ProfilePage() {
               catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't save"); }
             }}
           />
-          <p className="text-xs uppercase tracking-wide text-muted-foreground mt-4 mb-2">Or pick a symbol</p>
+          <p className="mb-2 mt-4 text-sm text-muted-foreground">Or pick a symbol</p>
           <div role="radiogroup" aria-label="Avatar symbol" className="grid grid-cols-6 gap-2">
-            {AVATAR_OPTIONS.map((a) => {
+            {SYMBOLS.map(({ sign: a, name }) => {
               const selected = !avatarUrl && emojiAvatar === a;
               return (
                 <button
@@ -138,16 +161,16 @@ function ProfilePage() {
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  aria-label={name}
                   onClick={() => saveEmojiAvatar(selected ? null : a)}
-                  className={`aspect-square rounded-lg border text-xl flex items-center justify-center transition-colors ${
-                    selected ? "border-primary bg-primary/10 ring-2 ring-primary" : "border-border bg-card hover:bg-accent"
-                  }`}
+                  className="pick aspect-square px-0 text-xl"
                 >
                   <span aria-hidden>{a}</span>
                 </button>
               );
             })}
           </div>
+          <p className="mt-3 text-xs text-muted-foreground">{PICTURE_LINE}</p>
         </section>
 
         <form onSubmit={save} className="space-y-4">
@@ -172,10 +195,26 @@ function ProfilePage() {
         </form>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-3">Notifications &amp; email</h2>
-          <div className="rounded-lg border bg-card divide-y">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="title-section">Your page</h2>
+            {savedUsername && (
+              <Link to="/u/$username" params={{ username: savedUsername }} className="text-sm underline">See your page</Link>
+            )}
+          </div>
+          <label className="flex items-start gap-3 prism-panel rounded-xl border p-3 text-sm">
+            <Checkbox checked={showStats} onCheckedChange={(v) => toggleShowStats(v === true)} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Show my stats to other players</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">Games played, won and drawn.</span>
+            </span>
+          </label>
+        </section>
+
+        <section className="mt-10">
+          <h2 className="title-section mb-3">Notifications &amp; email</h2>
+          <div className="prism-panel rounded-xl border divide-y">
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={gameplay} onCheckedChange={(v) => togglePref("gameplay_notify_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={gameplay} onCheckedChange={(v) => toggleGameplay(v === true)} className="mt-0.5" />
               <span>
                 <span className="font-medium">Gameplay events</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
@@ -184,26 +223,26 @@ function ProfilePage() {
               </span>
             </label>
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={marketing} onCheckedChange={(v) => togglePref("marketing_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={emailUpdates} onCheckedChange={(v) => toggleEmailUpdates(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Prism Chess product updates</span>
+                <span className="font-medium">Email me about Prism Chess</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  New features and new signature variants.
+                  New pieces, games and features.
                 </span>
               </span>
             </label>
             <label className="flex items-start gap-3 p-3 text-sm">
-              <Checkbox checked={community} onCheckedChange={(v) => togglePref("community_updates_opt_in", v === true)} className="mt-0.5" />
+              <Checkbox checked={playEmails} onCheckedChange={(v) => togglePlayEmails(v === true)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Periodic community updates</span>
+                <span className="font-medium">Email me when people play what I share</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
-                  Forum highlights and popular variants. No fixed schedule.
+                  Your public pieces and games. Once a day at most.
                 </span>
               </span>
             </label>
           </div>
 
-          <div className="mt-4 rounded-lg border bg-card p-3 flex items-center justify-between gap-2">
+          <div className="mt-4 prism-panel rounded-xl border p-3 flex items-center justify-between gap-2">
             <div className="text-sm">
               <div className="font-medium flex items-center gap-2">
                 {push.subscribed ? <Bell className="h-4 w-4 text-primary" /> : <BellOff className="h-4 w-4 text-muted-foreground" />}
@@ -217,14 +256,13 @@ function ProfilePage() {
                     : push.permission === "denied"
                       ? "Blocked by your browser. Enable in browser settings to use."
                       : push.subscribed
-                        ? "On — you'll get gameplay alerts you opted into."
-                        : "Off — turn on to receive gameplay alerts on this device."}
+                        ? "On. You'll get the gameplay alerts you chose."
+                        : "Off. Turn it on to get gameplay alerts on this device."}
               </div>
             </div>
             {push.supported && !push.isPreview && push.permission !== "denied" && (
               <Button
                 type="button"
-                size="sm"
                 variant={push.subscribed ? "outline" : "default"}
                 disabled={push.busy}
                 onClick={async () => {
@@ -241,17 +279,32 @@ function ProfilePage() {
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-1">Default game settings</h2>
+          <h2 className="title-section mb-1">Default game settings</h2>
           <p className="text-sm text-muted-foreground mb-4">
             Used as the starting values when you begin a new game against the computer. You can still change them per game.
           </p>
           <PlayPrefsForm value={prefs} onChange={updatePrefs} />
-          <p className="text-[11px] text-muted-foreground mt-2">Saved automatically.</p>
+          <p className="text-xs text-muted-foreground mt-2">Saved automatically.</p>
         </section>
 
         <section className="mt-10">
-          <h2 className="font-display text-lg font-semibold mb-2">Legal</h2>
-          <div className="rounded-lg border bg-card p-3 text-sm space-y-1">
+          <h2 className="title-section mb-1">Looks</h2>
+          <p className="mb-3 text-sm text-muted-foreground">{LOOKS_LINE}</p>
+          <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
+          <h3 className="title-card mb-2 mt-5">Background</h3>
+          <div className="max-w-xs">
+            <ThemeChoice />
+          </div>
+        </section>
+
+        <section className="mt-10 max-w-md">
+          <h2 className="title-section mb-2">Sound</h2>
+          <SoundSettings />
+        </section>
+
+        <section className="mt-10">
+          <h2 className="title-section mb-2">Legal</h2>
+          <div className="prism-panel rounded-xl border p-3 text-sm space-y-1">
             <p>
               <Link to="/terms" className="underline">Terms of Service</Link>
               {" · "}
@@ -262,7 +315,7 @@ function ProfilePage() {
             </p>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

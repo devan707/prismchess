@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send } from "lucide-react";
+import { Send } from "@/components/icons";
 import { getDmThread, sendDm, markDmRead } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { ReportDialog } from "@/components/social/ReportDialog";
@@ -72,10 +72,10 @@ function ThreadPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)]">
+    <div className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-full">
       <div className="px-4 py-2 border-b flex items-center justify-between gap-2">
         {other ? (
-          <Link to="/u/$username" params={{ username: other.username }} className="flex items-center gap-2 min-w-0 hover:underline">
+          <Link to="/u/$username" params={{ username: other.username }} className="flex min-h-11 min-w-0 items-center gap-2 hover:underline">
             <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
               {other.avatar ?? other.username[0]?.toUpperCase()}
             </div>
@@ -89,13 +89,13 @@ function ThreadPage() {
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         {messages.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-8">Say hi 👋</p>
+          <p className="text-sm text-muted-foreground text-center py-8">No messages yet. Say hello.</p>
         )}
         {messages.map((m) => {
           const mine = m.sender_id === meId;
           return (
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+              <div className={`max-w-[75%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
                 {m.body}
               </div>
             </div>
@@ -107,12 +107,13 @@ function ThreadPage() {
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message…"
+          aria-label="Message"
+          placeholder="Write a message"
           maxLength={2000}
           disabled={busy}
         />
-        <Button type="submit" size="icon" disabled={busy || !input.trim()}>
-          <Send className="h-4 w-4" />
+        <Button type="submit" size="icon" aria-label="Send" disabled={busy || !input.trim()}>
+          <Send />
         </Button>
       </form>
     </div>
