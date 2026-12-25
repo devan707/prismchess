@@ -116,12 +116,12 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
       : `You're ${SIDE[me]}. Tap a piece to start.`);
   const hasReserves = Object.values(start.reserves[me]).some((n) => n > 0);
   return (
-    <div>
+    <div className="[&>.grid]:mx-auto">
       <Board
         quiet
         state={state}
         humanColor={me}
-        flipped={me === "b"}
+        flipped={false}
         disabled={!mine}
         explore={over ? "This game is over." : missed ? "Tap Try again to have another go." : undefined}
         allowEnemyInspect
