@@ -1,3 +1,4 @@
+import "@/lib/install"; // listens for the browser's install offer, which comes early
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -11,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { AppShell } from "@/components/shell/AppShell";
 import { AskHost } from "@/components/ui/ask";
+import { TermsGate } from "@/components/TermsGate";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Toaster } from "@/components/ui/sonner";
@@ -79,15 +81,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#0c1113" },
       { title: "Prism Chess: design your own chess" },
-      { name: "description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
+      { name: "description", content: "Prism Chess: design custom chess variants, play against the computer, and share strategy with the community." },
       { name: "author", content: "Prism Chess" },
       { property: "og:site_name", content: "Prism Chess" },
       { property: "og:title", content: "Prism Chess: design your own chess" },
-      { property: "og:description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
+      { property: "og:description", content: "Prism Chess: design custom chess variants, play against the computer, and share strategy with the community." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Prism Chess: design your own chess" },
-      { name: "twitter:description", content: "Prism Chess: design custom chess variants, play against AI, and share strategy with the community." },
+      { name: "twitter:description", content: "Prism Chess: design custom chess variants, play against the computer, and share strategy with the community." },
       { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
       { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
     ],
@@ -152,6 +154,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <TermsGate />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
       <AskHost />

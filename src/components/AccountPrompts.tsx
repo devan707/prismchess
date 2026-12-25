@@ -7,28 +7,38 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { supabase } from "@/integrations/supabase/client";
 import { noteEmailAsked } from "@/lib/email-ask";
 import { PRIVACY_VERSION, TOS_VERSION } from "@/lib/legal";
-import { saveConsent, updateNotificationPrefs } from "@/lib/profile.functions";
+import { acceptTerms, saveConsent, updateNotificationPrefs } from "@/lib/profile.functions";
 
 const SENT_KEY = "pc:sentToSetup";
+const TERMS_KEY = `pc:termsShown:${TOS_VERSION}:${PRIVACY_VERSION}`;
 
-/** True once per visit, so someone who leaves the setup page isn't sent back. */
-function firstTimeThisVisit(): boolean {
+/** True once per visit, so nobody is sent back to setup or asked again after closing. */
+function firstTimeThisVisit(key: string): boolean {
   try {
-    if (sessionStorage.getItem(SENT_KEY)) return false;
-    sessionStorage.setItem(SENT_KEY, "1");
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, "1");
     return true;
   } catch {
     return false;
   }
 }
 
-/** What a signed-in player still has to answer. An unfinished account goes to
- *  setup, which asks about age, terms and email. A finished one that was never
+function shownThisVisit(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** What a signed-in player still has to answer. An account without a chosen name
+ *  goes to setup once a visit. (TermsGate handles one that never accepted the terms.)
+ *  A finished one accepts new terms when they change. A finished one that was never
  *  asked about news gets that question once. */
 export function AccountPrompts() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.href });
-  const [prompt, setPrompt] = useState<"setup" | "news" | null>(null);
+  const [prompt, setPrompt] = useState<"setup" | "terms" | "news" | null>(null);
   const [ageKnown, setAgeKnown] = useState(true);
 
   useEffect(() => {
@@ -39,9 +49,12 @@ export function AccountPrompts() {
       const { data: profile } = await supabase.rpc("get_my_profile");
       if (cancelled || !profile) return;
       if (profile.onboarded === false) {
+        if (!profile.tos_accepted_at) return; // TermsGate is already on its way there.
         setPrompt("setup");
-        if (firstTimeThisVisit()) navigate({ to: "/onboarding", search: { redirect: path } as never });
-      } else if (!profile.email_choice_at) {
+        if (firstTimeThisVisit(SENT_KEY)) navigate({ to: "/onboarding", search: { redirect: path } as never });
+      } else if (profile.tos_version !== TOS_VERSION || profile.privacy_version !== PRIVACY_VERSION) {
+        if (firstTimeThisVisit(TERMS_KEY)) setPrompt("terms");
+      } else if (!profile.email_choice_at && !shownThisVisit(TERMS_KEY)) {
         setAgeKnown(!!profile.age_confirmed);
         setPrompt("news");
       }
@@ -52,6 +65,7 @@ export function AccountPrompts() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (prompt === "terms") return <TermsUpdate onDone={() => setPrompt(null)} />;
   if (prompt === "news") return <NewsQuestion ageKnown={ageKnown} onDone={() => setPrompt(null)} />;
   if (prompt !== "setup") return null;
   return (
@@ -61,6 +75,43 @@ export function AccountPrompts() {
         Finish setup
       </Link>
     </div>
+  );
+}
+
+/** Closing it without accepting is fine for now. It comes back on the next visit. */
+function TermsUpdate({ onDone }: { onDone: () => void }) {
+  const accept = useServerFn(acceptTerms);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const onAccept = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await accept({ data: { tos_version: TOS_VERSION, privacy_version: PRIVACY_VERSION } });
+      onDone();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onDone(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display">Our terms have been updated</DialogTitle>
+          <DialogDescription>
+            You can read the{" "}
+            <Link to="/terms" target="_blank" rel="noreferrer" className="underline">Terms</Link> and{" "}
+            <Link to="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</Link>.
+            They now say we may email you about your account and your requests.
+          </DialogDescription>
+        </DialogHeader>
+        {failed && <p role="alert" className="text-sm text-destructive">Couldn't save that. Please try again.</p>}
+        <Button onClick={onAccept} disabled={busy}>Accept</Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 

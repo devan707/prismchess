@@ -5,6 +5,8 @@ import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
 import { keepToFacts } from "@/game/ai/coach-facts";
 
+const FINISHED_ONLY = "These notes are for finished games. Come back when your online game is over.";
+
 const TurnSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string().min(1).max(4000),
@@ -19,7 +21,8 @@ const InputSchema = z.object({
     pieces: z.string().max(12000),
   }),
   aiSide: z.enum(["w", "b"]),
-  aiDifficulty: z.enum(["easy", "medium", "hard"]),
+  aiDifficulty: z.enum(["beginner", "easy", "medium", "hard", "expert", "master"]),
+  outcome: z.enum(["aiWon", "aiLost", "draw", "unknown"]),
   /** What the computer worked out about the game. See `coach-facts.ts`. */
   facts: z.string().min(1).max(8000),
   moves: z.array(z.string().max(300)).max(400),
@@ -90,6 +93,9 @@ Speak to the player as "you" and call its opponent "the computer". Use plain wor
 export const analyzeGame = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }) => {
+    const { gameInPlay } = await import("@/lib/game-in-play.server");
+    const said = [data.moves.join("\n"), data.design.pieces, data.facts, ...data.priorTurns.map((t) => t.content), data.userMessage ?? ""];
+    if (data.outcome === "unknown" || (await gameInPlay(said))) return { ok: false as const, code: 409, error: FINISHED_ONLY };
     const key = process.env.LOVABLE_API_KEY;
     if (!key) return { ok: false as const, code: 503, error: AI_UNAVAILABLE };
     if (!(await claimAiCall())) return { ok: false as const, code: 429, error: AI_RESTING };

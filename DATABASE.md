@@ -112,6 +112,9 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 **Important RLS helpers (all SECURITY DEFINER):**
 - `has_role(uid, role)` — role check.
 - `is_match_participant(match_id, uid)` — gate for `match_*` rows.
+- `has_accepted_terms()` — true for guests and for accounts that accepted the
+  terms. The "Terms come first" policies use it on everything a player can add.
+- `staff_wrote_to_me(thread_id)` — lets a player answer a message from staff.
 - `are_friends(a, b)`, `is_blocked_either(a, b)`, `share_active_match(a, b)`
   — social gates used by DM / friend-request policies.
 

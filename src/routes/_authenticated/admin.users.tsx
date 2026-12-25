@@ -11,10 +11,14 @@ import { toast } from "sonner";
 
 
 import { AppShell } from "@/components/shell/AppShell";
-import { ask } from "@/components/ui/ask";
+import { ask, askText } from "@/components/ui/ask";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Crown, Hourglass, Mail, MoreHorizontal, Pencil, Shield } from "@/components/icons";
+
 export const Route = createFileRoute("/_authenticated/admin/users")({
-  head: () => ({ meta: [{ title: "Users · Prism Chess" }] }),
+  head: () => ({ meta: [{ title: "Players · Prism Chess" }] }),
   component: UsersPage,
 });
 
@@ -58,7 +62,7 @@ function UsersPage() {
       try { await suspend({ data: { userId: u.id, until: null } }); toast.success("Unsuspended"); reload(); }
       catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
     } else {
-      const days = window.prompt("Suspend for how many days?", "7");
+      const days = await askText({ title: `Suspend ${u.username}?`, line: "They can't play online or post until it ends.", field: { label: "Days", value: "7" }, yes: "Suspend", danger: true });
       if (!days) return;
       const n = parseInt(days, 10);
       if (!Number.isFinite(n) || n <= 0) return;
@@ -67,8 +71,19 @@ function UsersPage() {
       catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
     }
   };
+  const message = async (u: User) => {
+    try {
+      const { threadId } = await startDm({ data: { userId: u.id } });
+      navigate({ to: "/messages/$threadId", params: { threadId } });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  const makeFounder = async (u: User) => {
+    if (!(await ask({ title: `Make ${u.username} the founder?`, line: "New players get a welcome message from this account.", yes: "Make founder" }))) return;
+    try { await setFounder({ data: { userId: u.id } }); toast.success("Founder set"); reload(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
   const doRename = async (u: User) => {
-    const username = window.prompt("New username (lowercase letters/numbers/underscore):", u.username);
+    const username = await askText({ title: `Rename ${u.username}`, line: "Small letters, numbers and underscores.", field: { label: "New username", value: u.username }, yes: "Rename" });
     if (!username) return;
     try { await rename({ data: { userId: u.id, username } }); toast.success("Renamed"); reload(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
@@ -76,64 +91,49 @@ function UsersPage() {
 
   return (
     <AppShell title="Players" back="/more" width="wide"><div className="space-y-3">
-      <div className="flex gap-2">
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void reload(); }}>
         <Input
+          aria-label="Search players"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search username or display name"
+          placeholder="Search by name"
           className="flex-1"
         />
-        <Button onClick={reload}>Search</Button>
-      </div>
-      <div className="rounded border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs">
-            <tr>
-              <th className="p-2">User</th>
-              <th className="p-2">Joined</th>
-              <th className="p-2">Roles</th>
-              <th className="p-2">Status</th>
-              <th className="p-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((u) => {
-              const suspended = u.suspended_until && new Date(u.suspended_until) > new Date();
-              return (
-                <tr key={u.id} className="border-t align-top">
-                  <td className="p-2">
-                    <Link to="/u/$username" params={{ username: u.username }} className="font-medium hover:underline">@{u.username}</Link>
-                    <div className="text-xs text-muted-foreground">{u.display_name}</div>
-                  </td>
-                  <td className="p-2 text-xs text-muted-foreground whitespace-nowrap">{new Date(u.created_at).toLocaleDateString()}</td>
-                  <td className="p-2 text-xs">{u.roles.length ? u.roles.join(", ") : "—"}</td>
-                  <td className="p-2 text-xs">{suspended ? <span className="text-destructive">suspended until {new Date(u.suspended_until!).toLocaleDateString()}</span> : "active"}</td>
-                  <td className="p-2">
-                    <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="outline" onClick={async () => {
-                        try {
-                          const { threadId } = await startDm({ data: { userId: u.id } });
-                          navigate({ to: "/messages/$threadId", params: { threadId } });
-                        } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                      }}>Message</Button>
-                      <Button size="sm" variant="outline" onClick={() => toggleRole(u, "moderator")}>{u.roles.includes("moderator") ? "Revoke mod" : "Make mod"}</Button>
-                      <Button size="sm" variant="outline" onClick={() => toggleRole(u, "admin")}>{u.roles.includes("admin") ? "Revoke admin" : "Make admin"}</Button>
-                      <Button size="sm" variant="outline" onClick={() => toggleSuspend(u)}>{suspended ? "Unsuspend" : "Suspend"}</Button>
-                      <Button size="sm" variant="outline" onClick={() => doRename(u)}>Rename</Button>
-                      <Button size="sm" variant="outline" onClick={async () => {
-                        if (!(await ask({ title: `Make ${u.username} the founder?`, line: "New players get a welcome message from this account.", yes: "Make founder" }))) return;
-                        try { await setFounder({ data: { userId: u.id } }); toast.success("Founder set"); reload(); }
-                        catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                      }}>Make founder</Button>
-                    </div>
-                  </td>
-
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+        <Button type="submit" variant="outline">Search</Button>
+      </form>
+      {rows.length === 0 && <EmptyState art="friends" title="No players match" />}
+      <ul className="prism-panel divide-y rounded-xl border">
+        {rows.map((u) => {
+          const suspended = u.suspended_until && new Date(u.suspended_until) > new Date();
+          return (
+            <li key={u.id} className="flex items-center gap-2 p-3">
+              <div className="min-w-0 flex-1">
+                <Link to="/u/$username" params={{ username: u.username }} className="block truncate font-medium hover:underline">{u.display_name || u.username}</Link>
+                <p className="truncate text-xs text-muted-foreground">
+                  @{u.username} · joined {new Date(u.created_at).toLocaleDateString()}
+                  {u.roles.length > 0 && ` · ${u.roles.join(", ")}`}
+                </p>
+                {suspended && <p className="text-xs text-destructive">Suspended until {new Date(u.suspended_until!).toLocaleDateString()}</p>}
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon" variant="ghost" aria-label={`Manage ${u.username}`}><MoreHorizontal /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-52">
+                  <DropdownMenuItem onSelect={() => void message(u)}><Mail /> Message</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void doRename(u)}><Pencil /> Rename</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void toggleRole(u, "moderator")}><Shield /> {u.roles.includes("moderator") ? "Take away moderator" : "Make moderator"}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void toggleRole(u, "admin")}><Shield /> {u.roles.includes("admin") ? "Take away admin" : "Make admin"}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void makeFounder(u)}><Crown /> Make founder</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void toggleSuspend(u)}><Hourglass /> {suspended ? "End suspension" : "Suspend"}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
+          );
+        })}
+      </ul>
     </div></AppShell>
   );
 }

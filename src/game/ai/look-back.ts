@@ -24,8 +24,8 @@ export interface Moment {
   /** Winning chances for the side that moved, 0 to 1: with the better move, and after the real one. */
   could: number;
   got: number;
-  /** How many moves ahead the computer looked, counting both sides. */
-  depth: number;
+  /** How many moves ahead the computer looked, counting both sides, where that's known. */
+  depth?: number;
   /** Set when the better move led to checkmate, or the real one allowed it. Counted in moves of one side. */
   missedWin?: number;
   allowedLoss?: number;
@@ -48,12 +48,14 @@ export interface LookBackOptions {
   ms?: number;
   /** Fixed effort instead of time, for tests. */
   nodes?: number;
+  /** Who lost, when the board doesn't show it, as after resigning. */
+  loser?: Color | null;
   onProgress?: (done: number, total: number) => void;
 }
 
 /** A move that costs less than this isn't worth talking about. */
-const WORTH_NOTING = 0.12;
-const MOST = 6;
+export const WORTH_NOTING = 0.12;
+export const MOST_MOMENTS = 6;
 
 interface Look {
   chance: number;
@@ -103,7 +105,7 @@ export function lookBack(start: GameState, history: Move[], opts: LookBackOption
     };
   };
 
-  const steps = history.length + MOST;
+  const steps = history.length + MOST_MOMENTS;
   let step = 0;
   const tick = () => opts.onProgress?.(++step, steps);
 
@@ -130,7 +132,7 @@ export function lookBack(start: GameState, history: Move[], opts: LookBackOption
     .map((_, ply) => ({ ply, lost: cost(ply, looks[ply], looks[ply + 1]).lost }))
     .filter((x) => x.lost >= WORTH_NOTING && allLegalMoves(states[x.ply]).length > 1)
     .sort((a, b) => b.lost - a.lost)
-    .slice(0, MOST);
+    .slice(0, MOST_MOMENTS);
 
   // A short look can be wrong, so anything we're going to say gets a much longer one.
   const moments: Moment[] = [];
@@ -163,17 +165,24 @@ export function lookBack(start: GameState, history: Move[], opts: LookBackOption
   moments.sort((a, b) => b.could - b.got - (a.could - a.got));
   opts.onProgress?.(steps, steps);
 
-  const end = outcomeOf(gameStatus(states[states.length - 1]));
-  const loser: Color | null = !end || end.result === "draw" ? null : end.result === "w" ? "b" : "w";
-  const turning = moments.find((m) => m.color === loser && m.could >= 0.35) ?? null;
   const first = chances[0];
   return {
     chances,
     moments,
-    turning,
+    turning: turningPoint(moments, opts.loser ?? loserOnBoard(states[states.length - 1])),
     unevenFor: first > 0.85 ? "w" : first < 0.15 ? "b" : null,
     done: true,
   };
+}
+
+/** The loser's costliest move while the game was still open. `moments` come costliest first. */
+export const turningPoint = (moments: Moment[], loser: Color | null): Moment | null =>
+  moments.find((m) => m.color === loser && m.could >= 0.35) ?? null;
+
+/** Who lost, going by the board. A game somebody resigned doesn't show there. */
+export function loserOnBoard(end: GameState): Color | null {
+  const over = outcomeOf(gameStatus(end));
+  return !over || over.result === "draw" ? null : over.result === "w" ? "b" : "w";
 }
 
 const sameSquare = (a?: { r: number; c: number } | null, b?: { r: number; c: number } | null) =>

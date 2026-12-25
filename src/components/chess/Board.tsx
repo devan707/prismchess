@@ -529,7 +529,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     </div>
   );
   return (
-    <div className="relative w-full max-w-[min(92vw,640px)]">
+    <div className="relative w-full board-width">
       {grid}
       <FxLayer runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} onDone={fx.done} />
     </div>

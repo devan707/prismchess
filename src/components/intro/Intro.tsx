@@ -77,27 +77,55 @@ export function IntroPicture({ step }: { step: Step }) {
   );
 }
 
-/** Three short steps. Closing it in any way counts as seen. */
+/** The letter that opens the welcome. */
+export function WelcomeLetter() {
+  return (
+    <div className="space-y-3 text-sm leading-relaxed text-foreground/90">
+      <p>
+        You're one of the first people here. Thanks for showing up early. Prism Chess is a brand new
+        project, and the community is still finding its feet. That's the fun part: what this place
+        becomes is going to be shaped by the people who jumped in at the start, including you.
+      </p>
+      <p>
+        Here you can play classic and experimental variants against the computer, design your own pieces
+        with custom movement and abilities, build full variants around them, and challenge friends
+        to matches with whatever wild rules you cook up.
+      </p>
+      <p>
+        If you make something interesting, share it. If you have an idea, post it in the community
+        forum and introduce yourself. We read everything. We're early, and the best things this app
+        does next will come from you.
+      </p>
+      <p className="text-muted-foreground">The Prism Chess team</p>
+    </div>
+  );
+}
+
+/** The letter, then three short steps. Closing it in any way counts as seen. */
 export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  // Page 0 is the letter, the steps follow it.
   const [at, setAt] = useState(0);
-  const step = INTRO_STEPS[at];
-  const last = at === INTRO_STEPS.length - 1;
+  const pages = INTRO_STEPS.length + 1;
+  const step = at > 0 ? INTRO_STEPS[at - 1] : null;
+  const last = at === pages - 1;
   const close = () => {
     markTutorialSeen(INTRO_ID);
     onClose();
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-[min(24rem,calc(100vw-2rem))] gap-4 rounded-lg p-5 outline-none">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[min(24rem,calc(100vw-2rem))] overflow-y-auto gap-4 rounded-lg p-5 outline-none">
         <DialogHeader className="space-y-1 pr-8 text-left">
           <p className="text-xs text-muted-foreground">
-            {at === 0 ? "Welcome to Prism Chess" : "Prism Chess"} · {at + 1} of {INTRO_STEPS.length}
+            {step ? "Prism Chess" : "Welcome"} · {at + 1} of {pages}
           </p>
-          <DialogTitle className="font-display text-xl">{step.title}</DialogTitle>
-          <DialogDescription className="text-sm text-foreground/90">{step.line}</DialogDescription>
+          <DialogTitle className="font-display text-xl">{step ? step.title : "Welcome to Prism Chess"}</DialogTitle>
+          <DialogDescription className={step ? "text-sm text-foreground/90" : "sr-only"}>
+            {step ? step.line : "A letter from the Prism Chess team"}
+          </DialogDescription>
         </DialogHeader>
-        <IntroPicture step={step} />
+        {step ? <IntroPicture step={step} /> : <WelcomeLetter />}
         <div className="flex items-center justify-between gap-2">
           {at === 0 ? (
             <Button variant="ghost" className="min-h-11" onClick={close}>
@@ -106,6 +134,18 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
           ) : (
             <Button variant="ghost" className="min-h-11" onClick={() => setAt(at - 1)}>
               Back
+            </Button>
+          )}
+          {!step && (
+            <Button
+              variant="outline"
+              className="min-h-11 flex-1"
+              onClick={() => {
+                close();
+                navigate({ to: "/forum" });
+              }}
+            >
+              Visit community
             </Button>
           )}
           <Button

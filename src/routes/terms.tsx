@@ -67,8 +67,9 @@ function TermsPage() {
           authorize them in writing.
         </p>
         <p>
-          We may email you about your account and to answer requests you send us. We send news
-          and updates only if you ask for them, and you can stop those at any time.
+          We may email you about your account and things related to it, like an answer to a
+          request you made in the piece builder or a message you sent us. News about the game
+          is separate: we send it only if you ask for it, and you can stop it at any time.
         </p>
 
         <h2 id="ugc">2. Your variants, pieces, and other content</h2>

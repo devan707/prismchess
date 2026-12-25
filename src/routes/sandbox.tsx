@@ -53,7 +53,7 @@ export const Route = createFileRoute("/sandbox")({
   head: () => ({
     meta: [
       { title: "Design a game · Prism Chess" },
-      { name: "description", content: "Design custom chess boards and pieces. Save your inventions and play them against the AI." },
+      { name: "description", content: "Design custom chess boards and pieces. Save your inventions and play them against the computer." },
     ],
   }),
   component: Sandbox,
@@ -393,6 +393,7 @@ function Sandbox() {
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
     const desc = description.trim();
     if (!desc) {
+      setTab("save");
       toast.error("Add a description so other players know what makes this game special. You can ask the AI to help.");
       return;
     }
@@ -415,6 +416,7 @@ function Sandbox() {
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
     const desc = description.trim();
     if (!desc) {
+      setTab("save");
       toast.error("Say how it works first, under Save.");
       return;
     }
@@ -457,6 +459,17 @@ function Sandbox() {
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
+          bar={
+            <div className="flex items-center gap-2">
+              <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name it" className="h-11 min-w-0 flex-1" />
+              <Button onClick={handleSave} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title="Save on this device. Only you can play it.">
+                <Save /> {saving ? "Saving…" : "Save"}
+              </Button>
+              <Button onClick={handlePublish} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title={publishedGameId ? "Update the shared game" : "Share with everyone"}>
+                <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update" : "Share"}
+              </Button>
+            </div>
+          }
           board={
             <DesignerBoard
               design={design}

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
-import { ask } from "@/components/ui/ask";
+import { ask, askText } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
@@ -24,6 +24,7 @@ import {
 } from "@/hooks/useMultiplayerGame";
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
+import { noteFinished } from "@/lib/recent-games";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
@@ -43,7 +44,7 @@ function AdminCancelMatchButton({ matchId }: { matchId: string }) {
   const cancel = useServerFn(adminCancelMatch);
   if (!isModOrAdmin) return null;
   const onClick = async () => {
-    const reason = window.prompt("Cancel this match. Reason (optional):");
+    const reason = await askText({ title: "Cancel this game?", line: "It ends for both players, with no winner.", field: { label: "Why (optional)", value: "", optional: true }, yes: "Cancel the game", no: "Leave it", danger: true });
     if (reason === null) return;
     try {
       await cancel({ data: { matchId, reason: reason || undefined } });
@@ -257,6 +258,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     [state.reserves],
   );
 
+  const finished = amPlayer && match.status === "finished";
+  useEffect(() => { if (finished) noteFinished(); }, [finished]);
+
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
   const canReview = standard && match.status === "finished" && state.history.length > 0;
@@ -311,7 +315,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </p>
         )}
         {incomingDrawOffer && amPlayer && (
-          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2">
+          <div className="w-full board-width prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm">
               <Handshake className="h-4 w-4 text-primary" />
               <span>Your opponent offers a draw</span>
@@ -323,12 +327,12 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {myPendingDrawOffer && amPlayer && !incomingDrawOffer && (
-          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
+          <div className="w-full board-width prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
             You offered a draw. Waiting for an answer.
           </div>
         )}
         {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
-          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-sm">
+          <div className="w-full board-width prism-panel rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-sm">
             <span>Your opponent ran out of time for this move.</span>
             <Button onClick={() => claimFn({ data: { matchId } }).then(catchUp).catch((e) => toast.error(e instanceof Error ? e.message : "Failed"))}>
               Claim win
@@ -336,7 +340,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {waiting && (
-          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border p-4 space-y-3">
+          <div className="w-full board-width prism-panel rounded-xl border p-4 space-y-3">
             <div className="text-center space-y-1">
               <h2 className="title-card">{inLobby ? "Looking for a player" : "Send this link to your friend"}</h2>
               <p className="text-xs text-muted-foreground">
@@ -358,7 +362,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
 
         {match.status === "ready_check" && amPlayer && (
-          <div className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border p-4 text-center space-y-2">
+          <div className="w-full board-width prism-panel rounded-xl border p-4 text-center space-y-2">
             <h2 className="title-card">You're both here</h2>
             <p className="text-sm text-muted-foreground">The clock starts when you both tap Ready.</p>
             <div className="flex items-center justify-center gap-4 text-sm">
@@ -407,7 +411,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
 
         {match.status === "finished" && (
-          <div className={`w-full max-w-[min(92vw,640px)] prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
+          <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
             {amPlayer && <ResultPicture outcome={match.result === "draw" ? "draw" : match.result === myColor ? "win" : "loss"} />}
             <div className="space-y-3 p-4">
             <h2 className="font-display text-xl font-bold">{banner}</h2>
@@ -470,7 +474,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         )}
         {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
 
-        <div className="w-full max-w-[min(92vw,640px)] space-y-3">
+        <div className="w-full board-width space-y-3">
           <MoveHistory state={state} />
           <Captured state={state} />
         </div>

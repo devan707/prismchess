@@ -38,9 +38,10 @@ import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "@/components/icons";
+import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
 import { ask } from "@/components/ui/ask";
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/play")({
   head: () => ({
     meta: [
       { title: "Play · Prism Chess" },
-      { name: "description", content: "Play your chosen chess game against the AI." },
+      { name: "description", content: "Play your chosen chess game against the computer." },
     ],
   }),
   component: PlayRoute,
@@ -217,6 +218,8 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
   const humanTurn = state.turn === humanColor && !terminal;
 
   const [reviewOpen, setReviewOpen] = useState(false);
+  // Normal chess has its own review, and the chat beside it.
+  const [talkOpen, setTalkOpen] = useState(false);
   // tipsOn and showHints come from the parent (driven by profile defaults / pre-game dialog).
 
   const [enemyInspect, setEnemyInspect] = useState<boolean>(() => {
@@ -289,6 +292,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
     const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
   }, [terminal]);
+
+  // Home remembers what was played here.
+  const started = state.history.length > 0;
+  useEffect(() => { if (started) notePlaying(); }, [started]);
+  useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
 
   // After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
@@ -422,14 +430,14 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
         )}
 
         {!standard && !terminal && (
-          <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+          <div className="flex w-full board-width gap-2">
             <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>
             <Button variant="outline" className="flex-1" onClick={handleResign}><Flag /> Resign</Button>
           </div>
         )}
 
         {terminal && !showEndModal && endSeen && (
-          <div className="flex w-full max-w-[min(92vw,640px)] gap-2">
+          <div className="flex w-full board-width gap-2">
             <Button className="flex-1" onClick={handleNewGame}><RefreshCw /> New game</Button>
             <Button variant="outline" className="flex-1" onClick={() => setReviewOpen(true)}><Brain /> Review</Button>
           </div>
@@ -469,7 +477,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
 
         {tipsOn && (
           <div
-            className="w-full max-w-[min(92vw,640px)] prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
+            className="w-full board-width prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
             style={{ minHeight: "9rem", maxHeight: "20rem" }}
           >
             {selectedDef && selectedPiece ? (
@@ -498,7 +506,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
 
       </main>
 
-      {terminal && showEndModal && !reviewOpen && overlayHost && createPortal(
+      {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
         <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 pointer-events-auto touch-none"
           role="presentation"
@@ -520,9 +528,14 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
               )}
               <div className="grid grid-cols-2 gap-2">
                 <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
-                <Button className="col-span-2" onClick={() => setReviewOpen(true)} variant="secondary">
-                  <Brain /> Review the game
+                <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
+                  <Brain /> {standard ? "Review" : "Review the game"}
                 </Button>
+                {standard && (
+                  <Button onClick={() => setTalkOpen(true)} variant="secondary">
+                    <MessagesSquare /> Talk it over
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
                 <Button variant="outline" onClick={handleQuit}>Leave</Button>
               </div>
@@ -540,12 +553,14 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           side={humanColor}
           names={{ [humanColor]: "You", [computerColor]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>}
           result={`${statusLabel} ${endReason}`.trim()}
+          onTalk={() => { setReviewOpen(false); setTalkOpen(true); }}
         />
       )}
 
       <PostGameAnalysis
-        open={reviewOpen && !standard}
-        onOpenChange={setReviewOpen}
+        open={standard ? talkOpen && terminal : reviewOpen}
+        onOpenChange={standard ? setTalkOpen : setReviewOpen}
+        normalChess={standard}
         state={state}
         design={design}
         humanColor={humanColor}
@@ -567,7 +582,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           <SheetContent className="overflow-y-auto">
             <SheetHeader><SheetTitle>Moves</SheetTitle></SheetHeader>
             <div className="mt-4 space-y-3">
-              <MoveHistory state={state} />
+              <MoveHistory state={state} bare />
               <Captured state={state} />
             </div>
           </SheetContent>

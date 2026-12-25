@@ -1,4 +1,4 @@
-import type { Design, Move } from "../types";
+import type { Color, Design, Move } from "../types";
 import type { LookBack } from "./look-back";
 import type { LookBackMessage, LookBackRequest } from "./look-back.worker";
 
@@ -9,7 +9,7 @@ const timeFor = (moves: number) =>
 export function askLookBack(
   design: Design,
   history: Move[],
-  opts: { signal?: AbortSignal; onProgress?: (part: number) => void } = {},
+  opts: { loser?: Color | null; signal?: AbortSignal; onProgress?: (part: number) => void } = {},
 ): Promise<LookBack> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./look-back.worker.ts", import.meta.url), {
@@ -30,7 +30,12 @@ export function askLookBack(
         resolve(m.result);
       }
     };
-    const msg: LookBackRequest = { design, history, ms: timeFor(history.length) };
+    const msg: LookBackRequest = {
+      design,
+      history,
+      ms: timeFor(history.length),
+      loser: opts.loser,
+    };
     worker.postMessage(JSON.parse(JSON.stringify(msg)));
   });
 }

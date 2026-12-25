@@ -602,7 +602,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">6. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
-            A special power, an animation or a sound we don't have yet. We read every one. Your piece works without it.
+            A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
           </p>
           <Textarea
             value={abilityRequest}

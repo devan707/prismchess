@@ -290,6 +290,10 @@ export const sendDm = createServerFn({ method: "POST" })
         url: `/messages/${data.threadId}`,
         tag: `dm:${data.threadId}`,
       });
+      const { bellAboutMessage } = await import("./player-message.server");
+      await bellAboutMessage(recipient, data.threadId, senderName).catch((e) =>
+        console.warn("[dm] bell notice failed:", (e as Error).message),
+      );
     }
 
     return inserted;
@@ -304,6 +308,13 @@ export const markDmRead = createServerFn({ method: "POST" })
       .update({ read_at: new Date().toISOString() })
       .eq("thread_id", data.threadId)
       .neq("sender_id", context.userId)
+      .is("read_at", null);
+    // Reading the conversation answers its bell notice too.
+    await context.supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", context.userId)
+      .eq("link", `/messages/${data.threadId}`)
       .is("read_at", null);
     return { ok: true };
   });
@@ -600,7 +611,7 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at")
+      .select("id, slug, name, description, like_count, comment_count, created_at, cover_url")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);

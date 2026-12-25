@@ -18,7 +18,7 @@ import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/ad
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { AppShell } from "@/components/shell/AppShell";
-import { ask } from "@/components/ui/ask";
+import { ask, askText } from "@/components/ui/ask";
 export const Route = createFileRoute("/_authenticated/admin/content")({
   head: () => ({ meta: [{ title: "Games and pieces · Prism Chess" }, { name: "robots", content: "noindex" }] }),
   component: ContentPage,
@@ -123,7 +123,8 @@ function ContentPage() {
             onEdit={(r) => navigate({ to: "/pieces/$slug/edit", params: { slug: r.slug } })}
             onView={(r) => navigate({ to: "/pieces/$slug", params: { slug: r.slug } })}
             onDelete={async (r) => {
-              const confirm = window.prompt(`Type the piece name to permanently delete:\n${r.name}`);
+              const confirm = await askText({ title: `Delete ${r.name}?`, line: "It can't be brought back. Type its name to delete it.", field: { label: "Name", value: "" }, yes: "Delete", danger: true });
+              if (!confirm) return;
               if (confirm !== r.name) { toast.error("The names don't match, so nothing was deleted"); return; }
               await delPiece({ data: { pieceId: r.id } });
               toast.success("Deleted");
@@ -148,7 +149,8 @@ function ContentPage() {
             onEdit={(r) => navigate({ to: "/sandbox", search: { edit: r.id } as never })}
             onView={(r) => navigate({ to: "/g/$slug", params: { slug: r.slug } })}
             onDelete={async (r) => {
-              const confirm = window.prompt(`Type the variant name to permanently delete:\n${r.name}`);
+              const confirm = await askText({ title: `Delete ${r.name}?`, line: "It can't be brought back. Type its name to delete it.", field: { label: "Name", value: "" }, yes: "Delete", danger: true });
+              if (!confirm) return;
               if (confirm !== r.name) { toast.error("The names don't match, so nothing was deleted"); return; }
               await delGame({ data: { gameId: r.id } });
               toast.success("Deleted");
@@ -181,7 +183,7 @@ function StatusBadges({ featured, hidden }: { featured: boolean; hidden: boolean
 }
 
 function PieceTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: RowActions<PieceRow>) {
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No pieces match.</p>;
+  if (rows.length === 0) return <EmptyState title="No pieces match" />;
   return (
     <ul className="prism-panel divide-y rounded-xl border">
       {rows.map((r) => (
@@ -215,7 +217,7 @@ function PieceTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: Ro
 }
 
 function VariantTable({ rows, onPromote, onArchive, onEdit, onView, onDelete }: RowActions<GameRow>) {
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No variants match.</p>;
+  if (rows.length === 0) return <EmptyState title="No games match" />;
   return (
     <ul className="prism-panel divide-y rounded-xl border">
       {rows.map((r) => (

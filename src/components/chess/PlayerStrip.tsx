@@ -28,7 +28,7 @@ export function PlayerStrip({ name, note, isTurn, timeLeft, running = false, low
   const low = left !== undefined && left < lowAt;
   return (
     <div
-      className={`w-full max-w-[min(92vw,640px)] min-h-11 rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-3 ${isTurn ? "prism-edge" : ""}`}
+      className={`w-full board-width min-h-11 rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-3 ${isTurn ? "prism-edge" : ""}`}
     >
       <div className="min-w-0 truncate">
         <span className="font-display font-semibold">{name}</span>

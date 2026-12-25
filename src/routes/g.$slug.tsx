@@ -23,6 +23,7 @@ import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/ad
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import type { Design } from "@/game/types";
 import type { GameTutorial } from "@/game/tutorials";
+import { GameCover } from "@/components/GameCover";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { toast } from "sonner";
@@ -178,7 +179,7 @@ function SharedGamePage() {
             <ReportDialog targetType={game.cover_url ? "cover" : "game"} targetId={game.id} size="icon" label="" />
           </div>
           {game.cover_url && (
-            <img src={game.cover_url} alt={`Cover of ${game.name}`} width={1200} height={630} className="w-full h-auto rounded-md mb-3" />
+            <GameCover name={game.name} id={`pub:${game.id}`} src={game.cover_url} as="h2" className="mb-3 aspect-[1200/630] w-full rounded-md" />
           )}
           <p className="text-sm whitespace-pre-wrap">{game.description}</p>
 
@@ -191,6 +192,7 @@ function SharedGamePage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
             <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="flex-1" />
+            <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="flex-1" />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button variant="outline" aria-pressed={liked} aria-label={`Like, ${likeCount} so far`} onClick={handleLike}>

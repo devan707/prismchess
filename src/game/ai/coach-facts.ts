@@ -52,7 +52,7 @@ function sayMoment(m: Moment, registry: Registry): string {
   const lines = [
     `Move ${m.ply + 1}, ${sideName(m.color)}: ${sayMove(m.played, registry)}.`,
     `Better: ${sayMove(m.better, registry)}.`,
-    `The computer looked ${m.depth} moves ahead, counting both sides. It put ${sideName(m.color)}'s chances at ${outOf100(m.could)} in 100 with the better move and ${outOf100(m.got)} in 100 after the real one.`,
+    `${m.depth ? `The computer looked ${m.depth} moves ahead, counting both sides. ` : ""}The computer put ${sideName(m.color)}'s chances at ${outOf100(m.could)} in 100 with the better move and ${outOf100(m.got)} in 100 after the real one.`,
   ];
   if (m.missedWin) lines.push(`The better move led to checkmate in ${m.missedWin}.`);
   if (m.allowedLoss) lines.push(`The real move allowed checkmate in ${m.allowedLoss}.`);

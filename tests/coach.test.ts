@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { keepToFacts, plainReview, factsInWords, piecesInWords } from "../src/game/ai/coach-facts";
 import { lookBack, sameMove } from "../src/game/ai/look-back";
+import { fromReview } from "../src/game/chess/look-back";
+import type { GameReview } from "../src/game/chess/review";
 import { describePiece } from "../src/game/describe-piece";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { PIECE_LIBRARY } from "../src/game/pieces";
@@ -148,4 +150,27 @@ test("made-up squares, moves, numbers and big claims are dropped", () => {
   expect(cut("- Keep the Archer on c3.\n- Move it to b8.\n\nWell played!").text).toBe(
     "- Keep the Archer on c3.\n\nWell played!",
   );
+});
+
+test("normal chess gets its facts from the review, so both screens agree", () => {
+  const { states, moves } = play(0, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+  const e4 = allLegalMoves(states[2]).find((m) => m.piece.id === "N")!;
+  const chance = [0.5, 0.45, 0.44, 0, 0];
+  const review = {
+    standings: chance.map((c) => ({ chance: c, score: {} })),
+    moves: moves.map((m, ply) => ({
+      ply,
+      color: ply % 2 ? "b" : "w",
+      san: `m${ply}`,
+      line: [],
+      best: ply === 2 ? { move: e4, san: "Nh3" } : { move: m, san: `m${ply}` },
+      allowsMate: ply === 2 ? 1 : undefined,
+    })),
+  } as unknown as GameReview;
+  const look = fromReview(review, moves);
+  expect(look.moments.map((m) => m.ply)).toEqual([2]);
+  expect(look.turning?.better).toBe(e4);
+  // After resigning, the board doesn't show who lost.
+  expect(fromReview(review, moves.slice(0, 3), "w").turning?.ply).toBe(2);
+  expect(factsInWords(look, states[4], "")).not.toContain("undefined");
 });

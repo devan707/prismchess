@@ -435,15 +435,28 @@ export const adminGetStats = createServerFn({ method: "GET" })
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
-      sb.from("variant_plays").select("variant_key, plays").order("plays", { ascending: false }).limit(10),
+      sb.from("variant_play_stats").select("variant_key, total_plays").order("total_plays", { ascending: false }).limit(10),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
     ]);
+    // A play is counted under a key: "builtin:mini-6", "published:<id>", "saved:<id>",
+    // "draft:8x8:32" for one tried from Create, or a bare id.
+    const { BUILTIN_GAMES } = await import("@/game/library");
+    const played: { variant_key: string | null; total_plays: number | null }[] = topVariants.data ?? [];
+    const idOf = (key: string | null) => (key ?? "").split(":").pop() ?? "";
+    const ids = played.map((v) => idOf(v.variant_key)).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const shared = ids.length ? (await sb.from("published_games").select("id, name").in("id", ids)).data ?? [] : [] as { id: string; name: string }[];
+    const nameOf = (key: string | null) => {
+      const id = idOf(key);
+      return shared.find((g: { id: string; name: string }) => g.id === id)?.name
+        ?? BUILTIN_GAMES.find((g) => g.id === id)?.name
+        ?? (key?.startsWith("draft:") ? `Unfinished ${key.split(":")[1]?.replace("x", "×")} games` : key?.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(id) ? "A game no longer shared" : id);
+    };
     return {
       users: users.count ?? 0,
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,
-      topVariants: topVariants.data ?? [],
+      topVariants: played.map((v) => ({ key: v.variant_key ?? "", name: nameOf(v.variant_key), plays: v.total_plays ?? 0 })),
       topPieces: topPieces.data ?? [],
     };
   });
@@ -491,7 +504,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       requestId: z.string().uuid(),
       // "pending" sends a reply and leaves the request open.
       status: z.enum(["pending", "approved", "declined"]),
-      adminNote: z.string().trim().max(500).optional(),
+      adminNote: z.string().trim().max(1000).optional(),
     }).refine((v) => v.status !== "pending" || !!v.adminNote, {
       message: "Write a reply first.",
     }).parse(i),
@@ -510,15 +523,18 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       .select("author_id, piece:custom_pieces(name, slug)")
       .single();
     if (error) throw new Error(error.message);
-    // Players never see admin_note anywhere else, so deliver it to their bell.
+    // Players never see admin_note itself. They get it as a message they can
+    // answer, and in full under their bell.
     if (data.adminNote) {
+      const { messagePlayer } = await import("./player-message.server");
+      const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
       const piece = request.piece as { name: string; slug: string } | null;
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",
         title: piece ? `About your request for "${piece.name}"` : "About your request",
         body: data.adminNote,
-        link: piece ? `/pieces/${piece.slug}` : null,
+        link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
       });
       if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
     }

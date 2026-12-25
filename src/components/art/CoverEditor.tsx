@@ -1,3 +1,4 @@
+import { GameCover } from "@/components/GameCover";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { X } from "@/components/icons";
@@ -52,9 +53,9 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
     <section className="prism-panel rounded-xl border p-4 space-y-3">
       <h2 className="title-section">Your cover</h2>
       {cover ? (
-        <img src={cover.url} alt={`Your cover for ${gameName}`} width={1200} height={630} className="w-full max-w-md h-auto rounded-md border" />
+<GameCover name={gameName} id={`pub:${gameId}`} src={cover.url} className="aspect-[1200/630] w-full max-w-md rounded-md border" />
       ) : (
-        <p className="text-sm text-muted-foreground">Add a picture for the card and for when people share your game.</p>
+        <p className="text-sm text-muted-foreground">Add a picture for the card and for when people share your game. The name goes on it by itself.</p>
       )}
       <ArtStatusNote status={cover?.status} />
       <div className="flex flex-wrap gap-2">
