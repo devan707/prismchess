@@ -4,12 +4,13 @@ import tallStill from "@/assets/teaser/3d-tall.webp";
 import wideClip from "@/assets/teaser/3d-wide.mp4";
 import wideStill from "@/assets/teaser/3d-wide.webp";
 import { EmailAsk } from "@/components/EmailAsk";
+import { useTry3D } from "@/components/play/Try3D";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAnimations } from "@/fx/prefs";
 import { hasGivenEmail } from "@/lib/email-ask";
 
-/** A look at 3D chess on Home. It isn't in the game yet, so nothing here says it is.
+/** A look at 3D chess on Home. Only the beta is in the game yet, and the card says so.
  *  The clip loads when it scrolls into view and stops when it leaves. Anyone who
  *  asked for less motion sees the still picture. */
 export function ComingSoon3D({ signedIn }: { signedIn: boolean }) {
@@ -20,6 +21,7 @@ export function ComingSoon3D({ signedIn }: { signedIn: boolean }) {
   // Nobody is asked twice.
   const [canAsk, setCanAsk] = useState(false);
   const [asking, setAsking] = useState(false);
+  const beta = useTry3D();
   useEffect(() => { if (!asking) setCanAsk(!hasGivenEmail()); }, [asking]);
 
   useEffect(() => {
@@ -47,12 +49,16 @@ export function ComingSoon3D({ signedIn }: { signedIn: boolean }) {
         <img src={tallStill} alt="A crystal king falls as its square of the board crumbles" loading="lazy" className={fill} />
       </picture>
       {clip && <video ref={video} src={clip} autoPlay muted loop playsInline aria-hidden tabIndex={-1} className={fill} />}
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent px-4 pb-4 pt-16 text-white">
+      <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent px-4 pb-4 pt-16 text-white">
         <div>
           <h2 id="soon-3d" className="font-display text-2xl font-bold">3D chess</h2>
-          <p className="text-sm font-medium text-white/85">Coming soon</p>
+          <p className="text-sm font-medium text-white/85">The full version comes in 1.3</p>
+          <p role="status" className="text-sm">{beta.note}</p>
         </div>
-        {canAsk && <Button variant="secondary" onClick={() => setAsking(true)}>Tell me when it's ready</Button>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={beta.start}>Try 3D, beta</Button>
+          {canAsk && <Button variant="secondary" onClick={() => setAsking(true)}>Tell me when it's ready</Button>}
+        </div>
       </div>
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
