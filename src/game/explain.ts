@@ -28,7 +28,7 @@ const PHRASES: [Dir[], string][] = [
   [["NE"], "diagonally forward to the right"], [["NW"], "diagonally forward to the left"],
   [["SE"], "diagonally back to the right"], [["SW"], "diagonally back to the left"],
 ];
-const list = (words: string[], and = "or") => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}`);
+export const list = (words: string[], and = "or") => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}`);
 function towards(dirs: Dir[]): string {
   let left = [...new Set(dirs)];
   const out: string[] = [];

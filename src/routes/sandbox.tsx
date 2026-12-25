@@ -32,6 +32,7 @@ import { getAccountUser } from "@/lib/guest";
 import { signInTo } from "@/lib/redirect-after-auth";
 import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
+import { list } from "@/game/explain";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
@@ -645,7 +646,7 @@ function Sandbox() {
                   <div className="prism-panel space-y-2 rounded-xl border p-3">
                     <h3 className="title-card">Our special pieces</h3>
                     <p className="text-xs text-muted-foreground">
-                      King's Hand, Archer, Dragon, Barricade, Portal, Necromancer, Shapeshifter Pawn, Juggernaut, Assassin, Wizard and Prism.
+                      {list(BUILTIN_CUSTOM_IDS.map((id) => PIECE_LIBRARY[id].name), "and")}.
                     </p>
                   </div>
                 </aside>
