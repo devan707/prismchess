@@ -50,7 +50,8 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
       const now = await readComments({ data: { kind, id } });
       setPage(now);
       setFailed(false);
-      if (now) setCounts({ kind, id }, now.counts);
+      // While they're off, the number would promise something nobody else can open.
+      if (now) setCounts({ kind, id }, now.off && !now.canSwitch ? { ...now.counts, comments: 0 } : now.counts);
       return now;
     } catch {
       setFailed(true);
@@ -170,7 +171,7 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
     <>
       {page.off && (
         <p className="py-3 text-sm text-muted-foreground">
-          {page.canSwitch ? "Comments are off. Only you and the Prism Chess team still see what was written." : "Its maker turned comments off."}
+          {page.canSwitch ? `Comments are off. Only ${page.staff ? "its maker" : "you"} and the Prism Chess team still see what was written.` : "Its maker turned comments off."}
         </p>
       )}
       {!page.off && all.length === 0 && (
