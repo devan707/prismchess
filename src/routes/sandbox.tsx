@@ -454,7 +454,7 @@ function Sandbox() {
           cols={design.cols}
           bar={
             <div className="flex items-center gap-2">
-              <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="What's it called?" className="h-11 min-w-0 flex-1" />
+              <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name it" className="h-11 min-w-0 flex-1" />
               <Button onClick={handleSave} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title="Save on this device. Only you can play it.">
                 <Save /> {saving ? "Saving…" : "Save"}
               </Button>
