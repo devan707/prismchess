@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { parseTimeControl } from "@/lib/chess-setup";
 import { shortTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
+import { canPutBack, myTap } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { ChallengeDetails } from "@/components/multiplayer/ChallengeDetails";
 import { useOpenChallenges, type Challenge } from "@/components/multiplayer/useOpenChallenges";
@@ -51,8 +52,9 @@ function LobbyPage() {
   }, [refreshMine]);
 
   const readyMine = mine.filter((m) => m.status === "ready_check");
-  const activeMine = [...readyMine, ...mine.filter((m) => m.status === "active" || m.status === "open")];
-  const finishedMine = mine.filter((m) => m.status === "finished" || m.status === "aborted");
+  const down = mine.filter((m) => canPutBack(m));
+  const activeMine = [...readyMine, ...mine.filter((m) => m.status === "active" || m.status === "open"), ...down];
+  const finishedMine = mine.filter((m) => (m.status === "finished" || m.status === "aborted") && !down.includes(m));
 
   return (
     <AppShell title="Online games" back="/lobby" actions={<CreateChallengeButton onCreated={refresh} />}>
@@ -60,7 +62,7 @@ function LobbyPage() {
         {activeMine.length > 0 && (
           <section className="space-y-2">
             <h2 className="title-section">Your games</h2>
-            {readyMine.length > 0 && <p className="px-1 text-sm text-muted-foreground">Someone is waiting to play you. Open the game and tap Ready.</p>}
+            {readyMine.some(myTap) && <p className="px-1 text-sm text-muted-foreground">Someone is waiting to play you. Open the game and tap Ready.</p>}
             {activeMine.map((m) => <MyMatchRow key={m.id} m={m} />)}
           </section>
         )}
@@ -122,18 +124,20 @@ function MyMatchRow({ m }: { m: MyMatch }) {
         : m.result === myColor
           ? "You won"
           : "You lost"
+      : canPutBack(m)
+        ? "Put it back up"
       : m.status === "aborted"
         ? "Not played"
       : m.status === "open"
         ? "Waiting"
       : m.status === "ready_check"
-        ? "Ready to start"
+        ? (myTap(m) ? "Tap Ready" : "About to start")
         : (m.turn === myColor ? "Your move" : "Their move");
   return (
     <Link
       to="/multiplayer/$matchId"
       params={{ matchId: m.id }}
-      className={`prism-panel block rounded-xl border p-3 transition hover:border-foreground/40 ${m.status === "ready_check" ? "prism-edge" : ""}`}
+      className={`prism-panel block rounded-xl border p-3 transition hover:border-foreground/40 ${m.status === "ready_check" && myTap(m) ? "prism-edge" : ""}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

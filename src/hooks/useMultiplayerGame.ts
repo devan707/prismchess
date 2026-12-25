@@ -5,6 +5,7 @@ import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, repla
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
+import { heardServerTime, serverNow } from "@/lib/server-clock";
 import { toast } from "sonner";
 
 export interface MatchEvent {
@@ -33,7 +34,13 @@ export interface MatchSnapshot {
   ready_w: boolean;
   ready_b: boolean;
   visibility?: string;
+  /** While open: when it goes away. While waiting for Ready: when the time for that is up. */
+  expires_at?: string | null;
 }
+
+/** This player joined a game that never started, and is still looking at what they were told.
+ *  The host may put it back up meanwhile, and then the seat isn't theirs any more. */
+const stays = (prev: MatchSnapshot, me: string) => prev.status === "aborted" && prev.guest_id === me;
 
 export interface UseMultiplayerGameOpts {
   matchId: string;
@@ -100,13 +107,15 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   const [cutOff, setCutOff] = useState(false);
   const catchUp = useCallback(async () => {
     try {
+      const asked = Date.now();
       const fresh = await fetchMatch({ data: { matchId } });
+      heardServerTime(fresh.now, asked);
       setCutOff(false);
       const serverMoves = (fresh.moves ?? []).map((m) => m.move as unknown as Move);
       // A move went through while this was on its way: this copy is out of date.
       if (serverMoves.length < movesPlayed.current) return;
       setMoves((prev) => (serverMoves.length > prev.length ? serverMoves : prev));
-      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
+      setMatch((prev) => (stays(prev, meId) ? prev : { ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
       setEvents((prev) => {
         const known = new Set(prev.map((e) => e.id));
         const added = ((fresh.events ?? []) as unknown as MatchEvent[]).filter((e) => !known.has(e.id));
@@ -115,7 +124,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     } catch (e) {
       // Not this player's game any more: the other one didn't wait for them.
       if (e instanceof Error && e.message === "Match not found." && navigator.onLine) {
-        setMatch((prev) => (prev.guest_id === meId ? { ...prev, guest_id: null, status: "open" } : prev));
+        setMatch((prev) => (prev.guest_id === meId && !stays(prev, meId) ? { ...prev, guest_id: null, status: "open" } : prev));
         return;
       }
       setCutOff(true); // the next try catches up
@@ -148,7 +157,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
         { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` },
         (payload) => {
           const next = payload.new as Record<string, unknown>;
-          setMatch((prev) => ({ ...prev, ...next, design: prev.design } as MatchSnapshot));
+          setMatch((prev) => (stays(prev, meId) ? prev : { ...prev, ...next, design: prev.design } as MatchSnapshot));
         },
       )
       .on(
@@ -417,12 +426,13 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 }
 
 /** Live remaining time for a side, given the server snapshot. */
-export function liveTimeRemaining(match: MatchSnapshot, color: Color, now = Date.now()): number {
+export function liveTimeRemaining(match: MatchSnapshot, color: Color, now = serverNow()): number {
   const stored = color === "w" ? match.white_time_ms : match.black_time_ms;
   if (match.status !== "active") return stored;
   if (match.turn !== color) return stored;
   if (!match.last_clock_update_at) return stored;
-  const elapsed = now - new Date(match.last_clock_update_at).getTime();
+  // During the countdown to the first move, the clock hasn't started yet.
+  const elapsed = Math.max(0, now - new Date(match.last_clock_update_at).getTime());
   return Math.max(0, stored - elapsed);
 }
 
