@@ -93,7 +93,7 @@ export function WelcomeLetter() {
         to matches with whatever wild rules you cook up.
       </p>
       <p>
-        If you make something interesting, share it. If you have an idea, post it in the community
+        If you make something interesting, share it. If you have an idea, post it in the
         forum and introduce yourself. We read everything. We're early, and the best things this app
         does next will come from you.
       </p>
@@ -146,7 +146,7 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
                 navigate({ to: "/forum" });
               }}
             >
-              Visit community
+              Visit the forum
             </Button>
           )}
           <Button

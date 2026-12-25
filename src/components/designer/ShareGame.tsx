@@ -61,7 +61,7 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
         <DialogHeader>
           <DialogTitle className="font-display">{updating ? "Update" : "Share"} {name}</DialogTitle>
           <DialogDescription>
-            {updating ? "Everyone gets the new version." : "Everyone can find it in Discover, play it and send it on."}
+            {updating ? "Everyone gets the new version." : "Everyone can find it in Community, play it and send it on."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
