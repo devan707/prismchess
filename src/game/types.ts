@@ -157,6 +157,8 @@ export interface MoveTarget {
   square: Square;
   /** A Portal's swap and a Necromancer's raise have marks of their own. */
   kind: MoveTargetKind | "swap" | "raise";
+  /** It could shoot here, but the square is empty and it can also walk there. */
+  walks?: boolean;
 }
 
 export type Reserves = Record<PieceId, number>;
