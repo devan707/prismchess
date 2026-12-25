@@ -28,6 +28,7 @@ import { peopleYouKnow, toTryNext, type Match } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
 import { startOf } from "@/lib/playable";
+import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN, SLOGAN_LINE } from "@/lib/slogan";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
 import { gamesOpened, hasPlayedBefore } from "@/lib/tutorial-state";
@@ -35,13 +36,13 @@ import { gamesOpened, hasPlayedBefore } from "@/lib/tutorial-state";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Prism Chess: design your own chess" },
-      { name: "description", content: "Prism Chess: pick a built-in variant or design your own boards and pieces, play against the computer, and discuss strategy." },
-      { property: "og:title", content: "Prism Chess" },
-      { property: "og:description", content: "Design your own chess variant. Rule the board." },
-      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
+      { title: PAGE_TITLE },
+      { name: "description", content: PAGE_DESCRIPTION },
+      { property: "og:title", content: PAGE_TITLE },
+      { property: "og:description", content: SLOGAN_LINE },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
       { property: "og:url", content: "https://www.prismchess.app/" },
-      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
     ],
     links: [{ rel: "canonical", href: "https://www.prismchess.app/" }],
   }),
@@ -139,7 +140,10 @@ function Home() {
       ) : (
         <div className="space-y-6">
           <div className="space-y-2.5">
-            <h1 className="px-1 text-center font-display text-xl font-bold leading-tight text-balance sm:text-3xl">Play chess, or invent your own</h1>
+            <div className="space-y-1 px-1 text-center">
+              <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
+              <p className="text-sm text-muted-foreground text-balance sm:text-base">{SLOGAN_LINE}</p>
+            </div>
             <HeroBoard />
             <Doors />
           </div>

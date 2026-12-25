@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
@@ -23,6 +22,10 @@ interface Props {
   alreadyInDesign: string[];
   /** Called after deleting a piece you own — so the parent design can drop it too. */
   onRemoveFromDesign?: (id: string) => void;
+  /** Another word for "Add", where picking one puts it on the board straight away. */
+  use?: string;
+  /** Leaves for the piece builder. Without it there is no "New piece" button. */
+  onNewPiece?: () => void;
 }
 
 type Row = {
@@ -40,7 +43,7 @@ type Row = {
 
 type Tab = "mine" | "new" | "popular";
 
-export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }: Props) {
+export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign, use, onNewPiece }: Props) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("new");
   const [mine, setMine] = useState<Row[]>([]);
@@ -82,7 +85,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
   const handleAdd = (row: Row) => {
     const def = row.def as PieceDef;
     onAdd(def);
-    toast.success(`Added "${row.name}" to this game`);
+    toast.success(use ? `${row.name} is in your game` : `Added "${row.name}" to this game`);
   };
 
   const handleLike = async (row: Row) => {
@@ -137,9 +140,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
                 </button>
               ))}
             </div>
-            <Button asChild variant="outline">
-              <Link to="/pieces/new"><Plus className="mr-1 h-4 w-4" /> New piece</Link>
-            </Button>
+            {onNewPiece && <Button variant="outline" onClick={onNewPiece}><Plus className="mr-1 h-4 w-4" /> New piece</Button>}
           </div>
 
           {loading ? (
@@ -200,7 +201,7 @@ export function PieceLibraryPanel({ onAdd, alreadyInDesign, onRemoveFromDesign }
                         onClick={() => handleAdd(row)}
                         disabled={inDesign}
                       >
-                        {inDesign ? "Added" : "Add"}
+                        {inDesign ? "Added" : (use ?? "Add")}
                       </Button>
                     </div>
                   </li>

@@ -23,17 +23,18 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { pieceLegend, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
-import { saveSavedGame } from "@/game/library";
-import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
+import { loadWork, saveWork } from "@/lib/sandbox-work";
+import { buildBaseTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
 import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { generateGameTutorial, suggestGameDescription } from "@/lib/tutorial.functions";
-import { publishGame, getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
+import { suggestGameDescription } from "@/lib/tutorial.functions";
+import { getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksPanel";
@@ -43,10 +44,11 @@ import { VariantLooks } from "@/looks/context";
 type Tab = "rules" | "looks" | "save";
 
 export const Route = createFileRoute("/sandbox")({
-  validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string; open?: "work" | "blank" } => ({
     edit: typeof search.edit === "string" ? search.edit : undefined,
     duplicate: typeof search.duplicate === "string" ? search.duplicate : undefined,
     remix: typeof search.remix === "string" ? search.remix : undefined,
+    open: search.open === "work" || search.open === "blank" ? search.open : undefined,
   }),
   head: () => ({
     meta: [
@@ -72,8 +74,7 @@ function Sandbox() {
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
   const suggestDesc = useServerFn(suggestGameDescription);
-  const genTutorial = useServerFn(generateGameTutorial);
-  const publish = useServerFn(publishGame);
+  const keep = useKeepGame();
   const fetchMyGame = useServerFn(getMyPublishedGame);
   const fetchPublicGame = useServerFn(getPublishedGame);
   const [publishing, setPublishing] = useState(false);
@@ -82,6 +83,36 @@ function Sandbox() {
   // recorded on publish so the new listing keeps a link back to the original
   // author for credit display.
   const [remixedFromId, setRemixedFromId] = useState<string | null>(null);
+  // The game saved on this device that is being edited, and the template page it came from.
+  const [savedId, setSavedId] = useState<string | undefined>();
+  const [make, setMake] = useState<string | undefined>();
+
+  // ?open=work  → what was open here a moment ago, a saved game, or a game from /make.
+  // ?open=blank → an empty board.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const w = search.open === "work" ? loadWork() : null;
+    if (w) {
+      setDesign(w.design);
+      setSaveName(w.name);
+      setDescription(w.description);
+      setSavedId(w.savedId);
+      setPublishedGameId(w.publishedId ?? null);
+      setRemixedFromId(w.remixedFromId ?? null);
+      setMake(w.make);
+    } else if (search.open === "blank") setDesign(buildDefaultDesign(8, 8, "empty"));
+    setReady(true);
+  }, [search.open]);
+  const work = { name: saveName, description, design, savedId, publishedId: publishedGameId, remixedFromId, make };
+  useEffect(() => {
+    if (ready) saveWork({ name: saveName, description, design, savedId, publishedId: publishedGameId, remixedFromId, make });
+  }, [ready, saveName, description, design, savedId, publishedGameId, remixedFromId, make]);
+  /** Leaves for another page. Coming back finds the board as it was. */
+  const leaveFor = async (go: () => unknown) => {
+    saveWork(work);
+    await navigate({ to: "/sandbox", search: { open: "work" }, replace: true });
+    go();
+  };
 
   // ?edit=<gameId>    → owner edit: updates the same listing on Publish.
   // ?duplicate=<gameId> → owner duplicate: hydrate then save as NEW.
@@ -305,27 +336,6 @@ function Sandbox() {
 
   const validationError = validateDesign(design, registry);
 
-  /** Build a piece legend string for the AI prompt: "P=Pawn, K=King, ..." */
-  const buildPieceLegend = (): string => {
-    const ids = Array.from(new Set(design.placements.map((p) => p.pieceId)));
-    return ids
-      .map((id) => {
-        const def = registry[id] ?? PIECE_LIBRARY[id];
-        return def ? `${id}=${def.name}` : id;
-      })
-      .join(", ");
-  };
-
-  const customPiecesPresent = useMemo(() => {
-    const present = new Set(design.placements.map((p) => p.pieceId));
-    return Array.from(present)
-      .filter((id) => !STANDARD_PIECE_IDS.includes(id as PieceId))
-      .map((id) => {
-        const def = registry[id] ?? PIECE_LIBRARY[id];
-        return { id, name: def?.name ?? id, description: def?.description };
-      });
-  }, [design.placements, registry]);
-
   const handleAiDescription = async () => {
     if (validationError) { toast.error(validationError); return; }
     setAiBusy(true);
@@ -333,7 +343,7 @@ function Sandbox() {
       const res = await suggestDesc({
         data: {
           name: saveName.trim() || `Custom ${design.rows}×${design.cols}`,
-          pieceLegend: buildPieceLegend(),
+          pieceLegend: pieceLegend(design),
           rows: design.rows,
           cols: design.cols,
         },
@@ -351,26 +361,6 @@ function Sandbox() {
     }
   };
 
-  /** Try AI tutorial generation; fall back to the programmatic builder on any failure. */
-  const buildTutorialBestEffort = async (name: string, desc: string): Promise<GameTutorial> => {
-    try {
-      const res = await genTutorial({
-        data: {
-          name,
-          description: desc,
-          pieceLegend: buildPieceLegend(),
-          rows: design.rows,
-          cols: design.cols,
-          customPieces: customPiecesPresent,
-        },
-      });
-      if (res.ok) return { slides: res.slides, generatedBy: "ai" };
-    } catch {
-      // fall through to programmatic builder
-    }
-    return { ...buildBaseTutorial({ name, description: desc, design }), generatedBy: "fallback" };
-  };
-
   const startGame = async () => {
     if (validationError) { toast.error(validationError); return; }
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
@@ -382,7 +372,7 @@ function Sandbox() {
       description,
       tutorial: buildBaseTutorial({ name, description, design }),
     });
-    navigate(startOf(id));
+    void leaveFor(() => navigate(startOf(id)));
   };
 
   const handleSave = async () => {
@@ -397,11 +387,14 @@ function Sandbox() {
     setSaving(true);
     try {
       toast.info("Saving, and drawing the tutorial…");
-      const tutorial = await buildTutorialBestEffort(name, desc);
-      saveSavedGame(name, design, { description: desc, tutorial });
+      const words = { name, description: desc };
+      const tutorial = await keep.tutorialFor(words, design);
+      const game = keep.keepHere(words, design, { id: savedId, tutorial });
+      setSavedId(game.id);
+      setSaveName(name);
       toast.success(`Saved "${name}"`);
-      setSaveName("");
-      setDescription("");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     } finally {
       setSaving(false);
     }
@@ -419,18 +412,7 @@ function Sandbox() {
     setPublishing(true);
     try {
       toast.info("Sharing it and writing the tutorial…");
-      const tutorial = await buildTutorialBestEffort(name, desc);
-      const res = await publish({
-        data: {
-          gameId: publishedGameId,
-          name,
-          description: desc,
-          design: design as unknown as Record<string, unknown>,
-          tutorial: (tutorial ?? null) as unknown as Record<string, unknown> | null,
-          // Only set for brand-new listings — updates ignore this field server-side.
-          remixedFromId: publishedGameId ? null : remixedFromId,
-        },
-      });
+      const res = await keep.share({ name, description: desc }, design, { gameId: publishedGameId, remixedFromId });
       setPublishedGameId(res.id);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
@@ -504,7 +486,7 @@ function Sandbox() {
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">
-              <p className="text-sm">Change how pieces move and how you win.</p>
+              <p className="text-sm">Choose the board, the pieces and where they start.</p>
               <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
                   {design.rows}×{design.cols}, {design.placements.length} pieces
@@ -566,6 +548,7 @@ function Sandbox() {
                   />
                   <PieceLibraryPanel
                     alreadyInDesign={design.customPieces.map((p) => p.id)}
+                    onNewPiece={() => void leaveFor(() => navigate({ to: "/pieces/new", search: { for: "game" } }))}
                     onAdd={(def) => {
                       setDesign((d) => ({
                         ...d,
