@@ -709,6 +709,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     // MELEE: 1 king-step capture of an adjacent enemy (archer moves to the square).
     // RANGED: diagonal-only shot at exactly range 2 or 3. Archer STAYS in place
     //   (kind "archerShoot"); arrows arc over any intervening pieces.
+    // Neither works on a barricade, from any side.
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         if (dr === 0 && dc === 0) continue;
@@ -719,7 +720,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
           moves.push({ from, to, piece, captured: null, kind: "normal" });
         } else if (
           t.color !== piece.color &&
-          !isBarricade(t, state.registry) &&
+          !isImmobileBarricade(t, state.registry) &&
           !isFixture(t, state.registry)
         ) {
           moves.push({ from, to, piece, captured: t, kind: "normal" });
@@ -751,7 +752,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         const t = board[to.r][to.c];
         if (!t) continue; // ranged is capture-only
         if (t.color === piece.color) continue;
-        if (isBarricade(t, state.registry)) continue;
+        if (isImmobileBarricade(t, state.registry)) continue;
         if (isFixture(t, state.registry)) continue;
         moves.push({ from, to, piece, captured: t, kind: "archerShoot" });
       }
