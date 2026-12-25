@@ -20,6 +20,7 @@ import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { LOOKS_LINE } from "@/components/looks/LooksPanel";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { setShowStats } from "@/lib/player-page.functions";
+import { PieceAvatarPicker } from "@/components/profile/PieceAvatarPicker";
 import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 
@@ -139,6 +140,7 @@ function ProfilePage() {
           <h2 className="title-section mb-3">Avatar</h2>
           <AvatarUploader
             value={avatarUrl}
+            picked={emojiAvatar}
             onUploaded={async ({ path: _path, signedUrl }) => {
               setAvatarUrl(signedUrl);
               setEmojiAvatar(null);
@@ -170,6 +172,8 @@ function ProfilePage() {
               );
             })}
           </div>
+          <p className="mb-2 mt-4 text-sm text-muted-foreground">Or pick a piece</p>
+          <PieceAvatarPicker value={avatarUrl ? null : emojiAvatar} onPick={(a) => void saveEmojiAvatar(a)} />
           <p className="mt-3 text-xs text-muted-foreground">{PICTURE_LINE}</p>
         </section>
 

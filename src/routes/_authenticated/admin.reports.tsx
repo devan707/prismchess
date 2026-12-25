@@ -198,7 +198,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             : row.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
             : "bg-muted text-muted-foreground"
           }`}>{row.status}</span>
-          <span className="font-medium">{r.piece?.name ?? "(piece deleted)"}</span>{" "}
+          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "(piece deleted)" : "Skin request")}</span>{" "}
           {r.piece?.slug && (
             <Link to="/pieces/$slug" params={{ slug: r.piece.slug }} className="text-xs underline text-muted-foreground">
               view piece
