@@ -33,6 +33,7 @@ import {
   ruinPose,
 } from "./mate.js";
 import { MOMENTS, makeMoments } from "./moments.js";
+import { makeRoom, NIGHT } from "./room.js";
 import { crystalMaterial, cutStone, FLEXGL, bendOf, aim } from "./crystal.js";
 
 const V = (...a) => new THREE.Vector3(...a),
@@ -42,6 +43,9 @@ const V = (...a) => new THREE.Vector3(...a),
   SMOKE = "#3c524a",
   EDGE = 4.42,
   DROP = 0.46;
+// The way a piece faces on its square: the other side. A knight stands half turned, because from behind it is just a post
+const yawOf = (u) =>
+  (u.side === "white" ? 1 : -1) * (Math.PI / 2) + (u.type === "knight" ? 0.75 : 0);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // asset(name): the address of a model or picture. onState: 'busy', 'idle', 'lost' and 'back' (the phone took the picture away, or gave it back).
@@ -65,8 +69,13 @@ export async function makeBoard(
   let fresh = true,
     sharp = small ? 1.5 : 1.75,
     gone = false; // fresh: something moved, so the shadows are drawn again
+  // sharp: how fine the picture is while something moves, which has to be quick. Standing still, which is
+  // most of a game, one picture is enough, so it may use every dot of the screen, up to this many
+  let MOST = 2.8e6,
+    moving = false,
+    settling = 0;
   const scene = new THREE.Scene(),
-    DARK = new THREE.Color("#040907");
+    DARK = new THREE.Color(NIGHT);
   scene.background = DARK;
   // ---------- light: a dark room with soft boxes. The whole rig turns with the camera, so a close-up is lit the same from either side
   const relight = () => {
@@ -199,8 +208,8 @@ export async function makeBoard(
         const light = (i + j) % 2 === 0,
           b = (R() - 0.5) * 7;
         x.fillStyle = light
-          ? `rgb(${104 + b},${127 + b},${118 + b})`
-          : `rgb(${23 + b * 0.5},${52 + b * 0.6},${43 + b * 0.6})`;
+          ? `rgb(${150 + b},${168 + b},${158 + b})`
+          : `rgb(${40 + b * 0.5},${84 + b * 0.6},${69 + b * 0.6})`;
         x.fillRect(i * q, j * q, q, q);
         veins(
           x,
@@ -221,25 +230,6 @@ export async function makeBoard(
         x.strokeRect(i * q, j * q, q, q);
       }
   });
-  const ground = pic(512, 512, (x, w) => {
-    const g = x.createRadialGradient(w / 2, w / 2, w * 0.1, w / 2, w / 2, w * 0.46);
-    g.addColorStop(0, "rgba(26,48,41,1)");
-    g.addColorStop(0.45, "rgba(14,27,23,.9)");
-    g.addColorStop(1, "rgba(4,9,7,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, w, w);
-    MILK.forEach((c, i) => {
-      const a = (i / 5) * 6.283 + 0.4,
-        X = w / 2 + Math.cos(a) * w * 0.17,
-        Y = w / 2 + Math.sin(a) * w * 0.17,
-        h = x.createRadialGradient(X, Y, 0, X, Y, w * 0.17);
-      h.addColorStop(0, c + "1c");
-      h.addColorStop(1, c + "00");
-      x.fillStyle = h;
-      x.fillRect(0, 0, w, w);
-    });
-  });
-
   // ---------- the board: polished stone squares with a true mirror image underneath, a black stone frame, a silver line and a thin strip of frosted glass
   const world = new THREE.Group(),
     mirror = new THREE.Group();
@@ -253,7 +243,7 @@ export async function makeBoard(
   face.receiveShadow = true;
   face.renderOrder = -1;
   world.add(face);
-  const black = new THREE.MeshStandardMaterial({ color: "#0f1614", roughness: 0.3, metalness: 0 }),
+  const black = new THREE.MeshStandardMaterial({ color: "#191a1c", roughness: 0.3, metalness: 0 }),
     silver = new THREE.MeshBasicMaterial({ color: "#8f9c97" }),
     strip = new THREE.MeshBasicMaterial({
       map: pic(512, 8, (x, w, h) => {
@@ -280,33 +270,8 @@ export async function makeBoard(
     g.rotation.y = (i * Math.PI) / 2;
     world.add(g);
   }
-  let table = null;
-  {
-    const s = new THREE.PlaneGeometry(34, 34, 34, 34),
-      p = s.attributes.position,
-      ix = [];
-    for (let t = 0; t < s.index.count; t += 3) {
-      const v = [0, 1, 2].map((k) => s.index.getX(t + k)),
-        cx = v.reduce((a, i) => a + p.getX(i), 0) / 3,
-        cy = v.reduce((a, i) => a + p.getY(i), 0) / 3;
-      if (Math.max(Math.abs(cx), Math.abs(cy)) > 4) ix.push(...v);
-    }
-    s.setIndex(ix);
-    const m = new THREE.Mesh(
-      s,
-      new THREE.MeshBasicMaterial({
-        map: ground,
-        toneMapped: false,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = -DROP;
-    m.renderOrder = -4;
-    world.add(m);
-    table = m;
-  } // the table has a hole under the board, so the mirror image never shows past its edge
+  const { table, sync } = makeRoom({ EDGE, DROP, milk: MILK });
+  world.add(table);
   const glow = (t, s, o) => {
     const m = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: t, transparent: true, opacity: o, depthWrite: false }),
@@ -501,14 +466,14 @@ export async function makeBoard(
     const S = SET[type],
       [{ geo, mat }, dark] = await Promise.all([
         loadGLB(asset(`${file}.glb`)),
-        TL.loadAsync(asset(`${file}_dark.jpg`)),
+        TL.loadAsync(asset(`${type}_dark.jpg`)), // both copies wear the same stone
       ]);
     geo.rotateY((S.turn * Math.PI) / 180);
     geo.computeBoundingBox();
     const b = geo.boundingBox,
       s = S.height / (b.max.y - b.min.y);
     geo.translate(0, -b.min.y, 0);
-    geo.scale(s, s, s);
+    geo.scale(s * (S.slim ?? 1), s, s * (S.slim ?? 1));
     let x0 = 9,
       x1 = -9,
       z0 = 9,
@@ -550,7 +515,7 @@ export async function makeBoard(
       m = new THREE.Mesh(P.geo, side === "dark" ? P.dark : farCrystal),
       s = shadeAt();
     m.castShadow = m.receiveShadow = true;
-    m.rotation.y = side === "white" ? Math.PI / 2 : -Math.PI / 2;
+    m.rotation.y = yawOf({ type, side });
     s.scale.setScalar(P.foot * 2.75);
     const twin = m.clone();
     twin.castShadow = twin.receiveShadow = false;
@@ -1100,8 +1065,7 @@ export async function makeBoard(
     ride = 0;
   const debris = new THREE.Group();
   arena.add(debris);
-  const yawOf = (u) => (u.side === "white" ? Math.PI / 2 : -Math.PI / 2),
-    spot = (m) => V(m.f - 3.5, 0, 3.5 - m.r),
+  const spot = (m) => V(m.f - 3.5, 0, 3.5 - m.r),
     stoneOf = (side) => (side === "dark" ? "dark" : opt.white);
   // puts these men on the board, at once. men: [{ type, side, f, r }], squares counted from 0
   const settle = (men) => {
@@ -1711,7 +1675,7 @@ export async function makeBoard(
       f.visible = true;
     });
     quiver = 0;
-    units.forEach((u) => u.m.rotation.set(0, u.side === "white" ? Math.PI / 2 : -Math.PI / 2, 0));
+    units.forEach((u) => u.m.rotation.set(0, yawOf(u), 0));
   };
   let quiver = 0;
   const breakNow = () => {
@@ -2104,7 +2068,7 @@ export async function makeBoard(
     };
   const LOW = 0.3,
     HIGH = 1.566,
-    level = () => (W < Hh ? 1.0 : W < Hh * 1.2 ? 0.93 : 0.8); // how far it tips: low over the table, straight from above
+    level = () => (W < Hh * 1.2 ? 0.94 : 0.8); // how far it tips: low over the table, straight from above
   const along = () => {
     const key = W + "/" + Hh;
     if (plan.key !== key) {
@@ -2180,14 +2144,36 @@ export async function makeBoard(
     crumble: [0.05, 1.5, 0.1],
     mate: [0.42, 9, 0.6],
     shatter: [0.2, 5, 0.28],
-    burst: [0.46, 9, 0.62],
+    burst: [0.46, 6, 0.62],
     sink: [0, 0, 0.06],
     topple: [0, 0, 0.04],
   };
   let zoom = 0,
     homeKey = "",
     close = true;
+  const fineness = () => {
+    const dots = Math.min(window.devicePixelRatio || 1, 3);
+    return Math.min(dots, moving ? sharp : Math.max(sharp, Math.sqrt(MOST / (W * Hh || 1))));
+  };
+  // something begins to move: quick pictures from here on
+  const stir = () => {
+    clearTimeout(settling);
+    settling = 0;
+    moving = true;
+  };
+  // it stopped. The fine picture waits a moment, because the next move often follows at once
+  const still = () => {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = 0;
+      if (dead || gone || raf || spin) return;
+      moving = false;
+      draw();
+    }, 140);
+  };
   const draw = () => {
+    if (W && !gone && Math.abs(gl.getPixelRatio() - fineness()) > 0.01)
+      gl.setPixelRatio(fineness());
     zoom =
       kind && close
         ? ss(0.05, (plan?.start ?? PLAY[kind].start) * 0.95, T) *
@@ -2302,6 +2288,7 @@ export async function makeBoard(
     } else back.visible = false;
     marks();
     glimmer();
+    sync();
     if (live2 || fresh) {
       gl.shadowMap.needsUpdate = true;
       fresh = false;
@@ -2874,11 +2861,8 @@ export async function makeBoard(
       shake = 0;
       draw();
     } else rest();
-    if (slow > 24 && gl.getPixelRatio() > 1) {
-      sharp = Math.max(1, gl.getPixelRatio() - 0.35);
-      gl.setPixelRatio(sharp);
-      draw();
-    }
+    if (slow > 24) sharp = Math.max(1, sharp - 0.35);
+    still();
     onState("idle");
     const done = over;
     over = null;
@@ -2894,6 +2878,7 @@ export async function makeBoard(
     shake = 0;
     if (after) settle(after);
     draw();
+    if (moving) still();
   };
   const run = (J, view) => {
     const ends = J.do === "mate" ? ["mate", view !== "quick"] : null,
@@ -2907,6 +2892,7 @@ export async function makeBoard(
     spent = 0;
     slow = 16;
     onState("busy");
+    stir();
     draw();
     raf = requestAnimationFrame(tick);
   };
@@ -2920,7 +2906,7 @@ export async function makeBoard(
   // ---------- what the player needs to see: the last move, the piece in hand, where it can go
   const paints = {
       move: ["#7fd0a4", 0.36, 0.95],
-      attack: ["#e2a65c", 0.32, 0.75],
+      attack: ["#ffa53d", 0.36, 0.95],
       capture: ["#f0705a", 0.98, 0.95],
       last: ["#a9d6bd", 0.985, 0.26],
       hand: ["#e8f4ff", 0.985, 0.42],
@@ -3041,6 +3027,7 @@ export async function makeBoard(
     tilt = near ? goal[1] : tilt + y * k;
     if (!raf) draw();
     if (!near) spin = requestAnimationFrame(swing);
+    else if (!raf) still();
   };
   // the phone can take the picture away when it runs short: draw it again as soon as it comes back, a little lighter
   canvas.addEventListener?.("webglcontextlost", (e) => {
@@ -3053,12 +3040,14 @@ export async function makeBoard(
   canvas.addEventListener?.("webglcontextrestored", () => {
     gone = false;
     sharp = 1;
+    MOST = 9e5;
     key.shadow.map?.dispose();
     key.shadow.map = null;
     key.shadow.mapSize.set(1024, 1024);
     relight();
     rest();
-    if (W) api.size(W, Hh);
+    if (W) gl.setSize(W, Hh, false);
+    draw();
     onState("back");
     const done = over;
     over = null;
@@ -3128,6 +3117,7 @@ export async function makeBoard(
       goal = [a, clamp(b, LOW - level(), HIGH - level())];
       if (soft) {
         if (!spin) {
+          stir();
           spun = performance.now();
           spin = requestAnimationFrame(swing);
         }
@@ -3137,17 +3127,17 @@ export async function makeBoard(
       spin = 0;
       [yaw, tilt] = goal;
       if (!raf) draw();
+      if (moving && !raf) still();
     },
     get view() {
       return [...goal];
     },
     size(w, h) {
       if (!w || !h) return;
-      const r = Math.min(window.devicePixelRatio || 1, sharp);
-      if (w === W && h === Hh && gl.getPixelRatio() === r) return;
+      if (w === W && h === Hh) return;
       W = w;
       Hh = h;
-      gl.setPixelRatio(r);
+      gl.setPixelRatio(fineness());
       gl.setSize(w, h, false);
       if (!raf) draw();
     },
@@ -3163,6 +3153,7 @@ export async function makeBoard(
     },
     dispose() {
       dead = true;
+      clearTimeout(settling);
       cancelAnimationFrame(raf);
       cancelAnimationFrame(spin);
       raf = spin = 0;

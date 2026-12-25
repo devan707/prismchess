@@ -4,7 +4,7 @@ import { TRAP } from "./mate.js";
 import { clamp, ss, mix, MOVES, LEVELS, ENDS, knightPose, contactTime } from "./motion.js";
 // How big the pieces stand on their squares. Every piece is scaled by this alike, so none is stretched and the order of heights stays.
 export const SIZE = 0.85;
-// height: at full size. from: where the attacker starts. flex: where the stone may bend, nothing below y0 and all of it above y1.
+// height: at full size. slim: how wide, beside the model itself. from: where the attacker starts. flex: where the stone may bend, nothing below y0 and all of it above y1.
 export const SET = {
   pawn: { height: 1.06, turn: 0, from: [-1, 1], flex: { y0: 0.3, y1: 0.85, x: 0, lead: 0 } },
   knight: {
@@ -14,9 +14,15 @@ export const SET = {
     flex: { y0: 0.38, y1: 1.12, x: -0.06, lead: 0.3 },
   },
   bishop: { height: 1.5, turn: 0, from: [-2, 2], flex: { y0: 0.36, y1: 1.15, x: 0, lead: 0 } },
-  rook: { height: 1.25, turn: 0, from: [-2, 0], flex: { y0: 0.34, y1: 1.0, x: 0, lead: 0 } },
+  rook: {
+    height: 1.25,
+    slim: 0.88,
+    turn: 0,
+    from: [-2, 0],
+    flex: { y0: 0.34, y1: 1.0, x: 0, lead: 0 },
+  },
   queen: { height: 1.68, turn: 0, from: [-2, -2], flex: { y0: 0.38, y1: 1.3, x: 0, lead: 0 } },
-  king: { height: 1.85, turn: 0, from: [-1, 0], flex: { y0: 0.4, y1: 1.45, x: 0, lead: 0 } },
+  king: { height: 1.98, turn: 90, from: [-1, 0], flex: { y0: 0.4, y1: 1.45, x: 0, lead: 0 } },
 };
 for (const S of Object.values(SET)) {
   S.height *= SIZE;
