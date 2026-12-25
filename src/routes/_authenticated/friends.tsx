@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
@@ -157,7 +158,7 @@ function UserRow({ user }: { user: { username: string; display_name: string | nu
       className="flex min-w-0 flex-1 items-center gap-3 hover:underline"
     >
       <div className="flex h-10 w-10 shrink-0 rounded-full bg-muted items-center justify-center text-lg">
-        {user.avatar ?? user.username[0]?.toUpperCase()}
+        <AvatarFace avatar={user.avatar} name={user.username} />
       </div>
       <div className="min-w-0">
         <div className="font-medium truncate">{user.display_name ?? user.username}</div>

@@ -59,7 +59,7 @@ function ArtReviewPage() {
   const current = TABS.find((t) => t.key === tab)!;
 
   return (
-    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Nobody else sees a picture until you approve it here.">
+    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Pictures that pass the automatic check show right away. The rest wait here, and nobody else sees them.">
       <div className="space-y-4">
       <div role="tablist" aria-label="Pictures" className="flex gap-1.5">
         {TABS.map((t) => (

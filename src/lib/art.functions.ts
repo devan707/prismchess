@@ -8,9 +8,9 @@ import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
 /**
  * Players' own pictures: pieces, game covers and profile pictures.
  *
- * A new picture works for its owner straight away. Everyone else sees it once a
- * moderator approves it on /admin/art. Every kind goes through uploadArt, so
- * the same checks hold for all of them.
+ * A new picture works for its owner straight away. Everyone else sees it once the
+ * automatic check says it's fine, or a moderator approves it on /admin/art. Every
+ * kind goes through uploadArt, so the same checks hold for all of them.
  */
 const Kind = z.enum(["piece", "cover", "avatar"]);
 export type ArtKind = z.infer<typeof Kind>;
@@ -24,6 +24,7 @@ const RULES: Record<ArtKind, { type: "image/png" | "image/jpeg"; width: number; 
 };
 const MAX_BYTES = 1_000_000;
 const MAX_A_DAY = 20;
+/** Used when the limits table has no number for it. */
 const MAX_WAITING = 10;
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -35,6 +36,15 @@ async function purge(rows: Pick<Row, "id" | "path">[]) {
   const { artTable, ART_BUCKET } = await import("@/lib/art.server");
   await (await admin()).storage.from(ART_BUCKET).remove(rows.map((r) => r.path));
   await (await artTable()).update({ status: "replaced" }).in("id", rows.map((r) => r.id));
+}
+
+/** A cover just became visible: show it, and delete the one it replaces. */
+async function showCover(gameId: string, artId: string, path: string) {
+  await (await admin()).from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", gameId);
+  const { artTable } = await import("@/lib/art.server");
+  const { data: old } = await (await artTable()).select("id, path").eq("kind", "cover").eq("target_id", gameId)
+    .eq("status", "approved").neq("id", artId);
+  await purge(old ?? []);
 }
 
 /** Put a picture on a piece (or take it off), also inside its maker's own
@@ -105,7 +115,8 @@ export const uploadArt = createServerFn({ method: "POST" })
         (await artTable()).select("id", { count: "exact", head: true }).eq("owner_id", userId).eq("status", "pending"),
       ]);
       if ((today ?? 0) >= MAX_A_DAY) throw new Error("That's a lot of pictures for one day. Try again tomorrow.");
-      if ((waiting ?? 0) >= MAX_WAITING) throw new Error("You have 10 pictures waiting for approval. Give us a little time to look at them.");
+      const { limitFor } = await import("@/lib/rate-limit.server");
+      if ((waiting ?? 0) >= ((await limitFor("pictures_waiting", 86_400)) ?? MAX_WAITING)) throw new Error("You have a lot of pictures waiting for us to look at. Give us a little time.");
     }
 
     const rule = RULES[data.kind];
@@ -120,7 +131,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     const path = `${userId}/${data.kind}-${crypto.randomUUID()}.${img.ext}`;
     const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
     if (upErr) throw new Error("The picture didn't upload. Try again.");
-    const status: ArtStatus = mod ? "approved" : "pending";
+    let status: ArtStatus = mod ? "approved" : "pending";
     const { data: row, error } = await (await artTable()).insert({
       owner_id: userId, kind: data.kind, target_id: targetId, path, status, bytes: img.bytes.length,
       ...(mod ? { reviewed_by: userId, reviewed_at: new Date().toISOString() } : {}),
@@ -131,14 +142,22 @@ export const uploadArt = createServerFn({ method: "POST" })
     }
 
     if (data.kind === "piece") await setPieceArt(targetId, path);
-    if (data.kind === "cover" && mod) await db.from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", targetId);
 
     // Earlier tries nobody approved have no use any more. Same for old profile pictures.
     let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id).neq("status", "replaced");
     if (data.kind !== "avatar") old = old.neq("status", "approved");
     await purge((await old).data ?? []);
 
-    if (!mod) await tellModerators();
+    if (!mod) {
+      const { pictureIsFine } = await import("@/lib/picture-check.server");
+      if (await pictureIsFine(img.bytes, img.type)) {
+        // Only if it's still waiting: a newer picture may have replaced it meanwhile.
+        const { data: shown } = await (await artTable()).update({ status: "approved", reviewed_at: new Date().toISOString() })
+          .eq("id", row.id).eq("status", "pending").select("id").maybeSingle();
+        if (shown) status = "approved";
+      } else await tellModerators();
+    }
+    if (data.kind === "cover" && status === "approved") await showCover(targetId, row.id, path);
     await giveArtPass(userId);
     return { id: row.id as string, url: artUrlForPath(path), status };
   });
@@ -152,8 +171,8 @@ async function tellModerators() {
       .eq("user_id", id).eq("kind", "art_waiting").is("read_at", null);
     if (!count) {
       await db.from("notifications").insert({
-        user_id: id, kind: "art_waiting", title: "New pictures to look at",
-        body: "Players added pictures. They stay hidden from others until you approve them.", link: "/admin/art",
+        user_id: id, kind: "art_waiting", title: "Pictures to look at",
+        body: "The automatic check didn't pass them. They stay hidden from other players unless you approve them.", link: "/admin/art",
       });
     }
   }
@@ -264,11 +283,7 @@ export const reviewArt = createServerFn({ method: "POST" })
       name = g ? `"${g.name}"` : "your game";
       const current = g?.cover_url ?? null;
       if (data.approve) {
-        await db.from("published_games").update({ cover_url: url }).eq("id", row.target_id);
-        // The one it replaces is done.
-        const { data: old } = await (await artTable()).select("id, path").eq("kind", "cover").eq("target_id", row.target_id)
-          .eq("status", "approved").neq("id", row.id);
-        await purge(old ?? []);
+        await showCover(row.target_id, row.id, row.path);
       } else if (artPathFromUrl(current)?.path === row.path) {
         await db.from("published_games").update({ cover_url: null }).eq("id", row.target_id);
       }
@@ -278,8 +293,10 @@ export const reviewArt = createServerFn({ method: "POST" })
       name = p ? `"${p.name}"` : "your piece";
     }
 
-    // Whatever was said about this picture has been dealt with.
-    await db.from("reports").update({
+    // Whatever was said about this picture has been dealt with. If the reports hid
+    // the whole game or piece, they stay open until someone decides about that.
+    const { isHidden } = await import("./hidden.server");
+    if (!(await isHidden(row.kind, row.target_id))) await db.from("reports").update({
       status: data.approve ? "dismissed" : "resolved", handled_by: context.userId, handled_at: new Date().toISOString(),
       resolution: data.approve ? "Picture kept" : "Picture hidden",
     }).eq("status", "open").eq("target_type", row.kind).eq("target_id", row.target_id);

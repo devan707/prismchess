@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "@/components/icons";
 import {
@@ -110,7 +111,7 @@ function UserProfilePage() {
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center text-2xl">
             {profile.avatar_url
               ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
-              : (profile.avatar ?? shownName[0]?.toUpperCase())}
+              : <AvatarFace avatar={profile.avatar} name={shownName} />}
           </div>
           <div className="min-w-0 flex-1">
             {profile.has_chosen_name && <p className="truncate font-semibold">@{profile.username}</p>}

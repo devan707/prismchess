@@ -443,6 +443,7 @@ export type Database = {
           created_at: string
           edited_at: string | null
           id: string
+          is_hidden: boolean
           like_count: number
           topic_id: string
           updated_at: string
@@ -453,6 +454,7 @@ export type Database = {
           created_at?: string
           edited_at?: string | null
           id?: string
+          is_hidden?: boolean
           like_count?: number
           topic_id: string
           updated_at?: string
@@ -463,6 +465,7 @@ export type Database = {
           created_at?: string
           edited_at?: string | null
           id?: string
+          is_hidden?: boolean
           like_count?: number
           topic_id?: string
           updated_at?: string
@@ -487,6 +490,7 @@ export type Database = {
           created_at: string
           edited_at: string | null
           id: string
+          is_hidden: boolean
           is_announcement: boolean
           is_featured: boolean
           is_pinned: boolean
@@ -509,6 +513,7 @@ export type Database = {
           created_at?: string
           edited_at?: string | null
           id?: string
+          is_hidden?: boolean
           is_announcement?: boolean
           is_featured?: boolean
           is_pinned?: boolean
@@ -531,6 +536,7 @@ export type Database = {
           created_at?: string
           edited_at?: string | null
           id?: string
+          is_hidden?: boolean
           is_announcement?: boolean
           is_featured?: boolean
           is_pinned?: boolean
@@ -591,6 +597,7 @@ export type Database = {
           created_at: string
           game_id: string
           id: string
+          is_hidden: boolean
           parent_id: string | null
           updated_at: string
         }
@@ -600,6 +607,7 @@ export type Database = {
           created_at?: string
           game_id: string
           id?: string
+          is_hidden?: boolean
           parent_id?: string | null
           updated_at?: string
         }
@@ -609,6 +617,7 @@ export type Database = {
           created_at?: string
           game_id?: string
           id?: string
+          is_hidden?: boolean
           parent_id?: string | null
           updated_at?: string
         }
@@ -883,7 +892,7 @@ export type Database = {
           author_id: string
           created_at: string
           id: string
-          piece_id: string
+          piece_id: string | null
           request_text: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -895,7 +904,7 @@ export type Database = {
           author_id: string
           created_at?: string
           id?: string
-          piece_id: string
+          piece_id?: string | null
           request_text: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -907,7 +916,7 @@ export type Database = {
           author_id?: string
           created_at?: string
           id?: string
-          piece_id?: string
+          piece_id?: string | null
           request_text?: string
           reviewed_at?: string | null
           reviewed_by?: string | null

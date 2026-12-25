@@ -109,7 +109,7 @@ export const getTopic = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, is_showcase")
+      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, is_showcase")
       .eq("id", data.topicId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -128,7 +128,7 @@ export const getTopic = createServerFn({ method: "GET" })
 
     const { data: all, error: rErr } = await context.supabase
       .from("forum_replies")
-      .select("id, body, author_id, like_count, created_at, edited_at")
+      .select("id, body, author_id, like_count, created_at, edited_at, is_hidden")
       .eq("topic_id", data.topicId)
       .order("created_at", { ascending: true })
       .limit(1000);

@@ -16,7 +16,7 @@ const INSIDE: [RegExp, Tab][] = [
   [/^\/(lobby|start|chess|variants|multiplayer|v)(\/|$)/, "/lobby"],
   [/^\/(create|sandbox)(\/|$)|^\/pieces\/(new|[^/]+\/edit)$/, "/create"],
   [/^\/(discover|pieces|g)(\/|$)/, "/discover"],
-  [/^\/(more|friends|messages|forum|history|profile|u|help|about|terms|privacy|email|admin)(\/|$)/, "/more"],
+  [/^\/(more|friends|messages|forum|history|profile|u|help|about|terms|house-rules|privacy|email|admin)(\/|$)/, "/more"],
 ];
 
 export function tabFor(pathname: string): Tab | null {

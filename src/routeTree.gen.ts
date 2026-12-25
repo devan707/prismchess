@@ -18,6 +18,7 @@ import { Route as CreateRouteImport } from './routes/create'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as HouseRulesRouteImport } from './routes/house-rules'
 import { Route as LobbyRouteImport } from './routes/lobby'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as PlayRouteImport } from './routes/play'
@@ -104,6 +105,11 @@ const EmailRoute = EmailRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HouseRulesRoute = HouseRulesRouteImport.update({
+  id: '/house-rules',
+  path: '/house-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LobbyRoute = LobbyRouteImport.update({
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
+  '/house-rules': typeof HouseRulesRoute
   '/lobby': typeof LobbyRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
@@ -395,6 +402,7 @@ export interface FileRoutesByTo {
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
+  '/house-rules': typeof HouseRulesRoute
   '/lobby': typeof LobbyRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
@@ -448,6 +456,7 @@ export interface FileRoutesById {
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
+  '/house-rules': typeof HouseRulesRoute
   '/lobby': typeof LobbyRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
@@ -503,6 +512,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/email'
     | '/help'
+    | '/house-rules'
     | '/lobby'
     | '/more'
     | '/play'
@@ -556,6 +566,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/email'
     | '/help'
+    | '/house-rules'
     | '/lobby'
     | '/more'
     | '/play'
@@ -608,6 +619,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/email'
     | '/help'
+    | '/house-rules'
     | '/lobby'
     | '/more'
     | '/play'
@@ -663,6 +675,7 @@ export interface RootRouteChildren {
   DiscoverRoute: typeof DiscoverRoute
   EmailRoute: typeof EmailRoute
   HelpRoute: typeof HelpRoute
+  HouseRulesRoute: typeof HouseRulesRoute
   LobbyRoute: typeof LobbyRoute
   MoreRoute: typeof MoreRoute
   PlayRoute: typeof PlayRoute
@@ -750,6 +763,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/house-rules': {
+      id: '/house-rules'
+      path: '/house-rules'
+      fullPath: '/house-rules'
+      preLoaderRoute: typeof HouseRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lobby': {
@@ -1140,6 +1160,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiscoverRoute: DiscoverRoute,
   EmailRoute: EmailRoute,
   HelpRoute: HelpRoute,
+  HouseRulesRoute: HouseRulesRoute,
   LobbyRoute: LobbyRoute,
   MoreRoute: MoreRoute,
   PlayRoute: PlayRoute,

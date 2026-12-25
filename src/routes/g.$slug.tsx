@@ -24,6 +24,7 @@ import { markLinkRead } from "@/lib/notifications.functions";
 import { startOf } from "@/lib/playable";
 import type { Design } from "@/game/types";
 import { GameCover } from "@/components/GameCover";
+import { HiddenNote } from "@/components/HiddenNote";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { toast } from "sonner";
@@ -77,7 +78,9 @@ function SharedGamePage() {
     (async () => {
       const user = await getAccountUser();
       setMeId(user?.id ?? null);
-      const g = loaded;
+      // On a fresh page load the server doesn't know who is asking yet, so a
+      // maker or staff opening a hidden game asks once more.
+      const g = loaded ?? (user ? await fetchGame({ data: { slug } }) : null);
       setData(g);
       if (g) {
         setLikeCount(g.game.like_count);
@@ -95,7 +98,7 @@ function SharedGamePage() {
         }
       }
     })();
-  }, [loaded, fetchComments, fetchLike]);
+  }, [loaded, slug, fetchGame, fetchComments, fetchLike]);
 
   if (!data) {
     return (
@@ -144,6 +147,7 @@ function SharedGamePage() {
     <AppShell title={game.name} back="/discover">
       <div className="space-y-6">
         <Card className="p-4">
+          {game.is_hidden && <div className="mb-3"><HiddenNote hidden /></div>}
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="text-xs text-muted-foreground space-y-0.5">
               <div>
@@ -292,6 +296,7 @@ function SharedGamePage() {
                     </div>
                   </div>
                   <p className="text-sm whitespace-pre-wrap">{c.body}</p>
+                  <HiddenNote hidden={c.is_hidden} />
                 </li>
               ))}
             </ul>

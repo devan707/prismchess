@@ -17,3 +17,10 @@ export async function withinLimit(key: string, max: number, seconds: number): Pr
   if (error) throw new Error(error.message);
   return data === true;
 }
+
+/** The most uses the limits table allows, or null when it doesn't say. */
+export async function limitFor(what: string, seconds: number): Promise<number | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("use_limits" as never).select("most").eq("what", what).eq("seconds", seconds).maybeSingle();
+  return (data as { most: number } | null)?.most ?? null;
+}
