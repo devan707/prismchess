@@ -331,7 +331,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   useBlocker({
     disabled: !underWay,
     enableBeforeUnload: false,
-    shouldBlockFn: async () =>
+    // Putting a piece's card away with the back button stays here: see useBackCloses.
+    shouldBlockFn: async ({ current, next }) =>
+      next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
   const handleQuit = () => navigate({ to: "/lobby" });
