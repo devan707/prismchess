@@ -48,7 +48,7 @@ export const BUILTIN_GAMES: GameType[] = [
   {
     id: "mini-6",
     name: "Mini Chess",
-    description: "A quicker game on a 6×6 board.",
+    description: "A quicker game on a 6×6 board: Rook, Bishop, King, Queen, Bishop, Rook.",
     rows: 6, cols: 6, builtin: true,
     build: () => {
       const back: PieceId[] = ["R", "B", "K", "Q", "B", "R"];
@@ -62,35 +62,35 @@ export const BUILTIN_GAMES: GameType[] = [
   {
     id: "knights-5",
     name: "Battle of the Knights",
-    description: "A 5×5 board where the king has only knights around it.",
+    description: "A 5×5 board, with knights filling the back rank and the king in the middle.",
     rows: 5, cols: 5, builtin: true,
     build: () => presetDesign(5, 5, "knights"),
   },
   {
     id: "menagerie-8",
     name: "Menagerie",
-    description: "Archers, dragons, wizards and an assassin take the place of the pieces you know. White follows a Regent, Black a Lich King.",
+    description: "Classic 8×8 reimagined: the Kings are gone, the Queens have vanished. White rallies behind a Regent; Black follows the Lich King. Archers as rooks, Dragons as knights, Wizards as bishops, and an Assassin on each side where the queen once stood. Shapeshifter pawns up front.",
     rows: 8, cols: 8, builtin: true,
     build: () => presetDesign(8, 8, "menagerie"),
   },
   {
     id: "grand-menagerie-12",
     name: "Grand Menagerie",
-    description: "Every special piece in the game, on one big 12×12 board.",
+    description: "A 12×12 showcase of every custom piece, with juggernauts on the wings and shapeshifter pawns up front.",
     rows: 12, cols: 12, builtin: true,
     build: () => presetDesign(12, 12, "grand-menagerie"),
   },
   {
     id: "house-of-mirrors-8",
     name: "House of Mirrors",
-    description: "Your two rooks always move together, and so do your two knights. The rooks go the same way, the knights in mirror image.",
+    description: "Classical 8×8 chess with a magical twist: Rooks become Twin Towers and Knights become Shadow Knights. Every linked pair moves together as one, in the same direction for towers and mirrored across the center for shadow knights. Familiar opening theory, completely different piece coordination.",
     rows: 8, cols: 8, builtin: true,
     build: () => presetDesign(8, 8, "house-of-mirrors"),
   },
   {
     id: "lone-king-8",
     name: "Pawns & King",
-    description: "One king behind a wall of pawns. A calm way to learn.",
+    description: "Solo king behind a wall of pawns. A calm canvas to learn on.",
     rows: 8, cols: 8, builtin: true,
     build: () => presetDesign(8, 8, "lone-king"),
   },
