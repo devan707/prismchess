@@ -23,6 +23,8 @@ export interface UseGameOptions {
   design: Design;
   /** Leave out to play without a clock. */
   clock?: ClockSetting | null;
+  /** The computer waits with its move, and so does the clock. */
+  waiting?: boolean;
 }
 
 /** The variants' engine can't be told how long it has, so it thinks less hard as
@@ -270,7 +272,7 @@ export function useGame(opts: UseGameOptions) {
 
   useEffect(() => {
     if (gameOver) return;
-    if (state.turn === opts.humanColor) return;
+    if (state.turn === opts.humanColor || opts.waiting) return;
     if (aiThinkingRef.current) return;
     aiThinkingRef.current = true;
     setAiThinking(true);
@@ -331,7 +333,7 @@ export function useGame(opts: UseGameOptions) {
       setAiThinking(false);
       setAiThinkingSince(null);
     };
-  }, [state, opts.humanColor, opts.difficulty, gameOver, playMove, aiNudge, cloudPlaybook]);
+  }, [state, opts.humanColor, opts.difficulty, opts.waiting, gameOver, playMove, aiNudge, cloudPlaybook]);
 
   // Submit the finished game to the shared training pool (so the AI gets
   // better for everyone). Fire-and-forget; failures are silent.

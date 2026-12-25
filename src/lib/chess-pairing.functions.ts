@@ -7,15 +7,14 @@ import type { Design } from "@/game/types";
 import { parseTimeControl } from "@/lib/chess-setup";
 
 /** Open games of this very game that a player could sit down at, at any speed
- *  and color or only the ones asked for. Newest first, because that host is the
- *  most likely to still be there. */
+ *  and color or only the ones asked for. The board decides, not the name. Newest
+ *  first, because that host is the most likely to still be there. */
 export const findOpenGames = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
         design: z.object({ rows: z.number(), cols: z.number(), placements: z.array(z.unknown()).max(400) }).passthrough(),
-        name: z.string().min(1).max(80),
         timeControl: z.string().max(12).refine((v) => parseTimeControl(v) !== null, { message: "Invalid time control" }).optional(),
         color: z.enum(["w", "b", "random"]).default("random"),
       })
@@ -31,8 +30,6 @@ export const findOpenGames = createServerFn({ method: "POST" })
       .eq("visibility", "public")
       .gt("expires_at", new Date().toISOString());
     if (data.timeControl) q = q.eq("time_control", data.timeControl);
-    // The name only narrows the list. The board decides.
-    if (!chess) q = q.eq("design_name", data.name);
     // The host keeps their color, so this player gets the other one.
     const hostColor = data.color === "random" ? null : data.color === "w" ? "b" : "w";
     if (hostColor) q = q.or(`host_color.eq.${hostColor},host_id.eq.${context.userId}`);

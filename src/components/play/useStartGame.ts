@@ -61,7 +61,7 @@ export function useStartGame(game: PlayableGame) {
       signIn();
       return;
     }
-    const { mine, open } = await find({ data: { design: game.design, name, timeControl: timeControlOf(s), color: s.color } });
+    const { mine, open } = await find({ data: { design: game.design, timeControl: timeControlOf(s), color: s.color } });
     for (const { id: matchId } of open) {
       try {
         await join({ data: { matchId } });

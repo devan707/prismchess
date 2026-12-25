@@ -19,7 +19,7 @@ export function AlreadyWaiting({ game }: { game: PlayableGame }) {
   const look = useCallback(async () => {
     try {
       if (!(await getAccountUser())) return;
-      const { open } = await find({ data: { design: game.design, name: game.name.trim().slice(0, 80) } });
+      const { open } = await find({ data: { design: game.design } });
       setFirst(open[0] ?? null);
     } catch {
       setFirst(null);

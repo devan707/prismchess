@@ -89,7 +89,7 @@ function PlayRoute() {
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} name={meta.name} setup={meta.setup} />
+      <Play design={design} name={meta.name} setup={meta.setup} waiting={tutorialOpen} />
       <TutorialDialog
         gameId={meta.id}
         gameName={meta.name}
@@ -103,7 +103,8 @@ function PlayRoute() {
   );
 }
 
-function Play({ design, name, setup }: { design: Design; name: string; setup: ChessSetup }) {
+/** `waiting`: the first look at how the game works is still open. */
+function Play({ design, name, setup, waiting }: { design: Design; name: string; setup: ChessSetup; waiting: boolean }) {
   const [humanColor, setHumanColor] = useState<Color>(() => drawColor(setup.color));
   const prefs = useMemo(() => loadDefaultPrefs(), []);
   const [difficulty, setDifficulty] = useState<Difficulty>(setup.level);
@@ -128,6 +129,7 @@ function Play({ design, name, setup }: { design: Design; name: string; setup: Ch
       humanColor={humanColor}
       difficulty={standard ? difficulty : variantLevel(difficulty)}
       clock={clock}
+      waiting={waiting}
       showHints={showHints}
       tipsOn={tipsOn}
       design={design}
@@ -147,6 +149,7 @@ interface GVProps {
   humanColor: Color;
   difficulty: Difficulty;
   clock: ClockSetting | null;
+  waiting: boolean;
   showHints: boolean;
   tipsOn: boolean;
   design: Design;
@@ -161,9 +164,9 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
-  const game = useGame({ humanColor, difficulty, design, clock: clockSetting });
+  const game = useGame({ humanColor, difficulty, design, clock: clockSetting, waiting });
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
