@@ -434,7 +434,7 @@ export const backOut = createServerFn({ method: "POST" })
     if (closes) {
       await tellPlayer(byHost ? guest : match.host_id, { kind: "match_reopened", matchId: data.matchId, title: "No rematch this time", body: `Your opponent had to go. Nobody loses.` });
     } else if (byHost) {
-      await tellPlayer(guest, { kind: "match_reopened", matchId: data.matchId, link: "/multiplayer", title: "Your opponent couldn't wait", body: `${game} is open to others again. Nobody loses.` });
+      await tellPlayer(guest, { kind: "match_reopened", matchId: data.matchId, link: "/multiplayer", title: "Your opponent couldn't wait", body: match.visibility === "public" ? `${game} is open to others again. Nobody loses.` : `${game} never started, so nobody loses. The link still works.` });
     } else {
       await tellPlayer(match.host_id, { kind: "match_reopened", matchId: data.matchId, title: "Your opponent backed out", body: `${game} is open again. Nobody loses.` });
     }
