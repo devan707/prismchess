@@ -83,6 +83,10 @@ function SharedGamePage() {
         setLikeCount(g.game.like_count);
         const c = await fetchComments({ data: { gameId: g.game.id } });
         setComments(c);
+        // Someone sent here to answer lands on the comments, once the page has its full height.
+        if (window.location.hash === "#comments") {
+          requestAnimationFrame(() => document.getElementById("comments")?.scrollIntoView({ block: "start" }));
+        }
         if (user) {
           const ls = await fetchLike({ data: { gameId: g.game.id } });
           setLiked(ls.liked);
