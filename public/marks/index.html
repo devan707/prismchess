@@ -3,4 +3,4 @@
 <meta name="claude:search" content="A test page for a chess game. Each row shows a piece picked up on the board beside its card, so the marks for its moves can be compared on every board color.">
 <meta name="viewport" content="width=device-width">
 <style>html,body{margin:0}</style></head><body><div id="root"></div>
-<script>{const v=location.hash.startsWith("#old")?"old":"new";const l=document.createElement("link");l.rel="stylesheet";l.href=v+".css";document.head.append(l);const s=document.createElement("script");s.type="module";s.src=v+".js";document.body.append(s);let was=v;addEventListener("hashchange",()=>{const n=location.hash.startsWith("#old")?"old":"new";if(n!==was)location.reload()})}</script></body></html>
+<script>{const v=location.hash.startsWith("#old")?"old":"new";const l=document.createElement("link");l.rel="stylesheet";l.href=v+".css?"+Date.now();document.head.append(l);const s=document.createElement("script");s.type="module";s.src=v+".js?"+Date.now();document.body.append(s);let was=v;addEventListener("hashchange",()=>{const n=location.hash.startsWith("#old")?"old":"new";if(n!==was)location.reload()})}</script></body></html>
