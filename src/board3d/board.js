@@ -32,7 +32,7 @@ import {
   ruinPose,
 } from "./mate.js";
 import { MOMENTS, makeMoments } from "./moments.js";
-import { crystalMaterial, cutStone, FLEXGL, aim } from "./crystal.js";
+import { crystalMaterial, cutStone, FLEXGL, bendOf, aim } from "./crystal.js";
 
 const V = (...a) => new THREE.Vector3(...a),
   UP = V(0, 1, 0),
@@ -55,6 +55,8 @@ export async function makeBoard(
     antialias: true,
     powerPreference: "high-performance",
   });
+  // asking for each shader's errors makes the page wait for the graphics chip
+  if (gl.debug) gl.debug.checkShaderErrors = false;
   gl.toneMapping = THREE.ACESFilmicToneMapping;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -631,11 +633,13 @@ export async function makeBoard(
     cutV = { value: new THREE.Vector2(-9, 9) },
     cutX = { value: new THREE.Vector2(-9, 9) };
   const alive = (m, f) => {
-    m.customProgramCacheKey = () => "flex" + f.y0 + f.y1;
+    const bend = bendOf(f);
+    m.customProgramCacheKey = () => "flex";
     m.onBeforeCompile = (q) => {
       q.uniforms.live = live;
+      q.uniforms.bend = bend;
       q.vertexShader = q.vertexShader
-        .replace("#include <common>", "#include <common>\n" + FLEXGL(f))
+        .replace("#include <common>", "#include <common>\n" + FLEXGL)
         .replace(
           "#include <beginnormal_vertex>",
           "#include <beginnormal_vertex>\n#ifndef DEPTH_PACKING\nobjectNormal = liveR(objectNormal, liveW(position));\n#endif",

@@ -22,13 +22,13 @@ export const grains = (x, y, z) => {
     ) * 43758.5453;
   return s - Math.floor(s);
 };
-export const FLEXGL = (f) => {
-  const n = (x) => x.toFixed(4);
-  return `uniform vec2 live;
-float liveW(vec3 p){ return smoothstep(${n(f.y0)}, ${n(f.y1)}, p.y + ${n(f.lead)} * max(0.0, p.x)) * smoothstep(${n(f.y0)}, ${n(f.y0 + 0.14)}, p.y); }
+// How far a piece bends, and from where. The numbers are uniforms, so that all six kinds share one shader:
+// every extra one costs a phone a second or so to prepare.
+export const FLEXGL = `uniform vec2 live; uniform vec4 bend;
+float liveW(vec3 p){ return smoothstep(bend.x, bend.y, p.y + bend.z * max(0.0, p.x)) * smoothstep(bend.x, bend.x + .14, p.y); }
 vec3 liveR(vec3 v, float w){ float a = -live.x * w, b = live.y * w, c = cos(a), s = sin(a), C = cos(b), S = sin(b); float X = v.x * c - v.y * s, Y = v.x * s + v.y * c; return vec3(X * C + v.z * S, Y, v.z * C - X * S); }
-vec3 liveP(vec3 p){ vec3 o = vec3(${n(f.x)}, ${n(f.y0)}, 0.0); return liveR(p - o, liveW(p)) + o; }`;
-};
+vec3 liveP(vec3 p){ vec3 o = vec3(bend.w, bend.x, 0.0); return liveR(p - o, liveW(p)) + o; }`;
+export const bendOf = (f) => ({ value: new THREE.Vector4(f.y0, f.y1, f.lead, f.x) });
 // cut: show only the part of the piece between these two heights. clear: 1 = solid frosted, lower = see-through.
 export function crystalMaterial({
   body = "#aebcbc",
@@ -52,13 +52,14 @@ export function crystalMaterial({
     cut,
     fray,
     aim,
+    ...(flex ? { bend: bendOf(flex) } : {}),
   };
   const m = new THREE.ShaderMaterial({
     uniforms: u,
     transparent: clear < 1,
     depthWrite: true,
     side: clear < 1 ? THREE.DoubleSide : THREE.FrontSide,
-    vertexShader: `varying vec3 vN, vW, vL; ${flex ? FLEXGL(flex) : ""}
+    vertexShader: `varying vec3 vN, vW, vL; ${flex ? FLEXGL : ""}
 void main(){ vec3 p = position, n = normal; vL = position; ${flex ? "float w = liveW(position); p = liveP(position); n = liveR(normal, w);" : ""}
 #ifdef USE_INSTANCING
   mat4 M = modelMatrix * instanceMatrix;
