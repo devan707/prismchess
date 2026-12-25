@@ -9,7 +9,8 @@ import {
   adminListAbilityRequests,
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
-import { SUPPORT_TOPICS, adminListSupportMessages, adminSetSupportStatus } from "@/lib/support.functions";
+import { SupportTicket, type SupportMessage } from "@/components/admin/SupportTicket";
+import { adminListSupportMessages } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -28,8 +29,6 @@ export const Route = createFileRoute("/_authenticated/admin/reports")({
 type Report = Awaited<ReturnType<typeof adminListReports>>[number];
 type AbilityReq = Awaited<ReturnType<typeof adminListAbilityRequests>>[number];
 
-type SupportMessage = Awaited<ReturnType<typeof adminListSupportMessages>>[number];
-
 type Tab = "reports" | "abilities" | "support";
 
 function ReportsPage() {
@@ -40,7 +39,6 @@ function ReportsPage() {
   const listAbilities = useServerFn(adminListAbilityRequests);
   const resolveAbility = useServerFn(adminResolveAbilityRequest);
   const listSupport = useServerFn(adminListSupportMessages);
-  const setSupportStatus = useServerFn(adminSetSupportStatus);
   const [support, setSupport] = useState<SupportMessage[]>([]);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const { tab: initialTab } = Route.useSearch();
@@ -148,32 +146,7 @@ function ReportsPage() {
         <>
           {!loading && support.length === 0 ? <EmptyState title="No support messages" /> : null}
           <ul className="space-y-2">
-            {support.map((m) => (
-              <li key={m.id} className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{SUPPORT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic}</span>
-                  <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
-                </div>
-                <p className="whitespace-pre-wrap break-words">{m.message}</p>
-                <p className="text-xs text-muted-foreground">
-                  {m.username ? <Link to="/u/$username" params={{ username: m.username }} className="underline">@{m.username}</Link> : "Not signed in"}
-                  {" · "}
-                  {m.reply_email ? <a href={`mailto:${m.reply_email}`} className="underline">{m.reply_email}</a> : "No email left"}
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    try {
-                      await setSupportStatus({ data: { id: m.id, status: m.status === "open" ? "closed" : "open" } });
-                      reload();
-                    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                  }}
-                >
-                  {m.status === "open" ? "Mark as done" : "Reopen"}
-                </Button>
-              </li>
-            ))}
+            {support.map((m) => <SupportTicket key={m.id} message={m} onChange={reload} />)}
           </ul>
         </>
       )}
