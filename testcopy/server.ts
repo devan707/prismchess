@@ -233,15 +233,26 @@ const ready = games as unknown as Record<string, Ready>;
 const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
+// Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/try?g=editor", "1. Place a piece", "Opens an empty board. Tap a square, then a piece, and see what it says about the copy."],
-  ["/players?as=out&to=/help", "2. Write to support as a visitor", "Scroll to Contact support and send something. No account needed."],
-  ["/players?as=9&to=/admin/reports?tab=support", "3. Answer it as the owner", "Your message is at the top. The others show each case: an account, an email, and one nobody can reach."],
-  ["/players?as=back&to=/", "4. Be the visitor again", "Same device, signed out. The answer waits at the top of Home."],
-  ["/players?as=2&to=/help", "5. Write as a player, and post it too", "Signed in as Mossy Rook. Tick the forum box and send. Then answer it from step 3."],
-  ["/players?as=2&to=/", "6. See a player's answer", "Mossy Rook's bell at the top of Home."],
+  ["/start?m=wait", "1. Wait for an opponent", "Alone. Tap any piece while nobody has joined yet, and see How to play and Leave."],
+  ["/start?m=ready", "2. Someone joined", "Alone. Both here, not ready yet: tap pieces, open Chat, back out."],
+  ["/start?m=theirs", "3. Your opponent's move", "Alone. Tap any piece, either color. End is at the bottom."],
+  ["/players?as=1&to=/lobby?box=1", "4. Two players: post a challenge", "On this phone you're Test Player. Pick a game, then Anyone."],
+  ["/players?as=2&to=/lobby", "5. Two players: join it", "On a second phone, or an incognito tab. You're Mossy Rook."],
 ];
-const tries = () => page(`<h1>Support answers</h1><p>Everything here is made up. Nothing touches the live game, and no email is sent. Go in order on one phone:</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
+const tries = () => page(`<h1>While you wait</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
+async function startAt(u: URL): Promise<Response> {
+  const m = u.searchParams.get("m") ?? "wait", me = madeUp("1"), other = madeUp("2");
+  const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
+  const [row] = await sql`insert into public.matches ${sql({
+    host_id: me, guest_id: m === "wait" ? null : other, design: g.design, design_name: g.name, time_control: "10min", visibility: "public",
+    host_color: m === "theirs" ? "b" : "w", turn: "w", white_time_ms: 600000, black_time_ms: 600000,
+    status: m === "wait" ? "open" : m === "ready" ? "ready_check" : "active", expires_at: m === "wait" ? new Date(Date.now() + 36e5) : null,
+    started_at: m === "wait" ? null : new Date(), last_clock_update_at: m === "theirs" ? new Date() : null, ready_w: m === "theirs", ready_b: m === "theirs",
+  })} returning id`;
+  return new Response(null, { status: 303, headers: { location: `/players?as=1&to=/multiplayer/${row.id}` } });
+}
 // The note about the copied piece comes once a device, so this forgets it was seen.
 const editor = () => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");location.replace("/sandbox?open=blank")</script>`);
 async function players(u: URL): Promise<Response> {
@@ -356,6 +367,7 @@ Bun.serve<WsData>({
     }
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
+    if (u.pathname === "/start") return startAt(u);
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
