@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Design, PieceDef } from "@/game/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
+import { badgesByPlayer } from "@/lib/badges.functions";
 
 export type FavoriteKind = "piece" | "game";
 
@@ -58,6 +59,8 @@ export interface PlayerPage {
   pieces: PlayerPagePiece[];
   games: PlayerPageGame[];
   favorites: PlayerPageFavorite[];
+  /** Badge ids, oldest first. */
+  badges: string[];
 }
 
 export const getPlayerPage = createServerFn({ method: "POST" })
@@ -68,8 +71,10 @@ export const getPlayerPage = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const page = row as unknown as PlayerPage | null;
     if (!page) return null;
+    const badges = await badgesByPlayer(context.supabase, [page.profile.id]);
     return {
       ...page,
+      badges: badges[page.profile.id] ?? [],
       games: page.games.map((g) => ({ ...g, design: boardPicture(g.design) })),
       favorites: page.favorites.map((f) => ({ ...f, design: f.design && boardPicture(f.design) })),
     } as unknown as Json;

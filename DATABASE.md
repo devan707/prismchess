@@ -54,6 +54,14 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   the stats while `profiles.show_stats` is off.
 - `profile_favorites` — up to three pinned pieces or games, set through `set_profile_favorites()`.
 
+### Badges
+
+- `badges` — the ones that exist, which gift they belong to and when it can be claimed. Closed to players.
+  Names and pictures are in `src/lib/badges.ts`, under the same ids.
+- `player_badges` — who has which badge, and since when. Signed-in players can read it. The only way in is
+  `claim_badge()`: for the caller, one badge from each gift, for good. Someone without a finished account can't.
+  A badge with no gift can only be given by staff, with the service role.
+
 ### Support & email
 
 - `support_messages` — sent from the form on `/help`, with or without an account. Admins only.

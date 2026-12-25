@@ -531,6 +531,31 @@
 }
 .bell-pop { animation: bell-pop 450ms ease-out; }
 
+/* A present opens once: the lid lifts, light comes out, then its badges rise.
+   .present-moves is only there while the player has animations on. */
+.present-light { opacity: 0; transform-origin: 50% 45%; }
+@keyframes present-lid {
+  30% { transform: translateY(3px); }
+  100% { transform: translate(14px, -34px) rotate(16deg); opacity: 0; }
+}
+@keyframes present-light {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1.25); opacity: 0.9; }
+}
+@keyframes present-pick {
+  from { transform: translateY(14px) scale(0.92); opacity: 0; }
+}
+.present-moves [data-open] {
+  & .present-lid { transform-origin: 85% 45%; animation: present-lid 650ms ease-in forwards; }
+  & .present-light { animation: present-light 700ms ease-out 100ms both; }
+}
+.present-moves .present-picks > * {
+  animation: present-pick 320ms ease-out backwards;
+  &:nth-child(2) { animation-delay: 70ms; }
+  &:nth-child(3) { animation-delay: 140ms; }
+}
+
 @keyframes piece-slide {
   from { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
   to { transform: translate(0, 0); }
