@@ -22,9 +22,8 @@ function Gift({ id, def }: { id: string; def: PieceDef }) {
   if (!words) return null;
   const Mark = shoots ? ShootMark : MagicMark;
   return (
-    <span className="font-normal">
-      {" "}
-      <Mark className="ml-0.5 inline h-3.5 w-3.5 align-[-0.15rem]" /> {words}
+    <span className="flex items-center gap-1 font-normal">
+      <Mark className="h-3.5 w-3.5" /> {words}
     </span>
   );
 }
@@ -95,10 +94,11 @@ export function PieceTip({
             <PieceById id={piece.id} color={piece.color} def={def} className="h-7 w-7" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold leading-5">
-              {name}
+            {/* One line. What doesn't fit goes under it whole, out of sight, last things first. */}
+            <span className="flex h-5 flex-wrap gap-x-1.5 overflow-hidden text-sm font-semibold leading-5">
+              <span className="max-w-full truncate">{name}</span>
               <Gift id={piece.id} def={def} />
-              {worth && <span className="font-normal text-muted-foreground"> · {worth}</span>}
+              {worth && <span className="font-normal text-muted-foreground">{worth}</span>}
             </span>
             <span className="block truncate text-xs leading-4 text-muted-foreground">{inShort(def)}</span>
           </span>
