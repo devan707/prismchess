@@ -234,14 +234,13 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 const NEWS: Array<[string, string, string]> = [
-  ["/v/grand-menagerie-12", "Piece explanations", "Every special piece says what it does in short lines. Play this one, tap a piece, then tap the bar at the top."],
-  ["/try?g=3d", "3D chess", "New king, queen and bishop. The white pieces have bright heads and a darker foot."],
-  ["/try?g=alien", "Alien Invasion", "Before your first tap, a line says to tap a piece. After it, the bar says \"Tap for more\"."],
-  ["/chess", "Classic Chess", "The last two moves are under the board, and a speaker at the top turns all sound off or on."],
-  ["/chess", "The computer player", "Beginner, Easy and Medium choose moves like a person. After the game, the review knows book moves and misses."],
-  ["/", "Loading screen", "Opens the game in a new tab. The picture comes up right away and stays about 1.5 seconds."],
+  ["/lobby", "Post a challenge", "Sign in as a made-up player first. The game has Details and Change."],
+  ["/lobby", "Open challenges", "Details shows the board and the pieces before you join."],
+  ["/make", "The game editor", "Your first piece explains why Black gets one too."],
+  ["/help#contact", "Support", "The form says how an answer reaches you."],
+  ["/players", "Be a made-up player", "Test Boss sees the staff pages."],
 ];
-const tries = () => page(`<h1>The second update</h1><p>Nothing here touches the live game. What's new since last night:</p>${NEWS.map(([to, name, line]) => `<a class="b" href="${to}"${to === "/" ? ' target="_blank" rel="noopener"' : ""}>${name}<br><small>${line}</small></a>`).join("")}<p>The app icon is black now. To see it, open the game from the button above and pick Add to Home screen in your browser's menu.</p><h2>More games to play</h2>${Object.entries(ready).filter(([k]) => k !== "3d" && k !== "alien").map(([k, g]) => `<a class="b" href="/try?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a><h2>Already live since last night</h2><p>Small games that show one fix each.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<p><a href="/players">Pick a player first</a></p>`);
+const tries = () => page(`<h1>The third update</h1><p>Nothing here touches the live game. What's new:</p>${NEWS.map(([to, name, line]) => `<a class="b" href="${to}"${to === "/" ? ' target="_blank" rel="noopener"' : ""}>${name}<br><small>${line}</small></a>`).join("")}<p>The app icon is black now. To see it, open the game from the button above and pick Add to Home screen in your browser's menu.</p><h2>More games to play</h2>${Object.entries(ready).filter(([k]) => k !== "3d" && k !== "alien").map(([k, g]) => `<a class="b" href="/try?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a><h2>Already live since last night</h2><p>Small games that show one fix each.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<p><a href="/players">Pick a player first</a></p>`);
 async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
@@ -407,5 +406,21 @@ Bun.serve<WsData>({
     message(ws, raw) { hear(ws, String(raw)); },
   },
 });
+// A shared game with its own pieces and guide, and people waiting in the lobby.
+{
+  const who = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const alien = (games as any).alien.design, menagerie = (games as any).menagerie.design;
+  const guide = { generatedBy: "maker", slides: [{ title: "They came from the back row", body: "This page is the maker's own guide." }] };
+  await sql`insert into public.published_games(author_id, slug, name, description, design, tutorial) values (${who(2)}, 'alien-invasion-t1', 'Alien Invasion', 'Little green invaders against a normal army.', ${alien}::jsonb, ${guide}::jsonb)`;
+  // No news or welcome boxes here: they would cover the challenge box.
+  await sql`update public.announcements set active = false`;
+  await sql`update public.profiles set welcomed_at = now() where welcomed_at is null`;
+  // Nobody gets the notice about new terms here, except Penny, whose page is about it.
+  await sql`update public.profiles set tos_version = '2026-12-25', privacy_version = '2026-12-25' where id <> ${who(3)}`;
+  const twisted = { ...alien, placements: alien.placements.slice(0, -1) };
+  await sql`insert into public.published_games(author_id, slug, name, description, design, is_hidden) values (${who(4)}, 'archived-game-t2', 'Archived Game', 'Should not be in any list.', ${twisted}::jsonb, true)`;
+  for (const [n, name, design, time, color] of [[2, "Alien Invasion", alien, "10min", "w"], [4, "Menagerie", menagerie, "3day", "b"]] as const)
+    await sql`insert into public.matches(host_id, design, design_name, time_control, host_color, visibility, white_time_ms, black_time_ms, turn, expires_at) values (${who(n)}, ${design}::jsonb, ${name}, ${time}, ${color}, 'public', 600000, 600000, 'w', now() + interval '30 days')`;
+}
 pollChanges();
 console.log("test copy ready on", PORT);

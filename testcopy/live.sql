@@ -44,3 +44,16 @@ VALUES ('00000000-0000-4000-8000-00000000f0ff', '00000000-0000-4000-8000-0000000
 INSERT INTO public.reports (reporter_id, target_type, target_id, reason)
 SELECT id, 'forum_topic', '00000000-0000-4000-8000-00000000f0ff', 'Spam' FROM auth.users
 WHERE id IN ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004');
+
+-- Made-up support messages, one for each way an answer can or can't get there.
+DELETE FROM public.support_messages;
+INSERT INTO public.support_messages (user_id, topic, message, reply_email, created_at, reply_key_hash, reply_until) VALUES
+  (NULL, 'bug', 'I added a knight and a second one showed up across the board. Why?', NULL, now() - interval '6 hours', NULL, NULL),
+  ('00000000-0000-4000-8000-000000000002', 'idea', 'Could the Dragon get its own sound when it flies?', NULL, now() - interval '5 hours', NULL, NULL),
+  (NULL, 'other', 'My son loves the Wizard. Is there a way to print the pieces?', 'made-up-parent@example.com', now() - interval '3 hours', md5('a') || md5('b'), now() + interval '89 days'),
+  (NULL, 'bug', 'The board went dark after I turned my tablet.', 'made-up-tablet@example.com', now() - interval '95 days', md5('c') || md5('d'), now() - interval '5 days');
+INSERT INTO public.support_answers (message_id, body, via, sent_by, created_at)
+  SELECT id, 'Not yet, but I like it. I''ll look into it.', 'device', '00000000-0000-4000-8000-000000000009', now() - interval '1 hour' FROM public.support_messages WHERE reply_email = 'made-up-parent@example.com';
+-- Nobody gets the notice about new terms or the news question here, except Penny, whose page is about it.
+UPDATE public.profiles SET tos_version = '2026-12-25', privacy_version = '2026-12-25', email_choice_at = now()
+  WHERE onboarded AND id <> '00000000-0000-4000-8000-000000000003';
