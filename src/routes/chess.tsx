@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { SetupScreen } from "@/components/play/SetupScreen";
 import { AppShell } from "@/components/shell/AppShell";
-import { STANDARD_NAME, standardDesign } from "@/game/standard";
+import { STANDARD_ID, STANDARD_NAME, standardDesign } from "@/game/standard";
 import { STANDARD_GAME } from "@/lib/playable";
 
 export const Route = createFileRoute("/chess")({
@@ -21,7 +21,11 @@ export const Route = createFileRoute("/chess")({
 function ChessPage() {
   const game = useMemo(() => ({ id: STANDARD_GAME, name: STANDARD_NAME, design: standardDesign() }), []);
   return (
-    <AppShell title="Chess" back="/lobby">
+    <AppShell
+      title="Chess"
+      back="/lobby"
+      intro={<>The game you know. Want different pieces? <Link to="/make" search={{ template: STANDARD_ID }} className="font-medium text-primary underline">Make your own chess</Link></>}
+    >
       <SetupScreen game={game} />
     </AppShell>
   );

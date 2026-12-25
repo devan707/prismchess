@@ -142,11 +142,11 @@ export function loadSavedGames(): SavedGame[] {
 export function saveSavedGame(
   name: string,
   design: Design,
-  opts: { description?: string; tutorial?: GameTutorial } = {},
+  opts: { description?: string; tutorial?: GameTutorial; /** Writes over this one. */ id?: string } = {},
 ): SavedGame {
-  const list = loadSavedGames();
+  const list = loadSavedGames().filter((g) => g.id !== opts.id);
   const entry: SavedGame = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: opts.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name: name.trim() || "Untitled game",
     description: (opts.description ?? "").trim(),
     design,

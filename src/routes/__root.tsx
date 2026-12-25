@@ -1,4 +1,5 @@
 import "@/lib/install"; // listens for the browser's install offer, which comes early
+import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN_LINE } from "@/lib/slogan";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -80,18 +81,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#0c1113" },
-      { title: "Prism Chess: design your own chess" },
-      { name: "description", content: "Prism Chess: design custom chess variants, play against the computer, and share strategy with the community." },
+      { title: PAGE_TITLE },
+      { name: "description", content: PAGE_DESCRIPTION },
       { name: "author", content: "Prism Chess" },
       { property: "og:site_name", content: "Prism Chess" },
-      { property: "og:title", content: "Prism Chess: design your own chess" },
-      { property: "og:description", content: "Prism Chess: design custom chess variants, play against the computer, and share strategy with the community." },
+      { property: "og:title", content: PAGE_TITLE },
+      { property: "og:description", content: SLOGAN_LINE },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Prism Chess: design your own chess" },
-      { name: "twitter:description", content: "Prism Chess: design custom chess variants, play against the computer, and share strategy with the community." },
-      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
-      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=3" },
+      { name: "twitter:title", content: PAGE_TITLE },
+      { name: "twitter:description", content: SLOGAN_LINE },
+      { property: "og:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
+      { name: "twitter:image", content: "https://www.prismchess.app/og-banner.jpg?v=4" },
     ],
     links: [
       { rel: "icon", href: "/favicon.ico?v=3", type: "image/x-icon" },

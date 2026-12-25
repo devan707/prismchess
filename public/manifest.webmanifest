@@ -1,7 +1,7 @@
 {
   "name": "Prism Chess",
   "short_name": "Prism",
-  "description": "Design your own chess variant. Rule the board.",
+  "description": "Make your own chess. Change the pieces, their moves and the board. Then play it with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

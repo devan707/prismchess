@@ -6,13 +6,14 @@ import type { PieceDef } from "@/game/types";
 import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
 
 /**
- * Players' own pictures: pieces, game covers and profile pictures.
+ * Players' own pictures: pieces, game covers, profile pictures, and looks for a
+ * normal piece in one of their games.
  *
  * A new picture works for its owner straight away. Everyone else sees it once the
  * automatic check says it's fine, or a moderator approves it on /admin/art. Every
  * kind goes through uploadArt, so the same checks hold for all of them.
  */
-const Kind = z.enum(["piece", "cover", "avatar"]);
+const Kind = z.enum(["piece", "cover", "avatar", "look"]);
 export type ArtKind = z.infer<typeof Kind>;
 export type ArtStatus = "pending" | "approved" | "rejected";
 type Row = { id: string; owner_id: string; kind: ArtKind; target_id: string; path: string; status: ArtStatus; created_at: string };
@@ -21,6 +22,7 @@ const RULES: Record<ArtKind, { type: "image/png" | "image/jpeg"; width: number; 
   piece: { type: "image/png", width: 300, height: 300 },
   cover: { type: "image/jpeg", width: 1200, height: 630 },
   avatar: { type: "image/jpeg", width: 512, height: 512 },
+  look: { type: "image/png", width: 300, height: 300 },
 };
 const MAX_BYTES = 1_000_000;
 const MAX_A_DAY = 20;
@@ -76,7 +78,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     const meta = z.object({
       kind: Kind,
       targetId: z.string().uuid().nullable(),
-    }).parse({ kind: input.get("kind"), targetId: input.get("targetId") });
+    }).parse({ kind: input.get("kind"), targetId: input.get("targetId") || null });
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
     return { ...meta, file };
@@ -99,9 +101,10 @@ export const uploadArt = createServerFn({ method: "POST" })
     const mod = await isModerator(userId);
 
     // It has to be theirs.
-    const targetId = data.kind === "avatar" ? userId : data.targetId;
+    const personal = data.kind === "avatar" || data.kind === "look";
+    const targetId = personal ? userId : data.targetId;
     if (!targetId) throw new Error("Nothing to put the picture on.");
-    if (data.kind !== "avatar") {
+    if (!personal) {
       const { data: target } = await db.from(data.kind === "piece" ? "custom_pieces" : "published_games")
         .select("author_id").eq("id", targetId).maybeSingle();
       if (!target || (target.author_id !== userId && !mod)) throw new Error("You can only change your own pictures.");
@@ -144,9 +147,12 @@ export const uploadArt = createServerFn({ method: "POST" })
     if (data.kind === "piece") await setPieceArt(targetId, path);
 
     // Earlier tries nobody approved have no use any more. Same for old profile pictures.
-    let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id).neq("status", "replaced");
-    if (data.kind !== "avatar") old = old.neq("status", "approved");
-    await purge((await old).data ?? []);
+    // A look belongs to one design, and the player's other games still use the others.
+    if (data.kind !== "look") {
+      let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id).neq("status", "replaced");
+      if (data.kind !== "avatar") old = old.neq("status", "approved");
+      await purge((await old).data ?? []);
+    }
 
     if (!mod) {
       const { pictureIsFine } = await import("@/lib/picture-check.server");
@@ -195,7 +201,7 @@ export const getMyArt = createServerFn({ method: "GET" })
 /** Take a picture off and delete it. */
 export const removeArt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ kind: Kind, targetId: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ kind: Kind.exclude(["look"]), targetId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { artTable, isModerator } = await import("@/lib/art.server");
     const { data: rows } = await (await artTable()).select("id, path, owner_id").eq("kind", data.kind).eq("target_id", data.targetId).neq("status", "replaced");
@@ -251,7 +257,7 @@ export const listArtForReview = createServerFn({ method: "GET" })
       const owner = who ? who.display_name ?? who.username : "a deleted player";
       return {
         id: r.id, kind: r.kind, status: r.status, created_at: r.created_at, url: artUrlForPath(r.path), owner,
-        name: r.kind === "piece" ? piece?.name ?? "A deleted piece" : r.kind === "cover" ? game?.name ?? "A deleted game" : owner,
+        name: r.kind === "piece" ? piece?.name ?? "A deleted piece" : r.kind === "cover" ? game?.name ?? "A deleted game" : r.kind === "look" ? "A piece in one of their games" : owner,
         link: r.kind === "piece" ? (piece?.visibility === "public" ? `/pieces/${piece.slug}` : null) : r.kind === "cover" && game ? `/g/${game.slug}` : null,
         reports: (reports.data ?? []).filter((x) => x.target_type === r.kind && x.target_id === r.target_id).map((x) => x.reason),
       };
@@ -292,6 +298,7 @@ export const reviewArt = createServerFn({ method: "POST" })
       const { data: p } = await db.from("custom_pieces").select("name").eq("id", row.target_id).maybeSingle();
       name = p ? `"${p.name}"` : "your piece";
     }
+    if (row.kind === "look") name = "a piece in your game";
 
     // Whatever was said about this picture has been dealt with. If the reports hid
     // the whole game or piece, they stay open until someone decides about that.
