@@ -185,7 +185,8 @@ async function players(u: URL): Promise<Response> {
 ${link("1", "Test Player", "has a game under way, a friend request and a published game")}
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
-${link("new", "A brand new player", "starts at sign-up setup")}
+${link("new", "A brand new player", "first time with Google: the whole sign-up screen")}
+${link("mail", "A new player by email", "answered the boxes on the sign-up form, so only the name is left")}
 ${link("3", "Penny Forks", "joined before the new terms, so the terms notice shows")}
 ${link("out", "A first-time visitor", "no account, and nothing played yet")}
 <h2>See the reminders</h2><p>Tapping a name again starts their reminders over.</p>
@@ -195,9 +196,14 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
 <p>Everything resets when the copy goes to sleep.</p>`);
   }
   let s: ReturnType<typeof session> | null = null;
-  if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
+  if (n === "new" || n === "mail") {
+    const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`;
+    await sql`insert into auth.users(id, email) values (${id}, ${email})`;
+    if (n === "mail") kept.set(id, { signup_choices: { age_confirmed: true, terms_accepted: true, email_updates: false } });
+    s = session(id, email);
+  }
   else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
-  if (s) kept.delete(s.user.id);
+  if (s && n !== "mail") kept.delete(s.user.id);
   // Ivy and Basil start over, so each reminder can be seen as often as wanted. Only this copy's made-up data.
   if (n === "a" && s) {
     const id = s.user.id;
@@ -205,7 +211,7 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
     await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
   }
   if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
