@@ -68,12 +68,40 @@ null-move pruning, late-move reductions and killer / history ordering.
   points. This won about 60 rating points in test games.
 - **Going in circles.** Positions already seen in the game score low when the
   computer is ahead.
-- **Coaching.** Lessons saved from the post-game chat (piece worth, caution,
-  squares to guard) still count. Past trade results no longer change what pieces
-  are worth: players win most games, so that only marked every piece down, and
-  it lost about 45 rating points in test games. Guarded squares count for a tenth
-  of their saved strength, and less than a pawn all together: at full strength,
-  one square by each king cut the score to 25% of 104 games.
+- **Lessons from old chats** (piece worth, caution, squares to guard) still
+  count. Past trade results no longer change what pieces are worth: players win
+  most games, so that only marked every piece down, and it lost about 45 rating
+  points in test games. Guarded squares count for a tenth of their saved
+  strength, and less than a pawn all together: at full strength, one square by
+  each king cut the score to 25% of 104 games.
+- **Each game has its own memory** (`draftId` in `design.ts`, `playbook.ts`).
+
+### Practice
+
+The Practice tab in the builder. The computer plays a game against itself, away
+from the page (`practice.worker.ts`, run by `practice-run.ts`).
+
+1. `practice.ts` plays quick games from random openings and fits what each piece
+   is worth, and how much each part of the computer's judgement counts, to who won.
+2. The new version plays the old one from the same openings, each side once.
+   `verdict.ts` keeps it only when it clearly wins more. A new version that is no
+   better gets kept by luck less than 1 time in 10, and a worse one almost never.
+3. What was kept is in `training.ts`, per game, on the device. It counts before
+   the lessons from old chats, which stay saved.
+
+Learned numbers stay between half and double what the computer works out itself.
+The search still sees every capture, so nothing learned makes it give a piece away.
+
+First results, learning from 390 to 465 games: Menagerie 62% of 550 games. Mini
+Chess 50% of 1,336 and a player's board 47% of 444, so those were dropped.
+
+### Looking back
+
+`look-back.ts` finds the moves that cost the most in a finished game, and the
+better move, for any piece. `coach-facts.ts` puts that in words. The coach in the
+review only explains those facts, and `keepToFacts` drops what isn't in them. It
+changes nothing about how the computer plays. Normal chess gets the same from
+Stockfish (`chess/look-back.ts`).
 
 ### Levels
 

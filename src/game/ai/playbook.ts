@@ -8,6 +8,8 @@
  * v1 → v2 migration runs once per browser; the legacy global blob is
  * dropped into whatever variant is loaded the first time the page boots.
  */
+import { normalizeLearned, type Learned } from "./learned";
+
 export interface OpeningBookEntry { plays: number; wins: number }
 export interface Playbook {
   lessons: string[];
@@ -19,6 +21,8 @@ export interface Playbook {
   /** Cloud-synced opening lines (per variant). Key = "pid@toRC|pid@toRC|...".
    *  Used to bias the AI toward openings that have won across all players. */
   openingBook?: Record<string, OpeningBookEntry>;
+  /** What practice taught it about this game. Kept apart from these lessons, in `training.ts`. */
+  trained?: Learned | null;
   /** How aggressively to apply cloud adjustments (0..1). Easy < Med < Hard. */
   cloudScale?: number;
 }
@@ -76,6 +80,7 @@ export function normalizePlaybook(p: Partial<Playbook> | null | undefined): Play
   if (p.openingBook && typeof p.openingBook === "object") {
     base.openingBook = p.openingBook as Record<string, OpeningBookEntry>;
   }
+  if (p.trained) base.trained = normalizeLearned(p.trained);
   if (typeof p.cloudScale === "number") {
     base.cloudScale = Math.max(0, Math.min(1, p.cloudScale));
   }

@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Board } from "@/components/chess/Board";
 import { analyzeGame, fmtMove } from "@/lib/api/analyze-game.functions";
 import { askLookBack } from "@/game/ai/ask-look-back";
+import { forgetTraining, learnedFor } from "@/game/ai/training";
 import { askStockfish } from "@/game/chess/look-back";
 import { factsInWords, piecesInWords, plainReview } from "@/game/ai/coach-facts";
 import type { LookBack, Moment } from "@/game/ai/look-back";
@@ -152,7 +153,8 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
   };
 
   const onReset = async () => {
-    if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned from your ${designName} games. This can't be undone.`, yes: "Forget it", danger: true }))) return;
+    if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned about ${designName}, from chats and from practice. This can't be undone.`, yes: "Forget it", danger: true }))) return;
+    if (variantId) forgetTraining(variantId);
     const fresh = resetPlaybook(variantId);
     setPlaybookState(fresh);
   };
@@ -182,6 +184,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                   <Badge variant="secondary">caution ×{playbook.cautionMultiplier.toFixed(2)}</Badge>
                   <Badge variant="secondary">aggression {playbook.aggressionBonus >= 0 ? "+" : ""}{Math.round(playbook.aggressionBonus)}</Badge>
                   <Badge variant="secondary">{playbook.gamesReviewed} games reviewed</Badge>
+                  {variantId && learnedFor(variantId) && <Badge variant="secondary">better from practice</Badge>}
                   {Object.entries(playbook.pieceValueMultipliers).map(([id, m]) => (
                     <Badge key={`pv-${id}`} variant="secondary" title="Piece value multiplier the engine applies next game">
                       {state.registry[id]?.name ?? id} ×{m.toFixed(2)}

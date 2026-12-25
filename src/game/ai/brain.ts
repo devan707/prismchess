@@ -83,10 +83,10 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 export class Brain {
   readonly pos: Position;
   private readonly N: number;
-  private readonly ttKey = new Int32Array(1 << TT_BITS);
-  private readonly ttMove = new Int32Array(1 << TT_BITS);
-  private readonly ttScore = new Int32Array(1 << TT_BITS);
-  private readonly ttInfo = new Int16Array(1 << TT_BITS); // depth*4 + flag, +1 offset
+  private readonly ttKey: Int32Array;
+  private readonly ttMove: Int32Array;
+  private readonly ttScore: Int32Array;
+  private readonly ttInfo: Int16Array; // depth*4 + flag, +1 offset
   private readonly bufs: Int32Array[] = [];
   private readonly scores: Int32Array[] = [];
   private readonly killers = new Int32Array((MAX_PLY + 8) * 2);
@@ -112,7 +112,13 @@ export class Brain {
   constructor(
     readonly R: Rules,
     readonly w: Weights = WEIGHTS,
+    /** Room to remember positions, as a power of two. Quick practice games need far less. */
+    ttBits = TT_BITS,
   ) {
+    this.ttKey = new Int32Array(1 << ttBits);
+    this.ttMove = new Int32Array(1 << ttBits);
+    this.ttScore = new Int32Array(1 << ttBits);
+    this.ttInfo = new Int16Array(1 << ttBits);
     this.pos = new Position(R);
     this.N = R.N;
     this.hist = new Int32Array(R.zCode * R.N);
@@ -486,11 +492,9 @@ export class Brain {
     }
   }
 
-  think(state: GameState, lim: Limits, allowed?: (m: number) => boolean): Thought {
-    const P = this.pos,
-      start = now();
-    P.load(state);
-    this.remember(state);
+  /** How much was on the board at the start, to tell the opening from the endgame. */
+  private sizeUp(state: GameState): void {
+    const P = this.pos;
     let lost = 0;
     for (const c of ["w", "b"] as const)
       for (const p of state.captured[c] ?? []) {
@@ -502,6 +506,22 @@ export class Brain {
       this.startMat = full;
       this.evKey.fill(0);
     }
+  }
+
+  /** Who stands better without looking ahead, in centipawns for White. */
+  judgeFor(state: GameState): number {
+    this.pos.load(state);
+    this.sizeUp(state);
+    const v = this.evaluate() - this.w.tempo;
+    return this.pos.stm === 0 ? v : -v;
+  }
+
+  think(state: GameState, lim: Limits, allowed?: (m: number) => boolean): Thought {
+    const P = this.pos,
+      start = now();
+    P.load(state);
+    this.remember(state);
+    this.sizeUp(state);
     this.deadline = start + lim.ms;
     this.nodeCap = lim.nodes ?? 0;
     this.stuck = lim.stuck ?? 0;
@@ -667,7 +687,7 @@ export class Brain {
     this.pathB[ply] = P.hB;
 
     const pv = beta - alpha > 1;
-    const idx = P.hA & ((1 << TT_BITS) - 1);
+    const idx = P.hA & (this.ttKey.length - 1);
     let ttMove = 0;
     if (this.ttKey[idx] === P.hB && this.ttInfo[idx] !== 0) {
       const info = this.ttInfo[idx] - 1,
@@ -906,7 +926,7 @@ export class Brain {
     while (m && k < max && P.make(m)) {
       out.push(m);
       k++;
-      const idx = P.hA & ((1 << TT_BITS) - 1);
+      const idx = P.hA & (this.ttKey.length - 1);
       const next = this.ttKey[idx] === P.hB ? this.ttMove[idx] : 0;
       if (!next) break;
       const n = P.gen(this.bufs[0]);

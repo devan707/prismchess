@@ -26,6 +26,9 @@ import {
   type UserPreset,
 } from "@/game/design";
 import { copyLessons, keepDraftLessons } from "@/game/ai/playbook";
+import { stopPractice } from "@/game/ai/practice-run";
+import { boardCode, copyTraining } from "@/game/ai/training";
+import { PracticePanel } from "@/components/designer/PracticePanel";
 import { saveSavedGame } from "@/game/library";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
@@ -42,7 +45,7 @@ import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksP
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
 
-type Tab = "rules" | "looks" | "save";
+type Tab = "rules" | "looks" | "practice" | "save";
 
 export const Route = createFileRoute("/sandbox")({
   validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string } => ({
@@ -373,6 +376,10 @@ function Sandbox() {
     return { ...buildBaseTutorial({ name, description: desc, design }), generatedBy: "fallback" };
   };
 
+  // Practice is about this exact board, and it stops when the player leaves the builder.
+  const board = boardCode(design);
+  useEffect(() => stopPractice, [board]);
+
   const startGame = async () => {
     if (validationError) { toast.error(validationError); return; }
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
@@ -403,6 +410,7 @@ function Sandbox() {
       const tutorial = await buildTutorialBestEffort(name, desc);
       const saved = saveSavedGame(name, design, { description: desc, tutorial });
       copyLessons(draftId(design), `saved:${saved.id}`);
+      copyTraining(draftId(design), `saved:${saved.id}`);
       toast.success(`Saved "${name}"`);
       setSaveName("");
       setDescription("");
@@ -437,6 +445,7 @@ function Sandbox() {
       });
       setPublishedGameId(res.id);
       copyLessons(draftId(design), `published:${res.id}`);
+      copyTraining(draftId(design), `published:${res.id}`);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
@@ -506,6 +515,7 @@ function Sandbox() {
             <TabsList>
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="looks">Looks</TabsTrigger>
+              <TabsTrigger value="practice">Practice</TabsTrigger>
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">
@@ -612,6 +622,9 @@ function Sandbox() {
                   pieces: piecesInGame,
                 }}
               />
+            </TabsContent>
+            <TabsContent value="practice" className="mt-4">
+              <PracticePanel id={draftId(design)} design={design} problem={validationError} />
             </TabsContent>
             <TabsContent value="save" className="space-y-4">
               <div className="space-y-1.5">
