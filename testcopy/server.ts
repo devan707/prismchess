@@ -276,6 +276,18 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
   return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
+// What this browser keeps: whether the notification worker registers, and how long pages and files stay stored, here and on the live game.
+async function stored(): Promise<Response> {
+  const rows: string[] = [];
+  const look = async (name: string, url: string) => { try { const r = await fetch(url); const t = await r.text(); rows.push(`${name}: ${r.status}, cache-control: ${r.headers.get("cache-control") ?? "none"}`); return t; } catch (e) { rows.push(`${name}: ${e}`); return ""; } };
+  for (const [name, at] of [["Live", "https://www.prismchess.app"], ["Copy", `http://127.0.0.1:${PORT}`]]) {
+    const html = await look(`${name} page`, at + "/");
+    for (const re of [/\/assets\/[\w.-]+\.js/, /\/assets\/[\w.-]+\.css/, /\/assets\/tall-[\w-]+\.webp/]) { const f = re.exec(html)?.[0]; if (f) await look(`${name} ${f}`, at + f); }
+    await look(`${name} push-sw.js`, at + "/push-sw.js");
+  }
+  return page(`<h1>What is stored</h1><pre style="white-space:pre-wrap">${rows.join("\n")}</pre><pre id="w">checking the worker</pre><script>(async()=>{const o=document.getElementById("w");try{const g=await navigator.serviceWorker.register("/push-sw.js",{scope:"/"});await navigator.serviceWorker.ready;const c=await caches.keys();o.textContent="Notification worker: "+(g.active?g.active.state:"starting")+", files it keeps: "+c.length}catch(e){o.textContent="Worker: "+e}})()</script>`);
+}
+
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
 // Add tall=1 to see whole pages, click=text to press a button by its words first, theme=light for the light theme.
 const sheet = (u: URL) => new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Screens</title><style>body{margin:0;background:#444;font:600 13px system-ui;color:#fff}#a{display:flex;flex-wrap:wrap;gap:10px;padding:8px;align-items:flex-start}iframe{border:0;display:block;background:#000}</style><div id="host"></div><script>
@@ -344,6 +356,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 7 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
+    if (u.pathname === "/stored") return stored();
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
     if (u.pathname === "/two/cut") {
@@ -366,6 +379,8 @@ Bun.serve<WsData>({
       for (const [k, v] of Object.entries(cors)) rh.set(k, v);
       return new Response(r.status === 204 || r.status === 304 ? null : await r.arrayBuffer(), { status: r.status, headers: rh });
     }
+    // Its own name, so this copy on a home screen isn't mixed up with the real game.
+    if (u.pathname === "/manifest.webmanifest") return Response.json({ ...(await Bun.file(new URL("../dist/client/manifest.webmanifest", import.meta.url)).json()), name: "Prism Chess TEST", short_name: "Prism TEST" }, { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache" } });
     if (req.method === "GET" && !u.pathname.includes("..") && /\.\w+$/.test(u.pathname)) {
       const f = Bun.file(new URL("../dist/client" + decodeURIComponent(u.pathname), import.meta.url));
       if (await f.exists()) return new Response(f, { headers: { "cache-control": u.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=300" } });
@@ -375,7 +390,7 @@ Bun.serve<WsData>({
     const h = new Headers(r.headers); h.set("x-robots-tag", "noindex");
     if (!(h.get("content-type") ?? "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
     // /?loading=1 leaves the loading screen up, to look at it.
-    if (u.searchParams.has("loading")) return new HTMLRewriter().on("script", { element(el) { el.remove(); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    if (u.searchParams.has("loading")) return new HTMLRewriter().on('script[type="module"]', { element(el) { el.remove(); } }).on("body", { element(el) { el.append("<style>#pc-loading{animation:none!important}</style>", { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     // ?slow=1 plays attack animations about 12 times slower, to look at them. ?slow=0 stops that.
     if (u.searchParams.has("slow")) h.append("set-cookie", `slow=${u.searchParams.get("slow")}; path=/`);
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
