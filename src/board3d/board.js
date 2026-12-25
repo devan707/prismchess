@@ -487,6 +487,11 @@ export async function makeBoard(
         z1 = Math.max(z1, P.getZ(i));
       }
     geo.translate(-(x0 + x1) / 2, 0, -(z0 + z1) / 2);
+    // beside how open the sky is over a corner goes how high up it is on the piece: crystal is smoky below and clear above
+    const sky = geo.attributes.open,
+      both = new Float32Array(P.count * 2);
+    for (let i = 0; i < P.count; i++) both.set([sky.getX(i), P.getY(i) / S.height], i * 2);
+    geo.setAttribute("open", new THREE.BufferAttribute(both, 2));
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     const other = mat.clone();
