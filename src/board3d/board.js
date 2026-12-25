@@ -112,7 +112,7 @@ export async function makeBoard(
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
-    f(c.getContext("2d"), w, h);
+    f(c.getContext("2d", { willReadFrequently: true }), w, h);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
@@ -320,7 +320,7 @@ export async function makeBoard(
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 1536;
-    const g = c.getContext("2d"),
+    const g = c.getContext("2d", { willReadFrequently: true }),
       r = rng(5),
       f = g.createLinearGradient(0, 0, 0, 384);
     g.scale(4, 4);
@@ -3183,6 +3183,8 @@ export async function makeBoard(
     }),
     inside: () => ({ CH, knight, kIn, pawn, bits, live, A, P, arena, units, cam, opt, plan, tm }),
   };
+  // every finish on the board gets ready beside the page, not in its way
+  await gl.compileAsync?.(scene, cam).catch(() => {});
   calm();
   return api;
 }
