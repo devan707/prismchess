@@ -30,6 +30,8 @@ import {
 } from "@/game/customMovement";
 import { PieceReachPreview } from "./PieceReachPreview";
 import { PieceTestBoard } from "./PieceTestBoard";
+import { HowItMoves } from "./HowItMoves";
+import { NORMAL_MOVES } from "@/game/templates";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
@@ -466,6 +468,7 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
           <p className="text-xs text-muted-foreground">
             Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture.
           </p>
+          {onUse && <AlsoLike options={options} onChange={setOptions} />}
           <div className="space-y-3">
             {options.map((opt, idx) => (
               <OptionCard
@@ -644,6 +647,7 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
               rangedSpec={ranged.enabled ? compiledRanged.spec : undefined}
               size={previewBoardSize}
             />
+            {!validation && <HowItMoves def={{ ...previewDef, id: "new" }} />}
           </div>
 
           <div className="border-t pt-3">
@@ -892,6 +896,37 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
             Jumps over pieces
           </label>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const LIKE = [["K", "King"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"]] as const;
+const sameMove = (a: MoveOption, b: MoveOption) => JSON.stringify([a.kind, a.condition, a.steps]) === JSON.stringify([b.kind, b.condition, b.steps]);
+
+/** The quick way to a new piece: add a normal piece's moves to it, or take them out. */
+function AlsoLike({ options, onChange }: { options: MoveOption[]; onChange: (next: MoveOption[]) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-semibold">Moves like a</p>
+      <div className="flex flex-wrap gap-2">
+        {LIKE.map(([id, name]) => {
+          const [its] = NORMAL_MOVES[id];
+          const on = options.some((o) => sameMove(o, its));
+          return (
+            <Button
+              key={id}
+              type="button"
+              className="min-h-11"
+              variant={on ? "default" : "outline"}
+              aria-pressed={on}
+              disabled={on ? options.length === 1 : options.length >= MAX_OPTIONS}
+              onClick={() => onChange(on ? options.filter((o) => !sameMove(o, its)) : [...options, structuredClone(its)])}
+            >
+              {name}
+            </Button>
+          );
+        })}
       </div>
     </div>
   );

@@ -23,10 +23,11 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { ShareGame } from "@/components/designer/ShareGame";
 import { pieceLegend, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
 import { loadWork, saveWork } from "@/lib/sandbox-work";
-import { buildBaseTutorial } from "@/game/tutorials";
+import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
@@ -86,6 +87,9 @@ function Sandbox() {
   // The game saved on this device that is being edited, and the template page it came from.
   const [savedId, setSavedId] = useState<string | undefined>();
   const [make, setMake] = useState<string | undefined>();
+  // The guide new players get, once the maker has seen or written it.
+  const [guide, setGuide] = useState<GameTutorial | undefined>();
+  const [sharing, setSharing] = useState(false);
 
   // ?open=work  → what was open here a moment ago, a saved game, or a game from /make.
   // ?open=blank → an empty board.
@@ -100,13 +104,14 @@ function Sandbox() {
       setPublishedGameId(w.publishedId ?? null);
       setRemixedFromId(w.remixedFromId ?? null);
       setMake(w.make);
+      setGuide(w.guide);
     } else if (search.open === "blank") setDesign(buildDefaultDesign(8, 8, "empty"));
     setReady(true);
   }, [search.open]);
-  const work = { name: saveName, description, design, savedId, publishedId: publishedGameId, remixedFromId, make };
+  const work = { name: saveName, description, design, guide, savedId, publishedId: publishedGameId, remixedFromId, make };
   useEffect(() => {
-    if (ready) saveWork({ name: saveName, description, design, savedId, publishedId: publishedGameId, remixedFromId, make });
-  }, [ready, saveName, description, design, savedId, publishedGameId, remixedFromId, make]);
+    if (ready) saveWork({ name: saveName, description, design, guide, savedId, publishedId: publishedGameId, remixedFromId, make });
+  }, [ready, saveName, description, design, guide, savedId, publishedGameId, remixedFromId, make]);
   /** Leaves for another page. Coming back finds the board as it was. */
   const leaveFor = async (go: () => unknown) => {
     saveWork(work);
@@ -127,10 +132,10 @@ function Sandbox() {
     let cancelled = false;
     (async () => {
       try {
-        let row: { id: string; name: string; description: string; design: unknown } | null = null;
+        let row: { id: string; name: string; description: string; design: unknown; tutorial?: unknown } | null = null;
         if (remixSlug) {
           const res = await fetchPublicGame({ data: { slug: remixSlug } });
-          if (res?.game) row = { id: res.game.id, name: res.game.name, description: res.game.description, design: res.game.design };
+          if (res?.game) row = { id: res.game.id, name: res.game.name, description: res.game.description, design: res.game.design, tutorial: res.game.tutorial };
         } else if (sourceId) {
           const mine = await fetchMyGame({ data: { gameId: sourceId } });
           if (mine) row = mine as unknown as typeof row;
@@ -139,6 +144,7 @@ function Sandbox() {
         setDesign(row.design as unknown as Design);
         setSaveName((isDuplicate || isRemix) ? `${row.name} (remix)` : row.name);
         setDescription(row.description);
+        setGuide((row.tutorial as GameTutorial | null) ?? undefined);
         setPublishedGameId((isDuplicate || isRemix) ? null : row.id);
         // Record the original-author link so credit survives republish.
         setRemixedFromId((isDuplicate || isRemix) ? row.id : null);
@@ -370,7 +376,7 @@ function Sandbox() {
       id,
       name,
       description,
-      tutorial: buildBaseTutorial({ name, description, design }),
+      tutorial: guide ? fitGuide(guide, design) : buildBaseTutorial({ name, description, design }),
     });
     void leaveFor(() => navigate(startOf(id)));
   };
@@ -386,9 +392,10 @@ function Sandbox() {
     }
     setSaving(true);
     try {
-      toast.info("Saving, and drawing the tutorial…");
+      toast.info("Saving, and writing the guide…");
       const words = { name, description: desc };
-      const tutorial = await keep.tutorialFor(words, design);
+      const tutorial = guide ? fitGuide(guide, design) : await keep.tutorialFor(words, design);
+      setGuide(tutorial);
       const game = keep.keepHere(words, design, { id: savedId, tutorial });
       setSavedId(game.id);
       setSaveName(name);
@@ -401,19 +408,15 @@ function Sandbox() {
   };
 
   const handlePublish = async () => {
-    if (validationError) { toast.error(validationError); return; }
+    if (validationError || !guide) { toast.error(validationError ?? "Write the guide first."); return; }
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
     const desc = description.trim();
-    if (!desc) {
-      setTab("save");
-      toast.error("Say how it works first, under Save.");
-      return;
-    }
     setPublishing(true);
     try {
-      toast.info("Sharing it and writing the tutorial…");
-      const res = await keep.share({ name, description: desc }, design, { gameId: publishedGameId, remixedFromId });
+      const res = await keep.share({ name, description: desc }, design, guide, { gameId: publishedGameId, remixedFromId });
       setPublishedGameId(res.id);
+      setSaveName(name);
+      setSharing(false);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
@@ -442,7 +445,7 @@ function Sandbox() {
               <Button onClick={handleSave} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title="Save on this device. Only you can play it.">
                 <Save /> {saving ? "Saving…" : "Save"}
               </Button>
-              <Button onClick={handlePublish} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title={publishedGameId ? "Update the shared game" : "Share with everyone"}>
+              <Button onClick={() => setSharing(true)} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title={publishedGameId ? "Update the shared game" : "Share with everyone"}>
                 <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update" : "Share"}
               </Button>
             </div>
@@ -611,19 +614,33 @@ function Sandbox() {
                   rows={4}
                   placeholder="The board, the special pieces, and how you win."
                 />
-                <p className="text-xs text-muted-foreground">New players see this first, and we turn it into a short tutorial.</p>
+                <p className="text-xs text-muted-foreground">New players see this first. When you share it, you can read and change the guide we write from it.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Button onClick={handleSave} variant="outline" disabled={!!validationError || saving || publishing}>
                   <Save /> {saving ? "Saving…" : "Save on this device"}
                 </Button>
-                <Button onClick={handlePublish} variant="outline" disabled={!!validationError || saving || publishing}>
+                <Button onClick={() => setSharing(true)} variant="outline" disabled={!!validationError || saving || publishing}>
                   <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update the shared game" : "Share with everyone"}
                 </Button>
               </div>
             </TabsContent>
           </Tabs>
         </BoardBeside>
+        <ShareGame
+          open={sharing}
+          onOpenChange={setSharing}
+          name={saveName.trim() || `Custom ${design.rows}×${design.cols}`}
+          about={description}
+          onAbout={setDescription}
+          design={design}
+          guide={guide}
+          onGuide={setGuide}
+          write={keep.tutorialFor}
+          updating={!!publishedGameId}
+          busy={publishing}
+          onShare={() => void handlePublish()}
+        />
     </AppShell>
     </VariantLooks>
   );

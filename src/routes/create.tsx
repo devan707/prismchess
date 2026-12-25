@@ -88,7 +88,7 @@ function Create() {
 
   const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
   const editDraft = (g: SavedGame) => {
-    saveWork({ name: g.name, description: g.description, design: g.design, savedId: g.id });
+    saveWork({ name: g.name, description: g.description, design: g.design, guide: g.tutorial, savedId: g.id });
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
   const removeDraft = async (g: SavedGame) => {

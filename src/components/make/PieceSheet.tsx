@@ -83,7 +83,7 @@ export function PieceSheet({ design, slot, noCastling, onClose, onLook, onSwap, 
               <ArtPickButton
                 kind="piece"
                 label="Use your own picture"
-                className="h-14 w-full justify-start px-3 text-base font-semibold"
+                className="h-14 w-full justify-start gap-3 border-border bg-transparent px-3 text-base font-semibold shadow-none [&_svg]:size-5"
                 onDone={async ({ blob }) => {
                   try { onLook(await pictureLook(blob)); } catch { toast.error("We couldn't use that picture. Try another one."); }
                 }}

@@ -205,7 +205,7 @@ function findLinkPartner(
   return { sq: mirror, stacked: false };
 }
 
-function promotionOptionsFor(state: GameState): PieceId[] {
+export function promotionOptionsFor(state: Pick<GameState, "registry" | "startingPieceIds">): PieceId[] {
   // Only allow promotion into pieces that were actually in the starting
   // game (placed on the board or in either side's reserves). Falls back to
   // canBePromoted pieces if the starting set is unknown (legacy states).
