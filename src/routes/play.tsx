@@ -441,7 +441,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
-              {present && <PresentCard present={present} onKept={badgeKept} />}
+              {present && <PresentCard present={present} onKept={badgeKept} className="scroll-mb-3" />}
               {!present && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
               {!present && askEmail && (
                 <div className="rounded-lg border p-3">
