@@ -9,7 +9,7 @@ import type { Design } from "../types";
 import { fromPlaybook, type Learned } from "./learned";
 import { loadPlaybook } from "./playbook";
 import type { PracticeMessage, PracticeRequest } from "./practice.worker";
-import { loadTraining, saveTraining, type Training } from "./training";
+import { learnedFor, loadTraining, saveTraining, type Training } from "./training";
 import { noTally, verdict, type Tally } from "./verdict";
 
 /** Games before the first new version, and before each one after that. */
@@ -60,12 +60,12 @@ export class Run {
         misses: 0,
         samples: this.t.samples.slice(-FIRST_LESSON / 3),
       };
-    this.base = fromPlaybook(loadPlaybook(id));
+    this.base = learnedFor(id, design).learned ?? fromPlaybook(loadPlaybook(id));
     for (let i = helpers(); i > 0; i--) this.hire(i);
     void this.stayAwake();
   }
 
-  /** What the computer uses now: proven training, or the lessons saved before. */
+  /** What the computer uses now: proven training, the opponent that came with the game, or old lessons. */
   private get now(): Learned {
     return this.t.learned ?? this.base;
   }

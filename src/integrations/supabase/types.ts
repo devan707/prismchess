@@ -655,6 +655,32 @@ export type Database = {
           },
         ]
       }
+      game_opponents: {
+        Row: {
+          game_id: string
+          training: Json
+          updated_at: string
+        }
+        Insert: {
+          game_id: string
+          training: Json
+          updated_at?: string
+        }
+        Update: {
+          game_id?: string
+          training?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_opponents_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "published_games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       match_chat_messages: {
         Row: {
           body: string

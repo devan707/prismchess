@@ -1,8 +1,11 @@
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Play, RotateCcw } from "@/components/icons";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { keepOfficial, officialFrom } from "@/game/ai/official";
 import {
   practicing,
   startPractice,
@@ -17,12 +20,17 @@ import {
   resultInWords,
 } from "@/game/ai/training";
 import type { Design } from "@/game/types";
+import { shipGameOpponent } from "@/lib/opponent.functions";
 
 interface Props {
   id: string;
   design: Design;
   /** Why the game can't be played yet, if it can't. */
   problem?: string | null;
+  /** The shared game this trains for, when the player is the one who made it. */
+  shipTo?: { gameId: string; name: string } | null;
+  /** The game isn't shared yet, and its opponent goes along when it is. */
+  shipsOnShare?: boolean;
 }
 
 const NOW: Record<PracticeProgress["doing"], string> = {
@@ -35,7 +43,9 @@ const NOW: Record<PracticeProgress["doing"], string> = {
 };
 
 /** The computer practices this game against itself, and says what it found out about it. */
-export function PracticePanel({ id, design, problem }: Props) {
+export function PracticePanel({ id, design, problem, shipTo, shipsOnShare }: Props) {
+  const ship = useServerFn(shipGameOpponent);
+  const [shipping, setShipping] = useState(false);
   const [live, setLive] = useState<PracticeProgress | null>(null);
   const [forgot, setForgot] = useState(0);
   const [run, setRun] = useState(() => practicing(id));
@@ -55,6 +65,28 @@ export function PracticePanel({ id, design, problem }: Props) {
   const games = training.sides.w + training.sides.b + training.sides.d;
   const result = resultInWords(training);
 
+  const trained = officialFrom(training);
+
+  const shipIt = async () => {
+    if (!shipTo || !trained) return;
+    const yes = await ask({
+      title: "Put this opponent in the game?",
+      line: `Everyone who plays ${shipTo.name} starts with it. Players who trained their own keep theirs.`,
+      yes: "Put it in",
+    });
+    if (!yes) return;
+    setShipping(true);
+    try {
+      await ship({ data: { gameId: shipTo.gameId, opponent: { ...trained } } });
+      keepOfficial(`published:${shipTo.gameId}`, trained);
+      toast.success("Everyone who plays it now gets this opponent.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't add it. Try again.");
+    } finally {
+      setShipping(false);
+    }
+  };
+
   const forget = async () => {
     const yes = await ask({
       title: "Forget this practice?",
@@ -71,7 +103,7 @@ export function PracticePanel({ id, design, problem }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-sm">
-        The computer plays your game against itself to get better at it, and shows you if one side
+        The computer plays this game against itself to get better at it, and shows you if one side
         has an edge.
       </p>
 
@@ -122,6 +154,16 @@ export function PracticePanel({ id, design, problem }: Props) {
               <h3 className="title-card">Is it better now?</h3>
               <p className="text-sm">{result}</p>
             </section>
+          )}
+          {training.learned && shipsOnShare && (
+            <p className="text-sm text-muted-foreground">
+              When you share this game, this opponent goes along.
+            </p>
+          )}
+          {!running && trained && shipTo && (
+            <Button variant="outline" className="w-full" disabled={shipping} onClick={shipIt}>
+              {shipping ? "One moment…" : "Put this opponent in the game"}
+            </Button>
           )}
           {!running && (
             <Button size="sm" variant="ghost" onClick={forget}>

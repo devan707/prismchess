@@ -160,7 +160,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     setPlaybookState(fresh);
   };
 
-  const trained = variantId && open ? learnedFor(variantId) : null;
+  const trained = variantId && open ? learnedFor(variantId, design) : null;
   const total = state.history.length;
   const noopMove = (_f: Square, _t: Square) => false;
   const noLegal = (_sq: Square | null): MoveTarget[] => [];

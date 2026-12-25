@@ -10,7 +10,7 @@ export const noTally = (): Tally => ({ pairs: 0, points: 0, squares: 0 });
 
 /** Keeps the new version, drops it, or asks for more games. */
 export function verdict(t: Tally, most = 200): "keep" | "drop" | "more" {
-  if (t.pairs < 20) return "more";
+  if (t.pairs < 30) return "more";
   const mean = t.points / t.pairs / 2;
   const spread = Math.max(0.02, t.squares / t.pairs / 4 - mean * mean);
   // How much likelier these results are from a version that scores 56% than from one that scores 50%.

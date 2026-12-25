@@ -2,6 +2,7 @@
 import type { Design, PieceDef } from "../types";
 import { normalizeLearned, type Learned } from "./learned";
 import type { Replies } from "./losses";
+import { officialFor, type Official } from "./official";
 import type { Sample } from "./practice";
 import { edgeFrom, type Tally } from "./verdict";
 
@@ -110,10 +111,22 @@ export function loadTraining(id: string, design: Design): Training {
   return { ...freshTraining(board), learned, proof, replies, losses };
 }
 
-/** What the computer should use in a game: what practice proved, and better moves from its losses. */
-export function learnedFor(id: string): Pick<Training, "learned" | "replies" | "losses"> {
-  const { learned = null, replies = {}, losses = 0 } = read(id) ?? {};
-  return { learned, replies, losses };
+/**
+ * What the computer uses in a game. A player's own copy comes first, then the
+ * opponent that shipped with the game, if it was trained on this very board.
+ */
+export function learnedFor(
+  id: string,
+  design?: Design,
+): Pick<Training, "learned" | "replies" | "losses"> {
+  const own = read(id);
+  const came = officialFor(id);
+  const official = came && (!design || came.board === boardCode(design)) ? came : null;
+  return {
+    learned: own?.learned ?? official?.learned ?? null,
+    replies: { ...official?.replies, ...own?.replies },
+    losses: own?.losses ?? 0,
+  };
 }
 
 /** Saving or sharing a game takes its training along. Newer training replaces older. */
@@ -170,4 +183,19 @@ export function lengthInWords(t: Training): string {
   const moves = Math.max(1, Math.round(t.plies / e.games / 2));
   const draws = Math.round((100 * e.draws) / e.games);
   return `Games last about ${moves} moves each, and ${draws} in 100 are draws.`;
+}
+
+const games = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"}`;
+
+/** Who a player is about to face, in a sentence or two. */
+export function opponentInWords(own: Training, official: Official | null): string {
+  const practiced = own.sides.w + own.sides.b + own.sides.d;
+  const first = own.learned
+    ? "This is your own copy, and it got better from practice."
+    : official?.learned
+      ? `It trained for this game over ${games(official.games)} against itself.`
+      : practiced
+        ? "It practiced this game, and plays best the way it always has."
+        : "It hasn't practiced this game yet.";
+  return own.losses ? `${first} It also learned from ${games(own.losses)} you won.` : first;
 }
