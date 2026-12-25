@@ -280,10 +280,10 @@
   /* A phone on its side: the board on the left, everything else beside it. */
   @variant sideways {
     --board: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
-    grid-auto-rows: min-content;
-    align-content: space-evenly;
+    --beside: clamp(12rem, 36%, 18rem);
+    position: relative;
+    justify-content: space-evenly;
+    padding-left: calc(100% - var(--beside) - 0.5rem);
   }
 }
 @utility game-board {
@@ -300,9 +300,9 @@
     flex: 1;
   }
   @variant sideways {
-    grid-column: 1;
-    grid-row: 1 / 99;
-    height: calc(100dvh - 7.5rem);
+    position: absolute;
+    inset: 0.25rem auto 0.25rem 0.5rem;
+    width: calc(100% - var(--beside) - 1.5rem);
   }
 }
 /* While such a game is open: no scrolling, and no pull to refresh. */
