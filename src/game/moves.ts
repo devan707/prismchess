@@ -1309,7 +1309,9 @@ export function attackSquaresFrom(state: GameState, from: Square): Square[] {
   // paint orange "threat" dots on squares the piece can't actually reach
   // (e.g. a pinned assassin / dragon / archer). For enemy inspection we
   // still show the raw pseudo threat pattern.
-  const useLegal = piece.color === state.turn && !state.pendingHand;
+  // Halfway through a two-step move, only the piece that is moving may go on.
+  const ph = state.pendingHand;
+  const useLegal = piece.color === state.turn && (!ph || (ph.r === from.r && ph.c === from.c));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (r === from.r && c === from.c) continue;
@@ -1658,6 +1660,20 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
 }
 
 export function legalMovesFrom(state: GameState, from: Square): Move[] {
+  const out = safeMovesFrom(state, from);
+  const ph = state.pendingHand;
+  if (out.length === 0 && ph && ph.r === from.r && ph.c === from.c) {
+    // A first step is only allowed when the turn can still end well, so this is just for games
+    // saved before that rule: let the turn end where the piece stands.
+    const p = state.board[from.r]?.[from.c];
+    if (p && (p.id === "H" || p.id === "G" || p.id === "L") && p.color === state.turn) {
+      out.push({ from, to: from, piece: p, kind: "handPass" });
+    }
+  }
+  return out;
+}
+
+function safeMovesFrom(state: GameState, from: Square): Move[] {
   const p = state.board[from.r][from.c];
   if (!p || p.color !== state.turn) return [];
   // King's Hand mid-turn lock: only the KH that just moved may move, and
@@ -1704,13 +1720,17 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
       }
       if (m.piece.color !== enemyColor) return false;
     }
-    // First-of-two King's Hand move: defer own-king safety to the second
-    // step. Otherwise enforce it now (board pre-prism-flip).
+    // First-of-two King's Hand move: the king only has to be safe once the
+    // turn is over, so this step may leave it in check as long as staying here
+    // or some second step puts that right. Otherwise enforce it now (board
+    // pre-prism-flip).
     // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
-    // steps — they can never move into or pass through check. Only the
-    // non-royal King's Hand (H) defers safety to its second step.
+    // steps — they can never move into or pass through check.
     const isFirstHand = !state.pendingHand && m.piece.id === "H" && m.kind !== "handDouble";
-    if (isFirstHand) return true;
+    if (isFirstHand) {
+      const halfway = applyMoveToState(state, m);
+      return !inCheck(halfway, state.turn) || safeMovesFrom(halfway, m.to).length > 0;
+    }
     const preFlipBoard = applyMoveToBoard(state.board, m);
     if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
     // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
@@ -1730,11 +1750,9 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
 
   // King's Hand 2nd step is OPTIONAL: always offer a "stay put" pass move
   // so the player (and AI) can end the turn here without making another
-  // king-step. Royals (G/L) skip this if it would leave them in check —
-  // standing in check is illegal even for a pass.
+  // king-step. Not while the own king is in check: a turn can't end that way.
   if (state.pendingHand && (p.id === "H" || p.id === "G" || p.id === "L")) {
-    const passOk = (p.id === "H") || !inCheck(state, state.turn);
-    if (passOk) {
+    if (!inCheck(state, state.turn)) {
       filtered.push({ from, to: { r: from.r, c: from.c }, piece: p, kind: "handPass" });
     }
   }
@@ -1827,19 +1845,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
 
 export function allLegalMoves(state: GameState): Move[] {
   const out: Move[] = [];
-  if (state.pendingHand) {
-    const ph = state.pendingHand;
-    out.push(...legalMovesFrom(state, ph));
-    // If the KH has no legal second step (extremely rare — surrounded), allow
-    // a forced pass so the turn can still end.
-    if (out.length === 0) {
-      const p = state.board[ph.r]?.[ph.c];
-      if (p && (p.id === "H" || p.id === "G" || p.id === "L") && p.color === state.turn) {
-        out.push({ from: ph, to: ph, piece: p, kind: "handPass" });
-      }
-    }
-    return out;
-  }
+  if (state.pendingHand) return legalMovesFrom(state, state.pendingHand);
   for (let r = 0; r < state.board.length; r++) {
     for (let c = 0; c < state.board[0].length; c++) {
       const p = state.board[r][c];

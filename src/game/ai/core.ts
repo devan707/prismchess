@@ -1120,7 +1120,24 @@ export class Position {
     }
 
     this.finish(kind, from, to, flip, newEp, newPending, them, base);
+    if (newPending >= 0 && !T.royal && !this.handCanSave()) {
+      this.unmake();
+      return false;
+    }
     return true;
+  }
+
+  /** After a King's Hand's first step: is the own king safe, or can the second step make it so? */
+  private handCanSave(): boolean {
+    if (!this.royalAttacked(this.stm)) return true;
+    const steps = new Int32Array(64);
+    const n = this.gen(steps);
+    for (let i = 0; i < n; i++)
+      if (this.make(steps[i])) {
+        this.unmake();
+        return true;
+      }
+    return false;
   }
 
   /** Second half of a royal two-step once both squares are known to be safe. */
@@ -1511,7 +1528,7 @@ export class Position {
       const T = R.types[typeOf(code)];
       if (!T.hand) return 0;
       n = this.genPiece(s, code, T, out, 0, false);
-      if (!T.royal || !this.royalAttacked(us)) out[n++] = mk(s, s, K_PASS);
+      if (!this.royalAttacked(us)) out[n++] = mk(s, s, K_PASS);
       return n;
     }
     const l = this.list[us];
