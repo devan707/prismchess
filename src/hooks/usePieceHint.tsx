@@ -68,4 +68,9 @@ export function usePieceHint(state: GameState, { picked, off, beside }: { picked
   };
 }
 
-export const TapHint = () => <span className="block truncate text-xs leading-5 text-muted-foreground">Tap a piece to see what it does.</span>;
+export const TapHint = () => (
+  <span className="block truncate text-xs leading-5 text-muted-foreground">
+    <span className="short:hidden">Tap a piece to see what it does.</span>
+    <span className="hidden short:inline">Tap a piece for details.</span>
+  </span>
+);

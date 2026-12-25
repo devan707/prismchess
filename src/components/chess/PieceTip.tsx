@@ -92,24 +92,26 @@ export function PieceTip({
       <SheetTrigger asChild>
         <button
           type="button"
-          className="@container -ml-1 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-ml-1 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-piece-tile">
             <PieceById id={piece.id} color={piece.color} def={def} className="h-7 w-7" />
           </span>
-          <span className="min-w-0 flex-1">
+          <span className={cn("min-w-0", !hint && "flex-1")}>
             {/* One line. What doesn't fit goes under it whole, out of sight, last things first. */}
             <span className="flex h-5 flex-wrap gap-x-1.5 overflow-hidden text-sm font-semibold leading-5">
               <span className="max-w-full truncate">{name}</span>
               <Gift id={piece.id} def={def} />
-              {worth && <span className="font-normal text-muted-foreground">{worth}</span>}
+              {worth && !hint && <span className="font-normal text-muted-foreground">{worth}</span>}
             </span>
             <span className="block truncate text-xs leading-4 text-muted-foreground">{inShort(def)}</span>
           </span>
-          <span className={cn("flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-full border border-foreground/40 bg-secondary text-xs font-semibold text-foreground", hint && "border-primary @min-[19.5rem]:pl-2 @min-[19.5rem]:pr-1.5")}>
-            {/* Only as much of it as leaves the line about the piece whole. */}
-            {hint && <><span className="hidden @min-[23rem]:inline">Tap for more</span><span aria-hidden className="hidden @min-[19.5rem]:inline @min-[23rem]:hidden">More</span></>}
-            <Info aria-hidden className="h-4 w-4" />
+          {/* "Tap for more" gets the room that the piece leaves: all of it, only "more", or none. */}
+          <span className={cn("flex h-7 min-w-7 flex-wrap items-center gap-x-1 overflow-hidden", hint ? "flex-1 flex-row-reverse" : "shrink-0")}>
+            <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-secondary text-foreground", hint ? "border-primary" : "border-foreground/40")}>
+              <Info aria-hidden className="h-4 w-4" />
+            </span>
+            {hint && ["more", "Tap for"].map((word) => <span key={word} className="h-7 shrink-0 whitespace-nowrap text-xs font-semibold leading-7 text-foreground">{word}</span>)}
           </span>
         </button>
       </SheetTrigger>

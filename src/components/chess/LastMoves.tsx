@@ -65,7 +65,7 @@ export function LastMoves({ state, shown, names, onGo }: { state: GameState; sho
             >
               {moves.map(({ move, where }, i) => (
                 <span key={shown.history.length + i} className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="flex h-5 w-5 rounded-sm bg-piece-tile p-px">
+                  <span className="flex h-6 w-6 rounded-sm bg-piece-tile p-px">
                     <PieceGlyph piece={move.piece} def={shown.registry[move.piece.id]} className="h-full w-full" />
                   </span>
                   {where}
