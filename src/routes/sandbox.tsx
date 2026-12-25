@@ -13,9 +13,11 @@ import {
   buildDefaultDesign,
   buildUserPresetPlacements,
   deleteUserPreset,
+  draftId,
   extractPresetFromDesign,
   juggPartnerCandidates,
   loadUserPresets,
+  oldDraftId,
   PRESETS,
   saveCurrentMeta,
   saveDesign,
@@ -23,6 +25,7 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { copyLessons, keepDraftLessons } from "@/game/ai/playbook";
 import { saveSavedGame } from "@/game/library";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
@@ -374,8 +377,10 @@ function Sandbox() {
     if (validationError) { toast.error(validationError); return; }
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
     saveDesign(design);
+    const id = draftId(design);
+    keepDraftLessons(oldDraftId(design), id, new Set(design.placements.map((p) => p.pieceId)));
     saveCurrentMeta({
-      id: `draft:${design.rows}x${design.cols}:${design.placements.length}`,
+      id,
       name,
       description,
       tutorial: buildBaseTutorial({ name, description, design }),
@@ -395,7 +400,8 @@ function Sandbox() {
     try {
       toast.info("Saving, and drawing the tutorial…");
       const tutorial = await buildTutorialBestEffort(name, desc);
-      saveSavedGame(name, design, { description: desc, tutorial });
+      const saved = saveSavedGame(name, design, { description: desc, tutorial });
+      copyLessons(draftId(design), `saved:${saved.id}`);
       toast.success(`Saved "${name}"`);
       setSaveName("");
       setDescription("");
@@ -428,6 +434,7 @@ function Sandbox() {
         },
       });
       setPublishedGameId(res.id);
+      copyLessons(draftId(design), `published:${res.id}`);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");

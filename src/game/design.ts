@@ -292,6 +292,61 @@ export function loadDesign(): Design | null {
   } catch { return null; }
 }
 
+/** Two 32-bit halves of a small, stable text hash. Not for secrets. */
+function hashText(text: string): string {
+  let a = 0xdeadbeef,
+    b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+
+/** JSON with keys in order, so the same thing always gives the same text. */
+function steady(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(steady).join()}]`;
+  if (x && typeof x === "object")
+    return `{${Object.entries(x)
+      .filter(([, v]) => v !== undefined)
+      .sort(([p], [q]) => (p < q ? -1 : 1))
+      .map(([k, v]) => `${k}:${steady(v)}`)
+      .join()}}`;
+  return JSON.stringify(x) ?? "";
+}
+
+/**
+ * The name a board that hasn't been saved is remembered by, for what the
+ * computer learns. It covers the board size, which pieces each side has and how
+ * they move, so two different games never share lessons. Where the pieces
+ * stand, and how they look, are left out: moving a pawn in the builder
+ * shouldn't make the computer forget.
+ */
+export function draftId(design: Design): string {
+  const counts: Record<string, number> = {};
+  for (const p of design.placements) {
+    const k = `${p.color}${p.pieceId}`;
+    counts[k] = (counts[k] ?? 0) + 1;
+  }
+  const waiting = (color: "w" | "b") =>
+    Object.fromEntries(Object.entries(design.reserves?.[color] ?? {}).filter(([, n]) => n));
+  const w = waiting("w"),
+    b = waiting("b");
+  const used = new Set([...design.placements.map((p) => p.pieceId), ...Object.keys(w), ...Object.keys(b)]);
+  const rules = (design.customPieces ?? [])
+    .filter((d) => used.has(d.id))
+    .sort((x, y) => (x.id < y.id ? -1 : 1))
+    .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted]);
+  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules]))}`;
+}
+
+/** What unsaved boards were remembered by before: many different games shared one. */
+export const oldDraftId = (design: Design) =>
+  `draft:${design.rows}x${design.cols}:${design.placements.length}`;
+
 const META_KEY = "designer:currentMeta";
 export interface CurrentGameMeta {
   id: string;
