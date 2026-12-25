@@ -24,4 +24,40 @@ export const BUILTIN_OPPONENTS: Record<string, Official> = {
     replies: {},
     losses: 0,
   },
+  "builtin:knights-5": {
+    board: "aer63y",
+    learned: {
+      worth: { N: 1.106, P: 0.624 },
+      judgement: {
+        mobility: 0.807,
+        kingRing: 0.836,
+        passed: 0.684,
+        shield: 0.821,
+        pawnShape: 0.837,
+        pair: 0.822,
+      },
+    },
+    proof: { score: 56, games: 600 },
+    games: 1012,
+    replies: {},
+    losses: 0,
+  },
+  "builtin:house-of-mirrors-8": {
+    board: "o2cyrg",
+    learned: {
+      worth: { B: 1.308, E: 0.627, P: 1.494, Q: 1.189, V: 0.552 },
+      judgement: {
+        mobility: 1.151,
+        kingRing: 1.104,
+        passed: 1.133,
+        shield: 1.068,
+        pawnShape: 1.042,
+        pair: 1.151,
+      },
+    },
+    proof: { score: 87, games: 800 },
+    games: 1377,
+    replies: {},
+    losses: 0,
+  },
 };
