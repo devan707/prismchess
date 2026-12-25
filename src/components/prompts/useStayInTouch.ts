@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { closedReminders, closeReminder } from "@/lib/get-started";
 import { askToInstall, closeInstallCard, useInstallWay } from "@/lib/install";
@@ -12,6 +12,7 @@ export interface StayInTouch {
   known: boolean;
   /** The iPhone steps are up. */
   steps: boolean;
+  /** The browser is asking now, or we're setting it up. */
   busy: boolean;
   /** The one button. */
   go: () => Promise<void>;
@@ -42,8 +43,11 @@ export function useStayInTouch(moment: Moment, now: boolean, onDone?: () => void
   // Once they've tapped, what's left to do no longer follows the browser.
   const offer = now && user ? asked ?? offerFor(way, pushState()) : null;
 
+  // The browser's question can be answered long after they moved on here.
+  const over = useRef(false);
   const finish = useCallback((yes: boolean) => {
-    if (!user) return;
+    if (!user || over.current) return;
+    over.current = true;
     noteAnswered(user, moment);
     if (!yes) void closeReminder(moment === "visit" ? "notify" : "notify-again");
     // The small home screen card has nothing to add to this.
