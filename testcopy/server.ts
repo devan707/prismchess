@@ -247,6 +247,13 @@ Bun.serve<WsData>({
       const up = await fetch(`${REST}/published_games?select=id&limit=1`).then((r) => r.ok, () => false);
       return new Response(up ? "ok" : "starting", { status: up ? 200 : 503 });
     }
+    // Shows the pages with no forum topics. /empty-forum?back=1 brings the made-up topics back.
+    if (u.pathname === "/empty-forum") {
+      await sql`create table if not exists held_topics as select id, category from public.forum_topics`;
+      if (u.searchParams.get("back")) await sql`update public.forum_topics t set category = h.category from held_topics h where h.id = t.id`;
+      else await sql`update public.forum_topics set category = 'updates'`;
+      return new Response("ok");
+    }
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);

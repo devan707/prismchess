@@ -71,7 +71,9 @@ null-move pruning, late-move reductions and killer / history ordering.
 - **Coaching.** Lessons saved from the post-game chat (piece worth, caution,
   squares to guard) still count. Past trade results no longer change what pieces
   are worth: players win most games, so that only marked every piece down, and
-  it lost about 45 rating points in test games.
+  it lost about 45 rating points in test games. Guarded squares count for a tenth
+  of their saved strength, and less than a pawn all together: at full strength,
+  one square by each king cut the score to 25% of 104 games.
 
 ### Levels
 

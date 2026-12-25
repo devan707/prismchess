@@ -199,7 +199,8 @@ function SignatureCard({ id, name, src, line }: { id: string; name: string; src?
   return (
     <Card className="flex h-full flex-col overflow-hidden transition hover:border-foreground/40">
       <GameCover name={name} id={id} src={src} lines={3} className="aspect-[4/3]" />
-      <p className="line-clamp-2 p-3 text-sm text-muted-foreground">{line}</p>
+      {/* The space around it stays outside, or a third line peeks out under the two. */}
+      <div className="p-3"><p className="line-clamp-2 text-sm text-muted-foreground">{line}</p></div>
     </Card>
   );
 }
