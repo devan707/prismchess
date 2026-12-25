@@ -45,6 +45,7 @@ import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
+import { linesHere } from "@/game/explain";
 import { secondStepLine } from "@/game/moves";
 import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
@@ -306,12 +307,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const [tipsOn] = useState(() => loadDefaultPrefs().showTips);
   const heldPiece = held && timeline.shown.board[held.r]?.[held.c];
   const heldDef = heldPiece && state.registry[heldPiece.id];
+  const extra = heldDef ? linesHere(heldDef.id, state) : undefined;
   useStillPage(oneScreen);
   const beside = useBeside(state) && oneScreen;
   const hint = usePieceHint(state, { picked: !!heldPiece, off: !tipsOn || !oneScreen, beside });
   const tip = !tipsOn || !heldPiece || !heldDef ? undefined
-    : beside ? <PieceBeside piece={heldPiece} def={heldDef} />
-    : <PieceTip piece={heldPiece} def={heldDef} hint={hint.more} />;
+    : beside ? <PieceBeside piece={heldPiece} def={heldDef} extra={extra} />
+    : <PieceTip piece={heldPiece} def={heldDef} extra={extra} hint={hint.more} />;
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {

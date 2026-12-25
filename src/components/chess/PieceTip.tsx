@@ -36,8 +36,10 @@ const worthOf = (piece: Piece, def: PieceDef) => {
 };
 
 /** The whole card: where it goes, in a picture and in words. */
-function PieceCard({ piece, def, more, className }: { piece: Piece; def: PieceDef; more?: string; className?: string }) {
+function PieceCard({ piece, def, extra, className }: { piece: Piece; def: PieceDef; extra?: string[]; className?: string }) {
   const worth = worthOf(piece, def);
+  // The maker's own words. Ours are the lines.
+  const story = PIECE_LIBRARY[piece.id] ? null : def.description;
   return (
     <div className={cn("space-y-3", className)}>
       {PIECE_LIBRARY[piece.id] && buildDiagram(piece.id) ? (
@@ -47,22 +49,22 @@ function PieceCard({ piece, def, more, className }: { piece: Piece; def: PieceDe
           <PieceReachPreview def={def} size={9} />
         </div>
       )}
-      <HowItMoves def={def} />
-      {more && <p className="text-sm">{more}</p>}
+      <HowItMoves def={def} extra={extra} />
+      {story && <p className="text-sm">{story}</p>}
       {worth && <p className="text-sm">Worth {worth}.</p>}
     </div>
   );
 }
 
 /** The card of the piece in hand, beside the board where there's room for it. */
-export function PieceBeside({ piece, def, more = def.description }: { piece: Piece; def: PieceDef; more?: string }) {
+export function PieceBeside({ piece, def, extra }: { piece: Piece; def: PieceDef; extra?: string[] }) {
   return (
     <section aria-live="polite" className="prism-panel rounded-xl border p-4">
       <h2 className="title-card flex items-center gap-2">
         <PieceById id={piece.id} color={piece.color} def={def} className="h-9 w-9 shrink-0" />
         {nameOf(piece, def)}
       </h2>
-      <PieceCard piece={piece} def={def} more={more} className="mt-3" />
+      <PieceCard piece={piece} def={def} extra={extra} className="mt-3" />
     </section>
   );
 }
@@ -71,13 +73,13 @@ export function PieceBeside({ piece, def, more = def.description }: { piece: Pie
 export function PieceTip({
   piece,
   def,
-  more = def.description,
+  extra,
   hint,
 }: {
   piece: Piece;
   def: PieceDef;
-  /** The whole text about it, for the sheet. */
-  more?: string;
+  /** What else the card says in this game. */
+  extra?: string[];
   /** Says that a tap shows more, for someone who hasn't found the card yet. */
   hint?: boolean;
 }) {
@@ -132,7 +134,7 @@ export function PieceTip({
         <SheetHeader>
           <SheetTitle>{name}</SheetTitle>
         </SheetHeader>
-        <PieceCard piece={piece} def={def} more={more} className="mx-auto mt-4 max-w-lg" />
+        <PieceCard piece={piece} def={def} extra={extra} className="mx-auto mt-4 max-w-lg" />
       </SheetContent>
     </Sheet>
   );

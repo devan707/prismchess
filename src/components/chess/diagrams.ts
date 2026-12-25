@@ -30,8 +30,6 @@ interface Diagram {
   magic?: string;
   /** Pieces of its own side, to show what the magic is for. */
   friends?: Array<{ r: number; c: number; id: PieceId }>;
-  /** Optional one-line note (used for pieces that can't be drawn — Portal, Dragon, Barricade). */
-  note?: string;
   /** Optional worked example with friendlies/enemies, for path-dependent pieces. */
   scenario?: Scenario;
 }
@@ -67,14 +65,13 @@ export function buildDiagram(id: PieceId): Diagram | null {
 
   switch (id) {
     case "K":
-    case "H":
       for (const [dr, dc] of ALL8) markers.push({ r: cr + dr, c: cc + dc, type: "b" });
       return { rows, cols, center, markers };
+    case "H":
     case "G":
     case "L": {
-      // Regent / Lich King: TWO king-steps per turn (the second is optional). Show every square reachable in
-      // up to 2 king-steps (Chebyshev ≤ 2) — the full 5×5 ring around the
-      // piece. Royal: must not end the turn in check.
+      // King's Hand / Regent / Lich King: TWO king-steps per turn (the second is optional). Show every
+      // square reachable in up to 2 king-steps (Chebyshev ≤ 2) — the full 5×5 ring around the piece.
       const m: Array<{ r: number; c: number; type: Marker }> = [];
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
@@ -82,16 +79,7 @@ export function buildDiagram(id: PieceId): Diagram | null {
           m.push({ r: cr + dr, c: cc + dc, type: "b" });
         }
       }
-      return {
-        rows,
-        cols,
-        center,
-        markers: m,
-        note:
-          id === "L"
-            ? "The Lich King takes one or two steps each turn. Neither may put it in check."
-            : "The Regent takes one or two steps each turn. Neither may put it in check.",
-      };
+      return { rows, cols, center, markers: m };
     }
     case "Q":
       for (const [dr, dc] of ALL8) ray(markers, cr, cc, dr, dc, 3, "b");
@@ -192,8 +180,7 @@ export function buildDiagram(id: PieceId): Diagram | null {
           { r: 1, c: 2 }, // step 2: NE (45° turn)
           { r: 1, c: 2 }, // placeholder — overwritten below
         ],
-        caption:
-          "Three steps in one turn. The first two squares must be empty, and it can take a piece on the third. It can't walk in one straight line or turn back sharply, and it can't reach the squares right next to it.",
+        caption: "For example, past its own Pawn to capture a Rook.",
       };
       // Better-shaped scenario: NW → N → NE (each turn = 45°) lands on a
       // square 2 NW + 0 from start? Use a clean curve: N → NE → NW.
@@ -264,7 +251,6 @@ export function buildDiagram(id: PieceId): Diagram | null {
             { r: cr + dr * 2, c: cc + dc * 2, type: "s" as Marker },
           ]),
         ],
-        note: "It can also fly to any empty square on the board.",
       };
     case "X":
       return {
@@ -272,7 +258,6 @@ export function buildDiagram(id: PieceId): Diagram | null {
         cols: 3,
         center: [{ r: 1, c: 1 }],
         markers: [],
-        note: "Put it on an empty square right in front of one of your own pieces. It never moves.",
       };
     case "T":
       return {
@@ -290,7 +275,6 @@ export function buildDiagram(id: PieceId): Diagram | null {
           { r: 4, c: 3, id: "P" },
         ],
         magic: "Swaps places",
-        note: "It trades places with one of your own pieces, anywhere on the board.",
       };
     case "Y": {
       // 3x3 with the Prism in the center; all 8 neighbors are the rainbow aura.
@@ -303,7 +287,6 @@ export function buildDiagram(id: PieceId): Diagram | null {
         center: [{ r: cr2, c: cc2 }],
         markers: m,
         magic: "Changes a piece's color",
-        note: "A piece that passes through one of these 8 squares changes sides, and so does every piece still on them at the end of each turn. Kings, Juggernauts, Portals, Wizards and Necromancers don't change.",
       };
     }
     default:
