@@ -883,7 +883,7 @@ export type Database = {
           author_id: string
           created_at: string
           id: string
-          piece_id: string
+          piece_id: string | null
           request_text: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -895,7 +895,7 @@ export type Database = {
           author_id: string
           created_at?: string
           id?: string
-          piece_id: string
+          piece_id?: string | null
           request_text: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -907,7 +907,7 @@ export type Database = {
           author_id?: string
           created_at?: string
           id?: string
-          piece_id?: string
+          piece_id?: string | null
           request_text?: string
           reviewed_at?: string | null
           reviewed_by?: string | null

@@ -9,6 +9,7 @@ import { saveLookPrefs, useLookPrefs, type LookPrefs } from "@/looks/prefs";
 import { pullLookPrefs, pushLookPrefs } from "@/looks/sync";
 import type { PieceLook, VariantArt } from "@/looks/types";
 import { LookPickerDialog } from "./LookPicker";
+import { SkinRequest } from "./SkinRequest";
 import { BoardPicker, BoardSample, SetPicker, SetSample } from "./SetPicker";
 
 /** Who a choice is for: this player's own screen, or everyone who opens the game. */
@@ -62,6 +63,7 @@ export function LooksPanel({ art, maker }: Props) {
         </p>
       )}
       {maker && everyone ? <ForEveryone art={art ?? {}} maker={maker} /> : <ForMe art={art} />}
+      <SkinRequest />
     </div>
   );
 }

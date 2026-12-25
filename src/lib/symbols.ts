@@ -7,4 +7,4 @@ export const SYMBOLS = [
 ];
 
 /** Said wherever someone can upload a picture of their own. */
-export const PICTURE_LINE = "Others see a symbol right away. We check uploaded pictures first. Yours doesn't need to be a photo of you.";
+export const PICTURE_LINE = "Others see a symbol or piece right away. We check uploaded pictures first. Yours doesn't need to be a photo of you.";

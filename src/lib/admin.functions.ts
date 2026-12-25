@@ -474,11 +474,11 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
       .limit(200);
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as Array<{
-      id: string; piece_id: string; author_id: string; request_text: string;
+      id: string; piece_id: string | null; author_id: string; request_text: string;
       status: string; admin_note: string | null; created_at: string;
       reviewed_at: string | null; reviewed_by: string | null;
     }>;
-    const pieceIds = Array.from(new Set(rows.map((r) => r.piece_id)));
+    const pieceIds = Array.from(new Set(rows.map((r) => r.piece_id).filter((id): id is string => !!id)));
     const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
     const [{ data: pieces }, { data: profs }] = await Promise.all([
       pieceIds.length
@@ -492,7 +492,7 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     const profMap = new Map((profs ?? []).map((p: any) => [p.id, p as { id: string; username: string; display_name: string | null }]));
     return rows.map((r) => ({
       ...r,
-      piece: pieceMap.get(r.piece_id) ?? null,
+      piece: (r.piece_id && pieceMap.get(r.piece_id)) || null,
       author: profMap.get(r.author_id) ?? null,
     }));
   });
@@ -520,7 +520,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
         reviewed_at: new Date().toISOString(),
       })
       .eq("id", data.requestId)
-      .select("author_id, piece:custom_pieces(name, slug)")
+      .select("author_id, piece_id, piece:custom_pieces(name, slug)")
       .single();
     if (error) throw new Error(error.message);
     // Players never see admin_note itself. They get it as a message they can
@@ -532,7 +532,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",
-        title: piece ? `About your request for "${piece.name}"` : "About your request",
+        title: piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request",
         body: data.adminNote,
         link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
       });

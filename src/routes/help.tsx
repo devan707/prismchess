@@ -107,7 +107,7 @@ function HelpPage() {
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
             <SupportForm />
             <p className="text-xs text-muted-foreground">
-              Want something new for a piece you made? Use the special request box in the piece builder.
+              Want something new for a piece you made? Use the special request box in the piece builder. For a new board or chess set, open Looks and tap Request a skin.
             </p>
           </div>
         </section>

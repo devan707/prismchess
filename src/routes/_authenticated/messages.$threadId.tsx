@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send } from "@/components/icons";
@@ -77,7 +78,7 @@ function ThreadPage() {
         {other ? (
           <Link to="/u/$username" params={{ username: other.username }} className="flex min-h-11 min-w-0 items-center gap-2 hover:underline">
             <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-              {other.avatar ?? other.username[0]?.toUpperCase()}
+              <AvatarFace avatar={other.avatar} name={other.username} />
             </div>
             <div className="min-w-0">
               <div className="font-medium truncate">{other.display_name ?? other.username}</div>
