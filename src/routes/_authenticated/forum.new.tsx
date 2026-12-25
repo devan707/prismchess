@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Gamepad2, X } from "@/components/icons";
 import { toast } from "sonner";
+import type { Post } from "@/lib/post";
 
 export const Route = createFileRoute("/_authenticated/forum/new")({
   head: () => ({ meta: [{ title: "New topic · Prism Chess" }] }),
@@ -21,13 +22,14 @@ export const Route = createFileRoute("/_authenticated/forum/new")({
 });
 
 const SHARE_KEY = "forum:pendingShare";
-type PendingShare = { design: unknown; name: string };
+/** A board of their own, or a game or piece that everyone can open. */
+type PendingShare = { name: string; design?: unknown; post?: Post };
 
-/** A game someone chose to post, left here by the share menu on the play page. */
+/** What someone chose to post, left here by the share box. */
 function readShare(): PendingShare | null {
   try {
     const parsed = JSON.parse(localStorage.getItem(SHARE_KEY) ?? "null") as PendingShare | null;
-    return parsed?.design && typeof parsed.name === "string" ? { ...parsed, name: parsed.name.slice(0, 80) } : null;
+    return (parsed?.design || parsed?.post?.id) && typeof parsed.name === "string" ? { ...parsed, name: parsed.name.slice(0, 80) } : null;
   } catch {
     return null;
   }
@@ -39,7 +41,7 @@ function NewTopicPage() {
   const { isModOrAdmin } = useIsAdmin();
   const [share, setShare] = useState<PendingShare | null>(readShare);
   const [title, setTitle] = useState(share?.name ?? "");
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(share?.post ? `Take a look at ${share.name}.` : "");
   const [featured, setFeatured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [me, setMe] = useState<{ name: string } | null>(null);
@@ -65,7 +67,8 @@ function NewTopicPage() {
           title: title.trim(),
           body: body.trim(),
           isFeatured: featured,
-          sharedDesign: share ? { design: share.design, name: share.name } : undefined,
+          sharedDesign: share?.design ? { design: share.design, name: share.name } : undefined,
+          shared: share?.post ? ({ kind: share.post.kind, id: share.post.id } as never) : undefined,
         },
       });
       localStorage.removeItem(SHARE_KEY);
@@ -84,9 +87,9 @@ function NewTopicPage() {
           <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 py-1 pl-3 pr-1 text-sm">
             <span className="inline-flex min-w-0 items-center gap-2">
               <Gamepad2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-              <span className="truncate">Your game <strong>{share.name}</strong> goes with this post</span>
+              <span className="truncate">{share.post ? "" : "Your game "}<strong>{share.name}</strong> goes with this post</span>
             </span>
-            <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={clearShare} aria-label="Take the game off this post">
+            <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={clearShare} aria-label="Take it off this post">
               <X className="h-4 w-4" />
             </Button>
           </div>

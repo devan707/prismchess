@@ -11,20 +11,20 @@ import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
 import {
   getPieceBySlug,
-  likePiece,
   listPieceShowcases,
   createPieceShowcase,
 } from "@/lib/piece-builder.functions";
-import { markLinkRead } from "@/lib/notifications.functions";
+import { CommentsSection } from "@/components/social/CommentsSection";
+import { countsOf, SocialRow } from "@/components/social/SocialRow";
+import { piecePost } from "@/lib/post";
 import { getAccountUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { ReportDialog } from "@/components/social/ReportDialog";
-import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
 import { HiddenNote } from "@/components/HiddenNote";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Heart, MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
+import { MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
@@ -79,25 +79,17 @@ function PieceDetail() {
   const [showcaseTitle, setShowcaseTitle] = useState(`Check out my piece: ${piece.name}`);
   const [showcaseBody, setShowcaseBody] = useState("");
   const [posting, setPosting] = useState(false);
-  const like = useServerFn(likePiece);
   const listShowcases = useServerFn(listPieceShowcases);
   const createShowcase = useServerFn(createPieceShowcase);
 
   useEffect(() => {
     getAccountUser().then((u) => {
       setAuthed(!!u);
-      // Seeing the page answers its notices in the bell.
-      if (u) markLinkRead({ data: { link: `/pieces/${piece.slug}` } }).catch(() => {});
     });
     void listShowcases({ data: { pieceId: piece.id } }).then((r) => setShowcases(r as never));
   }, [piece.id, piece.slug, listShowcases]);
 
-  const onLike = async () => {
-    if (!authed) { navigate(signInTo()); return; }
-    try { await like({ data: { pieceId: piece.id } }); toast.success("Liked"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't like"); }
-  };
-
+  const post = piecePost(piece);
   const submitShowcase = async () => {
     if (!authed) { navigate(signInTo()); return; }
     if (showcaseTitle.trim().length < 3) { toast.error("Title is too short."); return; }
@@ -158,8 +150,6 @@ function PieceDetail() {
             <Button asChild className="flex-1" title="Start your own piece from this one. The original stays as it is.">
               <Link to="/pieces/new" search={{ from: piece.slug }}><Wand2 /> Remix</Link>
             </Button>
-            <ShareGameButton path={`/pieces/${piece.slug}`} name={piece.name} size="default" />
-            <Button variant="outline" onClick={onLike} aria-label={`Like, ${piece.like_count} so far`}><Heart /> {piece.like_count}</Button>
             {authed && <ReportDialog targetType="piece" targetId={piece.id} size="icon" label="" />}
           </div>
           {isModOrAdmin && (
@@ -205,6 +195,9 @@ function PieceDetail() {
               />
             </div>
           )}
+          <SocialRow post={post} given={countsOf(piece)} off={piece.comments_off}
+            onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })}
+            className="-mx-2.5 -mb-3 border-t pt-1" />
         </Card>
 
         {/* How it moves */}
@@ -217,6 +210,8 @@ function PieceDetail() {
             hideHeader
           />
         </section>
+
+        <CommentsSection post={post} />
 
         {/* Forum showcases */}
         <section className="prism-panel space-y-3 rounded-xl border p-4">

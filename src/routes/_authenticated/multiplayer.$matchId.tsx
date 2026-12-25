@@ -41,6 +41,9 @@ import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
 import { FirstGame } from "@/components/prompts/FirstGame";
+import { AfterGame } from "@/components/social/AfterGame";
+import { ShareMineLine } from "@/components/designer/ShareAsk";
+import { hostedGame } from "@/lib/share-ask";
 import { YourMove } from "@/components/prompts/YourMove";
 import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
@@ -386,6 +389,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const finished = amPlayer && match.status === "finished";
   useEffect(() => { if (finished) noteFinished(); }, [finished]);
   const [present, badgeKept] = usePresent(match.design, finished && wasPlayed(state.history.length, match.result_reason));
+  // They brought a game they made themselves. Known only on the device that posted it.
+  const ownGame = useMemo(() => (finished ? hostedGame(matchId, match) : null), [finished, matchId, match]);
   const firstGame = useReminder("first-game", finished && !playingAsGuest);
 
   // Ratings are only for finished games: during play they would be cheating.
@@ -723,6 +728,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               )}
               <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
             </div>
+            {/* A guest is asked about an account below, and one thing at a time. */}
+            {amPlayer && !playingAsGuest && state.history.length > 0 && <AfterGame matchId={matchId} />}
+            {amPlayer && !playingAsGuest && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
             </div>
           </div>
         )}

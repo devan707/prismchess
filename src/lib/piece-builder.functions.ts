@@ -279,7 +279,7 @@ export const getMyPieceBySlug = createServerFn({ method: "GET" })
 
 // ---------- List queries ----------
 
-const PIECE_COLS = "id, slug, name, description, def, visibility, like_count, created_at, author_id, image_url, movement_summary";
+const PIECE_COLS = "id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, movement_summary";
 
 export const listMyPieces = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -308,13 +308,13 @@ export const listMyLikedPieces = createServerFn({ method: "GET" })
     if (ids.length === 0) return [];
     const { data: pieces, error: piecesErr } = await context.supabase
       .from("custom_pieces")
-      .select("id, slug, name, description, def, visibility, like_count, created_at, author_id, image_url, is_hidden, movement_summary")
+      .select("id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, is_hidden, movement_summary")
       .in("id", ids);
     if (piecesErr) throw new Error(piecesErr.message);
     type Row = {
       id: string; slug: string; name: string; description: string;
       def: import("@/integrations/supabase/types").Json; visibility: string;
-      like_count: number; created_at: string; author_id: string;
+      like_count: number; comment_count: number; play_count: number; comments_off: boolean; created_at: string; author_id: string;
       image_url: string | null; is_hidden: boolean; movement_summary: string | null;
     };
     const visible = ((pieces ?? []) as unknown as Row[]).filter((p) => !p.is_hidden);
@@ -330,11 +330,12 @@ export const listDiscoveryPieces = createServerFn({ method: "GET" })
     type Row = {
       id: string; slug: string; name: string; description: string;
       def: import("@/integrations/supabase/types").Json;
-      visibility: string; like_count: number;
+      visibility: string; like_count: number; comment_count: number; play_count: number; comments_off: boolean;
       created_at: string; author_id: string;
       image_url: string | null; movement_summary: string | null;
     };
-    if (!url || !key) return { newest: [] as Row[], popular: [] as Row[], archive: [] as Row[] };
+    type Shown = Row & { author: import("@/lib/public-profiles.server").PublicProfile | null };
+    if (!url || !key) return { newest: [] as Shown[], popular: [] as Shown[], archive: [] as Shown[] };
     const sb = createClient(url, key, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
@@ -350,43 +351,15 @@ export const listDiscoveryPieces = createServerFn({ method: "GET" })
     const newestRows = (newest.data ?? []) as Row[];
     const newestIds = new Set(newestRows.map((r) => r.id));
     const popularRows = ((popular.data ?? []) as Row[]).filter((r) => !newestIds.has(r.id));
-    return {
-      newest: newestRows,
-      popular: popularRows,
-      archive: (archive.data ?? []) as Row[],
-    };
+    // The popular ones already have their place above.
+    const above = new Set(popularRows.map((r) => r.id));
+    const older = ((archive.data ?? []) as Row[]).filter((r) => !above.has(r.id));
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const by = await publicProfiles([...newestRows, ...popularRows, ...older].map((r) => r.author_id));
+    const shown = (rows: Row[]): Shown[] => rows.map((r) => ({ ...r, author: by.get(r.author_id) ?? null }));
+    return { newest: shown(newestRows), popular: shown(popularRows), archive: shown(older) };
   });
 
-
-// ---------- Likes ----------
-
-export const likePiece = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ pieceId: UuidSchema }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("piece_likes")
-      .insert({ piece_id: data.pieceId, user_id: context.userId });
-    if (error && error.code !== "23505") throw new Error(error.message);
-    if (!error) {
-      const { noticeLike } = await import("./made-notices.server");
-      await noticeLike("piece", data.pieceId, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
-    }
-    return { ok: true };
-  });
-
-export const unlikePiece = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ pieceId: UuidSchema }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("piece_likes")
-      .delete()
-      .eq("piece_id", data.pieceId)
-      .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
 
 export const deletePiece = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -414,7 +387,7 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
     });
     const { data: open, error } = await sb
       .from("custom_pieces")
-      .select("id, slug, name, description, def, visibility, like_count, created_at, author_id, image_url, is_hidden, is_featured, remixed_from_id, movement_summary")
+      .select("id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, is_hidden, is_featured, remixed_from_id, movement_summary")
       .eq("slug", data.slug)
       .eq("visibility", "public")
       .eq("is_hidden", false)
@@ -427,6 +400,7 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
     const typedRow = row as {
       id: string; slug: string; name: string; description: string;
       def: import("@/integrations/supabase/types").Json; visibility: string; like_count: number;
+      comment_count: number; play_count: number; comments_off: boolean;
       created_at: string; author_id: string; image_url: string | null; is_hidden: boolean;
       is_featured: boolean; remixed_from_id: string | null; movement_summary: string | null;
     };

@@ -1755,9 +1755,11 @@ export class Position {
         }
         return n;
       case S_ARCHER: {
+        // Too small to break a barricade, up close or with an arrow.
+        const hits = (q: number, t: number) => canTake(q, t) && !R.types[typeOf(t)].immobile;
         for (const q of R.adj8[s]) {
           const t = bd[q];
-          if (t ? canTake(q, t) : !loud) out[n++] = mk(s, q, K_NORMAL);
+          if (t ? hits(q, t) : !loud) out[n++] = mk(s, q, K_NORMAL);
         }
         if (!loud)
           for (const [dr, dc] of ORTH4) {
@@ -1767,7 +1769,7 @@ export class Position {
         for (const [dr, dc] of DIAG4)
           for (let k = 2; k <= 3; k++) {
             const q = this.shift(s, dr * k, dc * k);
-            if (q >= 0 && bd[q] && canTake(q, bd[q])) out[n++] = mk(s, q, K_SHOOT);
+            if (q >= 0 && bd[q] && hits(q, bd[q])) out[n++] = mk(s, q, K_SHOOT);
           }
         return n;
       }

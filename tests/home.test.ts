@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { freshlyFeatured, goingOn, isFresh, latestTopics, mostLiked, peopleYouKnow, toTryNext, type Match } from "../src/lib/home";
+import { freshlyFeatured, goingOn, isFresh, latestTopics, mostLiked, peopleYouKnow, strongestFirst, toTryNext, type Match } from "../src/lib/home";
 import { tabFor } from "../src/components/shell/BottomTabs";
 import { releaseLine } from "../src/lib/version";
 
@@ -82,4 +82,10 @@ test("a shared game just featured gets the big card for two weeks, then gives it
   expect(freshlyFeatured([old, special], now)?.id).toBe("special");
   expect(freshlyFeatured([old], now)).toBeNull();
   expect(freshlyFeatured([old, special], now + 14 * 86_400_000)).toBeNull();
+});
+
+test("the strongest signature games lead, and none goes missing", () => {
+  const names = ["Mini Chess", "Menagerie", "Grand Menagerie", "Krampus", "Castle Siege"];
+  const order = strongestFirst(names.map((name) => ({ name }))).map((g) => g.name);
+  expect(order).toEqual(["Menagerie", "Castle Siege", "Mini Chess", "Grand Menagerie", "Krampus"]);
 });

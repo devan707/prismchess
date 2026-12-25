@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeletePublishedGame, adminSetPublishedGameFlags } from "@/lib/admin.functions";
-import { listDiscoveryGames } from "@/lib/social.functions";
+import { PieceCard } from "@/components/social/PieceCard";
+import { listByMaker, listDiscoveryGames } from "@/lib/social.functions";
+import { useViewer } from "@/lib/social-store";
 
 export const Route = createFileRoute("/discover")({
   head: () => ({
@@ -17,8 +19,63 @@ export const Route = createFileRoute("/discover")({
       { name: "description", content: "Games and pieces made by players, and the forum where they talk." },
     ],
   }),
-  component: Discover,
+  // ?by=<name>: everything one maker shared, for someone who can't open player pages.
+  validateSearch: (search: Record<string, unknown>): { by?: string } => (typeof search.by === "string" && search.by ? { by: search.by.slice(0, 40) } : {}),
+  component: Community,
 });
+
+function Community() {
+  const { by } = Route.useSearch();
+  return by ? <ByMaker by={by} /> : <Discover />;
+}
+
+/** What one player shared, games and pieces, with or without an account. */
+function ByMaker({ by }: { by: string }) {
+  const visitor = useViewer() === "visitor";
+  const [made, setMade] = useState<Awaited<ReturnType<typeof listByMaker>> | "failed">();
+  useEffect(() => {
+    let alive = true;
+    setMade(undefined);
+    listByMaker({ data: { username: by } }).then((m) => { if (alive) setMade(m); }).catch(() => { if (alive) setMade("failed"); });
+    return () => { alive = false; };
+  }, [by]);
+  const got = made && made !== "failed" ? made : null;
+  const name = got ? (got.maker.display_name ?? got.maker.username) : "Player";
+  return (
+    <AppShell title={name} back="/discover" intro={got ? "Everything they shared with everyone." : undefined}>
+      {made === undefined ? (
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+      ) : !got ? (
+        <EmptyState art={made === "failed" ? "offline" : "lost"} title={made === "failed" ? "Couldn't load this" : "No player by that name"} line={made === "failed" ? "Check your connection, then try again." : "They may have changed their name."}>
+          <Button asChild><Link to="/discover">See all games</Link></Button>
+        </EmptyState>
+      ) : (
+        <div className="space-y-6">
+          {got.games.length + got.pieces.length === 0 && <EmptyState art="games" title="Nothing shared yet" line="Games and pieces they share will show up here." />}
+          {got.games.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="title-section">Games</h2>
+              <div className="grid gap-3 sm:grid-cols-2">{got.games.map((g) => <GameCard key={g.id} game={g} />)}</div>
+            </section>
+          )}
+          {got.pieces.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="title-section">Pieces</h2>
+              <ul className="grid gap-3 sm:grid-cols-2">{got.pieces.map((p) => <PieceCard key={p.id} piece={p} />)}</ul>
+            </section>
+          )}
+          {visitor ? (
+            <p className="px-1 text-sm text-muted-foreground">
+              <Link to="/auth" search={{ redirect: `/u/${got.maker.username}` } as never} className="font-medium text-foreground underline">Sign in</Link> to see their own page too.
+            </p>
+          ) : (
+            <Button asChild variant="outline"><Link to="/u/$username" params={{ username: got.maker.username }}>Open their page</Link></Button>
+          )}
+        </div>
+      )}
+    </AppShell>
+  );
+}
 
 function Discover() {
   type DiscoveryRes = Awaited<ReturnType<typeof listDiscoveryGames>>;

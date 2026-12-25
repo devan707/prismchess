@@ -1,68 +1,123 @@
-import type { GameState, Move } from "@/game/types";
+import type { Color, GameState, Move, Piece, PieceId } from "@/game/types";
 import { FILES } from "@/game/board";
 
 const fileRank = (c: number, r: number) => `${FILES[c] ?? "?"}${r + 1}`;
 
-/** Built-in pieces have a short letter. A piece a player made has only an
- *  inner id, so its name is written instead. */
-function pieceText(state: GameState, id: string): string {
-  return id.includes(":") ? `${state.registry[id]?.name ?? "Piece"} ` : id;
-}
-
-function moveText(state: GameState, m: Move): string {
-  const letter = state.registry[m.piece.id]?.special === "pawn" ? "" : pieceText(state, m.piece.id);
-  const to = fileRank(m.to.c, m.to.r);
-  if (m.kind === "drop") return `${pieceText(state, m.piece.id)}@${to}`;
-  if (m.kind === "dragonAttack") return `${letter}x${to}*`;
-  if (!m.from) return `?${to}`;
-  const from = fileRank(m.from.c, m.from.r);
-  const sep = m.captured ? "x" : "-";
-  const promo = m.promotion ? `=${pieceText(state, m.promotion).trim()}` : "";
-  const ep = m.kind === "ep" ? " e.p." : "";
-  return `${letter}${from}${sep}${to}${promo}${ep}`;
-}
-
 const stays = (m: Move) =>
   !!m.from && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured;
+const isShot = (m: Move) => m.kind === "dragonAttack" || m.kind === "archerShoot";
 
-/** The last few moves, newest last, for the line on the game screen. The piece is drawn there,
- *  so `where` leaves it out, and `said` has it in words. */
-export function lastMoves(state: GameState, count = 2): { move: Move; where: string; said: string }[] {
-  const out: { move: Move; where: string; said: string }[] = [];
-  for (let i = state.history.length - 1; i >= 0 && out.length < count; i--) {
-    const m = state.history[i];
-    if (stays(m)) continue; // a second step that wasn't taken
-    const to = fileRank(m.to.c, m.to.r);
-    const from = m.from ? fileRank(m.from.c, m.from.r) : "";
-    const shot = m.kind === "dragonAttack" || m.kind === "archerShoot";
-    const name = `${m.piece.color === "w" ? "White" : "Black"} ${state.registry[m.piece.id]?.name ?? "piece"}`;
-    const taken = m.captured ? ` ${shot ? "shoots" : "takes"} ${state.registry[m.captured.id]?.name ?? "a piece"} on ` : " to ";
-    out.unshift({
-      move: m,
-      where: `${from}${from ? (m.captured ? "x" : "-") : "@"}${to}`,
-      said: `${name}${from ? ` ${from}` : ""}${taken}${to}`,
-    });
+/** One move, ready to be drawn or said. */
+export interface MoveLine {
+  piece: Piece;
+  /** Empty for a piece put on the board. */
+  from: string;
+  to: string;
+  /** What it did there. All but `go` and `put` have a mark of their own on the board. */
+  did: "go" | "put" | "take" | "shoot" | "swap" | "raise";
+  /** The pieces it did it to. */
+  others: Piece[];
+  /** What a pawn became. */
+  became?: Piece;
+  inPassing?: boolean;
+  /** The pieces a Prism turned as the move ended, on their new side. No square for the piece that moved. */
+  turned?: { piece: Piece; at?: string }[];
+  /** All of it in words. */
+  said: string;
+}
+
+const list = (words: string[]) => (words.length < 3 ? words.join(" and ") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`);
+
+export function moveLine(state: GameState, m: Move): MoveLine {
+  const name = (id: PieceId) => state.registry[id]?.name ?? "piece";
+  const mine = m.piece.color;
+  const to = fileRank(m.to.c, m.to.r);
+  const from = m.from ? fileRank(m.from.c, m.from.r) : "";
+  const raises = m.kind === "necroRaise" || m.kind === "resurrect";
+  // A charge lists everything it ran over, the first of them in `captured` as well.
+  const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.partnerCaptured ? [m.partnerCaptured] : [])];
+
+  let did: MoveLine["did"] = taken.length ? "take" : m.from ? "go" : "put";
+  let others = taken;
+  let what = from ? `${from} to ${to}` : `put on ${to}`;
+  if (isShot(m)) {
+    did = "shoot";
+    what = `${from} shoots ${taken.length ? list(taken.map((p) => name(p.id))) : "at"} on ${to}`;
+  } else if (m.kind === "portalSwap") {
+    did = "swap";
+    others = m.swappedWith ? [m.swappedWith] : [];
+    what = `${from} trades places with ${m.swappedWith ? name(m.swappedWith.id) : "the piece"} on ${to}`;
+  } else if (raises) {
+    did = "raise";
+    others = m.resurrectPieceId ? [{ id: m.resurrectPieceId, color: mine, undead: !!m.resurrectOriginalOwner && m.resurrectOriginalOwner !== mine }] : [];
+    what = `${from} raises ${m.resurrectPieceId ? name(m.resurrectPieceId) : "a piece"} on ${to}`;
+  } else if (taken.length) {
+    // A pair takes on two squares, and a charge along the way.
+    what = `${from} takes ${list(taken.map((p) => name(p.id)))}${taken.length > 1 ? `, to ${to}` : ` on ${to}`}`;
+  }
+  if (m.kind === "castle" || m.kind === "juggCastle") what = `castles, ${what}`;
+  if (m.kind === "ep") what += ", in passing";
+  if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
+  const wentTo = did === "go" || did === "put" || did === "take";
+  const turned = m.turned?.map(({ piece, square }) => ({
+    piece,
+    ...(wentTo && square.r === m.to.r && square.c === m.to.c ? {} : { at: fileRank(square.c, square.r) }),
+  }));
+  for (const side of ["w", "b"] as const) {
+    const now = turned?.filter((t) => t.piece.color === side) ?? [];
+    if (now.length) what += `, and the Prism turns ${list(now.map((t) => (t.at ? `${name(t.piece.id)} on ${t.at}` : "it")))} to ${side === "w" ? "White" : "Black"}`;
+  }
+  return {
+    piece: m.piece,
+    from,
+    to,
+    did,
+    others,
+    ...(m.promotion ? { became: { id: m.promotion, color: mine } } : {}),
+    ...(m.kind === "ep" ? { inPassing: true } : {}),
+    ...(turned?.length ? { turned } : {}),
+    said: `${mine === "w" ? "White" : "Black"} ${name(m.piece.id)} ${what}`,
+  };
+}
+
+/** The moves without the second steps that stayed put. What a Prism turned as such a step ended the
+ *  turn goes with the step before it. */
+function played(history: Move[]): Move[] {
+  const out: Move[] = [];
+  let last: Color | undefined;
+  for (const m of history) {
+    const second = last === m.piece.color;
+    last = m.piece.color;
+    if (!second || !stays(m)) out.push(m);
+    else if (m.turned && out.length) {
+      const step = out[out.length - 1];
+      out[out.length - 1] = { ...step, turned: [...(step.turned ?? []), ...m.turned] };
+    }
   }
   return out;
 }
 
+/** The last few moves, newest last, for the line on the game screen. */
+export function lastMoves(state: GameState, count = 2): MoveLine[] {
+  // No turn has more than two moves in its history.
+  return played(state.history.slice(-2 * count - 1)).slice(-count).map((m) => moveLine(state, m));
+}
+
 /** White's turns on the left and Black's on the right. A piece with two steps
  *  has both in one turn, and a step that stays put is left out. */
-export function moveRows(state: GameState): { n: number; w: string; b: string }[] {
-  const rows: { n: number; w: string; b: string }[] = [];
-  let last: Move | undefined;
-  for (const m of state.history) {
+export function moveRows(state: GameState): { n: number; w: MoveLine[]; b: MoveLine[] }[] {
+  const rows: { n: number; w: MoveLine[]; b: MoveLine[] }[] = [];
+  let last: Color | undefined;
+  for (const m of played(state.history)) {
     const side = m.piece.color;
-    const second = last?.piece.color === side;
-    last = m;
-    if (second && stays(m)) continue;
+    const second = last === side;
+    last = side;
     let row = rows[rows.length - 1];
-    if (!row || (!second && (side === "w" || row.b))) {
-      row = { n: rows.length + 1, w: "", b: "" };
+    if (!row || (!second && (side === "w" || row.b.length))) {
+      row = { n: rows.length + 1, w: [], b: [] };
       rows.push(row);
     }
-    const text = moveText(state, m);
-    row[side] = row[side] ? `${row[side]}, ${text}` : text;
+    row[side].push(moveLine(state, m));
   }
   return rows;
 }

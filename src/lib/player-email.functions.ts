@@ -68,16 +68,23 @@ export const recordCreationPlays = createServerFn({ method: "POST" })
       .object({
         pieceDefIds: z.array(z.string().regex(/^u:[a-z0-9]{1,20}$/)).max(40),
         gameId: z.string().uuid().nullable(),
+        builtinId: z.string().regex(/^[a-z0-9-]{1,60}$/).nullable().optional(),
       })
       .parse(i),
   )
   .handler(async ({ data }) => {
-    if (data.pieceDefIds.length === 0 && !data.gameId) return { ok: true };
-    const { withinVisitorLimit } = await import("./rate-limit.server");
+    if (data.pieceDefIds.length === 0 && !data.gameId && !data.builtinId) return { ok: true };
+    const { visitorMark, withinVisitorLimit } = await import("./rate-limit.server");
     if (!(await withinVisitorLimit("plays", 30, 3600))) return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { signedInUserId } = await import("./signed-in-user.server");
     const player = await signedInUserId();
+    // The number on the cards.
+    const { error: counted } = await supabaseAdmin.rpc("count_play", {
+      _who: player ?? visitorMark(), _player: player, _game_id: data.gameId, _builtin_id: data.builtinId ?? null, _piece_def_ids: data.pieceDefIds,
+    });
+    if (counted) console.warn("[plays] not counted:", counted.message);
+    if (data.pieceDefIds.length === 0 && !data.gameId) return { ok: true };
     const { error } = await supabaseAdmin.rpc("record_creation_plays", {
       _piece_def_ids: data.pieceDefIds,
       _game_id: data.gameId,

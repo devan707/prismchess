@@ -30,9 +30,9 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
   const deep = useBoardChoice(game) === "3d" && !!game && standard && canShow3D();
   if (!deep) return <Board {...board} />;
   const goFlat = () => flatten(game);
-  const { state, humanColor, flipped, legalFor, onMove, disabled } = board;
+  const { state, humanColor, bottom, flipped, legalFor, onMove, disabled } = board;
   const { onSelectionChange, allowEnemyInspect, showHints, explore } = board;
-  const position = { state, humanColor, flipped, legalFor, onMove, disabled };
+  const position = { state, humanColor, bottom, flipped, legalFor, onMove, disabled };
   return (
     <Catch onError={goFlat} instead={<Board {...board} />}>
       <Suspense

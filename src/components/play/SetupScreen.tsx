@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Bot, Play, UserPlus, Users } from "@/components/icons";
+import { Bot, Play, SameDevice, UserPlus, Users } from "@/components/icons";
 import { HelpSwitches } from "@/components/chess/PlayPrefsForm";
 import { InviteReady } from "@/components/multiplayer/InviteReady";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { CHESS_LEVELS, chessLevel, variantLevel } from "@/game/chess/levels";
 import { isStandardChess } from "@/game/standard";
-import { cleanSetup, loadSetup, saveSetup, withUsualClock, type ChessSetup, type Kind, type Opponent } from "@/lib/chess-setup";
+import { cleanSetup, isElsewhere, loadSetup, saveSetup, withOpponent, withUsualClock, type ChessSetup, type Kind, type Opponent } from "@/lib/chess-setup";
 import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
 import type { PlayableGame } from "@/lib/playable";
 import { AlreadyWaiting } from "./AlreadyWaiting";
@@ -17,6 +19,7 @@ import { useStartGame } from "./useStartGame";
 
 const OPPONENTS: { value: Opponent; label: string; icon: typeof Bot }[] = [
   { value: "computer", label: "Computer", icon: Bot },
+  { value: "same", label: "Same device", icon: SameDevice },
   { value: "friend", label: "Friend", icon: UserPlus },
   { value: "online", label: "Online", icon: Users },
 ];
@@ -28,6 +31,7 @@ const LEVELS: Record<Kind, { value: (typeof CHESS_LEVELS)[number]["id"]; label: 
 
 const START_LABEL: Record<Opponent, string> = {
   computer: "Play",
+  same: "Play",
   friend: "Get the invite link",
   online: "Find a game",
 };
@@ -42,10 +46,10 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
     setSetup(loadSetup(kind));
     setPrefs(loadDefaultPrefs());
   }, [kind]);
-  const { start, busy, invite, closeInvite } = useStartGame(game);
+  const { start, busy, shareBox, invite, closeInvite } = useStartGame(game, setup.opponent);
 
-  const change = (patch: Partial<ChessSetup>) => {
-    const next = withUsualClock({ ...setup, ...patch }, kind);
+  const change = (patch: Partial<ChessSetup>) => put(withUsualClock({ ...setup, ...patch }, kind));
+  const put = (next: ChessSetup) => {
     setSetup(next);
     saveSetup(next, kind);
   };
@@ -53,7 +57,8 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
     setPrefs(next);
     saveDefaultPrefs(next);
   };
-  const person = setup.opponent !== "computer";
+  const person = isElsewhere(setup.opponent);
+  const same = setup.opponent === "same";
   const level = kind === "chess" ? setup.level : variantLevel(prefs.difficulty);
 
   return (
@@ -62,10 +67,34 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
       <Tiles
         title="Who do you play?"
         value={setup.opponent}
-        onChange={(opponent) => change({ opponent })}
+        onChange={(opponent) => put(withOpponent(setup, opponent, kind))}
+        columns={2}
         options={OPPONENTS.map(({ icon: Icon, ...o }) => ({ ...o, icon: <Icon aria-hidden className="h-6 w-6" /> }))}
       />
-      {!person && (
+      {same && (
+        <div className="space-y-3">
+          <p className="px-1 text-sm text-muted-foreground">
+            Pass it back and forth with someone, or move both sides yourself to try things out.
+          </p>
+          <div className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">
+            <div className="min-w-0">
+              <Label htmlFor="turn-board" className="text-sm">Turn the board after each move</Label>
+              <p className="text-xs text-muted-foreground">The side to move is always at the bottom.</p>
+            </div>
+            <Switch id="turn-board" checked={!!setup.turnBoard} onCheckedChange={(turnBoard) => change({ turnBoard })} />
+          </div>
+        </div>
+      )}
+      {setup.opponent === "online" && (
+        <div className="space-y-3">
+          <p className="px-1 text-sm text-muted-foreground">
+            If nobody is waiting, your game goes in the public lobby so someone can join.
+          </p>
+          {/* It comes ticked, so it sits where they see it before the button. */}
+          {shareBox}
+        </div>
+      )}
+      {setup.opponent === "computer" && (
         <div className="space-y-2">
           <Tiles
             title="How strong?"
@@ -78,7 +107,7 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
         </div>
       )}
       <SpeedPick value={setup} person={person} onChange={(t) => change({ ...t, timed: true })} />
-      <ColorPick value={setup.color} onChange={(color) => change({ color })} />
+      {!same && <ColorPick value={setup.color} onChange={(color) => change({ color })} />}
       <LooksRow design={game.design} />
       {kind === "variant" && !person && (
         <section className="space-y-2">
@@ -86,16 +115,10 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
           <HelpSwitches value={prefs} onChange={changePrefs} />
         </section>
       )}
-
-      {setup.opponent === "online" && (
-        <p className="px-1 text-sm text-muted-foreground">
-          If nobody is waiting, your game goes in the public lobby so someone can join.
-        </p>
-      )}
       {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20">
         <Button onClick={() => start({ ...setup, level })} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
-          {setup.opponent === "computer" && <Play aria-hidden />}
+          {!person && <Play aria-hidden />}
           {busy ? "One moment…" : START_LABEL[setup.opponent]}
         </Button>
       </div>

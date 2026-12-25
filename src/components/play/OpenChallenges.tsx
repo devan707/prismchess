@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameCover } from "@/components/GameCover";
+import { pictureOf } from "@/components/menuPicture";
 import { Row, Section } from "@/components/home/Section";
 import { Plus } from "@/components/icons";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
@@ -12,11 +13,7 @@ import { shortTimeControl } from "@/lib/time-control";
 const SHOWN = 6;
 
 /** Who is waiting for an opponent right now, with one tap to join. */
-export function OpenChallenges({ lobby, pictureOf }: {
-  lobby: ReturnType<typeof useOpenChallenges>;
-  /** A cover for a game known only by its name. */
-  pictureOf: (name: string) => string | null | undefined;
-}) {
+export function OpenChallenges({ lobby }: { lobby: ReturnType<typeof useOpenChallenges> }) {
   const { open, refresh, join, cancel, busy } = lobby;
   const [posting, setPosting] = useState(false);
   const [looking, setLooking] = useState<Challenge | null>(null);
@@ -31,7 +28,7 @@ export function OpenChallenges({ lobby, pictureOf }: {
         <Row>
           {open.slice(0, SHOWN).map((c) => (
             <Card key={c.id} className="flex w-72 shrink-0 snap-start overflow-hidden">
-              <GameCover name={c.game} id={c.game} src={pictureOf(c.game)} className="w-28 shrink-0" lines={3} />
+              <GameCover name={c.game} id={c.game} src={pictureOf(c.picture)} className="w-28 shrink-0" lines={3} />
               <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
                 <div className="text-xs leading-snug text-muted-foreground">
                   <p className="truncate text-sm font-semibold text-foreground">{c.mine ? "Your challenge" : (c.who ?? "A player")}</p>

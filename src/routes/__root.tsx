@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { MatchNotices } from "@/components/multiplayer/MatchNotices";
 import { AppShell } from "@/components/shell/AppShell";
+import { SocialHost } from "@/components/social/SocialHost";
 import { AskHost } from "@/components/ui/ask";
 import { KeepWaitingBadge } from "@/components/badges/KeepWaitingBadge";
 import { TermsGate } from "@/components/TermsGate";
@@ -172,6 +173,7 @@ function RootComponent() {
       <KeepWaitingBadge />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
+      <SocialHost />
       <AskHost />
       <MatchNotices />
     </QueryClientProvider>

@@ -1,6 +1,6 @@
 // Server-only push helpers. Never import from client code.
 import webpush from "web-push";
-import { getRequest } from "@tanstack/react-start/server";
+import { afterAnswer } from "./after-answer.server";
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT } from "./vapid";
 
 let configured = false;
@@ -57,6 +57,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
 
   const body = JSON.stringify(payload);
   const stale: string[] = [];
+  const sent: string[] = [];
   await Promise.all(
     subs.map(async (s) => {
       try {
@@ -65,6 +66,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
           body,
           { TTL: 60 * 60 * 12 },
         );
+        sent.push(s.id);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
         if (status === 404 || status === 410) {
@@ -75,6 +77,9 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
       }
     }),
   );
+  if (sent.length) {
+    await supabaseAdmin.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).in("id", sent);
+  }
   if (stale.length) {
     await supabaseAdmin.from("push_subscriptions").delete().in("id", stale);
   }
@@ -82,13 +87,5 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
 
 /** Fire-and-forget — never block the caller on push delivery. */
 export function sendPushBackground(userId: string, payload: PushPayload): void {
-  const sending = sendPushToUser(userId, payload).catch((e) => {
-    console.warn("[push] background error:", (e as Error).message);
-  });
-  // The host stops a request's leftover work once the answer is out, unless it's told to wait.
-  try {
-    (getRequest() as Request & { waitUntil?: (work: Promise<unknown>) => void }).waitUntil?.(sending);
-  } catch {
-    /* not in a request */
-  }
+  afterAnswer("push", sendPushToUser(userId, payload));
 }

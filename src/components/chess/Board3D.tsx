@@ -70,6 +70,8 @@ const HEARD: Record<Sound, SoundName> = {
 interface Props {
   state: GameState;
   humanColor: "w" | "b";
+  /** As on the 2D board: the side nearest the player, when that isn't always the one they move. */
+  bottom?: "w" | "b";
   flipped: boolean;
   legalFor: (sq: Square | null) => MoveTarget[];
   onMove: (from: Square, to: Square) => boolean;
@@ -95,6 +97,7 @@ interface Props {
 export default function Board3D({
   state,
   humanColor,
+  bottom = humanColor,
   flipped,
   legalFor,
   onMove,
@@ -179,7 +182,7 @@ export default function Board3D({
   }, []);
 
   // White's side, or Black's.
-  const fromWhite = (humanColor === "w") !== flipped;
+  const fromWhite = (bottom === "w") !== flipped;
   useEffect(() => {
     engine?.front(fromWhite ? 0 : Math.PI);
     setLook({ above: false, turned: false });
@@ -335,9 +338,11 @@ export default function Board3D({
   const last = lastOf(state);
   useEffect(() => {
     if (!engine) return;
+    const wasTaken = (s: Square) => !!state.taken?.some((t) => t.square.r === s.r && t.square.c === s.c);
     const king = inCheck(state, state.turn) ? findRoyals(state, state.turn)[0] : null;
     engine.show({
-      last: last ? [last.from, last.to].flatMap((s) => (s ? [toSpot(s)] : [])) : [],
+      last: last ? [last.from, last.to].flatMap((s) => (s && !wasTaken(s) ? [toSpot(s)] : [])) : [],
+      taken: (state.taken ?? []).map((t) => toSpot(t.square)),
       hand: selected && held ? toSpot(selected) : null,
       targets:
         mine && !showHints
