@@ -34,3 +34,13 @@ INSERT INTO public.game_comments (game_id, author_id, body) VALUES
 INSERT INTO public.notifications (user_id, kind, title, body, link, created_at) VALUES
   ('00000000-0000-4000-8000-00000000000b', 'made_liked', 'Quiet Otter likes your game', 'Siege at Dawn', '/g/siege-at-dawn-b1', now() - interval '3 hours'),
   ('00000000-0000-4000-8000-00000000000b', 'game_comment', 'Mossy Rook commented on your game', 'Siege at Dawn', '/g/siege-at-dawn-b1', now() - interval '1 hour');
+
+-- A made-up post that three players reported, so the hidden post screens can be looked at.
+ALTER TABLE public.forum_topics  ADD COLUMN IF NOT EXISTS is_hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE public.forum_replies ADD COLUMN IF NOT EXISTS is_hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE public.game_comments ADD COLUMN IF NOT EXISTS is_hidden boolean NOT NULL DEFAULT false;
+INSERT INTO public.forum_topics (id, author_id, title, body, is_hidden)
+VALUES ('00000000-0000-4000-8000-00000000f0ff', '00000000-0000-4000-8000-000000000001', 'Buy cheap rooks here', 'A made-up spam post for looking at the hidden screens.', true);
+INSERT INTO public.reports (reporter_id, target_type, target_id, reason)
+SELECT id, 'forum_topic', '00000000-0000-4000-8000-00000000f0ff', 'Spam' FROM auth.users
+WHERE id IN ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004');

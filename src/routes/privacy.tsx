@@ -134,6 +134,11 @@ function PrivacyPage() {
             (such as Mozilla, Apple, and Google&rsquo;s push gateways) when you enable push.
           </li>
           <li>
+            <strong>Picture check:</strong> when you upload a picture, an AI service reached
+            through Lovable checks it automatically before other players see it. We send it
+            only the picture, not your name or anything about your account.
+          </li>
+          <li>
             <strong>Email delivery:</strong> the email provider used to send emails about your
             account and your requests, and news if you asked for it.
           </li>

@@ -10,8 +10,8 @@ export const requestSkin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (context.claims?.is_anonymous) throw new Error("Sign in to request a skin.");
     const { withinLimit } = await import("./rate-limit.server");
-    if (!(await withinLimit(`skin-request:${context.userId}`, 5, 86400))) {
-      throw new Error("You can send 5 requests a day. Try again tomorrow.");
+    if (!(await withinLimit(`skin-request:${context.userId}`, 30, 86400))) {
+      throw new Error("That's a lot of requests for one day. Try again tomorrow.");
     }
     const { error } = await context.supabase
       .from("piece_ability_requests")

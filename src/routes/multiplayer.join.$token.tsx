@@ -8,6 +8,7 @@ import { longTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { getChallengePreview, joinMatch } from "@/lib/multiplayer.functions";
+import { useGuestsOn } from "@/hooks/useGuestsOn";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/multiplayer/join/$token")({
       meta: [
         ...shareMeta({
           title: m ? `${host} challenged you to ${m.design_name}` : "Invite to play on Prism Chess",
-          description: "Tap to play in your browser. No account needed.",
+          description: "Tap to play in your browser. It's free.",
           path: `/multiplayer/join/${encodeURIComponent(params.token)}`,
           image: shareImagePath("m", params.token),
           imageAlt: m ? `The starting board of ${m.design_name}` : "Prism Chess",
@@ -48,6 +49,7 @@ function JoinPage() {
   const [me, setMe] = useState<Me>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [guestsOff, setGuestsOff] = useState(false);
+  const guestsOn = useGuestsOn();
 
   const signIn = () => {
     try { sessionStorage.setItem(PENDING_KEY, token); } catch { /* private mode */ }
@@ -115,7 +117,7 @@ function JoinPage() {
           {longTimeControl(m.time_control)}. You play {m.host_color === "w" ? "black" : "white"}.
         </p>
       </div>
-      {guestsOff || me.kind === "account" ? null : (
+      {!guestsOn || guestsOff || me.kind === "account" ? null : (
         <p className="text-sm">No account needed.</p>
       )}
       {guestsOff ? (

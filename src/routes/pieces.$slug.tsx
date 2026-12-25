@@ -21,6 +21,7 @@ import { ReportDialog } from "@/components/social/ReportDialog";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
+import { HiddenNote } from "@/components/HiddenNote";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Heart, MessageSquarePlus, Wand2, Pencil } from "@/components/icons";
 import { toast } from "sonner";
@@ -125,6 +126,7 @@ function PieceDetail() {
     <AppShell title={piece.name} back="/pieces">
       <div className="space-y-6">
         <Card className="space-y-4 p-4">
+          <HiddenNote hidden={piece.is_hidden} />
           <div className="flex items-center gap-4">
             <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg bg-piece-tile">
               <PieceById id={def.id} color="w" def={def} className="text-7xl" />

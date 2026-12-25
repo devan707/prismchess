@@ -114,7 +114,7 @@ function TermsUpdate({ onDone }: { onDone: () => void }) {
             You can read the{" "}
             <Link to="/terms" target="_blank" rel="noreferrer" className="underline">Terms</Link> and{" "}
             <Link to="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</Link>.
-            They now say we may email you about your account and your requests, and that sexual content of any kind is not allowed.
+            They now say we may email you about your account and your requests, that sexual content of any kind is not allowed, and that uploaded pictures are checked automatically.
           </DialogDescription>
         </DialogHeader>
         {failed && <p role="alert" className="text-sm text-destructive">Couldn't save that. Please try again.</p>}

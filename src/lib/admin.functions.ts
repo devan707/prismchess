@@ -116,6 +116,7 @@ export const adminSetPublishedGameFlags = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("published_games").update(patch as never).eq("id", data.gameId);
     if (error) throw new Error(error.message);
     await log(context, "published_game.flags", "published_game", data.gameId, patch);
+    if (data.isHidden === false) await (await import("./hidden.server")).settlePost("game", data.gameId, true, context.userId);
 
     let promoted = false;
     if (
@@ -186,6 +187,7 @@ export const adminSetCustomPieceFlags = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("custom_pieces").update(patch as never).eq("id", data.pieceId);
     if (error) throw new Error(error.message);
     await log(context, "custom_piece.flags", "custom_piece", data.pieceId, patch);
+    if (data.isHidden === false) await (await import("./hidden.server")).settlePost("piece", data.pieceId, true, context.userId);
 
     let promoted = false;
     if (
@@ -283,19 +285,44 @@ export const adminListReports = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    // Show what a reported forum post says and where it is.
-    const replyIds = (data ?? []).filter((r) => r.target_type === "forum_reply").map((r) => r.target_id);
-    const replies = new Map<string, { topic_id: string; body: string }>();
-    if (replyIds.length) {
-      const { data: found } = await context.supabase.from("forum_replies").select("id, topic_id, body").in("id", replyIds);
-      for (const f of found ?? []) replies.set(f.id, { topic_id: f.topic_id, body: f.body.slice(0, 500) });
-    }
-    const topicIds = (data ?? []).filter((r) => r.target_type === "forum_topic").map((r) => r.target_id);
-    if (topicIds.length) {
-      const { data: found } = await context.supabase.from("forum_topics").select("id, title, body").in("id", topicIds);
-      for (const f of found ?? []) replies.set(f.id, { topic_id: f.id, body: `${f.title}\n${f.body}`.slice(0, 500) });
-    }
-    return (data ?? []).map((r) => ({ ...r, reply: replies.get(r.target_id) ?? null }));
+    // Show what a reported post says, where it is and whether it's hidden.
+    const { POSTS, isPost } = await import("./hidden.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ids = (table: string) => [...new Set((data ?? []).filter((r) => isPost(r.target_type) && POSTS[r.target_type].table === table).map((r) => r.target_id))];
+    const [topics, replies, comments, games, pieces] = await Promise.all([
+      supabaseAdmin.from("forum_topics").select("id, title, body, is_hidden").in("id", ids("forum_topics")),
+      supabaseAdmin.from("forum_replies").select("id, topic_id, body, is_hidden").in("id", ids("forum_replies")),
+      supabaseAdmin.from("game_comments").select("id, body, is_hidden, game:published_games(slug)").in("id", ids("game_comments")),
+      supabaseAdmin.from("published_games").select("id, slug, name, description, is_hidden").in("id", ids("published_games")),
+      supabaseAdmin.from("custom_pieces").select("id, slug, name, description, is_hidden").in("id", ids("custom_pieces")),
+    ]);
+    const posts = new Map<string, { link: string; body: string; hidden: boolean }>();
+    const put = (id: string, link: string, body: string, hidden: boolean) => posts.set(id, { link, body: body.slice(0, 500), hidden });
+    for (const t of topics.data ?? []) put(t.id, `/forum/${t.id}`, `${t.title}\n${t.body}`, t.is_hidden);
+    for (const r of replies.data ?? []) put(r.id, `/forum/${r.topic_id}`, r.body, r.is_hidden);
+    for (const c of comments.data ?? []) put(c.id, `/g/${(c.game as unknown as { slug: string } | null)?.slug ?? ""}`, c.body, c.is_hidden);
+    for (const g of games.data ?? []) put(g.id, `/g/${g.slug}`, `${g.name}\n${g.description}`, g.is_hidden);
+    for (const p of pieces.data ?? []) put(p.id, `/pieces/${p.slug}`, `${p.name}\n${p.description}`, p.is_hidden);
+    // What still needs a look comes first.
+    return (data ?? [])
+      .map((r) => ({ ...r, post: posts.get(r.target_id) ?? null }))
+      .sort((a, b) => Number(b.status === "open") - Number(a.status === "open"));
+  });
+
+/** One tap on a reported post: put it back for good, or keep it hidden. */
+export const adminSettlePost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    kind: z.enum(["forum_topic", "forum_reply", "comment", "game", "cover", "piece"]),
+    id: z.string().uuid(),
+    putBack: z.boolean(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertMod(context);
+    const { settlePost } = await import("./hidden.server");
+    await settlePost(data.kind, data.id, data.putBack, context.userId);
+    await log(context, data.putBack ? "report.put_back" : "report.keep_hidden", data.kind, data.id);
+    return { ok: true };
   });
 
 export const adminResolveReport = createServerFn({ method: "POST" })
