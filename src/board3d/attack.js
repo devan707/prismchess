@@ -13,7 +13,7 @@ export const SET = {
     from: [-2, 1],
     flex: { y0: 0.38, y1: 1.12, x: -0.06, lead: 0.3 },
   },
-  bishop: { height: 1.5, turn: 0, from: [-2, 2], flex: { y0: 0.36, y1: 1.15, x: 0, lead: 0 } },
+  bishop: { height: 1.58, turn: 0, from: [-2, 2], flex: { y0: 0.37, y1: 1.2, x: 0, lead: 0 } },
   rook: {
     height: 1.25,
     slim: 0.88,
