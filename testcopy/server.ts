@@ -198,6 +198,13 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
   if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
   else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
   if (s) kept.delete(s.user.id);
+  // Ivy and Basil start over, so each reminder can be seen as often as wanted. Only this copy's made-up data.
+  if (n === "a" && s) {
+    const id = s.user.id;
+    for (const [table, column] of [["solo_games", "user_id"], ["custom_pieces", "author_id"], ["forum_replies", "author_id"], ["forum_topics", "author_id"]]) await sql`delete from ${sql("public." + table)} where ${sql(column)} = ${id}`;
+    await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
+  }
+  if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
   return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
