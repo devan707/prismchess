@@ -58,7 +58,7 @@ import { PageBar } from "@/components/shell/PageBar";
 import { ask } from "@/components/ui/ask";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
-import { SoundSettings } from "@/components/audio/SoundSettings";
+import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
 import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
@@ -365,6 +365,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   return (
     <div className="game-screen text-foreground">
       <PageBar title={name} note={<span className="text-foreground">{viewingPast ? `Looking back, move ${timeline.at} of ${timeline.last}` : statusLabel}</span>} back="/lobby">
+        <SoundToggle />
         <PlayShareSheet design={design} />
       </PageBar>
 

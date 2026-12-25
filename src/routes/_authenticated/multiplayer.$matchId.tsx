@@ -51,7 +51,7 @@ import { END_REASON_LABEL } from "@/game/rules";
 import type { Square, Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
-import { SoundSettings } from "@/components/audio/SoundSettings";
+import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -351,6 +351,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   return (
     <div className={`text-foreground ${oneScreen ? "game-screen" : "flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]"}`}>
       <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{timeline.past ? `Looking back, move ${timeline.at} of ${timeline.last}` : banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
+        <SoundToggle />
         <AdminCancelMatchButton matchId={matchId} />
         {canAdd && amPlayer && (
           <Button variant="ghost" size="icon" aria-label="Add your opponent as a friend" title="Add your opponent as a friend" onClick={handleAddFriend}><UserPlus /></Button>
