@@ -12,13 +12,16 @@ export interface SoundPrefs {
 }
 
 const KEY = "play:sound";
-/** Quiet to start with, and no music until someone asks for it. */
+/** Quiet to start with, and no music until someone asks for it, or opens the 3D board. */
 export const SOUND_DEFAULTS: SoundPrefs = {
   effects: { on: true, volume: 0.4 },
   music: { on: false, volume: 0.3 },
 };
 const listeners = new Set<() => void>();
 let prefs: SoundPrefs | null = null;
+/** Only what the player has set themselves. Everything else follows the usual settings. */
+let own: { effects?: Partial<Channel>; music?: Partial<Channel> } = {};
+let usualMusic = SOUND_DEFAULTS.music;
 
 function channel(saved: unknown, usual: Channel): Channel {
   const s = (saved ?? {}) as Partial<Channel>;
@@ -31,24 +34,33 @@ function channel(saved: unknown, usual: Channel): Channel {
 
 export function soundPrefs(): SoundPrefs {
   if (prefs || typeof window === "undefined") return prefs ?? SOUND_DEFAULTS;
-  let saved: Partial<SoundPrefs> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
+    own = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
   } catch {
     /* private mode, or not ours */
   }
-  prefs = {
-    effects: channel(saved.effects, SOUND_DEFAULTS.effects),
-    music: channel(saved.music, SOUND_DEFAULTS.music),
-  };
-  return prefs;
+  return (prefs = settle());
+}
+
+const settle = (): SoundPrefs => ({
+  effects: channel(own.effects, SOUND_DEFAULTS.effects),
+  music: channel(own.music, usualMusic),
+});
+
+/** The 3D board has quiet music, unless the player has switched music on or off themselves. */
+export function musicByItself(on: boolean) {
+  soundPrefs();
+  usualMusic = { ...SOUND_DEFAULTS.music, on };
+  prefs = settle();
+  listeners.forEach((l) => l());
 }
 
 export function saveSound(which: keyof SoundPrefs, patch: Partial<Channel>) {
-  const now = soundPrefs();
-  prefs = { ...now, [which]: { ...now[which], ...patch } };
+  soundPrefs();
+  own = { ...own, [which]: { ...own[which], ...patch } };
+  prefs = settle();
   try {
-    localStorage.setItem(KEY, JSON.stringify(prefs));
+    localStorage.setItem(KEY, JSON.stringify(own));
   } catch {
     /* private mode: lasts for this visit */
   }

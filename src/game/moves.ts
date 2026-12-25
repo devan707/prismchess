@@ -1841,7 +1841,8 @@ function canRelocateTo(move: Move): boolean {
 }
 
 /** Rich target data for UI markers: green movement-only, orange melee attack,
- * red melee capture, orange ranged crosshair, red ranged crosshair capture,
+ * orange where a king may castle to (two squares over, or three past a Juggernaut),
+ * red melee capture, pink target for a shot, red target with an enemy to hit,
  * purple ring round a piece a Portal can trade places with, and where a
  * Necromancer can bring a piece back. */
 export function moveTargetsFrom(state: GameState, from: Square, legal = true): MoveTarget[] {
@@ -1855,6 +1856,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   const targets = new Map<string, MoveTarget>();
   const rank: Record<MoveTarget["kind"], number> = {
     move: 0,
+    castle: 1,
     attack: 1,
     ranged: 2,
     capture: 3,
@@ -1874,6 +1876,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     const captured = !!m.captured;
     if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
     else if (captured) put(m.to, "capture");
+    else if (m.kind === "castle" || m.kind === "juggCastle") put(m.to, "castle");
     else if (canRelocateTo(m)) put(m.to, "move");
     // The other half of a linked pair takes at the same time.
     if (m.partnerTo && m.partnerCaptured) put(m.partnerTo, "capture");

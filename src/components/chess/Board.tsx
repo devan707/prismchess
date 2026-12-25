@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
+import { ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
 import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, prismForbids } from "@/game/moves";
@@ -78,7 +79,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     return {
       ["--slide-x" as string]: `${(dispC(m.from.c) - dispC(sq.c)) * 100}%`,
       ["--slide-y" as string]: `${(dispR(m.from.r) - dispR(sq.r)) * 100}%`,
-      animation: `piece-${m.kind} ${m.ms}ms ${m.delay}ms ease-out backwards`,
+      animation: `piece-${m.kind} ${m.ms}ms ${m.delay}ms ${m.kind === "slide" ? "cubic-bezier(.3,.1,.25,1)" : "ease-out"} backwards`,
     };
   };
 
@@ -319,7 +320,8 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   RED  = piece can capture an enemy here (or juggernaut trample target).
           //   GREEN= legal/pseudo move to an empty square (no attack threatened).
           //   ORANGE= square is threatened (could capture if enemy were here),
-          //           but no enemy currently stands there.
+          //           but no enemy currently stands there. Also where a king may castle to.
+          //   PINK TARGET= a shot could land here. It turns red with an enemy to hit.
           //   PURPLE RING = a piece the Portal can trade places with.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
@@ -424,33 +426,12 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-legal)" }} />
               )}
-              {markerKind === "attack" && (
+              {(markerKind === "attack" || markerKind === "castle") && (
                 <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
               )}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
-                <div
-                  className="absolute z-[2] rounded-full pointer-events-none flex items-center justify-center"
-                  style={{
-                    width: "42%",
-                    height: "42%",
-                    border: `3px solid var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})`,
-                    background: "transparent",
-                  }}
-                >
-                  <div
-                    className="absolute"
-                    style={{ width: "78%", height: "3px", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                  <div
-                    className="absolute"
-                    style={{ width: "3px", height: "78%", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                  <div
-                    className="rounded-full"
-                    style={{ width: "20%", height: "20%", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                </div>
+                <ShootMark hit={markerKind === "rangedCapture"} className="absolute z-[2] h-[46%] w-[46%]" />
               )}
               {markerKind === "capture" && !juggFoot && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"
@@ -458,7 +439,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               )}
               {markerKind === "swap" && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none"
-                  style={{ boxShadow: "inset 0 0 0 3px rgba(168,85,247,0.9)" }} />
+                  style={{ boxShadow: "inset 0 0 0 3px var(--color-board-magic)" }} />
               )}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
@@ -484,7 +465,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                     const motion = fx.motion[squareKey(sq)];
                     return (
                       <div
-                        key={motion ? `anim-${fx.seq}` : undefined}
+                        key={motion ? `anim-${motion.seq}` : undefined}
                         draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                         onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                         onDragEnd={() => setDragFrom(null)}
@@ -501,7 +482,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 const motion = fx.motion[squareKey(sq)];
                 return (
                   <div
-                    key={motion ? `anim-${fx.seq}` : undefined}
+                    key={motion ? `anim-${motion.seq}` : undefined}
                     draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                     onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                     onDragEnd={() => setDragFrom(null)}

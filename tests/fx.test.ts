@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { SOUNDS } from "../src/audio/sounds";
 import { CAPTURE_CHOICES, captureFx, FX, SHOT_CHOICES, shotFx, soundsFor } from "../src/fx/catalog";
-import { planMove, soundsOf, type Cue } from "../src/fx/plan";
+import { planMove, settled, soundsOf, type Cue } from "../src/fx/plan";
 import type { AttackFx } from "../src/fx/types";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { allLegalMoves, legalMovesFrom } from "../src/game/moves";
@@ -101,13 +101,18 @@ describe("a capture by moving", () => {
     );
     return go(s, { r: 1, c: 1 }, { r: 1, c: 5 }).plan;
   };
-  test("no pick: the usual slide and nothing else", () => {
-    expect(take()).toEqual({
-      cues: [],
-      motion: { "1,5": { kind: "slide", from: { r: 1, c: 1 }, delay: 0, ms: 160 } },
-      sounds: [{ name: "capture", delay: 110 }],
-      ms: 0,
+  test("no pick: the usual slide, and the piece stands there until it is reached", () => {
+    const plan = take();
+    const { ms } = plan.motion["1,5"];
+    expect(plan.motion).toEqual({
+      "1,5": { kind: "slide", from: { r: 1, c: 1 }, delay: 0, ms },
     });
+    const [heard] = plan.sounds;
+    expect(plan.sounds).toEqual([{ name: "capture", delay: heard.delay }]);
+    expect(sheets(plan.cues)).toEqual(["ghost"]);
+    expect(plan.ms).toBeLessThan(heard.delay);
+    expect(heard.delay).toBeLessThan(ms);
+    expect(settled(plan)).toBe(ms);
   });
   test("lightning strikes first, then the piece moves in", () => {
     const plan = take("lightning");
@@ -172,6 +177,27 @@ test("a Portal swap plays at both ends", () => {
   expect(Object.keys(plan.motion).sort()).toEqual(["0,0", "3,3"]);
 });
 
+test("a slide is long enough to see, longer over a distance, and never slow", () => {
+  const slide = (to: Square) => {
+    const s = setup(8, 8, [...KINGS, ["Q", "w", 1, 0]]);
+    return settled(go(s, { r: 1, c: 0 }, to).plan);
+  };
+  const [near, far] = [slide({ r: 1, c: 1 }), slide({ r: 1, c: 7 })];
+  expect(near).toBeGreaterThanOrEqual(240);
+  expect(far).toBeGreaterThan(near);
+  expect(far).toBeLessThanOrEqual(420);
+});
+
+test("castling: the rook slides too", () => {
+  const s = setup(8, 8, [
+    ["K", "w", 0, 4],
+    ["R", "w", 0, 7],
+    ["K", "b", 7, 4],
+  ]);
+  const { plan } = go(s, { r: 0, c: 4 }, { r: 0, c: 6 });
+  expect(plan.motion["0,5"]).toMatchObject({ kind: "slide", from: { r: 0, c: 7 } });
+});
+
 test("random games on every built-in board: nothing breaks, and the rules never notice", () => {
   let seed = 7;
   const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
@@ -229,7 +255,7 @@ describe("sounds", () => {
     for (const capture of CAPTURE_CHOICES) {
       const { plan } = go(board(shooter({ capture })), from, { r: 1, c: 4 });
       expect(plan.sounds, capture).toHaveLength(1);
-      expect(plan.sounds[0].delay).toBeLessThan(plan.ms || 200);
+      expect(plan.sounds[0].delay).toBeLessThan(plan.ms + 50);
     }
   });
   test("with animations off there is one sound, at once", () => {
