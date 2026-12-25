@@ -75,11 +75,14 @@ export const recordCreationPlays = createServerFn({ method: "POST" })
     if (!(await withinVisitorLimit("plays", 30, 3600))) return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { signedInUserId } = await import("./signed-in-user.server");
+    const player = await signedInUserId();
     const { error } = await supabaseAdmin.rpc("record_creation_plays", {
       _piece_def_ids: data.pieceDefIds,
       _game_id: data.gameId,
-      _player: await signedInUserId(),
+      _player: player,
     });
     if (error) throw new Error(error.message);
+    const { noticePlays } = await import("./made-notices.server");
+    await noticePlays(data.pieceDefIds, data.gameId, player).catch((e) => console.warn("[plays] notice failed:", (e as Error).message));
     return { ok: true };
   });

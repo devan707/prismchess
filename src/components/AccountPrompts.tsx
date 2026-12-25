@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { supabase } from "@/integrations/supabase/client";
 import { noteEmailAsked } from "@/lib/email-ask";
 import { PRIVACY_VERSION, TOS_VERSION } from "@/lib/legal";
+import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { acceptTerms, saveConsent, updateNotificationPrefs } from "@/lib/profile.functions";
 
 const SENT_KEY = "pc:sentToSetup";
@@ -38,11 +39,13 @@ function shownThisVisit(key: string): boolean {
 export function AccountPrompts() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.href });
-  const [prompt, setPrompt] = useState<"setup" | "terms" | "news" | null>(null);
+  // Undefined until we know, so nothing else speaks first.
+  const [prompt, setPrompt] = useState<"setup" | "terms" | "news" | null | undefined>();
   const [ageKnown, setAgeKnown] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    const nothing = () => { if (!cancelled) setPrompt((p) => p ?? null); };
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!data.session || data.session.user.is_anonymous) return;
@@ -58,16 +61,22 @@ export function AccountPrompts() {
         setAgeKnown(!!profile.age_confirmed);
         setPrompt("news");
       }
-    })().catch(() => {});
+    })().then(nothing, nothing);
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (prompt === "terms") return <TermsUpdate onDone={() => setPrompt(null)} />;
-  if (prompt === "news") return <NewsQuestion ageKnown={ageKnown} onDone={() => setPrompt(null)} />;
-  if (prompt !== "setup") return null;
+  const wants = (p: "setup" | "terms" | "news") => (prompt === undefined ? null : prompt === p);
+  const setup = usePromptTurn("setup", wants("setup"));
+  const terms = usePromptTurn("terms", wants("terms"));
+  const news = usePromptTurn("news", wants("news"));
+  const done = (p: "terms" | "news") => () => { promptClosed(p); setPrompt(null); };
+
+  if (terms) return <TermsUpdate onDone={done("terms")} />;
+  if (news) return <NewsQuestion ageKnown={ageKnown} onDone={done("news")} />;
+  if (!setup) return null;
   return (
     <div className="mb-3 flex items-center justify-between gap-3 prism-panel rounded-lg border p-3 text-sm">
       <span>Pick your player name and finish your account.</span>

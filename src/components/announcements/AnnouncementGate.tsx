@@ -6,6 +6,7 @@ import {
   markAnnouncementRead,
   markWelcomed,
 } from "@/lib/announcements.functions";
+import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { hasSeenIntro, IntroDialog } from "@/components/intro/Intro";
 import { AnnouncementModal, type AnnouncementForModal } from "./AnnouncementModal";
 
@@ -20,8 +21,8 @@ export function AnnouncementGate() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [ann, setAnn] = useState<AnnouncementForModal | null>(null);
 
-  // Never over a running game, or while someone sets up their account.
-  const quiet = pathname === "/onboarding" || /^\/multiplayer\/./.test(pathname);
+  // Never over a running game, or while someone sets up their account or writes a post.
+  const quiet = pathname === "/onboarding" || pathname === "/forum/new" || /^\/multiplayer\/./.test(pathname);
   const asked = useRef(false);
 
   useEffect(() => {
@@ -49,7 +50,11 @@ export function AnnouncementGate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiet]);
 
+  const introTurn = usePromptTurn("intro", welcomeOpen && !quiet);
+  const annTurn = usePromptTurn("announcement", !!ann && !quiet);
+
   const dismissWelcome = () => {
+    promptClosed("intro");
     setWelcomeOpen(false);
     sessionStorage.setItem(SESSION_SNOOZE_KEY, "1");
     setWelcomed({}).catch(() => {});
@@ -57,6 +62,7 @@ export function AnnouncementGate() {
 
   const dismissAnn = () => {
     const current = ann;
+    promptClosed("announcement");
     setAnn(null);
     sessionStorage.setItem(SESSION_SNOOZE_KEY, "1");
     if (current) markRead({ data: { id: current.id } }).catch(() => {});
@@ -64,8 +70,8 @@ export function AnnouncementGate() {
 
   return (
     <>
-      {welcomeOpen && <IntroDialog open onClose={dismissWelcome} />}
-      {ann && <AnnouncementModal announcement={ann} open={!welcomeOpen && !!ann} onDismiss={dismissAnn} />}
+      {introTurn && <IntroDialog open onClose={dismissWelcome} />}
+      {ann && annTurn && <AnnouncementModal announcement={ann} open onDismiss={dismissAnn} />}
     </>
   );
 }

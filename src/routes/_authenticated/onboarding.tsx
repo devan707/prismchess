@@ -18,17 +18,13 @@ import { suggestDisplayName, suggestUsername } from "@/lib/chess-names";
 import { isReservedUsername, TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 import { AvatarUploader } from "@/components/AvatarUploader";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
 import logoUrl from "@/assets/logo.webp";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({ meta: [{ title: "Welcome · Prism Chess" }] }),
   component: OnboardingPage,
 });
-
-const AVATAR_OPTIONS = [
-  "♚", "♛", "♜", "♝", "♞", "♟",
-  "🐉", "🏹", "🔮", "⚔️", "🛡️", "👑",
-];
 
 type Step = "consent" | "name" | "avatar" | "notify";
 const STEPS: Step[] = ["consent", "name", "avatar", "notify"];
@@ -355,7 +351,7 @@ function OnboardingPage() {
             <div>
               <p className="mb-2 text-sm font-medium">Or pick a symbol</p>
               <div role="radiogroup" aria-label="Avatar symbol" className="grid grid-cols-6 gap-2">
-                {AVATAR_OPTIONS.map((a) => {
+                {SYMBOLS.map(({ sign: a, name }) => {
                   const selected = !uploadedUrl && emojiAvatar === a;
                   return (
                     <button
@@ -363,6 +359,7 @@ function OnboardingPage() {
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      aria-label={name}
                       onClick={() => {
                         setEmojiAvatar(selected ? null : a);
                         if (!selected) { setUploadedUrl(null); setUploadedPath(null); }
@@ -379,6 +376,7 @@ function OnboardingPage() {
                   );
                 })}
               </div>
+              <p className="mt-3 text-xs text-muted-foreground">{PICTURE_LINE}</p>
             </div>
 
             <div className="flex gap-2">

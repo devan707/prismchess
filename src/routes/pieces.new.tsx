@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { emailAskAudience } from "@/lib/email-ask";
+import { closeReminder, myProgress, reminderFits } from "@/lib/get-started";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
 import { AppShell } from "@/components/shell/AppShell";
@@ -35,11 +36,17 @@ function NewPiece() {
 
   const leave = () => navigate({ to: "/sandbox" });
 
-  const afterSave = async (def: PieceDef) => {
+  const afterSave = async (def: PieceDef, slug?: string) => {
     try {
       const profile = await fetchProfile({});
       if (profile?.onboarded === false) {
         setSavedPrompt({ pieceName: def.name, ask: "setup" });
+        return;
+      }
+      // The first piece gets a next step. The email question waits for a later one.
+      if (reminderFits("first-piece", await myProgress())) {
+        void closeReminder("first-piece");
+        setSavedPrompt({ pieceName: def.name, ask: "next", slug });
         return;
       }
       if ((await emailAskAudience()) === "player") {
@@ -103,7 +110,7 @@ function NewPiece() {
           // `key` forces a fresh form state once the template arrives.
           key={template?.pieceId ?? "blank"}
           template={template}
-          onSaved={(_id, def) => void afterSave(def)}
+          onSaved={(_id, def, slug) => void afterSave(def, slug)}
         />
       )}
       <PieceSavedDialog prompt={savedPrompt} onDone={leave} />

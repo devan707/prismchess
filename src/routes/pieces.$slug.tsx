@@ -14,6 +14,7 @@ import {
   listPieceShowcases,
   createPieceShowcase,
 } from "@/lib/piece-builder.functions";
+import { markLinkRead } from "@/lib/notifications.functions";
 import { getAccountUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { ReportDialog } from "@/components/social/ReportDialog";
@@ -81,9 +82,13 @@ function PieceDetail() {
   const createShowcase = useServerFn(createPieceShowcase);
 
   useEffect(() => {
-    getAccountUser().then((u) => setAuthed(!!u));
+    getAccountUser().then((u) => {
+      setAuthed(!!u);
+      // Seeing the page answers its notices in the bell.
+      if (u) markLinkRead({ data: { link: `/pieces/${piece.slug}` } }).catch(() => {});
+    });
     void listShowcases({ data: { pieceId: piece.id } }).then((r) => setShowcases(r as never));
-  }, [piece.id, listShowcases]);
+  }, [piece.id, piece.slug, listShowcases]);
 
   const onLike = async () => {
     if (!authed) { navigate({ to: "/auth" }); return; }
