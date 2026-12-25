@@ -187,7 +187,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     immobile: true,
     special: "prism",
     builtinCustom: true,
-    description: "Part of the board. It can't move or be taken, and it blocks the way. A piece that passes through one of the 8 squares around it changes sides. So does every piece still standing there at the end of each turn, so walk a piece you won away on your next turn. Kings, Juggernauts, Portals, Wizards and Necromancers don't change.",
+    description: "Part of the board. It can't move or be taken, and it blocks the way. A piece that passes through one of the 8 squares around it changes sides. So does every piece still standing there at the end of each turn, so walk a piece you won away on your next turn. You can't make a move that would leave your king in check once pieces have changed sides. Kings, Juggernauts, Portals, Wizards and Necromancers don't change.",
   },
   E: {
     id: "E",
