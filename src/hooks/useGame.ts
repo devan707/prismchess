@@ -395,8 +395,9 @@ export function useGame(opts: UseGameOptions) {
     const onBoard = new Set(opts.design.placements.map((p) => p.pieceId));
     const pieceDefIds = [...onBoard].filter((id) => /^u:[a-z0-9]{1,20}$/.test(id)).slice(0, 40);
     const gameId = metaId.startsWith("published:") ? metaId.slice("published:".length) : null;
-    if (pieceDefIds.length === 0 && !gameId) return;
-    recordCreationPlays({ data: { pieceDefIds, gameId } }).catch(() => {
+    const builtinId = metaId.startsWith("builtin:") ? metaId.slice("builtin:".length) : null;
+    if (pieceDefIds.length === 0 && !gameId && !builtinId) return;
+    recordCreationPlays({ data: { pieceDefIds, gameId, builtinId } }).catch(() => {
       // Best effort.
     });
   }, [started, opts.design]);

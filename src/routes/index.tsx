@@ -21,6 +21,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { GameTile } from "@/components/play/GameTile";
+import { countsOf, SocialRow } from "@/components/social/SocialRow";
+import { builtinPost, gamePost, pageOf } from "@/lib/post";
 import { BUILTIN_GAMES, loadSavedGames, type GameType, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { myProgress, type Progress } from "@/lib/get-started";
@@ -186,6 +189,7 @@ function Featured({ title, game }: { title: string; game: GameType }) {
           <Button asChild variant="outline"><Link to="/v/$id" params={{ id: game.id }}>View</Link></Button>
           <InviteButton key={game.id} name={game.name} design={() => Promise.resolve(game.build())} size="default" />
         </div>
+        <SocialRow post={builtinPost(game)} className="-mx-2 -mb-3 mt-1" />
       </Card>
     </Section>
   );
@@ -205,6 +209,7 @@ function FeaturedShared({ game: g }: { game: Discovery["featured"][number] }) {
           <Button asChild variant="outline"><Link to="/g/$slug" params={{ slug: g.slug }}>View</Link></Button>
           <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />
         </div>
+        <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} className="-mx-2 -mb-3 mt-1" />
       </Card>
     </Section>
   );
@@ -212,33 +217,22 @@ function FeaturedShared({ game: g }: { game: Discovery["featured"][number] }) {
 
 /** The built-in games, after the shared ones we picked. */
 function SignatureGames({ shared }: { shared: Discovery["featured"] }) {
-  const tile = "block w-44 shrink-0 snap-start text-left sm:w-52";
+  const tile = "w-44 shrink-0 snap-start sm:w-52";
   return (
     <Section title="Signature games" to="/lobby">
       <Row>
         {shared.map((g) => (
-          <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className={tile}>
-            <SignatureCard id={`pub:${g.id}`} name={g.name} src={g.cover_url} line={g.description} />
-          </Link>
+          <div key={g.id} className={tile}>
+            <GameTile id={`published:${g.slug}`} page={`/g/${g.slug}`} name={g.name} picture={g.cover_url} line={g.description}
+              post={gamePost(g)} given={countsOf(g)} off={g.comments_off} />
+          </div>
         ))}
-        {BUILTIN_GAMES.map((g) => {
-          const card = <SignatureCard id={g.id} name={g.name} src={menuPicture(g.id)} line={g.description} />;
-          // Normal chess has its own page, with levels and clocks.
-          return g.id === STANDARD_ID
-            ? <Link key={g.id} to="/chess" className={tile}>{card}</Link>
-            : <Link key={g.id} to="/v/$id" params={{ id: g.id }} className={tile}>{card}</Link>;
-        })}
+        {BUILTIN_GAMES.map((g) => (
+          <div key={g.id} className={tile}>
+            <GameTile id={`builtin:${g.id}`} page={pageOf(builtinPost(g))} name={g.name} picture={menuPicture(g.id)} line={g.description} post={builtinPost(g)} />
+          </div>
+        ))}
       </Row>
     </Section>
-  );
-}
-
-function SignatureCard({ id, name, src, line }: { id: string; name: string; src?: string | null; line?: string | null }) {
-  return (
-    <Card className="flex h-full flex-col overflow-hidden transition hover:border-foreground/40">
-      <GameCover name={name} id={id} src={src} lines={3} className="aspect-[4/3]" />
-      {/* The space around it stays outside, or a third line peeks out under the two. */}
-      <div className="p-3"><p className="line-clamp-2 text-sm text-muted-foreground">{line}</p></div>
-    </Card>
   );
 }

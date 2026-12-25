@@ -1,6 +1,6 @@
 // Server-only push helpers. Never import from client code.
 import webpush from "web-push";
-import { getRequest } from "@tanstack/react-start/server";
+import { afterAnswer } from "./after-answer.server";
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT } from "./vapid";
 
 let configured = false;
@@ -82,13 +82,5 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
 
 /** Fire-and-forget — never block the caller on push delivery. */
 export function sendPushBackground(userId: string, payload: PushPayload): void {
-  const sending = sendPushToUser(userId, payload).catch((e) => {
-    console.warn("[push] background error:", (e as Error).message);
-  });
-  // The host stops a request's leftover work once the answer is out, unless it's told to wait.
-  try {
-    (getRequest() as Request & { waitUntil?: (work: Promise<unknown>) => void }).waitUntil?.(sending);
-  } catch {
-    /* not in a request */
-  }
+  afterAnswer("push", sendPushToUser(userId, payload));
 }

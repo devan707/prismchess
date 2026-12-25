@@ -569,7 +569,7 @@ export const submitMove = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error: mErr } = await context.supabase
       .from("matches")
-      .select("id, host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design")
+      .select("id, host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design, design_name")
       .eq("id", data.matchId)
       .maybeSingle();
     if (mErr) throw new Error(mErr.message);
@@ -656,6 +656,12 @@ export const submitMove = createServerFn({ method: "POST" })
     if (uErr) {
       await supabaseAdmin.from("match_moves").delete().eq("match_id", data.matchId).eq("ply", data.ply);
       throw new Error(uErr.message);
+    }
+
+    if (data.ply === 0) {
+      const { countMatch } = await import("./game-of.server");
+      const { afterAnswer } = await import("./after-answer.server");
+      afterAnswer("plays", countMatch(match));
     }
 
     // Notify the opponent that it's their turn.

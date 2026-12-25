@@ -261,9 +261,68 @@ export type Database = {
         }
         Relationships: []
       }
+      builtin_games: {
+        Row: {
+          comment_count: number
+          id: string
+          like_count: number
+          play_count: number
+        }
+        Insert: {
+          comment_count?: number
+          id: string
+          like_count?: number
+          play_count?: number
+        }
+        Update: {
+          comment_count?: number
+          id?: string
+          like_count?: number
+          play_count?: number
+        }
+        Relationships: []
+      }
+      builtin_likes: {
+        Row: {
+          builtin_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          builtin_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          builtin_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      comment_likes: {
+        Row: {
+          comment_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          comment_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       custom_pieces: {
         Row: {
           author_id: string
+          comment_count: number
+          comments_off: boolean
           created_at: string
           def: Json
           description: string
@@ -283,6 +342,8 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          comment_count?: number
+          comments_off?: boolean
           created_at?: string
           def: Json
           description?: string
@@ -302,6 +363,8 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          comment_count?: number
+          comments_off?: boolean
           created_at?: string
           def?: Json
           description?: string
@@ -445,6 +508,9 @@ export type Database = {
           id: string
           is_hidden: boolean
           like_count: number
+          shared_builtin_id: string | null
+          shared_game_id: string | null
+          shared_piece_id: string | null
           topic_id: string
           updated_at: string
         }
@@ -456,6 +522,9 @@ export type Database = {
           id?: string
           is_hidden?: boolean
           like_count?: number
+          shared_builtin_id?: string | null
+          shared_game_id?: string | null
+          shared_piece_id?: string | null
           topic_id: string
           updated_at?: string
         }
@@ -467,6 +536,9 @@ export type Database = {
           id?: string
           is_hidden?: boolean
           like_count?: number
+          shared_builtin_id?: string | null
+          shared_game_id?: string | null
+          shared_piece_id?: string | null
           topic_id?: string
           updated_at?: string
         }
@@ -482,72 +554,78 @@ export type Database = {
       }
       forum_topics: {
         Row: {
-          update_kind: string | null
-          pictures: Json
           author_id: string
           body: string
           category: string | null
           created_at: string
           edited_at: string | null
           id: string
-          is_hidden: boolean
           is_announcement: boolean
           is_featured: boolean
+          is_hidden: boolean
           is_pinned: boolean
           is_showcase: boolean
           last_activity_at: string
           like_count: number
+          pictures: Json
           reply_count: number
+          shared_builtin_id: string | null
           shared_design: Json | null
           shared_design_name: string | null
+          shared_game_id: string | null
           shared_piece_id: string | null
           title: string
+          update_kind: string | null
           updated_at: string
         }
         Insert: {
-          update_kind?: string | null
-          pictures?: Json
           author_id: string
           body: string
           category?: string | null
           created_at?: string
           edited_at?: string | null
           id?: string
-          is_hidden?: boolean
           is_announcement?: boolean
           is_featured?: boolean
+          is_hidden?: boolean
           is_pinned?: boolean
           is_showcase?: boolean
           last_activity_at?: string
           like_count?: number
+          pictures?: Json
           reply_count?: number
+          shared_builtin_id?: string | null
           shared_design?: Json | null
           shared_design_name?: string | null
+          shared_game_id?: string | null
           shared_piece_id?: string | null
           title: string
+          update_kind?: string | null
           updated_at?: string
         }
         Update: {
-          update_kind?: string | null
-          pictures?: Json
           author_id?: string
           body?: string
           category?: string | null
           created_at?: string
           edited_at?: string | null
           id?: string
-          is_hidden?: boolean
           is_announcement?: boolean
           is_featured?: boolean
+          is_hidden?: boolean
           is_pinned?: boolean
           is_showcase?: boolean
           last_activity_at?: string
           like_count?: number
+          pictures?: Json
           reply_count?: number
+          shared_builtin_id?: string | null
           shared_design?: Json | null
           shared_design_name?: string | null
+          shared_game_id?: string | null
           shared_piece_id?: string | null
           title?: string
+          update_kind?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -594,31 +672,43 @@ export type Database = {
         Row: {
           author_id: string
           body: string
+          builtin_id: string | null
           created_at: string
-          game_id: string
+          game_id: string | null
           id: string
           is_hidden: boolean
+          like_count: number
           parent_id: string | null
+          piece_id: string | null
+          reply_to: string | null
           updated_at: string
         }
         Insert: {
           author_id: string
           body: string
+          builtin_id?: string | null
           created_at?: string
-          game_id: string
+          game_id?: string | null
           id?: string
           is_hidden?: boolean
+          like_count?: number
           parent_id?: string | null
+          piece_id?: string | null
+          reply_to?: string | null
           updated_at?: string
         }
         Update: {
           author_id?: string
           body?: string
+          builtin_id?: string | null
           created_at?: string
-          game_id?: string
+          game_id?: string | null
           id?: string
           is_hidden?: boolean
+          like_count?: number
           parent_id?: string | null
+          piece_id?: string | null
+          reply_to?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1056,6 +1146,7 @@ export type Database = {
         Row: {
           author_id: string
           comment_count: number
+          comments_off: boolean
           cover_url: string | null
           created_at: string
           description: string
@@ -1065,6 +1156,7 @@ export type Database = {
           is_hidden: boolean
           like_count: number
           name: string
+          play_count: number
           remixed_from_id: string | null
           slug: string
           tutorial: Json | null
@@ -1073,6 +1165,7 @@ export type Database = {
         Insert: {
           author_id: string
           comment_count?: number
+          comments_off?: boolean
           cover_url?: string | null
           created_at?: string
           description?: string
@@ -1082,6 +1175,7 @@ export type Database = {
           is_hidden?: boolean
           like_count?: number
           name: string
+          play_count?: number
           remixed_from_id?: string | null
           slug: string
           tutorial?: Json | null
@@ -1090,6 +1184,7 @@ export type Database = {
         Update: {
           author_id?: string
           comment_count?: number
+          comments_off?: boolean
           cover_url?: string | null
           created_at?: string
           description?: string
@@ -1099,6 +1194,7 @@ export type Database = {
           is_hidden?: boolean
           like_count?: number
           name?: string
+          play_count?: number
           remixed_from_id?: string | null
           slug?: string
           tutorial?: Json | null
@@ -1447,6 +1543,7 @@ export type Database = {
         }[]
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
+      count_play: { Args: { _who: string; _player: string | null; _game_id: string | null; _builtin_id: string | null; _piece_def_ids: string[] }; Returns: undefined }
       claim_badge: { Args: { _badge: string }; Returns: string | null }
       claim_play_notices: {
         Args: { _limit?: number }

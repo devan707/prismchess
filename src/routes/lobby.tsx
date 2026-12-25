@@ -11,12 +11,14 @@ import { GameTile } from "@/components/play/GameTile";
 import { OpenChallenges } from "@/components/play/OpenChallenges";
 import { Try3D } from "@/components/play/Try3D";
 import { AppShell } from "@/components/shell/AppShell";
+import { countsOf } from "@/components/social/SocialRow";
 import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import type { Match } from "@/lib/home";
+import { builtinPost, gamePost } from "@/lib/post";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { listDiscoveryGames } from "@/lib/social.functions";
@@ -88,10 +90,11 @@ function PlayPage() {
           <Section title="Signature games">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => (
-                <GameTile key={g.id} id={`builtin:${g.id}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} />
+                <GameTile key={g.id} id={`builtin:${g.id}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} post={builtinPost(g)} />
               ))}
               {featured.map((g) => (
-                <GameTile key={g.id} id={`published:${g.slug}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={g.cover_url} />
+                <GameTile key={g.id} id={`published:${g.slug}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={g.cover_url}
+                  post={gamePost(g)} given={countsOf(g)} off={g.comments_off} />
               ))}
             </div>
           </Section>

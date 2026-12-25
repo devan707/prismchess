@@ -1,6 +1,8 @@
 // Server-only. Bell notices for what players do with each other's games and pieces.
 // None of these may fail the comment, like or game they are about.
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import { pageOf, type Post } from "@/lib/post";
+import { whoToTell } from "@/lib/who-to-tell";
 
 const DAY = 86_400_000;
 
@@ -9,37 +11,60 @@ async function nameOf(userId: string): Promise<string> {
   return data?.display_name || data?.username || "A player";
 }
 
-/** Tells a game's maker, and up to 30 others who commented on it. Someone who
- *  hasn't read the last notice about this game doesn't get another one. */
-export async function noticeComment(gameId: string, writerId: string): Promise<void> {
-  const [{ data: game }, { data: comments }] = await Promise.all([
-    db.from("published_games").select("author_id, name, slug, is_hidden").eq("id", gameId).maybeSingle(),
-    db.from("game_comments").select("author_id").eq("game_id", gameId).order("created_at", { ascending: false }).limit(200),
+const COLUMN = { game: "game_id", piece: "piece_id", builtin: "builtin_id" } as const;
+
+/** What a comment is about. Null when nobody else can see it. */
+async function commentedOn({ kind, id }: Pick<Post, "kind" | "id">) {
+  if (kind === "builtin") {
+    const { BUILTIN_GAMES } = await import("@/game/library");
+    const ours = BUILTIN_GAMES.find((g) => g.id === id);
+    return ours ? { maker: null, name: ours.name, link: pageOf({ kind, slug: id }) } : null;
+  }
+  const { data: made } = kind === "game"
+    ? await db.from("published_games").select("author_id, name, slug, is_hidden").eq("id", id).maybeSingle()
+    : await db.from("custom_pieces").select("author_id, name, slug, is_hidden").eq("id", id).maybeSingle();
+  return made && !made.is_hidden ? { maker: made.author_id as string | null, name: made.name, link: pageOf({ kind, slug: made.slug }) } : null;
+}
+
+/** Tells the people a comment concerns, in the bell and on the phone of whoever turned that on.
+ *  Someone who hasn't read the last notice about this post doesn't get another one like it. */
+export async function noticeComment(
+  post: Pick<Post, "kind" | "id">, writerId: string, said: { parent_id: string | null; reply_to: string | null },
+): Promise<void> {
+  const about = await commentedOn(post);
+  if (!about) return;
+  const answers = [said.reply_to, said.parent_id].filter((id): id is string => !!id);
+  const [{ data: above }, { data: others }] = await Promise.all([
+    answers.length ? db.from("game_comments").select("id, author_id").in("id", answers) : Promise.resolve({ data: [] }),
+    answers.length ? Promise.resolve({ data: [] }) : db.from("game_comments").select("author_id").eq(COLUMN[post.kind], post.id).eq("is_hidden", false)
+      .order("created_at", { ascending: false }).limit(200),
   ]);
-  if (!game || game.is_hidden) return;
-  const link = `/g/${game.slug}`;
-  const people = [...new Set([game.author_id, ...(comments ?? []).map((c) => c.author_id)])]
-    .filter((id): id is string => !!id && id !== writerId)
-    .slice(0, 31);
+  const by = (id: string | null) => above?.find((c) => c.id === id)?.author_id ?? null;
+  const tell = whoToTell({
+    writer: writerId, maker: about.maker, answered: by(said.reply_to), top: by(said.parent_id),
+    others: [...new Set((others ?? []).map((c) => c.author_id))], what: post.kind === "piece" ? "piece" : "game",
+  });
+  const people = [...tell.keys()];
   if (!people.length) return;
   const [{ data: blocks }, { data: waiting }] = await Promise.all([
     db.from("blocks").select("blocker_id").eq("blocked_id", writerId).in("blocker_id", people),
-    db.from("notifications").select("user_id").eq("kind", "game_comment").eq("link", link).is("read_at", null).in("user_id", people),
+    db.from("notifications").select("user_id, kind").in("kind", ["game_comment", "comment_reply"]).eq("link", about.link).is("read_at", null).in("user_id", people),
   ]);
-  const skip = new Set([...(blocks ?? []).map((b) => b.blocker_id), ...(waiting ?? []).map((n) => n.user_id)]);
-  const tell = people.filter((id) => !skip.has(id));
-  if (!tell.length) return;
+  for (const b of blocks ?? []) tell.delete(b.blocker_id);
+  for (const n of waiting ?? []) if (tell.get(n.user_id)?.kind === n.kind) tell.delete(n.user_id);
+  if (!tell.size) return;
   const name = await nameOf(writerId);
   const { error } = await db.from("notifications").insert(
-    tell.map((user_id) => ({
-      user_id,
-      kind: "game_comment",
-      title: user_id === game.author_id ? `${name} commented on your game` : writerId === game.author_id ? `${name} answered in the comments` : `${name} commented too`,
-      body: game.name,
-      link,
-    })),
+    [...tell].map(([user_id, t]) => ({ user_id, kind: t.kind, title: `${name} ${t.says}`, body: about.name, link: about.link })),
   );
   if (error) throw new Error(error.message);
+  // On the phone, only what is about their own words or their own work.
+  const { sendPushBackground } = await import("./push.server");
+  for (const [id, t] of tell) {
+    if (t.kind === "comment_reply" || id === about.maker) {
+      sendPushBackground(id, { title: `${name} ${t.says}`, body: about.name, url: `${about.link}#comments`, tag: `comments:${about.link}` });
+    }
+  }
 }
 
 /** Tells a maker about a like, once a day at most for each game or piece. */

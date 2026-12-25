@@ -19,6 +19,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
+import { Route as LikedRouteImport } from './routes/liked'
 import { Route as LobbyRouteImport } from './routes/lobby'
 import { Route as MakeRouteImport } from './routes/make'
 import { Route as MoreRouteImport } from './routes/more'
@@ -113,6 +114,11 @@ const HelpRoute = HelpRouteImport.update({
 const HouseRulesRoute = HouseRulesRouteImport.update({
   id: '/house-rules',
   path: '/house-rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LikedRoute = LikedRouteImport.update({
+  id: '/liked',
+  path: '/liked',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LobbyRoute = LobbyRouteImport.update({
@@ -367,6 +373,7 @@ export interface FileRoutesByFullPath {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
@@ -424,6 +431,7 @@ export interface FileRoutesByTo {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
@@ -481,6 +489,7 @@ export interface FileRoutesById {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
@@ -540,6 +549,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
@@ -653,6 +664,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
@@ -712,6 +724,7 @@ export interface RootRouteChildren {
   EmailRoute: typeof EmailRoute
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
+  LikedRoute: typeof LikedRoute
   LobbyRoute: typeof LobbyRoute
   MakeRoute: typeof MakeRoute
   MoreRoute: typeof MoreRoute
@@ -808,6 +821,13 @@ declare module '@tanstack/react-router' {
       path: '/house-rules'
       fullPath: '/house-rules'
       preLoaderRoute: typeof HouseRulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/liked': {
+      id: '/liked'
+      path: '/liked'
+      fullPath: '/liked'
+      preLoaderRoute: typeof LikedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lobby': {
@@ -1222,6 +1242,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailRoute: EmailRoute,
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
+  LikedRoute: LikedRoute,
   LobbyRoute: LobbyRoute,
   MakeRoute: MakeRoute,
   MoreRoute: MoreRoute,
