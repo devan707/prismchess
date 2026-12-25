@@ -229,7 +229,8 @@ export const joinMatch = createServerFn({ method: "POST" })
     if (guest && !data.token) throw new Error("Make a free account to play in the public lobby.");
 
     const { data: me } = await supabaseAdmin
-      .from("profiles").select("display_name, username, suspended_until").eq("id", context.userId).maybeSingle();
+      .from("profiles").select("display_name, username, suspended_until, onboarded, tos_accepted_at").eq("id", context.userId).maybeSingle();
+    if (!guest && !me?.onboarded && !me?.tos_accepted_at) throw new Error("Finish setting up your account first.");
     if (me?.suspended_until && new Date(me.suspended_until).getTime() > Date.now()) {
       throw new Error("Your account is paused.");
     }

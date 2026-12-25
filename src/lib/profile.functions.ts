@@ -90,6 +90,29 @@ export const saveConsent = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** For a player who finished setup under older terms. Leaves their age and email
+ *  answers alone. */
+export const acceptTerms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ tos_version: z.string().max(40), privacy_version: z.string().max(40) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.tos_version !== TOS_VERSION || data.privacy_version !== PRIVACY_VERSION) {
+      throw new Error("Please review and accept the current Terms and Privacy Policy.");
+    }
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({
+        tos_version: data.tos_version,
+        privacy_version: data.privacy_version,
+        tos_accepted_at: new Date().toISOString(),
+      })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const completeOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
