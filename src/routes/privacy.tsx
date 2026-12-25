@@ -101,10 +101,10 @@ function PrivacyPage() {
           <li>To send gameplay-related notifications (your move, challenge accepted, new
               direct message, friend request) when you have opted in and granted browser
               permission.</li>
-          <li>To email you about your account.</li>
-          <li>To send you product updates about Prism Chess if you opted in.</li>
+          <li>To email you about your account and things related to it, like an answer to a
+              request you made in the piece builder or a message you sent us.</li>
+          <li>To send you news about Prism Chess, only if you asked for it.</li>
           <li>To email you when people play something you shared, if you asked for that.</li>
-          <li>To answer the messages you send us.</li>
           <li>To send periodic community updates (forum highlights, popular variants) if
               you opted in. We don&rsquo;t commit to a fixed schedule.</li>
           <li>To detect, investigate, and prevent fraud, cheating, and abuse.</li>
@@ -134,8 +134,8 @@ function PrivacyPage() {
             (such as Mozilla, Apple, and Google&rsquo;s push gateways) when you enable push.
           </li>
           <li>
-            <strong>Email delivery:</strong> the email provider used to send transactional
-            and (if you opted in) product/community emails.
+            <strong>Email delivery:</strong> the email provider used to send emails about your
+            account and your requests, and news if you asked for it.
           </li>
         </ul>
         <p>

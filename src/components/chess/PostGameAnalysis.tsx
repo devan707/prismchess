@@ -27,9 +27,11 @@ interface Props {
   difficulty: Difficulty;
   outcome: "aiWon" | "aiLost" | "draw" | "unknown";
   designName: string;
+  /** Normal chess: talk about the game, with nothing for the computer to learn. */
+  normalChess?: boolean;
 }
 
-export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, humanColor, difficulty, outcome, designName }: Props) {
+export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, humanColor, difficulty, outcome, designName, normalChess = false }: Props) {
   const variantId = useMemo(() => (typeof window !== "undefined" ? loadCurrentMeta()?.id : undefined), []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -75,6 +77,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
           design: { name: designName, rows: state.rows, cols: state.cols, pieceLegend: legend },
           aiSide: aiColor,
           aiDifficulty: difficulty,
+          normalChess,
           outcome,
           moves: moves.slice(-400),
           currentPlaybook: playbook,
@@ -86,12 +89,14 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
         setError(result.error);
         return;
       }
-      const nextPlaybook: Playbook = {
-        ...result.updatedPlaybook,
-        gamesReviewed: (playbook.gamesReviewed ?? 0) + (userMessage ? 0 : 1),
-      };
-      savePlaybook(nextPlaybook, variantId);
-      setPlaybookState(nextPlaybook);
+      if (!normalChess) {
+        const nextPlaybook: Playbook = {
+          ...result.updatedPlaybook,
+          gamesReviewed: (playbook.gamesReviewed ?? 0) + (userMessage ? 0 : 1),
+        };
+        savePlaybook(nextPlaybook, variantId);
+        setPlaybookState(nextPlaybook);
+      }
       setTurns((prev) => [
         ...prev,
         ...(userMessage ? [{ role: "user" as const, content: userMessage }] : []),
@@ -150,9 +155,9 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
         <DialogHeader className="px-4 pt-3 pb-2 border-b">
           <div className="flex items-center gap-2 flex-wrap">
             <DialogTitle className="flex items-center gap-2 mr-auto text-base">
-              <Brain className="h-4 w-4" /> Post-game review
+              <Brain className="h-4 w-4" /> {normalChess ? "Talk about this game" : "Post-game review"}
             </DialogTitle>
-            <Popover>
+            {!normalChess && <Popover>
               <PopoverTrigger asChild>
                 <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]">
                   <Sparkles className="h-3 w-3 mr-1" />
@@ -180,7 +185,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                   <RotateCcw className="h-3 w-3 mr-1" /> Reset AI memory for {designName}
                 </Button>
               </PopoverContent>
-            </Popover>
+            </Popover>}
           </div>
         </DialogHeader>
 
@@ -253,7 +258,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
               {error && (
                 <div className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</div>
               )}
-              {playbook.lessons.length > 0 && (
+              {!normalChess && playbook.lessons.length > 0 && (
                 <details className="mt-4 rounded-md border bg-muted/40">
                   <summary className="cursor-pointer px-3 py-2 text-xs font-semibold">Current lessons ({playbook.lessons.length})</summary>
                   <ul className="px-5 py-2 list-disc text-xs space-y-1">
@@ -270,7 +275,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                 placeholder={
                   currentMoveLabel
                     ? `Note about move ${viewIndex} (${currentMoveLabel})…`
-                    : "Tell the computer what to change, like 'You sacrificed the Wizard for no reason.'"
+                    : normalChess ? "Ask about the game, like 'Where did it turn?'" : "Tell the computer what to change, like 'You sacrificed the Wizard for no reason.'"
                 }
                 className="min-h-[60px] max-h-32 resize-none text-sm"
                 onKeyDown={(e) => {

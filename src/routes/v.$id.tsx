@@ -63,6 +63,7 @@ function VariantPage() {
         <div className="flex flex-wrap gap-2">
           <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
           <InviteButton name={game.name} design={design} size="default" className="flex-1" />
+          <InviteButton name={game.name} design={design} lobby size="default" className="flex-1" />
           <ShareGameButton path={`/v/${game.id}`} name={game.name} size="default" />
         </div>
         <Card className="p-4"><GamePreview design={design} /></Card>

@@ -182,6 +182,7 @@ ${link("1", "Test Player", "has a game under way, a friend request and a publish
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
 ${link("new", "A brand new player", "starts at sign-up setup")}
+${link("3", "Penny Forks", "joined before the new terms, so the terms notice shows")}
 ${link("out", "A first-time visitor", "no account, and nothing played yet")}
 <p>To see every attack animation, open <a href="/g/attack-show-n784c">Attack Show</a> and tap a piece, then a target.</p>
 <p>Everything resets when the copy goes to sleep.</p>`);

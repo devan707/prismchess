@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { UserPlus } from "@/components/icons";
+import { Swords, UserPlus } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
@@ -13,10 +13,12 @@ interface Props {
   variant?: "default" | "outline" | "ghost" | "secondary";
   className?: string;
   iconOnly?: boolean;
+  /** "Create a challenge": the same box, open to anyone in the public lobby. */
+  lobby?: boolean;
 }
 
 /** The invite box for one game, and the call that opens it. */
-export function useInvite(name: string, design: Props["design"]) {
+export function useInvite(name: string, design: Props["design"], lobby = false) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState<Design | null>(typeof design === "function" ? null : design);
@@ -45,8 +47,8 @@ export function useInvite(name: string, design: Props["design"]) {
         open={open}
         onOpenChange={setOpen}
         presetDesign={{ design: loaded, name }}
-        defaultVisibility="link"
-        lockVisibility
+        defaultVisibility={lobby ? "public" : "link"}
+        lockVisibility={!lobby}
       />
     </span>
   );
@@ -54,8 +56,8 @@ export function useInvite(name: string, design: Props["design"]) {
 }
 
 /** "Invite a friend" for one variant. Works with or without an account. */
-export function InviteButton({ name, design, size = "sm", variant = "outline", className, iconOnly }: Props) {
-  const { invite, busy, box } = useInvite(name, design);
+export function InviteButton({ name, design, size = "sm", variant = "outline", className, iconOnly, lobby }: Props) {
+  const { invite, busy, box } = useInvite(name, design, lobby);
   return (
     <>
       <Button
@@ -64,10 +66,10 @@ export function InviteButton({ name, design, size = "sm", variant = "outline", c
         className={className}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); void invite(); }}
         disabled={busy}
-        aria-label={`Invite a friend to play ${name}`}
+        aria-label={lobby ? `Create a challenge for ${name}` : `Invite a friend to play ${name}`}
       >
-        <UserPlus />
-        {!iconOnly && "Invite a friend"}
+        {lobby ? <Swords /> : <UserPlus />}
+        {!iconOnly && (lobby ? "Create a challenge" : "Invite a friend")}
       </Button>
       {box}
     </>

@@ -504,7 +504,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       requestId: z.string().uuid(),
       // "pending" sends a reply and leaves the request open.
       status: z.enum(["pending", "approved", "declined"]),
-      adminNote: z.string().trim().max(500).optional(),
+      adminNote: z.string().trim().max(1000).optional(),
     }).refine((v) => v.status !== "pending" || !!v.adminNote, {
       message: "Write a reply first.",
     }).parse(i),
@@ -523,15 +523,18 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       .select("author_id, piece:custom_pieces(name, slug)")
       .single();
     if (error) throw new Error(error.message);
-    // Players never see admin_note anywhere else, so deliver it to their bell.
+    // Players never see admin_note itself. They get it as a message they can
+    // answer, and in full under their bell.
     if (data.adminNote) {
+      const { messagePlayer } = await import("./player-message.server");
+      const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
       const piece = request.piece as { name: string; slug: string } | null;
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",
         title: piece ? `About your request for "${piece.name}"` : "About your request",
         body: data.adminNote,
-        link: piece ? `/pieces/${piece.slug}` : null,
+        link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
       });
       if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
     }

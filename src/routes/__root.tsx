@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { AppShell } from "@/components/shell/AppShell";
 import { AskHost } from "@/components/ui/ask";
+import { TermsGate } from "@/components/TermsGate";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Toaster } from "@/components/ui/sonner";
@@ -153,6 +154,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <TermsGate />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
       <AskHost />

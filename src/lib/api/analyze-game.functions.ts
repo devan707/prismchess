@@ -28,7 +28,9 @@ const InputSchema = z.object({
     pieceLegend: z.string().max(8000), // "P=Pawn, W=Wizard, ..."
   }),
   aiSide: z.enum(["w", "b"]),
-  aiDifficulty: z.enum(["easy", "medium", "hard"]),
+  aiDifficulty: z.enum(["beginner", "easy", "medium", "hard", "expert", "master"]),
+  /** Normal chess. Its computer is Stockfish, which doesn't learn from the playbook. */
+  normalChess: z.boolean().default(false),
   outcome: z.enum(["aiWon", "aiLost", "draw", "unknown"]),
   moves: z.array(z.string().max(300)).max(400),
   currentPlaybook: PlaybookSchema,
@@ -134,6 +136,8 @@ Your job:
 
 6. If the user explicitly asks you to forget or change something, honor it.`;
 
+const NORMAL_CHESS_NOTE = `This was a game of normal chess against Stockfish. Stockfish does not read the playbook and does not learn, so never promise that the computer will play differently next time. Return the playbook exactly as it came, with no new lessons. Put everything into the "analysis": the turning points, what the human did well, what they should have done differently with move numbers, and straight answers to what they ask.`;
+
 export const analyzeGame = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }) => {
@@ -165,6 +169,7 @@ export const analyzeGame = createServerFn({ method: "POST" })
       outcomeLabel,
       `Current playbook (JSON):\n${playbookJson}`,
       `Move list:\n${movesList}`,
+      ...(data.normalChess ? [NORMAL_CHESS_NOTE] : []),
     ];
     if (data.userMessage) {
       promptParts.push(`User message:\n${data.userMessage}`);
