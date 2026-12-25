@@ -19,3 +19,8 @@ export function withRedirect(target: string, redirect?: string | null): string {
   const sep = target.includes("?") ? "&" : "?";
   return `${target}${sep}redirect=${encodeURIComponent(redirect)}`;
 }
+
+/** For `navigate`: sign in, or make an account, and then come back to `path`. */
+export function signInTo(path = window.location.pathname + window.location.search) {
+  return { to: "/auth" as const, search: { redirect: path } as never };
+}

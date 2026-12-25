@@ -28,6 +28,7 @@ import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
 import { dropDraft, loadDraft, saveDraft, type MakeDraft } from "@/lib/make-draft";
 import { startOf } from "@/lib/playable";
+import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { saveWork } from "@/lib/sandbox-work";
 import { shareImagePath } from "@/lib/share";
 import { DEFAULT_SET, findBoard, findSet } from "@/looks/catalog";
@@ -156,7 +157,8 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
       setBusy(false);
     }
   };
-  const fullEditor = () => {
+  const fullEditor = async () => {
+    if (!(await mayReplaceWork())) return;
     saveWork({ name: draft.name, description: about, design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
@@ -208,7 +210,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" onClick={save} disabled={!!problem}><Save /> Save</Button>
                 <Button variant="outline" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
-                <Button variant="ghost" onClick={fullEditor}><Hammer /> Full editor</Button>
+                <Button variant="ghost" onClick={() => void fullEditor()}><Hammer /> Full editor</Button>
                 <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>
               </div>
               <p className="px-1 text-sm text-muted-foreground">

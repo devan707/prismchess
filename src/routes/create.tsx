@@ -18,7 +18,8 @@ import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
-import { saveWork } from "@/lib/sandbox-work";
+import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
+import { saveWork, unfinishedWork } from "@/lib/sandbox-work";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/create")({
@@ -87,8 +88,12 @@ function Create() {
   }, [fetchMyGames, fetchMyPieces, fetchLikedGames, fetchLikedPieces]);
 
   const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
-  const editDraft = (g: SavedGame) => {
-    saveWork({ name: g.name, description: g.description, design: g.design, guide: g.tutorial, savedId: g.id });
+  const editDraft = async (g: SavedGame) => {
+    // Changes to this very game that weren't saved yet are what they want back.
+    if (unfinishedWork()?.savedId !== g.id) {
+      if (!(await mayReplaceWork())) return;
+      saveWork({ name: g.name, description: g.description, design: g.design, guide: g.tutorial, savedId: g.id });
+    }
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
   const removeDraft = async (g: SavedGame) => {
@@ -193,7 +198,7 @@ function Create() {
                           <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols} · saved {new Date(g.createdAt).toLocaleDateString()}</div>
                         </div>
                         <Button variant="secondary" onClick={() => playDraft(g)}><Play /> Play</Button>
-                        <RowMenu name={g.name} onEdit={() => editDraft(g)} invite={g.design} onDelete={() => void removeDraft(g)} />
+                        <RowMenu name={g.name} onEdit={() => void editDraft(g)} invite={g.design} onDelete={() => void removeDraft(g)} />
                       </div>
                     ))}
                   </Card>
