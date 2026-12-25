@@ -31,14 +31,12 @@ game or a review needs it. If it can't load in 8 seconds, this engine takes over
 - `openings.ts` is packed by `scripts/opening-book.ts` from the public domain list at
   lichess-org/chess-openings. It loads with the game
   page, not with the first page.
-- Measured in test games, Dec 25 (wins, draws, losses): Medium beats Easy 20-0-6, Easy
-  beats Beginner 22-0-4, Hard beats Medium 29-0-2 (with a nearly identical Medium). Medium
-  against Stockfish set to 1320: 13-0-7. Against the levels as they were before: Medium
-  13-0-10, Beginner 19-0-19; Easy came out clearly stronger, 21-0-4. These are small
-  samples, so take each as a rough guide.
-- In the games against the old Medium, the new one left a piece to be taken in about 5 of
-  1,000 moves and the old one in about 10. Nearly every game between levels ends in
-  checkmate, mostly in about 40 moves a side.
+- Measured in test games, Dec 25 (wins and losses, no draws): Hard beats Medium 21-2,
+  Medium beats Easy 27-1, Easy beats Beginner 27-4. Medium against Stockfish set to 1320:
+  21-22. Against the levels as they were before: Medium 15-19, Easy 20-14, Beginner 19-15,
+  so each is about as strong as it was. Small samples, so take them as a rough guide.
+- In the games against the old Medium, the new one left a piece to be taken, at a real
+  cost, in 3 of 1,000 moves and the old one in 13.
 - `review.ts` goes through a finished game, `rating.ts` turns lost winning chances into
   words. `rating.ts` knows nothing about boards, so other features can use it.
 - Never show a rating or an evaluation while a game against a person is running.
