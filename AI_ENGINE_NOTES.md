@@ -16,12 +16,28 @@ game or a review needs it. If it can't load in 8 seconds, this engine takes over
 
 - `src/game/chess/stockfish.ts` talks to it, `levels.ts` holds the six levels,
   `opponent.ts` picks moves and answers draw offers.
-- Beginner, Easy and Medium look only 1 to 3 moves deep and misjudge moves at random.
-  Hard and Expert use Stockfish's own strength limit. Master plays at full strength for
+- **Beginner, Easy and Medium** (`human.ts`, set by `habits` in `levels.ts`) look at the
+  whole position first: depth 8, every move ranked, at most 1.2 seconds. Then they play
+  with a person's limits. They choose from what they saw 1 to 3 moves deep, open from a
+  small book, bring pieces out and castle, like some squares more than others for a whole
+  game, and take back. Medium never plays a move that already looks bad at a quick look,
+  which is what keeps it from leaving a piece to be taken. Its mistakes (`slips`) look
+  right two moves deep and go wrong later. Easy and Beginner also overlook an attacked
+  piece, a guarded square or something free to take. Nothing is picked blindly.
+- Once a game is decided the winning chance stops telling moves apart, so material and the
+  way to checkmate count for more. Without that a level that is a queen ahead just shuffles.
+- Hard and Expert use Stockfish's own strength limit. Master plays at full strength for
   1.5 seconds a move.
-- Measured in test games from random openings (score of the stronger side): Easy beats
-  Beginner 86%, Medium beats Easy 93%, Hard beats Medium 87%, Expert beats Hard about 75%
-  (8 games only). Medium scores 71% against Stockfish set to 1320 (7 games only).
+- `openings.ts` is packed by `scripts/opening-book.ts` from the public domain list at
+  lichess-org/chess-openings. It loads with the game
+  page, not with the first page.
+- Measured in test games, Dec 25 (wins, draws, losses): Medium beats Easy 43-0-8, Easy
+  beats Beginner 25-0-0, Hard beats Medium 29-0-2. Medium against Stockfish set to 1320:
+  28-0-12. Against the levels as they were before: Medium 16-0-15, Beginner 19-0-19, Easy
+  21-0-4 with slightly stronger settings than now.
+- In the games between the new and the old Medium, the new one left a piece to be taken in
+  3 of 1,000 moves and the old one in 10. Games between levels end in checkmate, mostly
+  within 50 moves a side.
 - `review.ts` goes through a finished game, `rating.ts` turns lost winning chances into
   words. `rating.ts` knows nothing about boards, so other features can use it.
 - Never show a rating or an evaluation while a game against a person is running.
