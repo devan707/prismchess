@@ -9,11 +9,13 @@ interface Props {
   options: PieceId[];
   registry: Record<PieceId, PieceDef>;
   onChoose: (p: PieceId) => void;
+  /** Closing the box puts the pawn back, since nothing has been played yet. */
+  onCancel: () => void;
 }
 
-export function PromotionDialog({ open, color, options, registry, onChoose }: Props) {
+export function PromotionDialog({ open, color, options, registry, onChoose, onCancel }: Props) {
   return (
-    <Dialog open={open}>
+    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="font-display">Promote pawn</DialogTitle>

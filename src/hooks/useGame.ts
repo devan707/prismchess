@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor } from "@/game/moves";
 import { chooseMove } from "@/game/ai";
 import { requestMove as engineRequestMove, cancel as engineCancel, type AiSearchStats } from "@/game/ai/engine";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
@@ -93,33 +93,9 @@ export function useGame(opts: UseGameOptions) {
     return () => clearTimeout(t);
   }, [clock, opts.humanColor, gameOver, flag]);
 
-  const promotionOptions = useMemo<PieceId[]>(() => {
-    const starting = state.startingPieceIds && state.startingPieceIds.length > 0
-      ? new Set(state.startingPieceIds)
-      : null;
-    const out: PieceId[] = [];
-    for (const id of Object.keys(state.registry)) {
-      const def = state.registry[id];
-      if (!def) continue;
-      if (def.special === "pawn" || def.special === "shapeshifter") continue;
-      if (def.royal) continue;
-      if (def.immobile) continue;
-      if (def.special === "juggernaut") continue;
-      if (def.special === "portal") continue;
-      if (starting) {
-        if (!starting.has(id)) continue;
-      } else if (!def.canBePromoted) continue;
-      out.push(id);
-    }
-    const order = ["Q", "R", "B", "N"];
-    out.sort((a, b) => {
-      const ai = order.indexOf(a); const bi = order.indexOf(b);
-      if (ai === -1 && bi === -1) return a.localeCompare(b);
-      if (ai === -1) return 1; if (bi === -1) return -1;
-      return ai - bi;
-    });
-    return out;
-  }, [state.registry, state.startingPieceIds]);
+  const { registry, startingPieceIds } = state;
+  // The same list the rules use, so every piece on offer is a legal choice.
+  const promotionOptions = useMemo(() => promotionOptionsFor({ registry, startingPieceIds }), [registry, startingPieceIds]);
 
   const undo = useCallback(() => {
     setState((s) => {

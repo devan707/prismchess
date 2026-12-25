@@ -182,7 +182,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
-    takeback, pendingPromotion, promotionOptions, confirmPromotion,
+    takeback, pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
     gameOver: terminal, outcome, clock, canTakeBack, resign, offerDraw, offering, canOfferDraw,
   } = game;
@@ -642,6 +642,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         options={promotionOptions}
         registry={state.registry}
         onChoose={(p) => confirmPromotion(p)}
+        onCancel={cancelPromotion}
       />
 
       <AiThinkingIndicator

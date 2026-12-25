@@ -504,6 +504,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           registry={state.registry}
           color={myColor}
           onChoose={(p) => { confirmPromotion(p); cancelPromotion(); }}
+          onCancel={cancelPromotion}
         />
       )}
       <GameTools>
