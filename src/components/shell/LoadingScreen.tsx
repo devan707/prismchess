@@ -38,6 +38,7 @@ html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-sc
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}
 #pc-loading picture.pc-title{inset:auto;left:50%;top:12%;width:min(80%,38vh);height:auto;transform:translate(-50%,-50%)}
 #pc-loading picture.pc-title img{position:static;height:auto;object-fit:contain}
+#pc-loading .pc-soft img{filter:blur(14px);transform:scale(1.1)}
 #pc-loading .pc-soft,#pc-loading .pc-bar{animation:pc-in .3s ease-out both}
 #pc-loading .pc-art,#pc-loading .pc-title{opacity:0;transition:opacity .3s ease-out}
 html[data-pc-again] #pc-loading :is(.pc-soft,.pc-bar){animation-delay:.4s}
