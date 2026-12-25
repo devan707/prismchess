@@ -55,7 +55,7 @@ export function startSteps(p: MyStart, playedHere = hasFinishedGame()): { id: St
     { id: "picture", label: "Add a picture", done: p.picture },
     { id: "game", label: "Play your first game", done: p.games > 0 || playedHere },
     { id: "piece", label: "Make a piece", done: p.pieces > 0 },
-    { id: "post", label: "Say hi in the community", done: p.posts > 0 },
+    { id: "post", label: "Say hi in the forum", done: p.posts > 0 },
   ];
 }
 

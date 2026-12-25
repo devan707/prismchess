@@ -41,7 +41,7 @@ export const Route = createFileRoute("/forum/")({
     import.meta.env.SSR ? await readTopics({ data: { category: deps.section } }).catch(() => null) : null,
   head: () => ({
     meta: [
-      { title: "Community · Prism Chess" },
+      { title: "Forum · Prism Chess" },
       { name: "description", content: "Talk strategy, share games and pieces, and get news about Prism Chess." },
     ],
   }),
@@ -54,8 +54,8 @@ function ForumPage() {
   const section: Section = Route.useSearch().section ?? "all";
   return (
     <AppShell
-      title="Community"
-      back="/more"
+      title="Forum"
+      back="/discover"
       intro="Talk strategy, share games and ask questions."
       actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New topic</Link></Button>}
     >

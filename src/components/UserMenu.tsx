@@ -61,7 +61,7 @@ export function UserMenu() {
           <Mail /> Messages
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/forum" })}>
-          <MessagesSquare /> Community
+          <MessagesSquare /> Forum
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/help" })}>
           <LifeBuoy /> Help &amp; support

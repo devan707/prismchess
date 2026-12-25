@@ -4,13 +4,13 @@ import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { GameCover } from "@/components/GameCover";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
 import { ComeBack } from "@/components/home/ComeBack";
-import { Community } from "@/components/home/Community";
 import { Doors } from "@/components/home/Doors";
+import { Forum } from "@/components/home/Forum";
 import { GetStarted } from "@/components/home/GetStarted";
 import { HeroBoard } from "@/components/home/HeroBoard";
 import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
-import { PlayerGames } from "@/components/home/PlayerGames";
+import { NewGames } from "@/components/home/NewGames";
 import { Row, Section } from "@/components/home/Section";
 import { YourGames } from "@/components/home/YourGames";
 import { Play } from "@/components/icons";
@@ -73,13 +73,14 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 function Home() {
   const [here, setHere] = useState<Here>(NOTHING);
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
+  const [noGames, setNoGames] = useState(false);
   const [mine, setMine] = useState<Mine | null>(null);
   const [account, setAccount] = useState<"unknown" | "none" | "guest" | "player">("unknown");
   useBeforePaint(() => setHere(lookHere()), []);
 
   useEffect(() => {
     let alive = true;
-    listDiscoveryGames().then((d) => { if (alive) setDiscovery(d); }).catch(() => { /* best-effort */ });
+    listDiscoveryGames().then((d) => { if (alive) setDiscovery(d); }).catch(() => { if (alive) setNoGames(true); });
     (async () => {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
@@ -111,7 +112,8 @@ function Home() {
   const known = account === "none" || mine !== null;
 
   const signature = <SignatureGames shared={discovery?.featured ?? []} />;
-  const players = <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} />;
+  // Near the top on purpose: sharing a game puts it where everyone lands.
+  const players = !noGames && <NewGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} />;
   const soon = <ComingSoon3D signedIn={account === "player"} />;
 
   return (
@@ -125,16 +127,16 @@ function Home() {
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
+          {players}
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
           <GetStarted progress={mine?.progress ?? null} loading={!known} />
           <AddToHomeScreenCard />
-          <Community />
+          <Forum />
           {known && <People people={people} />}
           {known && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
           <Featured title={next.isNew ? "Try something new" : "Featured game"} game={next.game} />
           {signature}
-          {players}
           {soon}
         </div>
       ) : (
@@ -147,11 +149,11 @@ function Home() {
             <HeroBoard />
             <Doors />
           </div>
+          {players}
           <WhatsNewCard />
           <Featured title="Featured game" game={next.game} />
-          <Community />
+          <Forum />
           {signature}
-          {players}
           {soon}
         </div>
       )}

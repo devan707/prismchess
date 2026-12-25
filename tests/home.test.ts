@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { goingOn, latestTopics, mostLiked, peopleYouKnow, toTryNext, type Match } from "../src/lib/home";
+import { goingOn, isFresh, latestTopics, mostLiked, peopleYouKnow, toTryNext, type Match } from "../src/lib/home";
+import { tabFor } from "../src/components/shell/BottomTabs";
+import { releaseLine } from "../src/lib/version";
 
 const match = (over: Record<string, unknown>) => ({
   id: "m", host_id: "me", guest_id: "sam", i_am: "host", host_color: "w", turn: "w", status: "active",
@@ -50,8 +52,25 @@ test("popular counts new games too, and leaves out games nobody liked", () => {
   expect(mostLiked([g("a", 0), g("b", 2)], [g("c", 5), g("b", 2)]).map((x) => x.id)).toEqual(["c", "b"]);
 });
 
-test("the forum shows its latest topics once each", () => {
+test("only a game from the last two weeks is called new", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  expect(isFresh("2026-12-20T12:00:00Z", now)).toBe(true);
+  expect(isFresh("2026-12-01T12:00:00Z", now)).toBe(false);
+});
+
+test("the release line has the number and the date", () => {
+  expect(releaseLine({ number: "1.2", updated: "Dec 24" })).toBe("Version 1.2, updated Dec 24");
+});
+
+test("the forum shows its latest topics once each, two at most", () => {
   const t = (id: string, last_activity_at: string) => ({ id, last_activity_at });
   expect(latestTopics([t("a", "2026-01-01"), t("b", "2026-03-01"), t("a", "2026-01-01")]).map((x) => x.id)).toEqual(["b", "a"]);
+  expect(latestTopics([t("a", "2026-01-01"), t("b", "2026-03-01"), t("c", "2026-02-01")]).map((x) => x.id)).toEqual(["b", "c"]);
   expect(latestTopics([])).toEqual([]);
+});
+
+test("Community is the tab for games, pieces and the forum", () => {
+  for (const page of ["/discover", "/pieces", "/pieces/a-piece", "/g/a-game", "/forum", "/forum/new", "/forum/123"]) expect(tabFor(page)).toBe("/discover");
+  expect(tabFor("/pieces/new")).toBe("/create");
+  expect(tabFor("/friends")).toBe("/more");
 });
