@@ -415,6 +415,12 @@
   & .hover\:border-primary:hover { border-color: oklch(0.18 0.02 280 / 0.35); }
 }
 
+/* The bell's number, once, when it goes up. */
+@keyframes bell-pop {
+  40% { transform: scale(1.35); }
+}
+.bell-pop { animation: bell-pop 450ms ease-out; }
+
 @keyframes piece-slide {
   from { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
   to { transform: translate(0, 0); }
