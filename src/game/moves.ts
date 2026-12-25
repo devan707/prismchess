@@ -248,6 +248,23 @@ export function promotionOptionsFor(state: Pick<GameState, "registry" | "startin
   return out;
 }
 
+/** Custom ranged capture (Archer-style): capture an enemy on a matching square
+ *  without relocating. The shot flies over anything in between. A pawn can have
+ *  one too, such as the Snowman's snowball. */
+function addShots(state: GameState, from: Square, piece: Piece, def: PieceDef, moves: Move[]): void {
+  if (!def.rangedCapture) return;
+  const { board, registry } = state;
+  for (const off of turnedToFace(def.rangedCapture.spec, def, piece.color, boardIsWide(board)).leaps ?? []) {
+    const to = { r: from.r + off.dr, c: from.c + off.dc };
+    if (!inBoardBounds(board, to)) continue;
+    const t = board[to.r][to.c];
+    if (!t || t.color === piece.color) continue;
+    if (isImmobileBarricade(t, registry) && !canDestroyBarricade(piece, registry)) continue;
+    if (isFixture(t, registry)) continue;
+    moves.push({ from, to, piece, captured: t, kind: "archerShoot" });
+  }
+}
+
 /** Pseudo-legal moves for the piece at `from`. */
 export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   const board = state.board;
@@ -339,6 +356,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         }
       }
     }
+    addShots(state, from, piece, def, moves);
     return moves;
   }
 
@@ -871,22 +889,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     }
   }
 
-  // Custom ranged capture (Archer-style): capture an enemy on a matching
-  // square without relocating. Arrows fly over intervening pieces.
-  if (def.rangedCapture) {
-    for (const off of turnedToFace(def.rangedCapture.spec, def, piece.color, wide).leaps ?? []) {
-      const to = { r: from.r + off.dr, c: from.c + off.dc };
-      if (!inBoardBounds(board, to)) continue;
-      const t = board[to.r][to.c];
-      if (!t) continue;
-      if (t.color === piece.color) continue;
-      if (isImmobileBarricade(t, state.registry) && !canDestroyBarricade(piece, state.registry)) continue;
-      if (isFixture(t, state.registry)) continue;
-      moves.push({ from, to, piece, captured: t, kind: "archerShoot" });
-    }
-  }
-
-
+  addShots(state, from, piece, def, moves);
 
   // King's Hand combo step: a single 2-square king-line move that counts as
   // both of its required turn-steps. Only generated when no pending second
