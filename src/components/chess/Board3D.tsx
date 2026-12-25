@@ -101,6 +101,7 @@ export default function Board3D({
       onSay: (word, line) => setCaption(word ? { word, line: line ?? "" } : null),
       onSound: (name: Sound) => sfx.play(name === "promote" ? "sparkle" : name),
       onState: (s) => {
+        if (gone) return; // closing the board lets go of its picture too
         // The phone took the picture away. It mostly comes back in a moment.
         if (s === "lost") lost = setTimeout(() => told.current.onFail(), 5000);
         if (s === "back") clearTimeout(lost);
