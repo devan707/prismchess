@@ -7,21 +7,17 @@ export function useBackCloses(open: boolean, close: () => void) {
   shut.current = close;
   useEffect(() => {
     if (!open) return;
-    // All of this stays between us and the browser. The router would take the step back
-    // for leaving the game, and ask about it.
+    // The same place once more, for the back button to use up. The router sees no change.
     History.prototype.pushState.call(window.history, window.history.state, "");
     let gone = false;
-    const back = (e: Event) => {
-      e.stopImmediatePropagation();
+    const back = () => {
       gone = true;
       shut.current();
     };
-    window.addEventListener("popstate", back, { capture: true });
+    window.addEventListener("popstate", back);
     return () => {
-      window.removeEventListener("popstate", back, { capture: true });
-      if (gone) return;
-      window.addEventListener("popstate", (e) => e.stopImmediatePropagation(), { capture: true, once: true });
-      window.history.back();
+      window.removeEventListener("popstate", back);
+      if (!gone) window.history.back();
     };
   }, [open]);
 }
