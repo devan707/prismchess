@@ -7,6 +7,9 @@ import { Board } from "./Board";
 // Three.js and the models only come down when someone opens the 3D board.
 const Board3D = lazy(() => import("./Board3D"));
 
+/** Where a board puts a tool of its own among the tools of the game. */
+export const BOARD_TOOLS = "board-tools";
+
 type Flat = ComponentProps<typeof Board>;
 type Deep = ComponentProps<typeof Board3D>;
 interface Props extends Flat, Pick<Deep, "hurry" | "ending" | "onBusy"> {
@@ -47,6 +50,7 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
           {...position}
           {...{ onSelectionChange, allowEnemyInspect, showHints, hurry, ending, onBusy }}
           onFail={goFlat}
+          tools={BOARD_TOOLS}
         />
       </Suspense>
     </Catch>

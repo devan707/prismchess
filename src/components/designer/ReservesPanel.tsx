@@ -9,6 +9,38 @@ interface Props {
   disabled?: boolean;
 }
 
+const kindsOf = (state: GameState, color: Color) =>
+  Object.entries(state.reserves[color]).filter(([id, n]) => n > 0 && state.registry[id]);
+
+/** With one or two kinds of piece to add, they fit in the name bars and the board keeps the room. */
+export const reservesFitBars = (state: GameState) =>
+  kindsOf(state, "w").length <= 2 && kindsOf(state, "b").length <= 2;
+
+/** The pieces one player can still add, as small buttons in their name bar. */
+export function BarReserves({ state, color, selectedDrop, onSelectDrop, disabled }: Props) {
+  return kindsOf(state, color).map(([id, n]) => {
+    const def = state.registry[id];
+    const on = !disabled && selectedDrop === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        disabled={disabled}
+        aria-pressed={on}
+        aria-label={`Add ${def.name}, ${n} left`}
+        onClick={() => onSelectDrop(on ? null : id)}
+        className={`-my-1 flex h-10 items-center gap-1 rounded-md border px-2 text-xs ${on ? "prism-edge bg-accent/40" : "bg-background hover:bg-accent/30"} disabled:opacity-60`}
+      >
+        {!disabled && (on ? "Tap a square" : "Add")}
+        <span className="flex rounded-sm bg-piece-tile p-0.5">
+          <PieceById id={id} color={color} def={def} className="text-base" />
+        </span>
+        <span className="font-mono">×{n}</span>
+      </button>
+    );
+  });
+}
+
 export function ReservesPanel({ state, color, selectedDrop, onSelectDrop, disabled }: Props) {
   const reserves = state.reserves[color];
   const entries = Object.entries(reserves).filter(([, n]) => n > 0);

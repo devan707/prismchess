@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Box, Eye } from "@/components/icons";
+import { GameTool } from "@/components/shell/GameTools";
 import { Button } from "@/components/ui/button";
 import { useAnimations } from "@/fx/prefs";
 import { findRoyals } from "@/game/board";
@@ -61,10 +64,6 @@ const HEARD: Record<Sound, SoundName> = {
   scrape: "raise",
 };
 
-/** A button that lies on the picture. */
-const OVER =
-  "h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white";
-
 interface Props {
   state: GameState;
   humanColor: "w" | "b";
@@ -83,6 +82,8 @@ interface Props {
   onBusy?: (busy: boolean) => void;
   /** The 3D board can't be shown here (any more). */
   onFail: () => void;
+  /** The id of a place among the tools of the game, for the look from above. */
+  tools: string;
 }
 
 /** Normal chess on the 3D board. A view of the same game as Board.tsx: it has no rules of its own. */
@@ -100,6 +101,7 @@ export default function Board3D({
   ending = null,
   onBusy,
   onFail,
+  tools,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -107,6 +109,8 @@ export default function Board3D({
   const [selected, setSelected] = useState<Square | null>(null);
   const [closeup, setCloseup] = useState(false);
   const [look, setLook] = useState({ above: false, turned: false });
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useEffect(() => setBar(document.getElementById(tools)), [tools]);
   const animations = useAnimations();
   const scenes = useScenes();
 
@@ -416,20 +420,26 @@ export default function Board3D({
           Setting up the 3D board…
         </p>
       )}
-      {engine && !closeup && (
-        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between [&>*]:pointer-events-auto">
-          {look.turned && !look.above ? (
-            <Button variant="outline" className={OVER} onClick={straighten}>
-              Straighten
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button variant="outline" className={OVER} onClick={above}>
-            {look.above ? "3D view" : "From above"}
-          </Button>
-        </div>
+      {engine && !closeup && look.turned && !look.above && (
+        <Button
+          variant="outline"
+          className="absolute left-2 top-2 h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white"
+          onClick={straighten}
+        >
+          Straighten
+        </Button>
       )}
+      {bar &&
+        createPortal(
+          <GameTool
+            icon={look.above ? Box : Eye}
+            label={look.above ? "3D view" : "Above"}
+            aria-label={look.above ? "Back to the 3D view" : "Look from above"}
+            disabled={!engine || closeup}
+            onClick={above}
+          />,
+          bar,
+        )}
       <div
         aria-live="polite"
         className={`pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-white transition-opacity duration-300 [text-shadow:0_1px_3px_#000c,0_2px_18px_#000] ${caption ? "opacity-100" : "opacity-0"}`}
