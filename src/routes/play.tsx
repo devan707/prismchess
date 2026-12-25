@@ -1,12 +1,12 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
+import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
 import { BetaNote } from "@/components/play/Try3D";
 import { SceneSwitch } from "@/components/play/SceneSwitch";
 import { useGame } from "@/hooks/useGame";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
-import { ReservesPanel } from "@/components/designer/ReservesPanel";
+import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -360,7 +360,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
       </PageBar>
 
       <main className="game-room">
-        {hasReserves && (
+        {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={displayedState}
             color={state.turn === humanColor ? humanColor : (humanColor === "w" ? "b" : "w")}
@@ -377,7 +377,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
           under={<Took state={displayedState} by={computerColor} />}
           instead={tip}
-        />
+        >
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={computerColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
+        </PlayerStrip>
         <div className="game-board" style={boardShape(state)}>
           <GameBoard
             standard={standard}
@@ -409,7 +411,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           running={!!clock?.since && clock.side === humanColor}
           timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
           under={<Took state={displayedState} by={humanColor} />}
-        />
+        >
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={humanColor} selectedDrop={selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || !humanTurn} />}
+        </PlayerStrip>
       </main>
 
       {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
@@ -492,6 +496,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           !clockSetting && <GameTool icon={Undo} label="Take back" onClick={takeback} disabled={!canTakeBack || viewingPast} />
         )}
         <TimelineTools timeline={timeline} />
+        <span id={BOARD_TOOLS} className="contents" />
         <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
           <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
           <SheetContent className="overflow-y-auto">

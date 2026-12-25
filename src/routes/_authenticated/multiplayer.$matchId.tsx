@@ -13,7 +13,7 @@ import { GuideButton } from "@/components/chess/GuideButton";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
-import { ReservesPanel } from "@/components/designer/ReservesPanel";
+import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { ScrollText, Settings2, Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { sendFriendRequest } from "@/lib/social.functions";
@@ -385,7 +385,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           lowAt={match.time_control === "3day" ? 0 : 30_000}
           under={<Took state={timeline.shown} by={myColor === "w" ? "b" : "w"} />}
           instead={tipsOn && heldPiece && heldDef ? <PieceTip piece={heldPiece} def={heldDef} /> : undefined}
-        />
+        >
+          {reservesFitBars(state) && <BarReserves state={timeline.shown} color={opponentColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
+        </PlayerStrip>
 
         {match.status === "ready_check" && amPlayer && (
           <div className="w-full board-width prism-panel rounded-xl border p-4 text-center space-y-2">
@@ -405,7 +407,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
 
-        {hasReserves && (
+        {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={state}
             color={amPlayer ? myColor : "w"}
@@ -438,7 +440,17 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           timeLeft={() => liveTimeRemaining(match, myColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
           under={<Took state={timeline.shown} by={myColor} />}
-        />
+        >
+          {reservesFitBars(state) && (
+            <BarReserves
+              state={timeline.shown}
+              color={myColor}
+              selectedDrop={selectedDrop}
+              onSelectDrop={setSelectedDrop}
+              disabled={!amPlayer || terminal || match.status !== "active" || match.turn !== myColor || timeline.past}
+            />
+          )}
+        </PlayerStrip>
 
         {match.status === "finished" && (
           <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
