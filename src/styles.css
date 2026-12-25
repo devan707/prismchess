@@ -11,6 +11,11 @@
   }
 }
 
+/* A small phone, with the browser's own bars showing: names and tools get thinner there. */
+@custom-variant short (@media (max-height: 640px));
+/* A phone on its side. */
+@custom-variant sideways (@media (orientation: landscape) and (max-height: 500px));
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 1px);
   --radius-md: var(--radius);
@@ -245,7 +250,61 @@
 @utility board-width {
   /* A game's board, and everything stacked above and below it: as wide as the
      screen allows, and never so tall that the last row hides behind the tools. */
-  max-width: min(92vw, 640px, max(20rem, calc(100svh - 17rem)));
+  max-width: var(--board, min(92vw, 640px, max(20rem, calc(100svh - 17rem))));
+}
+
+/* A game on one screen, so the page never moves under a finger. The name bars keep their
+   height, and the board gets everything between them. */
+@utility game-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
+@utility game-room {
+  --board: min(100%, 44rem, max(20rem, calc(100dvh - 15.5rem)));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0.5rem;
+  @variant short {
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+  }
+  /* A phone on its side: the board on the left, everything else beside it. */
+  @variant sideways {
+    --board: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+    grid-auto-rows: min-content;
+    align-content: space-evenly;
+  }
+}
+@utility game-board {
+  /* The space itself, and inside it the largest board of this shape (cols / rows) that fits. */
+  container-type: size;
+  --board: min(100cqw, 100cqh * var(--shape, 1), 44rem);
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  @variant sideways {
+    grid-column: 1;
+    grid-row: 1 / 99;
+    height: calc(100dvh - 7.5rem);
+  }
+}
+/* While such a game is open: no scrolling, and no pull to refresh. */
+:root.still-page {
+  &, & body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 }
 
 @utility prose-page {

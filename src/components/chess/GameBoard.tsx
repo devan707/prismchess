@@ -1,8 +1,7 @@
 import { Component, lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import { canShow3D, saveBoard, useBoardChoice } from "@/board3d/prefs";
-import { Box } from "@/components/icons";
-import { GameTool } from "@/components/shell/GameTools";
+import { Segments } from "@/components/ui/segments";
 import { Board } from "./Board";
 
 // Three.js and the models only come down when someone opens the 3D board.
@@ -37,7 +36,7 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
         fallback={
           <p
             role="status"
-            className="grid aspect-square w-full board-width place-content-center rounded-2xl bg-[#040907] text-sm text-white/80 ring-1 ring-border sm:aspect-[7/6]"
+            className="grid h-full w-full max-w-5xl place-content-center rounded-2xl bg-[#0c0b11] text-sm text-white/80 ring-1 ring-border"
           >
             Setting up the 3D board…
           </p>
@@ -56,15 +55,24 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
 /** What to tell someone whose browser can't draw in 3D. */
 export const NO_3D = "This browser can't show 3D. Try Chrome, or another phone.";
 
-/** The switch among a game's tools. Nothing in games that have no 3D board. */
-export function BoardTool({ standard, game }: { standard: boolean; game?: string }) {
+/** 2D or 3D, among a game's options. Nothing in games that have no 3D board. */
+export function BoardSwitch({ game }: { game?: string }) {
   const deep = useBoardChoice(game) === "3d" && canShow3D();
-  if (!standard || !game) return null;
-  const change = () => {
-    if (!canShow3D()) return void toast.message(NO_3D);
-    saveBoard(deep ? "2d" : "3d", game);
-  };
-  return <GameTool icon={Box} label={deep ? "2D board" : "3D board"} onClick={change} />;
+  if (!game) return null;
+  return (
+    <Segments
+      label="Board"
+      value={deep ? "3d" : "2d"}
+      options={[
+        ["2d", "2D"],
+        ["3d", "3D"],
+      ]}
+      onChange={(v) => {
+        if (v === "3d" && !canShow3D()) return void toast.message(NO_3D);
+        saveBoard(v, game);
+      }}
+    />
+  );
 }
 
 /** The download can fail on a poor line, and then the game goes on in 2D. */

@@ -14,10 +14,14 @@ interface Props {
   /** Turns red below this many milliseconds. */
   lowAt?: number;
   children?: ReactNode;
+  /** A second line under the name: what this player has captured. */
+  under?: ReactNode;
+  /** Takes the place of the name for a moment, such as a tip about a piece. */
+  instead?: ReactNode;
 }
 
 /** One player above or below the board, with their clock. */
-export function PlayerStrip({ name, note, isTurn, timeLeft, running = false, lowAt = 30_000, children }: Props) {
+export function PlayerStrip({ name, note, isTurn, timeLeft, running = false, lowAt = 30_000, children, under, instead }: Props) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!running) return;
@@ -28,12 +32,17 @@ export function PlayerStrip({ name, note, isTurn, timeLeft, running = false, low
   const low = left !== undefined && left < lowAt;
   return (
     <div
-      className={`w-full board-width min-h-11 rounded-lg border bg-card px-3 py-2 flex items-center justify-between gap-3 ${isTurn ? "prism-edge" : ""}`}
+      className={`w-full board-width rounded-lg border bg-card px-3 flex ${under ? "h-13 shrink-0 short:h-11" : "min-h-11 py-2"} items-center justify-between gap-3 ${isTurn ? "prism-edge" : ""}`}
     >
-      <div className="min-w-0 truncate">
-        <span className="font-display font-semibold">{name}</span>
-        {note && <span className="ml-2 text-xs text-muted-foreground">{note}</span>}
-      </div>
+      {instead ?? (
+        <div className="min-w-0 short:flex short:items-center short:gap-2">
+          <div className="truncate leading-5">
+            <span className="font-display font-semibold">{name}</span>
+            {note && <span className="ml-2 text-xs text-muted-foreground">{note}</span>}
+          </div>
+          {under}
+        </div>
+      )}
       <div className="flex shrink-0 items-center gap-2">
         {children}
         {left !== undefined && (

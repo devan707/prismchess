@@ -12,9 +12,9 @@ import { Board } from "@/components/chess/Board";
 import { GuideButton } from "@/components/chess/GuideButton";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
-import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
+import { MoveHistory } from "@/components/chess/MoveHistory";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
-import { Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
+import { ScrollText, Settings2, Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
 import { sendFriendRequest } from "@/lib/social.functions";
 import {
@@ -23,6 +23,16 @@ import {
 import {
   liveTimeRemaining, useMultiplayerGame, type MatchEvent, type MatchSnapshot,
 } from "@/hooks/useMultiplayerGame";
+import { Took } from "@/components/chess/Took";
+import { MovesSheet } from "@/components/chess/MovesSheet";
+import { TimelineTools } from "@/components/chess/TimelineTools";
+import { PieceTip } from "@/components/chess/PieceTip";
+import { useTimeline } from "@/hooks/useTimeline";
+import { boardShape } from "@/game/board";
+import { loadDefaultPrefs } from "@/lib/play-prefs";
+import { useStillPage } from "@/hooks/useStillPage";
+import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
@@ -34,10 +44,10 @@ import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
 import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
-import type { Color, Move } from "@/game/types";
+import type { Square, Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
-import { SoundTool } from "@/components/audio/SoundSettings";
+import { SoundSettings } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -268,6 +278,15 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
+  // While a game is being played, everything stays on one screen.
+  const oneScreen = match.status === "active";
+  const timeline = useTimeline(state, match.design);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [held, setHeld] = useState<Square | null>(null);
+  const [tipsOn] = useState(() => loadDefaultPrefs().showTips);
+  const heldPiece = held && timeline.shown.board[held.r]?.[held.c];
+  const heldDef = heldPiece && state.registry[heldPiece.id];
+  useStillPage(oneScreen);
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {
@@ -305,15 +324,15 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   }, [seatTaken, guestName, onFriendJoined]);
 
   return (
-    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground">
-      <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
+    <div className={`text-foreground ${oneScreen ? "game-screen" : "flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]"}`}>
+      <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{timeline.past ? `Looking back, move ${timeline.at} of ${timeline.last}` : banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
         <AdminCancelMatchButton matchId={matchId} />
         {opponentId && amPlayer && !playingAsGuest && (
           <Button variant="ghost" size="icon" aria-label="Add your opponent as a friend" title="Add your opponent as a friend" onClick={handleAddFriend}><UserPlus /></Button>
         )}
       </PageBar>
 
-      <main className="flex flex-1 flex-col items-center gap-3 p-3">
+      <main className={oneScreen ? "game-room" : "flex flex-1 flex-col items-center gap-3 p-3"}>
         {cutOff && !terminal && (
           <p role="status" className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 text-center text-sm">
             Your connection dropped, so the board may be behind. Trying again.
@@ -364,6 +383,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           running={topIsTurn}
           timeLeft={() => liveTimeRemaining(match, opponentColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
+          under={<Took state={timeline.shown} by={myColor === "w" ? "b" : "w"} />}
+          instead={tipsOn && heldPiece && heldDef ? <PieceTip piece={heldPiece} def={heldDef} /> : undefined}
         />
 
         {match.status === "ready_check" && amPlayer && (
@@ -394,17 +415,20 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           />
         )}
 
-        <Board
-          state={state}
-          humanColor={amPlayer ? myColor : "w"}
-          flipped={flipped}
-          legalFor={legalFor}
-          onMove={(f, t) => tryMove(f, t)}
-          dropPiece={selectedDrop}
-          dropTargets={selectedDrop ? legalDropSquares(selectedDrop) : []}
-          onDrop={(id, to) => tryDrop(id, to)}
-          disabled={!amPlayer || terminal || match.status !== "active" || match.turn !== myColor}
-        />
+        <div className={oneScreen ? "game-board" : "contents"} style={boardShape(state)}>
+          <Board
+            state={timeline.shown}
+            humanColor={amPlayer ? myColor : "w"}
+            flipped={flipped}
+            legalFor={legalFor}
+            onMove={(f, t) => tryMove(f, t)}
+            dropPiece={selectedDrop}
+            dropTargets={selectedDrop ? legalDropSquares(selectedDrop) : []}
+            onDrop={(id, to) => tryDrop(id, to)}
+            disabled={!amPlayer || terminal || match.status !== "active" || match.turn !== myColor || timeline.past}
+            onSelectionChange={setHeld}
+          />
+        </div>
 
 
         <PlayerStrip
@@ -413,6 +437,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           running={bottomIsTurn}
           timeLeft={() => liveTimeRemaining(match, myColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
+          under={<Took state={timeline.shown} by={myColor} />}
         />
 
         {match.status === "finished" && (
@@ -481,10 +506,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
         {firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
-        <div className="w-full board-width space-y-3">
-          <MoveHistory state={state} />
-          <Captured state={state} />
-        </div>
+        {!oneScreen && (
+          <div className="w-full board-width">
+            <MoveHistory state={state} />
+                      </div>
+        )}
       </main>
 
       {canReview && (
@@ -507,24 +533,46 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
       )}
       <GameTools>
-        <LookSheet
-          art={match.design.art}
-          rows={state.rows}
-          cols={state.cols}
-          board={<StillBoard state={state} flipped={flipped} />}
-          trigger={<GameTool icon={Palette} label="Looks" />}
-        />
-        <SoundTool />
-        {!isStandardChess(match.design) && <GuideButton tool id={matchId} name={match.design_name} design={match.design} />}
+        <TimelineTools timeline={timeline} />
         {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
           <MatchChatPanel matchId={matchId} meId={meId} />
         )}
-        {match.status === "active" && amPlayer && (
-          <>
-            <GameTool icon={Handshake} label={myPendingDrawOffer ? "Asked" : "Draw"} aria-label={myPendingDrawOffer ? "Draw offered" : "Offer a draw"} disabled={!!myPendingDrawOffer || !!incomingDrawOffer} onClick={offerDraw} />
-            <GameTool icon={Flag} label="Resign" onClick={handleResign} />
-          </>
-        )}
+        <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
+          <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
+          <SheetContent className="overflow-y-auto">
+            <SheetHeader><SheetTitle>Options</SheetTitle></SheetHeader>
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                {match.status === "active" && amPlayer && (
+                  <>
+                    <SheetClose asChild>
+                      <Button variant="outline" disabled={!!myPendingDrawOffer || !!incomingDrawOffer} onClick={offerDraw}>
+                        <Handshake /> {myPendingDrawOffer ? "Draw offered" : "Offer a draw"}
+                      </Button>
+                    </SheetClose>
+                    <SheetClose asChild><Button variant="outline" onClick={handleResign}><Flag /> Resign</Button></SheetClose>
+                  </>
+                )}
+                <MovesSheet
+                  state={state}
+                  names={{ w: playerWhiteName, b: playerBlackName }}
+                  onGo={(n) => { timeline.go(n); setOptionsOpen(false); }}
+                  trigger={<Button variant="outline"><ScrollText /> Moves</Button>}
+                />
+                <LookSheet
+                  art={match.design.art}
+                  rows={state.rows}
+                  cols={state.cols}
+                  board={<StillBoard state={state} flipped={flipped} />}
+                  trigger={<Button variant="outline"><Palette /> Looks</Button>}
+                />
+              </div>
+              <div className="rounded-xl border p-3"><SoundSettings /></div>
+              <div className="border-y"><AnimationSwitch /></div>
+              {!standard && <div className="grid"><GuideButton id={matchId} name={match.design_name} design={match.design} /></div>}
+            </div>
+          </SheetContent>
+        </Sheet>
       </GameTools>
     </div>
   );

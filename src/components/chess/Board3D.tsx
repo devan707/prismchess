@@ -18,7 +18,7 @@ import {
   type Spot,
 } from "@/board3d/beats";
 import { makeBoard, type Board3D as Engine, type Sound, type View } from "@/board3d/board";
-import { saveScenes, useScenes } from "@/board3d/prefs";
+import { useScenes } from "@/board3d/prefs";
 
 const urls = import.meta.glob<string>("../../assets/board3d/*", {
   eager: true,
@@ -394,80 +394,51 @@ export default function Board3D({
   };
 
   return (
-    <div className="flex w-full board-width flex-col gap-2">
-      <div className="relative isolate aspect-square w-full overflow-hidden rounded-2xl bg-[#040907] shadow-2xl ring-1 ring-border sm:aspect-[7/6]">
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-label="The game on a 3D board. For a screen reader, switch back to the 2D board."
-          className="absolute inset-0 h-full w-full cursor-pointer touch-none select-none"
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={up}
-        />
-        {!engine && (
-          <p
-            role="status"
-            className="absolute inset-0 grid place-content-center text-sm text-white/80"
-          >
-            Setting up the 3D board…
-          </p>
-        )}
-        {engine && !closeup && look.turned && !look.above && (
-          <Button
-            variant="outline"
-            className="absolute right-2 top-2 h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white"
-            onClick={straighten}
-          >
-            Straighten
+    <div className="relative isolate h-full w-full max-w-5xl overflow-hidden rounded-2xl bg-[#0c0b11] shadow-2xl ring-1 ring-border">
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label="The game on a 3D board. For a screen reader, switch back to the 2D board."
+        className="absolute inset-0 h-full w-full cursor-pointer touch-none select-none"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      />
+      {!engine && (
+        <p
+          role="status"
+          className="absolute inset-0 grid place-content-center text-sm text-white/80"
+        >
+          Setting up the 3D board…
+        </p>
+      )}
+      {engine && !closeup && (
+        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between [&>*]:pointer-events-auto">
+          {look.turned && !look.above ? (
+            <Button variant="outline" className={OVER} onClick={straighten}>
+              Straighten
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button variant="outline" className={OVER} onClick={above}>
+            {look.above ? "3D view" : "From above"}
           </Button>
-        )}
-        <div
-          aria-live="polite"
-          className={`pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-white transition-opacity duration-300 [text-shadow:0_1px_3px_#000c,0_2px_18px_#000] ${caption ? "opacity-100" : "opacity-0"}`}
-        >
-          <p className="font-display text-4xl font-bold">{caption?.word}</p>
-          <p className="text-base">{caption?.line}</p>
         </div>
-        {closeup && (
-          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-white/70 [text-shadow:0_1px_4px_#000]">
-            Tap to skip
-          </p>
-        )}
+      )}
+      <div
+        aria-live="polite"
+        className={`pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-white transition-opacity duration-300 [text-shadow:0_1px_3px_#000c,0_2px_18px_#000] ${caption ? "opacity-100" : "opacity-0"}`}
+      >
+        <p className="font-display text-4xl font-bold">{caption?.word}</p>
+        <p className="text-base">{caption?.line}</p>
       </div>
-      <div className="flex items-stretch justify-end gap-2">
-        {!hurry && animations && (
-          <div
-            role="group"
-            aria-label="Captures"
-            className="flex flex-1 items-center gap-1 rounded-xl border p-1"
-          >
-            <span aria-hidden className="px-2 text-xs text-muted-foreground">
-              Captures
-            </span>
-            {(["quick", "cinematic"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={scenes === v}
-                onClick={() => saveScenes(v)}
-                className={`h-10 flex-auto cursor-pointer rounded-lg px-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${scenes === v ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {v === "quick" ? "Quick" : "Cinematic"}
-              </button>
-            ))}
-          </div>
-        )}
-        <Button
-          variant="outline"
-          className="h-auto min-h-12 px-3"
-          disabled={!engine || closeup}
-          onClick={above}
-        >
-          {look.above ? "3D view" : "From above"}
-        </Button>
-      </div>
+      {closeup && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-white/70 [text-shadow:0_1px_4px_#000]">
+          Tap to skip
+        </p>
+      )}
     </div>
   );
 }

@@ -10,6 +10,11 @@ export function cloneBoard(b: Board): Board {
   return b.map((row) => row.slice());
 }
 
+/** For the page around a board: how wide it is for its height. */
+export const boardShape = ({ rows, cols }: { rows: number; cols: number }) => ({
+  ["--shape" as string]: cols / rows,
+});
+
 export function inBounds(rows: number, cols: number, s: Square): boolean {
   return s.r >= 0 && s.r < rows && s.c >= 0 && s.c < cols;
 }
