@@ -316,7 +316,8 @@
   width: 100%;
   min-height: 0;
   &:has([data-room="all"]) {
-    flex: 1;
+    /* First what the board needs to be as wide as it can, then whatever is left. */
+    flex: 1 1 calc(min(100cqw, 44rem) * 1.1);
     .game-room:has(> .game-beside) & {
       max-width: calc(100% - 44rem);
     }
