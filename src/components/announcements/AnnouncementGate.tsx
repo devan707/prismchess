@@ -50,8 +50,8 @@ export function AnnouncementGate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiet]);
 
-  const introTurn = usePromptTurn("intro", welcomeOpen);
-  const annTurn = usePromptTurn("announcement", !!ann);
+  const introTurn = usePromptTurn("intro", welcomeOpen && !quiet);
+  const annTurn = usePromptTurn("announcement", !!ann && !quiet);
 
   const dismissWelcome = () => {
     promptClosed("intro");

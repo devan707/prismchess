@@ -25,6 +25,10 @@ test("closing one doesn't bring up another of its kind straight away", () => {
   expect(whoseTurn({ setup: true, install: true }, { box: true, card: true })).toBe("setup");
 });
 
+test("new terms still come up for someone who closed the picture intro before signing in", () => {
+  expect(whoseTurn({ terms: true, start: true }, { box: true, card: false })).toBe("terms");
+});
+
 const fresh: Progress = { ready: true, picture: false, games: 0, pieces: 0, posts: 0, closed: [] };
 
 test("the card ticks from what someone really did", () => {

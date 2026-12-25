@@ -17,12 +17,13 @@ const BOXES: Prompt[] = ["terms", "intro", "announcement", "news"];
 export type Wants = boolean | null;
 
 /** Whose turn it is. After one box is closed the other boxes wait for the next
- *  visit, and after a card is closed the next card waits for the next page. */
+ *  visit, and after a card is closed the next card waits for the next page.
+ *  Setup and new terms never wait: everyone has to answer those. */
 export function whoseTurn(wants: Partial<Record<Prompt, Wants>>, closed: { box: boolean; card: boolean }): Prompt | null {
   for (const id of PROMPT_ORDER) {
     const want = wants[id];
     if (want === undefined || want === false) continue;
-    if (id !== "setup" && (BOXES.includes(id) ? closed.box : closed.card)) continue;
+    if (id !== "setup" && id !== "terms" && (BOXES.includes(id) ? closed.box : closed.card)) continue;
     return want ? id : null;
   }
   return null;
