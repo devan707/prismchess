@@ -125,7 +125,7 @@ export function NotificationsBell() {
                       {n.body && (
                         <p
                           className={`text-xs text-muted-foreground mt-0.5 ${
-                            n.kind === "ability_reply" ? "whitespace-pre-wrap" : "line-clamp-2"
+                            n.kind === "ability_reply" || n.kind === "support_reply" ? "whitespace-pre-wrap" : "line-clamp-2"
                           }`}
                         >
                           {n.body}

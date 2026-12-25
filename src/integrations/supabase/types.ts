@@ -1237,35 +1237,90 @@ export type Database = {
         }
         Relationships: []
       }
+      support_answers: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          message_id: string
+          seen_at: string | null
+          sent_by: string | null
+          via: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          message_id: string
+          seen_at?: string | null
+          sent_by?: string | null
+          via: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          message_id?: string
+          seen_at?: string | null
+          sent_by?: string | null
+          via?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_answers_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "support_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_messages: {
         Row: {
           created_at: string
+          forum_topic_id: string | null
           id: string
           message: string
           reply_email: string | null
+          reply_key_hash: string | null
+          reply_until: string | null
           status: string
           topic: string
           user_id: string | null
         }
         Insert: {
           created_at?: string
+          forum_topic_id?: string | null
           id?: string
           message: string
           reply_email?: string | null
+          reply_key_hash?: string | null
+          reply_until?: string | null
           status?: string
           topic: string
           user_id?: string | null
         }
         Update: {
           created_at?: string
+          forum_topic_id?: string | null
           id?: string
           message?: string
           reply_email?: string | null
+          reply_key_hash?: string | null
+          reply_until?: string | null
           status?: string
           topic?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_forum_topic_id_fkey"
+            columns: ["forum_topic_id"]
+            isOneToOne: false
+            referencedRelation: "forum_topics"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       topic_suggestions: {
         Row: {
