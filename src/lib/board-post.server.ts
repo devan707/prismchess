@@ -23,14 +23,14 @@ async function played(userId: string, { source, id }: Pick<Moment, "source" | "i
 }
 
 /** The game behind a board, with its public name when everyone can open it. Null when this player can't post from it. */
-export async function gameToPost(userId: string, which: Pick<Moment, "source" | "id">): Promise<{ name: string; design: Design; moves: Move[] } | null> {
+export async function gameToPost(userId: string, which: Pick<Moment, "source" | "id">): Promise<{ name: string; own: boolean; design: Design; moves: Move[] } | null> {
   const g = await played(userId, which);
   if (!g) return null;
   const known = await gameOf(g.name, g.design);
   // Someone else's own game stays theirs to share.
   if (!known && !g.mine) throw new Error("Your opponent made this game and hasn't shared it, so it can't go in a post.");
   // What a player called a game of their own was never checked for a public page.
-  return { name: known?.post.name ?? "Their own game", design: cleanDesignArt(g.design), moves: g.moves.slice(0, MOST_MOVES) };
+  return { name: known?.post.name ?? "Their own game", own: !known, design: cleanDesignArt(g.design), moves: g.moves.slice(0, MOST_MOVES) };
 }
 
 export async function boardFromGame(userId: string, moment: Moment): Promise<BoardPost> {
@@ -42,5 +42,5 @@ export async function boardFromGame(userId: string, moment: Moment): Promise<Boa
   if (isOver(state)) throw new Error("The game is over there. Pick an earlier move.");
   if (state.pendingHand) throw new Error("That's halfway through a turn. Pick the move before or after.");
   const puzzle = moment.puzzle && winningMoves(state).length > 0;
-  return { meta: { name: g.name, rows: g.design.rows, cols: g.design.cols, ...(puzzle ? { puzzle } : {}) }, design: g.design, moves };
+  return { meta: { name: g.name, rows: g.design.rows, cols: g.design.cols, ...(puzzle ? { puzzle } : {}), ...(g.own ? { own: true } : {}) }, design: g.design, moves };
 }

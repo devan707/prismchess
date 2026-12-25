@@ -9,6 +9,8 @@ export interface BoardMeta {
   cols: number;
   /** One move ends it, and whoever posted it asks for that move. */
   puzzle?: boolean;
+  /** From a game of their own that isn't shared, so only players see its board. */
+  own?: boolean;
 }
 /** A board as it stood at one moment of a game: the game, and the moves up to there, so the
  *  rules know everything that happened, such as what can still castle. */

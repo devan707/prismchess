@@ -16,13 +16,13 @@ import type { ReactionCode } from "@/lib/reactions";
 /** What goes with a post: a board, a game or a piece. */
 export function WithPost({ topicId, card, board, own, joinTo }: { topicId: string; card: TopicItem["shared"]; board: TopicItem["board"]; own: string | null; joinTo?: string }) {
   const { href } = useLocation();
-  if (board) return <BoardInPost topicId={topicId} meta={board} />;
+  if (board && !(board.own && joinTo)) return <BoardInPost topicId={topicId} meta={board} />;
   if (card) return <SharedInPost card={card} />;
-  if (!own) return null;
+  if (!own && !board) return null;
   return (
     <OwnGameInPost
       topicId={topicId}
-      name={own}
+      name={own ?? board!.name}
       join={joinTo && <Button asChild variant="outline"><Link to={joinTo as never} search={{ redirect: href } as never}>Sign in to play</Link></Button>}
     />
   );
