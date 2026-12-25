@@ -268,9 +268,11 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   min-height: 0;
   padding: 0.5rem;
+  container-type: inline-size;
   @variant short {
     gap: 0.25rem;
     padding: 0.25rem 0.5rem;
@@ -289,10 +291,14 @@
   container-type: size;
   --board: min(100cqw, 100cqh * var(--shape, 1), 44rem);
   display: grid;
-  flex: 1;
+  /* As tall as the board wants to be, or as there is room for. The 3D board takes it all. */
+  flex: 0 1 calc(min(100cqw, 44rem) / var(--shape, 1));
   place-items: center;
   width: 100%;
   min-height: 0;
+  &:has([data-room="all"]) {
+    flex: 1;
+  }
   @variant sideways {
     grid-column: 1;
     grid-row: 1 / 99;

@@ -394,7 +394,10 @@ export default function Board3D({
   };
 
   return (
-    <div className="relative isolate h-full w-full max-w-5xl overflow-hidden rounded-2xl bg-[#0c0b11] shadow-2xl ring-1 ring-border">
+    <div
+      data-room="all"
+      className="relative isolate h-full w-full max-w-5xl overflow-hidden rounded-2xl bg-[#0c0b11] shadow-2xl ring-1 ring-border"
+    >
       <canvas
         ref={canvas}
         role="img"

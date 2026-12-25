@@ -36,6 +36,7 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
         fallback={
           <p
             role="status"
+            data-room="all"
             className="grid h-full w-full max-w-5xl place-content-center rounded-2xl bg-[#0c0b11] text-sm text-white/80 ring-1 ring-border"
           >
             Setting up the 3D board…
