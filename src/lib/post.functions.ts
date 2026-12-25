@@ -108,13 +108,16 @@ export const coversOf = createServerFn({ method: "POST" })
 /** The numbers of one post, for a place that only knows its id. Null when it can't be liked or talked about. */
 export const readPost = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Which.parse(i))
-  .handler(async ({ data }): Promise<{ post: Post; counts: Counts; off: boolean; cover: string | null } | null> => {
+  .handler(async ({ data }): Promise<{ post: Post; counts: Counts; off: boolean; cover: string | null; mine: boolean } | null> => {
     const row = await postRow(data, null);
-    return row && {
+    if (!row) return null;
+    const { signedInUserId } = await import("./signed-in-user.server");
+    return {
       post: { kind: data.kind, id: data.id, slug: row.slug, name: row.name },
       counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count },
       off: row.comments_off,
       cover: row.cover_url,
+      mine: !!row.author_id && row.author_id === (await signedInUserId()),
     };
   });
 
@@ -129,7 +132,7 @@ export const postOfMatch = createServerFn({ method: "POST" })
     const { gameOf } = await import("./game-of.server");
     const from = await gameOf(match.design_name, match.design);
     const row = from && await postRow({ kind: from.post.kind, id: from.post.id } as Which, null);
-    return row && from && { post: from.post, counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count }, off: row.comments_off, cover: from.cover };
+    return row && from && { post: from.post, counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count }, off: row.comments_off, cover: from.cover, mine: row.author_id === context.userId };
   });
 
 /** Sets my like, so asking twice changes nothing. Gives back the new number. */
