@@ -41,6 +41,9 @@ import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
 import { FirstGame } from "@/components/prompts/FirstGame";
 import { YourMove } from "@/components/prompts/YourMove";
+import { PresentCard } from "@/components/badges/PresentCard";
+import { usePresent } from "@/components/badges/usePresent";
+import { wasPlayed } from "@/lib/badges";
 import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
@@ -295,6 +298,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   const finished = amPlayer && match.status === "finished";
   useEffect(() => { if (finished) noteFinished(); }, [finished]);
+  const [present, badgeKept] = usePresent(match.design, finished && wasPlayed(state.history.length, match.result_reason));
   const firstGame = useReminder("first-game", finished && !playingAsGuest);
 
   // Ratings are only for finished games: during play they would be cheating.
@@ -547,9 +551,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             </div>
           </div>
         )}
-        {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
+        {present && <PresentCard present={present} onKept={badgeKept} className="prism-panel board-width w-full scroll-mb-24" />}
+        {!present && playingAsGuest && match.status === "finished" && <GuestAccountCard />}
         {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
-        {firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
+        {!present && firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
         {!oneScreen && (
           <div className="w-full board-width">

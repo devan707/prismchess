@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { AppShell } from "@/components/shell/AppShell";
 import { AskHost } from "@/components/ui/ask";
+import { KeepWaitingBadge } from "@/components/badges/KeepWaitingBadge";
 import { TermsGate } from "@/components/TermsGate";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -167,6 +168,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <TermsGate />
+      <KeepWaitingBadge />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
       <AskHost />

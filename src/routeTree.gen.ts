@@ -29,6 +29,7 @@ import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
+import { Route as AuthenticatedBadgeRouteImport } from './routes/_authenticated/badge'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
@@ -163,6 +164,11 @@ const VariantsRoute = VariantsRouteImport.update({
   id: '/variants',
   path: '/variants',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedBadgeRoute = AuthenticatedBadgeRouteImport.update({
+  id: '/badge',
+  path: '/badge',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFriendsRoute = AuthenticatedFriendsRouteImport.update({
   id: '/friends',
@@ -371,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/badge': typeof AuthenticatedBadgeRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/messages': typeof AuthenticatedMessagesRouteWithChildren
@@ -427,6 +434,7 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/badge': typeof AuthenticatedBadgeRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
@@ -483,6 +491,7 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/_authenticated/badge': typeof AuthenticatedBadgeRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteWithChildren
@@ -541,6 +550,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/badge'
     | '/friends'
     | '/history'
     | '/messages'
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/badge'
     | '/friends'
     | '/history'
     | '/onboarding'
@@ -652,6 +663,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/_authenticated/badge'
     | '/_authenticated/friends'
     | '/_authenticated/history'
     | '/_authenticated/messages'
@@ -867,6 +879,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/variants'
       preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/badge': {
+      id: '/_authenticated/badge'
+      path: '/badge'
+      fullPath: '/badge'
+      preLoaderRoute: typeof AuthenticatedBadgeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/friends': {
       id: '/_authenticated/friends'
@@ -1148,6 +1167,7 @@ const AuthenticatedMultiplayerRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBadgeRoute: typeof AuthenticatedBadgeRoute
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRouteWithChildren
@@ -1168,6 +1188,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBadgeRoute: AuthenticatedBadgeRoute,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRouteWithChildren,
