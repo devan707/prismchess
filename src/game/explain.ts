@@ -191,3 +191,6 @@ export function rulesInWords(design: Design): string[] {
   }
   return out;
 }
+
+/** "an 8×8 board" */
+export const aBoard = (rows: number, cols: number) => `${[8, 11].includes(rows) ? "an" : "a"} ${rows}×${cols} board`;
