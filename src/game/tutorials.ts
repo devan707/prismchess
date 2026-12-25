@@ -22,6 +22,8 @@ const defIn = (d: Design, id: PieceId): PieceDef | undefined => d.customPieces.f
 export const specialPieces = (d: Design): PieceDef[] =>
   [...new Set(d.placements.map((p) => p.pieceId))].filter((id) => !STANDARD_PIECE_IDS.includes(id)).flatMap((id) => defIn(d, id) ?? []);
 
+const aBoard = (d: Design) => `${[8, 11, 18].includes(d.rows) ? "an" : "a"} ${d.rows}×${d.cols} board`;
+
 const pieceSlide = (def: PieceDef): TutorialSlide => ({ title: def.name, body: def.description, pieceId: def.id });
 
 /** The guide the game writes by itself: a start for the maker, and what players get
@@ -32,11 +34,11 @@ export function buildBaseTutorial(opts: { name: string; description: string; des
   const slides: TutorialSlide[] = [
     {
       title: `Welcome to ${name}`,
-      body: description || `A ${design.rows}×${design.cols} chess variant. Take a moment to learn the pieces, then jump in.`,
+      body: description || `Chess on ${aBoard(design)}. Take a moment to learn the pieces, then jump in.`,
     },
     {
       title: "The board",
-      body: `You play on a ${design.rows}×${design.cols} board. Each side starts with ${Math.floor(design.placements.length / 2)} pieces, and White moves first.${special.length ? "" : " Every piece moves as in normal chess."}`,
+      body: `You play on ${aBoard(design)}. Each side starts with ${Math.floor(design.placements.length / 2)} pieces, and White moves first.${special.length ? "" : " Every piece moves as in normal chess."}`,
     },
     ...special.map(pieceSlide),
     {

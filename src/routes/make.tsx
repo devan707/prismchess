@@ -148,7 +148,11 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
       setSharing(false);
       setShared({ slug: res.slug, name });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't share it. Try again.");
+      const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
+      // Deleted since, or shared from someone else's account on this device.
+      const gone = !!draft.sharedId && /not found|you published/i.test(why);
+      if (gone) change({ sharedId: undefined });
+      toast.error(gone ? "The shared copy is gone. Share again to put up a new one." : why);
     } finally {
       setBusy(false);
     }

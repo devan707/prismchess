@@ -259,6 +259,11 @@ async function outfit(p: Pack, id: string, side: Color, def: PieceDef | undefine
   if (d.kind !== "symbol") {
     const art = await pictureAt(p, d.src, kit);
     if (art) return { art, token: d.kind === "shared" ? kit.looks.finish(va, side) : undefined };
+    // A maker's picture that hasn't passed the check yet: the piece as it was before.
+    if (va?.looks?.[id]) {
+      const { [id]: _unchecked, ...looks } = va.looks;
+      return outfit(p, id, side, def, { ...va, looks }, kit);
+    }
   }
   const plain = kit.looks.plain((d.kind === "symbol" && d.piece) || id, va);
   const glyph = Array.from(def?.glyph ?? "").find((c) => c in p.index.piece || c in p.index.emoji) ?? "♟";
