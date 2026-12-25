@@ -8,6 +8,7 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Piece, PieceDef } from "@/game/types";
 import { getPiecePoints } from "@/game/pieceValue";
 import { useBackCloses } from "@/hooks/useBackCloses";
+import { cardRead } from "@/hooks/usePieceHint";
 import { cn } from "@/lib/utils";
 import { buildDiagram } from "./diagrams";
 import { MoveDiagram } from "./MoveDiagram";
@@ -71,11 +72,14 @@ export function PieceTip({
   piece,
   def,
   more = def.description,
+  hint,
 }: {
   piece: Piece;
   def: PieceDef;
   /** The whole text about it, for the sheet. */
   more?: string;
+  /** Says that a tap shows more, for someone who hasn't found the card yet. */
+  hint?: boolean;
 }) {
   const name = nameOf(piece, def);
   const worth = worthOf(piece, def);
@@ -84,11 +88,11 @@ export function PieceTip({
   useBackCloses(open, close);
   const from = useRef<{ x: number; y: number } | null>(null);
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (o) cardRead(); }}>
       <SheetTrigger asChild>
         <button
           type="button"
-          className="-ml-1 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="@container -ml-1 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-piece-tile">
             <PieceById id={piece.id} color={piece.color} def={def} className="h-7 w-7" />
@@ -102,7 +106,9 @@ export function PieceTip({
             </span>
             <span className="block truncate text-xs leading-4 text-muted-foreground">{inShort(def)}</span>
           </span>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-foreground/40 bg-secondary text-foreground">
+          <span className={cn("flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-full border border-foreground/40 bg-secondary text-xs font-semibold text-foreground", hint && "border-primary @min-[19.5rem]:pl-2 @min-[19.5rem]:pr-1.5")}>
+            {/* Only as much of it as leaves the line about the piece whole. */}
+            {hint && <><span className="hidden @min-[23rem]:inline">Tap for more</span><span aria-hidden className="hidden @min-[19.5rem]:inline @min-[23rem]:hidden">More</span></>}
             <Info aria-hidden className="h-4 w-4" />
           </span>
         </button>

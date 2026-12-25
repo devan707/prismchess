@@ -60,6 +60,7 @@ import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { SoundSettings } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
+import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -355,10 +356,10 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     else toast.message(DRAW_WORDS[answer]);
   };
   const names = { [humanColor]: "You", [computerColor]: "Computer" } as Record<Color, string>;
-  const Tip = beside ? PieceBeside : PieceTip;
-  const tip = tipsOn && selectedDef && selectedPiece
-    ? <Tip piece={selectedPiece} def={selectedDef} more={selectedDescription} />
-    : undefined;
+  const hint = usePieceHint(state, { picked: !!selectedPiece, off: !tipsOn, beside });
+  const tip = !tipsOn || !selectedDef || !selectedPiece ? undefined
+    : beside ? <PieceBeside piece={selectedPiece} def={selectedDef} more={selectedDescription} />
+    : <PieceTip piece={selectedPiece} def={selectedDef} more={selectedDescription} hint={hint.more} />;
 
   return (
     <div className="game-screen text-foreground">
@@ -417,7 +418,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           isTurn={humanTurn}
           running={!!clock?.since && clock.side === humanColor}
           timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
-          under={<Took state={displayedState} by={humanColor} />}
+          under={hint.tap ? <TapHint /> : <Took state={displayedState} by={humanColor} />}
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={humanColor} selectedDrop={selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || !humanTurn} />}
         </PlayerStrip>

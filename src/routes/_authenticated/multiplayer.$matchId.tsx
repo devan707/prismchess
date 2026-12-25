@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
 import { GuideButton } from "@/components/chess/GuideButton";
+import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
@@ -306,8 +307,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const heldDef = heldPiece && state.registry[heldPiece.id];
   useStillPage(oneScreen);
   const beside = useBeside(state) && oneScreen;
-  const Tip = beside ? PieceBeside : PieceTip;
-  const tip = tipsOn && heldPiece && heldDef ? <Tip piece={heldPiece} def={heldDef} /> : undefined;
+  const hint = usePieceHint(state, { picked: !!heldPiece, off: !tipsOn || !oneScreen, beside });
+  const tip = !tipsOn || !heldPiece || !heldDef ? undefined
+    : beside ? <PieceBeside piece={heldPiece} def={heldDef} />
+    : <PieceTip piece={heldPiece} def={heldDef} hint={hint.more} />;
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {
@@ -465,7 +468,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           running={bottomIsTurn}
           timeLeft={() => liveTimeRemaining(match, myColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
-          under={<Took state={timeline.shown} by={myColor} />}
+          under={hint.tap ? <TapHint /> : <Took state={timeline.shown} by={myColor} />}
         >
           {reservesFitBars(state) && (
             <BarReserves
