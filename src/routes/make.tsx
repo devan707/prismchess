@@ -216,7 +216,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
                 <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>
               </div>
               <p className="px-1 text-sm text-muted-foreground">
-                Save keeps it on this device. Share puts it in Discover for everyone. The full editor changes single squares and the size of the board.
+                Save keeps it on this device. Share puts it in Community for everyone. The full editor changes single squares and the size of the board.
               </p>
             </section>
 

@@ -14,7 +14,7 @@ import { Section } from "./Section";
 
 /** What people are talking about, and how to join in. Only real topics: with
  *  few of them it's short, and with none it asks for the first. */
-export function Community() {
+export function Forum() {
   const viewer = useForumViewer();
   const asPlayer = useServerFn(listTopics);
   const asVisitor = useServerFn(readTopics);
@@ -32,7 +32,7 @@ export function Community() {
   }, [viewer]);
 
   return (
-    <Section title="Community" to="/forum" more="All topics">
+    <Section title="Forum" to="/forum" more="All topics">
       <Card className="overflow-hidden">
         <p className="px-4 pt-4 text-sm text-muted-foreground">Ask a question, show a game you made, or talk strategy.</p>
         {topics === null ? (

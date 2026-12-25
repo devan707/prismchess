@@ -123,17 +123,17 @@ function Choice({ name, line, src, position }: { name: string; line: ReactNode; 
   );
 }
 
-/** 3D chess isn't in the game yet: its tile opens the same look at it that Home has. */
+/** Only the beta of 3D chess is in the game: its tile opens the same look at it that Home has. */
 function Soon3D({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={CHOICE} onClick={() => setOpen(true)}>
-        <Choice name="3D" line="Coming soon. Take a look." src={soonStill} position="object-[50%_25%]" />
+        <Choice name="3D" line="A beta is here to try. The full version comes in 1.3." src={soonStill} position="object-[50%_25%]" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="p-0 sm:max-w-xl" aria-describedby={undefined}>
-          <DialogTitle className="sr-only">3D chess, coming soon</DialogTitle>
+          <DialogTitle className="sr-only">3D chess, beta</DialogTitle>
           <ComingSoon3D signedIn={signedIn} />
         </DialogContent>
       </Dialog>

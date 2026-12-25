@@ -72,6 +72,9 @@ export function toTryNext(playedIds: string[], playedNames: string[]): { game: G
 export const mostLiked = <G extends { id: string; like_count: number }>(...lists: G[][]) =>
   [...new Map(lists.flat().map((g) => [g.id, g])).values()].filter((g) => g.like_count > 0).sort((a, b) => b.like_count - a.like_count);
 
+/** Shared in the last two weeks. An older game leads the row without the word "New". */
+export const isFresh = (createdAt: string, now = Date.now()) => now - Date.parse(createdAt) < 14 * 24 * 60 * 60 * 1000;
+
 /** What the forum talked about last. A pinned post gives way to a newer one. */
-export const latestTopics = <T extends { id: string; last_activity_at: string }>(topics: T[], n = 3) =>
+export const latestTopics = <T extends { id: string; last_activity_at: string }>(topics: T[], n = 2) =>
   [...new Map(topics.map((t) => [t.id, t])).values()].sort((a, b) => b.last_activity_at.localeCompare(a.last_activity_at)).slice(0, n);

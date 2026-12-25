@@ -110,7 +110,7 @@ function Create() {
 
   const editPublished = useEditShared();
   const handleDeleteGame = async (g: MyGame) => {
-    if (!(await ask({ title: `Delete ${g.name}?`, line: "Players won't find it in Discover any more, and this can't be undone. A copy on this device stays.", yes: "Delete", danger: true }))) return;
+    if (!(await ask({ title: `Delete ${g.name}?`, line: "Players won't find it in Community any more, and this can't be undone. A copy on this device stays.", yes: "Delete", danger: true }))) return;
     try {
       await unpublishFn({ data: { gameId: g.id } });
       setMyGames((prev) => prev.filter((x) => x.id !== g.id));
