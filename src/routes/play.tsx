@@ -451,7 +451,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
-                <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
+                <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
                   <Brain /> {standard ? "Review" : "Review with AI"}
                 </Button>
