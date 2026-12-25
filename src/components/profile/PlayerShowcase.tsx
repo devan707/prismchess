@@ -5,7 +5,7 @@ import { BadgeShelf } from "@/components/badges/BadgePicture";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
-import type { PlayerPage } from "@/lib/player-page.functions";
+import type { BoardPicture, PlayerPage } from "@/lib/player-page.functions";
 import type { PieceDef } from "@/game/types";
 import { gamePost, piecePost } from "@/lib/post";
 import { BoardThumb } from "./BoardThumb";
@@ -56,7 +56,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
         >
           {favorites.map((f) => (
             <Card key={`${f.kind}:${f.id}`} kind={f.kind} slug={f.slug} name={f.name} note={f.kind === "piece" ? "Piece" : "Game"}>
-              {f.def ? <PiecePicture id={f.def.id} def={f.def} imageUrl={f.image_url} /> : f.design ? <BoardThumb design={f.design} /> : null}
+              {f.def ? <PiecePicture id={f.def.id} def={f.def} imageUrl={f.image_url} /> : f.design ? <GamePicture design={f.design} cover={f.cover_url} /> : null}
             </Card>
           ))}
         </Section>
@@ -79,7 +79,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
             name={g.name}
             row={<SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} tight />}
           >
-            {g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" className="h-full w-full rounded-md object-cover" /> : <BoardThumb design={g.design} />}
+            <GamePicture design={g.design} cover={g.cover_url} />
           </Card>
         ))}
       </Section>
@@ -131,6 +131,11 @@ function Card({ kind, slug, name, note, row, children }: { kind: "piece" | "game
       {row}
     </li>
   );
+}
+
+/** Its own cover, or its board. */
+function GamePicture({ design, cover }: { design: BoardPicture; cover?: string | null }) {
+  return cover ? <img src={cover} alt="" loading="lazy" className="w-full rounded-md" /> : <BoardThumb design={design} />;
 }
 
 function PiecePicture({ id, def, imageUrl }: { id: string; def: PieceDef; imageUrl: string | null }) {

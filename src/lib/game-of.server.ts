@@ -20,6 +20,23 @@ export async function gameOf(name: string, design: unknown): Promise<GameOf | nu
   return (await gamesOf([{ id: "", design_name: name, design }])).get("") ?? null;
 }
 
+/** What was found lately. A match keeps its board for good, and lobbies ask every few seconds. */
+const lately = new Map<string, { at: number; game: GameOf | null }>();
+const FRESH = 5 * 60_000;
+
+/** What a card shows of an online game: which game it is, and a shared one's own cover. */
+export async function picturesOf(matches: { id: string; design_name: string }[]): Promise<(id: string) => { builtin: string | null; cover: string | null }> {
+  const now = Date.now();
+  if (lately.size > 2_000) lately.clear();
+  const ask = matches.filter((m) => !(now - (lately.get(m.id)?.at ?? 0) < FRESH));
+  const found = await gamesOf(ask);
+  for (const m of ask) lately.set(m.id, { at: now, game: found.get(m.id) ?? null });
+  return (id) => {
+    const game = lately.get(id)?.game;
+    return { builtin: game?.post.kind === "builtin" ? game.post.id : null, cover: game?.cover ?? null };
+  };
+}
+
 /** For each online game that still is a game of ours or a shared one. Boards that aren't given are looked up. */
 export async function gamesOf(matches: { id: string; design_name: string; design?: unknown }[]): Promise<Map<string, GameOf>> {
   const found = new Map<string, GameOf>();

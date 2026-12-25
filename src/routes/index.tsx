@@ -209,7 +209,7 @@ function FeaturedShared({ game: g }: { game: Discovery["featured"][number] }) {
           <Button asChild variant="outline"><Link to="/g/$slug" params={{ slug: g.slug }}>View</Link></Button>
           <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />
         </div>
-        <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} className="-mx-2 -mb-3 mt-1" />
+        <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} className="-mx-2 -mb-3 mt-1" />
       </Card>
     </Section>
   );

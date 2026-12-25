@@ -82,15 +82,25 @@ async function whoAmI() {
   return { id: user.id, staff: await isModerator(user.id) };
 }
 
+/** The covers of these shared games, by id. A game without one, or that's gone, is left out. */
+export const coversOf = createServerFn({ method: "POST" })
+  .inputValidator((i: unknown) => z.object({ ids: z.array(Id).max(12) }).parse(i))
+  .handler(async ({ data }): Promise<Record<string, string>> => {
+    const { data: games, error } = await (await visitor()).from("published_games").select("id, cover_url").in("id", data.ids).eq("is_hidden", false);
+    if (error) throw new Error(error.message);
+    return Object.fromEntries((games ?? []).flatMap((g) => (g.cover_url ? [[g.id, g.cover_url]] : [])));
+  });
+
 /** The numbers of one post, for a place that only knows its id. Null when it can't be liked or talked about. */
 export const readPost = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Which.parse(i))
-  .handler(async ({ data }): Promise<{ post: Post; counts: Counts; off: boolean } | null> => {
+  .handler(async ({ data }): Promise<{ post: Post; counts: Counts; off: boolean; cover: string | null } | null> => {
     const row = await postRow(data, null);
     return row && {
       post: { kind: data.kind, id: data.id, slug: row.slug, name: row.name },
       counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count },
       off: row.comments_off,
+      cover: row.cover_url,
     };
   });
 
@@ -98,14 +108,14 @@ export const readPost = createServerFn({ method: "POST" })
 export const postOfMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ matchId: Id }).parse(i))
-  .handler(async ({ data, context }): Promise<{ post: Post; counts: Counts; off: boolean } | null> => {
+  .handler(async ({ data, context }): Promise<Awaited<ReturnType<typeof readPost>>> => {
     // Only the two who played it can read it.
     const { data: match } = await context.supabase.from("matches").select("design, design_name").eq("id", data.matchId).maybeSingle();
     if (!match) return null;
     const { gameOf } = await import("./game-of.server");
     const from = await gameOf(match.design_name, match.design);
     const row = from && await postRow({ kind: from.post.kind, id: from.post.id } as Which, null);
-    return row && from && { post: from.post, counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count }, off: row.comments_off };
+    return row && from && { post: from.post, counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count }, off: row.comments_off, cover: from.cover };
   });
 
 /** Sets my like, so asking twice changes nothing. Gives back the new number. */

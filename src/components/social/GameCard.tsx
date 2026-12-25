@@ -38,7 +38,7 @@ export function GameCard({ game: g, staff, pick, className = "" }: { game: Share
         <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" variant="ghost" iconOnly className="w-11 px-0" />
         {staff}
       </div>
-      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} />
+      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />
     </Card>
   );
 }

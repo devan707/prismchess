@@ -64,19 +64,12 @@ function PlayPage() {
   const posted = useMemo(() => new Set(lobby.open?.filter((c) => c.mine).map((c) => c.id)), [lobby.open]);
   const resume = useMemo(() => matches.filter((m) => !posted.has(m.id)), [matches, posted]);
   const featured = discovery?.featured ?? [];
-  const pictures = useMemo(() => {
-    const all = discovery ? [...discovery.archive, ...discovery.popular, ...discovery.newest, ...discovery.featured] : [];
-    return new Map<string, string | null | undefined>([
-      ...all.map((g) => [g.name, g.cover_url] as const),
-      ...BUILTIN_GAMES.map((g) => [g.name, menuPicture(g.id)] as const),
-    ]);
-  }, [discovery]);
 
   return (
     <AppShell title="Play">
       <div className="space-y-6">
         <YourGames matches={resume} recent={recent} signedIn={player} />
-        <OpenChallenges lobby={lobby} pictureOf={(name) => pictures.get(name)} />
+        <OpenChallenges lobby={lobby} />
         <Section title="Classic Chess">
           <div className="grid grid-cols-2 gap-3">
             <Link to="/chess" className={CHOICE}>

@@ -43,6 +43,8 @@ export interface PlayerPageFavorite {
   def: PieceDef | null;
   image_url: string | null;
   design: BoardPicture | null;
+  /** A game's own cover. */
+  cover_url?: string | null;
 }
 
 export interface PlayerPage {
@@ -79,7 +81,7 @@ export const getPlayerPage = createServerFn({ method: "POST" })
     if (!page) return null;
     const [badges, games, pieces] = await Promise.all([
       badgesByPlayer(context.supabase, [page.profile.id]),
-      context.supabase.from("published_games").select("id, cover_url, play_count, comments_off").in("id", page.games.map((g) => g.id)),
+      context.supabase.from("published_games").select("id, cover_url, play_count, comments_off").in("id", [...page.games, ...page.favorites.filter((f) => f.kind === "game")].map((g) => g.id)),
       context.supabase.from("custom_pieces").select("id, comment_count, play_count, comments_off").in("id", page.pieces.map((p) => p.id)),
     ]);
     const more = <T extends { id: string }>(rows: T[] | null, id: string) => rows?.find((r) => r.id === id);
@@ -88,7 +90,7 @@ export const getPlayerPage = createServerFn({ method: "POST" })
       badges: badges[page.profile.id] ?? [],
       games: page.games.map((g) => ({ ...g, ...more(games.data, g.id), design: boardPicture(g.design) })),
       pieces: page.pieces.map((p) => ({ ...p, ...more(pieces.data, p.id) })),
-      favorites: page.favorites.map((f) => ({ ...f, design: f.design && boardPicture(f.design) })),
+      favorites: page.favorites.map((f) => ({ ...f, cover_url: more(games.data, f.id)?.cover_url ?? null, design: f.design && boardPicture(f.design) })),
     } as unknown as Json;
   });
 

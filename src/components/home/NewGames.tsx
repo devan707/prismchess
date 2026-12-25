@@ -71,7 +71,7 @@ function Lead({ game: g, popular }: { game: SharedGame; popular: boolean }) {
         <Under game={g} />
         <Button asChild variant="secondary" className="shrink-0"><Link {...startOf(`published:${g.slug}`)} aria-label={`Play ${g.name}`}><Play /> Play</Link></Button>
       </div>
-      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} />
+      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />
     </div>
   );
 }
@@ -83,7 +83,7 @@ function Small({ game: g }: { game: SharedGame }) {
         <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="flex-1" />
       </Link>
       <div className="flex h-11 items-center px-3"><Under game={g} /></div>
-      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} tight className="px-1" />
+      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} tight className="px-1" />
     </div>
   );
 }

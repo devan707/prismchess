@@ -31,7 +31,7 @@ export function GameTile({ id, name, rows, cols, line, picture, post, given, off
         {/* The space around it stays outside, or a third line peeks out under the two. */}
         {line && <span className="p-3 text-sm text-muted-foreground"><span className="line-clamp-2">{line}</span></span>}
       </Link>
-      {post && <SocialRow post={post} given={given} off={off} tight={tight} />}
+      {post && <SocialRow post={post} given={given} off={off} tight={tight} image={post.kind === "game" ? picture ?? undefined : undefined} />}
     </Card>
   );
 }

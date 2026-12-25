@@ -103,11 +103,11 @@ export const openComments = (post: Post) => set({ sheet: post });
 export const closeComments = () => set({ sheet: null });
 export function openShare(sharing: Sharing) {
   set({ sharing });
-  // A game on the board is known by its id. The link people get carries its name.
-  const { post } = sharing;
-  if (post?.kind !== "game" || post.slug !== post.id) return;
+  // What the page didn't know: the game's own cover, and for one on the board the name its link carries.
+  const { post, image } = sharing;
+  if (post?.kind !== "game" || (image && post.slug !== post.id)) return;
   readPost({ data: { kind: "game", id: post.id } }).then((r) => {
-    if (r && state.sharing === sharing) set({ sharing: { ...sharing, post: r.post, path: pageOf(r.post) } });
+    if (r && state.sharing === sharing) set({ sharing: { ...sharing, post: r.post, path: pageOf(r.post), image: image ?? r.cover ?? undefined } });
   }).catch(() => { /* the id opens the page too */ });
 }
 export const closeShare = () => set({ sharing: null });
