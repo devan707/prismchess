@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
+import { ShootMark } from "@/components/chess/MoveMarks";
 
 interface Props {
   /** Preferred: pass the full def so legacy built-ins (movement/capture
@@ -255,11 +256,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
       case "slide-capture-only":
         return <span className={`block w-2 h-2 rounded-full bg-red-500/80 border border-sky-500 ${ring}`} />;
       case "ranged":
-        return (
-          <span className="relative block w-3 h-3 rounded-full border-2 border-orange-500">
-            <span className="absolute inset-0 m-auto w-[3px] h-[3px] rounded-full bg-orange-500" />
-          </span>
-        );
+        return <ShootMark className="h-3.5 w-3.5" />;
     }
   };
 
@@ -268,8 +265,8 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
       <div
         className="grid border border-border rounded-sm overflow-hidden w-full max-w-[220px] aspect-square"
         style={{
-          gridTemplateColumns: `repeat(${size}, 1fr)`,
-          gridTemplateRows: `repeat(${size}, 1fr)`,
+          gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
         }}
       >
         {Array.from({ length: size * size }).map((_, i) => {

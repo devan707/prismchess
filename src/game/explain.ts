@@ -28,7 +28,7 @@ const PHRASES: [Dir[], string][] = [
   [["NE"], "diagonally forward to the right"], [["NW"], "diagonally forward to the left"],
   [["SE"], "diagonally back to the right"], [["SW"], "diagonally back to the left"],
 ];
-const list = (words: string[], and = "or") => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}`);
+export const list = (words: string[], and = "or") => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}`);
 function towards(dirs: Dir[]): string {
   let left = [...new Set(dirs)];
   const out: string[] = [];
@@ -133,19 +133,71 @@ function shooting(def: PieceDef): string[] | null {
   return [`Instead of moving, it can shoot an enemy ${list(where)}. It stays where it is, and the shot flies over other pieces.`];
 }
 
+function waysOf(def: PieceDef): Way[] | null {
+  if (def.options?.length) {
+    const all = def.options.map(wayOf);
+    return all.some((w) => !w) ? null : (all as Way[]);
+  }
+  if (def.movement && def.capture) {
+    const [go, take] = [waysOfSpec(def.movement, "move-only"), waysOfSpec(def.capture, "capture-only")];
+    return go && take ? [...go, ...take] : null;
+  }
+  return waysOfSpec(def.movement, "move-or-capture");
+}
+
+/** The game's own pieces in a few words each, for one line on a phone. */
+const SHORT: Record<string, string> = {
+  K: "One square in any direction",
+  Q: "Any distance, in any direction",
+  R: "Any distance in a straight line",
+  B: "Any distance diagonally",
+  N: "Jumps in an L",
+  P: "Goes forward, takes diagonally",
+  H: "Up to two king steps a turn",
+  G: "A king that goes up to two steps",
+  L: "A king that goes up to two steps",
+  A: "One square, or a dash of two",
+  D: "Flies to any empty square",
+  X: "Stays put and blocks the way",
+  T: "With any piece of its own side",
+  M: "Goes one square diagonally",
+  S: "A pawn that becomes what it takes",
+  J: "Charges up to five squares ahead",
+  Z: "Three steps, takes on the third",
+  W: "Any distance, on its own color",
+  Y: "Never moves, can't be taken",
+  E: "Jumps in an L, along with its twin",
+  V: "Like a Rook, along with its twin",
+};
+/** The longest line that fits beside the picture on a small phone. */
+const LINE = 36;
+
+/** What a piece does in a few words, to fit one line. A player's own piece says its first
+ *  way to move, and "and more" when there are others. */
+export function inShort(def: PieceDef): string {
+  if (PIECE_LIBRARY[def.id]) return SHORT[def.id] ?? def.name;
+  if (def.immobile) return "Never moves";
+  const ways = def.special ? null : waysOf(def);
+  if (!ways?.length) return ways && def.rangedCapture ? "Stays put and shoots" : "Tap to see what it does";
+  const said = join(ways).map((w) => {
+    const to = w.dirs && towards(w.dirs);
+    const how = !to ? (w.words === LEAP ? "jumps in an L" : "jumps along a path")
+      : w.jumps ? `jumps ${count(w.far as number)} ${to}`
+      : w.far === "unlimited" ? `any distance ${to}`
+      : `${w.far === 1 ? "" : "up to "}${count(w.far as number)} ${to}`;
+    return w.kind === "capture-only" ? `${how} to take` : how;
+  });
+  const more = said.length > 1 ? " and more" : "";
+  const line = said.map((s) => s + more).find((s) => s.length <= LINE) ?? "Moves in a way of its own";
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
 /** How a player's own piece moves and captures, one line for each way. Null for the
  *  game's own pieces, which have their own text, and for anything these words can't
  *  describe exactly. */
 export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (!def || PIECE_LIBRARY[def.id] || def.special || def.immobile) return null;
-  let ways: Way[] | null;
-  if (def.options?.length) {
-    const all = def.options.map(wayOf);
-    ways = all.some((w) => !w) ? null : (all as Way[]);
-  } else if (def.movement && def.capture) {
-    const [go, take] = [waysOfSpec(def.movement, "move-only"), waysOfSpec(def.capture, "capture-only")];
-    ways = go && take ? [...go, ...take] : null;
-  } else ways = waysOfSpec(def.movement, "move-or-capture");
+  const ways = waysOf(def);
   const shots = shooting(def);
   if (!ways || !shots || (!ways.length && !shots.length)) return null;
   const joined = join(ways);

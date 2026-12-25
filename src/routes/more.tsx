@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { useAddToHomeScreen } from "@/components/home/AddToHomeScreen";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
+import { VersionLine } from "@/components/shell/VersionLine";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountName } from "@/hooks/useAccountName";
 import { useQueryClient } from "@tanstack/react-query";
@@ -107,7 +108,7 @@ function More() {
           <Card className="divide-y">
             <Row to="/friends" icon={Users} label="Friends" />
             <Row to="/messages" icon={Mail} label="Messages" />
-            <Row to="/forum" icon={MessagesSquare} label="Community" />
+            <Row to="/forum" icon={MessagesSquare} label="Forum" />
           </Card>
         </section>
 
@@ -158,6 +159,8 @@ function More() {
             </Card>
           </section>
         )}
+
+        <VersionLine />
       </div>
       {homeScreen.box}
     </AppShell>

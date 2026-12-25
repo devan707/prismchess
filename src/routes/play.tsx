@@ -1,13 +1,12 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BoardTool, GameBoard } from "@/components/chess/GameBoard";
+import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
 import { BetaNote } from "@/components/play/Try3D";
+import { SceneSwitch } from "@/components/play/SceneSwitch";
 import { useGame } from "@/hooks/useGame";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
-import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
-import { Graveyard } from "@/components/chess/Graveyard";
-import { ReservesPanel } from "@/components/designer/ReservesPanel";
+import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -16,20 +15,26 @@ import { Label } from "@/components/ui/label";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
 import { drawColor, type ChessSetup } from "@/lib/chess-setup";
+import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
-import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
+import { END_REASON_LABEL } from "@/game/rules";
 import { isStandardChess, STANDARD_NAME } from "@/game/standard";
 import { CHESS_LEVELS, levelName, variantLevel } from "@/game/chess/levels";
 import { timeLeft, type ClockSetting } from "@/game/chess/clock";
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
-import { GameActions } from "@/components/chess/GameActions";
-import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
-import { PieceById } from "@/components/chess/PieceGlyph";
-import { PIECE_LIBRARY } from "@/game/pieces";
+import { Took } from "@/components/chess/Took";
+import { PieceBeside, PieceTip } from "@/components/chess/PieceTip";
+import { useBeside } from "@/hooks/useBeside";
+import { useBoardChoice } from "@/board3d/prefs";
+import { GameRecord, MovesSheet } from "@/components/chess/MovesSheet";
+import { TimelineTools } from "@/components/chess/TimelineTools";
+import { boardShape } from "@/game/board";
+import { DRAW_WORDS } from "@/game/chess/opponent";
+import { useTimeline } from "@/hooks/useTimeline";
+import { useStillPage } from "@/hooks/useStillPage";
+import { toast } from "sonner";
+import type { Color, Design, Difficulty, Square } from "@/game/types";
 import { GuideButton } from "@/components/chess/GuideButton";
-import { MoveDiagram } from "@/components/chess/MoveDiagram";
-import { HowItMoves } from "@/components/pieces/HowItMoves";
-import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
 import { useMusic } from "@/audio/music";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
@@ -47,13 +52,13 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessagesSquare } from "@/components/icons";
+import { Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
 import { ask } from "@/components/ui/ask";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
-import { SoundTool } from "@/components/audio/SoundSettings";
+import { SoundSettings } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
@@ -182,7 +187,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
-    takeback, pendingPromotion, promotionOptions, confirmPromotion,
+    takeback, pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
     gameOver: terminal, outcome, clock, canTakeBack, resign, offerDraw, offering, canOfferDraw,
   } = game;
@@ -208,19 +213,12 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     setOverlayHost(document.body);
   }, []);
 
-  // History navigation: viewIndex = number of moves to show (0..history.length).
-  // When equal to history.length the live state is shown.
-  const [viewIndex, setViewIndex] = useState<number>(state.history.length);
-  useEffect(() => {
-    // Snap to latest whenever a new move is played.
-    setViewIndex(state.history.length);
-  }, [state.history.length]);
-
-  const displayedState = useMemo(() => {
-    if (viewIndex >= state.history.length) return state;
-    return replayMoves(state.history.slice(0, viewIndex), initialStateFromDesign(design));
-  }, [viewIndex, state, design]);
-  const viewingPast = viewIndex < state.history.length;
+  const timeline = useTimeline(state, design);
+  const { shown: displayedState, past: viewingPast } = timeline;
+  // A game stays on one screen: what isn't needed for the next move is in the options.
+  useStillPage(true);
+  const beside = useBeside(design, useBoardChoice(board3d) === "3d");
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   const handleSelectionChange = useCallback((sq: Square | null) => {
     setSelectedSquare(sq);
@@ -240,7 +238,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     if (!selectedDef) return "";
     let d = selectedDef.description ?? "";
     if (selectedDef.id === "K" && hasJuggernaut) {
-      d += " JUGGERNAUT CASTLE: instead of castling with a rook, the King may jump 3 squares sideways toward an un-moved Juggernaut pair on its back rank; the Juggernaut then slides into the two squares the King crossed, landing right next to him on the other side. Same safety rules as normal castling — the King cannot be in check, may not pass through or land on an attacked square, neither the King nor the Juggernaut may have moved, and every square between them must be empty.";
+      d += " He can also castle with a Juggernaut: he jumps 3 squares toward it, and it lands on the 2 squares he crossed. Neither may have moved, the squares between them must be empty, and he can't castle out of check or across an attacked square.";
     }
     return d;
   }, [selectedDef, hasJuggernaut]);
@@ -254,7 +252,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
   const statusLabel =
     endTitle
-    ?? (humanTurn ? (check ? "You're in check" : "Your move")
+    ?? (humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
     : (check ? "The computer is in check" : "The computer's move"));
 
   // Delay the end-of-game modal so the player can see the final board.
@@ -334,7 +332,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   useBlocker({
     disabled: !underWay,
     enableBeforeUnload: false,
-    shouldBlockFn: async () =>
+    // Putting a piece's card away with the back button stays here: see useBackCloses.
+    shouldBlockFn: async ({ current, next }) =>
+      next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
   const handleQuit = () => navigate({ to: "/lobby" });
@@ -347,17 +347,27 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     setHumanColor(c);
   };
   const handleResign = async () => {
-    if (await ask({ title: "Resign this game?", line: "The computer gets the win.", yes: "Resign", no: "Keep playing", danger: true })) resign();
+    if (await ask({ title: "Resign this game?", line: "The computer gets the win. You can look back at the game right after.", yes: "Resign", no: "Keep playing", danger: true })) resign();
   };
+  const handleDraw = async () => {
+    const answer = await offerDraw();
+    if (answer === "accept") toast.success(DRAW_WORDS.accept);
+    else toast.message(DRAW_WORDS[answer]);
+  };
+  const names = { [humanColor]: "You", [computerColor]: "Computer" } as Record<Color, string>;
+  const Tip = beside ? PieceBeside : PieceTip;
+  const tip = tipsOn && selectedDef && selectedPiece
+    ? <Tip piece={selectedPiece} def={selectedDef} more={selectedDescription} />
+    : undefined;
 
   return (
-    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground">
-      <PageBar title={name} note={<span className="text-foreground">{statusLabel}</span>} back="/lobby">
+    <div className="game-screen text-foreground">
+      <PageBar title={name} note={<span className="text-foreground">{viewingPast ? `Looking back, move ${timeline.at} of ${timeline.last}` : statusLabel}</span>} back="/lobby">
         <PlayShareSheet design={design} />
       </PageBar>
 
-      <main className="relative flex flex-1 flex-col items-center gap-3 p-3 sm:justify-center">
-        {hasReserves && (
+      <main className="game-room" style={boardShape(state)}>
+        {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={displayedState}
             color={state.turn === humanColor ? humanColor : (humanColor === "w" ? "b" : "w")}
@@ -366,138 +376,56 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             disabled={viewingPast || state.turn !== humanColor || terminal}
           />
         )}
-        {(standard || clock) && (
-          <PlayerStrip
-            name="Computer"
-            note={levelName(difficulty)}
-            isTurn={!terminal && !humanTurn}
-            running={!!clock?.since && clock.side === computerColor}
-            timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
+        <PlayerStrip
+          name="Computer"
+          note={levelName(difficulty)}
+          isTurn={!terminal && !humanTurn}
+          running={!!clock?.since && clock.side === computerColor}
+          timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
+          under={<Took state={displayedState} by={computerColor} />}
+          instead={beside ? undefined : tip}
+        >
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={computerColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
+        </PlayerStrip>
+        <div className="game-board" style={boardShape(state)}>
+          <GameBoard
+            standard={standard}
+            game={board3d}
+            hurry={!!clockSetting}
+            ending={outcome}
+            onBusy={setScenePlaying}
+            state={displayedState}
+            humanColor={humanColor}
+            flipped={flipped}
+            legalFor={legalFor}
+            onMove={(f, t) => {
+              if (viewingPast) return false;
+              return tryMove(f, t);
+            }}
+            dropPiece={selectedDrop}
+            dropTargets={dropTargets}
+            onDrop={(id, to) => viewingPast ? false : tryDrop(id, to)}
+            disabled={viewingPast || terminal}
+            onSelectionChange={handleSelectionChange}
+            allowEnemyInspect={enemyInspect}
+            showHints={showHints}
           />
-        )}
-        <GameBoard
-          standard={standard}
-          game={board3d}
-          hurry={!!clockSetting}
-          ending={outcome}
-          onBusy={setScenePlaying}
-          state={displayedState}
-          humanColor={humanColor}
-          flipped={flipped}
-          legalFor={legalFor}
-          onMove={(f, t) => {
-            if (viewingPast) return false;
-            return tryMove(f, t);
-          }}
-          dropPiece={selectedDrop}
-          dropTargets={dropTargets}
-          onDrop={(id, to) => viewingPast ? false : tryDrop(id, to)}
-          disabled={viewingPast || terminal}
-          onSelectionChange={handleSelectionChange}
-          allowEnemyInspect={enemyInspect}
-          showHints={showHints}
-        />
+        </div>
 
-        {(standard || clock) && (
-          <PlayerStrip
-            name="You"
-            isTurn={humanTurn}
-            running={!!clock?.since && clock.side === humanColor}
-            timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
-          />
-        )}
-        {standard && (
-          <GameActions
-            over={terminal}
-            onTakeBack={canTakeBack ? takeback : undefined}
-            hideTakeBack={!!clockSetting}
-            canOfferDraw={canOfferDraw}
-            offering={offering}
-            onOfferDraw={offerDraw}
-            onResign={resign}
-          />
-        )}
-
-        {!standard && !terminal && (
-          <div className="flex w-full board-width gap-2">
-            {!clockSetting && <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>}
-            <Button variant="outline" className="flex-1" onClick={handleResign}><Flag /> Resign</Button>
+        <PlayerStrip
+          name="You"
+          isTurn={humanTurn}
+          running={!!clock?.since && clock.side === humanColor}
+          timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
+          under={<Took state={displayedState} by={humanColor} />}
+        >
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={humanColor} selectedDrop={selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || !humanTurn} />}
+        </PlayerStrip>
+        {beside && (
+          <div className="game-beside">
+            {tip ?? <GameRecord state={state} names={names} onGo={timeline.go} />}
           </div>
         )}
-
-        {terminal && !showEndModal && endSeen && (
-          <div className="flex w-full board-width gap-2">
-            <Button className="flex-1" onClick={handleNewGame}><RefreshCw /> New game</Button>
-            <Button variant="outline" className="flex-1" onClick={() => setReviewOpen(true)}><Brain /> Review</Button>
-          </div>
-        )}
-
-        {/* History scrubber */}
-        {state.history.length > 0 && (
-          <div className="flex items-center gap-1 text-sm text-muted-foreground">
-            <Button variant="ghost" size="icon" aria-label="Jump to start"
-              onClick={() => setViewIndex(0)} disabled={viewIndex === 0}>
-              <ChevronsLeft />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Step back"
-              onClick={() => setViewIndex((i) => Math.max(0, i - 1))} disabled={viewIndex === 0}>
-              <ChevronLeft />
-            </Button>
-            <span className="tabular-nums min-w-[5rem] text-center">
-              {viewingPast ? `Move ${viewIndex} of ${state.history.length}` : `Move ${state.history.length}`}
-            </span>
-            <Button variant="ghost" size="icon" aria-label="Step forward"
-              onClick={() => setViewIndex((i) => Math.min(state.history.length, i + 1))}
-              disabled={!viewingPast}>
-              <ChevronRight />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Jump to latest"
-              onClick={() => setViewIndex(state.history.length)} disabled={!viewingPast}>
-              <ChevronsRight />
-            </Button>
-          </div>
-        )}
-
-        <Graveyard state={displayedState} humanColor={humanColor} />
-        {board3d && <BetaNote />}
-
-
-
-
-
-        {tipsOn && (
-          <div
-            className="w-full board-width prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
-            style={{ minHeight: "9rem", maxHeight: "20rem" }}
-          >
-            {selectedDef && selectedPiece ? (
-              <div className="flex items-start gap-3">
-                <div className="shrink-0 flex flex-col items-center gap-2">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-md bg-piece-tile">
-                    <PieceById id={selectedPiece.id} color={selectedPiece.color} def={selectedDef} className="h-7 w-7" />
-                  </div>
-                  {PIECE_LIBRARY[selectedPiece.id]
-                    ? <MoveDiagram id={selectedPiece.id as PieceId} color={selectedPiece.color} maxSize={130} />
-                    : <div className="w-[130px]"><PieceReachPreview def={selectedDef} size={9} /></div>}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="title-card">{selectedPiece.color === "w" ? "White" : "Black"} {selectedDef.name}</h2>
-                  <HowItMoves def={selectedDef} />
-                  <p className="mt-1 text-sm leading-snug text-muted-foreground">
-                    {selectedDescription}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 py-6 text-sm text-muted-foreground">
-                Tap a piece to see how it moves.
-                {!standard && guide}
-              </div>
-            )}
-          </div>
-        )}
-
-
       </main>
 
       {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
@@ -508,9 +436,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`w-full max-w-sm rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
-            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl" />
-            <div className="space-y-3 p-5">
+          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
+            {/* On a short screen this part scrolls, and the buttons below stay in reach. */}
+            <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-xl" onTouchMove={(e) => e.stopPropagation()}>
+            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl object-cover [@media(max-height:30rem)]:h-20" />
+            <div className="space-y-3 p-5 pb-3">
               <div>
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
@@ -521,7 +451,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
+            </div>
+            </div>
+              <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
                   <Brain /> {standard ? "Review" : "Review with AI"}
@@ -534,7 +466,6 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
                 <Button variant="outline" onClick={handleQuit}>Leave</Button>
               </div>
-            </div>
           </div>
         </div>,
         overlayHost,
@@ -571,35 +502,46 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
       />
 
       <GameTools>
-        <BoardTool standard={standard} game={board3d} />
-        <GameTool icon={Info} label="Tips" on={tipsOn} onClick={() => setTipsOn(!tipsOn)} />
-        <Sheet>
-          <SheetTrigger asChild><GameTool icon={ScrollText} label="Moves" /></SheetTrigger>
-          <SheetContent className="overflow-y-auto">
-            <SheetHeader><SheetTitle>Moves</SheetTitle></SheetHeader>
-            <div className="mt-4 space-y-3">
-              <MoveHistory state={state} bare />
-              <Captured state={state} />
-            </div>
-          </SheetContent>
-        </Sheet>
-        <LookSheet
-          art={design.art}
-          rows={design.rows}
-          cols={design.cols}
-          board={<StillBoard state={displayedState} flipped={flipped} />}
-          trigger={<GameTool icon={Palette} label="Looks" />}
-        />
-        <SoundTool />
-        <Sheet>
+        {terminal ? (
+          <>
+            <GameTool icon={RefreshCw} label="New game" onClick={handleNewGame} />
+            <GameTool icon={Brain} label="Review" onClick={() => setReviewOpen(true)} />
+          </>
+        ) : (
+          !clockSetting && <GameTool icon={Undo} label="Take back" onClick={takeback} disabled={!canTakeBack || viewingPast} />
+        )}
+        <TimelineTools timeline={timeline} />
+        <span id={BOARD_TOOLS} className="contents" />
+        <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
           <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
           <SheetContent className="overflow-y-auto">
             <SheetHeader><SheetTitle>Options</SheetTitle></SheetHeader>
             <div className="mt-4 space-y-4">
+              {!terminal && (
+                <div className="grid auto-cols-fr grid-flow-col gap-2">
+                  {standard && <SheetClose asChild><Button variant="outline" onClick={handleDraw} disabled={!canOfferDraw}><Handshake /> {offering ? "Asking…" : "Offer draw"}</Button></SheetClose>}
+                  <SheetClose asChild><Button variant="outline" onClick={handleResign}><Flag /> Resign</Button></SheetClose>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <SheetClose asChild><Button variant="outline" onClick={handleNewGame}><RefreshCw /> New game</Button></SheetClose>
                 <SheetClose asChild><Button variant="outline" onClick={() => setFlipped(!flipped)}><FlipVertical2 /> Turn board</Button></SheetClose>
+                <MovesSheet
+                  state={state}
+                  names={names}
+                  onGo={(n) => { timeline.go(n); setOptionsOpen(false); }}
+                  trigger={<Button variant="outline"><ScrollText /> Moves</Button>}
+                />
+                <LookSheet
+                  art={design.art}
+                  rows={design.rows}
+                  cols={design.cols}
+                  board={<StillBoard state={displayedState} flipped={flipped} />}
+                  trigger={<Button variant="outline"><Palette /> Looks</Button>}
+                />
               </div>
+              {standard && <BoardSwitch game={board3d} />}
+              {standard && board3d && !clockSetting && <SceneSwitch game={board3d} />}
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
                   <Label id="play-as">You play</Label>
@@ -623,13 +565,15 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                   </Select>
                 </div>
               </div>
+              <div className="rounded-xl border p-3"><SoundSettings /></div>
               <div className="divide-y border-y">
                 <Toggle id="opt-hints" label="Show where a piece can go" line="Lights up its squares when you tap it." checked={showHints} onChange={setShowHints} />
                 <Toggle id="opt-inspect" label="Look at the other side's moves" line="Tap one of their pieces to see where it can go." checked={enemyInspect} onChange={setEnemyInspect} />
-                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, under the board." checked={tipsOn} onChange={setTipsOn} />
+                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, above the board." checked={tipsOn} onChange={setTipsOn} />
                 <AnimationSwitch />
               </div>
               {guide && <div className="grid">{guide}</div>}
+              {board3d && <BetaNote />}
               <Button variant="ghost" className="w-full" onClick={handleQuit}><DoorOpen /> Leave the game</Button>
             </div>
           </SheetContent>
@@ -642,6 +586,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         options={promotionOptions}
         registry={state.registry}
         onChoose={(p) => confirmPromotion(p)}
+        onCancel={cancelPromotion}
       />
 
       <AiThinkingIndicator

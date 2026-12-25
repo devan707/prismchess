@@ -10,6 +10,17 @@ export function cloneBoard(b: Board): Board {
   return b.map((row) => row.slice());
 }
 
+/** For the page around a board: how wide it is for its height. */
+/** What the bars around the board take of the height, in pixels. styles.css has it too. */
+export const BAR_ROOM = 248;
+/** How wide a board of this shape (cols / rows) is in a window this tall, if the width allows. */
+export const boardWidth = (height: number, shape: number) =>
+  Math.min(704, Math.max(320, height - BAR_ROOM) * Math.max(1, shape));
+
+export const boardShape = ({ rows, cols }: { rows: number; cols: number }) => ({
+  ["--shape" as string]: cols / rows,
+});
+
 export function inBounds(rows: number, cols: number, s: Square): boolean {
   return s.r >= 0 && s.r < rows && s.c >= 0 && s.c < cols;
 }

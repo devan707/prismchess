@@ -48,7 +48,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     z
       .object({
         username: UsernameSchema,
-        display_name: z.string().min(1).max(60),
+        display_name: z.string().trim().min(1).max(60),
       })
       .parse(input),
   )

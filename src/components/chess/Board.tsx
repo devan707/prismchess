@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
+import { ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
-import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, prismForbids } from "@/game/moves";
 import { squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
 import { useMoveFx } from "@/fx/useMoveFx";
+
+/** One toast, however often someone taps elsewhere between two steps. */
+const SECOND_STEP = "second-step";
 
 interface BoardProps {
   state: GameState;
@@ -44,7 +49,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   // second king-step is still required (and the legal targets are painted).
   useEffect(() => {
     const ph = state.pendingHand;
-    if (ph) setSelected({ r: ph.r, c: ph.c });
+    if (!ph) return;
+    setSelected({ r: ph.r, c: ph.c });
+    // Once that turn is over, let go of the piece, or the other player is left
+    // looking at its moves.
+    return () => setSelected((s) => (s?.r === ph.r && s.c === ph.c ? null : s));
   }, [state.pendingHand?.r, state.pendingHand?.c]);
 
 
@@ -74,7 +83,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     return {
       ["--slide-x" as string]: `${(dispC(m.from.c) - dispC(sq.c)) * 100}%`,
       ["--slide-y" as string]: `${(dispR(m.from.r) - dispR(sq.r)) * 100}%`,
-      animation: `piece-${m.kind} ${m.ms}ms ${m.delay}ms ease-out backwards`,
+      animation: `piece-${m.kind} ${m.ms}ms ${m.delay}ms ${m.kind === "slide" ? "cubic-bezier(.3,.1,.25,1)" : "ease-out"} backwards`,
     };
   };
 
@@ -216,10 +225,35 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   }
 
   const pendingHand = state.pendingHand ?? null;
-  const isPendingHandTurn = !!pendingHand;
+  const owesStep = !!pendingHand && state.turn === humanColor && !disabled;
+  const staying = useMemo(() => owesStep && mayStay(state), [owesStep, state]);
+  // Said when they tap somewhere else, or once by itself if they wait a while.
+  const saidStep = useRef(false);
+  const sayStep = () => {
+    saidStep.current = true;
+    toast.message(staying ? "Make your second move, or tap the same square to stay." : "Make your second move.", { id: SECOND_STEP });
+  };
+  const latestSay = useRef(sayStep);
+  latestSay.current = sayStep;
+  useEffect(() => {
+    if (!owesStep) return;
+    saidStep.current = false;
+    const timer = setTimeout(() => { if (!saidStep.current) latestSay.current(); }, 8000);
+    return () => { clearTimeout(timer); toast.dismiss(SECOND_STEP); };
+  }, [owesStep]);
 
   const handleSquareClick = (sq: Square) => {
     if (disabled) return;
+    if (owesStep) {
+      // The turn isn't over, so nothing else can move. Its own square means staying there.
+      if (onMove(pendingHand, sq)) {
+        setSelected(null);
+      } else {
+        setSelected({ ...pendingHand });
+        sayStep();
+      }
+      return;
+    }
     if (dropPiece && dropTargets?.some((t) => t.r === sq.r && t.c === sq.c)) {
       onDrop?.(dropPiece, sq);
       return;
@@ -236,12 +270,6 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
         }
       }
       if (selected.r === sq.r && selected.c === sq.c) {
-        // King's Hand 2nd step is optional: clicking the pending piece's
-        // own square commits a handPass (stay put, end the turn).
-        if (isPendingHandTurn && pendingHand && pendingHand.r === sq.r && pendingHand.c === sq.c) {
-          const ok = onMove(selected, sq);
-          if (ok) { setSelected(null); return; }
-        }
         setSelected(null);
         return;
       }
@@ -251,6 +279,10 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
       }
       const ok = onMove(selected, sq);
       if (ok) { setSelected(null); return; }
+      if (state.turn === humanColor && prismForbids(state, selected, sq)) {
+        toast.message("Not allowed: the Prism would then change a piece's side and put your king in check.", { id: "prism-forbids" });
+        return;
+      }
       if (p) { setSelected(sq); return; }
       setSelected(null);
     } else {
@@ -292,7 +324,9 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   RED  = piece can capture an enemy here (or juggernaut trample target).
           //   GREEN= legal/pseudo move to an empty square (no attack threatened).
           //   ORANGE= square is threatened (could capture if enemy were here),
-          //           but no enemy currently stands there.
+          //           but no enemy currently stands there. Also where a king may castle to.
+          //   PINK TARGET= a shot could land here. It turns red with an enemy to hit.
+          //   PURPLE RING = a piece the Portal can trade places with.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -362,7 +396,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               {isSelected && (
                 <div className="absolute inset-0 pointer-events-none" style={{ background: "var(--color-board-highlight)" }} />
               )}
-              {isPendingHandSquare && (
+              {isPendingHandSquare && staying && (
                 <>
                   <div
                     className="absolute inset-1 rounded-lg pointer-events-none ring-2 ring-dashed animate-pulse"
@@ -373,17 +407,10 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                     aria-hidden
                   />
                   <span
-                    className="absolute top-0.5 left-1/2 -translate-x-1/2 px-1.5 py-px rounded-full text-[9px] font-bold pointer-events-none uppercase tracking-wide"
-                    style={{
-                      background: "var(--color-board-legal)",
-                      color: "oklch(0.18 0.04 145)",
-                      lineHeight: 1,
-                      letterSpacing: "0.04em",
-                    }}
-                    aria-label="Click this piece to stay (skip 2nd step)"
-                    title="Click to stay — 2nd king-step is optional"
+                    className="absolute z-20 bottom-0 left-1/2 -translate-x-1/2 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none pointer-events-none"
+                    style={{ background: "var(--color-board-legal)", color: "oklch(0.18 0.04 145)" }}
                   >
-                    ↺ stay
+                    Stay
                   </span>
                 </>
               )}
@@ -403,37 +430,20 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-legal)" }} />
               )}
-              {markerKind === "attack" && (
+              {(markerKind === "attack" || markerKind === "castle") && (
                 <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
               )}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
-                <div
-                  className="absolute z-[2] rounded-full pointer-events-none flex items-center justify-center"
-                  style={{
-                    width: "42%",
-                    height: "42%",
-                    border: `3px solid var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})`,
-                    background: "transparent",
-                  }}
-                >
-                  <div
-                    className="absolute"
-                    style={{ width: "78%", height: "3px", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                  <div
-                    className="absolute"
-                    style={{ width: "3px", height: "78%", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                  <div
-                    className="rounded-full"
-                    style={{ width: "20%", height: "20%", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                </div>
+                <ShootMark hit={markerKind === "rangedCapture"} className="absolute z-[2] h-[46%] w-[46%]" />
               )}
               {markerKind === "capture" && !juggFoot && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"
                   style={{ borderColor: "var(--color-board-capture)", boxShadow: "inset 0 0 0 4px var(--color-board-capture)" }} />
+              )}
+              {markerKind === "swap" && (
+                <div className="absolute z-[2] inset-1 rounded-full pointer-events-none"
+                  style={{ boxShadow: "inset 0 0 0 3px var(--color-board-magic)" }} />
               )}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
@@ -459,7 +469,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                     const motion = fx.motion[squareKey(sq)];
                     return (
                       <div
-                        key={motion ? `anim-${fx.seq}` : undefined}
+                        key={motion ? `anim-${motion.seq}` : undefined}
                         draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                         onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                         onDragEnd={() => setDragFrom(null)}
@@ -476,7 +486,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 const motion = fx.motion[squareKey(sq)];
                 return (
                   <div
-                    key={motion ? `anim-${fx.seq}` : undefined}
+                    key={motion ? `anim-${motion.seq}` : undefined}
                     draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                     onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                     onDragEnd={() => setDragFrom(null)}
@@ -493,10 +503,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 const g = ghostMap.get(`${r},${c}`)!;
                 const gdef = state.registry[g.id];
                 const isEnemy = g.originalOwner !== humanColor;
-                const adjacent = selected
-                  ? Math.max(Math.abs(selected.r - r), Math.abs(selected.c - c)) === 1
-                  : false;
-                const canRaise = adjacent && !g.occupied;
+                const canRaise = targetKindBySquare.get(`${r},${c}`) === "raise";
                 return (
                   <>
                     <div

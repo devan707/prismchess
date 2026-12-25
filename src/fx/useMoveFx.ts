@@ -14,16 +14,18 @@ export interface Run {
   /** The next move is already here: stop showing pieces that have left. */
   quick?: boolean;
 }
+/** Which move a piece is arriving with. */
+type Arrival = Motion & { seq: number };
 interface Track {
   state: GameState;
   seq: number;
   runs: Run[];
-  motion: Record<string, Motion>;
+  motion: Record<string, Arrival>;
   /** For the move that brought us here. Null when it wasn't one move. */
   sounds: SoundCue[] | null;
 }
 
-const STILL: Record<string, Motion> = {};
+const STILL: Record<string, Arrival> = {};
 const BASICS = ["move", "capture", "check", "checkmate"] as const;
 
 function follow(track: Track, state: GameState, on: boolean): Track {
@@ -39,7 +41,18 @@ function follow(track: Track, state: GameState, on: boolean): Track {
   // finishes, but a captured piece never lingers over the new position.
   const runs: Run[] = track.runs.map((r) => ({ ...r, quick: true }));
   if (plan.cues.length) runs.push({ id: seq, cues: plan.cues, ms: plan.ms });
-  return { state, seq, runs, motion: plan.motion, sounds };
+  const motion: Record<string, Arrival> = {};
+  // The other side can answer at once. The piece that was on its way gets there all the same,
+  // instead of jumping to its square.
+  for (const [key, m] of Object.entries(track.motion)) {
+    const [r, c] = key.split(",").map(Number);
+    const was = track.state.board[r][c];
+    const is = state.board[r][c];
+    if (m.seq === track.seq && was && is && was.id === is.id && was.color === is.color)
+      motion[key] = m;
+  }
+  for (const [key, m] of Object.entries(plan.motion)) motion[key] = { ...m, seq };
+  return { state, seq, runs, motion, sounds };
 }
 
 /** Plays each move once, picture and sound, when the board goes forward by
@@ -91,5 +104,5 @@ export function useMoveFx(state: GameState, quiet = false) {
     (id: number) => setTrack((t) => ({ ...t, runs: t.runs.filter((r) => r.id !== id) })),
     [],
   );
-  return { runs: on ? now.runs : [], motion: on ? now.motion : STILL, seq: now.seq, done };
+  return { runs: on ? now.runs : [], motion: on ? now.motion : STILL, done };
 }

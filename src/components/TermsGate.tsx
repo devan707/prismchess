@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Pages someone can read before they agree to anything. */
-const OPEN = /^\/(onboarding|auth|terms|house-rules|privacy|help|about|email)(\/|$)/;
+const OPEN = /^\/(onboarding|auth|reset-password|terms|house-rules|privacy|help|about|email)(\/|$)/;
 
 /** Google makes the account on first sign-in, before anyone has seen the terms.
  *  Until its player accepts them, every other page leads back to setup, where

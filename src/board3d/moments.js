@@ -606,6 +606,7 @@ export function makeMoments(c) {
           [0.62, 0.4],
           [HIT, 0.9, "capture"],
           [1.45, 0.5],
+          [GO, 0, D.side === "dark" ? "stone" : "glass"],
         ],
         step(d, t) {
           if (t > GO) {
@@ -938,10 +939,10 @@ export function makeMoments(c) {
       ],
       thuds: clock
         ? [
-            [F0 + LEN, 1.1],
+            [F0 + LEN, 1.1, "stone"],
             [F0 + LEN + 0.26, 0.35],
           ]
-        : [[F0 + LEN, 0.35]],
+        : [[F0 + LEN, 0.35, "move"]],
       shots: () => [
         [0, fit(side(k, az, 0.75, 0, H + 0.3), az, 0.22, 36)],
         [F0, fit(side(k, az, 0.62, 0, H + 0.12), az + 0.05, 0.17, 34)],
