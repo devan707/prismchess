@@ -44,3 +44,9 @@ UPDATE public.forum_replies SET shared_builtin_id = 'menagerie-8' WHERE topic_id
 INSERT INTO public.game_likes (game_id, user_id) VALUES ('00000000-0000-4000-8000-00000000e00c', '00000000-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
 INSERT INTO public.piece_likes (piece_id, user_id) SELECT id, '00000000-0000-4000-8000-000000000001' FROM public.custom_pieces WHERE slug = 'comet-7mncn' ON CONFLICT DO NOTHING;
 DELETE FROM testcopy.changes;
+-- Castle Siege: one game under way and one finished from before the change, then the change itself.
+INSERT INTO public.matches (host_id, guest_id, design, design_name, time_control, visibility, host_color, turn, status, started_at, last_clock_update_at, ready_w, ready_b, white_time_ms, black_time_ms, result, result_reason, finished_at)
+  SELECT '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', design, 'Castle Siege', '10min', 'link', 'w', 'w', s, now() - interval '1 day', NULL, true, true, 600000, 600000,
+         CASE s WHEN 'finished' THEN 'w' END, CASE s WHEN 'finished' THEN 'resign' END, CASE s WHEN 'finished' THEN now() - interval '20 hours' END
+  FROM public.published_games, unnest(ARRAY['active', 'finished']) s WHERE slug = 'castle-siege-jqopj';
+UPDATE public.published_games SET design = jsonb_set(design, '{reserves,b}', '{"X": 3}') WHERE slug = 'castle-siege-jqopj' AND design->'reserves' = '{"b": {}, "w": {"X": 3}}';

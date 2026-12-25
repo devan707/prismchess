@@ -246,6 +246,7 @@ const STEPS: Array<[string, string, string]> = [
   ["/own", "9. A game you made", "It's saved on this phone only. Look at it under Create, or post an open challenge with it."],
   ["/try?g=own", "10. Winning on your own board", "Queen to g7, then see what comes up."],
   ["/try?n=7", "11. A Prism turns a piece", "Knight to d4, then look at the line under the board."],
+  ["/players?as=1&to=/g/castle-siege-jqopj", "12. Castle Siege", "Both sides have three Barricades to put down now."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
