@@ -104,7 +104,7 @@ export function CreateChallengeDialog({
   };
 
   const title = created
-    ? "Your invite is ready"
+    ? created.public ? "Your game is in the lobby" : "Your invite is ready"
     : presetDesign ? `Play ${presetDesign.name} ${lockVisibility ? "with a friend" : "online"}` : inviteOnly ? "Invite a friend" : "New game";
 
   return (
@@ -114,7 +114,7 @@ export function CreateChallengeDialog({
           <DialogTitle className="font-display">{title}</DialogTitle>
           <DialogDescription>
             {created
-              ? "Send the link. Your friend taps it and plays, no account needed."
+              ? created.public ? "Anyone can take it now. We'll tell you when someone does." : "Send the link. Your friend taps it and plays, no account needed."
               : visibility === "link"
                 ? "You get a link to send. Your friend taps it and plays."
                 : "Anyone in the lobby can take this game."}
