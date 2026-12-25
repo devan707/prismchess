@@ -1592,23 +1592,25 @@ function prismAuraCells(board: Board, registry: Record<PieceId, PieceDef>): Set<
   return aura;
 }
 
-function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceId, PieceDef>) {
+function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceId, PieceDef>): boolean {
   const p = board[r][c];
-  if (!p) return;
+  if (!p) return false;
   const d = registry[p.id];
-  if (!d) return;
-  if (d.royal) return;
-  if (d.special === "prism") return;
-  if (d.special === "juggernaut") return; // pair would desync
-  if (d.special === "portal") return;
-  if (d.special === "wizard") return;
-  if (d.special === "necromancer") return;
+  if (!d) return false;
+  if (d.royal) return false;
+  if (d.special === "prism") return false;
+  if (d.special === "juggernaut") return false; // pair would desync
+  if (d.special === "portal") return false;
+  if (d.special === "wizard") return false;
+  if (d.special === "necromancer") return false;
   board[r][c] = { ...p, color: p.color === "w" ? "b" : "w" };
+  return true;
 }
 
-function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true) {
+function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true): boolean {
   const aura = prismAuraCells(board, registry);
-  if (aura.size === 0) return;
+  if (aura.size === 0) return false;
+  let changed = false;
   const inAura = (r: number, c: number) => aura.has(`${r},${c}`);
   // Pass-through flip on a linear move that crossed the aura and ended
   // outside it. Always applies (even on the King's Hand first step), but
@@ -1635,16 +1637,17 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
         if (inAura(move.from.r + s * sR, move.from.c + s * sC)) { crossed = true; break; }
       }
       if (!startedInAura && crossed && !inAura(move.to.r, move.to.c)) {
-        flipPieceAt(board, move.to.r, move.to.c, registry);
+        changed = flipPieceAt(board, move.to.r, move.to.c, registry);
       }
     }
   }
   // End-of-turn sweep — only when the turn actually ends.
-  if (!endOfTurn) return;
+  if (!endOfTurn) return changed;
   for (const key of aura) {
     const [r, c] = key.split(",").map(Number);
-    flipPieceAt(board, r, c, registry);
+    if (flipPieceAt(board, r, c, registry)) changed = true;
   }
+  return changed;
 }
 
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
@@ -1727,7 +1730,11 @@ function hasPrism(state: GameState): boolean {
 
 /** Whether the turn would end with the mover's own king in check once the Prism has changed pieces. */
 function prismExposes(state: GameState, m: Move): boolean {
-  return hasPrism(state) && inCheck(played(state, m), state.turn);
+  if (!hasPrism(state)) return false;
+  const board = applyMoveToBoard(state.board, m);
+  // Nothing changed sides, so the position is the one that was already checked.
+  if (!applyPrismFlips(board, m, state.registry)) return false;
+  return inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, m] }, state.turn);
 }
 
 /** The position after a move, with the move on record: some pieces have moves only until they've moved. */
