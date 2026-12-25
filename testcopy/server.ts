@@ -234,6 +234,7 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 const NEWS: Array<[string, string, string]> = [
+  ["/v/grand-menagerie-12", "Piece explanations", "Every special piece says what it does in short lines. Play this one, tap a piece, then tap the bar at the top."],
   ["/try?g=3d", "3D chess", "New king, queen and bishop. The white pieces have bright heads and a darker foot."],
   ["/try?g=alien", "Alien Invasion", "Before your first tap, a line says to tap a piece. After it, the bar says \"Tap for more\"."],
   ["/chess", "Classic Chess", "The last two moves are under the board, and a speaker at the top turns all sound off or on."],
