@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState, MoveTarget, Piece, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
-import { ShootMark } from "./MoveMarks";
+import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
 import { lookAt } from "@/game/look";
@@ -98,8 +98,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const selectedTargets = lookTargets
     ?? (isEnemyInspect && selected ? moveTargetsFrom(state, selected, false) : legalFor(selected ?? dragFrom));
   const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
-  const walkToo = new Set(selectedTargets.filter((t) => t.walks).map((t) => squareKey(t.square)));
+  const walkToo = new Map(selectedTargets.map((t) => [squareKey(t.square), t.walks]));
   const last = state.history[state.history.length - 1];
+  const taken = new Set(state.taken?.map((t) => squareKey(t.square)));
 
   // Where a square sits on screen, and how the piece that just moved gets there.
   // What plays for each move is decided in src/fx/plan.ts.
@@ -355,9 +356,6 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   };
 
-  // Filled where the piece can go now, a thin ring where someone only looks.
-  const dot = (color: string): React.CSSProperties => (looking ? { boxShadow: `inset 0 0 0 2px ${color}` } : { background: color });
-
   // Aspect ratio: cols / rows
   const grid = (
     <div
@@ -384,14 +382,13 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const isDropTarget = !!dropPiece && (dropTargets?.some((t) => t.r === r && t.c === c) ?? false);
           const isPendingHandSquare = !!pendingHand && pendingHand.r === r && pendingHand.c === c;
 
-          // Three-color move indicator:
-          //   RED  = piece can capture an enemy here (or juggernaut trample target).
-          //   GREEN= legal/pseudo move to an empty square (no attack threatened).
-          //   ORANGE= square is threatened (could capture if enemy were here),
-          //           but no enemy currently stands there. Also where a king may castle to.
-          //   PINK TARGET= a shot could land here. It turns red with an enemy to hit.
-          //           With a green dot in it, the piece can also walk there.
-          //   PURPLE RING = a piece the Portal can trade places with.
+          // What each mark means (they are all drawn in MoveMarks.tsx):
+          //   BLUE dot   = it can go to this empty square, but couldn't take here.
+          //   ORANGE dot = an empty square where it could take an enemy. Also where a king may castle to.
+          //   RED ring   = an enemy it can take now (or that a Juggernaut would trample).
+          //   PINK target = a shot could land here. It turns red with an enemy to hit.
+          //           With a dot in it, the piece can also walk there.
+          //   PURPLE ring = a piece the Portal can trade places with.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -403,7 +400,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
             markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
           }
           // The pending-hand square shows a dedicated "↺ stay" badge below,
-          // so suppress the generic green move dot the pass move would add
+          // so suppress the generic move dot the pass move would add
           // on top of the piece itself.
           if (isPendingHandSquare && markerKind === "move") markerKind = null;
 
@@ -430,20 +427,14 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 if (dragFrom && !disabled) { onMove(dragFrom, sq); setDragFrom(null); setSelected(null); }
               }}
             >
-              {isLast && (
-                <div className="absolute inset-0 pointer-events-none" style={{ background: "var(--color-board-last)" }} />
-              )}
-              {prismAura.has(`${r},${c}`) && (
+              {(isLast || taken.has(squareKey(sq))) && (
                 <div
                   className="absolute inset-0 pointer-events-none"
-                  aria-hidden
-                  title="Prism aura — pieces here flip color"
-                  style={{
-                    background:
-                      "linear-gradient(135deg, rgba(255,59,59,0.18), rgba(255,159,28,0.18), rgba(255,225,77,0.18), rgba(74,222,128,0.18), rgba(56,189,248,0.18), rgba(167,139,250,0.18))",
-                    boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.25)",
-                  }}
+                  style={{ background: taken.has(squareKey(sq)) ? "var(--color-board-taken)" : "var(--color-board-last)" }}
                 />
+              )}
+              {prismAura.has(`${r},${c}`) && (
+                <PrismMark />
               )}
               {/* Juggernaut charge path — faint sweep so players see the lane. */}
               {juggPath && !juggFoot && (
@@ -491,29 +482,17 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 <span data-label className="absolute top-0.5 left-1 text-[10px] font-semibold opacity-60"
                   style={{ color: light ? "oklch(0.3 0.04 145)" : "oklch(0.92 0.02 85)" }}>{rankLabel}</span>
               )}
-              {markerKind === "move" && (
-                <div className="absolute z-[2] rounded-full pointer-events-none"
-                  style={{ width: "30%", height: "30%", ...dot("var(--color-board-legal)") }} />
-              )}
-              {(markerKind === "attack" || markerKind === "castle") && (
-                <div className="absolute z-[2] rounded-full pointer-events-none"
-                  style={{ width: "30%", height: "30%", ...dot("var(--color-board-attack)") }} />
-              )}
+              {markerKind === "move" && <MoveMark kind="move" looking={looking} />}
+              {(markerKind === "attack" || markerKind === "castle") && <MoveMark kind="attack" looking={looking} />}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
                 <ShootMark
                   hit={markerKind === "rangedCapture"}
-                  walks={walkToo.has(squareKey(sq))}
-                  className={`absolute z-[2] ${walkToo.has(squareKey(sq)) ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`}
+                  walks={walkToo.get(squareKey(sq))}
+                  className={`absolute z-[2] ${walkToo.get(squareKey(sq)) ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`}
                 />
               )}
-              {markerKind === "capture" && !juggFoot && (
-                <div className={`absolute z-[2] inset-1 rounded-full pointer-events-none ${looking ? "" : "ring-4"}`}
-                  style={{ borderColor: "var(--color-board-capture)", boxShadow: `inset 0 0 0 ${looking ? 2 : 4}px var(--color-board-capture)` }} />
-              )}
-              {markerKind === "swap" && (
-                <div className="absolute z-[2] inset-1 rounded-full pointer-events-none"
-                  style={{ boxShadow: "inset 0 0 0 3px var(--color-board-magic)" }} />
-              )}
+              {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
+              {markerKind === "swap" && <MoveMark kind="swap" />}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />
@@ -575,17 +554,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 const canRaise = targetKindBySquare.get(`${r},${c}`) === "raise";
                 return (
                   <>
-                    <div
-                      className="absolute inset-1 rounded-md pointer-events-none"
-                      aria-hidden
-                      style={{
-                        background:
-                          "radial-gradient(circle, rgba(168,85,247,0.4) 0%, rgba(168,85,247,0.15) 55%, transparent 75%)",
-                        boxShadow: canRaise
-                          ? "inset 0 0 0 2px rgba(168,85,247,0.9), 0 0 14px rgba(168,85,247,0.6)"
-                          : undefined,
-                      }}
-                    />
+                    <GhostMark raise={canRaise} />
                     <div
                       className="absolute inset-0 z-[30] flex items-center justify-center pointer-events-none"
                       style={{ opacity: 0.5 }}
