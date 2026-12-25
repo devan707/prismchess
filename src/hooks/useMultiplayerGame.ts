@@ -197,6 +197,18 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   const incomingDrawOffer = pendingDrawOffer && pendingDrawOffer.actor_id !== meId ? pendingDrawOffer : null;
   const myPendingDrawOffer = pendingDrawOffer && pendingDrawOffer.actor_id === meId ? pendingDrawOffer : null;
 
+  /** The other player said no, and nobody has moved since. */
+  const drawDeclined = useMemo(() => {
+    if (match.status !== "active") return false;
+    let ply = 0;
+    let no = false;
+    for (const e of events) {
+      if (e.kind === "draw_offer") { ply = (e.payload as { ply?: number } | null)?.ply ?? 0; no = false; }
+      else if (e.kind === "draw_decline") no = !!e.actor_id && e.actor_id !== meId;
+    }
+    return no && moves.length <= ply;
+  }, [events, match.status, meId, moves.length]);
+
   const sendDrawOffer = useCallback(async () => {
     try {
       await offerDrawFn({ data: { matchId } });
@@ -375,6 +387,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     events,
     incomingDrawOffer,
     myPendingDrawOffer,
+    drawDeclined,
     sendDrawOffer,
     respondToDraw,
     incomingRematchOffer: rematchState.incoming,

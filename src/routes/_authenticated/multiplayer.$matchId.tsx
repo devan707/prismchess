@@ -181,7 +181,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     match, state, status, terminal, myColor, amPlayer, catchUp, cutOff,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
     pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
-    incomingDrawOffer, myPendingDrawOffer, sendDrawOffer, respondToDraw,
+    incomingDrawOffer, myPendingDrawOffer, drawDeclined, sendDrawOffer, respondToDraw,
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
   } = game;
@@ -351,6 +351,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {myPendingDrawOffer && amPlayer && !incomingDrawOffer && (
           <div className="w-full board-width prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
             You offered a draw. Waiting for an answer.
+          </div>
+        )}
+        {drawDeclined && amPlayer && (
+          <div role="status" className="w-full board-width prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
+            Your opponent said no to a draw. The game goes on.
           </div>
         )}
         {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
