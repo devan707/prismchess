@@ -34,7 +34,7 @@ export async function closeLate(only?: string[]): Promise<number> {
     const { tellPlayer } = await import("./match-notices.server");
     const game = `"${row.design_name}"`;
     await tellPlayer(slow, {
-      kind: "match_reopened", matchId: id, title: "Your opponent couldn't wait any longer",
+      kind: "match_reopened", matchId: id, title: "Time ran out to start your game",
       body: wasChallenge ? `${game} is off the list. Open it to put it back up.` : `The rematch of ${game} is off. Nobody loses.`,
     });
     await tellPlayer(waited, { kind: "match_reopened", matchId: id, title: "Your opponent didn't start in time", body: `${game} is off. Nobody loses.` });
