@@ -181,6 +181,7 @@ function SharedGamePage() {
           {game.cover_url && (
             <GameCover name={game.name} id={`pub:${game.id}`} src={game.cover_url} as="h2" className="mb-3 aspect-[1200/630] w-full rounded-md" />
           )}
+          {(!game.cover_url || game.name.length > 40) && <h2 className="mb-1 title-card [overflow-wrap:anywhere]">{game.name}</h2>}
           <p className="text-sm whitespace-pre-wrap break-words">{game.description}</p>
 
           {game.design ? (

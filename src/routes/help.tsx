@@ -139,7 +139,7 @@ function HelpPage() {
 
         <section>
           <h2 className="title-section mb-3">Built-in games</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
             {builtins.map(({ g }) => (
               <div key={g.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-center justify-between mb-1">
@@ -169,16 +169,16 @@ function HelpPage() {
               <Button asChild variant="outline"><Link to="/sandbox">Open the Sandbox</Link></Button>
             </EmptyState>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
               {saved.map((g) => (
-                <div key={g.id} className="prism-panel rounded-xl border p-4">
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="title-card truncate">{g.name}</h3>
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                <div key={g.id} className="prism-panel min-w-0 rounded-xl border p-4">
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <h3 className="title-card min-w-0 [overflow-wrap:anywhere]">{g.name}</h3>
+                    <span className="shrink-0 text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {g.design.rows}×{g.design.cols}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mb-3 line-clamp-2">
+                  <p className="text-xs text-muted-foreground mb-3 line-clamp-2 [overflow-wrap:anywhere]">
                     {g.description || "No description provided."}
                   </p>
                   <div className="flex gap-2">
