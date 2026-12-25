@@ -20,9 +20,8 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeleteGameComment, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
-import { saveCurrentMeta, saveDesign } from "@/game/design";
+import { startOf } from "@/lib/playable";
 import type { Design } from "@/game/types";
-import type { GameTutorial } from "@/game/tutorials";
 import { GameCover } from "@/components/GameCover";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
@@ -103,17 +102,6 @@ function SharedGamePage() {
 
   const { game, author, remixedFrom } = data;
 
-  const handlePlay = () => {
-    saveDesign(game.design as unknown as Design);
-    saveCurrentMeta({
-      id: `published:${game.id}`,
-      name: game.name,
-      description: game.description,
-      tutorial: (game.tutorial as unknown as GameTutorial) ?? undefined,
-    });
-    navigate({ to: "/play" });
-  };
-
   const handleLike = async () => {
     if (!meId) { navigate({ to: "/auth" }); return; }
     try {
@@ -190,7 +178,7 @@ function SharedGamePage() {
           ) : null}
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
+            <Button asChild className="flex-1"><Link {...startOf(`published:${game.slug}`)}><Play /> Play</Link></Button>
             <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="flex-1" />
             <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="flex-1" />
           </div>

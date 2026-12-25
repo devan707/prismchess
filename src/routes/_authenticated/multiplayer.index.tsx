@@ -1,28 +1,22 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { parseTimeControl } from "@/lib/chess-setup";
 import { shortTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
-import {
-  listOpenChallenges,
-  listMyMatches,
-  joinMatch,
-  cancelChallenge,
-} from "@/lib/multiplayer.functions";
+import { listMyMatches } from "@/lib/multiplayer.functions";
+import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRight, Plus, Clock, Hourglass, Zap } from "@/components/icons";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/multiplayer/")({
   head: () => ({ meta: [{ title: "Online games · Prism Chess" }] }),
   component: LobbyPage,
 });
 
-type OpenChallenge = Awaited<ReturnType<typeof listOpenChallenges>>[number];
 type MyMatch = Awaited<ReturnType<typeof listMyMatches>>[number];
 
 function TimeControlLabel({ tc }: { tc: string }) {
@@ -36,54 +30,22 @@ function TimeControlLabel({ tc }: { tc: string }) {
 }
 
 function LobbyPage() {
-  const navigate = useNavigate();
-  const fetchOpen = useServerFn(listOpenChallenges);
   const fetchMine = useServerFn(listMyMatches);
-  const accept = useServerFn(joinMatch);
-  const cancel = useServerFn(cancelChallenge);
-
-  const [open, setOpen] = useState<OpenChallenge[]>([]);
+  const { open, refresh: refreshOpen, join, cancel, busy } = useOpenChallenges();
   const [mine, setMine] = useState<MyMatch[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  const refresh = async () => {
+  const refreshMine = useCallback(async () => {
     try {
-      const [o, m] = await Promise.all([fetchOpen({}), fetchMine({})]);
-      setOpen(o);
-      setMine(m);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't load the games");
-    } finally {
-      setLoading(false);
-    }
-  };
+      setMine(await fetchMine({}));
+    } catch { /* the next look may work */ }
+  }, [fetchMine]);
+  const refresh = () => { void refreshOpen(); void refreshMine(); };
 
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 8000);
+    void refreshMine();
+    const t = setInterval(refreshMine, 8000);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const onAccept = async (id: string) => {
-    try {
-      await accept({ data: { matchId: id } });
-      navigate({ to: "/multiplayer/$matchId", params: { matchId: id } });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not join");
-      refresh();
-    }
-  };
-
-  const onCancel = async (id: string) => {
-    try {
-      await cancel({ data: { matchId: id } });
-      toast.success("Game canceled");
-      refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed");
-    }
-  };
+  }, [refreshMine]);
 
   const readyMine = mine.filter((m) => m.status === "ready_check");
   const activeMine = [...readyMine, ...mine.filter((m) => m.status === "active" || m.status === "open")];
@@ -101,8 +63,8 @@ function LobbyPage() {
         )}
 
         <section className="space-y-2">
-          <h2 className="title-section">Players looking for a game</h2>
-          {loading ? (
+          <h2 className="title-section">Open challenges</h2>
+          {!open ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
           ) : open.length === 0 ? (
             <EmptyState art="nothing" title="Nobody is waiting right now" line="Start a game, and the next player here can join you." />
@@ -112,17 +74,17 @@ function LobbyPage() {
                 {open.map((c) => (
                   <li key={c.id} className="flex items-center gap-3 p-3">
                     <div className="min-w-0 flex-1">
-                      <h3 className="title-card truncate">{c.design_name}</h3>
+                      <h3 className="title-card truncate">{c.game}</h3>
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span>{c.is_mine ? "Your game" : `with ${c.host?.display_name ?? c.host?.username ?? "a guest"}`}</span>
-                        <TimeControlLabel tc={c.time_control} />
-                        <span>{c.is_mine === (c.host_color === "w") ? "You play White" : "You play Black"}</span>
+                        <span>{c.mine ? "Your game" : `with ${c.who ?? "a guest"}`}</span>
+                        <TimeControlLabel tc={c.time} />
+                        <span>{c.mine === (c.color === "b") ? "You play White" : "You play Black"}</span>
                       </div>
                     </div>
-                    {c.is_mine ? (
-                      <Button variant="ghost" onClick={() => onCancel(c.id)}>Cancel</Button>
+                    {c.mine ? (
+                      <Button variant="ghost" onClick={async () => { await cancel(c); void refreshMine(); }}>Cancel</Button>
                     ) : (
-                      <Button onClick={() => onAccept(c.id)}>Play</Button>
+                      <Button disabled={busy !== null} onClick={() => join(c)}>Join</Button>
                     )}
                   </li>
                 ))}

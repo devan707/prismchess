@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { GameCover } from "@/components/GameCover";
@@ -24,7 +24,8 @@ import { STANDARD_ID } from "@/game/standard";
 import { peopleYouKnow, toTryNext, type Match } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
-import { recentGames, setUpBuiltin, type RecentGame } from "@/lib/recent-games";
+import { startOf } from "@/lib/playable";
+import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
 import { gamesOpened, hasPlayedBefore } from "@/lib/tutorial-state";
 
@@ -148,7 +149,6 @@ function Home() {
 }
 
 function Featured({ title, game }: { title: string; game: GameType }) {
-  const navigate = useNavigate();
   return (
     <Section title={title}>
       <Card className="p-4">
@@ -163,7 +163,7 @@ function Featured({ title, game }: { title: string; game: GameType }) {
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">{game.description}</p>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="secondary" className="col-span-2 sm:flex-1" onClick={() => { setUpBuiltin(game); navigate({ to: "/play" }); }}><Play /> Play</Button>
+          <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
           <Button asChild variant="outline"><Link to="/v/$id" params={{ id: game.id }}>View</Link></Button>
           <InviteButton key={game.id} name={game.name} design={() => Promise.resolve(game.build())} size="default" />
         </div>
@@ -176,7 +176,7 @@ function Featured({ title, game }: { title: string; game: GameType }) {
 function SignatureGames({ shared }: { shared: Discovery["featured"] }) {
   const tile = "block w-44 shrink-0 snap-start text-left sm:w-52";
   return (
-    <Section title="Signature games" to="/variants">
+    <Section title="Signature games" to="/lobby">
       <Row>
         {shared.map((g) => (
           <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className={tile}>

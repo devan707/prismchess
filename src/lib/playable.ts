@@ -1,0 +1,73 @@
+import { loadCurrentMeta, loadDesign, saveCurrentMeta, saveDesign } from "@/game/design";
+import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved } from "@/game/library";
+import { STANDARD_ID } from "@/game/standard";
+import type { GameTutorial } from "@/game/tutorials";
+import type { Design } from "@/game/types";
+import { menuPicture } from "@/components/menuPicture";
+import type { ChessSetup } from "@/lib/chess-setup";
+import { getPublishedGame } from "@/lib/social.functions";
+
+/** A game someone can start, wherever it came from. */
+export interface PlayableGame {
+  /** builtin:…, saved:… or published:…. Anything else is only on the board, not kept. */
+  id: string;
+  name: string;
+  description?: string;
+  design: Design;
+  tutorial?: GameTutorial;
+  cover?: string | null;
+  /** Its own page, with the story and the comments. */
+  page?: string;
+  by?: string | null;
+}
+
+export const STANDARD_GAME = `builtin:${STANDARD_ID}`;
+
+/** Where to choose who to play, how fast and which color. Spread it into a Link or navigate. */
+export function startOf(id: string) {
+  return (id === STANDARD_GAME ? { to: "/chess" } : { to: "/start", search: { game: id } }) as { to: "/start"; search: { game: string } };
+}
+
+/** Finds a game by its id. A shared one answers to its link name too. Null when it's gone. */
+export async function findPlayable(id: string): Promise<PlayableGame | null> {
+  const at = id.indexOf(":");
+  const [kind, rest] = [id.slice(0, at), id.slice(at + 1)];
+  if (kind === "builtin") {
+    const g = BUILTIN_GAMES.find((x) => x.id === rest);
+    return g
+      ? { id, name: g.name, description: g.description, design: g.build(), tutorial: tutorialForBuiltin(g), cover: menuPicture(g.id), page: `/v/${g.id}` }
+      : null;
+  }
+  if (kind === "saved") {
+    const g = loadSavedGames().find((x) => x.id === rest);
+    return g ? { id, name: g.name, description: g.description, design: g.design, tutorial: tutorialForSaved(g) } : null;
+  }
+  if (kind === "published") {
+    const res = await getPublishedGame({ data: { slug: rest } });
+    if (!res) return null;
+    const { game, author } = res;
+    return {
+      id: `published:${game.id}`,
+      name: game.name,
+      description: game.description,
+      design: game.design as unknown as Design,
+      tutorial: (game.tutorial as unknown as GameTutorial) ?? undefined,
+      cover: game.cover_url,
+      page: `/g/${game.slug}`,
+      by: author ? (author.display_name ?? author.username) : null,
+    };
+  }
+  // A board from the sandbox or the forum, put there by whoever sent the player here.
+  const meta = loadCurrentMeta();
+  const design = loadDesign();
+  return meta?.id === id && design
+    ? { id, name: meta.name, description: meta.description, design, tutorial: meta.tutorial as GameTutorial | undefined }
+    : null;
+}
+
+/** Puts a game on the board. `setup` is what the player chose; without it the
+ *  board sends them to choose first. */
+export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial">, setup?: ChessSetup) {
+  saveDesign(g.design);
+  saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup });
+}

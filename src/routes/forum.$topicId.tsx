@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChevronRight, Gamepad2, Pencil, Play, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
-import { saveDesign } from "@/game/design";
+import { putOnBoard, startOf } from "@/lib/playable";
 import type { Design, PieceDef } from "@/game/types";
 import { PostBody } from "@/components/announcements/PostBody";
 import { ReportDialog } from "@/components/social/ReportDialog";
@@ -141,8 +141,10 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
 
   const playGame = (design: unknown) => {
     try {
-      saveDesign(design as Design);
-      void navigate({ to: "/play" });
+      // Without its own name the board would carry the last game's.
+      const id = `topic:${topicId}`;
+      putOnBoard({ id, name: data?.topic.shared_design_name ?? "Custom game", design: design as Design });
+      void navigate(startOf(id));
     } catch {
       toast.error("Couldn't load that game.");
     }
