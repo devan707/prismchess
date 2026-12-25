@@ -661,7 +661,7 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
               rangedSpec={ranged.enabled ? compiledRanged.spec : undefined}
               size={previewBoardSize}
             />
-            {!validation && <HowItMoves def={{ ...previewDef, id: "new" }} />}
+            {!validation && !onUse && <HowItMoves def={{ ...previewDef, id: "new" }} />}
           </div>
 
           <div className="border-t pt-3">
