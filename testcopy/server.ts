@@ -3,6 +3,7 @@
 // the real site, and everything is wiped each time it restarts.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SQL } from "bun";
+import games from "./games.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -204,7 +205,7 @@ const SLOW = `<script>(() => {
 })()</script>`;
 // Names every square for a browser that is driven by words. On after /try?squares=1, for that browser only.
 const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
-const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/players" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy of 1.2: pick a player</a></div>`;
+const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: tonight's update</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
@@ -226,7 +227,12 @@ const attempt = (n: number) => {
   const meta = { id: `try-${n}`, name, description: "", setup: { opponent: "computer", level: "easy", color: "w", minutes: null, increment: 0 } };
   return page(`<p>One moment…</p><script>const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,"${meta.id}"])]));sessionStorage.setItem("designer:current",${JSON.stringify(JSON.stringify(design))});sessionStorage.setItem("designer:currentMeta",${JSON.stringify(JSON.stringify(meta))});location.replace("/play")</script>`);
 };
-const tries = () => page(`<h1>Try the fixes</h1><p>Each one starts a small game that shows one fix.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<a class="b" href="/auth?forgot=true">Forgot password<br><small>Use player1@prism.test. The link shows on /test-mail.</small></a><p><a href="/players">Pick a player first</a></p>`);
+// Whole games that begin at once, with nothing to set up. /try?g=alien
+type Ready = { name: string; line: string; design: unknown; meta: { id: string; board3d?: string } };
+const ready = games as unknown as Record<string, Ready>;
+const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
+const begin = (g: Ready) => page(`<p>One moment…</p><script>const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
+const tries = () => page(`<h1>Tonight's update</h1><p>Nothing here touches the live game. Whole games against the computer:</p>${Object.entries(ready).map(([k, g]) => `<a class="b" href="/try?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a><h2>One fix each</h2><p>Each one starts a small game that shows one fix.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<a class="b" href="/auth?forgot=true">Forgot password<br><small>Use player1@prism.test. The link shows on /test-mail.</small></a><p><a href="/players">Pick a player first</a></p>`);
 async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
@@ -273,7 +279,7 @@ if(q.get("theme"))localStorage.setItem("play:theme",q.get("theme"));
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));let left=0;
 (q.get("p")||"/").split(",").forEach((p,i)=>{left++;const d=document.createElement("div"),t=document.createElement("div"),b=document.createElement("div"),f=document.createElement("iframe");
 t.textContent=p;t.style.cssText="width:"+w*z+"px;overflow:hidden;white-space:nowrap";f.width=w;f.height=h;f.style.transformOrigin="0 0";f.style.transform="scale("+z+")";b.style.cssText="overflow:hidden;width:"+w*z+"px;height:"+h*z+"px";b.append(f);d.append(t,b);a.append(d);
-f.onload=async()=>{const D=f.contentDocument;for(const x of D.querySelectorAll('a[href="/players"]'))x.parentElement.remove();await wait(3500);
+f.onload=async()=>{const D=f.contentDocument;for(const x of D.querySelectorAll('a[href="/try"]'))x.parentElement.remove();await wait(3500);
 for(const s of steps){const box=[...D.querySelectorAll("[role=alertdialog],[role=dialog]")].pop()||D,all=[...box.querySelectorAll("button,a,[role=tab],[role=menuitem],summary")].filter(e=>e.offsetParent!==null||e.getClientRects().length),words=e=>((e.getAttribute("aria-label")||"")+" "+e.textContent).trim().toLowerCase(),hit=all.find(e=>e.textContent.trim().toLowerCase()===s.toLowerCase())||all.find(e=>words(e).includes(s.toLowerCase()));if(hit){for(const n of ["pointerdown","mousedown","pointerup","mouseup"])hit.dispatchEvent(new f.contentWindow.PointerEvent(n,{bubbles:true,button:0,pointerType:"mouse"}));hit.click();}else t.textContent+=" (no "+s+")";await wait(900)}
 const over=D.documentElement.scrollWidth-w;if(over>0)t.textContent+=" TOO WIDE by "+over;
 if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.height=H;b.style.height=H*z+"px"}
@@ -329,6 +335,7 @@ Bun.serve<WsData>({
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
+    if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 7 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
     if (u.pathname === "/sheet") return sheet(u);
