@@ -5,6 +5,8 @@ import { findRoyals } from "@/game/board";
 import { inCheck, moveTargetsFrom } from "@/game/moves";
 import { applyMove } from "@/game/rules";
 import type { GameState, MoveTarget, Square } from "@/game/types";
+import { musicByItself } from "@/audio/prefs";
+import type { SoundName } from "@/audio/sounds";
 import { sfx } from "@/lib/sfx";
 import {
   beatsFor,
@@ -44,6 +46,24 @@ const samePlace = (a: GameState, b: GameState) =>
   a.history.length === b.history.length &&
   a.turn === b.turn &&
   sameMen(menOf(a.board), menOf(b.board));
+
+/** What is heard for each thing that happens on the 3D board. */
+const HEARD: Record<Sound, SoundName> = {
+  move: "move",
+  capture: "capture",
+  check: "check",
+  checkmate: "checkmate",
+  promote: "sparkle",
+  glass: "hit-magic",
+  stone: "hit-stone",
+  light: "magic-burst",
+  blast: "explosion",
+  scrape: "raise",
+};
+
+/** A button that lies on the picture. */
+const OVER =
+  "h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white";
 
 interface Props {
   state: GameState;
@@ -102,11 +122,11 @@ export default function Board3D({
     let lost: ReturnType<typeof setTimeout> | undefined;
     // A phone on a poor line shouldn't be left looking at nothing.
     const late = setTimeout(() => !made && !gone && told.current.onFail(), 25_000);
-    sfx.load(["move", "capture", "check", "checkmate", "sparkle"]);
+    sfx.load(new Set(Object.values(HEARD)));
     makeBoard(el, {
       asset,
       onSay: (word, line) => setCaption(word ? { word, line: line ?? "" } : null),
-      onSound: (name: Sound) => sfx.play(name === "promote" ? "sparkle" : name),
+      onSound: (name: Sound) => sfx.play(HEARD[name]),
       onState: (s) => {
         if (gone) return; // closing the board lets go of its picture too
         // The phone took the picture away. It mostly comes back in a moment.
@@ -140,6 +160,11 @@ export default function Board3D({
     watch.observe(box);
     return () => watch.disconnect();
   }, [engine]);
+
+  useEffect(() => {
+    musicByItself(true);
+    return () => musicByItself(false);
+  }, []);
 
   // White's side, or Black's.
   const fromWhite = (humanColor === "w") !== flipped;

@@ -584,6 +584,14 @@ export async function makeBoard(
     });
   };
   const BREAKS = new Set(["shatter", "crumble", "explode"]),
+    // what is heard as a captured piece goes. One that is knocked over makes only the sound of the hit
+    ENDS = {
+      shatter: "glass",
+      crumble: "stone",
+      burst: "light",
+      explode: "blast",
+      sink: "scrape",
+    },
     STONE = new Set(["crumble", "explode"]),
     // who attacks, who is captured, which side is captured, how it leaves
     opt = { act: "knight", victim: "pawn", taken: "dark", white: "crystal", end: "shatter" },
@@ -2329,6 +2337,7 @@ export async function makeBoard(
       before = g;
     g += d;
     ring.t += d;
+    if (kind !== "mate" && ENDS[opt.end] && before < tm.b && g >= tm.b) onSound(ENDS[opt.end]);
     if ((kind === "mate" ? plan.cage : BREAKS.has(opt.end)) && g >= tm.b) {
       if (!body) breakNow();
       const mate = kind === "mate",
@@ -2413,6 +2422,7 @@ export async function makeBoard(
         t1 = tm.c + plan.crack;
       if (before < t && g >= t) {
         shake = Math.max(shake, close ? 0.07 : 0.012);
+        onSound("glass");
         onSound("checkmate");
       }
       if (before < t1 && g >= t1) shake = Math.max(shake, close ? 0.025 : 0.006);
@@ -2420,7 +2430,11 @@ export async function makeBoard(
     thuds.forEach((t, i) => {
       if (before < t && g >= t) {
         if (i === 0) onSound(kind === "mate" && !uX ? "move" : "capture");
-        if (kind === "mate" && plan.cage && i > plan.order.length) onSound("checkmate");
+        if (kind === "mate" && i === 1) onSound("scrape"); // the first square rises, or falls
+        if (kind === "mate" && plan.cage && i > plan.order.length) {
+          onSound("stone");
+          onSound("checkmate");
+        }
         const heavy = { rook: 1.25, king: 1.35, pawn: 0.7, bishop: 0.7, queen: 0.8, knight: 1 }[
             opt.act
           ],
@@ -2907,6 +2921,7 @@ export async function makeBoard(
   const paints = {
       move: ["#7fd0a4", 0.36, 0.95],
       attack: ["#ffa53d", 0.36, 0.95],
+      castle: ["#ff9a2b", 0.44, 1],
       capture: ["#f0705a", 0.98, 0.95],
       last: ["#a9d6bd", 0.985, 0.26],
       hand: ["#e8f4ff", 0.985, 0.42],
@@ -2921,7 +2936,6 @@ export async function makeBoard(
         g.addColorStop(1, "rgba(255,255,255,0)");
         x.fillStyle = g;
         x.fillRect(0, 0, w, w);
-      castle: ["#ff9a2b", 0.44, 1],
       }),
       ring: pic(256, 256, (x, w) => {
         x.strokeStyle = "rgba(255,255,255,1)";
