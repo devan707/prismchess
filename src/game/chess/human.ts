@@ -30,9 +30,9 @@ export interface Habits {
   taste: number;
   /** The most a move may cost, in winning chances, once it has thought it over. */
   worst: number;
-  /** It never plays a move that already looks this much worse at a quick look. This
-   *  is what keeps a level from leaving a piece to be taken. */
-  alert?: { depth: number; most: number };
+  /** It never plays a move that already looks this many pawns worse at a quick look. This
+   *  is what keeps a level from leaving a piece to be taken, also when far ahead or behind. */
+  alert?: { depth: number; pawns: number };
   /** How often it plays a move that looks right as far as this depth and turns out to be
    *  a mistake, when the position has one. */
   slips?: { depth: number; share: number };
@@ -59,6 +59,10 @@ export function newTaste(random = Math.random): Taste {
     return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32;
   };
 }
+
+/** A score in pawns, with checkmate as a very large one. */
+const inPawns = (s: Score) =>
+  s.mate !== undefined ? (s.mate > 0 ? 30 : -30) : Math.max(-20, Math.min(20, (s.cp ?? 0) / 100));
 
 /** Winning chance, and a little for material. Once a game is decided the chance hardly
  *  moves any more, so material and the way to checkmate count for more. */
@@ -212,9 +216,9 @@ export function chooseLikeAPerson(
     (move !== best.move || (cost.get(move.slice(0, 4) + "q") ?? 1) < 0.05);
 
   const quick = h.alert && lookAt(a, h.alert.depth);
-  const quickBest = quick ? Math.max(...quick.map((l) => chanceFromScore(l.score))) : 0;
+  const quickBest = quick ? Math.max(...quick.map((l) => inPawns(l.score))) : 0;
   const ruledOut = new Set(
-    quick?.filter((l) => quickBest - chanceFromScore(l.score) > h.alert!.most).map((l) => l.move),
+    quick?.filter((l) => quickBest - inPawns(l.score) > h.alert!.pawns).map((l) => l.move),
   );
 
   // Something free to take isn't passed over for a slip.
@@ -280,8 +284,8 @@ function trap(
   for (const l of looks) {
     const m = moves.get(l.move);
     const real = cost.get(l.move) ?? 0;
-    if (!m || real < 0.1 || real > h.worst || ruledOut.has(l.move)) continue;
-    if (top - chanceFromScore(l.score) > 0.05) continue;
+    if (!m || real < 0.08 || real > h.worst || ruledOut.has(l.move)) continue;
+    if (top - chanceFromScore(l.score) > 0.08) continue;
     const v = value(l.score, false) + manners(s, m, chance - 0.5, last);
     if (v <= most) continue;
     const after = play(s, m);
