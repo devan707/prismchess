@@ -6,31 +6,38 @@ import { Box } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { STANDARD_ID, STANDARD_NAME, standardDesign } from "@/game/standard";
-import { loadSetup } from "@/lib/chess-setup";
+import { loadSetup, type ChessSetup } from "@/lib/chess-setup";
 
 const LINK = "text-foreground underline underline-offset-4";
 
-/** The beta of 3D chess: one game against the computer, without a clock, on the 3D board.
- *  Nothing 3D is downloaded or looked up before someone presses the button. */
-export function Try3D() {
+/** Starts the beta of 3D chess: one game against the computer, without a clock, on the 3D board.
+ *  Nothing 3D is downloaded or looked up before this runs. `note` says when the browser can't. */
+export function useTry3D() {
   const navigate = useNavigate();
-  const [cannot, setCannot] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const start = () => {
-    if (!canShow3D()) return setCannot(true);
+    if (!canShow3D()) return setNote(NO_3D);
     const game = `computer:${Date.now()}`;
     open3D(game);
     saveDesign(standardDesign());
     // The level is the player's last one. What they usually choose stays as it is.
-    const setup = {
+    const { level } = loadSetup();
+    const setup: ChessSetup = {
       opponent: "computer",
-      level: loadSetup().level,
+      level,
       color: "w",
       minutes: null,
       increment: 0,
-    } as const;
+    };
     saveCurrentMeta({ id: `builtin:${STANDARD_ID}`, name: STANDARD_NAME, setup, board3d: game });
     navigate({ to: "/play" });
   };
+  return { start, note };
+}
+
+/** The button for it on the Play page. */
+export function Try3D() {
+  const { start, note } = useTry3D();
   return (
     <div className="mt-3 space-y-2">
       <Button variant="outline" className="h-12 w-full" onClick={start}>
@@ -43,7 +50,7 @@ export function Try3D() {
         </Link>
       </p>
       <p role="status" className="px-1 text-sm">
-        {cannot && NO_3D}
+        {note}
       </p>
     </div>
   );
