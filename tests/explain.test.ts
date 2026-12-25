@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { MoveOption } from "../src/game/customMovement";
 import { compileOption, compileRangedAttack } from "../src/game/customMovement";
 import { inShort, movesInWords, rulesInWords } from "../src/game/explain";
-import { PIECE_LIBRARY } from "../src/game/pieces";
+import { PIECE_LIBRARY, PIECE_LINES } from "../src/game/pieces";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { allLegalMoves, pseudoMovesFrom } from "../src/game/moves";
 import { initialStateFromDesign } from "../src/game/rules";
@@ -235,6 +235,16 @@ describe("the guide", () => {
     expect(shown.at(-2)!.title).toBe("The rules");
     expect(JSON.stringify(old)).toBe(before);
   });
+});
+
+test("the guide has a page for a piece that waits beside the board, with its lines and no old paragraph", () => {
+  const d = findTemplate("menagerie-8")!.build();
+  const old = { slides: [{ title: "Welcome", body: "Hi" }, { title: "Archer", pieceId: "A", body: "Fragile ranged specialist." }], generatedBy: "fallback" as const };
+  const shown = shownSlides(old, d);
+  expect(shown.find((s) => s.pieceId === "X")!.facts).toEqual(PIECE_LINES.X);
+  const archer = shown.find((s) => s.pieceId === "A")!;
+  expect([archer.body, archer.facts]).toEqual([undefined, PIECE_LINES.A]);
+  expect(shownSlides({ ...old, generatedBy: "maker" }, d).find((s) => s.pieceId === "A")!.body).toBe("Fragile ranged specialist.");
 });
 
 describe("a piece in one line", () => {

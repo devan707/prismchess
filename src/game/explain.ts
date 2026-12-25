@@ -290,7 +290,7 @@ export const linesHere = (id: PieceId, state: Pick<GameState, "board" | "registr
   id === "K" && state.board.some((row) => row.some((p) => p && state.registry[p.id]?.special === "juggernaut")) ? JUGGERNAUT_CASTLE : undefined;
 
 /** As a game starts: what's on the board, and what waits beside it. */
-const startingIds = (d: Design): PieceId[] => [...new Set([
+export const startingIds = (d: Design): PieceId[] => [...new Set([
   ...d.placements.map((p) => p.pieceId),
   ...[d.reserves?.w, d.reserves?.b].flatMap((r) => Object.keys(r ?? {}).filter((id) => (r?.[id] ?? 0) > 0)),
 ])];

@@ -1,5 +1,5 @@
 import type { Design, PieceDef, PieceId } from "./types";
-import { aBoard, pieceLines, rulesInWords } from "./explain";
+import { aBoard, pieceLines, rulesInWords, startingIds } from "./explain";
 import { PIECE_LIBRARY, STANDARD_PIECE_IDS } from "./pieces";
 
 export interface TutorialSlide {
@@ -18,9 +18,9 @@ export interface GameTutorial {
 
 const defIn = (d: Design, id: PieceId): PieceDef | undefined => d.customPieces.find((p) => p.id === id) ?? PIECE_LIBRARY[id];
 
-/** Every piece in the game that isn't one of the normal six. */
+/** Every piece in the game that isn't one of the normal six, those that wait beside the board too. */
 export const specialPieces = (d: Design): PieceDef[] =>
-  [...new Set(d.placements.map((p) => p.pieceId))].filter((id) => !STANDARD_PIECE_IDS.includes(id)).flatMap((id) => defIn(d, id) ?? []);
+  startingIds(d).filter((id) => !STANDARD_PIECE_IDS.includes(id)).flatMap((id) => defIn(d, id) ?? []);
 
 
 /** Our own pieces need no words here: their lines are added when it's shown. */
