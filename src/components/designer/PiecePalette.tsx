@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Color, PieceDef, PieceId } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { Eraser, X } from "@/components/icons";
+import { HowItMoves } from "@/components/pieces/HowItMoves";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 
 interface Props {
@@ -108,7 +110,8 @@ export function PiecePalette({
               <span className="text-xs font-semibold">{def.name}</span>
               <PieceWorthBadge id={def.id} def={def} />
             </div>
-            {def.description && (
+            <div className="text-muted-foreground [&_li]:text-xs [&_p]:text-xs"><HowItMoves def={def} /></div>
+            {!PIECE_LIBRARY[def.id] && def.description && (
               <p className="text-xs text-muted-foreground">{def.description}</p>
             )}
           </div>

@@ -144,9 +144,10 @@ const LEGEND: [Marker, string][] = [
   ["ranged", "Shoots"],
 ];
 
-export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props) {
-  const center = Math.floor(size / 2);
+/** Room for the longest shot, 10 squares, on both sides. */
+const LARGEST = 21;
 
+export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }: Props) {
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? [];
   const special = specsForSpecial(def);
@@ -158,8 +159,20 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
   const legacyCapture: MovementSpec | undefined =
     effOptions.length === 0 ? (def?.capture ?? special?.capture) : undefined;
 
-  const { map, conditional, error } = useMemo(() => {
+  // Big enough for its longest jump or shot.
+  const size = useMemo(() => {
+    const leaps = [
+      ...effOptions.flatMap((o) => compileOption(o).spec.leaps ?? []),
+      ...[legacyMovement, legacyCapture, effRanged].flatMap((s) => s?.leaps ?? []),
+    ];
+    const far = Math.max(0, ...leaps.flatMap((o) => [Math.abs(o.dr), Math.abs(o.dc)]));
+    return Math.max(least, Math.min(LARGEST, 2 * far + 1));
+  }, [effOptions, legacyMovement, legacyCapture, effRanged, least]);
+  const center = Math.floor(size / 2);
+
+  const { map, shots, conditional, error } = useMemo(() => {
     const m = new Map<string, Marker>();
+    const shots = new Set<string>();
     const cond = new Set<string>();
     let firstError: string | undefined;
 
@@ -233,28 +246,29 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
     for (const o of effRanged?.leaps ?? []) {
       const r = center + o.dr, cc = center + o.dc;
       if (r < 0 || r >= size || cc < 0 || cc >= size) continue;
-      m.set(`${r},${cc}`, "ranged");
+      shots.add(`${r},${cc}`);
     }
-    return { map: m, conditional: cond, error: firstError };
+    return { map: m, shots, conditional: cond, error: firstError };
   }, [effOptions, effRanged, legacyMovement, legacyCapture, center, size]);
 
-  const used = new Set(map.values());
+  const used = new Set<Marker>([...map.values(), ...(shots.size ? ["ranged" as const] : [])]);
+  const round = "block aspect-square w-2 max-w-[70%] rounded-full";
   const dot = (marker: Marker | undefined, isCond: boolean) => {
     if (!marker) return null;
     const ring = isCond ? "ring-2 ring-amber-400/70 ring-offset-1 ring-offset-transparent" : "";
     switch (marker) {
       case "move-capture":
-        return <span className={`block w-2 h-2 rounded-full bg-emerald-500 ${ring}`} />;
+        return <span className={`${round} bg-emerald-500 ${ring}`} />;
       case "move-only":
-        return <span className={`block w-2 h-2 rounded-full border-2 border-emerald-500 bg-transparent ${ring}`} />;
+        return <span className={`${round} border-2 border-emerald-500 bg-transparent ${ring}`} />;
       case "capture-only":
-        return <span className={`block w-2 h-2 rounded-full bg-red-500 ${ring}`} />;
+        return <span className={`${round} bg-red-500 ${ring}`} />;
       case "slide":
-        return <span className={`block w-2 h-2 rounded-full bg-sky-500 ${ring}`} />;
+        return <span className={`${round} bg-sky-500 ${ring}`} />;
       case "slide-move-only":
-        return <span className={`block w-2 h-2 rounded-full border-2 border-sky-500 bg-transparent ${ring}`} />;
+        return <span className={`${round} border-2 border-sky-500 bg-transparent ${ring}`} />;
       case "slide-capture-only":
-        return <span className={`block w-2 h-2 rounded-full bg-red-500/80 border border-sky-500 ${ring}`} />;
+        return <span className={`${round} bg-red-500/80 border border-sky-500 ${ring}`} />;
       case "ranged":
         return <ShootMark className="h-3.5 w-3.5" />;
     }
@@ -282,8 +296,9 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
               className="relative flex items-center justify-center aspect-square text-stone-900"
               style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
             >
-              {isCenter && <span className="text-base leading-none">●</span>}
-              {!isCenter && dot(kind, isCond)}
+              {isCenter && <span className="absolute inset-0 m-auto h-2 w-2 max-w-[80%] rounded-full bg-stone-900" />}
+              {!isCenter && shots.has(key) && <ShootMark className="absolute inset-0 m-auto h-[70%] w-[70%]" />}
+              {!isCenter && (kind && shots.has(key) ? <span className="absolute bottom-0 right-0 flex w-[38%] rounded-full bg-background p-px [&>span]:w-full [&>span]:max-w-none">{dot(kind, isCond)}</span> : dot(kind, isCond))}
             </div>
           );
         })}
