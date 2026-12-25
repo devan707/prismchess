@@ -1,3 +1,4 @@
+import type { GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 
 /** A game someone is making from a template, kept on this device while they work on
@@ -7,6 +8,8 @@ export interface MakeDraft {
   design: Design;
   /** The maker's own words. Without them the page writes a line itself. */
   about?: string;
+  /** The guide, once the maker has seen it. */
+  guide?: GameTutorial;
   /** The copies already made of it, so saving or sharing again changes those. */
   savedId?: string;
   sharedId?: string;

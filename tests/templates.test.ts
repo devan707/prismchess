@@ -5,8 +5,9 @@ import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom } from "../sr
 import { buildRegistry, PIECE_LIBRARY } from "../src/game/pieces";
 import { gameStatus, initialStateFromDesign } from "../src/game/rules";
 import { isStandardChess } from "../src/game/standard";
+import { canCastle } from "../src/game/castling";
 import {
-  canCastle, crowned, describeGame, findTemplate, layoutTemplate, lostCastling, lostPromotion, NORMAL_MOVES,
+  crowned, describeGame, findTemplate, layoutTemplate, lostCastling, lostPromotion, NORMAL_MOVES,
   onlyUsedLooks, ownMovesFrom, putBack, slotsOf, standIns, swapPiece, TEMPLATES,
 } from "../src/game/templates";
 import type { Design, PieceDef } from "../src/game/types";

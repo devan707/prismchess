@@ -1,4 +1,5 @@
 import { buildDefaultDesign, loadUserPresets } from "@/game/design";
+import type { GameTutorial } from "@/game/tutorials";
 import type { Design, PieceDef } from "@/game/types";
 import { findTemplate } from "@/game/templates";
 import { saveDraft } from "@/lib/make-draft";
@@ -9,6 +10,7 @@ export interface SandboxWork {
   name: string;
   description: string;
   design: Design;
+  guide?: GameTutorial;
   /** The saved game this came from. Saving writes over it. */
   savedId?: string;
   publishedId?: string | null;
@@ -22,7 +24,7 @@ const KEY = "designer:work";
 export function saveWork(w: SandboxWork) {
   try { sessionStorage.setItem(KEY, JSON.stringify(w)); } catch { /* private mode, or full */ }
   if (w.make && findTemplate(w.make, loadUserPresets())) {
-    saveDraft(w.make, { name: w.name, design: w.design, about: w.description || undefined, savedId: w.savedId, sharedId: w.publishedId ?? undefined });
+    saveDraft(w.make, { name: w.name, design: w.design, guide: w.guide, about: w.description || undefined, savedId: w.savedId, sharedId: w.publishedId ?? undefined });
   }
 }
 

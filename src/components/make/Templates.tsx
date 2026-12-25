@@ -36,7 +36,7 @@ export function Templates() {
           </div>
         </Card>
       </Link>
-      <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
+      <div className="-mx-3 flex snap-x scroll-px-3 gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
         {others.map((t) => (
           <Link key={t.id} to="/make" search={{ template: t.id }} className={`${focus} w-40 shrink-0 snap-start sm:w-auto`}>
             <Tile name={t.name} id={t.id} picture={menuPicture(t.id)} corner={`${t.rows}×${t.cols}`} line={going(t.id) || t.line} />

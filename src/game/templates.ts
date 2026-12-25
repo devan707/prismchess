@@ -1,5 +1,6 @@
 /** Starting points for a player's own game, and changing it one kind of piece at a time. */
 import type { MoveOption, MoveStep, StepDirAbs } from "./customMovement";
+import { canCastle } from "./castling";
 import { buildUserPresetPlacements, loadCustomPieces, type UserPreset } from "./design";
 import { BUILTIN_GAMES } from "./library";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
@@ -201,20 +202,6 @@ export function ownMovesFrom(slot: Slot): PieceDef {
 }
 
 // ─── What to tell the player ────────────────────────────────────────────────
-
-/** Whether either side could ever castle: a normal king with a normal rook on its line. */
-export function canCastle(d: Design): boolean {
-  const on = squares(d);
-  const wide = d.cols > d.rows;
-  return d.placements.some((k) => k.pieceId === "K" && [1, -1].some((dir) => {
-    for (let i = 1; i < Math.max(d.rows, d.cols); i++) {
-      const r = k.r + (wide ? i * dir : 0), c = k.c + (wide ? 0 : i * dir);
-      if (r < 0 || c < 0 || r >= d.rows || c >= d.cols) return false;
-      if (on.get(at(r, c)) === "R") return i > 1;
-    }
-    return false;
-  }));
-}
 
 /** True when the template had castling and this game has lost it. */
 export const lostCastling = (design: Design, base: Design) => canCastle(base) && !canCastle(design);

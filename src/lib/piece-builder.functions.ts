@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanPieceArt } from "@/lib/art-url";
+import { movesInWords } from "@/game/explain";
 import type { PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
@@ -60,11 +61,17 @@ export const suggestPieceEmoji = createServerFn({ method: "POST" })
 
 // ---------- AI: generate technical movement/attack summary ----------
 
+/** The piece's own steps in plain words. Only a piece those can't describe exactly is
+ *  handed to the writer. */
 async function generateMovementSummaryFromDef(opts: {
   name: string;
   def: unknown;
   userId: string;
 }): Promise<string | null> {
+  try {
+    const exact = movesInWords(opts.def as PieceDef);
+    if (exact) return exact.join(" ");
+  } catch { /* A shape we don't know. The writer can still read it. */ }
   const key = process.env.LOVABLE_API_KEY;
   // The summary is an extra: past the day's share, the piece saves without one.
   if (!key || !(await claimAiCall(opts.userId))) return null;
@@ -73,8 +80,8 @@ async function generateMovementSummaryFromDef(opts: {
     const { text } = await generateText({
       model: gateway("google/gemini-3-flash-preview"),
       system:
-        "You are a chess piece analyst. Given a custom chess piece definition (JSON), " +
-        "write a concise TECHNICAL summary of how the piece MOVES and ATTACKS. " +
+        "Given a custom chess piece definition (JSON), say in plain words how the piece moves and captures, " +
+        "for someone who only knows normal chess. Say forward, back, sideways and diagonally, never compass points. " +
         "Cover: leaps vs slides, range, directions (forward / sideways / diagonal / backward), " +
         "whether captures and quiet moves use the same pattern or differ, any ranged or special " +
         "captures, and any conditional moves (e.g. first-move only, only when adjacent to friend). " +

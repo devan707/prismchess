@@ -1,7 +1,8 @@
 import { useServerFn } from "@tanstack/react-start";
 import { loadSavedGames, saveSavedGame } from "@/game/library";
-import { PIECE_LIBRARY, STANDARD_PIECE_IDS } from "@/game/pieces";
-import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
+import { movesInWords, rulesInWords } from "@/game/explain";
+import { PIECE_LIBRARY } from "@/game/pieces";
+import { buildBaseTutorial, fitGuide, specialPieces, type GameTutorial } from "@/game/tutorials";
 import type { Design, PieceDef } from "@/game/types";
 import { useSendPictures } from "@/lib/own-pictures";
 import { publishGame } from "@/lib/social.functions";
@@ -32,12 +33,16 @@ export function useKeepGame() {
           pieceLegend: pieceLegend(design),
           rows: design.rows,
           cols: design.cols,
-          customPieces: kinds(design)
-            .filter((id) => !STANDARD_PIECE_IDS.includes(id))
-            .map((id) => ({ id, name: defOf(design, id)?.name ?? id, description: defOf(design, id)?.description })),
+          customPieces: specialPieces(design).slice(0, 20).map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description?.slice(0, 2000),
+            moves: movesInWords(p)?.join(" ") ?? p.movementSummary?.slice(0, 2000),
+          })),
+          rules: rulesInWords(design),
         },
       });
-      if (res.ok) return { slides: res.slides, generatedBy: "ai" };
+      if (res.ok) return fitGuide({ slides: res.slides, generatedBy: "ai" }, design);
     } catch {
       // The plain one below will do.
     }
@@ -54,8 +59,9 @@ export function useKeepGame() {
     return game;
   };
 
-  const share = async (words: Words, design: Design, ids: { gameId?: string | null; remixedFromId?: string | null } = {}) => {
-    const [tutorial, sent] = await Promise.all([tutorialFor(words, design), sendPictures(design)]);
+  const share = async (words: Words, design: Design, guide: GameTutorial, ids: { gameId?: string | null; remixedFromId?: string | null } = {}) => {
+    const tutorial = fitGuide(guide, design);
+    const sent = await sendPictures(design);
     return publish({
       data: {
         ...words,

@@ -17,6 +17,7 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
+import type { Design } from "@/game/types";
 import type { GameTutorial } from "@/game/tutorials";
 import { SupportForm } from "@/components/SupportForm";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
@@ -35,6 +36,7 @@ interface Open {
   gameId: string;
   gameName: string;
   tutorial: GameTutorial;
+  design: Design;
 }
 
 function HelpPage() {
@@ -51,12 +53,12 @@ function HelpPage() {
   const viewBuiltin = (g: GameType) => {
     const id = `builtin:${g.id}`;
     resetTutorialSeen(id);
-    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForBuiltin(g) });
+    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForBuiltin(g), design: g.build() });
   };
   const viewSaved = (g: SavedGame) => {
     const id = `saved:${g.id}`;
     resetTutorialSeen(id);
-    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g) });
+    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g), design: g.design });
   };
 
   return (
@@ -199,6 +201,7 @@ function HelpPage() {
           gameId={open.gameId}
           gameName={open.gameName}
           tutorial={open.tutorial}
+          design={open.design}
           open={true}
           onOpenChange={(o) => { if (!o) setOpen(null); }}
         />

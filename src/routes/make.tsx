@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
+import { ShareGame } from "@/components/designer/ShareGame";
 import { useKeepGame } from "@/components/designer/useKeepGame";
 import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
@@ -14,26 +15,22 @@ import { ShareDialog } from "@/components/social/ShareDialog";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
 import { buildRegistry } from "@/game/pieces";
 import { STANDARD_ID } from "@/game/standard";
 import {
   describeGame, findTemplate, lostCastling, onlyUsedLooks, putBack, slotsOf, swapPiece, type Slot, type Template,
 } from "@/game/templates";
-import { buildBaseTutorial } from "@/game/tutorials";
+import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
 import { dropDraft, loadDraft, saveDraft, type MakeDraft } from "@/lib/make-draft";
 import { startOf } from "@/lib/playable";
 import { saveWork } from "@/lib/sandbox-work";
 import { shareImagePath } from "@/lib/share";
-import { findBoard, findSet } from "@/looks/catalog";
-import { DEFAULT_SET } from "@/looks/catalog";
+import { DEFAULT_SET, findBoard, findSet } from "@/looks/catalog";
 import { useLooks, VariantLooks } from "@/looks/context";
 import type { PieceLook, VariantArt } from "@/looks/types";
 
@@ -75,6 +72,8 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
   const navigate = useNavigate();
   const base = useMemo(() => template.build(), [template]);
   const [draft, setDraft] = useState(first);
+  // Writing the guide takes a moment, and what happened meanwhile has to stay.
+  const latest = useRef(first);
   const [open, setOpen] = useState<PieceId | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState<{ slug: string; name: string } | null>(null);
@@ -91,7 +90,8 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
   const slot = slots.find((s) => s.id === open);
 
   const change = (patch: Partial<MakeDraft>) => {
-    const next = { ...draft, kept: false, ...patch };
+    const next = { ...latest.current, kept: false, ...patch };
+    latest.current = next;
     setDraft(next);
     if (!saveDraft(template.id, next)) toast.error("There's no room left on this device to keep your changes. Try fewer pictures of your own.");
   };
@@ -117,16 +117,18 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
   const finished = () => onlyUsedLooks(design);
   const words = { name, description: about.trim() || describeGame(template, design, base) };
 
+  const guideFor = (d: Design) => (draft.guide ? fitGuide(draft.guide, d) : buildBaseTutorial({ ...words, design: d }));
+
   const play = () => {
     const id = `draft:make:${template.id}`;
     const d = finished();
     saveDesign(d);
-    saveCurrentMeta({ id, ...words, tutorial: buildBaseTutorial({ ...words, design: d }) });
+    saveCurrentMeta({ id, ...words, tutorial: guideFor(d) });
     navigate(startOf(id));
   };
   const save = () => {
     try {
-      const g = keep.keepHere(words, finished(), { id: draft.savedId });
+      const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()) });
       change({ savedId: g.id, kept: true });
       toast.success(`Saved ${name}. It's under Create.`);
     } catch (e) {
@@ -141,7 +143,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
   const share = async () => {
     setBusy(true);
     try {
-      const res = await keep.share(words, finished(), { gameId: draft.sharedId });
+      const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId });
       change({ sharedId: res.id, kept: true });
       setSharing(false);
       setShared({ slug: res.slug, name });
@@ -152,18 +154,19 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     }
   };
   const fullEditor = () => {
-    saveWork({ name: draft.name, description: draft.about ?? "", design, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
+    saveWork({ name: draft.name, description: draft.about ?? "", design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
   const startOver = async () => {
     if (!(await ask({ title: "Start over?", line: "Your changes on this page go away. Games you saved or shared stay.", yes: "Start over", danger: true }))) return;
     dropDraft(template.id);
-    setDraft({ name: "", design: template.build() });
+    latest.current = { name: "", design: template.build() };
+    setDraft(latest.current);
   };
 
   return (
     <VariantLooks art={design.art} asMade>
-      <AppShell title={`From ${template.name}`} back="/create" width="full" className="pt-0">
+      <AppShell title={template.name} back="/create" width="full" className="pt-0">
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
@@ -229,20 +232,20 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
           />
         )}
 
-        <Dialog open={sharing} onOpenChange={setSharing}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="font-display">Share {name}</DialogTitle>
-              <DialogDescription>Everyone can find it in Discover, play it and send it on.</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-1.5">
-              <Label htmlFor="about">How it works</Label>
-              <Textarea id="about" value={about} onChange={(e) => change({ about: e.target.value })} maxLength={2000} rows={4} />
-              <p className="text-xs text-muted-foreground">New players see this first, and we turn it into a short tutorial.</p>
-            </div>
-            <Button onClick={() => void share()} disabled={busy}><Share2 /> {busy ? "One moment…" : draft.sharedId ? "Update the shared game" : "Share with everyone"}</Button>
-          </DialogContent>
-        </Dialog>
+        <ShareGame
+          open={sharing}
+          onOpenChange={setSharing}
+          name={name}
+          about={about}
+          onAbout={(text) => change({ about: text })}
+          design={design}
+          guide={draft.guide}
+          onGuide={(guide) => change({ guide })}
+          write={keep.tutorialFor}
+          updating={!!draft.sharedId}
+          busy={busy}
+          onShare={() => void share()}
+        />
         {shared && (
           <ShareDialog
             open
