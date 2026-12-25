@@ -243,6 +243,8 @@ const STEPS: Array<[string, string, string]> = [
   ["/players?as=out&to=/", "6. Without an account", "Tap a heart, then sign up with any made-up email. You come back to the same spot."],
   ["/players?as=new", "7. Signing up", "Ends with the notifications screen."],
   ["/players?as=4&to=/", "8. An account that's already there", "You're Quiet Otter. The same question, once, over Home."],
+  ["/own", "9. A game you made", "It's saved on this phone only. Look at it under Create, or post an open challenge with it."],
+  ["/try?g=own", "10. Winning on your own board", "Queen to g7, then see what comes up."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
@@ -382,6 +384,8 @@ Bun.serve<WsData>({
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 7 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
+    if (u.pathname === "/own") return page(`<p>One moment…</p><script>localStorage.removeItem("pc:shareAsks");localStorage.setItem("designer:savedGames",JSON.stringify([{id:"own-1",name:"Alien Invasion",description:"Aliens land on both sides.",design:${safe(ready.alien.design)},createdAt:Date.now()}]));location.replace("/create")</script>`);
+    if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "My Winter Game", meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "My Winter Game" } });
     if (u.pathname === "/play-same") return begin({ ...ready["2d"], meta: { ...ready["2d"].meta, setup: { opponent: "same", level: "easy", color: "w", minutes: null, increment: 0 } } as never });
     if (u.pathname.startsWith("/test-covers/")) { const f = Bun.file(new URL(`./covers/${u.pathname.slice(13).replace(/[^\w.-]/g, "")}`, import.meta.url)); return (await f.exists()) ? new Response(f, { headers: { "cache-control": "public, max-age=3600" } }) : no("Not found", 404); }
     if (u.pathname === "/stored") return stored();
