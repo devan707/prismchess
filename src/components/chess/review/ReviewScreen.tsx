@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/chess/Board";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw } from "@/components/icons";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessagesSquare, RefreshCw } from "@/components/icons";
 import { applyMove, initialStateFromDesign } from "@/game/rules";
 import { standardDesign } from "@/game/standard";
 import type { Color, GameState, Move } from "@/game/types";
@@ -25,6 +25,8 @@ interface Props {
   names: Record<Color, string>;
   /** "You won by checkmate", for example. */
   result?: string;
+  /** Opens the chat about this game, where there is one. */
+  onTalk?: () => void;
 }
 
 /** Step through a finished game of normal chess with every move rated.
@@ -41,7 +43,7 @@ export function ReviewScreen(props: Props) {
   );
 }
 
-function Review({ onOpenChange, history, side, names, result }: Props) {
+function Review({ onOpenChange, history, side, names, result, onTalk }: Props) {
   const total = history.length;
   const [review, setReview] = useState<GameReview | null>(null);
   const [failed, setFailed] = useState(false);
@@ -150,6 +152,7 @@ function Review({ onOpenChange, history, side, names, result }: Props) {
             <Button variant="outline" className="h-12" aria-label="Next move" onClick={() => go(at + 1)} disabled={at === total}><ChevronRight /></Button>
             <Button variant="outline" className="h-12" aria-label="Last position" onClick={() => go(total)} disabled={at === total}><ChevronsRight /></Button>
           </div>
+          {onTalk && <Button variant="secondary" className="h-11 w-full" onClick={onTalk}><MessagesSquare /> Talk about this game</Button>}
         </div>
 
         <div className="space-y-4">

@@ -40,7 +40,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "@/components/icons";
+import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
 import { ask } from "@/components/ui/ask";
@@ -217,6 +217,8 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
   const humanTurn = state.turn === humanColor && !terminal;
 
   const [reviewOpen, setReviewOpen] = useState(false);
+  // Normal chess has its own review, and the chat beside it.
+  const [talkOpen, setTalkOpen] = useState(false);
   // tipsOn and showHints come from the parent (driven by profile defaults / pre-game dialog).
 
   const [enemyInspect, setEnemyInspect] = useState<boolean>(() => {
@@ -498,7 +500,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
 
       </main>
 
-      {terminal && showEndModal && !reviewOpen && overlayHost && createPortal(
+      {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
         <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 pointer-events-auto touch-none"
           role="presentation"
@@ -523,6 +525,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
                 <Button className="col-span-2" onClick={() => setReviewOpen(true)} variant="secondary">
                   <Brain /> {standard ? "Review the game" : "Review with AI"}
                 </Button>
+                {standard && (
+                  <Button className="col-span-2" onClick={() => setTalkOpen(true)} variant="secondary">
+                    <MessagesSquare /> Talk about this game
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
                 <Button variant="outline" onClick={handleQuit}>Leave</Button>
               </div>
@@ -540,12 +547,14 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           side={humanColor}
           names={{ [humanColor]: "You", [computerColor]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>}
           result={`${statusLabel} ${endReason}`.trim()}
+          onTalk={() => { setReviewOpen(false); setTalkOpen(true); }}
         />
       )}
 
       <PostGameAnalysis
-        open={reviewOpen && !standard}
-        onOpenChange={setReviewOpen}
+        open={standard ? talkOpen && terminal : reviewOpen}
+        onOpenChange={standard ? setTalkOpen : setReviewOpen}
+        normalChess={standard}
         state={state}
         design={design}
         humanColor={humanColor}

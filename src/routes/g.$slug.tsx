@@ -192,6 +192,7 @@ function SharedGamePage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
             <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="flex-1" />
+            <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="flex-1" />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button variant="outline" aria-pressed={liked} aria-label={`Like, ${likeCount} so far`} onClick={handleLike}>

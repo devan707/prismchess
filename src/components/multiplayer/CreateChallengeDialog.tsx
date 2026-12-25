@@ -111,7 +111,7 @@ export function CreateChallengeDialog({
 
   const title = created
     ? "Your invite is ready"
-    : presetDesign ? `Play ${presetDesign.name} with a friend` : inviteOnly ? "Invite a friend" : "New game";
+    : presetDesign ? `Play ${presetDesign.name} ${lockVisibility ? "with a friend" : "online"}` : inviteOnly ? "Invite a friend" : "New game";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
