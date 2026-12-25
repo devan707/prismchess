@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { canShow3D, saveBoard, useBoardChoice } from "@/board3d/prefs";
+import { NO_3D } from "@/components/chess/GameBoard";
 import { Bot, Play, UserPlus, Users } from "@/components/icons";
 import { InviteReady } from "@/components/multiplayer/InviteReady";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,19 @@ export function ChessScreen() {
   const [setup, setSetup] = useState<ChessSetup>(DEFAULT_SETUP);
   useEffect(() => setSetup(loadSetup()), []);
   const { start, busy, invite, closeInvite } = useStartChess();
+  const boardChoice = useBoardChoice();
+  // Only the browser knows, so the page starts out as if it can.
+  const [can3D, setCan3D] = useState(true);
+  useEffect(() => {
+    const can = canShow3D();
+    setCan3D(can);
+    // Test copy only: /3d comes here to open a game on the 3D board at once.
+    if (!can || new URLSearchParams(window.location.search).get("go") !== "3d") return;
+    saveBoard("3d");
+    void start({ opponent: "computer", level: "beginner", color: "w", minutes: null, increment: 0 });
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const change = (patch: Partial<ChessSetup>) => {
     const next = { ...setup, ...patch };
@@ -112,6 +127,24 @@ export function ChessScreen() {
           { value: "b", label: "Black" },
         ]}
       />
+      <div className="space-y-2">
+        <Tiles
+          title="Which board?"
+          value={can3D ? boardChoice : "2d"}
+          onChange={(v) => can3D && saveBoard(v)}
+          options={[
+            { value: "2d", label: "2D", hint: "Flat" },
+            { value: "3d", label: "3D", hint: can3D ? "Turn it as you play" : "Not on this browser" },
+          ]}
+        />
+        <p aria-live="polite" className="px-1 text-sm text-muted-foreground">
+          {!can3D
+            ? NO_3D
+            : boardChoice === "3d"
+              ? "3D has one look: crystal against dark marble. You can switch to 2D at any time."
+              : "You can switch to 3D at any time in the game."}
+        </p>
+      </div>
       <LooksRow />
 
       {setup.opponent === "online" && (
