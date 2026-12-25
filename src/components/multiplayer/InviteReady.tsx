@@ -24,7 +24,7 @@ export function InviteReady({ created, onLeave }: { created: CreatedGame; onLeav
         Go to the board
       </Button>
       <p className="text-xs text-muted-foreground">
-        {created.public ? "It's in the public lobby now." : "The link works for 7 days, for one friend."}
+        {created.public ? "You can send a friend the link too." : "The link works for 7 days, for one friend."}
         {created.guest ? " You're playing as a guest, so come back on this device and browser." : ""}
       </p>
     </div>

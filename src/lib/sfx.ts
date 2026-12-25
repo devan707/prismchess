@@ -82,12 +82,21 @@ function keep(source: AudioScheduledSourceNode, startsAt: number) {
   source.onended = () => active.delete(entry);
 }
 
-/** Tones for the basics. Quiet, because they used to be the harsh part. */
+/** Tones for the basics and the online notices. Quiet, because they used to be the harsh part. */
 const TONES: Partial<Record<SoundName, [number, number, OscillatorType, number, number][]>> = {
   move: [[440, 0.08, "triangle", 0.5, 0]],
   capture: [
     [180, 0.18, "triangle", 0.7, 0],
     [120, 0.22, "sine", 0.5, 0.02],
+  ],
+  joined: [
+    [523, 0.16, "sine", 0.6, 0],
+    [784, 0.3, "sine", 0.6, 0.13],
+  ],
+  ready: [
+    [659, 0.14, "sine", 0.6, 0],
+    [659, 0.14, "sine", 0.6, 0.16],
+    [988, 0.3, "sine", 0.6, 0.32],
   ],
   check: [
     [880, 0.12, "triangle", 0.5, 0],

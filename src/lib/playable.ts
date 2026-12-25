@@ -1,6 +1,7 @@
 import { loadCurrentMeta, loadDesign, saveCurrentMeta, saveDesign } from "@/game/design";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved } from "@/game/library";
-import { STANDARD_ID } from "@/game/standard";
+import { designKey } from "@/game/design-key";
+import { isStandardChess, STANDARD_ID } from "@/game/standard";
 import type { GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import { menuPicture } from "@/components/menuPicture";
@@ -19,6 +20,8 @@ export interface PlayableGame {
   /** Its own page, with the story and the comments. */
   page?: string;
   by?: string | null;
+  /** The game it was made from, for a remix. */
+  remixOf?: { name: string; by: string | null } | null;
 }
 
 export const STANDARD_GAME = `builtin:${STANDARD_ID}`;
@@ -45,7 +48,7 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
   if (kind === "published") {
     const res = await getPublishedGame({ data: { slug: rest } });
     if (!res) return null;
-    const { game, author } = res;
+    const { game, author, remixedFrom: from } = res;
     return {
       id: `published:${game.id}`,
       name: game.name,
@@ -55,6 +58,7 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
       cover: game.cover_url,
       page: `/g/${game.slug}`,
       by: author ? (author.display_name ?? author.username) : null,
+      remixOf: from && { name: from.name, by: from.author ? (from.author.display_name ?? from.author.username) : null },
     };
   }
   // A board from the sandbox or the forum, put there by whoever sent the player here.
@@ -70,4 +74,14 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
 export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial">, setup?: ChessSetup) {
   saveDesign(g.design);
   saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup });
+}
+
+/** The same game against the computer, from its setup screen. One of ours comes with its guide. */
+export function playVersusComputer(g: { id: string; name: string; design: Design }) {
+  if (isStandardChess(g.design)) return startOf(STANDARD_GAME);
+  const key = designKey(g.design);
+  const ours = BUILTIN_GAMES.find((x) => x.name === g.name && designKey(x.build()) === key);
+  if (ours) return startOf(`builtin:${ours.id}`);
+  putOnBoard(g);
+  return startOf(g.id);
 }

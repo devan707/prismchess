@@ -1,5 +1,6 @@
 import { BUILTIN_GAMES, type GameType } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
+import { cameDown } from "@/lib/ready-step";
 import type { listMyMatches } from "@/lib/multiplayer.functions";
 
 export type Match = Awaited<ReturnType<typeof listMyMatches>>[number];
@@ -9,16 +10,35 @@ export const nameOf = (p: Name) => p?.display_name || p?.username || null;
 export const opponentOf = (m: Match): Name => (m.i_am === "host" ? m.guest : m.host) as Name;
 const myColor = (m: Match) => (m.i_am === "host" ? m.host_color : m.host_color === "w" ? "b" : "w");
 
+/** Whether it's this player's tap that starts the game. */
+export const myTap = (m: Match) => !(myColor(m) === "w" ? m.ready_w : m.ready_b);
+
+/** Their challenge came off the list because they never tapped Ready. For a day, it's still
+ *  among their games, one tap away from the lobby. */
+export const canPutBack = (m: Match, now = Date.now()) =>
+  m.i_am === "host" && cameDown(m) && !!m.finished_at && now - Date.parse(m.finished_at) < 86_400_000;
+
 /** What a game needs from its player, most pressing first. Null for one that's over. */
 export function stateOf(m: Match): { order: number; line: string; mine: boolean } | null {
-  if (m.status === "ready_check") return { order: 0, line: "Ready to start", mine: true };
+  if (m.status === "ready_check") return myTap(m) ? { order: 0, line: "Tap Ready to start", mine: true } : { order: 2, line: "About to start", mine: false };
   if (m.status === "active") {
     return m.turn === myColor(m) ? { order: 1, line: "Your move", mine: true } : { order: 2, line: "Their move", mine: false };
   }
   // Tapping it shows the link again.
   if (m.status === "open") return { order: 3, line: "Waiting for a player", mine: false };
+  if (canPutBack(m)) return { order: 4, line: "Put it back up", mine: false };
   return null;
 }
+
+/** How long a shared game we feature keeps the big card on Home. */
+const SPOTLIGHT_DAYS = 14;
+
+/** The newest shared game among the featured ones, while it's new: a holiday special takes
+ *  the big card, and gives it back by itself. */
+export const freshlyFeatured = <T extends { created_at: string }>(featured: T[], now = Date.now()): T | null =>
+  featured
+    .filter((g) => now - Date.parse(g.created_at) < SPOTLIGHT_DAYS * 86_400_000)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
 
 /** Games still going, the ones that wait on you first. */
 export const goingOn = (matches: Match[]) =>

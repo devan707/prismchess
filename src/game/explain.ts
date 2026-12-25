@@ -197,7 +197,8 @@ function shooting(def: PieceDef): string[] | null {
   }
   const where = [...groups.values()].map(({ n, dirs }) =>
     `${n.length > 2 && n[0] === 1 && n.at(-1) === n.length ? `up to ${count(n.length)}` : squaresAway(n)} away ${towards(dirs, !def.facesForward)}`);
-  return [`Instead of moving, it can shoot an enemy ${list(where)}. It stays where it is, and the shot flies over other pieces.`];
+  const [does, it] = def.fx?.shot === "snowball" ? ["throw a snowball at", "the snowball"] : ["shoot", "the shot"];
+  return [`Instead of moving, it can ${does} an enemy ${list(where)}. It stays where it is, and ${it} flies over other pieces.`];
 }
 
 function waysOf(def: PieceDef): Way[] | null {
@@ -241,6 +242,7 @@ const LINE = 36;
 export function inShort(def: PieceDef): string {
   if (PIECE_LIBRARY[def.id]) return SHORT[def.id] ?? def.name;
   if (def.immobile) return "Never moves";
+  if (def.special === "pawn") return !def.rangedCapture ? SHORT.P : def.fx?.shot === "snowball" ? "A pawn that throws snowballs" : "A pawn that can also shoot";
   const ways = def.special ? null : waysOf(def);
   if (!ways?.length) return ways && def.rangedCapture ? "Stays put and shoots" : "Tap to see what it does";
   const said = join(ways).map((w) => {
@@ -263,7 +265,13 @@ const tight = (s: string) => s.replace("in a straight line", "straight").replace
  *  game's own pieces, which have their own text, and for anything these words can't
  *  describe exactly. */
 export function movesInWords(def: PieceDef | undefined): string[] | null {
-  if (!def || PIECE_LIBRARY[def.id] || def.special || def.immobile) return null;
+  if (!def || PIECE_LIBRARY[def.id] || def.immobile) return null;
+  // A pawn with a name of its own, and maybe a throw or a shot.
+  if (def.special === "pawn") {
+    const shots = shooting(def);
+    return shots && [...PIECE_LINES.P, ...shots];
+  }
+  if (def.special) return null;
   const ways = waysOf(def);
   const shots = shooting(def);
   if (!ways || !shots || (!ways.length && !shots.length)) return null;
@@ -295,6 +303,9 @@ export const startingIds = (d: Design): PieceId[] => [...new Set([
   ...[d.reserves?.w, d.reserves?.b].flatMap((r) => Object.keys(r ?? {}).filter((id) => (r?.[id] ?? 0) > 0)),
 ])];
 
+/** Pawns, Snowmen. */
+const many = (name: string) => (/man$/i.test(name) ? name.replace(/an$/, "en") : `${name}s`);
+
 /** The rules of a whole game that a new player would ask about. */
 export function rulesInWords(design: Design): string[] {
   const registry = buildRegistry(design.customPieces);
@@ -309,10 +320,12 @@ export function rulesInWords(design: Design): string[] {
   if (canCastle(design)) out.push("You can castle, as in normal chess.");
   else if (!jugg && design.placements.some((p) => p.pieceId === "K")) out.push("There's no castling in this game.");
   if (jugg) out.push(`The ${name("K")} can castle with a ${name("J")}: he jumps 3 squares toward it, and it lands on the 2 squares he crossed. Neither may have moved, and the squares between them must be empty.`);
-  const pawns = ["P", "S"].filter((id) => design.placements.some((p) => p.pieceId === id));
+  const pawns = [...new Set(design.placements.map((p) => p.pieceId))]
+    .filter((id) => ["pawn", "shapeshifter"].includes(registry[id]?.special ?? ""))
+    .sort((a, b) => +(b === "P") - +(a === "P"));
   if (pawns.length) {
     const into = promotionOptionsFor({ registry, startingPieceIds: startingIds(design) }).map(name);
-    if (into.length) out.push(`${list(pawns.map((id) => `${name(id)}s`), "and")} that reach the far end turn into another piece: ${list(into)}.`);
+    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach the far end turn into another piece: ${list(into)}.`);
   }
   for (const id of new Set([...Object.keys(design.reserves?.w ?? {}), ...Object.keys(design.reserves?.b ?? {})])) {
     const [w, b] = [design.reserves.w?.[id] ?? 0, design.reserves.b?.[id] ?? 0];

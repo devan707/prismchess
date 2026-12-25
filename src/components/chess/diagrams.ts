@@ -20,14 +20,14 @@ export interface Scenario {
   caption: string;
 }
 
-interface Diagram {
+export interface Diagram {
   rows: number;
   cols: number;
   /** Center squares occupied by the piece itself (usually 1). */
   center: Array<{ r: number; c: number }>;
   markers: Array<{ r: number; c: number; type: Marker }>;
-  /** The word for this piece's magic, as in "Raises". */
-  magic?: string;
+  /** This piece's magic in a few words, and which of the board's marks shows it. */
+  magic?: { words: string; mark: "swap" | "raise" | "prism" };
   /** Pieces of its own side, to show what the magic is for. */
   friends?: Array<{ r: number; c: number; id: PieceId }>;
   /** Optional worked example with friendlies/enemies, for path-dependent pieces. */
@@ -120,7 +120,7 @@ export function buildDiagram(id: PieceId): Diagram | null {
       // Necromancer: 1 diagonal, to move or to take. Raises a fallen piece on any square beside it.
       for (const [dr, dc] of DIAG) markers.push({ r: cr + dr, c: cc + dc, type: "b" });
       for (const [dr, dc] of ALL8) markers.push({ r: cr + dr, c: cc + dc, type: "g" });
-      return { rows, cols, center, markers, magic: "Raises a fallen piece" };
+      return { rows, cols, center, markers, magic: { words: "Raises a fallen piece", mark: "raise" } };
     case "Z": {
       // Assassin: every turn is a 3-step infiltration. There is NO single
       // king-step mode — the final landing is always ≥ 2 squares (Chebyshev)
@@ -274,7 +274,7 @@ export function buildDiagram(id: PieceId): Diagram | null {
           { r: 1, c: 4, id: "R" },
           { r: 4, c: 3, id: "P" },
         ],
-        magic: "Swaps places",
+        magic: { words: "Swaps places", mark: "swap" },
       };
     case "Y": {
       // 3x3 with the Prism in the center; all 8 neighbors are the rainbow aura.
@@ -286,7 +286,7 @@ export function buildDiagram(id: PieceId): Diagram | null {
         cols: 3,
         center: [{ r: cr2, c: cc2 }],
         markers: m,
-        magic: "Changes a piece's color",
+        magic: { words: "Changes a piece's color", mark: "prism" },
       };
     }
     default:

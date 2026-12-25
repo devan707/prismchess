@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { NameBadges } from "@/components/badges/BadgePicture";
 import { Avatar } from "@/components/forum/parts";
 import { ChevronRight, Gamepad2, Megaphone, MessageSquare, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,10 @@ export function Forum() {
                       <span className="title-card line-clamp-2">{t.title}</span>
                       <span className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{t.preview}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                        <span className="max-w-40 truncate">{t.author?.name ?? "Former player"}</span>
+                        <span className="inline-flex min-w-0 items-center gap-1">
+                          <span className="max-w-40 truncate">{t.author?.name ?? "Former player"}</span>
+                          <NameBadges ids={t.author?.badges} />
+                        </span>
                         <span>{when(t.last_activity_at)}</span>
                         {t.shared_design_name && (
                           <span className="inline-flex min-w-0 items-center gap-1"><Gamepad2 className="h-3 w-3" aria-hidden /><span className="truncate">{t.shared_design_name}</span></span>

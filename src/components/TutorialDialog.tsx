@@ -20,6 +20,8 @@ interface Props {
   design: Design;
   /** Opened again during a game, so the last button only closes it. */
   playing?: boolean;
+  /** What the last button says instead. */
+  done?: string;
 }
 
 export function TutorialDialog({
@@ -30,6 +32,7 @@ export function TutorialDialog({
   onOpenChange,
   design,
   playing,
+  done,
 }: Props) {
   const [idx, setIdx] = useState(0);
   const slides = useMemo(() => shownSlides(tutorial, design), [tutorial, design]);
@@ -143,7 +146,7 @@ export function TutorialDialog({
           </span>
           {last ? (
             <Button size="sm" onClick={close}>
-              {playing ? "Back to the game" : "Start playing"}
+              {done ?? (playing ? "Back to the game" : "Start playing")}
             </Button>
           ) : (
             <Button size="sm" onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}>

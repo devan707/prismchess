@@ -19,7 +19,11 @@ export type AttackFx =
   | "chomp"
   | "shark"
   | "fire"
-  | "burst";
+  | "burst"
+  | "snowball";
+
+/** What a piece can sound like as it moves. */
+export type MoveSound = "jingle";
 
 /** `PieceDef.fx`. Plain JSON. Leave a field out to get the usual animation. */
 export interface PieceFx {
@@ -27,4 +31,6 @@ export interface PieceFx {
   shot?: AttackFx;
   /** When it captures by moving onto the square. */
   capture?: AttackFx;
+  /** Heard whenever it moves. */
+  move?: MoveSound;
 }

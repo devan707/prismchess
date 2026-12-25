@@ -2923,11 +2923,12 @@ export async function makeBoard(
   };
 
   // ---------- what the player needs to see: the last move, the piece in hand, where it can go
+  // the colors are those of the flat board's marks (--board-legal and the others in styles.css)
   const paints = {
-      move: ["#7fd0a4", 0.36, 0.95],
+      move: ["#00cad7", 0.36, 0.95],
       attack: ["#ffa53d", 0.36, 0.95],
       castle: ["#ff9a2b", 0.44, 1],
-      capture: ["#f0705a", 0.98, 0.95],
+      capture: ["#ff4147", 0.98, 0.95],
       last: ["#a9d6bd", 0.985, 0.26],
       hand: ["#e8f4ff", 0.985, 0.42],
       check: ["#ff6b57", 1.5, 0.8],
@@ -2969,13 +2970,14 @@ export async function makeBoard(
     signPaints = {},
     signs = new THREE.Group();
   world.add(signs);
-  let shown = { last: [], targets: [], hand: null, check: null };
+  let shown = { last: [], targets: [], hand: null, check: null, quiet: false };
   // through: the same sign, faintly, where a piece stands in front of it
-  const paintOf = (what, through) =>
-    (signPaints[what + through] ??= new THREE.MeshBasicMaterial({
+  // quiet: someone only looks at where a piece could go
+  const paintOf = (what, through, quiet) =>
+    (signPaints[what + through + quiet] ??= new THREE.MeshBasicMaterial({
       map: what === "check" ? dot : shapes[shapeOf[what]],
       color: paints[what][0],
-      opacity: paints[what][2] * (through ? 0.3 : 1),
+      opacity: paints[what][2] * (through ? 0.3 : 1) * (quiet ? 0.5 : 1),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
@@ -2983,7 +2985,7 @@ export async function makeBoard(
     }));
   const sign = (what, m, i = 0) => {
     for (const through of what === "last" || what === "check" ? [false] : [false, true]) {
-      const o = new THREE.Mesh(plate, paintOf(what, through));
+      const o = new THREE.Mesh(plate, paintOf(what, through, shown.quiet && what !== "last" && what !== "check"));
       o.rotation.x = -Math.PI / 2;
       o.scale.setScalar(paints[what][1]);
       o.position.copy(spot(m)).setY(0.012 + i * 0.002);

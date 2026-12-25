@@ -31,7 +31,7 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
   if (!deep) return <Board {...board} />;
   const goFlat = () => flatten(game);
   const { state, humanColor, flipped, legalFor, onMove, disabled } = board;
-  const { onSelectionChange, allowEnemyInspect, showHints } = board;
+  const { onSelectionChange, allowEnemyInspect, showHints, explore } = board;
   const position = { state, humanColor, flipped, legalFor, onMove, disabled };
   return (
     <Catch onError={goFlat} instead={<Board {...board} />}>
@@ -48,7 +48,7 @@ export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: P
       >
         <Board3D
           {...position}
-          {...{ onSelectionChange, allowEnemyInspect, showHints, hurry, ending, onBusy }}
+          {...{ onSelectionChange, allowEnemyInspect, showHints, explore, hurry, ending, onBusy }}
           onFail={goFlat}
           tools={BOARD_TOOLS}
         />

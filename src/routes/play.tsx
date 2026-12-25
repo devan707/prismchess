@@ -44,6 +44,9 @@ import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
 import { EmailAsk } from "@/components/EmailAsk";
 import { emailAskAudience, type EmailAskAudience } from "@/lib/email-ask";
+import { PresentCard } from "@/components/badges/PresentCard";
+import { usePresent } from "@/components/badges/usePresent";
+import { wasPlayed } from "@/lib/badges";
 import { FirstGame } from "@/components/prompts/FirstGame";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
@@ -53,9 +56,10 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
+import { Gift, Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
+import { EndTool } from "@/components/chess/EndTool";
 import { ask } from "@/components/ui/ask";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
@@ -279,6 +283,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     return () => { cancelled = true; };
   }, [terminal, started, outcome?.reason]);
 
+  // A game that brings a present shows that, and asks nothing else.
+  const [present, badgeKept] = usePresent(design, terminal && wasPlayed(state.history.length, outcome?.reason));
+
   // Persist the finished solo game once (if the user is signed in).
   const recordSoloFn = useServerFn(recordSoloGame);
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -395,6 +402,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             dropTargets={dropTargets}
             onDrop={(id, to) => viewingPast ? false : tryDrop(id, to)}
             disabled={viewingPast || terminal}
+            explore={viewingPast ? "You're looking back. Go forward to make a move." : "This game is over."}
             onSelectionChange={handleSelectionChange}
             allowEnemyInspect={enemyInspect}
             showHints={showHints}
@@ -435,8 +443,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
-              {firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
-              {askEmail && (
+              {present && <PresentCard present={present} onKept={badgeKept} className="scroll-mb-3" />}
+              {!present && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
+              {!present && askEmail && (
                 <div className="rounded-lg border p-3">
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
@@ -444,7 +453,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
-                <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
+                <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
                   <Brain /> {standard ? "Review" : "Review with AI"}
                 </Button>
@@ -496,12 +505,24 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           <>
             <GameTool icon={RefreshCw} label="New game" onClick={handleNewGame} />
             <GameTool icon={Brain} label="Review" onClick={() => setReviewOpen(true)} />
+            {present && !present.kept && endSeen && <GameTool icon={Gift} label="Present" onClick={() => { setReviewOpen(false); setTalkOpen(false); setShowEndModal(true); }} />}
           </>
         ) : (
           !clockSetting && <GameTool icon={Undo} label="Take back" onClick={takeback} disabled={!canTakeBack || viewingPast} />
         )}
         <TimelineTools timeline={timeline} />
         <span id={BOARD_TOOLS} className="contents" />
+        {!terminal && (
+          <EndTool
+            label="End"
+            title="End or leave the game"
+            ways={[
+              ...(standard ? [{ icon: Handshake, label: offering ? "Asking…" : "Offer a draw", line: "If the computer says yes, nobody wins.", onPick: () => void handleDraw(), disabled: !canOfferDraw }] : []),
+              { icon: Flag, label: "Resign", line: "The computer gets the win.", onPick: () => void handleResign(), danger: true },
+              { icon: DoorOpen, label: "Leave the game", line: "It isn't saved, so you'd start over.", onPick: () => void handleQuit() },
+            ]}
+          />
+        )}
         <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
           <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
           <SheetContent className="overflow-y-auto">
