@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { canShow3D } from "@/board3d/prefs";
+import { NO_3D } from "@/components/chess/GameBoard";
 import { Bot, Play, UserPlus, Users } from "@/components/icons";
 import { InviteReady } from "@/components/multiplayer/InviteReady";
 import { Button } from "@/components/ui/button";
@@ -31,11 +33,14 @@ const START_LABEL: Record<Opponent, string> = {
   online: "Find a game",
 };
 
-/** Everything to choose before a normal game of chess, on one page. */
-export function ChessScreen() {
+/** Everything to choose before a normal game of chess, on one page. deep: the game opens in 3D. */
+export function ChessScreen({ deep = false }: { deep?: boolean }) {
   const [setup, setSetup] = useState<ChessSetup>(DEFAULT_SETUP);
   useEffect(() => setSetup(loadSetup()), []);
-  const { start, busy, invite, closeInvite } = useStartChess();
+  const { start, busy, invite, closeInvite } = useStartChess(deep);
+  // Only the browser knows, so the page starts out as if it can.
+  const [flatOnly, setFlatOnly] = useState(false);
+  useEffect(() => setFlatOnly(deep && !canShow3D()), [deep]);
 
   const change = (patch: Partial<ChessSetup>) => {
     const next = { ...setup, ...patch };
@@ -48,6 +53,11 @@ export function ChessScreen() {
 
   return (
     <div className="space-y-5">
+      {flatOnly && (
+        <p role="status" className="rounded-xl border bg-card px-4 py-3 text-sm">
+          {NO_3D} Here the game opens on the flat board.
+        </p>
+      )}
       <Tiles
         title="Who do you play?"
         value={setup.opponent}
@@ -112,7 +122,13 @@ export function ChessScreen() {
           { value: "b", label: "Black" },
         ]}
       />
-      <LooksRow />
+      {deep ? (
+        <p className="px-1 text-sm text-muted-foreground">
+          Crystal against dark marble. You can go back to the flat board at any time in the game.
+        </p>
+      ) : (
+        <LooksRow />
+      )}
 
       {setup.opponent === "online" && (
         <p className="px-1 text-sm text-muted-foreground">

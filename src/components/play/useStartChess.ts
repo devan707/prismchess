@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
+import { open3D } from "@/board3d/prefs";
 import type { CreatedGame } from "@/components/multiplayer/InviteReady";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { STANDARD_ID, STANDARD_NAME, standardDesign } from "@/game/standard";
@@ -14,8 +15,9 @@ import { createChallenge, joinMatch } from "@/lib/multiplayer.functions";
 const plainError = (e: unknown) =>
   e instanceof Error && e.message && !/^\s*[[{]/.test(e.message) ? e.message : "Couldn't start the game. Try again.";
 
-/** Starts normal chess from the choices on the Chess screen. */
-export function useStartChess() {
+/** Starts normal chess from the choices on the Chess screen. deep: from 3D chess, so the game
+ *  opens on the 3D board and leaves the player's usual board alone. */
+export function useStartChess(deep = false) {
   const navigate = useNavigate();
   const create = useServerFn(createChallenge);
   const find = useServerFn(findOpenChess);
@@ -23,8 +25,11 @@ export function useStartChess() {
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<CreatedGame | null>(null);
 
-  const signIn = () => navigate({ to: "/auth", search: { redirect: "/chess" } as never });
-  const board = (matchId: string) => navigate({ to: "/multiplayer/$matchId", params: { matchId } });
+  const signIn = () => navigate({ to: "/auth", search: { redirect: deep ? "/3d-chess" : "/chess" } as never });
+  const board = (matchId: string) => {
+    if (deep) open3D(matchId);
+    return navigate({ to: "/multiplayer/$matchId", params: { matchId } });
+  };
   const post = (s: ChessSetup, visibility: "link" | "public") =>
     create({
       data: {
@@ -38,13 +43,16 @@ export function useStartChess() {
 
   const withComputer = (s: ChessSetup) => {
     saveDesign(standardDesign());
-    saveCurrentMeta({ id: `builtin:${STANDARD_ID}`, name: STANDARD_NAME, setup: s });
+    const game = deep ? `computer:${Date.now()}` : undefined;
+    if (game) open3D(game);
+    saveCurrentMeta({ id: `builtin:${STANDARD_ID}`, name: STANDARD_NAME, setup: s, board: game });
     navigate({ to: "/play" });
   };
 
   const withFriend = async (s: ChessSetup) => {
     const player = await ensurePlayer();
     const res = await post(s, "link");
+    if (deep) open3D(res.id);
     setInvite({
       id: res.id,
       url: `${window.location.origin}/multiplayer/join/${encodeURIComponent(res.shareToken)}`,

@@ -301,6 +301,8 @@ export interface CurrentGameMeta {
   tutorial?: { slides: Array<{ title: string; body?: string; bullets?: string[]; pieceId?: string }> };
   /** Set when the game was started from the Chess screen. */
   setup?: ChessSetup;
+  /** Set when it was started from 3D chess: the game has its own board, kept under this name. */
+  board?: string;
 }
 export function saveCurrentMeta(meta: CurrentGameMeta) {
   try { sessionStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}

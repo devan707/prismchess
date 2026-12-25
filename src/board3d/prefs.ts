@@ -30,14 +30,65 @@ function kept<T extends string>(key: string, usual: T, allowed: readonly T[]) {
     listeners.add(l);
     return () => void listeners.delete(l);
   };
-  return { save, use: () => useSyncExternalStore(listen, read, () => usual) };
+  const changed = () => listeners.forEach((l) => l());
+  return { save, read, listen, changed, use: () => useSyncExternalStore(listen, read, () => usual) };
 }
 
-const board = kept("play:board", "2d", ["2d", "3d"] as const);
+export type BoardChoice = "2d" | "3d";
+const usual = kept<BoardChoice>("play:board", "2d", ["2d", "3d"]);
+
+/** A game begun from "3D chess" has a board of its own, so the player's usual
+ *  choice stays as it was. Kept by game: online games can run for days. */
+const OWN = "play:game-boards";
+const MOST = 30;
+type Own = Record<string, BoardChoice>;
+/** For browsers that refuse to store anything: lasts for this visit. */
+let own: Own | null = null;
+const readOwn = (): Own => {
+  if (own) return own;
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(OWN) ?? "{}");
+    own = saved && typeof saved === "object" ? { ...(saved as Own) } : {};
+  } catch {
+    own = {};
+  }
+  return own;
+};
+const saveOwn = (game: string, v: BoardChoice) => {
+  const rest = Object.entries(readOwn()).filter(([k]) => k !== game);
+  own = Object.fromEntries([...rest, [game, v]].slice(-MOST));
+  try {
+    localStorage.setItem(OWN, JSON.stringify(own));
+  } catch {
+    /* private mode */
+  }
+  usual.changed();
+};
+const ownBoard = (game?: string): BoardChoice | null => {
+  const v = game === undefined ? null : readOwn()[game];
+  return v === "2d" || v === "3d" ? v : null;
+};
+
+/** Gives this game its own board, and opens it in 3D. */
+export const open3D = (game: string) => saveOwn(game, "3d");
+/** A rematch goes on with the board of the game before it. */
+export function carryBoard(from: string, to: string) {
+  const v = ownBoard(from);
+  if (v && !ownBoard(to)) saveOwn(to, v);
+}
+/** The switch in a game: only this game when it has its own board, or the usual choice. */
+export const saveBoard = (v: BoardChoice, game?: string) =>
+  game !== undefined && ownBoard(game) ? saveOwn(game, v) : usual.save(v);
+export const useBoardChoice = (game?: string): BoardChoice =>
+  useSyncExternalStore(
+    usual.listen,
+    () => ownBoard(game) ?? usual.read(),
+    () => "2d",
+  );
+
 const view = kept<View>("play:3d-scenes", "cinematic", ["quick", "cinematic"]);
 
-export const saveBoard = board.save;
-export const useBoardChoice = board.use;
 export const saveScenes = view.save;
 export const useScenes = view.use;
 

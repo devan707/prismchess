@@ -8,6 +8,7 @@ import { PageBar } from "@/components/shell/PageBar";
 import { ask, askText } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
+import { carryBoard } from "@/board3d/prefs";
 import { BoardTool, GameBoard } from "@/components/chess/GameBoard";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
@@ -181,9 +182,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const [rematchBusy, setRematchBusy] = useState(false);
   useEffect(() => {
     if (rematchNewMatchId) {
+      carryBoard(matchId, rematchNewMatchId);
       navigate({ to: "/multiplayer/$matchId", params: { matchId: rematchNewMatchId } });
     }
-  }, [rematchNewMatchId, navigate]);
+  }, [matchId, rematchNewMatchId, navigate]);
 
 
   const opponentColor: Color = myColor === "w" ? "b" : "w";
@@ -395,6 +397,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
         <GameBoard
           standard={standard}
+          game={matchId}
           hurry={match.time_control !== "3day"}
           ending={ending}
           state={state}
@@ -507,7 +510,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
       )}
       <GameTools>
-        <BoardTool standard={standard} />
+        <BoardTool standard={standard} game={matchId} />
         <LookSheet
           art={match.design.art}
           rows={state.rows}

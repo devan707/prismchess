@@ -93,7 +93,7 @@ function PlayRoute() {
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} name={meta?.name ?? `${design.rows}×${design.cols} game`} setup={meta?.setup} onAskingSettings={setAskingSettings} />
+      <Play design={design} name={meta?.name ?? `${design.rows}×${design.cols} game`} setup={meta?.setup} board={meta?.board} onAskingSettings={setAskingSettings} />
       {meta && tutorial && (
         <TutorialDialog
           gameId={meta.id}
@@ -109,7 +109,7 @@ function PlayRoute() {
   );
 }
 
-function Play({ design, name, setup, onAskingSettings }: { design: Design; name: string; setup?: ChessSetup; onAskingSettings: (open: boolean) => void }) {
+function Play({ design, name, setup, board: boardGame, onAskingSettings }: { design: Design; name: string; setup?: ChessSetup; board?: string; onAskingSettings: (open: boolean) => void }) {
   const [humanColor, setHumanColor] = useState<Color>(() => (setup ? drawColor(setup.color) : "w"));
   // Initialise from saved defaults so the user's profile prefs apply on first render.
   const initialPrefs = useMemo(() => loadDefaultPrefs(), []);
@@ -157,6 +157,7 @@ function Play({ design, name, setup, onAskingSettings }: { design: Design; name:
         tipsOn={tipsOn}
         design={designMemo}
         name={name}
+        boardGame={boardGame}
         flipped={flipped}
         setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); if (!setup) openPreGame(); }}
         setDifficulty={setDifficulty}
@@ -194,6 +195,8 @@ interface GVProps {
   design: Design;
   /** What the game is called. */
   name: string;
+  /** Set for a game begun from 3D chess: see board3d/prefs. */
+  boardGame?: string;
   flipped: boolean;
   setHumanColor: (c: Color) => void;
   setDifficulty: (d: Difficulty) => void;
@@ -203,7 +206,7 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tipsOn, design, name, boardGame, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
   const game = useGame({ humanColor, difficulty, design, clock: clockSetting });
   const {
@@ -395,6 +398,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
         )}
         <GameBoard
           standard={standard}
+          game={boardGame}
           hurry={!!clockSetting}
           ending={outcome}
           onBusy={setScenePlaying}
@@ -582,7 +586,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
       />
 
       <GameTools>
-        <BoardTool standard={standard} />
+        <BoardTool standard={standard} game={boardGame} />
         <GameTool icon={Info} label="Tips" on={tipsOn} onClick={() => setTipsOn(!tipsOn)} />
         <Sheet>
           <SheetTrigger asChild><GameTool icon={ScrollText} label="Moves" /></SheetTrigger>

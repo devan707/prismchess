@@ -6,6 +6,7 @@ import { shatter, shatterGently, rng } from "./shatter.js";
 import { ENDS, launch, step, ss, mix, clamp, flex } from "./motion.js";
 import {
   SET,
+  SIZE,
   REACH,
   attackPose,
   contact,
@@ -557,7 +558,7 @@ export async function makeBoard(
     mirror.add(twin);
     // its flat picture, for the view from above
     const i = ["king", "queen", "rook", "bishop", "knight", "pawn"].indexOf(type),
-      g = new THREE.PlaneGeometry(0.74, 0.74),
+      g = new THREE.PlaneGeometry(0.74 * SIZE, 0.74 * SIZE),
       q = g.attributes.uv,
       v0 = side === "white" ? 0.5 : 0;
     for (let k = 0; k < 4; k++) q.setXY(k, (i + q.getX(k)) / 6, v0 + q.getY(k) / 2);

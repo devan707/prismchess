@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as R3dChessRouteImport } from './routes/3d-chess'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChessRouteImport } from './routes/chess'
@@ -63,6 +64,11 @@ import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const R3dChessRoute = R3dChessRouteImport.update({
+  id: '/3d-chess',
+  path: '/3d-chess',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -323,6 +329,7 @@ const ApiPublicShareImgSplatRoute = ApiPublicShareImgSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/3d-chess': typeof R3dChessRoute
   '/auth': typeof AuthRoute
   '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
@@ -374,6 +381,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/3d-chess': typeof R3dChessRoute
   '/auth': typeof AuthRoute
   '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
@@ -425,6 +433,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/3d-chess': typeof R3dChessRoute
   '/auth': typeof AuthRoute
   '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/3d-chess'
     | '/auth'
     | '/chess'
     | '/create'
@@ -529,6 +539,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/3d-chess'
     | '/auth'
     | '/chess'
     | '/create'
@@ -579,6 +590,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/3d-chess'
     | '/auth'
     | '/chess'
     | '/create'
@@ -632,6 +644,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  R3dChessRoute: typeof R3dChessRoute
   AuthRoute: typeof AuthRoute
   ChessRoute: typeof ChessRoute
   CreateRoute: typeof CreateRoute
@@ -668,6 +681,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/3d-chess': {
+      id: '/3d-chess'
+      path: '/3d-chess'
+      fullPath: '/3d-chess'
+      preLoaderRoute: typeof R3dChessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -1093,6 +1113,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  R3dChessRoute: R3dChessRoute,
   AuthRoute: AuthRoute,
   ChessRoute: ChessRoute,
   CreateRoute: CreateRoute,

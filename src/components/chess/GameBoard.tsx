@@ -13,21 +13,24 @@ type Deep = ComponentProps<typeof Board3D>;
 interface Props extends Flat, Pick<Deep, "hurry" | "ending" | "onBusy"> {
   /** Normal chess. Only that has a 3D board. */
   standard: boolean;
+  /** Which game this is, for games begun from "3D chess". */
+  game?: string;
 }
 
 /** Back to the 2D board, in the middle of a game too. Nothing about the game changes. */
-function goFlat() {
-  saveBoard("2d");
+function flatten(game?: string) {
+  saveBoard("2d", game);
   toast.message("This device couldn't show the 3D board, so here's the 2D one.");
 }
 
 /** A game's board: 2D, or 3D when the player picked it. */
-export function GameBoard({ standard, hurry, ending, onBusy, ...board }: Props) {
-  const deep = useBoardChoice() === "3d" && standard && canShow3D();
+export function GameBoard({ standard, game, hurry, ending, onBusy, ...board }: Props) {
+  const deep = useBoardChoice(game) === "3d" && standard && canShow3D();
   if (!deep) return <Board {...board} />;
+  const goFlat = () => flatten(game);
   const { state, humanColor, flipped, legalFor, onMove, disabled } = board;
   const { onSelectionChange, allowEnemyInspect, showHints } = board;
-  const game = { state, humanColor, flipped, legalFor, onMove, disabled };
+  const position = { state, humanColor, flipped, legalFor, onMove, disabled };
   return (
     <Catch onError={goFlat} instead={<Board {...board} />}>
       <Suspense
@@ -41,7 +44,7 @@ export function GameBoard({ standard, hurry, ending, onBusy, ...board }: Props) 
         }
       >
         <Board3D
-          {...game}
+          {...position}
           {...{ onSelectionChange, allowEnemyInspect, showHints, hurry, ending, onBusy }}
           onFail={goFlat}
         />
@@ -54,12 +57,12 @@ export function GameBoard({ standard, hurry, ending, onBusy, ...board }: Props) 
 export const NO_3D = "This browser can't show 3D. Try Chrome, or another phone.";
 
 /** The switch among a game's tools. Nothing in games that have no 3D board. */
-export function BoardTool({ standard }: { standard: boolean }) {
-  const deep = useBoardChoice() === "3d" && canShow3D();
+export function BoardTool({ standard, game }: { standard: boolean; game?: string }) {
+  const deep = useBoardChoice(game) === "3d" && canShow3D();
   if (!standard) return null;
   const change = () => {
     if (!canShow3D()) return void toast.message(NO_3D);
-    saveBoard(deep ? "2d" : "3d");
+    saveBoard(deep ? "2d" : "3d", game);
   };
   return <GameTool icon={Box} label={deep ? "2D board" : "3D board"} onClick={change} />;
 }

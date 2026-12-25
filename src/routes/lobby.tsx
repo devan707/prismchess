@@ -16,6 +16,7 @@ export const Route = createFileRoute("/lobby")({
 
 const DOORS = [
   { to: "/chess" as const, name: "Chess", line: "The game you know, at your speed.", picture: "classic-wide" },
+  { to: "/3d-chess" as const, name: "3D chess", line: "The same game on a board you can turn.", picture: "deep-wide" },
   { to: "/variants" as const, name: "Variants", line: "Menagerie, Mini Chess, your saved games.", picture: "menagerie-wide" },
 ];
 
