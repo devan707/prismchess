@@ -9,6 +9,7 @@ import { menuPicture } from "@/components/menuPicture";
 import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { GameTile } from "@/components/play/GameTile";
 import { OpenChallenges } from "@/components/play/OpenChallenges";
+import { Try3D } from "@/components/play/Try3D";
 import { AppShell } from "@/components/shell/AppShell";
 import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
 import { Card } from "@/components/ui/card";
@@ -81,6 +82,7 @@ function PlayPage() {
             </Link>
             <Soon3D signedIn={player} />
           </div>
+          <Try3D />
         </Section>
         <div id="signature" className="scroll-mt-16">
           <Section title="Signature games">
