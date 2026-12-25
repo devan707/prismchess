@@ -60,6 +60,7 @@ export function SpeedPick({ value, onChange, person }: {
               <input
                 id="pick-minutes" type="number" inputMode="numeric" min={1} max={MAX_MINUTES} autoFocus
                 value={own}
+                onFocus={(e) => e.target.select()} // so typing replaces the old number
                 onChange={(e) => type(e.target.value)}
                 onBlur={() => setOwn(null)}
                 className="h-11 w-full rounded-md border bg-card px-3 text-base"
