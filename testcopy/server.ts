@@ -205,7 +205,9 @@ const SLOW = `<script>(() => {
 })()</script>`;
 // Names every square for a browser that is driven by words. On after /try?squares=1, for that browser only.
 const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
-const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: second update</a></div>`;
+// /lobby?box=1 presses "Post a challenge" by itself.
+const BOX = `<script>{const t=setInterval(()=>{if(document.querySelector("[role=dialog]"))return clearInterval(t);[...document.querySelectorAll("main button,button")].find(b=>b.textContent.trim()==="Post a challenge")?.click()},400);setTimeout(()=>clearInterval(t),15000)}</script>`;
+const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: challenges</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
@@ -234,13 +236,12 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 const NEWS: Array<[string, string, string]> = [
-  ["/try?g=3d", "3D chess", "New king, queen and bishop. The white pieces have bright heads and a darker foot."],
-  ["/try?g=alien", "Alien Invasion", "Before your first tap, a line says to tap a piece. After it, the bar says \"Tap for more\"."],
-  ["/chess", "Classic Chess", "The last two moves are under the board, and a speaker at the top turns all sound off or on."],
-  ["/chess", "The computer player", "Beginner, Easy and Medium choose moves like a person. After the game, the review knows book moves and misses."],
-  ["/", "Loading screen", "Opens the game in a new tab. The picture comes up right away and stays about 1.5 seconds."],
+  ["/players?as=1&to=/lobby?box=1", "Make a challenge", "Opens at the box. Your game has a cover, Details and Change."],
+  ["/players?as=1&to=/lobby", "Look before you join", "Open challenges on the Play page have Details too."],
+  ["/players?as=1&to=/multiplayer", "The Online games page", "The same Details, in the full list of challenges."],
+  ["/players?as=out&to=/lobby", "Without an account", "A visitor can look at a challenge too. Joining asks them to sign in."],
 ];
-const tries = () => page(`<h1>The second update</h1><p>Nothing here touches the live game. What's new since last night:</p>${NEWS.map(([to, name, line]) => `<a class="b" href="${to}"${to === "/" ? ' target="_blank" rel="noopener"' : ""}>${name}<br><small>${line}</small></a>`).join("")}<p>The app icon is black now. To see it, open the game from the button above and pick Add to Home screen in your browser's menu.</p><h2>More games to play</h2>${Object.entries(ready).filter(([k]) => k !== "3d" && k !== "alien").map(([k, g]) => `<a class="b" href="/try?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a><h2>Already live since last night</h2><p>Small games that show one fix each.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<p><a href="/players">Pick a player first</a></p>`);
+const tries = () => page(`<h1>See the game before you play it</h1><p>Nothing here touches the live game, and the other players are made up.</p>${NEWS.map(([to, name, line]) => `<a class="b" href="${to}"${to === "/" ? ' target="_blank" rel="noopener"' : ""}>${name}<br><small>${line}</small></a>`).join("")}<h2>More games to play</h2>${Object.entries(ready).filter(([k]) => k !== "3d" && k !== "alien").map(([k, g]) => `<a class="b" href="/try?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a><h2>Already live since last night</h2><p>Small games that show one fix each.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<p><a href="/players">Pick a player first</a></p>`);
 async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
@@ -275,7 +276,7 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
     await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
   }
   if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/-]*(\?box=1)?$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // What this browser keeps: whether the notification worker registers, and how long pages and files stay stored, here and on the live game.
@@ -398,7 +399,7 @@ Bun.serve<WsData>({
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
     if (slow === "1") return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + SLOW, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     const named = (req.headers.get("cookie") ?? "").includes("squares=1");
-    return new HTMLRewriter().on("body", { element(el) { el.append(named ? BANNER + SQUARES : BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + (named ? SQUARES : "") + (u.searchParams.has("box") ? BOX : ""), { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
     open(ws) { sockets.add(ws); },
@@ -406,5 +407,16 @@ Bun.serve<WsData>({
     message(ws, raw) { hear(ws, String(raw)); },
   },
 });
+// A shared game with its own pieces and guide, and people waiting in the lobby.
+{
+  const who = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const alien = (games as any).alien.design, menagerie = (games as any).menagerie.design;
+  const guide = { generatedBy: "maker", slides: [{ title: "They came from the back row", body: "This page is the maker's own guide." }] };
+  await sql`insert into public.published_games(author_id, slug, name, description, design, tutorial) values (${who(2)}, 'alien-invasion-t1', 'Alien Invasion', 'Little green invaders against a normal army.', ${alien}::jsonb, ${guide}::jsonb)`;
+  const twisted = { ...alien, placements: alien.placements.slice(0, -1) };
+  await sql`insert into public.published_games(author_id, slug, name, description, design, is_hidden) values (${who(4)}, 'archived-game-t2', 'Archived Game', 'Should not be in any list.', ${twisted}::jsonb, true)`;
+  for (const [n, name, design, time, color] of [[2, "Alien Invasion", alien, "10min", "w"], [4, "Menagerie", menagerie, "3day", "b"], [5, "Archived Game", twisted, "5min+3s", "w"]] as const)
+    await sql`insert into public.matches(host_id, design, design_name, time_control, host_color, visibility, white_time_ms, black_time_ms, turn, expires_at) values (${who(n)}, ${design}::jsonb, ${name}, ${time}, ${color}, 'public', 600000, 600000, 'w', now() + interval '30 days')`;
+}
 pollChanges();
 console.log("test copy ready on", PORT);
