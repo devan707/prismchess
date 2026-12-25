@@ -19,6 +19,7 @@ import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { GameTutorial } from "@/game/tutorials";
 import { SupportForm } from "@/components/SupportForm";
+import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const Route = createFileRoute("/help")({
   head: () => ({
@@ -97,6 +98,7 @@ function HelpPage() {
               <li>Tap any piece during a game to see legal moves. The <strong>Info</strong> toggle in the game's top bar shows per-piece tips.</li>
               <li>Open <strong>Sandbox</strong> to design your own variant. Add a description and we'll generate a tutorial for it automatically.</li>
               <li>You can replay any tutorial here at any time.</li>
+              <li>Posting, sharing or playing with other people? Here are the <HouseRulesLink />.</li>
             </ul>
           </div>
         </section>
@@ -107,7 +109,7 @@ function HelpPage() {
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
             <SupportForm />
             <p className="text-xs text-muted-foreground">
-              Want something new for a piece you made? Use the special request box in the piece builder.
+              Want something new for a piece you made? Use the special request box in the piece builder. For a new board or chess set, open Looks and tap Request a skin.
             </p>
           </div>
         </section>

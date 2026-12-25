@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { PieceAvatarPicker } from "@/components/profile/PieceAvatarPicker";
 import { updateMyAvatar } from "@/lib/profile.functions";
 import { SYMBOLS } from "@/lib/symbols";
 
-/** Twelve symbols, one tap to wear one. A picture of their own is a link away. */
+/** Twelve symbols and every piece, one tap to wear one. A picture of their own is a link away. */
 export function PickSymbol({ onPicked, onLeave }: { onPicked: (sign: string) => void; onLeave?: () => void }) {
   const save = useServerFn(updateMyAvatar);
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,6 +41,9 @@ export function PickSymbol({ onPicked, onLeave }: { onPicked: (sign: string) => 
             <span aria-hidden>{sign}</span>
           </button>
         ))}
+      </div>
+      <div className="mt-2">
+        <PieceAvatarPicker onPick={(a) => void pick(a)} disabled={!!busy} />
       </div>
       {failed && <p role="alert" className="mt-2 text-sm text-destructive">Couldn't save that. Please try again.</p>}
       <Link to="/profile" onClick={onLeave} className="mt-1 inline-flex min-h-11 items-center text-sm text-muted-foreground underline hover:text-foreground">

@@ -10,6 +10,14 @@ const UsernameSchema = z
   .regex(/^[a-z0-9_]+$/, "Username must be lowercase letters, numbers, or underscores")
   .refine((u) => !isReservedUsername(u), { message: "That username isn't available." });
 
+/** One of our symbols, or a piece from the game's own art. */
+const AvatarSchema = z.string().max(80);
+async function checkAvatar(avatar: string | null | undefined) {
+  if (!avatar) return;
+  const { isKnownAvatar } = await import("@/looks/avatar");
+  if (!isKnownAvatar(avatar)) throw new Error("That picture isn't available. Pick another one.");
+}
+
 export const getMyProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -120,7 +128,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .object({
         username: UsernameSchema,
         display_name: z.string().min(1).max(60),
-        avatar: z.string().max(40).nullable().optional(),
+        avatar: AvatarSchema.nullable().optional(),
         avatar_url: z.string().url().max(1024).nullable().optional(),
         age_confirmed: z.literal(true),
         tos_version: z.string().min(1).max(40),
@@ -135,6 +143,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
     if (data.tos_version !== TOS_VERSION || data.privacy_version !== PRIVACY_VERSION) {
       throw new Error("Please review and accept the current Terms and Privacy Policy.");
     }
+    await checkAvatar(data.avatar);
     const { error } = await context.supabase
       .from("profiles")
       .update({
@@ -199,12 +208,13 @@ export const updateMyAvatar = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
       .object({
-        avatar: z.string().max(40).nullable().optional(),
+        avatar: AvatarSchema.nullable().optional(),
         avatar_url: z.string().url().max(1024).nullable().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await checkAvatar(data.avatar);
     const patch: { avatar?: string | null; avatar_url?: string | null } = {};
     if ("avatar" in data) patch.avatar = data.avatar ?? null;
     if ("avatar_url" in data) patch.avatar_url = data.avatar_url ?? null;

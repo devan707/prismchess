@@ -19,6 +19,7 @@ import { markLinkRead } from "@/lib/notifications.functions";
 import { putOnBoard, startOf } from "@/lib/playable";
 import type { Design, PieceDef } from "@/game/types";
 import { PostBody } from "@/components/announcements/PostBody";
+import { HiddenNote } from "@/components/HiddenNote";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { PieceById } from "@/components/chess/PieceGlyph";
 
@@ -223,6 +224,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
           </div>
         )}
         {topic.shared_piece && <SharedPiece piece={topic.shared_piece} />}
+        <HiddenNote hidden={topic.is_hidden} />
         {footer("topic", topic)}
       </article>
 
@@ -237,6 +239,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
               {editing === r.id
                 ? <EditBox body={r.body} onSave={(t) => onEdit("reply", r.id, t)} onCancel={() => setEditing(null)} />
                 : <div className="mt-3 break-words"><PostBody body={r.body} /></div>}
+              <HiddenNote hidden={r.is_hidden} />
               {footer("reply", r)}
             </li>
           ))}

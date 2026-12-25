@@ -29,7 +29,7 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
       form.set("file", blob, "cover.jpg");
       const res = await upload({ data: form });
       setCover({ url: res.url, status: res.status });
-      toast.success(res.status === "approved" ? "Your cover is up." : "Saved. Others see it once we approve it.");
+      toast.success(res.status === "approved" ? "Your cover is up." : "Saved. Others see it once we've looked at it.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "The picture didn't upload.");
     } finally {

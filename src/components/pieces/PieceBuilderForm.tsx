@@ -355,7 +355,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
             : `Saved "${name.trim()}" to your library`,
         );
       }
-      if (waiting) toast.message("You can use your picture right away. Others see it once we approve it.");
+      if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
       onSaved?.(row.id, def, visibility === "public" ? (row as { slug?: string }).slug : undefined);
       if (!isEdit) {
         // Reset for the next piece (creation mode only).
@@ -444,7 +444,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
               {!art && <ArtStatusNote status={artStatus} />}
               <p className="text-xs text-muted-foreground">
                 Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games
-                right away. Others see it once we approve it.
+                right away. Others see it once it passes a quick automatic check.
               </p>
             </div>
           )}

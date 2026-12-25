@@ -7,6 +7,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar, errorText, LikeButton, Loading, TopicLabels } from "@/components/forum/parts";
+import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRight, MessageSquare, Pin, Plus } from "@/components/icons";
@@ -73,6 +74,7 @@ function ForumPage() {
         ))}
       </nav>
       <TopicList key={section} section={section} first={Route.useLoaderData()} />
+      <p className="mt-6 px-1 text-xs text-muted-foreground"><HouseRulesLink /></p>
     </AppShell>
   );
 }
