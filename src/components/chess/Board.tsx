@@ -49,7 +49,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   // second king-step is still required (and the legal targets are painted).
   useEffect(() => {
     const ph = state.pendingHand;
-    if (ph) setSelected({ r: ph.r, c: ph.c });
+    if (!ph) return;
+    setSelected({ r: ph.r, c: ph.c });
+    // Once that turn is over, let go of the piece, or the other player is left
+    // looking at its moves.
+    return () => setSelected((s) => (s?.r === ph.r && s.c === ph.c ? null : s));
   }, [state.pendingHand?.r, state.pendingHand?.c]);
 
 
