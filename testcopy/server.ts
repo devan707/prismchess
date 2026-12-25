@@ -234,13 +234,18 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 const STEPS: Array<[string, string, string]> = [
-  ["/try?g=xmas", "Play as Santa", "Against the computer, Medium. Starts at once."],
+  ["/players?as=2&to=/try?g=mate", "Get the present as a player", "One move from winning. Move the queen to the square in front of Krampus, then open the present."],
+  ["/players?as=out&to=/try?g=mate", "Get it as a visitor", "The same, without an account. Pick a badge, then make an account with any made-up email."],
+  ["/players?as=5&to=/try?g=mate", "Someone who already has one", "Sir Blunder kept Krampus, so no present comes."],
+  ["/players?as=2&to=/u/sir_blunder", "A player's page with a badge", "Sir Blunder's page, seen by another player."],
+  ["/players?as=2&to=/forum/00000000-0000-4000-8000-00000000f001", "Badges in the forum", "Small, beside the names."],
+  ["/try?g=xmas", "Play as Santa", "The whole game against the computer, Medium."],
   ["/try?g=krampus", "Play as Krampus", "The same game from the dark side."],
   ["/try?g=snowball", "See the snowball and the flying horse", "Tap the snowman in the middle, then the queen in front of it. Then try the horse."],
-  ["/players?as=2&to=/", "See it on Home", "The big card near the top, the way players would find it."],
+  ["/players?as=2&to=/", "See the game on Home", "The big card near the top, the way players would find it."],
   ["/g/the-knight-before-christmas", "The game's own page", "Cover, words and every piece's card."],
 ];
-const tries = () => page(`<h1>The Knight Before Christmas</h1><p>A test copy. Nothing here touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
+const tries = () => page(`<h1>The Christmas game and its badges</h1><p>A test copy. Everyone in it is made up, and nothing here touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 // The note about the copied piece comes once a device, so this forgets it was seen.
 const editor = () => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");location.replace("/sandbox?open=blank")</script>`);
 async function players(u: URL): Promise<Response> {
