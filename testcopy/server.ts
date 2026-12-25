@@ -236,21 +236,14 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/", "1. Home and Play", "You're Test Player. Hearts, comments, plays and share are on every card."],
-  ["/players?as=1&to=/g/the-knight-before-christmas-test", "2. A game with many comments", "Reply, like a comment, or share it to the forum."],
-  ["/players?as=2&to=/g/the-knight-before-christmas-test", "3. Your own game", "You're Mossy Rook, its maker. You can turn comments off here."],
-  ["/try?g=mate", "4. One move from winning", "Queen to g7, then see what comes up after the game."],
-  ["/play-same", "5. Two people on one phone", "Classic Chess on the same device."],
-  ["/players?as=out&to=/", "6. Without an account", "Tap a heart, then sign up with any made-up email. You come back to the same spot."],
-  ["/players?as=new", "7. Signing up", "Ends with the notifications screen."],
-  ["/players?as=4&to=/", "8. An account that's already there", "You're Quiet Otter. The same question, once, over Home."],
-  ["/own", "9. A game you made", "It's saved on this phone only. Look at it under Create, or post an open challenge with it."],
-  ["/try?g=own", "10. Winning on your own board", "Queen to g7, then see what comes up."],
-  ["/try?n=7", "11. A Prism turns a piece", "Knight to d4, then look at the line under the board."],
-  ["/players?as=1&to=/g/castle-siege-jqopj", "12. Castle Siege", "Both sides have three Barricades to put down now."],
-  ["/try?n=9", "13. An Archer and two Barricades", "Tap the Archer. It can shoot the Knight, but not the Barricades."],
+  ["/players?as=1&to=/discover", "1. The Community feed", "You're Test Player. Posts, new games and pieces, comments, and someone to play."],
+  ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f101", "2. A post with a puzzle", "Find the winning move, react, and answer a reply."],
+  ["/players?as=1&to=/forum/new", "3. Write a post", "Add a board from a game you finished, a whole game, or a piece."],
+  ["/players?as=2&to=/discover", "4. The same feed as someone else", "You're Mossy Rook, who made some of what's in it."],
+  ["/players?as=out&to=/discover", "5. Without an account", "Read everything and play the boards. Posting and reacting ask you to sign in."],
+  ["/quiet", "6. A quiet day", "Nobody has posted, so the game of the day comes first."],
 ];
-const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
+const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use. <a href="/quiet?back=1">End the quiet day</a></p>`);
 async function startAt(u: URL): Promise<Response> {
   const m = u.searchParams.get("m") ?? "wait", as = /^[1-9ab]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
   const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
@@ -273,7 +266,7 @@ async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
     const link = (who: string, name: string, what: string) => `<a class="b" href="/players?as=${who}">${name}<br><small>${what}</small></a>`;
-    return page(`<h1>Test copy of 1.2</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
+    return page(`<h1>Test copy: Community</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
 ${link("1", "Test Player", "has a game under way, a friend request and a published game")}
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
@@ -378,6 +371,13 @@ Bun.serve<WsData>({
       if (u.searchParams.get("back")) await sql`update public.forum_topics t set category = h.category from held_topics h where h.id = t.id`;
       else await sql`update public.forum_topics set category = 'updates'`;
       return new Response("ok");
+    }
+    // A feed where the newest thing is days old. It stays that way until the copy restarts, or with ?back=1.
+    if (u.pathname === "/quiet") {
+      const by = u.searchParams.get("back") ? "- interval '6 days'" : "+ interval '6 days'";
+      const [{ quiet }] = await sql`select max(last_activity_at) < now() - interval '2 days' as quiet from public.forum_topics where not is_pinned`;
+      if (quiet === !!u.searchParams.get("back")) for (const [t, c] of [["forum_topics", "last_activity_at"], ["forum_topics", "created_at"], ["published_games", "created_at"], ["custom_pieces", "created_at"], ["game_comments", "created_at"]]) await sql.unsafe(`set session_replication_role = replica; update public.${t} set ${c} = ${c} - (interval '0' ${by}); set session_replication_role = origin`);
+      return new Response(null, { status: 303, headers: { location: "/players?as=1&to=/discover" } });
     }
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
