@@ -206,7 +206,9 @@ const SLOW = `<script>(() => {
 // Names every square for a browser that is driven by words. On after /try?squares=1, for that browser only.
 const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
 // /lobby?box=1 presses "Post a challenge" by itself.
-const BOX = `<script>{const t=setInterval(()=>{if(document.querySelector("[role=dialog]"))return clearInterval(t);[...document.querySelectorAll("main button,button")].find(b=>b.textContent.trim()==="Post a challenge")?.click()},400);setTimeout(()=>clearInterval(t),15000)}</script>`;
+// It also saves one made-up game in the browser, so "Yours" has something in it.
+const MINE = JSON.stringify([{ id: "t-mine", name: "Aliens at home", description: "A saved game, not shared.", createdAt: 1, design: { ...(games as any).alien.design, placements: (games as any).alien.design.placements.slice(1) } }]).replace(/</g, "\\u003c");
+const BOX = `<script>try{localStorage.getItem("designer:savedGames")||localStorage.setItem("designer:savedGames",JSON.stringify(${MINE}))}catch{}</script><script>{const t=setInterval(()=>{if(document.querySelector("[role=dialog]"))return clearInterval(t);[...document.querySelectorAll("main button,button")].find(b=>b.textContent.trim()==="Post a challenge")?.click()},400);setTimeout(()=>clearInterval(t),15000)}</script>`;
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: challenges</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
@@ -413,6 +415,9 @@ Bun.serve<WsData>({
   const alien = (games as any).alien.design, menagerie = (games as any).menagerie.design;
   const guide = { generatedBy: "maker", slides: [{ title: "They came from the back row", body: "This page is the maker's own guide." }] };
   await sql`insert into public.published_games(author_id, slug, name, description, design, tutorial) values (${who(2)}, 'alien-invasion-t1', 'Alien Invasion', 'Little green invaders against a normal army.', ${alien}::jsonb, ${guide}::jsonb)`;
+  // No news or welcome boxes here: they would cover the challenge box.
+  await sql`update public.announcements set active = false`;
+  await sql`update public.profiles set welcomed_at = now() where welcomed_at is null`;
   // Nobody gets the notice about new terms here, except Penny, whose page is about it.
   await sql`update public.profiles set tos_version = '2026-12-25', privacy_version = '2026-12-25' where id <> ${who(3)}`;
   const twisted = { ...alien, placements: alien.placements.slice(0, -1) };
