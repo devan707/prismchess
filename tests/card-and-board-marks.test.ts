@@ -31,10 +31,15 @@ const MARK: Record<Exclude<Marker, "g">, string> = { m: "move", b: "attack", a: 
 for (const id of ["K", "Q", "R", "B", "N", "A", "D", "W", "M", "Z"]) {
   test(`the ${PIECE_LIBRARY[id].name}'s card has the board's marks`, () => {
     const card = buildDiagram(id)!;
-    const marks = card.markers.filter((m) => m.type !== "g").map((m) => [`${m.r - 3},${m.c - 3}`, MARK[m.type as "m"]] as [string, string]);
-    const board = [...onBoard(PIECE_LIBRARY[id], 3)].map(([k, t]) => [k, t.kind] as [string, string]);
-    // The Dragon can fly to every empty square. Its card says so, and shows what is close by.
-    expect(sorted(marks)).toEqual(sorted(id === "D" ? board.filter(([, kind]) => kind !== "move") : board));
+    const marks = new Map<string, string>();
+    for (const m of card.markers) {
+      if (m.type === "g") continue;
+      const k = `${m.r - 3},${m.c - 3}`;
+      // A Dragon can fly where its breath can reach: a dot in the target.
+      marks.set(k, marks.has(k) ? "ranged move" : MARK[m.type]);
+    }
+    const board = [...onBoard(PIECE_LIBRARY[id], 3)].map(([k, t]) => [k, t.kind + (t.walks ? ` ${t.walks}` : "")] as [string, string]);
+    expect(sorted(marks)).toEqual(sorted(board));
   });
 }
 

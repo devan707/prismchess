@@ -245,6 +245,10 @@ export function buildDiagram(id: PieceId): Diagram | null {
         cols,
         center,
         markers: [
+          // It flies to any empty square, but takes nothing that way.
+          ...Array.from({ length: rows * cols }, (_, i) => ({ r: Math.floor(i / cols), c: i % cols, type: "m" as Marker })).filter(
+            (m) => Math.max(Math.abs(m.r - cr), Math.abs(m.c - cc)) > 1,
+          ),
           // Takes an enemy beside it by moving there. Its breath reaches 2 squares, and it stays put.
           ...ALL8.flatMap(([dr, dc]) => [
             { r: cr + dr, c: cc + dc, type: "b" as Marker },

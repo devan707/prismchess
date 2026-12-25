@@ -29,7 +29,7 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
   if (!diag || !def) return null;
 
   // Crop the grid to actually-used cells (in case markers fall off the edge).
-  const cells: Array<{ r: number; c: number; kind: "center" | Marker | "empty"; magic?: boolean }> = [];
+  const cells: Array<{ r: number; c: number; kind: "center" | Marker | "empty"; walks?: boolean; magic?: boolean }> = [];
   for (let r = 0; r < diag.rows; r++) {
     for (let c = 0; c < diag.cols; c++) {
       const isCenter = diag.center.some((cc) => cc.r === r && cc.c === c);
@@ -38,8 +38,9 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
         continue;
       }
       const here = diag.markers.filter((m) => m.r === r && m.c === c);
-      const hit = here.find((m) => m.type !== "g");
-      cells.push({ r, c, kind: hit ? hit.type : "empty", magic: here.some((m) => m.type === "g") });
+      const has = (type: Marker) => here.some((m) => m.type === type);
+      const kind = has("s") ? "s" : (here.find((m) => m.type !== "g")?.type ?? "empty");
+      cells.push({ r, c, kind, walks: has("m"), magic: has("g") });
     }
   }
 
@@ -58,12 +59,12 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
         } as React.CSSProperties}
         aria-hidden
       >
-        {cells.map(({ r, c, kind, magic }) => {
+        {cells.map(({ r, c, kind, walks, magic }) => {
           const overlay =
             kind === "m" ? <MoveMark kind="move" />
             : kind === "a" ? <MoveMark kind="capture" />
             : kind === "b" ? <MoveMark kind="attack" />
-            : kind === "s" ? <ShootMark className="absolute inset-0 m-auto h-[58%] w-[58%]" />
+            : kind === "s" ? <ShootMark walks={walks ? "move" : undefined} className={`absolute inset-0 m-auto ${walks ? "h-[66%] w-[66%]" : "h-[58%] w-[58%]"}`} />
             : null;
 
           const friend = diag.friends?.find((f) => f.r === r && f.c === c);
@@ -104,9 +105,9 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
       {used.size > 0 && (
         <ul className="flex max-w-[240px] flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {MARK_KEY.filter(([mark]) => [...used].some((m) => m !== "g" && NAME[m] === mark)).map(([mark, words, picture]) => (
-            <li key={mark} className="flex items-center gap-1.5"><KeyMark>{picture}</KeyMark>{words}</li>
+            <li key={mark} className="flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}>{picture}</KeyMark>{words}</li>
           ))}
-          {diag.magic && <li className="flex items-center gap-1.5"><KeyMark>{MAGIC[diag.magic.mark]}</KeyMark>{diag.magic.words}</li>}
+          {diag.magic && <li className="flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}>{MAGIC[diag.magic.mark]}</KeyMark>{diag.magic.words}</li>}
         </ul>
       )}
 
@@ -261,8 +262,8 @@ function ScenarioGrid({
       </div>
 
       <div className="flex items-center gap-3 text-[9px] text-muted-foreground">
-        <span className="flex items-center gap-1"><KeyMark><MoveMark kind="move" /></KeyMark>Path step</span>
-        <span className="flex items-center gap-1"><KeyMark><MoveMark kind="capture" /></KeyMark>Capture</span>
+        <span className="flex items-center gap-1"><KeyMark square={squareStyle(theme, true)}><MoveMark kind="move" /></KeyMark>Path step</span>
+        <span className="flex items-center gap-1"><KeyMark square={squareStyle(theme, true)}><MoveMark kind="capture" /></KeyMark>Capture</span>
       </div>
 
       <p className="text-xs text-muted-foreground italic text-center max-w-[240px] leading-snug">

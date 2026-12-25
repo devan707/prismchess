@@ -1,0 +1,54 @@
+import type { GameState, Piece } from "@/game/types";
+import { cn } from "@/lib/utils";
+import { GhostMark, KeyMark, MoveMark, ShootMark } from "./MoveMarks";
+import type { MoveLine } from "./moveText";
+import { PieceGlyph } from "./PieceGlyph";
+
+/** At most this many pieces side by side. A charge can run over more. */
+const MOST = 4;
+
+/** One move in pictures: the piece, the board's own mark for what it did, whom it did it to, and
+ *  the square. `short` leaves out where a piece came from when it took something. */
+export function MovePictures({ line, state, short, size }: { line: MoveLine; state: GameState; short?: boolean; size: string }) {
+  const { did, others, from, to } = line;
+  const tile = (piece: Piece, i = 0, ghost = false) => (
+    <span key={i} className={cn("relative flex shrink-0 rounded-sm bg-piece-tile p-px", size, i > 0 && "-ml-2")}>
+      {ghost && <GhostMark raise className="-m-0.5" />}
+      <PieceGlyph piece={piece} def={state.registry[piece.id]} className="relative h-full w-full" />
+    </span>
+  );
+  const mark =
+    did === "take" ? <MoveMark kind="capture" />
+    : did === "shoot" ? <ShootMark className="h-full w-full" />
+    : did === "swap" ? <MoveMark kind="swap" />
+    : null;
+  // Moved as in e2-e4. For the rest, the mark and the other piece stand between the two squares.
+  const plain = did === "go" || did === "put";
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle">
+      {tile(line.piece)}
+      {plain ? (
+        <span>{from ? `${from}-${to}` : `on ${to}`}</span>
+      ) : (
+        <>
+          {!short && <span>{from}</span>}
+          {mark && <KeyMark>{mark}</KeyMark>}
+          {others.length > 0 && (
+            <span className="flex shrink-0">
+              {others.slice(0, MOST).map((p, i) => tile(p, i, did === "raise"))}
+              {others.length > MOST && <span className="ml-0.5">+{others.length - MOST}</span>}
+            </span>
+          )}
+          <span>{to}</span>
+        </>
+      )}
+      {line.inPassing && <span>e.p.</span>}
+      {line.became && (
+        <>
+          <span>=</span>
+          {tile(line.became)}
+        </>
+      )}
+    </span>
+  );
+}
