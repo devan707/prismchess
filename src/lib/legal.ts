@@ -1,7 +1,7 @@
 // Versions for Terms of Service and Privacy Policy. Bump these (ISO date)
 // whenever the legal copy changes; the app uses them to track what each user
 // has accepted and to prompt for re-consent on a future version bump.
-export const TOS_VERSION = "2026-12-24";
+export const TOS_VERSION = "2026-12-25";
 export const PRIVACY_VERSION = "2026-12-24";
 
 /** Display label, e.g. "Terms v2026-06-19". */
