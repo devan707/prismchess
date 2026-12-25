@@ -13,8 +13,8 @@ import { listDiscoveryGames } from "@/lib/social.functions";
 export const Route = createFileRoute("/discover")({
   head: () => ({
     meta: [
-      { title: "Discover · Prism Chess" },
-      { name: "description", content: "Browse community variants, custom pieces, and forum discussions." },
+      { title: "Community · Prism Chess" },
+      { name: "description", content: "Games and pieces made by players, and the forum where they talk." },
     ],
   }),
   component: Discover,
@@ -48,11 +48,11 @@ function Discover() {
   );
 
   return (
-    <AppShell title="Discover" intro="Games and pieces made by players.">
-      <nav aria-label="Discover" className="mb-6 grid grid-cols-3 gap-1.5">
+    <AppShell title="Community" intro="Games and pieces made by players, and the forum.">
+      <nav aria-label="Community" className="mb-6 grid grid-cols-3 gap-1.5">
         <span aria-current="page" className="pick px-2">Games</span>
         <Link to="/pieces" className="pick px-2">Pieces</Link>
-        <Link to="/forum" className="pick px-2">Community</Link>
+        <Link to="/forum" className="pick px-2">Forum</Link>
       </nav>
 
       {failed ? (

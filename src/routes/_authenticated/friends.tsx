@@ -92,9 +92,9 @@ function FriendsPage() {
           )}
 
           {accepted.length === 0 ? (
-            <EmptyState art="friends" title="No friends yet" line="Open a player's page and tap Add friend. You'll find players in online games and the community.">
+            <EmptyState art="friends" title="No friends yet" line="Open a player's page and tap Add friend. You'll find players in online games and the forum.">
               <Button asChild variant="outline"><Link to="/multiplayer">Online games</Link></Button>
-              <Button asChild variant="outline"><Link to="/forum">Community</Link></Button>
+              <Button asChild variant="outline"><Link to="/forum">Forum</Link></Button>
             </EmptyState>
           ) : (
             <People title="Your friends">

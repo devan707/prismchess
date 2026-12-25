@@ -52,7 +52,7 @@ export function PlayShareSheet({ design }: { design: Design }) {
             </>
           )}
           <Button variant="outline" className="w-full" onClick={postToForum}>
-            <MessagesSquare /> Post to the community
+            <MessagesSquare /> Post to the forum
           </Button>
         </div>
       </SheetContent>

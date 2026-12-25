@@ -104,7 +104,7 @@ function PieceDetail() {
     setPosting(true);
     try {
       const res = await createShowcase({ data: { pieceId: piece.id, title: showcaseTitle.trim(), body: showcaseBody.trim() } });
-      toast.success("Posted to the community");
+      toast.success("Posted to the forum");
       navigate({ to: "/forum/$topicId", params: { topicId: res.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't post that");
