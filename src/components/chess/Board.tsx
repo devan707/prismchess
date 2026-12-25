@@ -392,11 +392,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                   style={{ background: "radial-gradient(circle, var(--color-board-check), transparent 70%)" }} />
               )}
               {showFile && (
-                <span className="absolute bottom-0.5 right-1 text-[10px] font-semibold opacity-60"
+                <span data-label className="absolute bottom-0.5 right-1 text-[10px] font-semibold opacity-60"
                   style={{ color: light ? "oklch(0.3 0.04 145)" : "oklch(0.92 0.02 85)" }}>{fileLabel}</span>
               )}
               {showRank && (
-                <span className="absolute top-0.5 left-1 text-[10px] font-semibold opacity-60"
+                <span data-label className="absolute top-0.5 left-1 text-[10px] font-semibold opacity-60"
                   style={{ color: light ? "oklch(0.3 0.04 145)" : "oklch(0.92 0.02 85)" }}>{rankLabel}</span>
               )}
               {markerKind === "move" && (

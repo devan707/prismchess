@@ -24,7 +24,8 @@ function Looks({ design }: { design: Design }) {
     <section className="space-y-2">
       <h2 className="title-section">How does it look?</h2>
       <Card className="flex items-center gap-4 p-3">
-        <div inert aria-hidden className="w-32 shrink-0"><StillBoard state={start} /></div>
+        {/* Too small for the row numbers and letters. */}
+        <div inert aria-hidden className="w-32 shrink-0 **:data-label:hidden"><StillBoard state={start} /></div>
         <div className="min-w-0 space-y-3">
           <div>
             <div className="title-card">{set.name} set</div>
