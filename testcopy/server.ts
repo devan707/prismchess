@@ -69,6 +69,7 @@ async function auth(req: Request, u: URL): Promise<Response> {
     await sql`insert into auth.users(id, email, raw_user_meta_data) values (${id}, ${email}, ${body.data ?? {}})`;
     return json(session(id, email));
   }
+  if (path === "/settings") return json({ external: { anonymous_users: true } });
   if (path === "/user") { const c = claimsOf(req);
     if (c?.sub && req.method === "PUT" && body.data) kept.set(c.sub, { ...kept.get(c.sub), ...body.data });
     return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
