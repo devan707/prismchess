@@ -12,7 +12,7 @@ import { dropStockfish, loadStockfish } from "@/game/chess/stockfish";
 import { RATINGS } from "@/game/chess/rating";
 import { BackArrow, BAR } from "@/components/shell/PageBar";
 import { BoardMarks } from "./BoardMarks";
-import { EvalBar } from "./EvalBar";
+import { changeWords, EvalBar } from "./EvalBar";
 import { ReviewGraph } from "./ReviewGraph";
 import { describeMove, RATING_LOOK } from "./ratings";
 
@@ -95,6 +95,8 @@ function Review({ onOpenChange, history, side, names, result, onTalk }: Props) {
   // The better move is shown on the board as it stood before the move that was played.
   const shown = better ? states[at - 1] : states[at];
   const standing = review?.standings[at] ?? null;
+  // The checkmate on the board says it all.
+  const over = standing?.score.mate === 0;
   const looked = review?.moves.length ?? 0;
 
   return (
@@ -121,7 +123,7 @@ function Review({ onOpenChange, history, side, names, result, onTalk }: Props) {
             />
           </div>
 
-          <div aria-live="polite" className="flex min-h-[4.5rem] items-center gap-3 prism-panel rounded-xl border px-3 py-2">
+          <div aria-live="polite" className="flex min-h-[5.5rem] items-center gap-3 prism-panel rounded-xl border px-3 py-2">
             {at === 0 ? (
               <p className="text-sm text-muted-foreground">Step through the game to see how each move did.</p>
             ) : current ? (
@@ -134,6 +136,11 @@ function Review({ onOpenChange, history, side, names, result, onTalk }: Props) {
                   <p className="text-sm text-muted-foreground">
                     {better ? `The better way: ${current.line.slice(0, 4).join(" ")}` : describeMove(current)}
                   </p>
+                  {!better && standing && !over && (
+                    <p className="text-xs text-muted-foreground">
+                      {changeWords(review!.standings[at - 1], standing)}
+                    </p>
+                  )}
                 </div>
                 {!wasBest && (
                   <Button variant="outline" className="h-11 shrink-0 px-3" aria-pressed={showBetter} onClick={() => setShowBetter((v) => !v)}>

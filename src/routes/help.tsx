@@ -126,7 +126,8 @@ function HelpPage() {
             </p>
             <p>
               When the game is over, choose Review the game to step through it. Each move gets a rating,
-              and you can see what would have been better.
+              from Brilliant to Blunder. You see who was ahead, how the move changed that, and what would
+              have been better.
             </p>
             <p>
               The computer player and the review use Stockfish 19, free software under the GPL v3.{" "}
