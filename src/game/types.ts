@@ -155,7 +155,8 @@ export type MoveTargetKind = "move" | "attack" | "capture" | "ranged" | "rangedC
 
 export interface MoveTarget {
   square: Square;
-  kind: MoveTargetKind;
+  /** A Portal's swap and a Necromancer's raise have marks of their own. */
+  kind: MoveTargetKind | "swap" | "raise";
 }
 
 export type Reserves = Record<PieceId, number>;

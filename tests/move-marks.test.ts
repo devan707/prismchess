@@ -70,3 +70,23 @@ test("no ring on a barricade or a Juggernaut from the front, one from behind", (
   // The same when you look at what the other side's piece can do.
   expect(kindAt({ ...front, turn: "b" }, "d2", "d5", false)).toBeUndefined();
 });
+
+test("the pieces a Portal can trade places with are marked, and only those", () => {
+  const s = board("wKa1", "wTc3", "wNe3", "wXg2", "bRd6", "bKh8");
+  const marks = moveTargetsFrom(s, at("c3"));
+  expect(marks.every((t) => t.kind === "swap")).toBe(true);
+  // Not the Barricade, and nothing of the other side.
+  expect(marks.map((t) => key(t.square)).sort()).toEqual([key(at("a1")), key(at("e3"))].sort());
+  // Every mark is a move that can be played.
+  for (const t of marks) expect(legalMovesFrom(s, at("c3")).some((m) => key(m.to) === key(t.square))).toBe(true);
+});
+
+test("a Necromancer's raise is marked where it can really be done", () => {
+  let s = board("wKa1", "wMd4", "wRe1", "bNe5", "bKh8");
+  s = applyMove(s, legalMovesFrom(s, at("e1")).find((m) => key(m.to) === key(at("e5")))!);
+  s = applyMove(s, legalMovesFrom(s, at("h8")).find((m) => key(m.to) === key(at("h7")))!);
+  expect(kindAt(s, "d4", "e5")).toBeUndefined(); // the rook still stands on it
+  s = applyMove(s, legalMovesFrom(s, at("e5")).find((m) => key(m.to) === key(at("e2")))!);
+  s = applyMove(s, legalMovesFrom(s, at("h7")).find((m) => key(m.to) === key(at("h8")))!);
+  expect(kindAt(s, "d4", "e5")).toBe("raise");
+});

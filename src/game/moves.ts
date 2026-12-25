@@ -1804,7 +1804,9 @@ function canRelocateTo(move: Move): boolean {
 }
 
 /** Rich target data for UI markers: green movement-only, orange melee attack,
- * red melee capture, orange ranged crosshair, red ranged crosshair capture. */
+ * red melee capture, orange ranged crosshair, red ranged crosshair capture,
+ * blue ring round a piece a Portal can trade places with, and where a
+ * Necromancer can bring a piece back. */
 export function moveTargetsFrom(state: GameState, from: Square, legal = true): MoveTarget[] {
   const piece = state.board[from.r]?.[from.c];
   if (!piece) return [];
@@ -1820,6 +1822,8 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     ranged: 2,
     capture: 3,
     rangedCapture: 4,
+    swap: 5,
+    raise: 5,
   };
   const put = (square: Square, kind: MoveTarget["kind"]) => {
     const key = `${square.r},${square.c}`;
@@ -1833,9 +1837,11 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     const captured = !!m.captured;
     if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
     else if (captured) put(m.to, "capture");
+    else if (canRelocateTo(m)) put(m.to, "move");
     // The other half of a linked pair takes at the same time.
     if (m.partnerTo && m.partnerCaptured) put(m.partnerTo, "capture");
-    if (!ranged && !captured && canRelocateTo(m)) put(m.to, "move");
+    if (m.kind === "portalSwap") put(m.to, "swap");
+    if (m.kind === "necroRaise") put(m.to, "raise");
   }
 
   // Empty squares it could take on. Where a piece stands, the moves above have the answer.

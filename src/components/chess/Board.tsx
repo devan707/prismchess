@@ -293,6 +293,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   GREEN= legal/pseudo move to an empty square (no attack threatened).
           //   ORANGE= square is threatened (could capture if enemy were here),
           //           but no enemy currently stands there.
+          //   BLUE RING = a piece the Portal can trade places with.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -435,6 +436,10 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"
                   style={{ borderColor: "var(--color-board-capture)", boxShadow: "inset 0 0 0 4px var(--color-board-capture)" }} />
               )}
+              {markerKind === "swap" && (
+                <div className="absolute z-[2] inset-1 rounded-full pointer-events-none"
+                  style={{ boxShadow: "inset 0 0 0 3px var(--color-board-legal)" }} />
+              )}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />
@@ -493,10 +498,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 const g = ghostMap.get(`${r},${c}`)!;
                 const gdef = state.registry[g.id];
                 const isEnemy = g.originalOwner !== humanColor;
-                const adjacent = selected
-                  ? Math.max(Math.abs(selected.r - r), Math.abs(selected.c - c)) === 1
-                  : false;
-                const canRaise = adjacent && !g.occupied;
+                const canRaise = targetKindBySquare.get(`${r},${c}`) === "raise";
                 return (
                   <>
                     <div
