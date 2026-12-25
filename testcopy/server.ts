@@ -218,8 +218,8 @@ let frames=0;const c=()=>{frames++;requestAnimationFrame(c)};c();const t0=perfor
 const cells=()=>[...G.children].slice(0,N()*N());
 for(let i=0;i<${n};i++){let done=false;const own=cells().map((c,i)=>[c,i]).filter(([c])=>c.querySelector('[aria-label^="White"]')).sort(()=>Math.random()-.5);
 for(const [c] of own){c.click();await wait(30);const to=cells().filter(x=>[...x.children].some(y=>/rounded-full/.test(y.className)&&/30%/.test(y.style.width)));if(to.length){const x=to[Math.floor(Math.random()*to.length)];seen.clear();const clicked=performance.now();x.click();await wait(2600);out.push("move "+(i+1)+": "+[...seen.values()].map(s=>"square "+s.sq+" from "+Math.round(s.at-clicked)+"ms, "+s.frames+" pictures over "+Math.round(s.end-s.at)+"ms, started "+Math.round(s.first)+"px away").join(" | "));done=true;break}c.click();await wait(20)}
-if(!done){out.push("no move found");break}t.textContent=out.slice(-14).join("\n")}
-t.textContent="DONE, "+Math.round(frames/(performance.now()-t0)*1000)+" pictures a second\n"+out.join("\n");document.title="Watched"};
+if(!done){out.push("no move found");break}t.textContent=out.slice(-14).join("\\n")}
+t.textContent="DONE, "+Math.round(frames/(performance.now()-t0)*1000)+" pictures a second\\n"+out.join("\\n");document.title="Watched"};
 f.src="/play";
 </script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
 };
