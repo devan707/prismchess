@@ -1,0 +1,38 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { GameCard, type SharedGame } from "@/components/social/GameCard";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { mostLiked } from "@/lib/home";
+import { Row, Section } from "./Section";
+
+/** Games players shared: the newest, and the most liked. */
+export function PlayerGames({ newest, popular }: { newest: SharedGame[] | null; popular: SharedGame[] }) {
+  const [showing, setShowing] = useState<"new" | "popular">("new");
+  const liked = mostLiked(newest ?? [], popular);
+  const games = (showing === "new" ? newest ?? [] : liked).slice(0, 10);
+  return (
+    <Section title="Made by players" to="/discover" more="See all">
+      {!newest ? (
+        <Card className="p-6 text-center text-sm text-muted-foreground">Loading…</Card>
+      ) : newest.length === 0 ? (
+        <EmptyState art="games" title="No shared games yet" line="Make one, and players will find it here.">
+          <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>
+        </EmptyState>
+      ) : (
+        <>
+          {liked.length > 0 && (
+            <div role="group" aria-label="Which games to show" className="flex gap-2">
+              <button type="button" className="pick" aria-pressed={showing === "new"} onClick={() => setShowing("new")}>New</button>
+              <button type="button" className="pick" aria-pressed={showing === "popular"} onClick={() => setShowing("popular")}>Popular</button>
+            </div>
+          )}
+          <Row key={showing}>
+            {games.map((g) => <GameCard key={g.id} game={g} className="w-64 shrink-0 snap-start" />)}
+          </Row>
+        </>
+      )}
+    </Section>
+  );
+}

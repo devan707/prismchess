@@ -9,11 +9,17 @@ import { joinEmailList } from "@/lib/player-email.functions";
 import { updateNotificationPrefs } from "@/lib/profile.functions";
 
 /** The email question itself. Nothing is ticked for them. */
-export function EmailAsk({ audience, onClose }: { audience: EmailAskAudience; onClose: () => void }) {
+export function EmailAsk({ audience, onClose, title }: {
+  audience: EmailAskAudience;
+  onClose: () => void;
+  /** One thing to hear about, in place of the usual question. A player then
+   *  answers with the button alone. */
+  title?: string;
+}) {
   const savePrefs = useServerFn(updateNotificationPrefs);
   const join = useServerFn(joinEmailList);
   const [plays, setPlays] = useState(false);
-  const [news, setNews] = useState(false);
+  const [news, setNews] = useState(!!title);
   const [oldEnough, setOldEnough] = useState(false);
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
@@ -61,13 +67,14 @@ export function EmailAsk({ audience, onClose }: { audience: EmailAskAudience; on
     <form onSubmit={submit} className="space-y-3 text-left text-sm">
       <div>
         <p className="font-display text-base font-semibold">
-          {isPlayer ? "Want to know when someone plays your piece?" : "Want to hear about new pieces?"}
+          {title ?? (isPlayer ? "Want to know when someone plays your piece?" : "Want to hear about new pieces?")}
         </p>
         <p className="mt-1 text-muted-foreground">
-          {isPlayer ? "We'll write to your account email." : "Leave your email and we'll write when there's something new to play."}
+          {title && isPlayer ? "We'll write to your account email. You'll get the occasional update about new pieces and features too."
+            : isPlayer ? "We'll write to your account email." : "Leave your email and we'll write when there's something new to play."}
         </p>
       </div>
-      {isPlayer ? (
+      {isPlayer ? !title && (
         <>
           <Choice checked={plays} onChange={setPlays}>
             Tell me when people play a piece or game I shared. Once a day at most.

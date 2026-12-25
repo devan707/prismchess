@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test";
+import { goingOn, latestTopics, mostLiked, peopleYouKnow, toTryNext, type Match } from "../src/lib/home";
+
+const match = (over: Record<string, unknown>) => ({
+  id: "m", host_id: "me", guest_id: "sam", i_am: "host", host_color: "w", turn: "w", status: "active",
+  result: null, design_name: "Menagerie", host: { username: "me", display_name: null }, guest: { username: "sam", display_name: "Sam" }, ...over,
+}) as unknown as Match;
+const friend = (id: string, status = "accepted") => ({ status, other: { id, username: id, display_name: null, avatar: null } });
+
+test("games that wait on you come first, and finished ones stay out", () => {
+  const list = goingOn([
+    match({ id: "open", status: "open", guest_id: null, guest: null }),
+    match({ id: "theirs", turn: "b" }),
+    match({ id: "over", status: "finished", result: "w" }),
+    match({ id: "yours, as black", i_am: "guest", turn: "b" }),
+    match({ id: "stopped", status: "aborted" }),
+  ]);
+  expect(list.map((g) => g.m.id)).toEqual(["yours, as black", "theirs", "open"]);
+  expect(list.map((g) => g.mine)).toEqual([true, false, false]);
+});
+
+test("people you know: one card each, with who won the last game", () => {
+  const people = peopleYouKnow(
+    [
+      match({ id: "new", status: "finished", result: "w" }),
+      match({ id: "old", status: "finished", result: "b" }),
+      match({ id: "guest", status: "finished", result: "w", guest_id: "x", guest: null }),
+      match({ id: "lost", status: "finished", result: "b", guest_id: "ann", guest: { username: "ann", display_name: null } }),
+    ],
+    [friend("sam"), friend("kim"), friend("asked", "pending")],
+  );
+  expect(people.map((p) => [p.name, p.matchId, p.line, p.friend])).toEqual([
+    ["Sam", "new", "You won your last game", true],
+    ["ann", "lost", "They won your last game", false],
+    ["kim", null, "Friend", true],
+  ]);
+});
+
+test("Menagerie leads until it's been played, and leads again when everything has", () => {
+  expect(toTryNext([], [])).toMatchObject({ game: { id: "menagerie-8" }, isNew: true });
+  const next = toTryNext(["builtin:menagerie-8"], ["Mini Chess"]);
+  expect(next.isNew).toBe(true);
+  expect(["menagerie-8", "mini-6", "classic-8"]).not.toContain(next.game.id);
+  const all = ["mini-6", "knights-5", "menagerie-8", "grand-menagerie-12", "house-of-mirrors-8", "lone-king-8"].map((id) => `builtin:${id}`);
+  expect(toTryNext(all, [])).toMatchObject({ game: { id: "menagerie-8" }, isNew: false });
+});
+
+test("popular counts new games too, and leaves out games nobody liked", () => {
+  const g = (id: string, like_count: number) => ({ id, like_count });
+  expect(mostLiked([g("a", 0), g("b", 2)], [g("c", 5), g("b", 2)]).map((x) => x.id)).toEqual(["c", "b"]);
+});
+
+test("the forum shows its latest topics once each", () => {
+  const t = (id: string, last_activity_at: string) => ({ id, last_activity_at });
+  expect(latestTopics([t("a", "2026-01-01"), t("b", "2026-03-01"), t("a", "2026-01-01")]).map((x) => x.id)).toEqual(["b", "a"]);
+  expect(latestTopics([])).toEqual([]);
+});

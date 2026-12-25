@@ -20,6 +20,16 @@ export function noteEmailAsked(): void {
   try { localStorage.setItem(KEY, String(Date.now())); } catch { /* noop */ }
 }
 
+/** The box was up a few minutes ago, so this isn't the moment to ask for more. */
+export function justAskedForEmail(): boolean {
+  try { return Date.now() - Number(localStorage.getItem(KEY)) < 10 * 60 * 1000; } catch { return false; }
+}
+
+/** They're on the email list, as far as this device knows. */
+export function hasGivenEmail(): boolean {
+  try { return localStorage.getItem(KEY) === "yes"; } catch { return false; }
+}
+
 export function noteEmailGiven(): void {
   try { localStorage.setItem(KEY, "yes"); } catch { /* noop */ }
 }

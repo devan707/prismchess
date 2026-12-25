@@ -17,7 +17,7 @@ function glowFor(id: string): string {
  *  reader can read it: don't write the name again under the picture.
  *
  *  Give it its shape with a class, such as `aspect-[4/3]`. */
-export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, className, position }: {
+export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, className, position, art }: {
   name: string;
   /** Picks the color of a cover with no picture. */
   id: string;
@@ -30,6 +30,8 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
   className?: string;
   /** Which part of the picture shows, such as "object-top". */
   position?: string;
+  /** Something drawn in place of a picture. */
+  art?: ReactNode;
 }) {
   // Castle Siege is a shared game with a picture of ours.
   const ours = !src && /castle siege/i.test(name) ? menuPicture("castle-siege") : undefined;
@@ -44,6 +46,7 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
       ) : (
         <span aria-hidden className="cover-squares absolute inset-0" />
       )}
+      {art}
       {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white">{corner}</span>}
       <span className="absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]">
         <Name
