@@ -7,7 +7,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { supabase } from "@/integrations/supabase/client";
 import { noteEmailAsked } from "@/lib/email-ask";
 import { PRIVACY_VERSION, TOS_VERSION } from "@/lib/legal";
+import { StayInTouchBox } from "@/components/prompts/StayInTouch";
+import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
+import { keepPushWorking } from "@/lib/push-device";
+import { useSocial } from "@/lib/social-store";
 import { acceptTerms, saveConsent, updateNotificationPrefs } from "@/lib/profile.functions";
 
 const SENT_KEY = "pc:sentToSetup";
@@ -41,6 +45,12 @@ export function AccountPrompts() {
   const path = useRouterState({ select: (s) => s.location.href });
   // Undefined until we know, so nothing else speaks first.
   const [prompt, setPrompt] = useState<"setup" | "terms" | "news" | null | undefined>();
+  // Right after signing in to say something, the comments they came back to come first.
+  const { sheet, sharing } = useSocial();
+  // Notifications are only for an account that is finished and has nothing more important to answer.
+  const [ready, setReady] = useState(false);
+  const settled = ready && (prompt === "news" || prompt === null);
+  const touch = useStayInTouch("visit", settled, () => promptClosed("notify"));
   const [ageKnown, setAgeKnown] = useState(true);
 
   useEffect(() => {
@@ -51,6 +61,10 @@ export function AccountPrompts() {
       if (!data.session || data.session.user.is_anonymous) return;
       const { data: profile } = await supabase.rpc("get_my_profile");
       if (cancelled || !profile) return;
+      if (profile.onboarded) {
+        setReady(true);
+        void keepPushWorking(data.session.user.id).catch(() => { /* tomorrow again */ });
+      }
       if (profile.onboarded === false) {
         if (!profile.tos_accepted_at) return; // TermsGate is already on its way there.
         setPrompt("setup");
@@ -71,10 +85,13 @@ export function AccountPrompts() {
   const wants = (p: "setup" | "terms" | "news") => (prompt === undefined ? null : prompt === p);
   const setup = usePromptTurn("setup", wants("setup"));
   const terms = usePromptTurn("terms", wants("terms"));
+  const over = !!sheet || !!sharing;
+  const notify = usePromptTurn("notify", !settled ? (prompt === undefined ? null : false) : touch.offer ? (over ? null : true) : touch.known ? false : null);
   const news = usePromptTurn("news", wants("news"));
   const done = (p: "terms" | "news") => () => { promptClosed(p); setPrompt(null); };
 
   if (terms) return <TermsUpdate onDone={done("terms")} />;
+  if (notify) return <StayInTouchBox touch={touch} />;
   if (news) return <NewsQuestion ageKnown={ageKnown} onDone={done("news")} />;
   if (!setup) return null;
   return (

@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Heart, MessageSquare } from "@/components/icons";
+import { ChevronRight, Heart } from "@/components/icons";
 import type { ReactNode } from "react";
 import { BadgeShelf } from "@/components/badges/BadgePicture";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
-import type { PlayerPage } from "@/lib/player-page.functions";
+import type { BoardPicture, PlayerPage } from "@/lib/player-page.functions";
 import type { PieceDef } from "@/game/types";
+import { gamePost, piecePost } from "@/lib/post";
 import { BoardThumb } from "./BoardThumb";
 
 /** What a player's page shows about their play and what they made. */
@@ -38,6 +40,14 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
         ) : null}
       </section>
 
+      {isSelf && (
+        <Link to="/liked" className="prism-panel flex min-h-14 items-center gap-3 rounded-xl border px-4 transition hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Heart className="h-5 w-5 shrink-0 text-heart" aria-hidden />
+          <span className="min-w-0 flex-1 text-sm font-medium">Your liked games and pieces<span className="block text-xs font-normal text-muted-foreground">Only you can see this list</span></span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        </Link>
+      )}
+
       {favorites.length > 0 || isSelf ? (
         <Section
           title="Favorites"
@@ -46,7 +56,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
         >
           {favorites.map((f) => (
             <Card key={`${f.kind}:${f.id}`} kind={f.kind} slug={f.slug} name={f.name} note={f.kind === "piece" ? "Piece" : "Game"}>
-              {f.def ? <PiecePicture id={f.def.id} def={f.def} imageUrl={f.image_url} /> : f.design ? <BoardThumb design={f.design} /> : null}
+              {f.def ? <PiecePicture id={f.def.id} def={f.def} imageUrl={f.image_url} /> : f.design ? <GamePicture design={f.design} cover={f.cover_url} /> : null}
             </Card>
           ))}
         </Section>
@@ -54,7 +64,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
 
       <Section title="Pieces" empty={isSelf ? "Pieces you share with everyone show up here." : "No pieces shared yet."}>
         {pieces.map((p) => (
-          <Card key={p.id} kind="piece" slug={p.slug} name={p.name} note={<Count icon="like" n={p.like_count} />}>
+          <Card key={p.id} kind="piece" slug={p.slug} name={p.name} row={<SocialRow post={piecePost(p)} given={countsOf(p)} off={p.comments_off} tight />}>
             <PiecePicture id={p.def.id} def={p.def} imageUrl={p.image_url} />
           </Card>
         ))}
@@ -67,9 +77,9 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
             kind="game"
             slug={g.slug}
             name={g.name}
-            note={<><Count icon="like" n={g.like_count} /> <Count icon="comment" n={g.comment_count} /></>}
+            row={<SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} tight />}
           >
-            <BoardThumb design={g.design} />
+            <GamePicture design={g.design} cover={g.cover_url} />
           </Card>
         ))}
       </Section>
@@ -102,41 +112,36 @@ function Section({ title, action, empty, children }: { title: string; action?: R
   );
 }
 
-function Card({ kind, slug, name, note, children }: { kind: "piece" | "game"; slug: string; name: string; note: ReactNode; children: ReactNode }) {
-  const className = "block h-full prism-panel rounded-xl border p-3 transition hover:border-primary";
+function Card({ kind, slug, name, note, row, children }: { kind: "piece" | "game"; slug: string; name: string; note?: string; row?: ReactNode; children: ReactNode }) {
+  const className = "block flex-1 rounded-xl p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
   const inside = (
     <>
       <div className="flex aspect-square items-center justify-center">{children}</div>
       <div className="mt-2 truncate text-sm font-medium">{name}</div>
-      <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">{note}</div>
+      {note && <div className="mt-0.5 text-xs text-muted-foreground">{note}</div>}
     </>
   );
   return (
-    <li>
+    <li className="prism-panel flex h-full flex-col rounded-xl border transition hover:border-foreground/40">
       {kind === "piece" ? (
-        <Link to="/pieces/$slug" params={{ slug }} className={className}>{inside}</Link>
+        <Link to="/pieces/$slug" params={{ slug }} className={`${className} ${row ? "pb-0" : ""}`}>{inside}</Link>
       ) : (
-        <Link to="/g/$slug" params={{ slug }} className={className}>{inside}</Link>
+        <Link to="/g/$slug" params={{ slug }} className={`${className} ${row ? "pb-0" : ""}`}>{inside}</Link>
       )}
+      {row}
     </li>
   );
+}
+
+/** Its own cover, or its board. */
+function GamePicture({ design, cover }: { design: BoardPicture; cover?: string | null }) {
+  return cover ? <img src={cover} alt="" loading="lazy" className="w-full rounded-md" /> : <BoardThumb design={design} />;
 }
 
 function PiecePicture({ id, def, imageUrl }: { id: string; def: PieceDef; imageUrl: string | null }) {
   return (
     <span aria-hidden="true" className="flex h-3/4 w-3/4 items-center justify-center rounded-md bg-piece-tile">
       <PieceById id={id} color="w" def={{ ...def, imageUrl: imageUrl ?? def.imageUrl }} className="h-full w-full text-5xl leading-none" />
-    </span>
-  );
-}
-
-function Count({ icon, n }: { icon: "like" | "comment"; n: number }) {
-  const Icon = icon === "like" ? Heart : MessageSquare;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Icon className="h-3 w-3" aria-hidden="true" />
-      {n}
-      <span className="sr-only">{icon === "like" ? (n === 1 ? "like" : "likes") : (n === 1 ? "comment" : "comments")}</span>
     </span>
   );
 }

@@ -11,7 +11,8 @@ import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { AppShell } from "@/components/shell/AppShell";
-import { ShareDialog } from "@/components/social/ShareDialog";
+import { gamePost } from "@/lib/post";
+import { openShare } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -30,7 +31,6 @@ import { dropDraft, loadDraft, rememberMade, saveDraft, type MakeDraft } from "@
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { saveWork } from "@/lib/sandbox-work";
-import { shareImagePath } from "@/lib/share";
 import { DEFAULT_SET, findBoard, findSet } from "@/looks/catalog";
 import { useLooks, VariantLooks } from "@/looks/context";
 import type { PieceLook, VariantArt } from "@/looks/types";
@@ -77,7 +77,6 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
   const latest = useRef(first);
   const [open, setOpen] = useState<PieceId | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [shared, setShared] = useState<{ slug: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const keep = useKeepGame();
 
@@ -149,7 +148,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
       change({ sharedId: res.id, kept: true });
       rememberMade(res.id, template.id);
       setSharing(false);
-      setShared({ slug: res.slug, name });
+      openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!draft.sharedId && SHARED_COPY_GONE.test(why);
@@ -251,16 +250,6 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
           busy={busy}
           onShare={() => void share()}
         />
-        {shared && (
-          <ShareDialog
-            open
-            onOpenChange={() => setShared(null)}
-            name={shared.name}
-            path={`/g/${shared.slug}`}
-            text={`Play ${shared.name} on Prism Chess`}
-            image={shareImagePath("g", shared.slug)}
-          />
-        )}
       </AppShell>
     </VariantLooks>
   );

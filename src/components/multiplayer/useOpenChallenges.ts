@@ -14,6 +14,8 @@ export interface Challenge {
   color: "w" | "b";
   who: string | null;
   mine: boolean;
+  /** Which game it is, when it still is one of ours or a shared one. */
+  picture: { builtin: string | null; cover: string | null };
 }
 
 /** Sits down at someone's open game, or sends a visitor to sign in first. */
@@ -66,11 +68,11 @@ export function useOpenChallenges() {
     try {
       const rows: Challenge[] = player
         ? (await list()).map((r) => ({
-            id: r.id, game: r.design_name, time: r.time_control, mine: r.is_mine,
+            id: r.id, game: r.design_name, time: r.time_control, mine: r.is_mine, picture: r.picture,
             who: r.host?.display_name || r.host?.username || null, color: r.host_color === "w" ? "b" : "w",
           }))
         : (await peek()).map((r) => ({
-            id: r.id, game: r.design_name, time: r.time_control, mine: false, who: null, color: r.host_color === "w" ? "b" : "w",
+            id: r.id, game: r.design_name, time: r.time_control, mine: false, picture: r.picture, who: null, color: r.host_color === "w" ? "b" : "w",
           }));
       setOpen(rows);
     } catch {

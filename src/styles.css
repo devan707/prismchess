@@ -44,6 +44,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-piece-tile: var(--piece-tile);
+  --color-heart: var(--heart);
   --color-ring-offset-background: var(--background);
   --color-board-light: var(--board-light);
   --color-board-dark: var(--board-dark);
@@ -91,6 +92,8 @@
 
   /* Behind a piece shown off the board, so black and white both stand out. */
   --piece-tile: oklch(0.46 0.03 265);
+  /* A heart someone gave: the rose of the prism light. */
+  --heart: oklch(0.78 0.13 12);
 
   /* A hazy pastel light along the top edge of a panel. */
   --panel-light:
@@ -130,6 +133,7 @@
 
 :root.light {
   color-scheme: light;
+  --heart: oklch(0.56 0.19 12);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
   --card: oklch(0.985 0.005 90 / 0.85);

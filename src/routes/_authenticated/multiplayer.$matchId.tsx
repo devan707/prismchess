@@ -41,6 +41,7 @@ import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
 import { FirstGame } from "@/components/prompts/FirstGame";
+import { AfterGame } from "@/components/social/AfterGame";
 import { YourMove } from "@/components/prompts/YourMove";
 import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
@@ -723,6 +724,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               )}
               <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
             </div>
+            {/* A guest is asked about an account below, and one thing at a time. */}
+            {amPlayer && !playingAsGuest && state.history.length > 0 && <AfterGame matchId={matchId} />}
             </div>
           </div>
         )}

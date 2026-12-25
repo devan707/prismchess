@@ -109,8 +109,10 @@ export const listOpenChallenges = createServerFn({ method: "GET" })
         .in("id", hostIds);
       for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name };
     }
+    const pictures = await (await import("./game-of.server")).picturesOf(rows ?? []);
     return (rows ?? []).map((r) => ({
       ...r,
+      picture: pictures(r.id),
       host: profMap[r.host_id] ?? null,
       is_mine: r.host_id === context.userId,
     }));
@@ -129,7 +131,8 @@ export const peekOpenChallenges = createServerFn({ method: "GET" }).handler(asyn
     .order("created_at", { ascending: false })
     .limit(12);
   if (error) throw new Error("Couldn't load the lobby.");
-  return rows ?? [];
+  const pictures = await (await import("./game-of.server")).picturesOf(rows ?? []);
+  return (rows ?? []).map((r) => ({ ...r, picture: pictures(r.id) }));
 });
 
 /** The game of a challenge in the public lobby, to look at before joining. Anyone may,
@@ -190,8 +193,11 @@ export const listMyMatches = createServerFn({ method: "GET" })
         .in("id", userIds);
       for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name };
     }
+    // Only games that still go on have a card with a picture. One that came off the lobby can go back.
+    const pictures = await (await import("./game-of.server")).picturesOf((rows ?? []).filter((r) => r.status !== "finished"));
     return (rows ?? []).map((r) => ({
       ...r,
+      picture: pictures(r.id),
       host: profMap[r.host_id] ?? null,
       guest: r.guest_id ? profMap[r.guest_id] ?? null : null,
       i_am: r.host_id === context.userId ? "host" : "guest",
@@ -569,7 +575,7 @@ export const submitMove = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error: mErr } = await context.supabase
       .from("matches")
-      .select("id, host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design")
+      .select("id, host_id, guest_id, host_color, status, turn, white_time_ms, black_time_ms, last_clock_update_at, time_control, design, design_name")
       .eq("id", data.matchId)
       .maybeSingle();
     if (mErr) throw new Error(mErr.message);
@@ -656,6 +662,12 @@ export const submitMove = createServerFn({ method: "POST" })
     if (uErr) {
       await supabaseAdmin.from("match_moves").delete().eq("match_id", data.matchId).eq("ply", data.ply);
       throw new Error(uErr.message);
+    }
+
+    if (data.ply === 0) {
+      const { countMatch } = await import("./game-of.server");
+      const { afterAnswer } = await import("./after-answer.server");
+      afterAnswer("plays", countMatch(match));
     }
 
     // Notify the opponent that it's their turn.

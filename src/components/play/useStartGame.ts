@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { CreatedGame } from "@/components/multiplayer/InviteReady";
 import { findOpenGames } from "@/lib/chess-pairing.functions";
-import { drawColor, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
+import { drawColor, isElsewhere, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
 import { ensurePlayer, getAccountUser, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { createChallenge, joinMatch } from "@/lib/multiplayer.functions";
 import { useSendPictures } from "@/lib/own-pictures";
@@ -39,7 +39,7 @@ export function useStartGame(game: PlayableGame) {
       },
     });
 
-  const withComputer = (s: ChessSetup) => {
+  const here = (s: ChessSetup) => {
     putOnBoard(game, s);
     navigate({ to: "/play" });
   };
@@ -76,7 +76,7 @@ export function useStartGame(game: PlayableGame) {
 
   const start = async (s: ChessSetup) => {
     if (busy) return;
-    if (s.opponent === "computer") return withComputer(s);
+    if (!isElsewhere(s.opponent)) return here(s);
     setBusy(true);
     try {
       await (s.opponent === "friend" ? withFriend(s) : online(s));

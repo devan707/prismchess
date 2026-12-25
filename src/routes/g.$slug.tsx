@@ -1,34 +1,30 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEditShared } from "@/components/designer/openWhereMade";
-import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { AppShell } from "@/components/shell/AppShell";
-import { ask } from "@/components/ui/ask";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Heart, Play, Trash2, Pencil, Wand2 } from "@/components/icons";
+import { Play, Pencil, Wand2 } from "@/components/icons";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { getAccountUser } from "@/lib/guest";
-import {
-  getPublishedGame, listComments, addComment, deleteComment, toggleLike, getMyLikeState,
-} from "@/lib/social.functions";
+import { getPublishedGame } from "@/lib/social.functions";
+import { CommentsSection } from "@/components/social/CommentsSection";
+import { countsOf, SocialRow } from "@/components/social/SocialRow";
+import { gamePost } from "@/lib/post";
 import { CoverEditor } from "@/components/art/CoverEditor";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
-import { adminDeleteGameComment, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
+import { adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
-import { markLinkRead } from "@/lib/notifications.functions";
 import { startOf } from "@/lib/playable";
 import type { Design } from "@/game/types";
 import { GameCover } from "@/components/GameCover";
 import { HiddenNote } from "@/components/HiddenNote";
 import { GamePreview } from "@/components/chess/GamePreview";
-import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/g/$slug")({
@@ -55,25 +51,13 @@ function SharedGamePage() {
   const loaded = Route.useLoaderData();
   const navigate = useNavigate();
   const fetchGame = useServerFn(getPublishedGame);
-  const fetchComments = useServerFn(listComments);
-  const addCmt = useServerFn(addComment);
-  const delCmt = useServerFn(deleteComment);
-  const like = useServerFn(toggleLike);
-  const fetchLike = useServerFn(getMyLikeState);
   const { isModOrAdmin } = useIsAdmin();
-  const adminDelCmt = useServerFn(adminDeleteGameComment);
   const adminFlags = useServerFn(adminSetPublishedGameFlags);
   const adminDelGame = useServerFn(adminDeletePublishedGame);
 
   type GameRes = Awaited<ReturnType<typeof getPublishedGame>>;
-  type Comment = Awaited<ReturnType<typeof listComments>>[number];
   const [data, setData] = useState<GameRes>(loaded);
-  const [comments, setComments] = useState<Comment[]>([]);
   const [meId, setMeId] = useState<string | null>(null);
-  const [liked, setLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState(loaded?.game.like_count ?? 0);
-  const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
   const [promoTarget, setPromoTarget] = useState<PromotionTarget | null>(null);
 
   useEffect(() => {
@@ -84,23 +68,8 @@ function SharedGamePage() {
       // maker or staff opening a hidden game asks once more.
       const g = loaded ?? (user ? await fetchGame({ data: { slug } }) : null);
       setData(g);
-      if (g) {
-        setLikeCount(g.game.like_count);
-        const c = await fetchComments({ data: { gameId: g.game.id } });
-        setComments(c);
-        // Someone sent here to answer lands on the comments, once the page has its full height.
-        if (window.location.hash === "#comments") {
-          requestAnimationFrame(() => document.getElementById("comments")?.scrollIntoView({ block: "start" }));
-        }
-        if (user) {
-          const ls = await fetchLike({ data: { gameId: g.game.id } });
-          setLiked(ls.liked);
-          // Seeing the page answers its notices in the bell.
-          markLinkRead({ data: { link: `/g/${g.game.slug}` } }).catch(() => {});
-        }
-      }
     })();
-  }, [loaded, slug, fetchGame, fetchComments, fetchLike]);
+  }, [loaded, slug, fetchGame]);
 
   if (!data) {
     return (
@@ -114,37 +83,8 @@ function SharedGamePage() {
 
   const { game, author, remixedFrom } = data;
 
-  const handleLike = async () => {
-    if (!meId) { navigate(signInTo()); return; }
-    try {
-      const r = await like({ data: { gameId: game.id } });
-      setLiked(r.liked);
-      setLikeCount((c: number) => c + (r.liked ? 1 : -1));
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-  };
-
   const editShared = useEditShared();
-  const handleComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!meId) { navigate(signInTo()); return; }
-    const text = body.trim();
-    if (!text || busy) return;
-    setBusy(true);
-    try {
-      await addCmt({ data: { gameId: game.id, body: text } });
-      setBody("");
-      setComments(await fetchComments({ data: { gameId: game.id } }));
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-    finally { setBusy(false); }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!(await ask({ title: "Delete your comment?", line: "This can't be undone.", yes: "Delete", danger: true }))) return;
-    try {
-      await delCmt({ data: { commentId: id } });
-      setComments((c) => c.filter((x) => x.id !== id));
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-  };
+  const post = gamePost(game);
 
   return (
     <AppShell title={game.name} back="/discover">
@@ -198,10 +138,6 @@ function SharedGamePage() {
             <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="flex-1" />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button variant="outline" aria-pressed={liked} aria-label={`Like, ${likeCount} so far`} onClick={handleLike}>
-              <Heart className={liked ? "fill-current" : ""} /> {likeCount}
-            </Button>
-            <ShareGameButton slug={game.slug} name={game.name} image={game.cover_url ?? undefined} size="default" />
             {(meId === game.author_id || isModOrAdmin) ? (
               <Button variant="outline" onClick={() => void editShared(game.id)}><Pencil /> Edit</Button>
             ) : (
@@ -250,62 +186,14 @@ function SharedGamePage() {
             />
 
           </div>
+          <SocialRow post={post} given={countsOf(game)} off={game.comments_off} image={game.cover_url ?? undefined}
+            onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })}
+            className="-mx-2.5 -mb-3 mt-3 border-t pt-1" />
         </Card>
 
         {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}
 
-        <section id="comments" className="scroll-mt-20">
-          <h2 className="title-section mb-2">{comments.length ? `Comments (${comments.length})` : "Comments"}</h2>
-          {meId ? (
-            <form onSubmit={handleComment} className="mb-4 space-y-2">
-              <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Share your thoughts…" maxLength={1000} rows={3} />
-              <Button type="submit" disabled={busy || !body.trim()}>Post comment</Button>
-            </form>
-          ) : (
-            <p className="text-sm text-muted-foreground mb-4"><Link to="/auth" search={{ redirect: `/g/${slug}#comments` } as never} className="underline">Sign in</Link> to like and comment.</p>
-          )}
-          {comments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No comments yet. Be the first.</p>
-          ) : (
-            <ul className="space-y-3">
-              {comments.map((c) => (
-                <li key={c.id} className="prism-panel rounded-xl border p-3">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <div className="text-xs">
-                      {c.author ? (
-                        <Link to="/u/$username" params={{ username: c.author.username }} className="font-medium hover:underline">
-                          {c.author.display_name ?? c.author.username}
-                        </Link>
-                      ) : "A former player"}
-                      <span className="text-muted-foreground"> · {new Date(c.created_at).toLocaleString()}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <ReportDialog targetType="comment" targetId={c.id} size="icon" label="" />
-                      {c.author_id === meId && (
-                        <Button size="icon" variant="ghost" aria-label="Delete your comment" onClick={() => handleDelete(c.id)}><Trash2 /></Button>
-                      )}
-                      {isModOrAdmin && c.author_id !== meId && (
-                        <Button
-                          size="icon" variant="ghost"
-                          aria-label="Delete this comment (staff)"
-                          onClick={async () => {
-                            if (!(await ask({ title: "Delete this comment?", line: "This can't be undone.", yes: "Delete", danger: true }))) return;
-                            try { await adminDelCmt({ data: { commentId: c.id } }); setComments((p) => p.filter((x) => x.id !== c.id)); }
-                            catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                          }}
-                        >
-                          <Trash2 className="text-destructive" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-sm whitespace-pre-wrap break-words">{c.body}</p>
-                  <HiddenNote hidden={c.is_hidden} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <CommentsSection post={post} />
       </div>
       <PromoteAnnouncementDialog target={promoTarget} onClose={() => setPromoTarget(null)} />
     </AppShell>

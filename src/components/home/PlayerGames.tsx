@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { GameCard, type SharedGame } from "@/components/social/GameCard";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { mostLiked } from "@/lib/home";
 import { Row, Section } from "./Section";
@@ -20,7 +19,7 @@ export function PlayerGames({ newest, popular, pick }: {
   return (
     <Section title="Made by players" to="/discover" more="See all">
       {!newest ? (
-        <Card className="p-6 text-center text-sm text-muted-foreground">Loading…</Card>
+        <div role="status" aria-label="Loading games" className="prism-panel h-80 animate-pulse rounded-xl border motion-reduce:animate-none" />
       ) : newest.length === 0 ? (
         <EmptyState art="games" title="No shared games yet" line="Make one, and players will find it here.">
           <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>

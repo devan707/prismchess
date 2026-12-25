@@ -1,7 +1,7 @@
 import { loadCurrentMeta } from "@/game/design";
 
-// The games played on this device. A game against the computer isn't kept when
-// someone leaves it, so Home offers to play it again, not to carry on.
+// The games played on this device. A game against the computer, or with both
+// sides here, isn't kept when someone leaves it, so Home offers to play it again, not to carry on.
 const KEY = "pc:recentGames";
 const FINISHED_KEY = "pc:finishedGame";
 const KEEP = 12;
@@ -10,6 +10,8 @@ const KEEP = 12;
 export interface RecentGame {
   id: string;
   name: string;
+  /** Both sides were played here. */
+  both?: boolean;
 }
 
 export function recentGames(): RecentGame[] {
@@ -26,10 +28,10 @@ function keep(list: RecentGame[]) {
 }
 
 /** Call once the first move is played, so a look at the board doesn't count. */
-export function notePlaying() {
+export function notePlaying(both = false) {
   const meta = loadCurrentMeta();
   // A board from the sandbox or the forum can't be found again later.
-  if (meta && /^(builtin|saved|published):/.test(meta.id)) keep([{ id: meta.id, name: meta.name }, ...recentGames().filter((g) => g.id !== meta.id)]);
+  if (meta && /^(builtin|saved|published):/.test(meta.id)) keep([{ id: meta.id, name: meta.name, ...(both ? { both } : {}) }, ...recentGames().filter((g) => g.id !== meta.id)]);
 }
 
 export function forgetGame(id: string) {

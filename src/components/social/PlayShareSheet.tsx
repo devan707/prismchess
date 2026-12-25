@@ -6,15 +6,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { loadCurrentMeta } from "@/game/design";
+import { pageOf, postOfGame } from "@/lib/post";
 import type { Design } from "@/game/types";
-
-/** The page a game in play can be shared from, or null for an unpublished draft. */
-function pathFor(metaId: string | undefined): string | null {
-  const [kind, id] = (metaId ?? "").split(/:(.+)/);
-  if (kind === "builtin" && id) return `/v/${id}`;
-  if (kind === "published" && id) return `/g/${id}`;
-  return null;
-}
 
 /** Share menu on the play page. */
 export function PlayShareSheet({ design }: { design: Design }) {
@@ -22,7 +15,8 @@ export function PlayShareSheet({ design }: { design: Design }) {
   const [open, setOpen] = useState(false);
   const meta = useMemo(() => (typeof window === "undefined" ? null : loadCurrentMeta()), []);
   const name = meta?.name ?? `${design.rows}×${design.cols} custom game`;
-  const path = pathFor(meta?.id);
+  // Null for a draft: it has no page to share yet.
+  const post = postOfGame(meta);
 
   const postToForum = () => {
     try { localStorage.setItem("forum:pendingShare", JSON.stringify({ design, name })); } catch { /* storage full */ }
@@ -39,8 +33,8 @@ export function PlayShareSheet({ design }: { design: Design }) {
         <SheetHeader><SheetTitle>{name}</SheetTitle></SheetHeader>
         <div className="mt-4 flex flex-col gap-2 text-sm">
           <InviteButton name={name} design={design} size="default" variant="default" className="w-full" />
-          {path ? (
-            <ShareGameButton path={path} name={name} size="default" className="w-full" />
+          {post ? (
+            <ShareGameButton post={post} path={pageOf(post)} name={name} size="default" className="w-full" />
           ) : (
             <>
               <Button variant="outline" className="w-full" onClick={() => navigate({ to: "/sandbox" })}>
@@ -51,9 +45,11 @@ export function PlayShareSheet({ design }: { design: Design }) {
               </p>
             </>
           )}
-          <Button variant="outline" className="w-full" onClick={postToForum}>
-            <MessagesSquare /> Post to the forum
-          </Button>
+          {!post && (
+            <Button variant="outline" className="w-full" onClick={postToForum}>
+              <MessagesSquare /> Post to the forum
+            </Button>
+          )}
         </div>
       </SheetContent>
     </Sheet>
