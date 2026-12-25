@@ -8,7 +8,6 @@ import { AppShell } from "@/components/shell/AppShell";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import type { PieceDef } from "@/game/types";
 import { loadSavedGames, deleteSavedGame, type SavedGame } from "@/game/library";
-import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listMyPublishedGames, unpublishGame, listMyLikedGames, toggleLike } from "@/lib/social.functions";
 import { listMyPieces, listMyLikedPieces, deletePiece, unlikePiece } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
@@ -17,7 +16,9 @@ import { Hammer, Play, Crown, Heart, MessageSquare } from "@/components/icons";
 import { RowMenu } from "@/components/social/RowMenu";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
+import { saveWork } from "@/lib/sandbox-work";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/create")({
@@ -87,8 +88,8 @@ function Create() {
 
   const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
   const editDraft = (g: SavedGame) => {
-    saveDesign(g.design);
-    navigate({ to: "/sandbox" });
+    saveWork({ name: g.name, description: g.description, design: g.design, guide: g.tutorial, savedId: g.id });
+    navigate({ to: "/sandbox", search: { open: "work" } });
   };
   const removeDraft = async (g: SavedGame) => {
     if (!(await ask({ title: `Delete ${g.name}?`, line: "It's only on this device, so this can't be undone.", yes: "Delete", danger: true }))) return;
@@ -143,22 +144,27 @@ function Create() {
   return (
     <AppShell title="Create">
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3">
-          <Link to="/sandbox">
-            <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
-              <Hammer className="h-8 w-8 text-primary" />
-              <div className="title-card">Design a game</div>
-              <div className="text-xs text-muted-foreground">Board and pieces</div>
-            </Card>
-          </Link>
-          <Link to="/pieces/new">
-            <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
-              <Crown className="h-8 w-8 text-primary" />
-              <div className="title-card">Design a piece</div>
-              <div className="text-xs text-muted-foreground">How it moves and looks</div>
-            </Card>
-          </Link>
-        </div>
+        <Templates />
+
+        <section className="space-y-3">
+          <h2 className="title-section">Or build your own</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <Link to="/sandbox">
+              <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
+                <Hammer className="h-8 w-8 text-primary" />
+                <div className="title-card">Design a game</div>
+                <div className="text-xs text-muted-foreground">Board and pieces</div>
+              </Card>
+            </Link>
+            <Link to="/pieces/new">
+              <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
+                <Crown className="h-8 w-8 text-primary" />
+                <div className="title-card">Design a piece</div>
+                <div className="text-xs text-muted-foreground">How it moves and looks</div>
+              </Card>
+            </Link>
+          </div>
+        </section>
 
         <section className="space-y-3">
           <h2 className="title-section">Your games and pieces</h2>
@@ -177,7 +183,7 @@ function Create() {
                   <h3 className="title-card">On this device</h3>
                 </div>
                 {drafts.length === 0 ? (
-                  <EmptyState art="games" title="No games yet" line="Tap Design a game to make your first." />
+                  <EmptyState art="games" title="No games yet" line="Start with a template to make your first." />
                 ) : (
                   <Card className="divide-y">
                     {drafts.map((g) => (

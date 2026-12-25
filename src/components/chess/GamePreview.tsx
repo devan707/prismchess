@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
+import { aBoard } from "@/game/explain";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { PieceById } from "./PieceGlyph";
 import { JuggernautGlyph, juggernautPose } from "./JuggernautGlyph";
@@ -119,7 +120,7 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
 
       <div>
         <div className="mb-1.5 text-sm text-muted-foreground">
-          The pieces, on a {rows}×{cols} board
+          The pieces, on {aBoard(rows, cols)}
         </div>
         <ul className="flex flex-wrap gap-1.5">
           {uniquePieces.map(({ id, def }) => (

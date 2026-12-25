@@ -1,6 +1,6 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BoardTool, GameBoard } from "@/components/chess/GameBoard";
 import { BetaNote } from "@/components/play/Try3D";
 import { useGame } from "@/hooks/useGame";
@@ -25,7 +25,11 @@ import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { GameActions } from "@/components/chess/GameActions";
 import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { PIECE_LIBRARY } from "@/game/pieces";
+import { GuideButton } from "@/components/chess/GuideButton";
 import { MoveDiagram } from "@/components/chess/MoveDiagram";
+import { HowItMoves } from "@/components/pieces/HowItMoves";
+import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
 import { useMusic } from "@/audio/music";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
@@ -92,22 +96,21 @@ function PlayRoute() {
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} name={meta.name} setup={meta.setup} board3d={meta.board3d} waiting={tutorialOpen} />
+      <Play design={design} name={meta.name} setup={meta.setup} board3d={meta.board3d} waiting={tutorialOpen} guide={<GuideButton id={meta.id} name={meta.name} design={design} guide={tutorial} />} />
       <TutorialDialog
         gameId={meta.id}
         gameName={meta.name}
         tutorial={tutorial}
         open={tutorialOpen}
         onOpenChange={setTutorialOpen}
-        isFirstTime={!hasSeenTutorial(meta.id)}
-        customPieces={design.customPieces}
+        design={design}
       />
     </VariantLooks>
   );
 }
 
 /** `waiting`: the first look at how the game works is still open. */
-function Play({ design, name, setup, board3d, waiting }: { design: Design; name: string; setup: ChessSetup; board3d?: string; waiting: boolean }) {
+function Play({ design, name, setup, board3d, waiting, guide }: { design: Design; name: string; setup: ChessSetup; board3d?: string; waiting: boolean; guide: ReactNode }) {
   const [humanColor, setHumanColor] = useState<Color>(() => drawColor(setup.color));
   const prefs = useMemo(() => loadDefaultPrefs(), []);
   const [difficulty, setDifficulty] = useState<Difficulty>(setup.level);
@@ -137,6 +140,7 @@ function Play({ design, name, setup, board3d, waiting }: { design: Design; name:
       tipsOn={tipsOn}
       design={design}
       name={name}
+      guide={guide}
       board3d={board3d}
       flipped={flipped}
       setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); }}
@@ -159,6 +163,8 @@ interface GVProps {
   design: Design;
   /** What the game is called. */
   name: string;
+  /** Opens how to play this game. */
+  guide: ReactNode;
   /** Set for a game begun from "Try 3D": see board3d/prefs. */
   board3d?: string;
   flipped: boolean;
@@ -170,7 +176,7 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, guide, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
   const game = useGame({ humanColor, difficulty, design, clock: clockSetting, waiting });
   const {
@@ -470,18 +476,22 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                   <div className="flex h-10 w-10 items-center justify-center rounded-md bg-piece-tile">
                     <PieceById id={selectedPiece.id} color={selectedPiece.color} def={selectedDef} className="h-7 w-7" />
                   </div>
-                  <MoveDiagram id={selectedPiece.id as PieceId} color={selectedPiece.color} maxSize={130} />
+                  {PIECE_LIBRARY[selectedPiece.id]
+                    ? <MoveDiagram id={selectedPiece.id as PieceId} color={selectedPiece.color} maxSize={130} />
+                    : <div className="w-[130px]"><PieceReachPreview def={selectedDef} size={9} /></div>}
                 </div>
                 <div className="flex-1 min-w-0">
                   <h2 className="title-card">{selectedPiece.color === "w" ? "White" : "Black"} {selectedDef.name}</h2>
+                  <HowItMoves def={selectedDef} />
                   <p className="mt-1 text-sm leading-snug text-muted-foreground">
                     {selectedDescription}
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="flex h-full items-center justify-center py-10 text-sm text-muted-foreground">
+              <div className="flex h-full flex-col items-center justify-center gap-3 py-6 text-sm text-muted-foreground">
                 Tap a piece to see how it moves.
+                {!standard && guide}
               </div>
             )}
           </div>
@@ -619,6 +629,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, under the board." checked={tipsOn} onChange={setTipsOn} />
                 <AnimationSwitch />
               </div>
+              {guide && <div className="grid">{guide}</div>}
               <Button variant="ghost" className="w-full" onClick={handleQuit}><DoorOpen /> Leave the game</Button>
             </div>
           </SheetContent>

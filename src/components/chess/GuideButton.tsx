@@ -1,0 +1,42 @@
+import { useState } from "react";
+import { BookOpen } from "@/components/icons";
+import { TutorialDialog } from "@/components/TutorialDialog";
+import { GameTool } from "@/components/shell/GameTools";
+import { Button } from "@/components/ui/button";
+import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
+import type { Design } from "@/game/types";
+
+/** Opens the guide to this game again, at any point while playing. */
+export function GuideButton({ id, name, design, guide, tool }: {
+  id: string;
+  name: string;
+  design: Design;
+  /** The maker's guide. Without one, the one the game writes itself. */
+  guide?: GameTutorial;
+  /** One of the small tools under an online game. */
+  tool?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {tool ? (
+        <GameTool icon={BookOpen} label="Guide" aria-label="How to play this game" onClick={() => setOpen(true)} />
+      ) : (
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(true)}>
+          <BookOpen /> How to play
+        </Button>
+      )}
+      {open && (
+        <TutorialDialog
+          gameId={id}
+          gameName={name}
+          tutorial={guide ?? buildBaseTutorial({ name, description: "", design })}
+          design={design}
+          open
+          playing
+          onOpenChange={setOpen}
+        />
+      )}
+    </>
+  );
+}

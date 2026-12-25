@@ -30,6 +30,8 @@ import {
 } from "@/game/customMovement";
 import { PieceReachPreview } from "./PieceReachPreview";
 import { PieceTestBoard } from "./PieceTestBoard";
+import { HowItMoves } from "./HowItMoves";
+import { NORMAL_MOVES } from "@/game/templates";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
@@ -64,6 +66,9 @@ interface Props {
   initial?: PieceBuilderInitial;
   /** Pre-fill from an existing piece but save as a brand-new piece (duplicate). */
   template?: PieceBuilderInitial;
+  /** Makes a piece for one game only: nothing is saved, no account is needed, and
+   *  the game gets it straight away. Its look is changed in the game itself. */
+  onUse?: (def: PieceDef) => void;
 }
 
 const MAX_STEPS = 4;
@@ -129,14 +134,14 @@ function summarizeOption(opt: MoveOption): string {
   return `${kindLabel} · ${dir} · ${dist}${cond}`;
 }
 
-export function PieceBuilderForm({ onSaved, initial, template }: Props) {
+export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
   const isEdit = !!initial;
   const seed = initial ?? template;
   const initDef = seed?.def;
   const initRangedSource = (initDef as unknown as { __rangedSource?: RangedAttack } | undefined)?.__rangedSource;
   const hasUploadedImage = !!(seed?.imageUrl || initDef?.imageUrl);
   const [name, setName] = useState(
-    initial?.name ?? (template ? `${template.name} (copy)` : ""),
+    initial?.name ?? (template ? (onUse ? template.name : `${template.name} (copy)`) : ""),
   );
   const [description, setDescription] = useState(seed?.description ?? "");
   // The emoji always stays on the piece. It shows wherever a look or picture can't.
@@ -280,17 +285,24 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
   const addOption = () => setOptions((arr) => [...arr, defaultOption()]);
   const removeOption = (idx: number) => setOptions((arr) => arr.filter((_, i) => i !== idx));
 
-  const doSave = async (visibility: "private" | "public") => {
-    if (validation) { toast.error(validation); return; }
+  /** The piece as it goes into a game, without a picture that still has to be uploaded. */
+  const finished = (): PieceDef | null => {
     const def = buildPieceDef({
       id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged,
       pointsOverride: overrideEnabled ? overridePts : undefined,
     });
-    if ("error" in def) { toast.error(def.error); return; }
+    if ("error" in def) { toast.error(def.error); return null; }
     if (fx) def.fx = fx;
     // A piece made from another one starts with that one's picture.
     if (!isEdit && picture && !art) { def.imageUrl = picture; }
     if (iconMode === "library" && look) def.look = look;
+    return def;
+  };
+
+  const doSave = async (visibility: "private" | "public") => {
+    if (validation) { toast.error(validation); return; }
+    const def = finished();
+    if (!def) return;
     setSaving(true);
     try {
       const row = isEdit
@@ -375,6 +387,31 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
     }
   };
 
+  const ways = (
+    <>
+      <div className="space-y-3">
+        {options.map((opt, idx) => (
+          <OptionCard
+            key={idx}
+            idx={idx}
+            option={opt}
+            canRemove={options.length > 1}
+            onChange={(patch) => updateOption(idx, patch)}
+            onRemove={() => removeOption(idx)}
+            onStepChange={(stepIdx, patch) => updateStep(idx, stepIdx, patch)}
+            onAddStep={() => addStep(idx)}
+            onRemoveStep={(stepIdx) => removeStep(idx, stepIdx)}
+          />
+        ))}
+      </div>
+      {options.length < MAX_OPTIONS && (
+        <Button variant="outline" size="sm" onClick={addOption}>
+          <Plus className="h-4 w-4 mr-1" /> Add another way to move
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="grid lg:grid-cols-[1fr_280px] gap-6">
       <div className="space-y-6">
@@ -394,7 +431,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         </section>
 
         {/* Look */}
-        <section className="prism-panel rounded-lg border p-4 space-y-3">
+        {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">2. Look</h2>
           <div className="grid grid-cols-2 gap-2">
             {([
@@ -448,39 +485,29 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
               </p>
             </div>
           )}
-        </section>
+        </section>}
 
         {/* Movement options */}
         <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">3. How it moves</h2>
+          <h2 className="title-section">{onUse ? 2 : 3}. How it moves</h2>
           <p className="text-xs text-muted-foreground">
-            Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture.
+            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture."}
           </p>
-          <div className="space-y-3">
-            {options.map((opt, idx) => (
-              <OptionCard
-                key={idx}
-                idx={idx}
-                option={opt}
-                canRemove={options.length > 1}
-                onChange={(patch) => updateOption(idx, patch)}
-                onRemove={() => removeOption(idx)}
-                onStepChange={(stepIdx, patch) => updateStep(idx, stepIdx, patch)}
-                onAddStep={() => addStep(idx)}
-                onRemoveStep={(stepIdx) => removeStep(idx, stepIdx)}
-              />
-            ))}
-          </div>
-          {options.length < MAX_OPTIONS && (
-            <Button variant="outline" size="sm" onClick={addOption}>
-              <Plus className="h-4 w-4 mr-1" /> Add another way to move
-            </Button>
-          )}
+          {onUse ? (
+            <>
+              <AlsoLike options={options} onChange={setOptions} />
+              {!validation && <HowItMoves def={{ ...previewDef, id: "new" }} />}
+              <details className="space-y-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Set every step yourself</summary>
+                {ways}
+              </details>
+            </>
+          ) : ways}
         </section>
 
         {/* Ranged attack */}
         <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">4. Shooting (optional)</h2>
+          <h2 className="title-section">{onUse ? 3 : 4}. Shooting (optional)</h2>
           <p className="text-xs text-muted-foreground">
             Like the Archer, it captures from a distance without moving. Shots fly over other pieces.
           </p>
@@ -596,10 +623,10 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
           )}
         </section>
 
-        <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />
+        {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
 
         {/* Special request (ability or general) */}
-        <section className="prism-panel rounded-lg border p-4 space-y-3">
+        {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">6. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
             A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
@@ -612,7 +639,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
             rows={3}
           />
           <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
-        </section>
+        </section>}
       </div>
 
       {/* Right rail: live preview + save */}
@@ -634,6 +661,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
               rangedSpec={ranged.enabled ? compiledRanged.spec : undefined}
               size={previewBoardSize}
             />
+            {!validation && !onUse && <HowItMoves def={{ ...previewDef, id: "new" }} />}
           </div>
 
           <div className="border-t pt-3">
@@ -694,12 +722,20 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
                 <Sparkles className="h-3 w-3" /> {validation}
               </p>
             )}
-            <Button className="w-full" variant="outline" disabled={!!validation || saving} onClick={() => doSave("private")}>
-              Save for myself
-            </Button>
-            <Button className="w-full" disabled={!!validation || saving} onClick={() => doSave("public")}>
-              Save and share with everyone
-            </Button>
+            {onUse ? (
+              <Button className="w-full" disabled={!!validation} onClick={() => { const def = finished(); if (def) onUse(def); }}>
+                Put it in my game
+              </Button>
+            ) : (
+              <>
+                <Button className="w-full" variant="outline" disabled={!!validation || saving} onClick={() => doSave("private")}>
+                  Save for myself
+                </Button>
+                <Button className="w-full" disabled={!!validation || saving} onClick={() => doSave("public")}>
+                  Save and share with everyone
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </aside>
@@ -874,6 +910,37 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
             Jumps over pieces
           </label>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const LIKE = [["K", "King"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"]] as const;
+const sameMove = (a: MoveOption, b: MoveOption) => JSON.stringify([a.kind, a.condition, a.steps]) === JSON.stringify([b.kind, b.condition, b.steps]);
+
+/** The quick way to a new piece: add a normal piece's moves to it, or take them out. */
+function AlsoLike({ options, onChange }: { options: MoveOption[]; onChange: (next: MoveOption[]) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-semibold">Moves like a</p>
+      <div className="flex flex-wrap gap-2">
+        {LIKE.map(([id, name]) => {
+          const [its] = NORMAL_MOVES[id];
+          const on = options.some((o) => sameMove(o, its));
+          return (
+            <Button
+              key={id}
+              type="button"
+              className="min-h-11"
+              variant={on ? "default" : "outline"}
+              aria-pressed={on}
+              disabled={on ? options.length === 1 : options.length >= MAX_OPTIONS}
+              onClick={() => onChange(on ? options.filter((o) => !sameMove(o, its)) : [...options, structuredClone(its)])}
+            >
+              {name}
+            </Button>
+          );
+        })}
       </div>
     </div>
   );

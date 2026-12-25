@@ -21,7 +21,7 @@ export const RESERVED_USERNAMES = new Set<string>([
   "anonymous", "anon", "guest", "user", "you", "me", "null", "undefined",
   // Routes / paths we use
   "auth", "login", "logout", "signup", "signin", "onboarding", "profile",
-  "settings", "lobby", "play", "create", "discover", "more", "forum", "terms",
+  "settings", "lobby", "play", "create", "make", "discover", "more", "forum", "terms",
   "privacy", "messages", "friends", "history", "multiplayer", "sandbox",
   "pieces", "api",
   // Obvious slurs / vulgarities (short non-exhaustive list)

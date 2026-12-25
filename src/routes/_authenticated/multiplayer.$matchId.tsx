@@ -9,6 +9,7 @@ import { ask, askText } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
+import { GuideButton } from "@/components/chess/GuideButton";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
@@ -514,6 +515,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           trigger={<GameTool icon={Palette} label="Looks" />}
         />
         <SoundTool />
+        {!isStandardChess(match.design) && <GuideButton tool id={matchId} name={match.design_name} design={match.design} />}
         {amPlayer && !playingAsGuest && (match.status === "active" || match.status === "finished") && (
           <MatchChatPanel matchId={matchId} meId={meId} />
         )}
