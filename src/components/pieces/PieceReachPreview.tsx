@@ -185,8 +185,9 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
       else if (prev === "slide-capture-only" && marker === "slide-move-only") m.set(key, "slide");
       else if (marker === "move-capture") m.set(key, "move-capture");
       else if (marker === "slide") m.set(key, "slide");
-      if (isCond) cond.add(key);
-      else cond.delete(key);
+      // A square it can always reach isn't marked as first move only.
+      if (!isCond) cond.delete(key);
+      else if (!prev) cond.add(key);
     };
 
     // v2 options path
