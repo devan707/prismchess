@@ -16,7 +16,7 @@ import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
 import { ReservesPanel } from "@/components/designer/ReservesPanel";
 import { Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
-import { sendFriendRequest } from "@/lib/social.functions";
+import { getFriendshipWith, sendFriendRequest } from "@/lib/social.functions";
 import {
   cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady,
 } from "@/lib/multiplayer.functions";
@@ -101,6 +101,9 @@ function MatchPage() {
   return <Game matchId={matchId} bootstrap={bootstrap} onFriendJoined={load} />;
 }
 
+/** Someone playing by link without an account is named guest_ and some letters. */
+const hasAccount = (who: { username: string } | null) => !!who && !who.username.startsWith("guest_");
+
 function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>>; onFriendJoined: () => void }) {
   const { user } = Route.useRouteContext();
   const initialMatch: MatchSnapshot = {
@@ -135,6 +138,7 @@ function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstr
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
       playingAsGuest={isGuestUser(user)}
+      opponentHasAccount={hasAccount(bootstrap.match.host_id === bootstrap.meId ? bootstrap.match.guest : bootstrap.match.host)}
       onFriendJoined={onFriendJoined}
     />
     </VariantLooks>
@@ -150,10 +154,11 @@ interface AGV {
   hostName: string;
   guestName: string | null;
   playingAsGuest: boolean;
+  opponentHasAccount: boolean;
   onFriendJoined: () => void;
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, onFriendJoined }: AGV) {
+function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
   useMusic();
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
@@ -215,9 +220,18 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const bottomIsTurn = match.turn === myColor && match.status === "active";
 
   const opponentId = match.host_id === meId ? match.guest_id : match.host_id;
+  // Only for a player with an account who isn't a friend yet, and hasn't been asked.
+  const friendshipFn = useServerFn(getFriendshipWith);
+  const [canAdd, setCanAdd] = useState(false);
+  useEffect(() => {
+    if (!opponentId || !opponentHasAccount || playingAsGuest) return setCanAdd(false);
+    let cancelled = false;
+    friendshipFn({ data: { otherId: opponentId } }).then((row) => { if (!cancelled) setCanAdd(!row); }, () => {});
+    return () => { cancelled = true; };
+  }, [opponentId, opponentHasAccount, playingAsGuest, friendshipFn]);
   const handleAddFriend = async () => {
     if (!opponentId) return;
-    try { await addFriendFn({ data: { targetId: opponentId } }); toast.success("Friend request sent"); }
+    try { await addFriendFn({ data: { targetId: opponentId } }); setCanAdd(false); toast.success("Friend request sent"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't send request"); }
   };
 
@@ -311,7 +325,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground">
       <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
         <AdminCancelMatchButton matchId={matchId} />
-        {opponentId && amPlayer && !playingAsGuest && (
+        {canAdd && amPlayer && (
           <Button variant="ghost" size="icon" aria-label="Add your opponent as a friend" title="Add your opponent as a friend" onClick={handleAddFriend}><UserPlus /></Button>
         )}
       </PageBar>
