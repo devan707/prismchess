@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AppShell } from "@/components/shell/AppShell";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import type { PieceDef } from "@/game/types";
-import { loadSavedGames, deleteSavedGame, tutorialForSaved, type SavedGame } from "@/game/library";
+import { loadSavedGames, deleteSavedGame, type SavedGame } from "@/game/library";
 import { saveCurrentMeta, saveDesign } from "@/game/design";
 import { listMyPublishedGames, unpublishGame, listMyLikedGames, toggleLike } from "@/lib/social.functions";
 import { listMyPieces, listMyLikedPieces, deletePiece, unlikePiece } from "@/lib/piece-builder.functions";
@@ -17,7 +17,7 @@ import { Hammer, Play, Crown, Heart, MessageSquare } from "@/components/icons";
 import { RowMenu } from "@/components/social/RowMenu";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
-import { loadPublished } from "@/lib/play-published";
+import { startOf } from "@/lib/playable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/create")({
@@ -85,11 +85,7 @@ function Create() {
     return () => { cancelled = true; };
   }, [fetchMyGames, fetchMyPieces, fetchLikedGames, fetchLikedPieces]);
 
-  const playDraft = (g: SavedGame) => {
-    saveDesign(g.design);
-    saveCurrentMeta({ id: `saved:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForSaved(g) });
-    navigate({ to: "/play" });
-  };
+  const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
   const editDraft = (g: SavedGame) => {
     saveDesign(g.design);
     navigate({ to: "/sandbox" });
@@ -100,10 +96,7 @@ function Create() {
     setDrafts(loadSavedGames());
   };
 
-  const playShared = async (slug: string) => {
-    if (await loadPublished(slug)) navigate({ to: "/play" });
-    else toast.error("Couldn't open that game. Try again.");
-  };
+  const playShared = (slug: string) => navigate(startOf(`published:${slug}`));
 
   const editPublished = (g: MyGame) => {
     navigate({ to: "/sandbox", search: { edit: g.id } as never });

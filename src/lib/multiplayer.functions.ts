@@ -112,6 +112,22 @@ export const listOpenChallenges = createServerFn({ method: "GET" })
     }));
   });
 
+/** The same lobby for someone who isn't signed in: which games, and nothing about
+ *  who posted them or how to reach them. */
+export const peekOpenChallenges = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: rows, error } = await supabaseAdmin
+    .from("matches")
+    .select("design_name, time_control, host_color")
+    .eq("status", "open")
+    .eq("visibility", "public")
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("created_at", { ascending: false })
+    .limit(12);
+  if (error) throw new Error("Couldn't load the lobby.");
+  return rows ?? [];
+});
+
 export const listMyMatches = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

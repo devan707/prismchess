@@ -22,6 +22,7 @@ import { Route as MoreRouteImport } from './routes/more'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SandboxRouteImport } from './routes/sandbox'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
@@ -122,6 +123,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const SandboxRoute = SandboxRouteImport.update({
   id: '/sandbox',
   path: '/sandbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
   '/sandbox': typeof SandboxRoute
+  '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
   '/friends': typeof AuthenticatedFriendsRoute
@@ -385,6 +392,7 @@ export interface FileRoutesByTo {
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
   '/sandbox': typeof SandboxRoute
+  '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
   '/friends': typeof AuthenticatedFriendsRoute
@@ -436,6 +444,7 @@ export interface FileRoutesById {
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
   '/sandbox': typeof SandboxRoute
+  '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/privacy'
     | '/sandbox'
+    | '/start'
     | '/terms'
     | '/variants'
     | '/friends'
@@ -540,6 +550,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/privacy'
     | '/sandbox'
+    | '/start'
     | '/terms'
     | '/variants'
     | '/friends'
@@ -590,6 +601,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/privacy'
     | '/sandbox'
+    | '/start'
     | '/terms'
     | '/variants'
     | '/_authenticated/friends'
@@ -643,6 +655,7 @@ export interface RootRouteChildren {
   PlayRoute: typeof PlayRoute
   PrivacyRoute: typeof PrivacyRoute
   SandboxRoute: typeof SandboxRoute
+  StartRoute: typeof StartRoute
   TermsRoute: typeof TermsRoute
   VariantsRoute: typeof VariantsRoute
   ForumTopicIdRoute: typeof ForumTopicIdRoute
@@ -752,6 +765,13 @@ declare module '@tanstack/react-router' {
       path: '/sandbox'
       fullPath: '/sandbox'
       preLoaderRoute: typeof SandboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1104,6 +1124,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayRoute: PlayRoute,
   PrivacyRoute: PrivacyRoute,
   SandboxRoute: SandboxRoute,
+  StartRoute: StartRoute,
   TermsRoute: TermsRoute,
   VariantsRoute: VariantsRoute,
   ForumTopicIdRoute: ForumTopicIdRoute,

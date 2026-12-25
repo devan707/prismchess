@@ -8,7 +8,12 @@ import { mostLiked } from "@/lib/home";
 import { Row, Section } from "./Section";
 
 /** Games players shared: the newest, and the most liked. */
-export function PlayerGames({ newest, popular }: { newest: SharedGame[] | null; popular: SharedGame[] }) {
+export function PlayerGames({ newest, popular, pick }: {
+  newest: SharedGame[] | null;
+  popular: SharedGame[];
+  /** A tap on the picture starts the game, not its page. */
+  pick?: boolean;
+}) {
   const [showing, setShowing] = useState<"new" | "popular">("new");
   const liked = mostLiked(newest ?? [], popular);
   const games = (showing === "new" ? newest ?? [] : liked).slice(0, 10);
@@ -29,7 +34,7 @@ export function PlayerGames({ newest, popular }: { newest: SharedGame[] | null; 
             </div>
           )}
           <Row key={showing}>
-            {games.map((g) => <GameCard key={g.id} game={g} className="w-64 shrink-0 snap-start" />)}
+            {games.map((g) => <GameCard key={g.id} game={g} pick={pick} className="w-64 shrink-0 snap-start" />)}
           </Row>
         </>
       )}

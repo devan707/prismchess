@@ -10,11 +10,10 @@ import { ReservesPanel } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { PlayPrefsForm } from "@/components/chess/PlayPrefsForm";
-import { loadDefaultPrefs, type PlayPrefs } from "@/lib/play-prefs";
+import { loadDefaultPrefs } from "@/lib/play-prefs";
+import { startOf } from "@/lib/playable";
 import { drawColor, type ChessSetup } from "@/lib/chess-setup";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
@@ -69,119 +68,80 @@ function PlayRoute() {
   const [design, setDesign] = useState<Design | null>(null);
   const [meta, setMeta] = useState<CurrentGameMeta | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
-  // The tutorial waits until the "Ready to play?" box is closed, so a first-time
-  // player gets one box at a time.
-  const [askingSettings, setAskingSettings] = useState(true);
 
   useEffect(() => {
     const d = loadDesign();
-    if (!d) { navigate({ to: "/" }); return; }
-    setDesign(d);
     const m = loadCurrentMeta();
+    if (!d || !m) { navigate({ to: "/lobby", replace: true }); return; }
+    // Who, how strong and which color come first, on the game's own page.
+    if (!m.setup) { navigate({ ...startOf(m.id), replace: true }); return; }
+    setDesign(d);
     setMeta(m);
     if (m?.tutorial && !hasSeenTutorial(m.id)) {
       setTutorialOpen(true);
     }
   }, [navigate]);
 
-  if (!design) return null;
-  const tutorial: GameTutorial | null = meta?.tutorial
+  if (!design || !meta?.setup) return null;
+  const tutorial: GameTutorial = meta.tutorial
     ? { slides: meta.tutorial.slides as GameTutorial["slides"] }
-    : meta
-      ? buildBaseTutorial({ name: meta.name, description: meta.description ?? "", design })
-      : null;
+    : buildBaseTutorial({ name: meta.name, description: meta.description ?? "", design });
 
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} name={meta?.name ?? `${design.rows}×${design.cols} game`} setup={meta?.setup} onAskingSettings={setAskingSettings} />
-      {meta && tutorial && (
-        <TutorialDialog
-          gameId={meta.id}
-          gameName={meta.name}
-          tutorial={tutorial}
-          open={tutorialOpen && !askingSettings}
-          onOpenChange={setTutorialOpen}
-          isFirstTime={!hasSeenTutorial(meta.id)}
-          customPieces={design.customPieces}
-        />
-      )}
+      <Play design={design} name={meta.name} setup={meta.setup} waiting={tutorialOpen} />
+      <TutorialDialog
+        gameId={meta.id}
+        gameName={meta.name}
+        tutorial={tutorial}
+        open={tutorialOpen}
+        onOpenChange={setTutorialOpen}
+        isFirstTime={!hasSeenTutorial(meta.id)}
+        customPieces={design.customPieces}
+      />
     </VariantLooks>
   );
 }
 
-function Play({ design, name, setup, onAskingSettings }: { design: Design; name: string; setup?: ChessSetup; onAskingSettings: (open: boolean) => void }) {
-  const [humanColor, setHumanColor] = useState<Color>(() => (setup ? drawColor(setup.color) : "w"));
-  // Initialise from saved defaults so the user's profile prefs apply on first render.
-  const initialPrefs = useMemo(() => loadDefaultPrefs(), []);
-  const [difficulty, setDifficulty] = useState<Difficulty>(setup?.level ?? initialPrefs.difficulty);
-  const [showHints, setShowHints] = useState<boolean>(initialPrefs.showHints);
-  const [tipsOn, setTipsOn] = useState<boolean>(initialPrefs.showTips);
+/** `waiting`: the first look at how the game works is still open. */
+function Play({ design, name, setup, waiting }: { design: Design; name: string; setup: ChessSetup; waiting: boolean }) {
+  const [humanColor, setHumanColor] = useState<Color>(() => drawColor(setup.color));
+  const prefs = useMemo(() => loadDefaultPrefs(), []);
+  const [difficulty, setDifficulty] = useState<Difficulty>(setup.level);
+  const [showHints, setShowHints] = useState<boolean>(prefs.showHints);
+  const [tipsOn, setTipsOn] = useState<boolean>(prefs.showTips);
   const [flipped, setFlipped] = useState(false);
   const [resetKey, setResetKey] = useState(0);
-  // Pre-game settings dialog — shown each time a fresh game starts, unless the
-  // player just chose everything on the Chess screen.
-  const [preGameOpen, setPreGameOpen] = useState(!setup);
-  useEffect(() => onAskingSettings(preGameOpen), [preGameOpen, onAskingSettings]);
-  const [pendingPrefs, setPendingPrefs] = useState<PlayPrefs>(initialPrefs);
-  const designMemo = useMemo(() => design, [design]);
   const standard = useMemo(() => isStandardChess(design), [design]);
   const clock = useMemo<ClockSetting | null>(
-    () => (setup?.minutes ? { minutes: setup.minutes, increment: setup.increment } : null),
-    [setup?.minutes, setup?.increment],
+    () => (setup.minutes ? { minutes: setup.minutes, increment: setup.increment } : null),
+    [setup.minutes, setup.increment],
   );
 
-  const openPreGame = () => {
-    setPendingPrefs({ difficulty, showHints, showTips: tipsOn });
-    setPreGameOpen(true);
-  };
   const newGame = () => {
     setResetKey((k) => k + 1);
-    if (!setup) return openPreGame();
     if (setup.color === "random") setHumanColor(drawColor("random"));
-  };
-  const confirmPreGame = () => {
-    setDifficulty(pendingPrefs.difficulty);
-    setShowHints(pendingPrefs.showHints);
-    setTipsOn(pendingPrefs.showTips);
-    setPreGameOpen(false);
   };
 
   return (
-    <>
-      <GameView
-        key={resetKey}
-        humanColor={humanColor}
-        difficulty={standard ? difficulty : variantLevel(difficulty)}
-        clock={clock}
-        showHints={showHints}
-        tipsOn={tipsOn}
-        design={designMemo}
-        name={name}
-        flipped={flipped}
-        setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); if (!setup) openPreGame(); }}
-        setDifficulty={setDifficulty}
-        setShowHints={setShowHints}
-        setTipsOn={setTipsOn}
-        setFlipped={setFlipped}
-        onNewGame={newGame}
-      />
-      <Dialog open={preGameOpen} onOpenChange={setPreGameOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Ready to play?</DialogTitle>
-            <DialogDescription>
-              Change anything you like for this game.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mt-2">
-            <PlayPrefsForm value={pendingPrefs} onChange={setPendingPrefs} standard={standard} />
-          </div>
-          <DialogFooter className="mt-4">
-            <Button className="w-full sm:w-auto" onClick={confirmPreGame}>Start</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <GameView
+      key={resetKey}
+      humanColor={humanColor}
+      difficulty={standard ? difficulty : variantLevel(difficulty)}
+      clock={clock}
+      waiting={waiting}
+      showHints={showHints}
+      tipsOn={tipsOn}
+      design={design}
+      name={name}
+      flipped={flipped}
+      setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); }}
+      setDifficulty={setDifficulty}
+      setShowHints={setShowHints}
+      setTipsOn={setTipsOn}
+      setFlipped={setFlipped}
+      onNewGame={newGame}
+    />
   );
 }
 
@@ -189,6 +149,7 @@ interface GVProps {
   humanColor: Color;
   difficulty: Difficulty;
   clock: ClockSetting | null;
+  waiting: boolean;
   showHints: boolean;
   tipsOn: boolean;
   design: Design;
@@ -203,9 +164,9 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
-  const game = useGame({ humanColor, difficulty, design, clock: clockSetting });
+  const game = useGame({ humanColor, difficulty, design, clock: clockSetting, waiting });
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
@@ -220,7 +181,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
   const [reviewOpen, setReviewOpen] = useState(false);
   // Normal chess has its own review, and the chat beside it.
   const [talkOpen, setTalkOpen] = useState(false);
-  // tipsOn and showHints come from the parent (driven by profile defaults / pre-game dialog).
+  // tipsOn and showHints come from the parent (driven by profile defaults and the setup screen).
 
   const [enemyInspect, setEnemyInspect] = useState<boolean>(() => {
     try { return localStorage.getItem("play:enemyInspect") !== "0"; } catch { return true; }
@@ -382,7 +343,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
             disabled={viewingPast || state.turn !== humanColor || terminal}
           />
         )}
-        {standard && (
+        {(standard || clock) && (
           <PlayerStrip
             name="Computer"
             note={levelName(difficulty)}
@@ -409,29 +370,29 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
           showHints={showHints}
         />
 
+        {(standard || clock) && (
+          <PlayerStrip
+            name="You"
+            isTurn={humanTurn}
+            running={!!clock?.since && clock.side === humanColor}
+            timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
+          />
+        )}
         {standard && (
-          <>
-            <PlayerStrip
-              name="You"
-              isTurn={humanTurn}
-              running={!!clock?.since && clock.side === humanColor}
-              timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
-            />
-            <GameActions
-              over={terminal}
-              onTakeBack={canTakeBack ? takeback : undefined}
-              hideTakeBack={!!clockSetting}
-              canOfferDraw={canOfferDraw}
-              offering={offering}
-              onOfferDraw={offerDraw}
-              onResign={resign}
-            />
-          </>
+          <GameActions
+            over={terminal}
+            onTakeBack={canTakeBack ? takeback : undefined}
+            hideTakeBack={!!clockSetting}
+            canOfferDraw={canOfferDraw}
+            offering={offering}
+            onOfferDraw={offerDraw}
+            onResign={resign}
+          />
         )}
 
         {!standard && !terminal && (
           <div className="flex w-full board-width gap-2">
-            <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>
+            {!clockSetting && <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>}
             <Button variant="outline" className="flex-1" onClick={handleResign}><Flag /> Resign</Button>
           </div>
         )}
