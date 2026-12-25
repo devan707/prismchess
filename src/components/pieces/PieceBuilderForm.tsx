@@ -79,6 +79,10 @@ interface Props {
 const MAX_STEPS = 4;
 const MAX_OPTIONS = 6;
 
+/** A way made of two or more steps goes a set distance and jumps over whatever is between. */
+const asPlayed = (o: MoveOption): MoveOption =>
+  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
+
 function buildPieceDef(opts: {
   id: string;
   name: string;
@@ -88,10 +92,10 @@ function buildPieceDef(opts: {
   ranged: RangedAttack;
   pointsOverride?: number;
 }): PieceDef | { error: string } {
-  if (!opts.options.length) return { error: "Add at least one movement option." };
+  if (!opts.options.length) return { error: "Add at least one way to move." };
   for (let i = 0; i < opts.options.length; i++) {
     const c = compileOption(opts.options[i]);
-    if (c.error) return { error: `Option ${i + 1}: ${c.error}` };
+    if (c.error) return { error: `Way ${i + 1}: ${c.error}` };
   }
   const ranged = compileRangedAttack(opts.ranged);
   if (ranged.error) return { error: ranged.error };
@@ -213,7 +217,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     return blob && { blob, url: URL.createObjectURL(blob) };
   });
   const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
-  const [options, setOptions] = useState<MoveOption[]>(start.options);
+  const [chosen, setOptions] = useState<MoveOption[]>(start.options);
+  const options = useMemo(() => chosen.map(asPlayed), [chosen]);
   const [ranged, setRanged] = useState<RangedAttack>(start.ranged);
   const [overrideEnabled, setOverrideEnabled] = useState(start.overrideEnabled);
   const [overridePts, setOverridePts] = useState<number>(start.overridePts);
@@ -245,7 +250,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [resumed, setResumed] = useState(!!draft);
   const clean = useRef(snapshot(opened, false));
   const changed = useRef(false);
-  const fields: PieceFields = { name, description, look, emoji, iconMode, options, ranged, overrideEnabled, overridePts, fx, abilityRequest };
+  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, overrideEnabled, overridePts, fx, abilityRequest };
   const now = snapshot(fields, !!art);
   const [artText, setArtText] = useState<string | undefined>(draft?.picture);
   useEffect(() => {
@@ -271,10 +276,10 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const compiledRanged = useMemo(() => compileRangedAttack(ranged), [ranged]);
 
   const optionError = useMemo(() => {
-    if (!options.length) return "Add at least one movement option.";
+    if (!options.length) return "Add at least one way to move.";
     for (let i = 0; i < options.length; i++) {
       const c = compileOption(options[i]);
-      if (c.error) return `Option ${i + 1}: ${c.error}`;
+      if (c.error) return `Way ${i + 1}: ${c.error}`;
     }
     return null;
   }, [options]);
@@ -354,7 +359,12 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     );
   const removeStep = (optIdx: number, stepIdx: number) =>
     setOptions((arr) =>
-      arr.map((o, i) => (i !== optIdx ? o : { ...o, steps: o.steps.filter((_, j) => j !== stepIdx) })),
+      arr.map((o, i) => {
+        if (i !== optIdx) return o;
+        const [first, ...rest] = o.steps.filter((_, j) => j !== stepIdx);
+        // There's no step before the first one to turn from.
+        return { ...o, steps: [first.direction.kind === "absolute" ? first : { ...first, direction: { kind: "absolute", dir: "any-8" } }, ...rest] };
+      }),
     );
 
   const addOption = () => setOptions((arr) => [...arr, defaultOption()]);
@@ -893,11 +903,12 @@ function OptionCard({ idx, option, canRemove, onChange, onRemove, onStepChange, 
             key={stepIdx}
             idx={stepIdx}
             step={step}
-            canRemove={option.steps.length > 1}
+            several={option.steps.length > 1}
             onChange={(patch) => onStepChange(stepIdx, patch)}
             onRemove={() => onRemoveStep(stepIdx)}
           />
         ))}
+        {option.steps.length > 1 && <p className="text-xs text-muted-foreground">It jumps over any pieces between where it starts and where it lands.</p>}
         {option.steps.length < MAX_STEPS && (
           <Button variant="outline" size="sm" onClick={onAddStep}>
             <Plus className="h-4 w-4 mr-1" /> Add step
@@ -911,12 +922,13 @@ function OptionCard({ idx, option, canRemove, onChange, onRemove, onStepChange, 
 interface StepProps {
   idx: number;
   step: MoveStep;
-  canRemove: boolean;
+  /** One of two or more: it can be removed, and it always jumps. */
+  several: boolean;
   onChange: (patch: Partial<MoveStep>) => void;
   onRemove: () => void;
 }
 
-function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
+function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
   const isFirst = idx === 0;
   const dirKind = step.direction.kind;
 
@@ -924,7 +936,7 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
     <div className="rounded-md border bg-muted/30 p-3 space-y-2">
       <div className="flex items-center justify-between">
         <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step {idx + 1}</h5>
-        {canRemove && (
+        {several && (
           <Button size="sm" variant="ghost" onClick={onRemove} className="h-9 w-9 p-0" aria-label="Remove">
             <Trash2 className="h-3 w-3" />
           </Button>
@@ -987,10 +999,10 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
             <option value="1">1 square</option>
             <option value="2">2 squares</option>
             <option value="3">3 squares</option>
-            <option value="unlimited">Any distance</option>
+            {!several && <option value="unlimited">Any distance</option>}
           </NativeSelect>
         </div>
-        <div className="flex items-end pb-1">
+        {!several && <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input
               type="checkbox"
@@ -999,7 +1011,7 @@ function StepRow({ idx, step, canRemove, onChange, onRemove }: StepProps) {
             />
             Jumps over pieces
           </label>
-        </div>
+        </div>}
       </div>
     </div>
   );
