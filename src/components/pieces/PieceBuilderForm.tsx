@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -47,6 +48,10 @@ import { LookPicker } from "@/components/looks/LookPicker";
 import type { PieceLook } from "@/looks/types";
 import { Images, Plus, Sparkles, Trash2, Upload } from "@/components/icons";
 import { toast } from "sonner";
+import { ask } from "@/components/ui/ask";
+import { getAccountUser } from "@/lib/guest";
+import { dropPieceDraft, loadPieceDraft, pictureToText, savePieceDraft, textToPicture, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
+import { signInTo } from "@/lib/redirect-after-auth";
 
 export interface PieceBuilderInitial {
   pieceId: string;
@@ -134,40 +139,86 @@ function summarizeOption(opt: MoveOption): string {
   return `${kindLabel} · ${dir} · ${dist}${cond}`;
 }
 
-export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
+const EMPTY: PieceFields = {
+  name: "", description: "", emoji: "", iconMode: "library", options: [defaultOption()], ranged: defaultRangedAttack(),
+  overrideEnabled: false, overridePts: 3, abilityRequest: "",
+};
+/** To tell whether anything was changed. */
+const snapshot = (f: PieceFields, picture: boolean) =>
+  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.options, f.ranged, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
+
+/** The form, filled in with what was left unsaved the last time. */
+export function PieceBuilderForm(props: Props) {
+  // A piece for one game is made inside that game, which has a draft of its own.
+  const key = props.onUse ? null
+    : props.initial ? `edit:${props.initial.pieceId}`
+    : props.template ? `copy:${props.template.pieceId}`
+    : "new";
+  const [draft, setDraft] = useState<PieceDraft | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => { setDraft(key ? loadPieceDraft(key) : null); }, [key]);
+  const startOver = async () => {
+    if (!(await ask({ title: "Start over?", line: "What you changed here goes away. A piece you saved stays as it is.", yes: "Start over", danger: true }))) return;
+    if (key) dropPieceDraft(key);
+    setDraft(null);
+    setRound((n) => n + 1);
+  };
+  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} onStartOver={startOver} />;
+}
+
+interface FormProps extends Props {
+  draftKey: string | null;
+  draft: PieceDraft | null;
+  onStartOver: () => Promise<void>;
+}
+
+function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStartOver }: FormProps) {
+  const navigate = useNavigate();
   const isEdit = !!initial;
   const seed = initial ?? template;
   const initDef = seed?.def;
   const initRangedSource = (initDef as unknown as { __rangedSource?: RangedAttack } | undefined)?.__rangedSource;
   const hasUploadedImage = !!(seed?.imageUrl || initDef?.imageUrl);
-  const [name, setName] = useState(
-    initial?.name ?? (template ? (onUse ? template.name : `${template.name} (copy)`) : ""),
-  );
-  const [description, setDescription] = useState(seed?.description ?? "");
-  // The emoji always stays on the piece. It shows wherever a look or picture can't.
-  const [look, setLook] = useState<PieceLook | undefined>(initDef?.look);
-  const [emoji, setEmoji] = useState(initDef?.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "");
-  const [iconMode, setIconMode] = useState<"library" | "upload">(hasUploadedImage ? "upload" : "library");
-  // A picture already on the piece, or on the piece this one starts from.
-  const [kept, setKept] = useState<string | null>(
-    hasUploadedImage ? (seed?.imageUrl ?? initDef?.imageUrl)! : null,
-  );
-  const [art, setArt] = useState<(EditedArt & { url: string }) | null>(null);
-  const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
-  const [options, setOptions] = useState<MoveOption[]>(
-    initDef?.options && initDef.options.length > 0 ? initDef.options : [defaultOption()],
-  );
-  const [ranged, setRanged] = useState<RangedAttack>(
-    initRangedSource
+  // The piece as it was opened, before anything is changed.
+  const [opened] = useState<PieceFields>(() => ({
+    name: initial?.name ?? (template ? (onUse ? template.name : `${template.name} (copy)`) : ""),
+    description: seed?.description ?? "",
+    look: initDef?.look,
+    emoji: initDef?.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "",
+    iconMode: hasUploadedImage ? "upload" : "library",
+    options: initDef?.options && initDef.options.length > 0 ? initDef.options : [defaultOption()],
+    ranged: initRangedSource
       ? initRangedSource
       : initDef?.rangedCapture
         ? { ...defaultRangedAttack(), enabled: true, timing: initDef.rangedCapture.timing }
         : defaultRangedAttack(),
+    overrideEnabled: initDef?.pointsOverride != null,
+    overridePts: initDef?.pointsOverride ?? 3,
+    fx: initDef?.fx,
+    abilityRequest: "",
+  }));
+  const start = draft ?? opened;
+  const [name, setName] = useState(start.name);
+  const [description, setDescription] = useState(start.description);
+  // The emoji always stays on the piece. It shows wherever a look or picture can't.
+  const [look, setLook] = useState<PieceLook | undefined>(start.look);
+  const [emoji, setEmoji] = useState(start.emoji);
+  const [iconMode, setIconMode] = useState<"library" | "upload">(start.iconMode);
+  // A picture already on the piece, or on the piece this one starts from.
+  const [kept, setKept] = useState<string | null>(
+    hasUploadedImage ? (seed?.imageUrl ?? initDef?.imageUrl)! : null,
   );
-  const [overrideEnabled, setOverrideEnabled] = useState(initDef?.pointsOverride != null);
-  const [overridePts, setOverridePts] = useState<number>(initDef?.pointsOverride ?? 3);
-  const [fx, setFx] = useState<PieceFx | undefined>(initDef?.fx);
-  const [abilityRequest, setAbilityRequest] = useState("");
+  const [art, setArt] = useState<(EditedArt & { url: string }) | null>(() => {
+    const blob = draft?.picture ? textToPicture(draft.picture) : null;
+    return blob && { blob, url: URL.createObjectURL(blob) };
+  });
+  const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
+  const [options, setOptions] = useState<MoveOption[]>(start.options);
+  const [ranged, setRanged] = useState<RangedAttack>(start.ranged);
+  const [overrideEnabled, setOverrideEnabled] = useState(start.overrideEnabled);
+  const [overridePts, setOverridePts] = useState<number>(start.overridePts);
+  const [fx, setFx] = useState<PieceFx | undefined>(start.fx);
+  const [abilityRequest, setAbilityRequest] = useState(start.abilityRequest);
   const [saving, setSaving] = useState(false);
   const save = useServerFn(savePiece);
   const update = useServerFn(updatePiece);
@@ -189,6 +240,30 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
   useEffect(() => () => { if (art) URL.revokeObjectURL(art.url); }, [art]);
 
   const picture = iconMode === "upload" ? art?.url ?? kept : null;
+
+  // Kept on this device until it's saved, so leaving the page loses nothing.
+  const [resumed, setResumed] = useState(!!draft);
+  const clean = useRef(snapshot(opened, false));
+  const changed = useRef(false);
+  const fields: PieceFields = { name, description, look, emoji, iconMode, options, ranged, overrideEnabled, overridePts, fx, abilityRequest };
+  const now = snapshot(fields, !!art);
+  const [artText, setArtText] = useState<string | undefined>(draft?.picture);
+  useEffect(() => {
+    if (!art) return setArtText(undefined);
+    let cancelled = false;
+    pictureToText(art.blob).then((t) => { if (!cancelled) setArtText(t); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [art]);
+  const keepDraft = (text: string | undefined) =>
+    !!draftKey && (savePieceDraft(draftKey, { ...fields, picture: text }) || savePieceDraft(draftKey, fields));
+  useEffect(() => {
+    if (!draftKey) return;
+    if (now !== clean.current) {
+      changed.current = true;
+      keepDraft(artText);
+    } else if (changed.current) dropPieceDraft(draftKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, now, artText]);
 
   // Edit reuses the original piece id; new pieces (including duplicates) get a fresh id.
   const [id] = useState<string>(() => (isEdit && initDef?.id) ? initDef.id : genId());
@@ -305,6 +380,12 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
     if (!def) return;
     setSaving(true);
     try {
+      if (!(await getAccountUser())) {
+        keepDraft(art ? await pictureToText(art.blob).catch(() => undefined) : undefined);
+        toast.message("Saving a piece needs a free account. Your piece waits here.");
+        await navigate(signInTo());
+        return;
+      }
       const row = isEdit
         ? await update({
             data: {
@@ -368,16 +449,19 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
         );
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
+      if (draftKey) dropPieceDraft(draftKey);
+      setResumed(false);
+      clean.current = isEdit ? now : snapshot(EMPTY, false);
       onSaved?.(row.id, def, visibility === "public" ? (row as { slug?: string }).slug : undefined);
       if (!isEdit) {
         // Reset for the next piece (creation mode only).
-        setName(""); setDescription(""); setEmoji("");
-        setIconMode("library"); setLook(undefined); setArt(null); setKept(null);
-        setOptions([defaultOption()]);
-        setRanged(defaultRangedAttack());
-        setOverrideEnabled(false);
-        setOverridePts(3);
-        setAbilityRequest("");
+        setName(EMPTY.name); setDescription(EMPTY.description); setEmoji(EMPTY.emoji);
+        setIconMode(EMPTY.iconMode); setLook(undefined); setArt(null); setKept(null);
+        setOptions(EMPTY.options);
+        setRanged(EMPTY.ranged);
+        setOverrideEnabled(EMPTY.overrideEnabled);
+        setOverridePts(EMPTY.overridePts);
+        setAbilityRequest(EMPTY.abilityRequest);
         setFx(undefined);
       }
     } catch (e) {
@@ -415,6 +499,12 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
   return (
     <div className="grid lg:grid-cols-[1fr_280px] gap-6">
       <div className="space-y-6">
+        {resumed && (
+          <div role="status" className="flex items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">{isEdit ? "Your last changes weren't saved. Here they are." : "You left this piece without saving it."}</span>
+            <Button size="sm" variant="ghost" className="min-h-11" onClick={() => void onStartOver()}>Start over</Button>
+          </div>
+        )}
         {/* Identity */}
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">1. Name</h2>
