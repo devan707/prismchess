@@ -1,4 +1,5 @@
 import "@/lib/install"; // listens for the browser's install offer, which comes early
+import { cameToReset, RESET_PATH } from "@/lib/password-reset"; // reads the address before the sign-in service clears it
 import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN_LINE } from "@/lib/slogan";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -147,6 +148,11 @@ function RootComponent() {
         if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
       });
       unsub = () => sub.subscription.unsubscribe();
+      // A reset link can open the home page instead, when the sign-in service
+      // doesn't know the page it was meant for.
+      if (cameToReset && window.location.pathname !== RESET_PATH) {
+        void supabase.auth.getSession().then(() => router.navigate({ to: RESET_PATH, replace: true }));
+      }
     });
     return () => { unsub?.(); };
   }, [router, queryClient]);
