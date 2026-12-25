@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
-import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { when } from "@/lib/when";
 import { updateLabel } from "@/lib/updates";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
