@@ -214,6 +214,7 @@ export const readBoard = createServerFn({ method: "POST" })
     if (t.is_hidden && me?.id !== t.author_id && !me?.staff) return null;
     if (t.shared_position) {
       const board = t.shared_position as unknown as BoardPost;
+      if (board.meta.own && !me) return null;
       return { ...board, design: cleanDesignArt(board.design) };
     }
     // A board of their own that isn't shared: only players get its rules, as before.
