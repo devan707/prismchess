@@ -10,6 +10,16 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+/** News about an online game shows inside the page while someone has it open, so the phone
+ *  doesn't say it a second time. Safari takes the permission away when a push shows nothing,
+ *  so there it always shows. */
+async function alreadyTold(payload) {
+  if (!String(payload.tag || "").startsWith("match:")) return false;
+  if (!/Chrome|Chromium|Firefox|Edg/.test(self.navigator.userAgent)) return false;
+  const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  return pages.some((page) => page.visibilityState === "visible");
+}
+
 self.addEventListener("push", (event) => {
   let payload = { title: "Prism Chess", body: "You have a new notification" };
   if (event.data) {
@@ -28,7 +38,12 @@ self.addEventListener("push", (event) => {
     data: { url: payload.url || "/" },
     requireInteraction: false,
   };
-  event.waitUntil(self.registration.showNotification(payload.title, options));
+  event.waitUntil(
+    (async () => {
+      if (await alreadyTold(payload)) return;
+      await self.registration.showNotification(payload.title, options);
+    })(),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

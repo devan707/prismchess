@@ -64,6 +64,10 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     : meId === match.guest_id ? (match.host_color === "w" ? "b" : "w")
     : match.host_color; // spectator fallback (shouldn't happen)
   const amPlayer = meId === match.host_id || meId === match.guest_id;
+  /** They had the seat, and are out of it now. */
+  const wasGuest = useRef(false);
+  if (meId === match.guest_id) wasGuest.current = true;
+  const letGo = !amPlayer && wasGuest.current;
 
   const state = useMemo<GameState>(() => {
     return replayMoves(moves, initialStateFromDesign(match.design));
@@ -108,10 +112,15 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
         const added = ((fresh.events ?? []) as unknown as MatchEvent[]).filter((e) => !known.has(e.id));
         return added.length ? [...prev, ...added] : prev;
       });
-    } catch {
+    } catch (e) {
+      // Not this player's game any more: the other one didn't wait for them.
+      if (e instanceof Error && e.message === "Match not found." && navigator.onLine) {
+        setMatch((prev) => (prev.guest_id === meId ? { ...prev, guest_id: null, status: "open" } : prev));
+        return;
+      }
       setCutOff(true); // the next try catches up
     }
-  }, [fetchMatch, matchId]);
+  }, [fetchMatch, matchId, meId]);
   const waitingOnThem = match.status === "open" || match.status === "ready_check" || (match.status === "active" && match.turn !== myColor);
   useEffect(() => {
     const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
@@ -308,7 +317,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
   const tryMove = useCallback(
     (from: Square, to: Square, promotion?: PieceId) => {
-      if (!amPlayer || terminal) return false;
+      if (!amPlayer || terminal || match.status !== "active") return false;
       if (match.turn !== myColor) return false;
       const legal = legalMovesFrom(state, from);
       const candidates = legal.filter(
@@ -328,12 +337,12 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       setPendingPromotion(null);
       return true;
     },
-    [amPlayer, terminal, match.turn, myColor, state, playMoveOptimistic],
+    [amPlayer, terminal, match.status, match.turn, myColor, state, playMoveOptimistic],
   );
 
   const tryDrop = useCallback(
     (pieceId: PieceId, to: Square) => {
-      if (!amPlayer || terminal) return false;
+      if (!amPlayer || terminal || match.status !== "active") return false;
       if (match.turn !== myColor) return false;
       const legal = allLegalMoves(state).filter(
         (m) => m.kind === "drop" && m.dropPieceId === pieceId && m.to.r === to.r && m.to.c === to.c,
@@ -343,7 +352,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       setSelectedDrop(null);
       return true;
     },
-    [amPlayer, terminal, match.turn, myColor, state, playMoveOptimistic],
+    [amPlayer, terminal, match.status, match.turn, myColor, state, playMoveOptimistic],
   );
 
   const legalFor = useCallback(
@@ -378,6 +387,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     terminal,
     myColor,
     amPlayer,
+    letGo,
     tryMove,
     tryDrop,
     legalFor,

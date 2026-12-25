@@ -325,14 +325,18 @@ export const listMatchMessages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ matchId: UuidSchema }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
+    const { data: match } = await context.supabase
+      .from("matches").select("guest_id, started_at").eq("id", data.matchId).maybeSingle();
+    let list = context.supabase
       .from("match_chat_messages")
       .select("id, sender_id, body, created_at")
-      .eq("match_id", data.matchId)
-      .order("created_at", { ascending: true })
-      .limit(500);
+      .eq("match_id", data.matchId);
+    // Someone may have sat here before and backed out. What was said then isn't this player's.
+    if (match?.guest_id === context.userId && match.started_at) list = list.gte("created_at", match.started_at);
+    // The newest ones, when there are very many.
+    const { data: rows, error } = await list.order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    return (rows ?? []).reverse();
   });
 
 export const sendMatchMessage = createServerFn({ method: "POST" })
@@ -342,11 +346,28 @@ export const sendMatchMessage = createServerFn({ method: "POST" })
     body: z.string().trim().min(1).max(2000),
   }).parse(i))
   .handler(async ({ data, context }) => {
+    const { data: match } = await context.supabase
+      .from("matches").select("host_id, guest_id, status, design_name").eq("id", data.matchId).maybeSingle();
+    const other = match && (match.host_id === context.userId ? match.guest_id : match.host_id);
+    if (!other) throw new Error("There's nobody here to write to.");
+    // A block works here as it does in private messages, in both directions.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: block } = await supabaseAdmin
+      .from("blocks").select("blocker_id")
+      .or(`and(blocker_id.eq.${other},blocked_id.eq.${context.userId}),and(blocker_id.eq.${context.userId},blocked_id.eq.${other})`)
+      .limit(1);
+    if (block?.length) throw new Error("You and this player can't write to each other.");
     const { error, data: inserted } = await context.supabase
       .from("match_chat_messages")
       .insert({ match_id: data.matchId, sender_id: context.userId, body: data.body })
       .select("id, sender_id, body, created_at").single();
     if (error) throw new Error(error.message);
+    const { data: me } = await context.supabase.from("profiles").select("username, display_name").eq("id", context.userId).maybeSingle();
+    const { tellPlayer } = await import("./match-notices.server");
+    await tellPlayer(other, {
+      kind: "match_chat", matchId: data.matchId, title: `${me?.display_name || me?.username || "Your opponent"} wrote to you`,
+      body: data.body.length > 80 ? `${data.body.slice(0, 77)}…` : data.body,
+    });
     return inserted;
   });
 
@@ -766,9 +787,15 @@ export const submitReport = createServerFn({ method: "POST" })
     reason: z.string().trim().min(1).max(500),
   }).parse(i))
   .handler(async ({ data, context }) => {
+    let reason = data.reason;
+    if (data.targetType === "match_message") {
+      // Staff can't open a game's chat, so the line goes with the report. Only one this player can read.
+      const { data: line } = await context.supabase.from("match_chat_messages").select("body").eq("id", data.targetId).maybeSingle();
+      if (line) reason = `${reason.slice(0, 280)}\nThe message: "${line.body.slice(0, 190)}"`;
+    }
     const { error } = await context.supabase
       .from("reports")
-      .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason: data.reason });
+      .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason });
     // Once is enough. A second one from the same player changes nothing.
     if (error?.code === "23505") return { ok: true };
     if (error) throw new Error(error.message);
@@ -781,7 +808,7 @@ export const submitReport = createServerFn({ method: "POST" })
       await notifyAdmins({
         kind: "report",
         title: `New report about a ${data.targetType.replace("_", " ")}`,
-        body: data.reason,
+        body: reason,
         link: "/admin/reports",
       });
     } catch (e) {

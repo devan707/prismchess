@@ -12,6 +12,9 @@ export const SOUNDS = {
   capture: { level: 0.55, instead: null },
   check: { level: 0.5, instead: null },
   checkmate: { level: 0.7, instead: null },
+  // Online: someone sat down, or is ready for you. Soft tones, no file.
+  joined: { level: 0.5, instead: null },
+  ready: { level: 0.5, instead: null },
   // When a shot leaves
   "launch-arrow": { level: 0.5, instead: null },
   "launch-boulder": { level: 0.6, instead: null },

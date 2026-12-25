@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { MatchNotices } from "@/components/multiplayer/MatchNotices";
 import { AppShell } from "@/components/shell/AppShell";
 import { AskHost } from "@/components/ui/ask";
 import { TermsGate } from "@/components/TermsGate";
@@ -167,6 +168,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <TermsGate />
+      <MatchNotices />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
       <AskHost />

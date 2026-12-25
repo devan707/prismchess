@@ -8,8 +8,9 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 /** Only where the browser can still ask. Someone who said yes or no isn't asked again. */
 const canAsk = () => typeof Notification !== "undefined" && Notification.permission === "default";
 
-/** Shown once, the first time someone waits for the other player in an online game. */
-export function YourMove({ waiting }: { waiting: boolean }) {
+/** Shown once, the first time someone waits for the other player in an online game: for their
+ *  move, or for anyone to join at all. */
+export function YourMove({ waiting, joining = false }: { waiting: boolean; joining?: boolean }) {
   const push = usePushNotifications();
   // Stays put when the other player moves, so it doesn't vanish under a finger.
   const [moment, setMoment] = useState(false);
@@ -31,7 +32,11 @@ export function YourMove({ waiting }: { waiting: boolean }) {
 
   return (
     <div className="prism-panel w-full board-width rounded-xl">
-      <Reminder title="Want to know when it's your move?" line="We can tell you, even when the game is closed." onClose={close}>
+      <Reminder
+        title={joining ? "Want to know when someone joins?" : "Want to know when it's your move?"}
+        line="We can tell you, even when the game is closed."
+        onClose={close}
+      >
         <Button size="sm" variant="secondary" className="min-h-11" onClick={() => void turnOn()} disabled={push.busy}>
           Turn on notifications
         </Button>
