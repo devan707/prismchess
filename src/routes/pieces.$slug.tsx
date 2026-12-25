@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -92,19 +93,19 @@ function PieceDetail() {
   }, [piece.id, piece.slug, listShowcases]);
 
   const onLike = async () => {
-    if (!authed) { navigate({ to: "/auth" }); return; }
+    if (!authed) { navigate(signInTo()); return; }
     try { await like({ data: { pieceId: piece.id } }); toast.success("Liked"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't like"); }
   };
 
   const submitShowcase = async () => {
-    if (!authed) { navigate({ to: "/auth" }); return; }
+    if (!authed) { navigate(signInTo()); return; }
     if (showcaseTitle.trim().length < 3) { toast.error("Title is too short."); return; }
     if (showcaseBody.trim().length < 1) { toast.error("Write something about it first."); return; }
     setPosting(true);
     try {
       const res = await createShowcase({ data: { pieceId: piece.id, title: showcaseTitle.trim(), body: showcaseBody.trim() } });
-      toast.success("Posted to the community");
+      toast.success("Posted to the forum");
       navigate({ to: "/forum/$topicId", params: { topicId: res.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't post that");

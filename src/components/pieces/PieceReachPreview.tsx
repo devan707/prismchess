@@ -265,8 +265,8 @@ export function PieceReachPreview({ def, options, rangedSpec, size = 9 }: Props)
       <div
         className="grid border border-border rounded-sm overflow-hidden w-full max-w-[220px] aspect-square"
         style={{
-          gridTemplateColumns: `repeat(${size}, 1fr)`,
-          gridTemplateRows: `repeat(${size}, 1fr)`,
+          gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
         }}
       >
         {Array.from({ length: size * size }).map((_, i) => {

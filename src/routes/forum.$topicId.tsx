@@ -35,7 +35,7 @@ export const Route = createFileRoute("/forum/$topicId")({
   },
   head: ({ loaderData }) => {
     const topic = loaderData?.page?.topic;
-    if (!topic) return { meta: [{ title: "Community · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
+    if (!topic) return { meta: [{ title: "Forum · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
     const title = `${topic.title} · Prism Chess`;
     const description = topic.body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 160);
     return {
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/forum/$topicId")({
 function TopicPage() {
   const { topicId } = Route.useParams();
   return (
-    <AppShell title="Community" back="/forum">
+    <AppShell title="Forum" back="/forum">
       <Topic key={topicId} topicId={topicId} first={Route.useLoaderData()?.page ?? null} />
     </AppShell>
   );

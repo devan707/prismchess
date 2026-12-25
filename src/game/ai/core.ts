@@ -635,6 +635,8 @@ export class Position {
   readonly rFrom: [Int16Array, Int16Array];
   readonly aura: Uint8Array;
   readonly auraList: number[] = [];
+  /** Whether the Prism changed a piece at the end of the last move. */
+  private flipped = false;
   readonly value: Int32Array;
   /** Piece-square tables, code*N + sq. Filled by the evaluator. */
   readonly pstM: Int32Array;
@@ -927,6 +929,15 @@ export class Position {
       newPending = -1;
     const piece = kind === K_DROP ? codeOf(aux, us) : bd[from];
     const T = types[typeOf(piece)];
+    if (this.auraList.length && kind !== K_DROP && T.flips && !this.aura[from]) {
+      // What the Prism stops isn't check, so it can't take a king either.
+      const royal = (s: number) => bd[s] !== 0 && (bd[s] & 1) === them && types[typeOf(bd[s])].royal;
+      const linked = T.special === S_SHADOW || T.special === S_TWIN;
+      if ((royal(to) || (linked && royal(this.mirror(to)))) && this.crosses(from, to)) {
+        this.undoTo(base);
+        return false;
+      }
+    }
 
     switch (kind) {
       case K_PASS:
@@ -1120,7 +1131,26 @@ export class Position {
     }
 
     this.finish(kind, from, to, flip, newEp, newPending, them, base);
+    const prism = this.auraList.length > 0;
+    if (newPending >= 0 ? (prism || !T.royal) && !this.handCanSave() : this.flipped && this.royalAttacked(us)) {
+      this.unmake();
+      return false;
+    }
     return true;
+  }
+
+  /** After a King's Hand's first step: is the own king safe, or can the second step make it so? */
+  private handCanSave(): boolean {
+    // With a Prism, staying can still go wrong as the turn ends.
+    if (!this.auraList.length && !this.royalAttacked(this.stm)) return true;
+    const steps = new Int32Array(64);
+    const n = this.gen(steps);
+    for (let i = 0; i < n; i++)
+      if (this.make(steps[i])) {
+        this.unmake();
+        return true;
+      }
+    return false;
   }
 
   /** Second half of a royal two-step once both squares are known to be safe. */
@@ -1139,6 +1169,10 @@ export class Position {
     this.bump(2, to, this.touched);
     this.bump(2, from, this.touched);
     this.finish(K_HAND2, from, to, true, -1, -1, us ^ 1, base);
+    if (this.flipped && this.royalAttacked(us)) {
+      this.unmake();
+      return false;
+    }
     return true;
   }
 
@@ -1158,6 +1192,7 @@ export class Position {
     this.pending = newPending;
     this.xorMisc(this.miscEp());
     this.xorMisc(this.miscPending());
+    this.flipped = false;
     if (this.auraList.length) this.prism(kind, from, to, flip);
     if (flip) {
       this.stm = them;
@@ -1185,7 +1220,10 @@ export class Position {
   }
   private flipAt(s: number): void {
     const p = this.bd[s];
-    if (p && this.R.types[typeOf(p)].flips) this.set(s, p ^ 1);
+    if (p && this.R.types[typeOf(p)].flips) {
+      this.set(s, p ^ 1);
+      this.flipped = true;
+    }
   }
   /** Does the straight line from a to b pass over an aura square strictly between them? */
   private crosses(a: number, b: number): boolean {
@@ -1511,7 +1549,7 @@ export class Position {
       const T = R.types[typeOf(code)];
       if (!T.hand) return 0;
       n = this.genPiece(s, code, T, out, 0, false);
-      if (!T.royal || !this.royalAttacked(us)) out[n++] = mk(s, s, K_PASS);
+      if (!this.royalAttacked(us)) out[n++] = mk(s, s, K_PASS);
       return n;
     }
     const l = this.list[us];

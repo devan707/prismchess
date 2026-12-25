@@ -17,12 +17,20 @@ export interface SandboxWork {
   remixedFromId?: string | null;
   /** The template page this came from, which gets every change too. */
   make?: string;
+  /** Has changes that were never saved or shared. */
+  unsaved?: boolean;
 }
 
 const KEY = "designer:work";
 
 export function saveWork(w: SandboxWork) {
-  try { sessionStorage.setItem(KEY, JSON.stringify(w)); } catch { /* private mode, or full */ }
+  const text = JSON.stringify(w);
+  try { sessionStorage.setItem(KEY, text); } catch { /* private mode, or full */ }
+  // An unsaved game also outlives the tab. Anything else has a copy somewhere already.
+  try {
+    if (isUnfinished(w)) localStorage.setItem(KEY, text);
+    else localStorage.removeItem(KEY);
+  } catch { /* private mode, or full */ }
   if (w.make && findTemplate(w.make, loadUserPresets())) {
     saveDraft(w.make, { name: w.name, design: w.design, guide: w.guide, about: w.description || undefined, savedId: w.savedId, sharedId: w.publishedId ?? undefined });
   }
@@ -30,15 +38,25 @@ export function saveWork(w: SandboxWork) {
 
 export function loadWork(): SandboxWork | null {
   try {
-    const w = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as SandboxWork | null;
+    const w = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "null") as SandboxWork | null;
     return w && Array.isArray(w.design?.placements) ? w : null;
   } catch {
     return null;
   }
 }
 
-/** A piece that was just made joins the game that is open, or a fresh board. */
+/** A game on a template page keeps its own draft there. */
+const isUnfinished = (w: SandboxWork) => !!w.unsaved && !(w.make && findTemplate(w.make, loadUserPresets()));
+
+/** The game someone left without saving, or null. Opening another one would replace it. */
+export function unfinishedWork(): SandboxWork | null {
+  const w = loadWork();
+  return w && isUnfinished(w) ? w : null;
+}
+
+/** A piece that was just made joins the game that is open or unfinished, or a fresh board. */
 export function addPieceToWork(def: PieceDef, fresh: boolean) {
-  const w = (fresh ? null : loadWork()) ?? { name: "", description: "", design: buildDefaultDesign(8, 8, "classic") };
-  saveWork({ ...w, design: { ...w.design, customPieces: [...w.design.customPieces.filter((p) => p.id !== def.id), def] } });
+  const open = fresh ? unfinishedWork() : loadWork();
+  const w: SandboxWork = open ?? { name: "", description: "", design: buildDefaultDesign(8, 8, "classic") };
+  saveWork({ ...w, unsaved: !!open, design: { ...w.design, customPieces: [...w.design.customPieces.filter((p) => p.id !== def.id), def] } });
 }

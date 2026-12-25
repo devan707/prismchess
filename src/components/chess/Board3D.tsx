@@ -319,7 +319,8 @@ export default function Board3D({
         mine && !showHints
           ? []
           : targets.flatMap((t) =>
-              t.kind === "ranged" || t.kind === "rangedCapture"
+              // Shots and magic only come with special pieces, which 3D doesn't have.
+              t.kind === "ranged" || t.kind === "rangedCapture" || t.kind === "swap" || t.kind === "raise"
                 ? []
                 : [{ ...toSpot(t.square), kind: t.kind }],
             ),

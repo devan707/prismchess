@@ -1299,43 +1299,70 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
  * not attacks, but the strike pattern over empty squares still threatens.
  */
 export function attackSquaresFrom(state: GameState, from: Square): Square[] {
+  return threatsFrom(state, from).map((t) => t.square);
+}
+
+function threatsFrom(state: GameState, from: Square, emptyOnly = false): { square: Square; ranged: boolean }[] {
   const piece = state.board[from.r]?.[from.c];
   if (!piece) return [];
   const victimColor: Color = piece.color === "w" ? "b" : "w";
   const rows = state.board.length;
   const cols = state.board[0]?.length ?? 0;
-  const out: Square[] = [];
+  const out: { square: Square; ranged: boolean }[] = [];
   // For the side to move, probe with the full legality filter so we don't
   // paint orange "threat" dots on squares the piece can't actually reach
   // (e.g. a pinned assassin / dragon / archer). For enemy inspection we
   // still show the raw pseudo threat pattern.
-  const useLegal = piece.color === state.turn && !state.pendingHand;
+  // Halfway through a two-step move, only the piece that is moving may go on.
+  const ph = state.pendingHand;
+  const useLegal = piece.color === state.turn && (!ph || (ph.r === from.r && ph.c === from.c));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (r === from.r && c === from.c) continue;
+      if (emptyOnly && state.board[r][c]) continue;
       const probeBoard = state.board.map((row, ri) =>
         ri === r
           ? row.map((cell, ci) => (ci === c ? ({ id: "P", color: victimColor } as Piece) : cell))
           : row,
       );
       const probeState = { ...state, board: probeBoard } as GameState;
-      const moves = useLegal
-        ? legalMovesFrom(probeState, from)
-        : pseudoMovesFrom(probeState, from);
-      const hits = moves.some((m) => {
-        const ownHit = m.to.r === r && m.to.c === c && !!m.captured;
+      // Only the few moves that take here need the slow check for the king's safety.
+      const takes = (m: Move) => m.to.r === r && m.to.c === c && !!m.captured;
+      const hits = pseudoMovesFrom(probeState, from).filter((m) => {
         const partnerHit = (m.kind === "shadowLink" || m.kind === "twinLink") &&
           !!m.partnerTo && m.partnerTo.r === r && m.partnerTo.c === c && !!m.partnerCaptured;
-        if (!ownHit && !partnerHit) return false;
+        if (!takes(m) && !partnerHit) return false;
         if (m.kind === "portalSwap" || m.kind === "resurrect" || m.kind === "necroRaise") return false;
         if (m.kind === "juggShift" || m.kind === "juggExit") return false;
-        return true;
+        return !useLegal || obeysRules(probeState, m);
       });
-      if (hits) out.push({ r, c });
+      if (hits.length) out.push({ square: { r, c }, ranged: hits.some((m) => takes(m) && isRangedMove(m)) });
     }
   }
   return out;
 }
+
+/** Prism cancels attacks only when the attacker would flip color BEFORE reaching
+ *  its target, i.e. it crosses an aura square on the way in (and didn't already
+ *  start inside the aura). A royal standing inside the aura still dies on capture,
+ *  because the king is removed before the end-of-turn prism sweep flips the
+ *  attacker. Landing-in-aura alone does not cancel the threat. */
+function prismStops(state: GameState, m: Move, aura: Set<string>): boolean {
+  // Royals, prisms, juggernauts, portals, wizards, and necromancers are
+  // flip-exempt, so passing through the aura never cancels their attacks.
+  const def = state.registry[m.piece.id];
+  if (!m.from || !def || def.royal || (def.special && FLIP_EXEMPT.has(def.special))) return false;
+  if (aura.has(`${m.from.r},${m.from.c}`)) return false;
+  const dr = m.to.r - m.from.r, dc = m.to.c - m.from.c;
+  const aR = Math.abs(dr), aC = Math.abs(dc);
+  if (!(aR === 0 || aC === 0 || aR === aC)) return false;
+  const steps = Math.max(aR, aC);
+  for (let s = 1; s < steps; s++) {
+    if (aura.has(`${m.from.r + (s * dr) / steps},${m.from.c + (s * dc) / steps}`)) return true;
+  }
+  return false;
+}
+const FLIP_EXEMPT = new Set<string>(["prism", "juggernaut", "portal", "wizard", "necromancer"]);
 
 export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): boolean {
   const board = state.board;
@@ -1360,44 +1387,7 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
           if (m.kind === "resurrect" || m.kind === "necroRaise") continue;
           if (m.kind === "juggExit") continue;
           if (m.kind === "castle" || m.kind === "juggCastle") continue;
-          // Prism cancels attacks only when the attacker would flip color
-          // BEFORE reaching `sq` — i.e. it crosses an aura square on the
-          // way in (and didn't already start inside the aura). A royal
-          // standing inside the aura still dies on capture, because the
-          // king is removed before the end-of-turn prism sweep flips the
-          // attacker. Landing-in-aura alone does not cancel the threat.
-          if (hasAura && m.from) {
-            // Only consider aura cancellation if the attacker would actually
-            // get flipped by the prism. Royals, prisms, juggernauts, portals,
-            // wizards, and necromancers are flip-exempt — their attacks are
-            // never cancelled by passing through the aura.
-            const adef = state.registry[p.id];
-            const flipEligible =
-              !!adef &&
-              !adef.royal &&
-              adef.special !== "prism" &&
-              adef.special !== "juggernaut" &&
-              adef.special !== "portal" &&
-              adef.special !== "wizard" &&
-              adef.special !== "necromancer";
-            if (flipEligible) {
-              const dr = m.to.r - m.from.r;
-              const dc = m.to.c - m.from.c;
-              const aR = Math.abs(dr), aC = Math.abs(dc);
-              const linear = aR === 0 || aC === 0 || aR === aC;
-              if (linear) {
-                const steps = Math.max(aR, aC);
-                const sR = steps ? dr / steps : 0;
-                const sC = steps ? dc / steps : 0;
-                const startedInAura = aura.has(`${m.from.r},${m.from.c}`);
-                let crossed = false;
-                for (let s = 1; s < steps; s++) {
-                  if (aura.has(`${m.from.r + s * sR},${m.from.c + s * sC}`)) { crossed = true; break; }
-                }
-                if (!startedInAura && crossed) continue;
-              }
-            }
-          }
+          if (hasAura && prismStops(state, m, aura)) continue;
           return true;
         }
       }
@@ -1602,23 +1592,25 @@ function prismAuraCells(board: Board, registry: Record<PieceId, PieceDef>): Set<
   return aura;
 }
 
-function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceId, PieceDef>) {
+function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceId, PieceDef>): boolean {
   const p = board[r][c];
-  if (!p) return;
+  if (!p) return false;
   const d = registry[p.id];
-  if (!d) return;
-  if (d.royal) return;
-  if (d.special === "prism") return;
-  if (d.special === "juggernaut") return; // pair would desync
-  if (d.special === "portal") return;
-  if (d.special === "wizard") return;
-  if (d.special === "necromancer") return;
+  if (!d) return false;
+  if (d.royal) return false;
+  if (d.special === "prism") return false;
+  if (d.special === "juggernaut") return false; // pair would desync
+  if (d.special === "portal") return false;
+  if (d.special === "wizard") return false;
+  if (d.special === "necromancer") return false;
   board[r][c] = { ...p, color: p.color === "w" ? "b" : "w" };
+  return true;
 }
 
-function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true) {
+function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true): boolean {
   const aura = prismAuraCells(board, registry);
-  if (aura.size === 0) return;
+  if (aura.size === 0) return false;
+  let changed = false;
   const inAura = (r: number, c: number) => aura.has(`${r},${c}`);
   // Pass-through flip on a linear move that crossed the aura and ended
   // outside it. Always applies (even on the King's Hand first step), but
@@ -1645,19 +1637,157 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
         if (inAura(move.from.r + s * sR, move.from.c + s * sC)) { crossed = true; break; }
       }
       if (!startedInAura && crossed && !inAura(move.to.r, move.to.c)) {
-        flipPieceAt(board, move.to.r, move.to.c, registry);
+        changed = flipPieceAt(board, move.to.r, move.to.c, registry);
       }
     }
   }
   // End-of-turn sweep — only when the turn actually ends.
-  if (!endOfTurn) return;
+  if (!endOfTurn) return changed;
   for (const key of aura) {
     const [r, c] = key.split(",").map(Number);
-    flipPieceAt(board, r, c, registry);
+    if (flipPieceAt(board, r, c, registry)) changed = true;
   }
+  return changed;
+}
+
+/** What to do after the first step of a piece that takes two. Null when no one is between steps. */
+export function secondStepLine(state: GameState): string | null {
+  if (!state.pendingHand) return null;
+  if (!mayStay(state)) return "Take a second step";
+  return legalMovesFrom(state, state.pendingHand).length > 1 ? "Step again, or tap the piece to stay" : "Tap the piece to stay";
+}
+
+/** Whether a piece between its two steps may end the turn where it stands. */
+export function mayStay(state: GameState): boolean {
+  return !!state.pendingHand && legalMovesFrom(state, state.pendingHand).some((m) => m.kind === "handPass");
 }
 
 export function legalMovesFrom(state: GameState, from: Square): Move[] {
+  const out = safeMovesFrom(state, from);
+  const ph = state.pendingHand;
+  if (out.length === 0 && ph && ph.r === from.r && ph.c === from.c) {
+    // A first step is only allowed when the turn can still end well, so this is just for games
+    // saved before that rule: let the turn end where the piece stands.
+    const p = state.board[from.r]?.[from.c];
+    if (p && (p.id === "H" || p.id === "G" || p.id === "L") && p.color === state.turn) {
+      out.push({ from, to: from, piece: p, kind: "handPass" });
+    }
+  }
+  return out;
+}
+
+/** Juggernauts and barricades can't be taken from the front, except by the few pieces that can. */
+function armourStops(state: GameState, m: Move): boolean {
+  const wide = state.cols > state.rows;
+  // Knights leap onto their target and treat juggernauts like ordinary
+  // capturable pieces. Trebuchets also crack front armor.
+  const knightBypass = m.piece.id === "N";
+  const trebuchetBypass = isTrebuchet(state.registry[m.piece.id]);
+  // Front-arc immunity: a juggernaut cannot be captured from the front,
+  // except by a Knight or Trebuchet.
+  if (m.captured && m.captured.id === "J" && m.from && !knightBypass && !trebuchetBypass) {
+    if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) {
+      return true;
+    }
+  }
+  // Front-arc immunity: a barricade cannot be captured from the front.
+  // Knights and trebuchets bypass this (trebuchets crack any front armor).
+  if (m.captured && state.registry[m.captured.id]?.immobile && m.from && !knightBypass && !trebuchetBypass) {
+    if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) return true;
+  }
+  // Juggernaut charges that would trample a front-protected barricade are also blocked.
+  if (m.juggTrampled && m.from) {
+    for (const tp of m.juggTrampled) {
+      if (state.registry[tp.id]?.immobile) {
+        const dir = m.piece.color === "w" ? 1 : -1;
+        const bDir = tp.color === "w" ? 1 : -1;
+        if (m.piece.color !== tp.color && dir === -bDir) {
+          return true;
+        }
+      }
+    }
+  }
+  if (m.juggTrampled && m.juggTrampled.some((p) => p.id === "J") && m.from) {
+    const enemyColor = m.juggTrampled.find((p) => p.id === "J")!.color;
+    const dir = m.piece.color === "w" ? 1 : -1;
+    if (m.piece.color !== enemyColor && dir === (enemyColor === "w" ? 1 : -1)) {
+      return true;
+    }
+    if (m.piece.color !== enemyColor) return true;
+  }
+  return false;
+}
+
+const prismOn = new WeakMap<Board, boolean>();
+function hasPrism(state: GameState): boolean {
+  let on = prismOn.get(state.board);
+  if (on === undefined) {
+    on = state.board.some((row) => row.some((p) => isFixture(p, state.registry)));
+    prismOn.set(state.board, on);
+  }
+  return on;
+}
+
+/** Whether the turn would end with the mover's own king in check once the Prism has changed pieces. */
+function prismExposes(state: GameState, m: Move): boolean {
+  if (!hasPrism(state)) return false;
+  const board = applyMoveToBoard(state.board, m);
+  // Nothing changed sides, so the position is the one that was already checked.
+  if (!applyPrismFlips(board, m, state.registry)) return false;
+  return inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, m] }, state.turn);
+}
+
+/** The position after a move, with the move on record: some pieces have moves only until they've moved. */
+const played = (state: GameState, m: Move): GameState => ({ ...applyMoveToState(state, m), history: [...state.history, m] });
+
+/** A move that would be fine if the Prism didn't then turn a piece against the mover's own king. */
+export function prismForbids(state: GameState, from: Square, to: Square): boolean {
+  if (!hasPrism(state) || state.board[from.r]?.[from.c]?.color !== state.turn) return false;
+  if (state.pendingHand && (from.r !== state.pendingHand.r || from.c !== state.pendingHand.c)) return false;
+  return pseudoMovesFrom(state, from).some((m) => m.to.r === to.r && m.to.c === to.c && !armourStops(state, m)
+    && !inCheck({ ...state, board: applyMoveToBoard(state.board, m) }, state.turn) && !obeysRules(state, m));
+}
+
+/** Whether a move the piece can make is also allowed: armour, and the own king's safety. */
+function obeysRules(state: GameState, m: Move): boolean {
+  if (armourStops(state, m)) return false;
+  // What the Prism stops isn't check, so it can't take a king either.
+  const takesRoyal = [m.captured, m.partnerCaptured].some((p) => p && state.registry[p.id]?.royal);
+  if (takesRoyal && prismStops(state, m, prismAuraCells(state.board, state.registry))) return false;
+  // First-of-two King's Hand move: the king only has to be safe once the
+  // turn is over, so this step may leave it in check as long as staying here
+  // or some second step puts that right.
+  // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
+  // steps — they can never move into or pass through check.
+  const prism = hasPrism(state);
+  const twoSteps = m.piece.id === "H" || m.piece.id === "G" || m.piece.id === "L";
+  const isFirstStep = !state.pendingHand && twoSteps && m.kind !== "handDouble";
+  if (isFirstStep && m.piece.id === "H") {
+    const halfway = played(state, m);
+    return (!prism && !inCheck(halfway, state.turn)) || safeMovesFrom(halfway, m.to).length > 0;
+  }
+  const preFlipBoard = applyMoveToBoard(state.board, m);
+  if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
+  // The Prism changes pieces as the turn ends, and one of them may then attack the own king.
+  if (prism && (isFirstStep
+    ? !safeMovesFrom(played(state, m), m.to).length
+    : prismExposes(state, m))) return false;
+  // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
+  // also not pass through an attacked intermediate square (classic
+  // can't-move-through-check rule).
+  if (m.kind === "handDouble" && m.from && (m.piece.id === "G" || m.piece.id === "L")) {
+    const midR = (m.from.r + m.to.r) >> 1;
+    const midC = (m.from.c + m.to.c) >> 1;
+    // Simulate royal at the intermediate square (origin emptied).
+    const midBoard = cloneBoard(state.board);
+    midBoard[m.from.r][m.from.c] = null;
+    midBoard[midR][midC] = m.piece;
+    if (inCheck({ ...state, board: midBoard }, state.turn)) return false;
+  }
+  return true;
+}
+
+function safeMovesFrom(state: GameState, from: Square): Move[] {
   const p = state.board[from.r][from.c];
   if (!p || p.color !== state.turn) return [];
   // King's Hand mid-turn lock: only the KH that just moved may move, and
@@ -1666,77 +1796,14 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
     if (from.r !== state.pendingHand.r || from.c !== state.pendingHand.c) return [];
     if (p.id !== "H" && p.id !== "G" && p.id !== "L") return [];
   }
-  const wide = state.cols > state.rows;
-  const filtered = pseudoMovesFrom(state, from).filter((m) => {
-    // Knights leap onto their target and treat juggernauts like ordinary
-    // capturable pieces. Trebuchets also crack front armor.
-    const knightBypass = m.piece.id === "N";
-    const trebuchetBypass = isTrebuchet(state.registry[m.piece.id]);
-    // Front-arc immunity: a juggernaut cannot be captured from the front,
-    // except by a Knight or Trebuchet.
-    if (m.captured && m.captured.id === "J" && m.from && !knightBypass && !trebuchetBypass) {
-      if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) {
-        return false;
-      }
-    }
-    // Front-arc immunity: a barricade cannot be captured from the front.
-    // Knights and trebuchets bypass this (trebuchets crack any front armor).
-    if (m.captured && state.registry[m.captured.id]?.immobile && m.from && !knightBypass && !trebuchetBypass) {
-      if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) return false;
-    }
-    // Juggernaut charges that would trample a front-protected barricade are also blocked.
-    if (m.juggTrampled && m.from) {
-      for (const tp of m.juggTrampled) {
-        if (state.registry[tp.id]?.immobile) {
-          const dir = m.piece.color === "w" ? 1 : -1;
-          const bDir = tp.color === "w" ? 1 : -1;
-          if (m.piece.color !== tp.color && dir === -bDir) {
-            return false;
-          }
-        }
-      }
-    }
-    if (m.juggTrampled && m.juggTrampled.some((p) => p.id === "J") && m.from) {
-      const enemyColor = m.juggTrampled.find((p) => p.id === "J")!.color;
-      const dir = m.piece.color === "w" ? 1 : -1;
-      if (m.piece.color !== enemyColor && dir === (enemyColor === "w" ? 1 : -1)) {
-        return false;
-      }
-      if (m.piece.color !== enemyColor) return false;
-    }
-    // First-of-two King's Hand move: defer own-king safety to the second
-    // step. Otherwise enforce it now (board pre-prism-flip).
-    // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
-    // steps — they can never move into or pass through check. Only the
-    // non-royal King's Hand (H) defers safety to its second step.
-    const isFirstHand = !state.pendingHand && m.piece.id === "H" && m.kind !== "handDouble";
-    if (isFirstHand) return true;
-    const preFlipBoard = applyMoveToBoard(state.board, m);
-    if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
-    // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
-    // also not pass through an attacked intermediate square (classic
-    // can't-move-through-check rule).
-    if (m.kind === "handDouble" && m.from && (m.piece.id === "G" || m.piece.id === "L")) {
-      const midR = (m.from.r + m.to.r) >> 1;
-      const midC = (m.from.c + m.to.c) >> 1;
-      // Simulate royal at the intermediate square (origin emptied).
-      const midBoard = cloneBoard(state.board);
-      midBoard[m.from.r][m.from.c] = null;
-      midBoard[midR][midC] = m.piece;
-      if (inCheck({ ...state, board: midBoard }, state.turn)) return false;
-    }
-    return true;
-  });
+  const filtered = pseudoMovesFrom(state, from).filter((m) => obeysRules(state, m));
 
   // King's Hand 2nd step is OPTIONAL: always offer a "stay put" pass move
   // so the player (and AI) can end the turn here without making another
-  // king-step. Royals (G/L) skip this if it would leave them in check —
-  // standing in check is illegal even for a pass.
+  // king-step. Not while the own king is in check: a turn can't end that way.
   if (state.pendingHand && (p.id === "H" || p.id === "G" || p.id === "L")) {
-    const passOk = (p.id === "H") || !inCheck(state, state.turn);
-    if (passOk) {
-      filtered.push({ from, to: { r: from.r, c: from.c }, piece: p, kind: "handPass" });
-    }
+    const stay: Move = { from, to: { r: from.r, c: from.c }, piece: p, kind: "handPass" };
+    if (!inCheck(state, state.turn) && !prismExposes(state, stay)) filtered.push(stay);
   }
   return filtered;
 }
@@ -1775,13 +1842,17 @@ function canRelocateTo(move: Move): boolean {
 
 /** Rich target data for UI markers: green movement-only, orange melee attack,
  * orange where a king may castle to (two squares over, or three past a Juggernaut),
- * red melee capture, pink target for a shot, red target with an enemy to hit. */
+ * red melee capture, pink target for a shot, red target with an enemy to hit,
+ * purple ring round a piece a Portal can trade places with, and where a
+ * Necromancer can bring a piece back. */
 export function moveTargetsFrom(state: GameState, from: Square, legal = true): MoveTarget[] {
   const piece = state.board[from.r]?.[from.c];
   if (!piece) return [];
   const onPendingHand = !!state.pendingHand && state.pendingHand.r === from.r && state.pendingHand.c === from.c;
   const useLegal = legal && piece.color === state.turn && (!state.pendingHand || onPendingHand);
-  const moves = useLegal ? legalMovesFrom(state, from) : pseudoMovesFrom(state, from);
+  const moves = useLegal
+    ? legalMovesFrom(state, from)
+    : pseudoMovesFrom(state, from).filter((m) => !armourStops(state, m));
   const targets = new Map<string, MoveTarget>();
   const rank: Record<MoveTarget["kind"], number> = {
     move: 0,
@@ -1790,6 +1861,8 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     ranged: 2,
     capture: 3,
     rangedCapture: 4,
+    swap: 5,
+    raise: 5,
   };
   const put = (square: Square, kind: MoveTarget["kind"]) => {
     const key = `${square.r},${square.c}`;
@@ -1805,44 +1878,21 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     else if (captured) put(m.to, "capture");
     else if (m.kind === "castle" || m.kind === "juggCastle") put(m.to, "castle");
     else if (canRelocateTo(m)) put(m.to, "move");
+    // The other half of a linked pair takes at the same time.
+    if (m.partnerTo && m.partnerCaptured) put(m.partnerTo, "capture");
+    if (m.kind === "portalSwap") put(m.to, "swap");
+    if (m.kind === "necroRaise") put(m.to, "raise");
   }
 
-  const attacks = attackSquaresFrom(state, from);
-  for (const sq of attacks) {
-    const occ = state.board[sq.r]?.[sq.c];
-    if (occ && occ.color === piece.color) continue;
-    const probe = state.board.map((row, ri) =>
-      ri === sq.r
-        ? row.map((cell, ci) => (ci === sq.c ? ({ id: "P", color: piece.color === "w" ? "b" : "w" } as Piece) : cell))
-        : row,
-    );
-    const probeState = { ...state, board: probe } as GameState;
-    const probeMoves = useLegal
-      ? legalMovesFrom(probeState, from)
-      : pseudoMovesFrom(probeState, from);
-    const ranged = probeMoves.some((m) => m.to.r === sq.r && m.to.c === sq.c && !!m.captured && isRangedMove(m));
-    if (ranged) put(sq, occ && occ.color !== piece.color ? "rangedCapture" : "ranged");
-    else put(sq, occ && occ.color !== piece.color ? "capture" : "attack");
-  }
+  // Empty squares it could take on. Where a piece stands, the moves above have the answer.
+  for (const t of threatsFrom(state, from, true)) put(t.square, t.ranged ? "ranged" : "attack");
 
   return [...targets.values()];
 }
 
 export function allLegalMoves(state: GameState): Move[] {
   const out: Move[] = [];
-  if (state.pendingHand) {
-    const ph = state.pendingHand;
-    out.push(...legalMovesFrom(state, ph));
-    // If the KH has no legal second step (extremely rare — surrounded), allow
-    // a forced pass so the turn can still end.
-    if (out.length === 0) {
-      const p = state.board[ph.r]?.[ph.c];
-      if (p && (p.id === "H" || p.id === "G" || p.id === "L") && p.color === state.turn) {
-        out.push({ from: ph, to: ph, piece: p, kind: "handPass" });
-      }
-    }
-    return out;
-  }
+  if (state.pendingHand) return legalMovesFrom(state, state.pendingHand);
   for (let r = 0; r < state.board.length; r++) {
     for (let c = 0; c < state.board[0].length; c++) {
       const p = state.board[r][c];
@@ -1853,7 +1903,7 @@ export function allLegalMoves(state: GameState): Move[] {
   // Drops
   for (const m of dropMoves(state, state.turn)) {
     const preFlipBoard = applyMoveToBoard(state.board, m);
-    if (!inCheck({ ...state, board: preFlipBoard }, state.turn)) out.push(m);
+    if (!inCheck({ ...state, board: preFlipBoard }, state.turn) && !prismExposes(state, m)) out.push(m);
   }
   return out;
 }

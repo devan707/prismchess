@@ -10,13 +10,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
 import { GuideButton } from "@/components/chess/GuideButton";
+import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
+import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { ScrollText, Settings2, Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
-import { sendFriendRequest } from "@/lib/social.functions";
+import { getFriendshipWith, sendFriendRequest } from "@/lib/social.functions";
 import {
   cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady,
 } from "@/lib/multiplayer.functions";
@@ -43,12 +45,13 @@ import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
+import { secondStepLine } from "@/game/moves";
 import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
 import type { Square, Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
-import { SoundSettings } from "@/components/audio/SoundSettings";
+import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -111,6 +114,9 @@ function MatchPage() {
   return <Game matchId={matchId} bootstrap={bootstrap} onFriendJoined={load} />;
 }
 
+/** Someone playing by link without an account is named guest_ and some letters. */
+const hasAccount = (who: { username: string } | null) => !!who && !who.username.startsWith("guest_");
+
 function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>>; onFriendJoined: () => void }) {
   const { user } = Route.useRouteContext();
   const initialMatch: MatchSnapshot = {
@@ -145,6 +151,7 @@ function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstr
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
       playingAsGuest={isGuestUser(user)}
+      opponentHasAccount={hasAccount(bootstrap.match.host_id === bootstrap.meId ? bootstrap.match.guest : bootstrap.match.host)}
       onFriendJoined={onFriendJoined}
     />
     </VariantLooks>
@@ -160,10 +167,11 @@ interface AGV {
   hostName: string;
   guestName: string | null;
   playingAsGuest: boolean;
+  opponentHasAccount: boolean;
   onFriendJoined: () => void;
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, onFriendJoined }: AGV) {
+function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
   useMusic();
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
@@ -186,7 +194,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     match, state, status, terminal, myColor, amPlayer, catchUp, cutOff,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
     pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
-    incomingDrawOffer, myPendingDrawOffer, sendDrawOffer, respondToDraw,
+    incomingDrawOffer, myPendingDrawOffer, drawDeclined, sendDrawOffer, respondToDraw,
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
   } = game;
@@ -225,9 +233,18 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const bottomIsTurn = match.turn === myColor && match.status === "active";
 
   const opponentId = match.host_id === meId ? match.guest_id : match.host_id;
+  // Only for a player with an account who isn't a friend yet, and hasn't been asked.
+  const friendshipFn = useServerFn(getFriendshipWith);
+  const [canAdd, setCanAdd] = useState(false);
+  useEffect(() => {
+    if (!opponentId || !opponentHasAccount || playingAsGuest) return setCanAdd(false);
+    let cancelled = false;
+    friendshipFn({ data: { otherId: opponentId } }).then((row) => { if (!cancelled) setCanAdd(!row); }, () => {});
+    return () => { cancelled = true; };
+  }, [opponentId, opponentHasAccount, playingAsGuest, friendshipFn]);
   const handleAddFriend = async () => {
     if (!opponentId) return;
-    try { await addFriendFn({ data: { targetId: opponentId } }); toast.success("Friend request sent"); }
+    try { await addFriendFn({ data: { targetId: opponentId } }); setCanAdd(false); toast.success("Friend request sent"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't send request"); }
   };
 
@@ -258,6 +275,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     banner = `${winnerLabel} ${reasonLabel}`.trim();
   } else if (!amPlayer) {
     banner = "Watching";
+  } else if (match.turn === myColor && secondStepLine(state)) {
+    banner = secondStepLine(state)!;
   } else if (check && match.turn === myColor) {
     banner = "You're in check";
   } else if (match.turn === myColor) {
@@ -289,8 +308,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const heldDef = heldPiece && state.registry[heldPiece.id];
   useStillPage(oneScreen);
   const beside = useBeside(state) && oneScreen;
-  const Tip = beside ? PieceBeside : PieceTip;
-  const tip = tipsOn && heldPiece && heldDef ? <Tip piece={heldPiece} def={heldDef} /> : undefined;
+  const hint = usePieceHint(state, { picked: !!heldPiece, off: !tipsOn || !oneScreen, beside });
+  const tip = !tipsOn || !heldPiece || !heldDef ? undefined
+    : beside ? <PieceBeside piece={heldPiece} def={heldDef} />
+    : <PieceTip piece={heldPiece} def={heldDef} hint={hint.more} />;
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {
@@ -330,8 +351,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   return (
     <div className={`text-foreground ${oneScreen ? "game-screen" : "flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]"}`}>
       <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{timeline.past ? `Looking back, move ${timeline.at} of ${timeline.last}` : banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
+        <SoundToggle />
         <AdminCancelMatchButton matchId={matchId} />
-        {opponentId && amPlayer && !playingAsGuest && (
+        {canAdd && amPlayer && (
           <Button variant="ghost" size="icon" aria-label="Add your opponent as a friend" title="Add your opponent as a friend" onClick={handleAddFriend}><UserPlus /></Button>
         )}
       </PageBar>
@@ -357,6 +379,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {myPendingDrawOffer && amPlayer && !incomingDrawOffer && (
           <div className="w-full board-width prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
             You offered a draw. Waiting for an answer.
+          </div>
+        )}
+        {drawDeclined && amPlayer && (
+          <div role="status" className="w-full board-width prism-panel rounded-xl border px-3 py-2 text-sm text-muted-foreground text-center">
+            Your opponent said no to a draw. The game goes on.
           </div>
         )}
         {amPlayer && match.status === "active" && match.time_control === "3day" && match.turn === opponentColor && oppRemaining <= 0 && (
@@ -443,7 +470,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           running={bottomIsTurn}
           timeLeft={() => liveTimeRemaining(match, myColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
-          under={<Took state={timeline.shown} by={myColor} />}
+          under={hint.tap ? <TapHint /> : <Took state={timeline.shown} by={myColor} />}
         >
           {reservesFitBars(state) && (
             <BarReserves
@@ -527,6 +554,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             <MoveHistory state={state} />
                       </div>
         )}
+        {oneScreen && !beside && <LastMoves state={state} shown={timeline.shown} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
         {beside && (
           <div className="game-beside">
             {tip ?? <GameRecord state={state} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
@@ -551,6 +579,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           registry={state.registry}
           color={myColor}
           onChoose={(p) => { confirmPromotion(p); cancelPromotion(); }}
+          onCancel={cancelPromotion}
         />
       )}
       <GameTools>
@@ -589,7 +618,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                 />
               </div>
               <div className="rounded-xl border p-3"><SoundSettings /></div>
-              <div className="border-y"><AnimationSwitch /></div>
+              <div className="divide-y border-y">{oneScreen && !beside && <LastMovesSwitch />}<AnimationSwitch /></div>
               {!standard && <div className="grid"><GuideButton id={matchId} name={match.design_name} design={match.design} /></div>}
             </div>
           </SheetContent>

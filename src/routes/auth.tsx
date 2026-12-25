@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import logoUrl from "@/assets/logo.webp";
 import { AppShell } from "@/components/shell/AppShell";
+import { RESET_PATH } from "@/lib/password-reset";
 import { safeRedirectFromSearch, withRedirect } from "@/lib/redirect-after-auth";
 import { forgetSignupChoices, rememberSignupChoices, type SignupChoices } from "@/lib/signup-choices";
 
@@ -35,6 +36,9 @@ function AuthPage() {
   const [emailUpdates, setEmailUpdates] = useState(false);
   const canSignUp = isOldEnough && agreed;
   const [redirectTo] = useState<string | null>(() => safeRedirectFromSearch());
+  // Asking for a link to choose a new password, and the address it went to.
+  const [forgot, setForgot] = useState(() => new URLSearchParams(window.location.search).has("forgot"));
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   const signupChoices = (): SignupChoices => ({
     age_confirmed: true,
@@ -77,6 +81,19 @@ function AuthPage() {
     if (error) return toast.error(error.message);
     toast.success("Welcome back!");
     goAfterSignIn();
+  };
+
+  const sendReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + RESET_PATH,
+    });
+    setBusy(false);
+    // Some errors only happen when the address has an account, so none of them are
+    // shown: that would tell a stranger who plays here. Being offline is different.
+    if (error && !error.status) return toast.error("That didn't send. Check your connection and try again.");
+    setSentTo(email);
   };
 
   const signUp = async (e: React.FormEvent) => {
@@ -159,6 +176,30 @@ function AuthPage() {
           </TabsList>
 
           <TabsContent value="signin">
+            {forgot ? (
+              sentTo ? (
+                <div className="space-y-4" role="status">
+                  <p className="text-sm">
+                    If <span className="break-all font-medium">{sentTo}</span> has an account, we&rsquo;ve sent it a link to choose a new password.
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    It can take a few minutes, and it may land in spam. Still nothing?{" "}
+                    <Link to="/help" hash="contact" className="underline text-foreground">Write to us</Link>.
+                  </p>
+                  <Button type="button" variant="outline" className="w-full" onClick={() => { setForgot(false); setSentTo(null); }}>Back to sign in</Button>
+                </div>
+              ) : (
+                <form onSubmit={sendReset} className="space-y-4">
+                  <p className="text-sm text-muted-foreground">Enter your email and we&rsquo;ll send you a link to choose a new password.</p>
+                  <div>
+                    <Label className="mb-1.5 block" htmlFor="email-f">Email</Label>
+                    <Input id="email-f" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={busy}>Send the link</Button>
+                  <Button type="button" variant="ghost" className="w-full" onClick={() => setForgot(false)}>Back to sign in</Button>
+                </form>
+              )
+            ) : (
             <form onSubmit={signIn} className="space-y-4">
               <div>
                 <Label className="mb-1.5 block" htmlFor="email-i">Email</Label>
@@ -169,7 +210,11 @@ function AuthPage() {
                 <Input id="pw-i" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               <Button type="submit" className="w-full" disabled={busy}>Sign in</Button>
+              <button type="button" onClick={() => setForgot(true)} className="mx-auto flex min-h-11 items-center text-sm text-muted-foreground underline hover:text-foreground">
+                Forgot password?
+              </button>
             </form>
+            )}
           </TabsContent>
 
           <TabsContent value="signup">

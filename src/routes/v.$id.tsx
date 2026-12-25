@@ -55,7 +55,7 @@ function VariantPage() {
           <ShareGameButton path={`/v/${game.id}`} name={game.name} size="default" />
         </div>
         <Card className="p-4"><GamePreview design={design} /></Card>
-        <Button asChild variant="ghost" className="w-full"><Link to="/forum"><MessagesSquare /> Talk about it in the community</Link></Button>
+        <Button asChild variant="ghost" className="w-full"><Link to="/forum"><MessagesSquare /> Talk about it in the forum</Link></Button>
       </div>
     </AppShell>
   );
