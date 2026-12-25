@@ -18,7 +18,9 @@ export function suggestUsername(): string {
   const adj = randomOf(ADJECTIVES);
   const noun = randomOf(NOUNS);
   const n = Math.floor(Math.random() * 900) + 100;
-  return `${adj}_${noun}_${n}`;
+  const name = `${adj}_${noun}_${n}`;
+  // A few pairs are longer than a username may be.
+  return name.length <= 24 ? name : suggestUsername();
 }
 
 export function suggestDisplayName(username: string): string {
@@ -26,4 +28,14 @@ export function suggestDisplayName(username: string): string {
   const [adj, noun] = username.split("_");
   const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   return `${cap(adj)} ${cap(noun)}`;
+}
+
+/** A suggestion nobody has yet. After a few tries it settles for the last one, and
+ *  the setup page then says so if that's taken. */
+export async function suggestFreeUsername(isFree: (username: string) => Promise<boolean>, tries = 4): Promise<string> {
+  let name = suggestUsername();
+  for (let i = 0; i < tries; i++, name = suggestUsername()) {
+    if (await isFree(name)) return name;
+  }
+  return name;
 }

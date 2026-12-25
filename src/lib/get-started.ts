@@ -7,7 +7,7 @@ import { hasFinishedGame } from "@/lib/recent-games";
 export type { MyStart };
 
 /** The reminders that come once. Closed is closed, on every device. */
-export type Reminder = "start" | "first-game" | "first-piece" | "first-post";
+export type Reminder = "start" | "first-game" | "first-piece" | "first-post" | "your-move";
 
 const KEY = (userId: string) => `pc:closedReminders:${userId}`;
 
@@ -65,5 +65,6 @@ export function reminderFits(which: Exclude<Reminder, "start">, p: Progress | nu
   if (!p || p.closed.includes(which)) return false;
   if (which === "first-game") return p.games <= 1;
   if (which === "first-piece") return p.pieces <= 1;
+  if (which === "your-move") return true;
   return p.posts === 0;
 }
