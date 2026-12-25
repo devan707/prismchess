@@ -91,7 +91,16 @@ export function PrismMark({ className }: { className?: string }) {
 /** A Prism's square in the list of moves, under a piece that it turned. It is a few pixels wide
  *  there, so its light is stronger than on the board. */
 export function TurnedMark() {
-  return <span aria-hidden className="pointer-events-none absolute inset-0 block rounded-sm" style={{ background: "var(--prism-line)" }} />;
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 block rounded-sm"
+      style={{
+        // As in --prism-line, which is black on the light theme.
+        background: "linear-gradient(100deg, oklch(0.82 0.09 20), oklch(0.88 0.08 85), oklch(0.87 0.08 155), oklch(0.83 0.08 235), oklch(0.81 0.1 310))",
+      }}
+    />
+  );
 }
 
 /** Round the mark of a move that a piece has only before it first moves. For cards only:
