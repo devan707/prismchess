@@ -12,14 +12,13 @@ import {
   type GameType,
   type SavedGame,
 } from "@/game/library";
-import { saveCurrentMeta, saveDesign } from "@/game/design";
+import { startOf } from "@/lib/playable";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { GameTutorial } from "@/game/tutorials";
 import { SupportForm } from "@/components/SupportForm";
-import { useNavigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/help")({
   head: () => ({
@@ -38,7 +37,6 @@ interface Open {
 }
 
 function HelpPage() {
-  const navigate = useNavigate();
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
 
@@ -60,17 +58,6 @@ function HelpPage() {
     setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g) });
   };
 
-  const playBuiltin = (g: GameType) => {
-    saveDesign(g.build());
-    saveCurrentMeta({ id: `builtin:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForBuiltin(g) });
-    navigate({ to: "/play" });
-  };
-  const playSaved = (g: SavedGame) => {
-    saveDesign(g.design);
-    saveCurrentMeta({ id: `saved:${g.id}`, name: g.name, description: g.description, tutorial: tutorialForSaved(g) });
-    navigate({ to: "/play" });
-  };
-
   return (
     <AppShell title="Help" back="/more" intro="Learn how each game works, or write to us.">
 
@@ -86,7 +73,7 @@ function HelpPage() {
                   <p className="mt-1 text-sm text-muted-foreground">{step.line}</p>
                 </div>
                 {step.id === "play" && (
-                  <Button asChild variant="outline"><Link to="/variants">See the games</Link></Button>
+                  <Button asChild variant="outline"><Link to="/lobby">See the games</Link></Button>
                 )}
                 {step.id === "looks" && (
                   <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
@@ -162,9 +149,9 @@ function HelpPage() {
                   <Button variant="outline" onClick={() => viewBuiltin(g)}>
                     <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                   </Button>
-                  <Button onClick={() => playBuiltin(g)}>
+                  <Button asChild><Link {...startOf(`builtin:${g.id}`)}>
                     <Play className="mr-1 h-4 w-4" /> Play
-                  </Button>
+                  </Link></Button>
                 </div>
               </div>
             ))}
@@ -194,9 +181,9 @@ function HelpPage() {
                     <Button variant="outline" onClick={() => viewSaved(g)}>
                       <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                     </Button>
-                    <Button onClick={() => playSaved(g)}>
+                    <Button asChild><Link {...startOf(`saved:${g.id}`)}>
                       <Play className="mr-1 h-4 w-4" /> Play
-                    </Button>
+                    </Link></Button>
                   </div>
                 </div>
               ))}

@@ -16,14 +16,23 @@ import { askForDraw, computerMove, fairThinkingMs, warmUp } from "@/game/chess/p
 import { variantLevel } from "@/game/chess/levels";
 import { dropStockfish } from "@/game/chess/stockfish";
 import type { DrawAnswer } from "@/game/chess/opponent";
-import type { Color, Design, Difficulty, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
+import type { Color, Design, Difficulty, GameState, Move, MoveTarget, PieceId, Square, VariantDifficulty } from "@/game/types";
 
 export interface UseGameOptions {
   humanColor: Color;
   difficulty: Difficulty;
   design: Design;
-  /** Normal chess only. Leave out to play without a clock. */
+  /** Leave out to play without a clock. */
   clock?: ClockSetting | null;
+  /** The computer waits with its move, and so does the clock. */
+  waiting?: boolean;
+}
+
+/** The variants' engine can't be told how long it has, so it thinks less hard as
+ *  its clock runs down. */
+function levelInTime(level: VariantDifficulty, left: number | undefined): VariantDifficulty {
+  if (left === undefined || level === "easy") return level;
+  return left < 30_000 ? "easy" : left < 120_000 ? "medium" : level;
 }
 
 /** How a game ended. `reason` is what gets saved with it. */
@@ -49,7 +58,7 @@ export function useGame(opts: UseGameOptions) {
   const outcome = useMemo<GameEnd | null>(() => ended ?? outcomeOf(status), [ended, status]);
   const computer: Color = opts.humanColor === "w" ? "b" : "w";
 
-  const setting = state.standard ? (opts.clock ?? null) : null;
+  const setting = opts.clock ?? null;
   const settingRef = useRef(setting);
   const [clock, setClock] = useState<Clock | null>(() => (setting ? newClock(setting) : null));
   const clockRef = useRef(clock);
@@ -66,15 +75,19 @@ export function useGame(opts: UseGameOptions) {
   }, [gameOver]);
 
   // The player's time running out. The computer looks after its own.
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const boardRef = useRef(state.board);
   boardRef.current = state.board;
+  const chess = !!state.standard;
   const flag = useCallback(() => {
+    // Only normal chess can still be a draw, the same as online.
     setEnded((e) =>
-      e ?? (canStillMate(boardRef.current, computer)
+      e ?? (!chess || canStillMate(boardRef.current, computer)
         ? { result: computer, reason: "timeout" }
         : { result: "draw", reason: "timeout_draw" }),
     );
-  }, [computer]);
+  }, [computer, chess]);
   useEffect(() => {
     if (!clock || clock.since === null || clock.side !== opts.humanColor || gameOver) return;
     const t = setTimeout(flag, timeLeft(clock, opts.humanColor, Date.now()));
@@ -136,10 +149,12 @@ export function useGame(opts: UseGameOptions) {
   }, [opts.design, opts.humanColor]);
 
   const playMove = useCallback((move: Move, spent?: number) => {
+    // Some pieces take two steps in one turn. The clock waits for the second.
+    const turnOver = applyMove(stateRef.current, move).turn !== move.piece.color;
     setState((s) => applyMove(s, move));
     const now = Date.now();
     const rule = settingRef.current;
-    if (rule) setClock((c) => (c ? pressClock(c, move.piece.color, rule, now, spent) : c));
+    if (rule && turnOver) setClock((c) => (c ? pressClock(c, move.piece.color, rule, now, spent) : c));
   }, []);
 
   const resign = useCallback(() => {
@@ -200,6 +215,8 @@ export function useGame(opts: UseGameOptions) {
   const tryDrop = useCallback(
     (pieceId: PieceId, to: Square) => {
       if (state.turn !== opts.humanColor || gameOver) return false;
+      const c = clockRef.current;
+      if (c && timeLeft(c, opts.humanColor, Date.now()) <= 0) return false;
       const legal = allLegalMoves(state).filter(
         (m) => m.kind === "drop" && m.dropPieceId === pieceId && m.to.r === to.r && m.to.c === to.c,
       );
@@ -214,6 +231,8 @@ export function useGame(opts: UseGameOptions) {
   const tryResurrect = useCallback(
     (from: Square, to: Square, resurrectPieceId: PieceId) => {
       if (state.turn !== opts.humanColor || gameOver) return false;
+      const c = clockRef.current;
+      if (c && timeLeft(c, opts.humanColor, Date.now()) <= 0) return false;
       const legal = legalMovesFrom(state, from);
       const chosen = legal.find(
         (m) =>
@@ -254,7 +273,7 @@ export function useGame(opts: UseGameOptions) {
 
   useEffect(() => {
     if (gameOver) return;
-    if (state.turn === opts.humanColor) return;
+    if (state.turn === opts.humanColor || opts.waiting) return;
     if (aiThinkingRef.current) return;
     aiThinkingRef.current = true;
     setAiThinking(true);
@@ -278,7 +297,7 @@ export function useGame(opts: UseGameOptions) {
       c && rule ? { left: timeLeft(c, state.turn, started), increment: rule.increment } : undefined;
     const thinking = state.standard
       ? computerMove(state, opts.difficulty, turnClock, stop.signal)
-      : engineRequestMove(state, variantLevel(opts.difficulty), {
+      : engineRequestMove(state, levelInTime(variantLevel(opts.difficulty), turnClock?.left), {
           hardTimeoutMs: 30000,
           playbook,
           verifyZobrist: debug,
@@ -289,7 +308,10 @@ export function useGame(opts: UseGameOptions) {
         if (cancelled) return;
         if (move) {
           // A tab that slept, or a slow download, shouldn't cost the computer its time.
-          playMove(move, Math.min(Date.now() - started, fairThinkingMs(opts.difficulty, turnClock)));
+          const spent = Date.now() - started;
+          playMove(move, state.standard
+            ? Math.min(spent, fairThinkingMs(opts.difficulty, turnClock))
+            : Math.min(spent, (turnClock?.left ?? 0) / 3));
         } else {
           // Worker failed or timed out — synchronous fallback so the game
           // doesn't stall forever.
@@ -317,7 +339,7 @@ export function useGame(opts: UseGameOptions) {
       setAiThinking(false);
       setAiThinkingSince(null);
     };
-  }, [state, opts.humanColor, opts.difficulty, gameOver, playMove, aiNudge, cloudPlaybook]);
+  }, [state, opts.humanColor, opts.difficulty, opts.waiting, gameOver, playMove, aiNudge, cloudPlaybook]);
 
   // Submit the finished game to the shared training pool (so the AI gets
   // better for everyone). Fire-and-forget; failures are silent.

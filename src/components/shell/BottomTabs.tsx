@@ -13,10 +13,10 @@ type Tab = (typeof TABS)[number]["to"];
 
 /** Which tab a page belongs to, so the tabs always show where you are. The first match wins. */
 const INSIDE: [RegExp, Tab][] = [
-  [/^\/(lobby|chess|variants|multiplayer|v)(\/|$)/, "/lobby"],
+  [/^\/(lobby|start|chess|variants|multiplayer|v)(\/|$)/, "/lobby"],
   [/^\/(create|sandbox)(\/|$)|^\/pieces\/(new|[^/]+\/edit)$/, "/create"],
   [/^\/(discover|pieces|g)(\/|$)/, "/discover"],
-  [/^\/(more|friends|messages|forum|history|profile|u|help|terms|privacy|email|admin)(\/|$)/, "/more"],
+  [/^\/(more|friends|messages|forum|history|profile|u|help|about|terms|privacy|email|admin)(\/|$)/, "/more"],
 ];
 
 export function tabFor(pathname: string): Tab | null {

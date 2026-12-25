@@ -354,7 +354,7 @@ export interface CurrentGameMeta {
   description?: string;
   /** Serialized GameTutorial — kept loose here to avoid a circular import. */
   tutorial?: { slides: Array<{ title: string; body?: string; bullets?: string[]; pieceId?: string }> };
-  /** Set when the game was started from the Chess screen. */
+  /** What the player chose before the game. */
   setup?: ChessSetup;
 }
 export function saveCurrentMeta(meta: CurrentGameMeta) {
