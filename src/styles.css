@@ -51,6 +51,8 @@
   --color-board-legal: var(--board-legal);
   --color-board-attack: var(--board-attack);
   --color-board-capture: var(--board-capture);
+  --color-board-shoot: var(--board-shoot);
+  --color-board-magic: var(--board-magic);
   --color-board-check: var(--board-check);
   --color-board-last: var(--board-last);
   --color-board-inspect: var(--board-inspect);
@@ -117,6 +119,10 @@
   --board-legal: oklch(0.74 0.18 200 / 0.6);
   --board-attack: oklch(0.78 0.18 65 / 0.7);
   --board-capture: oklch(0.65 0.24 25 / 0.8);
+  /* A shot, where the piece stays put. */
+  --board-shoot: rgb(255 56 186);
+  /* Raising a piece, swapping places. The Necromancer's ghosts have it too. */
+  --board-magic: rgb(168 85 247);
   --board-check: oklch(0.65 0.24 25 / 0.8);
   --board-last: oklch(0.87 0.1 95 / 0.5);
   --board-inspect: oklch(0.78 0.18 65 / 0.6);
