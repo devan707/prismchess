@@ -4,6 +4,7 @@ import { BoardSizePicker } from "@/components/designer/BoardSizePicker";
 import { PresetPicker } from "@/components/designer/PresetPicker";
 import { PiecePalette } from "@/components/designer/PiecePalette";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
+import { MirrorNote, mirrorExplained, noteMirrorExplained } from "@/components/designer/MirrorNote";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,6 @@ import {
   buildUserPresetPlacements,
   deleteUserPreset,
   extractPresetFromDesign,
-  juggPartnerCandidates,
   loadUserPresets,
   PRESETS,
   saveCurrentMeta,
@@ -34,6 +34,7 @@ import { signInTo } from "@/lib/redirect-after-auth";
 import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
 import { list } from "@/game/explain";
+import { undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
@@ -75,6 +76,8 @@ function Sandbox() {
   const [design, setDesign] = useState<Design>(() => buildDefaultDesign(8, 8, "classic"));
   const [paletteColor, setPaletteColor] = useState<Color>("w");
   const [mirror, setMirror] = useState(true);
+  // What mirroring did since its note came up. Empty: no note.
+  const [mirrored, setMirrored] = useState<MirroredStep[]>([]);
   const [tab, setTab] = useState<Tab>("rules");
   const [audience, setAudience] = useState<Audience>("everyone");
   const [saveName, setSaveName] = useState("");
@@ -115,6 +118,7 @@ function Sandbox() {
 
   const open = (w: SandboxWork) => {
     setDesign(w.design);
+    setMirrored([]);
     setSaveName(w.name);
     setDescription(w.description);
     setSavedId(w.savedId);
@@ -236,6 +240,7 @@ function Sandbox() {
 
   const setSize = (rows: number, cols: number) => {
     setDesign((d) => ({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }));
+    setMirrored([]);
     setSelectedSquare(null);
   };
 
@@ -246,6 +251,7 @@ function Sandbox() {
   });
 
   const applyPreset = (id: string) => {
+    setMirrored([]);
     if (id.startsWith("user:")) {
       const uid = id.slice(5);
       const preset = userPresets.find((p) => p.id === uid);
@@ -315,56 +321,25 @@ function Sandbox() {
     });
   };
 
-  /** Write a piece (or empty) at a square, honoring mirror. Juggernauts auto-place their partner. */
+  /** Every way to place, move or clear a piece ends here. */
   const writeAt = (sq: Square, pieceId: PieceId | null, color: Color) => {
-    const { rows, cols } = design;
-    const wide = cols > rows;
-    const mirrorOf = (s: Square): Square =>
-      wide ? { r: s.r, c: cols - 1 - s.c } : { r: rows - 1 - s.r, c: s.c };
+    const done = writeSquare(design.placements, design.rows, design.cols, sq, pieceId, color, mirror);
+    if (!done) return void toast.error("No adjacent square available to pair the Juggernaut.");
+    setPlacements(done.placements);
+    const step = done.mirrored;
+    if (step && !mirrorExplained()) setMirrored((steps) => [...steps, step]);
+  };
 
-    // Cells we want to clear before writing (so re-clicks toggle cleanly).
-    const cellsToClear: Square[] = [sq];
-    if (mirror) cellsToClear.push(mirrorOf(sq));
-
-    let next: Placement[] = design.placements.filter(
-      (p) => !cellsToClear.some((s) => s.r === p.r && s.c === p.c),
-    );
-
-    if (pieceId === "J") {
-      // Place primary pair
-      for (const o of juggPartnerCandidates(rows, cols)) {
-        const pr = sq.r + o.dr, pc = sq.c + o.dc;
-        if (pr < 0 || pr >= rows || pc < 0 || pc >= cols) continue;
-        if (next.some((p) => p.r === pr && p.c === pc)) continue;
-        next = next.filter((p) => !(p.r === sq.r && p.c === sq.c));
-        next.push({ r: sq.r, c: sq.c, pieceId: "J", color });
-        next.push({ r: pr, c: pc, pieceId: "J", color });
-        if (mirror) {
-          const mSq = mirrorOf(sq);
-          const mPartner = mirrorOf({ r: pr, c: pc });
-          const mColor: Color = color === "w" ? "b" : "w";
-          // Clear any existing pieces on mirror cells
-          next = next.filter((p) =>
-            !(p.r === mSq.r && p.c === mSq.c) && !(p.r === mPartner.r && p.c === mPartner.c),
-          );
-          next.push({ r: mSq.r, c: mSq.c, pieceId: "J", color: mColor });
-          next.push({ r: mPartner.r, c: mPartner.c, pieceId: "J", color: mColor });
-        }
-        setPlacements(next);
-        return;
-      }
-      toast.error("No adjacent square available to pair the Juggernaut.");
-      return;
-    }
-
-    if (pieceId) {
-      next.push({ r: sq.r, c: sq.c, pieceId, color });
-      if (mirror) {
-        const mSq = mirrorOf(sq);
-        next.push({ r: mSq.r, c: mSq.c, pieceId, color: color === "w" ? "b" : "w" });
-      }
-    }
-    setPlacements(next);
+  /** Turning it off by hand only stops new copies. The note's button also takes back the ones it's about. */
+  const changeMirror = (on: boolean) => {
+    setMirror(on);
+    setMirrored([]);
+    noteMirrorExplained();
+  };
+  const turnMirrorOff = () => {
+    setPlacements(undoMirrored(design.placements, mirrored));
+    changeMirror(false);
+    toast.message("Black no longer mirrors White. You can turn it back on under Rules.");
   };
 
   /** Click-to-edit orchestration */
@@ -521,8 +496,7 @@ function Sandbox() {
             <DesignerBoard
               design={design}
               registry={registry}
-              onChange={setPlacements}
-              mirror={mirror}
+              onWrite={writeAt}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
                 if (sq) setTab("rules");
@@ -547,6 +521,7 @@ function Sandbox() {
                   <Button size="sm" variant="ghost" onClick={() => setSelectedSquare(null)}>Cancel</Button>
                 </div>
               )}
+              <MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} />
               {validationError && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
@@ -568,7 +543,7 @@ function Sandbox() {
                   {design.rows}×{design.cols}, {design.placements.length} pieces
                 </span>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <Checkbox checked={mirror} onCheckedChange={(v) => setMirror(v === true)} />
+                  <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
                   Black mirrors White
                 </label>
               </div>
