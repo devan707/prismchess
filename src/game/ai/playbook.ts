@@ -23,6 +23,8 @@ export interface Playbook {
   openingBook?: Record<string, OpeningBookEntry>;
   /** What practice taught it about this game. Kept apart from these lessons, in `training.ts`. */
   trained?: Learned | null;
+  /** Better moves for positions it lost from. See `losses.ts`. */
+  replies?: Record<string, string>;
   /** How aggressively to apply cloud adjustments (0..1). Easy < Med < Hard. */
   cloudScale?: number;
 }
@@ -80,6 +82,7 @@ export function normalizePlaybook(p: Partial<Playbook> | null | undefined): Play
   if (p.openingBook && typeof p.openingBook === "object") {
     base.openingBook = p.openingBook as Record<string, OpeningBookEntry>;
   }
+  if (p.replies && typeof p.replies === "object") base.replies = p.replies;
   if (p.trained) base.trained = normalizeLearned(p.trained);
   if (typeof p.cloudScale === "number") {
     base.cloudScale = Math.max(0, Math.min(1, p.cloudScale));

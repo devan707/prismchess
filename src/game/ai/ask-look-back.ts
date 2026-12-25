@@ -39,3 +39,39 @@ export function askLookBack(
     worker.postMessage(JSON.parse(JSON.stringify(msg)));
   });
 }
+
+/** The last look back, so a finished game is only gone over once. */
+let last: {
+  history: Move[];
+  result: Promise<LookBack>;
+  part: number;
+  listeners: Set<(part: number) => void>;
+} | null = null;
+
+/** Looks back over a finished game, or joins the look that's already on its way. */
+export function lookBackOnce(
+  design: Design,
+  history: Move[],
+  opts: { loser?: Color | null; onProgress?: (part: number) => void } = {},
+): Promise<LookBack> {
+  if (last?.history !== history) {
+    const listeners = new Set<(part: number) => void>();
+    const mine = { history, part: 0, listeners, result: null as unknown as Promise<LookBack> };
+    mine.result = askLookBack(design, history, {
+      loser: opts.loser,
+      onProgress: (part) => {
+        mine.part = part;
+        for (const f of listeners) f(part);
+      },
+    });
+    mine.result.catch(() => {
+      if (last === mine) last = null;
+    });
+    last = mine;
+  }
+  if (opts.onProgress) {
+    last!.listeners.add(opts.onProgress);
+    opts.onProgress(last!.part);
+  }
+  return last!.result;
+}

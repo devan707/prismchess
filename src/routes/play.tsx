@@ -38,6 +38,7 @@ import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { learnFromLoss } from "@/game/ai/learn-from-loss";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
@@ -297,6 +298,17 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
   const started = state.history.length > 0;
   useEffect(() => { if (started) notePlaying(); }, [started]);
   useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
+
+  // When the computer loses, it works out what it should have played.
+  const beaten = !standard && winner === humanColor && state.history.length > 5;
+  useEffect(() => {
+    const id = loadCurrentMeta()?.id;
+    if (!beaten || !id) return;
+    learnFromLoss(id, design, state.history, computerColor).catch(() => {
+      /* it couldn't look back at this game, so it learns nothing from it */
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each finished game
+  }, [beaten]);
 
   // After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
