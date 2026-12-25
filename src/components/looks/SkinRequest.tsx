@@ -51,6 +51,7 @@ export function SkinRequest() {
           <Label htmlFor={box}>What would you like to see?</Label>
           <Textarea
             id={box}
+            autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={MAX}
