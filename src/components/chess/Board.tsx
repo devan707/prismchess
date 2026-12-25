@@ -293,7 +293,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   GREEN= legal/pseudo move to an empty square (no attack threatened).
           //   ORANGE= square is threatened (could capture if enemy were here),
           //           but no enemy currently stands there.
-          //   BLUE RING = a piece the Portal can trade places with.
+          //   PURPLE RING = a piece the Portal can trade places with.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -438,7 +438,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               )}
               {markerKind === "swap" && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none"
-                  style={{ boxShadow: "inset 0 0 0 3px var(--color-board-legal)" }} />
+                  style={{ boxShadow: "inset 0 0 0 3px rgba(168,85,247,0.9)" }} />
               )}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
