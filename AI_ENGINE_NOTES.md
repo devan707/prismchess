@@ -104,7 +104,8 @@ time than it had, and keeps the better move for each of its positions
 comes up again. On hard, where it sees further than the look back did, it only
 avoids the move that lost. Tested at medium against an equal player who keeps
 repeating the last way it won: 63% of 240 games with this, 51% without. It does
-nothing for a plan that never reaches the same position twice.
+nothing for a plan that never reaches the same position twice, and made no difference
+in 40 games at hard.
 
 ### Looking back
 
