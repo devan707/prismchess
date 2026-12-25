@@ -528,12 +528,12 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
               )}
               <div className="grid grid-cols-2 gap-2">
                 <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
-                <Button className="col-span-2" onClick={() => setReviewOpen(true)} variant="secondary">
-                  <Brain /> {standard ? "Review the game" : "Review with AI"}
+                <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
+                  <Brain /> {standard ? "Review" : "Review with AI"}
                 </Button>
                 {standard && (
-                  <Button className="col-span-2" onClick={() => setTalkOpen(true)} variant="secondary">
-                    <MessagesSquare /> Talk about this game
+                  <Button onClick={() => setTalkOpen(true)} variant="secondary">
+                    <MessagesSquare /> Talk it over
                   </Button>
                 )}
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
