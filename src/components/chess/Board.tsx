@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
@@ -9,6 +10,9 @@ import { squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
 import { useMoveFx } from "@/fx/useMoveFx";
+
+/** One toast, however often someone taps elsewhere between two steps. */
+const SECOND_STEP = "second-step";
 
 interface BoardProps {
   state: GameState;
@@ -216,11 +220,35 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   }
 
   const pendingHand = state.pendingHand ?? null;
-  const isPendingHandTurn = !!pendingHand;
-  const staying = useMemo(() => state.turn === humanColor && mayStay(state), [state, humanColor]);
+  const owesStep = !!pendingHand && state.turn === humanColor && !disabled;
+  const staying = useMemo(() => owesStep && mayStay(state), [owesStep, state]);
+  // Said when they tap somewhere else, or once by itself if they wait a while.
+  const saidStep = useRef(false);
+  const sayStep = () => {
+    saidStep.current = true;
+    toast.message(staying ? "Make your second move, or tap the same square to stay." : "Make your second move.", { id: SECOND_STEP });
+  };
+  const latestSay = useRef(sayStep);
+  latestSay.current = sayStep;
+  useEffect(() => {
+    if (!owesStep) return;
+    saidStep.current = false;
+    const timer = setTimeout(() => { if (!saidStep.current) latestSay.current(); }, 8000);
+    return () => { clearTimeout(timer); toast.dismiss(SECOND_STEP); };
+  }, [owesStep]);
 
   const handleSquareClick = (sq: Square) => {
     if (disabled) return;
+    if (owesStep) {
+      // The turn isn't over, so nothing else can move. Its own square means staying there.
+      if (onMove(pendingHand, sq)) {
+        setSelected(null);
+      } else {
+        setSelected({ ...pendingHand });
+        sayStep();
+      }
+      return;
+    }
     if (dropPiece && dropTargets?.some((t) => t.r === sq.r && t.c === sq.c)) {
       onDrop?.(dropPiece, sq);
       return;
@@ -237,12 +265,6 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
         }
       }
       if (selected.r === sq.r && selected.c === sq.c) {
-        // King's Hand 2nd step is optional: clicking the pending piece's
-        // own square commits a handPass (stay put, end the turn).
-        if (isPendingHandTurn && pendingHand && pendingHand.r === sq.r && pendingHand.c === sq.c) {
-          const ok = onMove(selected, sq);
-          if (ok) { setSelected(null); return; }
-        }
         setSelected(null);
         return;
       }
