@@ -589,6 +589,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           )}
         </PlayerStrip>
 
+        {match.status === "aborted" && amPlayer && (
+          <div className="w-full board-width prism-panel space-y-3 rounded-xl border p-3 text-center">
+            <p className="text-sm">{(lastBackOut(events)?.actor_id ?? meId) !== meId ? "Your opponent had to go before the start. Nobody loses." : "This game never started, so nobody loses."}</p>
+            <Button variant="outline" className="min-h-11 w-full" onClick={home}>{playingAsGuest ? "See the games" : "Other games"}</Button>
+          </div>
+        )}
+
         {match.status === "finished" && (
           <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
             {amPlayer && <ResultPicture outcome={match.result === "draw" ? "draw" : match.result === myColor ? "win" : "loss"} />}
