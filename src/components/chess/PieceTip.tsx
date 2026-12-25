@@ -6,8 +6,25 @@ import { movesInWords } from "@/game/explain";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Piece, PieceDef } from "@/game/types";
 import { getPiecePoints } from "@/game/pieceValue";
+import { buildDiagram } from "./diagrams";
 import { MoveDiagram } from "./MoveDiagram";
+import { MagicMark, ShootMark } from "./MoveMarks";
 import { PieceById } from "./PieceGlyph";
+
+/** The one thing about it that no move shows: it shoots, or it works some magic. */
+function Gift({ id, def }: { id: string; def: PieceDef }) {
+  const diagram = PIECE_LIBRARY[id] ? buildDiagram(id) : null;
+  const shoots = diagram ? diagram.markers.some((m) => m.type === "s") : !!def.rangedCapture?.spec.leaps?.length;
+  const words = shoots ? "Shoots" : diagram?.magic;
+  if (!words) return null;
+  const Mark = shoots ? ShootMark : MagicMark;
+  return (
+    <span className="font-normal">
+      {" "}
+      <Mark className="ml-0.5 inline h-3.5 w-3.5 align-[-0.15rem]" /> {words}
+    </span>
+  );
+}
 
 /** What the piece in hand does, in the space of a name bar. A tap opens the whole tip. */
 export function PieceTip({
@@ -39,6 +56,7 @@ export function PieceTip({
             <span className="block truncate text-xs font-semibold leading-4">
               {name}
               {worth && <span className="font-normal text-muted-foreground"> · {worth}</span>}
+              <Gift id={piece.id} def={def} />
             </span>
             <span className="line-clamp-2 text-xs leading-[0.95rem] text-muted-foreground">
               {short}
@@ -52,7 +70,7 @@ export function PieceTip({
           <SheetTitle>{name}</SheetTitle>
         </SheetHeader>
         <div className="mt-4 space-y-3">
-          {PIECE_LIBRARY[piece.id] ? (
+          {PIECE_LIBRARY[piece.id] && buildDiagram(piece.id) ? (
             <MoveDiagram id={piece.id} color={piece.color} maxSize={220} />
           ) : (
             <div className="w-[220px]">

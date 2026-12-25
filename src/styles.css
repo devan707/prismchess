@@ -51,6 +51,8 @@
   --color-board-legal: var(--board-legal);
   --color-board-attack: var(--board-attack);
   --color-board-capture: var(--board-capture);
+  --color-board-shoot: var(--board-shoot);
+  --color-board-magic: var(--board-magic);
   --color-board-check: var(--board-check);
   --color-board-last: var(--board-last);
   --color-board-inspect: var(--board-inspect);
@@ -117,6 +119,10 @@
   --board-legal: oklch(0.74 0.18 200 / 0.6);
   --board-attack: oklch(0.78 0.18 65 / 0.7);
   --board-capture: oklch(0.65 0.24 25 / 0.8);
+  /* A shot, where the piece stays put. */
+  --board-shoot: rgb(255 56 186);
+  /* Raising a piece, swapping places. The Necromancer's ghosts have it too. */
+  --board-magic: rgb(168 85 247);
   --board-check: oklch(0.65 0.24 25 / 0.8);
   --board-last: oklch(0.87 0.1 95 / 0.5);
   --board-inspect: oklch(0.78 0.18 65 / 0.6);
@@ -280,10 +286,10 @@
   /* A phone on its side: the board on the left, everything else beside it. */
   @variant sideways {
     --board: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
-    grid-auto-rows: min-content;
-    align-content: space-evenly;
+    --beside: clamp(12rem, 36%, 18rem);
+    position: relative;
+    justify-content: space-evenly;
+    padding-left: calc(100% - var(--beside) - 0.5rem);
   }
 }
 @utility game-board {
@@ -300,9 +306,9 @@
     flex: 1;
   }
   @variant sideways {
-    grid-column: 1;
-    grid-row: 1 / 99;
-    height: calc(100dvh - 7.5rem);
+    position: absolute;
+    inset: 0.25rem auto 0.25rem 0.5rem;
+    width: calc(100% - var(--beside) - 1.5rem);
   }
 }
 /* While such a game is open: no scrolling, and no pull to refresh. */

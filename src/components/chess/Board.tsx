@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
+import { ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
 import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
@@ -293,6 +294,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   GREEN= legal/pseudo move to an empty square (no attack threatened).
           //   ORANGE= square is threatened (could capture if enemy were here),
           //           but no enemy currently stands there. Also where a king may castle to.
+          //   PINK TARGET= a shot could land here. It turns red with an enemy to hit.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -408,28 +410,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                   style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
               )}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
-                <div
-                  className="absolute z-[2] rounded-full pointer-events-none flex items-center justify-center"
-                  style={{
-                    width: "42%",
-                    height: "42%",
-                    border: `3px solid var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})`,
-                    background: "transparent",
-                  }}
-                >
-                  <div
-                    className="absolute"
-                    style={{ width: "78%", height: "3px", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                  <div
-                    className="absolute"
-                    style={{ width: "3px", height: "78%", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                  <div
-                    className="rounded-full"
-                    style={{ width: "20%", height: "20%", background: `var(${markerKind === "rangedCapture" ? "--color-board-capture" : "--color-board-attack"})` }}
-                  />
-                </div>
+                <ShootMark hit={markerKind === "rangedCapture"} className="absolute z-[2] h-[46%] w-[46%]" />
               )}
               {markerKind === "capture" && !juggFoot && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"

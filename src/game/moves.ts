@@ -1775,7 +1775,7 @@ function canRelocateTo(move: Move): boolean {
 
 /** Rich target data for UI markers: green movement-only, orange melee attack,
  * orange where a king may castle to (two squares over, or three past a Juggernaut),
- * red melee capture, orange ranged crosshair, red ranged crosshair capture. */
+ * red melee capture, pink target for a shot, red target with an enemy to hit. */
 export function moveTargetsFrom(state: GameState, from: Square, legal = true): MoveTarget[] {
   const piece = state.board[from.r]?.[from.c];
   if (!piece) return [];
