@@ -1,7 +1,7 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Board } from "@/components/chess/Board";
+import { BoardTool, GameBoard } from "@/components/chess/GameBoard";
 import { useGame } from "@/hooks/useGame";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
@@ -287,11 +287,13 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
+  const [scenePlaying, setScenePlaying] = useState(false);
   useEffect(() => {
     if (!terminal) { setShowEndModal(false); setEndSeen(false); return; }
+    if (scenePlaying) return; // the 3D board is still showing how it ended
     const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
-  }, [terminal]);
+  }, [terminal, scenePlaying]);
 
   // Home remembers what was played here.
   const started = state.history.length > 0;
@@ -391,7 +393,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
             timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
           />
         )}
-        <Board
+        <GameBoard
+          standard={standard}
+          hurry={!!clockSetting}
+          ending={outcome}
+          onBusy={setScenePlaying}
           state={displayedState}
           humanColor={humanColor}
           flipped={flipped}
@@ -576,6 +582,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
       />
 
       <GameTools>
+        <BoardTool standard={standard} />
         <GameTool icon={Info} label="Tips" on={tipsOn} onClick={() => setTipsOn(!tipsOn)} />
         <Sheet>
           <SheetTrigger asChild><GameTool icon={ScrollText} label="Moves" /></SheetTrigger>
