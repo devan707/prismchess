@@ -51,4 +51,7 @@ UPDATE public.profiles SET tos_version = '2026-12-25', privacy_version = '2026-1
 -- A short game with only pawns and kings, one move from promoting, to look at that box.
 INSERT INTO public.published_games (id, author_id, slug, name, description, design, created_at) VALUES
   ('00000000-0000-4000-8000-00000000e002', '00000000-0000-4000-8000-000000000005', 'pawn-race', 'Pawn Race', 'Only pawns and kings, one step from the last row.',
-   '{"rows":8,"cols":8,"reserves":{"w":{},"b":{}},"placements":[{"r":0,"c":4,"pieceId":"K","color":"w"},{"r":6,"c":0,"pieceId":"P","color":"w"},{"r":1,"c":3,"pieceId":"P","color":"w"},{"r":7,"c":6,"pieceId":"K","color":"b"},{"r":1,"c":7,"pieceId":"P","color":"b"},{"r":6,"c":4,"pieceId":"P","color":"b"}]}', now() - interval '3 days');
+   '{"rows":8,"cols":8,"customPieces":[],"reserves":{"w":{},"b":{}},"placements":[{"r":0,"c":4,"pieceId":"K","color":"w"},{"r":6,"c":0,"pieceId":"P","color":"w"},{"r":1,"c":3,"pieceId":"P","color":"w"},{"r":7,"c":6,"pieceId":"K","color":"b"},{"r":1,"c":7,"pieceId":"P","color":"b"},{"r":6,"c":4,"pieceId":"P","color":"b"}]}', now() - interval '3 days');
+INSERT INTO public.matches (id, host_id, guest_id, design, design_name, time_control, status, visibility, host_color, turn, white_time_ms, black_time_ms, last_clock_update_at, started_at, ready_w, ready_b)
+  SELECT '00000000-0000-4000-8000-00000000d001', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', design, 'Pawn Race', '3day', 'active', 'link', 'w', 'w', 259200000, 259200000, now(), now(), true, true
+  FROM public.published_games WHERE slug = 'pawn-race';
