@@ -488,7 +488,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {waiting && (
-          <div className="w-full board-width prism-panel rounded-xl border p-4 space-y-3">
+          <div className="w-full board-width prism-panel rounded-xl border p-3 space-y-2">
             <div className="text-center space-y-1">
               {leftUs && <p role="status" className="text-sm font-semibold">Your opponent backed out before the start. Your game is open again.</p>}
               <h2 className="title-card">{inLobby ? "Looking for a player" : "Send this link to your friend"}</h2>
@@ -498,11 +498,12 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                   : "They tap it and play. You can close this page and come back."}
               </p>
             </div>
-            {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} />}
+            {inviteUrl && <InviteLinkBox url={inviteUrl} gameName={match.design_name} snug />}
             <div className="grid auto-cols-fr grid-flow-col gap-2">
               {!standard && <GuideButton id={matchId} name={match.design_name} design={match.design} done="Done" />}
               <Button variant="ghost" className="min-h-11 w-full px-1" onClick={handleCancelInvite}>{inLobby ? "Stop looking" : "Cancel this invite"}</Button>
             </div>
+            {!playingAsGuest && <YourMove waiting joining />}
           </div>
         )}
         <PlayerStrip
@@ -518,7 +519,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         </PlayerStrip>
 
         {match.status === "ready_check" && amPlayer && (
-          <div className="w-full board-width prism-panel rounded-xl border p-4 text-center space-y-2">
+          <div className="w-full board-width prism-panel rounded-xl border p-3 text-center space-y-2">
             <h2 className="title-card">You're both here</h2>
             <p className="text-sm text-muted-foreground">The clock starts when you both tap Ready.</p>
             <div className="flex items-center justify-center gap-4 text-sm">
@@ -529,12 +530,14 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                 You: {myReady ? "ready" : "not yet"}
               </span>
             </div>
-            <Button onClick={handleReady} disabled={myReady || readyBusy || leaving} className="w-full">
-              {myReady ? "Waiting for your opponent" : readyBusy ? "One moment…" : "Ready"}
-            </Button>
-            <Button variant="ghost" onClick={handleBackOut} disabled={leaving || readyBusy} className="min-h-11 w-full">
-              {leaving ? "One moment…" : "Back out"}
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={handleReady} disabled={myReady || readyBusy || leaving} className="min-h-11 flex-1">
+                {myReady ? "Waiting for your opponent" : readyBusy ? "One moment…" : "Ready"}
+              </Button>
+              <Button variant="outline" onClick={handleBackOut} disabled={leaving || readyBusy} className="min-h-11">
+                {leaving ? "One moment…" : "Back out"}
+              </Button>
+            </div>
           </div>
         )}
 
@@ -649,7 +652,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
-        {amPlayer && !playingAsGuest && (match.status === "active" || waiting) && <YourMove joining={waiting} waiting={waiting || match.turn === opponentColor} />}
+        {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
         {firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
         {!oneScreen && (

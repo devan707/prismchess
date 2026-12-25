@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Reminder } from "@/components/prompts/Reminder";
 import { useReminder } from "@/components/prompts/useReminder";
+import { Bell, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
@@ -30,10 +31,20 @@ export function YourMove({ waiting, joining = false }: { waiting: boolean; joini
     }
   };
 
+  // Inside the waiting box it is one line, so the board stays in view.
+  if (joining) return (
+    <div className="flex items-center gap-1">
+      <Button variant="secondary" className="min-h-11 flex-1" onClick={() => void turnOn()} disabled={push.busy}>
+        <Bell /> Tell me when someone joins
+      </Button>
+      <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground" aria-label="No thanks" title="No thanks" onClick={close}><X /></Button>
+    </div>
+  );
+
   return (
     <div className="prism-panel w-full board-width rounded-xl">
       <Reminder
-        title={joining ? "Want to know when someone joins?" : "Want to know when it's your move?"}
+        title="Want to know when it's your move?"
         line="We can tell you, even when the game is closed."
         onClose={close}
       >
