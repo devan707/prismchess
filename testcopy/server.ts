@@ -238,8 +238,8 @@ const STEPS: Array<[string, string, string]> = [
   ["/start?m=wait", "1. Wait for an opponent", "Alone. Tap any piece while nobody has joined yet, and see How to play and Leave."],
   ["/start?m=ready", "2. Someone joined", "Alone. Both here, not ready yet: tap pieces, open Chat, back out."],
   ["/start?m=theirs", "3. Your opponent's move", "Alone. Tap any piece, either color. End is at the bottom."],
-  ["/players?as=1&to=/lobby?box=1", "4. Two players: post a challenge", "On this phone you're Test Player. Pick a game, then Anyone."],
-  ["/players?as=2&to=/lobby", "5. Two players: join it", "On a second phone, or an incognito tab. You're Mossy Rook."],
+  ["/players?as=1&to=/multiplayer", "4. Two players: post a challenge", "On this phone you're Test Player. Tap New game."],
+  ["/players?as=2&to=/multiplayer", "5. Two players: join it", "On a second phone, or an incognito tab. You're Mossy Rook."],
 ];
 const tries = () => page(`<h1>While you wait</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
