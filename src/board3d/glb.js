@@ -32,7 +32,7 @@ export async function loadGLB(url, onBytes = () => {}) {
     pr = j.meshes[0].primitives[0],
     m = j.materials[pr.material],
     pbr = m.pbrMetallicRoughness;
-  const part = (i, T, k) => {
+  const part = (i, T, k, from = 0) => {
     const a = j.accessors[i],
       v = j.bufferViews[a.bufferView],
       o = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
@@ -47,12 +47,14 @@ export async function loadGLB(url, onBytes = () => {}) {
       out = new T(a.count * k),
       top = s ? 32767 : 65535; // packed by pack.py: unpack to plain numbers
     for (let i = 0; i < a.count; i++)
-      for (let q = 0; q < k; q++) out[i * k + q] = src[i * w + q] / top;
+      for (let q = 0; q < k; q++) out[i * k + q] = src[i * w + q + from] / top;
     return new THREE.BufferAttribute(out, k);
   };
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", part(pr.attributes.POSITION, Float32Array, 3));
   geo.setAttribute("normal", part(pr.attributes.NORMAL, Float32Array, 3));
+  // how open the sky is over each corner, 0 in a deep groove. It travels in the spare fourth number of a normal
+  geo.setAttribute("open", part(pr.attributes.NORMAL, Float32Array, 1, 3));
   geo.setAttribute("uv", part(pr.attributes.TEXCOORD_0, Float32Array, 2));
   geo.setIndex(
     part(pr.indices, j.accessors[pr.indices].componentType === 5123 ? Uint16Array : Uint32Array, 1),

@@ -21,6 +21,9 @@ function read(): boolean {
   return saved === null ? !reduced()?.matches : saved === "1";
 }
 
+/** The same, for code that isn't a component. */
+export const animationsOn = read;
+
 export function saveAnimations(on: boolean) {
   picked = on;
   try {

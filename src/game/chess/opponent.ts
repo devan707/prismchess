@@ -57,6 +57,13 @@ export async function chooseChessMove(
 
 export type DrawAnswer = "accept" | "too-early" | "decline";
 
+/** How the computer says it. */
+export const DRAW_WORDS: Record<DrawAnswer, string> = {
+  accept: "The computer takes the draw.",
+  "too-early": "The computer says it's too early for a draw.",
+  decline: "The computer wants to play on.",
+};
+
 /**
  * Would the computer take a draw? `score` is how it sees its own side, in
  * hundredths of a pawn. It takes one gladly when it's losing, and when things are

@@ -7,6 +7,7 @@ import { findOpenGames } from "@/lib/chess-pairing.functions";
 import { drawColor, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
 import { ensurePlayer, getAccountUser, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { createChallenge, joinMatch } from "@/lib/multiplayer.functions";
+import { useSendPictures } from "@/lib/own-pictures";
 import { putOnBoard, type PlayableGame } from "@/lib/playable";
 
 /** The server's own sentence, or a plain one when it answered with a list of field problems. */
@@ -19,18 +20,18 @@ export function useStartGame(game: PlayableGame) {
   const create = useServerFn(createChallenge);
   const find = useServerFn(findOpenGames);
   const join = useServerFn(joinMatch);
+  const sendPictures = useSendPictures();
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<CreatedGame | null>(null);
 
   const name = game.name.trim().slice(0, 80) || "Custom game";
-  const design = game.design as unknown as Record<string, unknown>;
 
   const signIn = () => navigate({ to: "/auth", search: { redirect: window.location.pathname + window.location.search } as never });
   const board = (matchId: string) => navigate({ to: "/multiplayer/$matchId", params: { matchId } });
-  const post = (s: ChessSetup, visibility: "link" | "public") =>
+  const post = async (s: ChessSetup, visibility: "link" | "public") =>
     create({
       data: {
-        design,
+        design: (await sendPictures(game.design)) as unknown as Record<string, unknown>,
         designName: name,
         timeControl: timeControlOf(s),
         hostColor: drawColor(s.color),

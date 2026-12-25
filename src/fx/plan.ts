@@ -59,9 +59,11 @@ export interface MovePlan {
   ms: number;
 }
 
-const SLIDE = 160;
+/** A slide takes a little longer the further it goes, so the eye can follow it. */
+const slideMs = (from: Square, to: Square) =>
+  Math.round(Math.min(420, 230 + 28 * Math.hypot(to.r - from.r, to.c - from.c)));
 /** A sliding piece slows into its square. This is when it touches down. */
-const TOUCH = 110;
+const touch = (ms: number) => Math.round(ms * 0.7);
 /** A shot takes this long to cross a square. */
 const PACE = 90;
 
@@ -97,21 +99,29 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     juggernaut(plan, prev, next, move, from, lost);
     const quiet = lost.length ? "capture" : "move";
     plan.sounds.push(
-      move.kind === "juggCharge" ? { name: "charge", delay: 0 } : { name: quiet, delay: TOUCH },
+      move.kind === "juggCharge"
+        ? { name: "charge", delay: 0 }
+        : { name: quiet, delay: touch(slideMs(from, to)) },
     );
   } else {
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
     const lands = attack(plan, pick, from, to, lost);
+    const ms = slideMs(from, to);
     plan.motion[squareKey(to)] = FX[pick].leap
       ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
-      : { kind: "slide", from, delay: lands, ms: SLIDE };
+      : { kind: "slide", from, delay: lands, ms };
+    // With no attack to show, a captured piece stands there until it is reached.
+    if (!lands) for (const l of lost) plan.cues.push({ t: "ghost", ...l, ms: touch(ms) - 40 });
+    if (move.kind === "castle" && move.rookFrom && move.rookTo) {
+      plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
+    }
     if (def?.special === "wizard" && !move.captured) {
       plan.cues.push(sprite("sparkle", from), sprite("sparkle", to));
       plan.sounds.push({ name: "sparkle", delay: 0 });
     }
     if (!plan.sounds.length) {
       const takes = !!(move.captured || move.partnerCaptured);
-      plan.sounds.push({ name: takes ? "capture" : "move", delay: lands + TOUCH });
+      plan.sounds.push({ name: takes ? "capture" : "move", delay: lands + touch(ms) });
     }
   }
 
@@ -120,6 +130,10 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
   for (const c of plan.cues) plan.ms = Math.max(plan.ms, ("delay" in c ? c.delay : 0) + c.ms);
   return plan;
 }
+
+/** When everything a move shows has come to rest. */
+export const settled = (plan: MovePlan): number =>
+  Math.max(plan.ms, ...Object.values(plan.motion).map((m) => m.delay + m.ms));
 
 /** What to hear when the board changes, or null when it didn't go forward by
  *  exactly one move. With animations off there is one sound, at once. */
@@ -207,7 +221,7 @@ function juggernaut(
   const dc = to.c - from.c;
   const dist = Math.max(Math.abs(dr), Math.abs(dc));
   const charge = move.kind === "juggCharge";
-  const ms = charge ? Math.max(220, 110 * dist) : SLIDE;
+  const ms = charge ? Math.max(220, 110 * dist) : slideMs(from, to);
   const motion: Motion = { kind: "slide", from, delay: 0, ms };
   plan.motion[squareKey(to)] = motion;
   // Its other half moves the same way. The pair is drawn from one of the two.

@@ -5,12 +5,17 @@ import { Bell, Check } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import { useAnimations } from "@/fx/prefs";
 import {
   listMyNotifications,
   markNotificationRead,
   markAllNotificationsRead,
   type Notification,
 } from "@/lib/notifications.functions";
+
+/** The last number shown. The bell is drawn again on each page, and moving
+ *  between pages isn't news. */
+let lastUnread = 0;
 
 /**
  * Topbar bell that opens an inbox popover. Polls every 60s while mounted so
@@ -26,20 +31,29 @@ export function NotificationsBell() {
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  const [pops, setPops] = useState(0);
+  const motion = useAnimations();
+
+  // One short pulse when the number goes up.
+  const show = useCallback((n: number) => {
+    if (n > lastUnread) setPops((p) => p + 1);
+    lastUnread = n;
+    setUnread(n);
+  }, []);
 
   const load = useCallback(async () => {
     try {
       // Skip when signed-out so the protected server fn doesn't 401.
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
-      if (!data.session) { setItems([]); setUnread(0); return; }
+      if (!data.session) { setItems([]); show(0); return; }
       const res = await fetchList({});
       setItems(res.items);
-      setUnread(res.unread);
+      show(res.unread);
     } catch {
       // ignore — bell is a passive surface
     }
-  }, [fetchList]);
+  }, [fetchList, show]);
 
   useEffect(() => {
     void load();
@@ -53,7 +67,7 @@ export function NotificationsBell() {
   const onItemClick = async (n: Notification) => {
     if (!n.read_at) {
       setItems((prev) => prev.map((x) => x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x));
-      setUnread((u) => Math.max(u - 1, 0));
+      show(Math.max(unread - 1, 0));
       try { await markOne({ data: { id: n.id } }); } catch { /* noop */ }
     }
     setOpen(false);
@@ -61,7 +75,7 @@ export function NotificationsBell() {
 
   const onMarkAll = async () => {
     setItems((prev) => prev.map((x) => x.read_at ? x : { ...x, read_at: new Date().toISOString() }));
-    setUnread(0);
+    show(0);
     try { await markAll({}); } catch { /* noop */ }
   };
 
@@ -75,7 +89,10 @@ export function NotificationsBell() {
         >
           <Bell className="h-5 w-5" />
           {unread > 0 && (
-            <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
+            <span
+              key={pops}
+              className={`absolute top-0.5 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white ring-2 ring-background ${pops && motion ? "bell-pop" : ""}`}
+            >
               {unread > 9 ? "9+" : unread}
             </span>
           )}

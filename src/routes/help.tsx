@@ -17,6 +17,7 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
+import type { Design } from "@/game/types";
 import type { GameTutorial } from "@/game/tutorials";
 import { SupportForm } from "@/components/SupportForm";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
@@ -35,6 +36,7 @@ interface Open {
   gameId: string;
   gameName: string;
   tutorial: GameTutorial;
+  design: Design;
 }
 
 function HelpPage() {
@@ -51,12 +53,12 @@ function HelpPage() {
   const viewBuiltin = (g: GameType) => {
     const id = `builtin:${g.id}`;
     resetTutorialSeen(id);
-    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForBuiltin(g) });
+    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForBuiltin(g), design: g.build() });
   };
   const viewSaved = (g: SavedGame) => {
     const id = `saved:${g.id}`;
     resetTutorialSeen(id);
-    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g) });
+    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g), design: g.design });
   };
 
   return (
@@ -91,12 +93,12 @@ function HelpPage() {
           <h2 className="title-section mb-3">Getting started</h2>
           <div className="prism-panel rounded-xl border p-4 text-sm space-y-2 text-foreground/90">
             <p>
-              Prism Chess lets you play chess variants: the built-in games, and ones you design yourself in the Sandbox.
+              Prism Chess lets you play chess variants: the built-in games, and ones you make yourself.
             </p>
             <ul className="list-disc pl-5 space-y-1">
               <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
               <li>Tap any piece during a game to see legal moves. The <strong>Info</strong> toggle in the game's top bar shows per-piece tips.</li>
-              <li>Open <strong>Sandbox</strong> to design your own variant. Add a description and we'll generate a tutorial for it automatically.</li>
+              <li>Tap <strong>Create</strong> to make your own game. Start from standard chess, change a piece or two, name it and play.</li>
               <li>You can replay any tutorial here at any time.</li>
               <li>Posting, sharing or playing with other people? Here are the <HouseRulesLink />.</li>
             </ul>
@@ -199,6 +201,7 @@ function HelpPage() {
           gameId={open.gameId}
           gameName={open.gameName}
           tutorial={open.tutorial}
+          design={open.design}
           open={true}
           onOpenChange={(o) => { if (!o) setOpen(null); }}
         />

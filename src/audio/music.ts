@@ -51,7 +51,11 @@ export function useMusic() {
     games++;
     update();
     if (soundPrefs().music.on) afterTouch(update);
-    const off = onSoundPrefs(update);
+    const off = onSoundPrefs(() => {
+      update();
+      // Switched on before anyone touched the page, the browser keeps it waiting.
+      if (soundPrefs().music.on) afterTouch(update);
+    });
     document.addEventListener("visibilitychange", update);
     return () => {
       games--;

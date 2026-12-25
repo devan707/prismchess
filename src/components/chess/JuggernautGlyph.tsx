@@ -1,7 +1,7 @@
 import type { Color } from "@/game/types";
 import { PIECE_LIBRARY } from "@/game/pieces";
-import { drawingFor } from "@/looks/catalog";
 import { useLooks } from "@/looks/context";
+import { useShownLook } from "./useShownLook";
 import juggernautArt from "@/assets/juggernaut-top.webp";
 
 interface Props {
@@ -28,7 +28,7 @@ export function juggernautPose(rows: number, cols: number, color: Color): Pick<P
 export function JuggernautGlyph({ color, orientation, facing }: Props) {
   const horizontal = orientation === "horizontal";
   const { set, overrides } = useLooks();
-  const drawing = drawingFor({ id: "J", color }, PIECE_LIBRARY.J, set, overrides);
+  const { drawing, watch } = useShownLook({ id: "J", color }, PIECE_LIBRARY.J, set, overrides);
 
   // Wrapper spans 2 cells along the orientation axis.
   const wrapperStyle: React.CSSProperties = horizontal
@@ -55,6 +55,7 @@ export function JuggernautGlyph({ color, orientation, facing }: Props) {
           alt=""
           draggable={false}
           decoding="sync"
+          {...watch}
           style={{ ...turned, maxWidth: "none", objectFit: "contain" }}
         />
       </div>

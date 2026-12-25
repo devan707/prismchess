@@ -151,7 +151,7 @@ export interface Move {
   partnerCaptured?: Piece | null;
 }
 
-export type MoveTargetKind = "move" | "attack" | "capture" | "ranged" | "rangedCapture";
+export type MoveTargetKind = "move" | "castle" | "attack" | "capture" | "ranged" | "rangedCapture";
 
 export interface MoveTarget {
   square: Square;

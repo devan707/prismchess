@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { planMove, settled } from "@/fx/plan";
+import { animationsOn } from "@/fx/prefs";
 import { chooseMove } from "@/game/ai";
 import { requestMove as engineRequestMove, cancel as engineCancel, type AiSearchStats } from "@/game/ai/engine";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
@@ -38,6 +40,14 @@ function levelInTime(level: VariantDifficulty, left: number | undefined): Varian
 export interface GameEnd {
   result: Color | "draw";
   reason: string;
+}
+
+/** How long the board is busy showing the last move, and then `breath`. */
+function showingMs(state: GameState, design: Design, breath: number): number {
+  if (!animationsOn() || !state.history.length) return 0;
+  const before = replayMoves(state.history.slice(0, -1), initialStateFromDesign(design));
+  const plan = planMove(before, state);
+  return plan ? Math.min(1200, settled(plan) + breath) : 0;
 }
 
 export function useGame(opts: UseGameOptions) {
@@ -298,11 +308,15 @@ export function useGame(opts: UseGameOptions) {
           onStats: (s) => setAiStats(s),
         });
     thinking
-      .then((move) => {
+      .then(async (move) => {
+        // A tab that slept, or a slow download, shouldn't cost the computer its time.
+        const spent = Date.now() - started;
+        // The computer can have its answer in a few milliseconds. The player's piece gets to its
+        // square first, and without a clock there is a short breath in between.
+        const rest = showingMs(state, opts.design, turnClock ? 0 : 120) - spent;
+        if (move && rest > 0) await new Promise((done) => setTimeout(done, rest));
         if (cancelled) return;
         if (move) {
-          // A tab that slept, or a slow download, shouldn't cost the computer its time.
-          const spent = Date.now() - started;
           playMove(move, state.standard
             ? Math.min(spent, fairThinkingMs(opts.difficulty, turnClock))
             : Math.min(spent, (turnClock?.left ?? 0) / 3));

@@ -3,6 +3,7 @@
 // the real site, and everything is wiped each time it restarts.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SQL } from "bun";
+import games from "./games.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -169,7 +170,7 @@ const SLOW = `<script>(() => {
     }
   }).observe(document, { childList: true, subtree: true });
 })()</script>`;
-const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/players" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy of 1.2: pick a player</a></div>`;
+const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: more games to try</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
@@ -193,6 +194,36 @@ ${link("out", "A first-time visitor", "no account, and nothing played yet")}
   return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();sessionStorage.clear();" : ""}localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : u.searchParams.get("go") === "3d" ? "/lobby" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
+// A game that begins at once, with nothing to set up. Everything it needs goes where the game looks for it.
+type Ready = { name: string; line: string; design: unknown; meta: { board3d?: string } };
+const ready = games as unknown as Record<string, Ready>;
+const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
+const put = (g: Ready) => `sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));const m=${safe(g.meta)};if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));`;
+const begin = (k: string) => (Object.hasOwn(ready, k) ? page(`<p>One moment…</p><script>${put(ready[k])}location.replace("/play")</script>`) : tryOut());
+const tryOut = () => page(`<h1>Try the new games</h1><p>Each button starts a game against the computer. Nothing here touches the live game.</p>${Object.entries(ready).map(([k, g]) => `<a class="b" href="/start?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a>`);
+
+// Watches pieces cross the board and counts the pictures in which they are on their way.
+// /slide?g=alien&n=8&busy=70 keeps the page busy 70 percent of the time, like a slow phone.
+const slide = (u: URL) => {
+  const g = ready[u.searchParams.get("g") ?? "alien"] ?? ready.alien;
+  const n = Math.min(60, Number(u.searchParams.get("n")) || 8), busy = Math.min(90, Number(u.searchParams.get("busy")) || 0);
+  return new Response(`<!doctype html><meta charset="utf-8"><title>Watching</title><body style="font:13px monospace;white-space:pre-wrap;margin:8px"><div id="t">watching</div><iframe id="f" width="412" height="780" style="border:1px solid"></iframe><script>
+${put(g)}const wait=(ms)=>new Promise(r=>setTimeout(r,ms)),out=[];
+f.onload=async()=>{const W=f.contentWindow,D=f.contentDocument;let G;for(let i=0;i<80&&!G;i++){await wait(250);G=[...D.querySelectorAll("div")].find(d=>d.style.gridTemplateColumns)}
+if(!G){t.textContent="no board";return}await wait(1500);
+const N=()=>Math.round(Math.sqrt([...G.children].filter(c=>!("fxLayer" in c.dataset)).length)),seen=new Map();
+const loop=()=>{const now=performance.now();for(const a of D.getAnimations()){if(!/^piece-/.test(a.animationName||""))continue;const e=a.effect.target;if(!G.contains(e))continue;const m=new W.DOMMatrix(W.getComputedStyle(e).transform),d=Math.hypot(m.e,m.f);const k=e;if(!seen.has(k))seen.set(k,{at:now,frames:0,first:d,last:d,end:now,sq:[...G.children].indexOf(e.parentElement)});const s=seen.get(k);if(d>1&&d!==s.last||s.frames===0){s.frames++;s.last=d;s.end=now}}W.requestAnimationFrame(loop)};W.requestAnimationFrame(loop);
+if(${busy})setInterval(()=>{const z=performance.now()+${busy};while(performance.now()<z);},100);
+let frames=0;const c=()=>{frames++;requestAnimationFrame(c)};c();const t0=performance.now();
+const cells=()=>[...G.children].slice(0,N()*N());
+for(let i=0;i<${n};i++){let done=false;const own=cells().map((c,i)=>[c,i]).filter(([c])=>c.querySelector('[aria-label^="White"]')).sort(()=>Math.random()-.5);
+for(const [c] of own){c.click();await wait(30);const to=cells().filter(x=>[...x.children].some(y=>/rounded-full/.test(y.className)&&/30%/.test(y.style.width)));if(to.length){const x=to[Math.floor(Math.random()*to.length)];seen.clear();const clicked=performance.now();x.click();await wait(2600);out.push("move "+(i+1)+": "+[...seen.values()].map(s=>"square "+s.sq+" from "+Math.round(s.at-clicked)+"ms, "+s.frames+" pictures over "+Math.round(s.end-s.at)+"ms, started "+Math.round(s.first)+"px away").join(" | "));done=true;break}c.click();await wait(20)}
+if(!done){out.push("no move found");break}t.textContent=out.slice(-14).join("\n")}
+t.textContent="DONE, "+Math.round(frames/(performance.now()-t0)*1000)+" pictures a second\n"+out.join("\n");document.title="Watched"};
+f.src="/play";
+</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+};
+
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
 // Add tall=1 to see whole pages, click=text to press a button by its words first, theme=light for the light theme.
 const sheet = (u: URL) => new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Screens</title><style>body{margin:0;background:#444;font:600 13px system-ui;color:#fff}#a{display:flex;flex-wrap:wrap;gap:10px;padding:8px;align-items:flex-start}iframe{border:0;display:block;background:#000}</style><div id="host"></div><script>
@@ -202,7 +233,7 @@ if(q.get("theme"))localStorage.setItem("play:theme",q.get("theme"));
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));let left=0;
 (q.get("p")||"/").split(",").forEach((p,i)=>{left++;const d=document.createElement("div"),t=document.createElement("div"),b=document.createElement("div"),f=document.createElement("iframe");
 t.textContent=p;t.style.cssText="width:"+w*z+"px;overflow:hidden;white-space:nowrap";f.width=w;f.height=h;f.style.transformOrigin="0 0";f.style.transform="scale("+z+")";b.style.cssText="overflow:hidden;width:"+w*z+"px;height:"+h*z+"px";b.append(f);d.append(t,b);a.append(d);
-f.onload=async()=>{const D=f.contentDocument;for(const x of D.querySelectorAll('a[href="/players"]'))x.parentElement.remove();await wait(3500);
+f.onload=async()=>{const D=f.contentDocument;for(const x of D.querySelectorAll('a[href="/try"]'))x.parentElement.remove();await wait(3500);
 for(const s of steps){const box=[...D.querySelectorAll("[role=alertdialog],[role=dialog]")].pop()||D,all=[...box.querySelectorAll("button,a,[role=tab],[role=menuitem],summary")].filter(e=>e.offsetParent!==null||e.getClientRects().length),words=e=>((e.getAttribute("aria-label")||"")+" "+e.textContent).trim().toLowerCase(),hit=all.find(e=>e.textContent.trim().toLowerCase()===s.toLowerCase())||all.find(e=>words(e).includes(s.toLowerCase()));if(hit){for(const n of ["pointerdown","mousedown","pointerup","mouseup"])hit.dispatchEvent(new f.contentWindow.PointerEvent(n,{bubbles:true,button:0,pointerType:"mouse"}));hit.click();}else t.textContent+=" (no "+s+")";await wait(900)}
 const over=D.documentElement.scrollWidth-w;if(over>0)t.textContent+=" TOO WIDE by "+over;
 if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.height=H;b.style.height=H*z+"px"}
@@ -257,8 +288,11 @@ Bun.serve<WsData>({
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
-    // Straight into a game against the computer on the 3D board.
-    if (u.pathname === "/3d") return players(new URL("/players?as=1&go=3d", u));
+    // Straight into a game against the computer on the 3D board, or any other from /try.
+    if (u.pathname === "/3d") return begin("3d");
+    if (u.pathname === "/try") return tryOut();
+    if (u.pathname === "/start") return begin(u.searchParams.get("g") ?? "");
+    if (u.pathname === "/slide") return slide(u);
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
     if (u.pathname === "/two/cut") {

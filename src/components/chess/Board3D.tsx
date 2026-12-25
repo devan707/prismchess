@@ -5,6 +5,8 @@ import { findRoyals } from "@/game/board";
 import { inCheck, moveTargetsFrom } from "@/game/moves";
 import { applyMove } from "@/game/rules";
 import type { GameState, MoveTarget, Square } from "@/game/types";
+import { musicByItself } from "@/audio/prefs";
+import type { SoundName } from "@/audio/sounds";
 import { sfx } from "@/lib/sfx";
 import {
   beatsFor,
@@ -16,7 +18,7 @@ import {
   type Spot,
 } from "@/board3d/beats";
 import { makeBoard, type Board3D as Engine, type Sound, type View } from "@/board3d/board";
-import { saveScenes, useScenes } from "@/board3d/prefs";
+import { useScenes } from "@/board3d/prefs";
 
 const urls = import.meta.glob<string>("../../assets/board3d/*", {
   eager: true,
@@ -44,6 +46,24 @@ const samePlace = (a: GameState, b: GameState) =>
   a.history.length === b.history.length &&
   a.turn === b.turn &&
   sameMen(menOf(a.board), menOf(b.board));
+
+/** What is heard for each thing that happens on the 3D board. */
+const HEARD: Record<Sound, SoundName> = {
+  move: "move",
+  capture: "capture",
+  check: "check",
+  checkmate: "checkmate",
+  promote: "sparkle",
+  glass: "hit-magic",
+  stone: "hit-stone",
+  light: "magic-burst",
+  blast: "explosion",
+  scrape: "raise",
+};
+
+/** A button that lies on the picture. */
+const OVER =
+  "h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white";
 
 interface Props {
   state: GameState;
@@ -102,11 +122,11 @@ export default function Board3D({
     let lost: ReturnType<typeof setTimeout> | undefined;
     // A phone on a poor line shouldn't be left looking at nothing.
     const late = setTimeout(() => !made && !gone && told.current.onFail(), 25_000);
-    sfx.load(["move", "capture", "check", "checkmate", "sparkle"]);
+    sfx.load(new Set(Object.values(HEARD)));
     makeBoard(el, {
       asset,
       onSay: (word, line) => setCaption(word ? { word, line: line ?? "" } : null),
-      onSound: (name: Sound) => sfx.play(name === "promote" ? "sparkle" : name),
+      onSound: (name: Sound) => sfx.play(HEARD[name]),
       onState: (s) => {
         if (gone) return; // closing the board lets go of its picture too
         // The phone took the picture away. It mostly comes back in a moment.
@@ -140,6 +160,11 @@ export default function Board3D({
     watch.observe(box);
     return () => watch.disconnect();
   }, [engine]);
+
+  useEffect(() => {
+    musicByItself(true);
+    return () => musicByItself(false);
+  }, []);
 
   // White's side, or Black's.
   const fromWhite = (humanColor === "w") !== flipped;
@@ -290,9 +315,9 @@ export default function Board3D({
         mine && !showHints
           ? []
           : targets.flatMap((t) =>
-              t.kind === "move" || t.kind === "attack" || t.kind === "capture"
-                ? [{ ...toSpot(t.square), kind: t.kind }]
-                : [],
+              t.kind === "ranged" || t.kind === "rangedCapture"
+                ? []
+                : [{ ...toSpot(t.square), kind: t.kind }],
             ),
       check: king ? toSpot(king) : null,
     });
@@ -369,80 +394,51 @@ export default function Board3D({
   };
 
   return (
-    <div className="flex w-full board-width flex-col gap-2">
-      <div className="relative isolate aspect-square w-full overflow-hidden rounded-2xl bg-[#040907] shadow-2xl ring-1 ring-border sm:aspect-[7/6]">
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-label="The game on a 3D board. For a screen reader, switch back to the 2D board."
-          className="absolute inset-0 h-full w-full cursor-pointer touch-none select-none"
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={up}
-        />
-        {!engine && (
-          <p
-            role="status"
-            className="absolute inset-0 grid place-content-center text-sm text-white/80"
-          >
-            Setting up the 3D board…
-          </p>
-        )}
-        {engine && !closeup && look.turned && !look.above && (
-          <Button
-            variant="outline"
-            className="absolute right-2 top-2 h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white"
-            onClick={straighten}
-          >
-            Straighten
+    <div className="relative isolate h-full w-full max-w-5xl overflow-hidden rounded-2xl bg-[#0c0b11] shadow-2xl ring-1 ring-border">
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label="The game on a 3D board. For a screen reader, switch back to the 2D board."
+        className="absolute inset-0 h-full w-full cursor-pointer touch-none select-none"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      />
+      {!engine && (
+        <p
+          role="status"
+          className="absolute inset-0 grid place-content-center text-sm text-white/80"
+        >
+          Setting up the 3D board…
+        </p>
+      )}
+      {engine && !closeup && (
+        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between [&>*]:pointer-events-auto">
+          {look.turned && !look.above ? (
+            <Button variant="outline" className={OVER} onClick={straighten}>
+              Straighten
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button variant="outline" className={OVER} onClick={above}>
+            {look.above ? "3D view" : "From above"}
           </Button>
-        )}
-        <div
-          aria-live="polite"
-          className={`pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-white transition-opacity duration-300 [text-shadow:0_1px_3px_#000c,0_2px_18px_#000] ${caption ? "opacity-100" : "opacity-0"}`}
-        >
-          <p className="font-display text-4xl font-bold">{caption?.word}</p>
-          <p className="text-base">{caption?.line}</p>
         </div>
-        {closeup && (
-          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-white/70 [text-shadow:0_1px_4px_#000]">
-            Tap to skip
-          </p>
-        )}
+      )}
+      <div
+        aria-live="polite"
+        className={`pointer-events-none absolute inset-x-0 bottom-[12%] text-center text-white transition-opacity duration-300 [text-shadow:0_1px_3px_#000c,0_2px_18px_#000] ${caption ? "opacity-100" : "opacity-0"}`}
+      >
+        <p className="font-display text-4xl font-bold">{caption?.word}</p>
+        <p className="text-base">{caption?.line}</p>
       </div>
-      <div className="flex items-stretch justify-end gap-2">
-        {!hurry && animations && (
-          <div
-            role="group"
-            aria-label="Captures"
-            className="flex flex-1 items-center gap-1 rounded-xl border p-1"
-          >
-            <span aria-hidden className="px-2 text-xs text-muted-foreground">
-              Captures
-            </span>
-            {(["quick", "cinematic"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={scenes === v}
-                onClick={() => saveScenes(v)}
-                className={`h-10 flex-auto cursor-pointer rounded-lg px-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${scenes === v ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {v === "quick" ? "Quick" : "Cinematic"}
-              </button>
-            ))}
-          </div>
-        )}
-        <Button
-          variant="outline"
-          className="h-auto min-h-12 px-3"
-          disabled={!engine || closeup}
-          onClick={above}
-        >
-          {look.above ? "3D view" : "From above"}
-        </Button>
-      </div>
+      {closeup && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-white/70 [text-shadow:0_1px_4px_#000]">
+          Tap to skip
+        </p>
+      )}
     </div>
   );
 }

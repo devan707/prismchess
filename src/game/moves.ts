@@ -205,7 +205,7 @@ function findLinkPartner(
   return { sq: mirror, stacked: false };
 }
 
-function promotionOptionsFor(state: GameState): PieceId[] {
+export function promotionOptionsFor(state: Pick<GameState, "registry" | "startingPieceIds">): PieceId[] {
   // Only allow promotion into pieces that were actually in the starting
   // game (placed on the board or in either side's reserves). Falls back to
   // canBePromoted pieces if the starting set is unknown (legacy states).
@@ -1774,6 +1774,7 @@ function canRelocateTo(move: Move): boolean {
 }
 
 /** Rich target data for UI markers: green movement-only, orange melee attack,
+ * orange where a king may castle to (two squares over, or three past a Juggernaut),
  * red melee capture, orange ranged crosshair, red ranged crosshair capture. */
 export function moveTargetsFrom(state: GameState, from: Square, legal = true): MoveTarget[] {
   const piece = state.board[from.r]?.[from.c];
@@ -1784,6 +1785,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   const targets = new Map<string, MoveTarget>();
   const rank: Record<MoveTarget["kind"], number> = {
     move: 0,
+    castle: 1,
     attack: 1,
     ranged: 2,
     capture: 3,
@@ -1801,6 +1803,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     const captured = !!m.captured;
     if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
     else if (captured) put(m.to, "capture");
+    else if (m.kind === "castle" || m.kind === "juggCastle") put(m.to, "castle");
     else if (canRelocateTo(m)) put(m.to, "move");
   }
 

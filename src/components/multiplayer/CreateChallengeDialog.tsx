@@ -16,6 +16,7 @@ import { Tiles } from "@/components/play/Tiles";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
 import type { Design } from "@/game/types";
+import { useSendPictures } from "@/lib/own-pictures";
 
 export interface CreateChallengeDialogProps {
   open: boolean;
@@ -35,6 +36,7 @@ export function CreateChallengeDialog({
 }: CreateChallengeDialogProps) {
   const navigate = useNavigate();
   const create = useServerFn(createChallenge);
+  const sendPictures = useSendPictures();
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [selectedKey, setSelectedKey] = useState<string>("builtin:classic-8");
   const [time, setTime] = useState<Pick<ChessSetup, "minutes" | "increment">>({ minutes: 10, increment: 0 });
@@ -76,7 +78,7 @@ export function CreateChallengeDialog({
       }
       const res = await create({
         data: {
-          design: design as unknown as Record<string, unknown>,
+          design: (await sendPictures(design)) as unknown as Record<string, unknown>,
           designName: name.trim().slice(0, 80) || "Custom game",
           timeControl: timeControlOf(time),
           hostColor: drawColor(side),

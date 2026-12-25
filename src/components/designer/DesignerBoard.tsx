@@ -13,9 +13,11 @@ interface Props {
   mirror: boolean;
   selectedSquare: Square | null;
   onSelectSquare: (sq: Square | null) => void;
+  /** Pieces can be tapped but not dragged. */
+  still?: boolean;
 }
 
-export function DesignerBoard({ design, registry, onChange, mirror, selectedSquare, onSelectSquare }: Props) {
+export function DesignerBoard({ design, registry, onChange, mirror, selectedSquare, onSelectSquare, still }: Props) {
   const { board: theme } = useLooks();
   const { rows, cols } = design;
   const grid: (Placement | null)[][] = Array.from({ length: rows }, () => Array(cols).fill(null));
@@ -121,7 +123,7 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
             >
               {placement && def && (
                 <span
-                  draggable
+                  draggable={!still}
                   onDragStart={(e) => {
                     e.dataTransfer.setData("application/x-piece", `${placement.pieceId}|${placement.color}`);
                     e.dataTransfer.effectAllowed = "move";
@@ -129,7 +131,7 @@ export function DesignerBoard({ design, registry, onChange, mirror, selectedSqua
                   onDragEnd={(e) => {
                     if (e.dataTransfer.dropEffect === "none") writeAt(r, c, null, "w");
                   }}
-                  className="relative flex items-center justify-center w-full h-full cursor-grab pointer-events-auto"
+                  className={`relative flex items-center justify-center w-full h-full pointer-events-auto ${still ? "" : "cursor-grab"}`}
                 >
                   {/* One big piece over both squares, drawn from the left or upper half. */}
                   {twin ? (

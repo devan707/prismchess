@@ -20,6 +20,7 @@ import { Route as EmailRouteImport } from './routes/email'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
 import { Route as LobbyRouteImport } from './routes/lobby'
+import { Route as MakeRouteImport } from './routes/make'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -115,6 +116,11 @@ const HouseRulesRoute = HouseRulesRouteImport.update({
 const LobbyRoute = LobbyRouteImport.update({
   id: '/lobby',
   path: '/lobby',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MakeRoute = MakeRouteImport.update({
+  id: '/make',
+  path: '/make',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MoreRoute = MoreRouteImport.update({
@@ -350,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
   '/lobby': typeof LobbyRoute
+  '/make': typeof MakeRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
@@ -404,6 +411,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
   '/lobby': typeof LobbyRoute
+  '/make': typeof MakeRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
@@ -458,6 +466,7 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
   '/lobby': typeof LobbyRoute
+  '/make': typeof MakeRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
@@ -514,6 +523,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/house-rules'
     | '/lobby'
+    | '/make'
     | '/more'
     | '/play'
     | '/privacy'
@@ -568,6 +578,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/house-rules'
     | '/lobby'
+    | '/make'
     | '/more'
     | '/play'
     | '/privacy'
@@ -621,6 +632,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/house-rules'
     | '/lobby'
+    | '/make'
     | '/more'
     | '/play'
     | '/privacy'
@@ -677,6 +689,7 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
   LobbyRoute: typeof LobbyRoute
+  MakeRoute: typeof MakeRoute
   MoreRoute: typeof MoreRoute
   PlayRoute: typeof PlayRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -777,6 +790,13 @@ declare module '@tanstack/react-router' {
       path: '/lobby'
       fullPath: '/lobby'
       preLoaderRoute: typeof LobbyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/make': {
+      id: '/make'
+      path: '/make'
+      fullPath: '/make'
+      preLoaderRoute: typeof MakeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/more': {
@@ -1162,6 +1182,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
   LobbyRoute: LobbyRoute,
+  MakeRoute: MakeRoute,
   MoreRoute: MoreRoute,
   PlayRoute: PlayRoute,
   PrivacyRoute: PrivacyRoute,

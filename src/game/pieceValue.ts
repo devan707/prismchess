@@ -105,7 +105,9 @@ export function getPiecePoints(id: PieceId, def?: PieceDef): number {
 
 /**
  * Material differential from `color`'s perspective. Positive = `color` is
- * ahead. Royals + indestructible fixtures are excluded.
+ * ahead. Royals + indestructible fixtures are excluded. A promotion counts for
+ * what the pawn became, so in normal chess this is always the difference
+ * between the pieces on the board.
  */
 export function materialDiff(state: GameState, color: Color): number {
   const opp: Color = color === "w" ? "b" : "w";
@@ -120,5 +122,23 @@ export function materialDiff(state: GameState, color: Color): number {
     if (ROYAL_OR_FIXTURE_IDS.has(p.id)) continue;
     theirs += getPiecePoints(p.id, state.registry[p.id]);
   }
+  for (const m of state.history) {
+    if (!m.promotion) continue;
+    const gain =
+      getPiecePoints(m.promotion, state.registry[m.promotion]) -
+      getPiecePoints(m.piece.id, state.registry[m.piece.id]);
+    if (m.piece.color === color) mine += gain;
+    else theirs += gain;
+  }
   return mine - theirs;
+}
+
+/** What `color` has standing on the board, in points. The king isn't counted. */
+export function pointsOnBoard(state: GameState, color: Color): number {
+  let sum = 0;
+  for (const row of state.board)
+    for (const p of row)
+      if (p?.color === color && !ROYAL_OR_FIXTURE_IDS.has(p.id))
+        sum += getPiecePoints(p.id, state.registry[p.id]);
+  return sum;
 }
