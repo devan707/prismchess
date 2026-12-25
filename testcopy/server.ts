@@ -243,10 +243,10 @@ const STEPS: Array<[string, string, string]> = [
 ];
 const tries = () => page(`<h1>While you wait</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
-  const m = u.searchParams.get("m") ?? "wait", as = /^[1-9]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
+  const m = u.searchParams.get("m") ?? "wait", as = /^[1-9ab]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
   const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
   const [row] = await sql`insert into public.matches ${sql({
-    host_id: me, guest_id: m === "wait" ? null : other, design: g.design, design_name: g.name, time_control: "10min", visibility: u.searchParams.get("v") === "private" ? "private" : "public",
+    host_id: me, guest_id: m === "wait" ? null : other, design: g.design, design_name: g.name, time_control: "10min", visibility: u.searchParams.get("v") === "link" ? "link" : "public",
     host_color: m === "theirs" ? "b" : "w", turn: "w", white_time_ms: 600000, black_time_ms: 600000,
     status: m === "wait" ? "open" : m === "ready" ? "ready_check" : "active", expires_at: m === "wait" ? new Date(Date.now() + 36e5) : null,
     started_at: m === "wait" ? null : new Date(), last_clock_update_at: m === "theirs" ? new Date() : null, ready_w: m === "theirs", ready_b: m === "theirs",
