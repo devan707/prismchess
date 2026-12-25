@@ -57,7 +57,7 @@ export interface PieceBuilderInitial {
 }
 
 interface Props {
-  onSaved?: (pieceId: string, def: PieceDef) => void;
+  onSaved?: (pieceId: string, def: PieceDef, slug?: string) => void;
   /** Pre-fill from an existing piece AND save back to that same record (edit
    *  in place). The user's own published games that embed this piece are
    *  auto-refreshed server-side; other people's games stay frozen. */
@@ -356,7 +356,7 @@ export function PieceBuilderForm({ onSaved, initial, template }: Props) {
         );
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we approve it.");
-      onSaved?.(row.id, def);
+      onSaved?.(row.id, def, visibility === "public" ? (row as { slug?: string }).slug : undefined);
       if (!isEdit) {
         // Reset for the next piece (creation mode only).
         setName(""); setDescription(""); setEmoji("");

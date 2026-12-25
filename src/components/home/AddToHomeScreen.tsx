@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { justAskedForEmail } from "@/lib/email-ask";
 import { askToInstall, closeInstallCard, installCardClosed, useInstallWay, type InstallWay } from "@/lib/install";
+import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { hasFinishedGame } from "@/lib/recent-games";
 
 const STEPS: Record<Exclude<InstallWay, "ask">, string[]> = {
@@ -40,13 +41,15 @@ export function useAddToHomeScreen() {
 }
 
 /** Offered once someone has finished a game, on Home. Right after the
- *  email question it waits for another visit, so there are never two asks in a row. */
+ *  email question it waits for another visit, so there are never two asks in a row.
+ *  It comes last: anything else that has something to say goes first. */
 export function AddToHomeScreenCard() {
   const { way, add, box } = useAddToHomeScreen();
-  const [show, setShow] = useState(false);
+  const [fits, setFits] = useState<boolean | null>(null);
   useEffect(() => {
-    setShow(!!way && !installCardClosed() && hasFinishedGame() && !justAskedForEmail());
+    setFits(!!way && !installCardClosed() && hasFinishedGame() && !justAskedForEmail());
   }, [way]);
+  const show = usePromptTurn("install", fits);
   if (!show || !way) return null;
   return (
     <section aria-label="Add Prism Chess to your home screen" className="prism-panel flex items-center gap-3 rounded-xl border p-3">
@@ -56,7 +59,7 @@ export function AddToHomeScreenCard() {
       <button
         type="button"
         aria-label="Close"
-        onClick={() => { closeInstallCard(); setShow(false); }}
+        onClick={() => { closeInstallCard(); promptClosed("install"); setFits(false); }}
         className="-ml-1 flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
       >
         <X className="h-4 w-4" />

@@ -20,12 +20,8 @@ import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { LOOKS_LINE } from "@/components/looks/LooksPanel";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { setShowStats } from "@/lib/player-page.functions";
+import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
-
-const AVATAR_OPTIONS = [
-  "♚", "♛", "♜", "♝", "♞", "♟",
-  "🐉", "🏹", "🔮", "⚔️", "🛡️", "👑",
-];
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({ meta: [{ title: "Your profile · Prism Chess" }] }),
@@ -157,7 +153,7 @@ function ProfilePage() {
           />
           <p className="mb-2 mt-4 text-sm text-muted-foreground">Or pick a symbol</p>
           <div role="radiogroup" aria-label="Avatar symbol" className="grid grid-cols-6 gap-2">
-            {AVATAR_OPTIONS.map((a) => {
+            {SYMBOLS.map(({ sign: a, name }) => {
               const selected = !avatarUrl && emojiAvatar === a;
               return (
                 <button
@@ -165,6 +161,7 @@ function ProfilePage() {
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  aria-label={name}
                   onClick={() => saveEmojiAvatar(selected ? null : a)}
                   className="pick aspect-square px-0 text-xl"
                 >
@@ -173,6 +170,7 @@ function ProfilePage() {
               );
             })}
           </div>
+          <p className="mt-3 text-xs text-muted-foreground">{PICTURE_LINE}</p>
         </section>
 
         <form onSubmit={save} className="space-y-4">

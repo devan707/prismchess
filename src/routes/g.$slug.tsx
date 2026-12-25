@@ -20,6 +20,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeleteGameComment, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
+import { markLinkRead } from "@/lib/notifications.functions";
 import { startOf } from "@/lib/playable";
 import type { Design } from "@/game/types";
 import { GameCover } from "@/components/GameCover";
@@ -82,9 +83,15 @@ function SharedGamePage() {
         setLikeCount(g.game.like_count);
         const c = await fetchComments({ data: { gameId: g.game.id } });
         setComments(c);
+        // Someone sent here to answer lands on the comments, once the page has its full height.
+        if (window.location.hash === "#comments") {
+          requestAnimationFrame(() => document.getElementById("comments")?.scrollIntoView({ block: "start" }));
+        }
         if (user) {
           const ls = await fetchLike({ data: { gameId: g.game.id } });
           setLiked(ls.liked);
+          // Seeing the page answers its notices in the bell.
+          markLinkRead({ data: { link: `/g/${g.game.slug}` } }).catch(() => {});
         }
       }
     })();
@@ -239,7 +246,7 @@ function SharedGamePage() {
 
         {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}
 
-        <section>
+        <section id="comments" className="scroll-mt-20">
           <h2 className="title-section mb-2">{comments.length ? `Comments (${comments.length})` : "Comments"}</h2>
           {meId ? (
             <form onSubmit={handleComment} className="mb-4 space-y-2">

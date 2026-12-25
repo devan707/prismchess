@@ -686,6 +686,10 @@ export const toggleLike = createServerFn({ method: "POST" })
     const { error } = await context.supabase
       .from("game_likes").insert({ game_id: data.gameId, user_id: context.userId });
     if (error && error.code !== "23505") throw new Error(error.message);
+    if (!error) {
+      const { noticeLike } = await import("./made-notices.server");
+      await noticeLike("game", data.gameId, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
+    }
     return { liked: true };
   });
 
@@ -732,6 +736,8 @@ export const addComment = createServerFn({ method: "POST" })
       .insert({ game_id: data.gameId, parent_id: data.parentId ?? null, author_id: context.userId, body: data.body })
       .select("id").single();
     if (error) throw new Error(error.message);
+    const { noticeComment } = await import("./made-notices.server");
+    await noticeComment(data.gameId, context.userId).catch((e) => console.warn("[comments] notice failed:", (e as Error).message));
     return inserted;
   });
 

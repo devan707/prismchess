@@ -361,6 +361,10 @@ export const likePiece = createServerFn({ method: "POST" })
       .from("piece_likes")
       .insert({ piece_id: data.pieceId, user_id: context.userId });
     if (error && error.code !== "23505") throw new Error(error.message);
+    if (!error) {
+      const { noticeLike } = await import("./made-notices.server");
+      await noticeLike("piece", data.pieceId, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
+    }
     return { ok: true };
   });
 
