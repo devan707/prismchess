@@ -335,9 +335,11 @@ export default function Board3D({
   const last = lastOf(state);
   useEffect(() => {
     if (!engine) return;
+    const wasTaken = (s: Square) => !!state.taken?.some((t) => t.square.r === s.r && t.square.c === s.c);
     const king = inCheck(state, state.turn) ? findRoyals(state, state.turn)[0] : null;
     engine.show({
-      last: last ? [last.from, last.to].flatMap((s) => (s ? [toSpot(s)] : [])) : [],
+      last: last ? [last.from, last.to].flatMap((s) => (s && !wasTaken(s) ? [toSpot(s)] : [])) : [],
+      taken: (state.taken ?? []).map((t) => toSpot(t.square)),
       hand: selected && held ? toSpot(selected) : null,
       targets:
         mine && !showHints

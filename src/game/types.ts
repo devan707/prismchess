@@ -149,6 +149,14 @@ export interface Move {
   partnerTo?: Square;
   partnerPiece?: Piece;
   partnerCaptured?: Piece | null;
+  /** The piece a Portal traded places with. Filled in by `applyMove` in rules.ts, for the list of moves. */
+  swappedWith?: Piece;
+}
+
+/** A piece taken in the turn that was just played, and the square it stood on. */
+export interface Taken {
+  square: Square;
+  piece: Piece;
 }
 
 export type MoveTargetKind = "move" | "castle" | "attack" | "capture" | "ranged" | "rangedCapture";
@@ -168,6 +176,9 @@ export interface GameState {
   turn: Color;
   history: Move[];
   captured: { w: Piece[]; b: Piece[] };
+  /** What the turn that was just played took. Filled in by `applyMove` in rules.ts, so a player
+   *  can see what stood there. It decides nothing. */
+  taken?: Taken[];
   /** Corpses left on the board (for Necromancer Spirit View + Resurrection). */
   corpses: Corpse[];
   reserves: { w: Reserves; b: Reserves };

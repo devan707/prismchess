@@ -98,6 +98,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
   const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const walkToo = new Map(selectedTargets.map((t) => [squareKey(t.square), t.walks]));
   const last = state.history[state.history.length - 1];
+  const taken = new Set(state.taken?.map((t) => squareKey(t.square)));
 
   // Where a square sits on screen, and how the piece that just moved gets there.
   // What plays for each move is decided in src/fx/plan.ts.
@@ -424,8 +425,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 if (dragFrom && !disabled) { onMove(dragFrom, sq); setDragFrom(null); setSelected(null); }
               }}
             >
-              {isLast && (
-                <div className="absolute inset-0 pointer-events-none" style={{ background: "var(--color-board-last)" }} />
+              {(isLast || taken.has(squareKey(sq))) && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ background: taken.has(squareKey(sq)) ? "var(--color-board-taken)" : "var(--color-board-last)" }}
+                />
               )}
               {prismAura.has(`${r},${c}`) && (
                 <PrismMark />
