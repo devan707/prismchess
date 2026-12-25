@@ -4,6 +4,7 @@ import { standardDesign } from "../standard";
 import { allLegalMoves } from "../moves";
 import type { Color, GameState, Move } from "../types";
 import type { EngineAnswer, Score, Stockfish } from "./stockfish";
+import { inBook } from "./book";
 import { fromUci, toSan, toUci } from "./notation";
 import { chanceFromScore, gameAccuracy, moveAccuracy, rateMove, RATINGS, type Rating } from "./rating";
 import { isPlainGain, isSacrifice } from "./sacrifice";
@@ -107,7 +108,16 @@ export async function reviewGame(
     return { chance: chanceFromScore(score), score };
   };
 
-  const rate = (ply: number, before: EngineAnswer, after: Standing): MoveReview => {
+  // Book moves are the first ones of a game. After a new move the book is closed.
+  let named = 0;
+  while (named < uci.length && inBook(uci.slice(0, named + 1))) named++;
+
+  const rate = (
+    ply: number,
+    before: EngineAnswer,
+    after: Standing,
+    earlier?: Standing,
+  ): MoveReview => {
     const s = states[ply];
     const move = history[ply];
     const mine = (chance: number) => (s.turn === "w" ? chance : 1 - chance);
@@ -118,6 +128,8 @@ export async function reviewGame(
     const previous = ply > 0 ? history[ply - 1] : null;
     const nearlyBest = best - played < 0.02;
     const rating = rateMove({
+      book: ply < named,
+      before: earlier && mine(earlier.chance),
       best,
       played,
       second: before.lines[1] ? chanceFromScore(before.lines[1].score) : undefined,
@@ -129,7 +141,7 @@ export async function reviewGame(
         (!!move.captured && !!previous?.captured && previous.to.r === move.to.r && previous.to.c === move.to.c),
     });
     // In the first moves many choices are equally sound, and naming one as better means little.
-    const opening = !isBest && ply < OPENING && best - played < 0.03;
+    const opening = rating === "book" || (!isBest && ply < OPENING && best - played < 0.03);
     const line: string[] = [];
     let at = s;
     for (const u of top?.pv.slice(0, 6) ?? []) {
@@ -174,15 +186,21 @@ export async function reviewGame(
   for (let ply = 0; ply < history.length; ply++) {
     answers.push(await answerAt(ply + 1));
     standings.push(settle(ply, answers[ply]!, standingAt(ply + 1, answers[ply + 1])));
-    moves.push(rate(ply, answers[ply]!, standings[ply + 1]));
+    moves.push(rate(ply, answers[ply]!, standings[ply + 1], standings[ply - 1]));
     opts.onProgress?.(summary([...moves], [...standings], false));
   }
   // The big words deserve a second, longer look.
   for (const m of moves) {
-    if (m.rating !== "brilliant" && m.rating !== "great" && m.rating !== "blunder") continue;
+    if (
+      m.rating !== "brilliant" &&
+      m.rating !== "great" &&
+      m.rating !== "blunder" &&
+      m.rating !== "miss"
+    )
+      continue;
     const before = await look(m.ply, 3);
     const after = standingAt(m.ply + 1, await answerAt(m.ply + 1, 3));
-    moves[m.ply] = rate(m.ply, before, after);
+    moves[m.ply] = rate(m.ply, before, after, standings[m.ply - 1]);
   }
   const result = summary(moves, standings, true);
   finished.set(key, result);
