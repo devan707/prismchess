@@ -1,6 +1,7 @@
 import { loadCurrentMeta, loadDesign, saveCurrentMeta, saveDesign } from "@/game/design";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved } from "@/game/library";
-import { STANDARD_ID } from "@/game/standard";
+import { designKey } from "@/game/design-key";
+import { isStandardChess, STANDARD_ID } from "@/game/standard";
 import type { GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import { menuPicture } from "@/components/menuPicture";
@@ -73,4 +74,14 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
 export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial">, setup?: ChessSetup) {
   saveDesign(g.design);
   saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup });
+}
+
+/** The same game against the computer, from its setup screen. One of ours comes with its guide. */
+export function playVersusComputer(g: { id: string; name: string; design: Design }) {
+  if (isStandardChess(g.design)) return startOf(STANDARD_GAME);
+  const key = designKey(g.design);
+  const ours = BUILTIN_GAMES.find((x) => x.name === g.name && designKey(x.build()) === key);
+  if (ours) return startOf(`builtin:${ours.id}`);
+  putOnBoard(g);
+  return startOf(g.id);
 }

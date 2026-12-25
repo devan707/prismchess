@@ -7,9 +7,12 @@ import { isGuestUser } from "@/lib/guest";
 import { signLiveUpdates } from "@/lib/live-updates";
 import { gameOnPage, isFreshNotice, isYourTurnNow, NOTICES_CHANGED, SOUND_OF, type GameRow } from "@/lib/match-notices";
 import { listMyNotifications, markLinkRead, type Notification } from "@/lib/notifications.functions";
+import { READY_MS } from "@/lib/ready-step";
 import { sfx } from "@/lib/sfx";
 
 const SHOWN_FOR = 15_000;
+/** They have this long to tap Ready, so the way there stays in reach. */
+const JOINED_FOR = READY_MS;
 
 /** News from a player's online games, wherever they are: someone joined, is ready, backed out
  *  or wrote, and when it's their move. Someone looking at that game sees it on the board, so
@@ -65,7 +68,7 @@ export function MatchNotices() {
       toast(n.title, {
         id: game ? `game:${game}${n.kind === "match_chat" ? ":chat" : ""}` : n.id,
         description: n.body ?? undefined,
-        duration: SHOWN_FOR,
+        duration: n.kind === "match_joined" ? JOINED_FOR : SHOWN_FOR,
         action: { label: game ? "Open" : "See games", onClick: () => open(link) },
       });
       const sound = SOUND_OF[n.kind];
