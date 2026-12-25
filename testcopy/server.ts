@@ -217,7 +217,7 @@ const TRIES: Array<[string, string, string[]]> = [
   ["Only real targets are red", "Tap the Rook. The Juggernaut can't be taken from the front, so it has no red ring.", ["wKa1", "wRd2", "wPh2", "bJd7", "bJe7", "bKa8", "bPh7"]],
   ["Pawns and a king", "Move the pawn to the end.", ["wKe1", "wPb7", "wPg2", "bKh8", "bPh7"]],
   ["The end of a game", "Queen to g7 is checkmate.", ["wKf6", "wQg3", "bKg8", "bPa7"]],
-  ["The Prism and your king", "Try the Queen to e4. The Prism would turn her on your king, so it isn't allowed.", ["wKe1", "wQh4", "wPa2", "wYe5", "bKa8", "bPa7"]],
+  ["The Prism and your king", "Try the Queen to e4. The Prism would turn her on your king, so it isn't allowed.", ["wKe1", "wQh4", "wNb3", "wPa2", "wYe5", "bKa8", "bPa7"]],
   ["A big board", "Tap the Dragon.", []],
 ];
 const attempt = (n: number) => {
@@ -232,7 +232,7 @@ type Ready = { name: string; line: string; design: unknown; meta: { id: string; 
 const ready = games as unknown as Record<string, Ready>;
 const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
-const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
+const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
   ["/players?as=1&to=/", "1. Home and Play", "You're Test Player. Hearts, comments, plays and share are on every card."],
@@ -245,6 +245,7 @@ const STEPS: Array<[string, string, string]> = [
   ["/players?as=4&to=/", "8. An account that's already there", "You're Quiet Otter. The same question, once, over Home."],
   ["/own", "9. A game you made", "It's saved on this phone only. Look at it under Create, or post an open challenge with it."],
   ["/try?g=own", "10. Winning on your own board", "Queen to g7, then see what comes up."],
+  ["/try?n=7", "11. A Prism turns a piece", "Knight to d4, then look at the line under the board."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
