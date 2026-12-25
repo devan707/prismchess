@@ -6,7 +6,8 @@ import { ask } from "@/components/ui/ask";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { movesInWords } from "@/game/explain";
+import { pieceLines } from "@/game/explain";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import { buildBaseTutorial, fitGuide, type GameTutorial, type TutorialSlide } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import type { useKeepGame } from "./useKeepGame";
@@ -102,7 +103,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
       ) : (
         <ol className="divide-y rounded-md border">
           {slides.map((s, i) => {
-            const moves = s.pieceId ? movesInWords(design.customPieces.find((p) => p.id === s.pieceId)) : null;
+            const moves = s.pieceId ? pieceLines(design.customPieces.find((p) => p.id === s.pieceId) ?? PIECE_LIBRARY[s.pieceId]) : null;
             return (
               <li key={i} className="p-3">
                 {editing === i ? (
@@ -129,7 +130,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
                   <button type="button" onClick={() => setEditing(i)} aria-label={`Change "${s.title}"`} className="flex w-full cursor-pointer items-start gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{s.title}</span>
-                      <span className="line-clamp-2 text-sm text-muted-foreground">{s.body || s.bullets?.join(" ") || "Nothing written yet."}</span>
+                      <span className="line-clamp-2 text-sm text-muted-foreground">{s.body || s.bullets?.join(" ") || (s.pieceId && PIECE_LIBRARY[s.pieceId] ? "We add how it moves." : "Nothing written yet.")}</span>
                     </span>
                     <Pencil aria-hidden className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
                   </button>
