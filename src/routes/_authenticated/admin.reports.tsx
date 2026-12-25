@@ -214,9 +214,9 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
       {row.status === "pending" ? (
         <div className="space-y-2">
           <Textarea
-            placeholder="Reply to the player. They see it under their bell."
+            placeholder="Reply to the player. They get a message and a bell notice."
             value={note}
-            onChange={(e) => setNote(e.target.value.slice(0, 500))}
+            onChange={(e) => setNote(e.target.value.slice(0, 1000))}
             rows={2}
           />
           {row.admin_note ? (

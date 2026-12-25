@@ -157,6 +157,14 @@ function OnboardingPage() {
     }
   };
 
+  // Without this the terms page would have no way out but yes.
+  const signOut = async () => {
+    setBusy(true);
+    forgetSignupChoices();
+    await supabase.auth.signOut();
+    window.location.replace("/");
+  };
+
   const onNameNext = (e: React.FormEvent) => {
     e.preventDefault();
     const u = username.toLowerCase().trim();
@@ -274,6 +282,9 @@ function OnboardingPage() {
 
             <Button onClick={onConsentNext} className="w-full" disabled={busy || !isOldEnough || !agree}>
               Continue
+            </Button>
+            <Button type="button" variant="ghost" onClick={signOut} className="w-full" disabled={busy}>
+              Sign out and play without an account
             </Button>
           </div>
         )}
