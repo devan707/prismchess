@@ -46,6 +46,12 @@ export const freshTraining = (board: string): Training => ({
   done: false,
 });
 
+/** The database keeps a design's fields in its own order, so they're put in one order first. */
+const inOrder = (_key: string, v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : v;
+
 /** Where every piece starts and how each one moves, as a short code. */
 export function boardCode(design: Design): string {
   const rules = (design.customPieces ?? []).map((p: PieceDef) => [
@@ -57,13 +63,16 @@ export function boardCode(design: Design): string {
     p.special,
     p.royal,
   ]);
-  const text = JSON.stringify([
-    design.rows,
-    design.cols,
-    design.placements.map((p) => `${p.color}${p.pieceId}${p.r},${p.c}`).sort(),
-    design.reserves,
-    rules,
-  ]);
+  const text = JSON.stringify(
+    [
+      design.rows,
+      design.cols,
+      design.placements.map((p) => `${p.color}${p.pieceId}${p.r},${p.c}`).sort(),
+      design.reserves,
+      rules,
+    ],
+    inOrder,
+  );
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return (h >>> 0).toString(36);

@@ -67,7 +67,8 @@ export function OpponentCard({ game }: { game: PlayableGame }) {
           <DialogHeader>
             <DialogTitle>Train your opponent</DialogTitle>
             <DialogDescription>
-              It's your own copy of the computer for {game.name}. Nobody else's changes.
+              This is your own copy of the computer for {game.name}. Training it doesn't change
+              anyone else's.
             </DialogDescription>
           </DialogHeader>
           <PracticePanel
