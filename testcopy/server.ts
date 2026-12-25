@@ -202,6 +202,8 @@ const SLOW = `<script>(() => {
     }
   }).observe(document, { childList: true, subtree: true });
 })()</script>`;
+// Names every square for a browser that is driven by words. On after /try?squares=1, for that browser only.
+const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/players" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy of 1.2: pick a player</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
@@ -214,6 +216,7 @@ const TRIES: Array<[string, string, string[]]> = [
   ["Only real targets are red", "Tap the Rook. The Juggernaut can't be taken from the front, so it has no red ring.", ["wKa1", "wRd2", "wPh2", "bJd7", "bJe7", "bKa8", "bPh7"]],
   ["Pawns and a king", "Move the pawn to the end.", ["wKe1", "wPb7", "wPg2", "bKh8", "bPh7"]],
   ["The end of a game", "Queen to g7 is checkmate.", ["wKf6", "wQg3", "bKg8", "bPa7"]],
+  ["The Prism and your king", "Try the Queen to e4. The Prism would turn her on your king, so it isn't allowed.", ["wKe1", "wQh4", "wPa2", "wYe5", "bKa8", "bPa7"]],
   ["A big board", "Tap the Dragon.", []],
 ];
 const attempt = (n: number) => {
@@ -223,7 +226,7 @@ const attempt = (n: number) => {
   const meta = { id: `try-${n}`, name, description: "", setup: { opponent: "computer", level: "easy", color: "w", minutes: null, increment: 0 } };
   return page(`<p>One moment…</p><script>const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,"${meta.id}"])]));sessionStorage.setItem("designer:current",${JSON.stringify(JSON.stringify(design))});sessionStorage.setItem("designer:currentMeta",${JSON.stringify(JSON.stringify(meta))});location.replace("/play")</script>`);
 };
-const tries = () => page(`<h1>Try the fixes</h1><p>Each one starts a small game that shows one fix.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 6 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<a class="b" href="/auth?forgot=true">Forgot password<br><small>Use player1@prism.test. The link shows on /test-mail.</small></a><p><a href="/players">Pick a player first</a></p>`);
+const tries = () => page(`<h1>Try the fixes</h1><p>Each one starts a small game that shows one fix.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 7 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<a class="b" href="/auth?forgot=true">Forgot password<br><small>Use player1@prism.test. The link shows on /test-mail.</small></a><p><a href="/players">Pick a player first</a></p>`);
 async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
@@ -325,7 +328,8 @@ Bun.serve<WsData>({
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
-    if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 6 ? attempt(n) : tries(); }
+    if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
+    if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 7 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
@@ -363,7 +367,8 @@ Bun.serve<WsData>({
     if (u.searchParams.has("slow")) h.append("set-cookie", `slow=${u.searchParams.get("slow")}; path=/`);
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
     if (slow === "1") return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + SLOW, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
-    return new HTMLRewriter().on("body", { element(el) { el.append(BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    const named = (req.headers.get("cookie") ?? "").includes("squares=1");
+    return new HTMLRewriter().on("body", { element(el) { el.append(named ? BANNER + SQUARES : BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
     open(ws) { sockets.add(ws); },
