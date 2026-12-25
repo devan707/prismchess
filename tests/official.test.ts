@@ -3,6 +3,8 @@ import { BUILTIN_GAMES } from "../src/game/library";
 import type { Design } from "../src/game/types";
 import { cleanOfficial, keepOfficial, officialFrom, type Official } from "../src/game/ai/official";
 import { BUILTIN_OPPONENTS } from "../src/game/ai/official-builtin";
+import { initialStateFromDesign } from "../src/game/rules";
+import { replyKey } from "../src/game/ai/losses";
 import {
   boardCode,
   copyTraining,
@@ -71,16 +73,24 @@ test("odd numbers from outside can't get in", () => {
   expect(bad.learned).toEqual({ worth: { N: 2 }, judgement: { mobility: 0 } });
   expect([bad.games, bad.losses]).toEqual([0, 0]);
   expect(bad.replies).toEqual({ ok1: "1,1/2,2/normal" });
-  for (const x of [null, 3, "x", {}, { board: "y".repeat(99) }, { board }]) expect(cleanOfficial(x)).toBeNull();
+  for (const x of [null, 3, "x", {}, { board: "y".repeat(99) }, { board }])
+    expect(cleanOfficial(x)).toBeNull();
 });
 
 test("training goes along when a game is saved or shared, and nothing is shipped untrained", () => {
   const t = freshTraining(board);
   expect(officialFrom(t)).toBeNull();
-  saveTraining("draft:1", { ...t, learned: { worth: { N: 1.1 }, judgement: {} }, sides: { w: 5, b: 4, d: 1 } });
+  saveTraining("draft:1", {
+    ...t,
+    learned: { worth: { N: 1.1 }, judgement: {} },
+    sides: { w: 5, b: 4, d: 1 },
+  });
   copyTraining("draft:1", "saved:1");
   expect(learnedFor("saved:1", design).learned?.worth.N).toBe(1.1);
-  expect(officialFrom(loadTraining("saved:1", design))).toMatchObject({ games: 10, learned: { worth: { N: 1.1 } } });
+  expect(officialFrom(loadTraining("saved:1", design))).toMatchObject({
+    games: 10,
+    learned: { worth: { N: 1.1 } },
+  });
   expect(opponentInWords(loadTraining("saved:1", design), null)).toContain("your own copy");
   expect(opponentInWords(freshTraining(board), official(1))).toContain("900 games against itself");
 });
@@ -91,5 +101,37 @@ test("the opponents that come with the built-in games fit their boards", () => {
     expect(g).toBeDefined();
     expect(o.board).toBe(boardCode(g.build()));
     expect(cleanOfficial(o)).toEqual(o);
+  }
+});
+
+// Postgres hands a design back with its fields sorted by length, then by letter.
+const fromDatabase = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(fromDatabase)
+    : v && typeof v === "object"
+      ? Object.fromEntries(
+          Object.entries(v)
+            .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : 1))
+            .map(([k, x]) => [k, fromDatabase(x)]),
+        )
+      : v;
+
+test("a shared game is the same board after a trip through the database", () => {
+  const custom: Design = {
+    ...design,
+    reserves: { w: { U: 2, N: 1 }, b: { U: 2, N: 1 } },
+    customPieces: [
+      {
+        id: "u:x",
+        name: "X",
+        glyph: "x",
+        movement: { slides: [{ dr: 1, dc: 0, max: 3 }], leaps: [] },
+      },
+    ],
+  } as unknown as Design;
+  for (const d of [custom, ...BUILTIN_GAMES.map((g) => g.build() as Design)]) {
+    const back = fromDatabase(JSON.parse(JSON.stringify(d))) as Design;
+    expect(boardCode(back)).toBe(boardCode(d));
+    expect(replyKey(initialStateFromDesign(back))).toBe(replyKey(initialStateFromDesign(d)));
   }
 });
