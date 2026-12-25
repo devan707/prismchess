@@ -99,10 +99,14 @@ export function FirstMoveMark({ className }: { className?: string }) {
   );
 }
 
-/** A mark in a key, the size of a letter. */
-export function KeyMark({ children }: { children: ReactNode }) {
+/** A mark in a key, the size of a letter. On a square of the board, its color looks as it does there. */
+export function KeyMark({ square, children }: { square?: CSSProperties; children: ReactNode }) {
   return (
-    <span aria-hidden className="relative block h-4 w-4 shrink-0" style={{ "--square": "16px" } as CSSProperties}>
+    <span
+      aria-hidden
+      className={cn("relative block shrink-0", square ? "h-[1.125rem] w-[1.125rem] rounded-sm" : "h-4 w-4")}
+      style={{ "--square": "16px", ...square } as CSSProperties}
+    >
       {children}
     </span>
   );
@@ -113,5 +117,5 @@ export const MARK_KEY: ["attack" | "move" | "capture" | "shoot", string, ReactNo
   ["attack", "Moves or takes", <MoveMark key="attack" kind="attack" />],
   ["move", "Only moves", <MoveMark key="move" kind="move" />],
   ["capture", "Only takes", <MoveMark key="capture" kind="capture" />],
-  ["shoot", "Shoots", <ShootMark key="shoot" className="h-full w-full" />],
+  ["shoot", "Shoots", <ShootMark key="shoot" className="absolute inset-[8%] h-[84%] w-[84%]" />],
 ];

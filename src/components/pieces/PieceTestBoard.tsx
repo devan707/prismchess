@@ -24,6 +24,8 @@ interface Target {
   /** As on the board: attack is an empty square where it could take as well. */
   kind: "move" | "attack" | "capture" | "ranged";
   conditional: boolean;
+  /** It can also shoot here. */
+  shoots?: boolean;
 }
 
 /** Interactive playtest board — click the piece to highlight legal squares,
@@ -112,7 +114,9 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
       if (!inBounds(r, cc)) continue;
       const occ = board.get(`${r},${cc}`);
       if (occ === "self" || occ === "ally") continue;
-      add({ r, c: cc, kind: "ranged", conditional: occ !== "enemy" });
+      const walks = seen.get(`${r},${cc}`);
+      if (walks) walks.shoots = true;
+      else add({ r, c: cc, kind: "ranged", conditional: occ !== "enemy" });
     }
 
     return out;
@@ -223,6 +227,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
               {/* target highlight */}
               {tgt && (tgt.kind === "ranged"
                 ? <ShootMark hit={occ === "enemy"} className="absolute z-[2] h-[58%] w-[58%]" />
+                : tgt.shoots && tgt.kind !== "capture"
+                ? <ShootMark walks={tgt.kind} className="absolute z-[2] h-[66%] w-[66%]" />
                 : <MoveMark kind={tgt.kind} />)}
               {tgt?.conditional && tgt.kind !== "ranged" && <FirstMoveMark />}
               {isSelfSel && <span className="absolute inset-0 bg-board-highlight" />}

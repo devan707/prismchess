@@ -216,13 +216,13 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
       ) : (
         <ul className="flex max-w-[220px] flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
           {MARK_KEY.filter(([mark]) => used.has(mark)).map(([mark, words, picture]) => (
-            <li key={mark} className="inline-flex items-center gap-1.5"><KeyMark>{picture}</KeyMark>{words}</li>
+            <li key={mark} className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}>{picture}</KeyMark>{words}</li>
           ))}
           {slides.length > 0 && (
-            <li className="inline-flex items-center gap-1.5"><KeyMark><span className="absolute inset-x-0 top-1/2 block h-0.5 -translate-y-1/2 rounded-full bg-white/85" /></KeyMark>Slides</li>
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><span className="absolute inset-x-0 top-1/2 block h-[3px] -translate-y-1/2 border-y border-black/50 bg-white" /></KeyMark>Slides</li>
           )}
           {conditional.size > 0 && (
-            <li className="inline-flex items-center gap-1.5"><KeyMark><FirstMoveMark /></KeyMark>First move only</li>
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
           )}
         </ul>
       )}
