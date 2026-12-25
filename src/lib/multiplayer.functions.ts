@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { Design, Move, Color } from "@/game/types";
 import { currentState, designProblem, outcomeOf, refereeMove, timeBudget, timeoutOutcome } from "@/lib/match-rules";
+import { designKey } from "@/game/design-key";
 import { gameStatus } from "@/game/rules";
 import { cleanDesignArt } from "@/lib/art-url";
 
@@ -113,12 +114,12 @@ export const listOpenChallenges = createServerFn({ method: "GET" })
   });
 
 /** The same lobby for someone who isn't signed in: which games, and nothing about
- *  who posted them or how to reach them. */
+ *  who posted them. The id only opens a look at the game; joining needs an account. */
 export const peekOpenChallenges = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: rows, error } = await supabaseAdmin
     .from("matches")
-    .select("design_name, time_control, host_color")
+    .select("id, design_name, time_control, host_color")
     .eq("status", "open")
     .eq("visibility", "public")
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
@@ -127,6 +128,36 @@ export const peekOpenChallenges = createServerFn({ method: "GET" }).handler(asyn
   if (error) throw new Error("Couldn't load the lobby.");
   return rows ?? [];
 });
+
+/** The game of a challenge in the public lobby, to look at before joining. Anyone may,
+ *  so it says nothing about who posted it. Null once it's taken or over. */
+export const lookAtChallenge = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ matchId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("matches")
+      .select("design, design_name")
+      .eq("id", data.matchId)
+      .eq("status", "open")
+      .eq("visibility", "public")
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+      .maybeSingle();
+    if (error) throw new Error("Couldn't load that game.");
+    if (!row) return null;
+    // The shared game it came from, for its maker's name and guide. The board has to
+    // be the same: anyone can give a game any name.
+    const { data: shared } = await supabaseAdmin
+      .from("published_games")
+      .select("slug, design")
+      .eq("name", row.design_name)
+      .eq("is_hidden", false)
+      .order("created_at", { ascending: true })
+      .limit(20);
+    const key = designKey(row.design as unknown as Design);
+    const from = (shared ?? []).find((g) => designKey(g.design as unknown as Design) === key);
+    return { name: row.design_name as string, design: row.design as Json, slug: (from?.slug as string | undefined) ?? null };
+  });
 
 export const listMyMatches = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

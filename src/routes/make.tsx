@@ -185,8 +185,6 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
               still
               design={design}
               registry={registry}
-              onChange={() => {}}
-              mirror={false}
               selectedSquare={null}
               onSelectSquare={(sq) => setOpen(design.placements.find((p) => p.r === sq?.r && p.c === sq?.c)?.pieceId ?? null)}
             />

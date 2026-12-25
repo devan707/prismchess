@@ -10,8 +10,8 @@ type Ctx = { supabase: any; userId: string };
 /** How many topics one page of the forum shows. */
 export const TOPICS_PER_PAGE = 20;
 
-const Title = z.string().trim().min(3).max(140);
-const Body = z.string().trim().min(1).max(8000);
+export const Title = z.string().trim().min(3).max(140);
+export const Body = z.string().trim().min(1).max(8000);
 const Id = z.string().uuid();
 
 export interface ForumAuthor {
