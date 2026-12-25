@@ -361,8 +361,6 @@ export default function Board3D({
     looked();
   };
 
-  const chip =
-    "h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white";
   return (
     <div className="flex w-full board-width flex-col gap-2">
       <div className="relative isolate aspect-square w-full overflow-hidden rounded-2xl bg-[#040907] shadow-2xl ring-1 ring-border sm:aspect-[7/6]">
@@ -384,17 +382,14 @@ export default function Board3D({
             Setting up the 3D board…
           </p>
         )}
-        {engine && !closeup && (
-          <div className="absolute right-2 top-2 flex gap-2">
-            {look.turned && !look.above && (
-              <Button variant="outline" className={chip} onClick={straighten}>
-                Straighten
-              </Button>
-            )}
-            <Button variant="outline" className={chip} onClick={above}>
-              {look.above ? "3D view" : "From above"}
-            </Button>
-          </div>
+        {engine && !closeup && look.turned && !look.above && (
+          <Button
+            variant="outline"
+            className="absolute right-2 top-2 h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white"
+            onClick={straighten}
+          >
+            Straighten
+          </Button>
         )}
         <div
           aria-live="polite"
@@ -409,25 +404,38 @@ export default function Board3D({
           </p>
         )}
       </div>
-      {!hurry && animations && (
-        <div
-          role="group"
-          aria-label="Captures"
-          className="grid grid-cols-2 gap-1 rounded-xl border p-1"
+      <div className="flex items-stretch justify-end gap-2">
+        {!hurry && animations && (
+          <div
+            role="group"
+            aria-label="Captures"
+            className="flex flex-1 items-center gap-1 rounded-xl border p-1"
+          >
+            <span aria-hidden className="px-2 text-xs text-muted-foreground">
+              Captures
+            </span>
+            {(["quick", "cinematic"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={scenes === v}
+                onClick={() => saveScenes(v)}
+                className={`h-10 flex-auto cursor-pointer rounded-lg px-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${scenes === v ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {v === "quick" ? "Quick" : "Cinematic"}
+              </button>
+            ))}
+          </div>
+        )}
+        <Button
+          variant="outline"
+          className="h-auto min-h-12 px-3"
+          disabled={!engine || closeup}
+          onClick={above}
         >
-          {(["quick", "cinematic"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={scenes === v}
-              onClick={() => saveScenes(v)}
-              className={`h-10 cursor-pointer rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${scenes === v ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              {v === "quick" ? "Quick captures" : "Cinematic captures"}
-            </button>
-          ))}
-        </div>
-      )}
+          {look.above ? "3D view" : "From above"}
+        </Button>
+      </div>
     </div>
   );
 }
