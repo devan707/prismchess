@@ -18,6 +18,7 @@ export function Took({ state, by }: { state: GameState; by: Color }) {
     ? `Captured: ${kinds.map(([id, n]) => names(n, (state.registry[id]?.name ?? id).toLowerCase())).join(", ")}.`
     : "Nothing captured yet.";
 
+  if (!kinds.length && ahead <= 0) return <span className="sr-only">{said}</span>;
   return (
     <span className="flex h-5 min-w-0 items-center gap-2">
       <span className="sr-only">

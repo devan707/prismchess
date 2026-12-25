@@ -2076,7 +2076,7 @@ export async function makeBoard(
     };
   const LOW = 0.3,
     HIGH = 1.566,
-    level = () => (W < Hh * 1.2 ? 0.94 : 0.8); // how far it tips: low over the table, straight from above
+    level = () => (W < Hh * 0.85 ? 1.04 : W < Hh * 1.2 ? 0.94 : 0.8); // how far it tips: low over the table, straight from above
   const along = () => {
     const key = W + "/" + Hh;
     if (plan.key !== key) {
