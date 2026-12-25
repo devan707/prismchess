@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
 import { GuideButton } from "@/components/chess/GuideButton";
+import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
@@ -552,6 +553,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             <MoveHistory state={state} />
                       </div>
         )}
+        {oneScreen && !beside && <LastMoves state={state} shown={timeline.shown} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
         {beside && (
           <div className="game-beside">
             {tip ?? <GameRecord state={state} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
@@ -615,7 +617,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                 />
               </div>
               <div className="rounded-xl border p-3"><SoundSettings /></div>
-              <div className="border-y"><AnimationSwitch /></div>
+              <div className="divide-y border-y">{oneScreen && !beside && <LastMovesSwitch />}<AnimationSwitch /></div>
               {!standard && <div className="grid"><GuideButton id={matchId} name={match.design_name} design={match.design} /></div>}
             </div>
           </SheetContent>

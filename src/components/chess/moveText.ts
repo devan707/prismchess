@@ -22,6 +22,30 @@ function moveText(state: GameState, m: Move): string {
   return `${letter}${from}${sep}${to}${promo}${ep}`;
 }
 
+const stays = (m: Move) =>
+  !!m.from && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured;
+
+/** The last few moves, newest last, for the line on the game screen. The piece is drawn there,
+ *  so `where` leaves it out, and `said` has it in words. */
+export function lastMoves(state: GameState, count = 2): { move: Move; where: string; said: string }[] {
+  const out: { move: Move; where: string; said: string }[] = [];
+  for (let i = state.history.length - 1; i >= 0 && out.length < count; i--) {
+    const m = state.history[i];
+    if (stays(m)) continue; // a second step that wasn't taken
+    const to = fileRank(m.to.c, m.to.r);
+    const from = m.from ? fileRank(m.from.c, m.from.r) : "";
+    const shot = m.kind === "dragonAttack" || m.kind === "archerShoot";
+    const name = `${m.piece.color === "w" ? "White" : "Black"} ${state.registry[m.piece.id]?.name ?? "piece"}`;
+    const taken = m.captured ? ` ${shot ? "shoots" : "takes"} ${state.registry[m.captured.id]?.name ?? "a piece"} on ` : " to ";
+    out.unshift({
+      move: m,
+      where: `${from}${from ? (m.captured ? "x" : "-") : "@"}${to}`,
+      said: `${name}${from ? ` ${from}` : ""}${taken}${to}`,
+    });
+  }
+  return out;
+}
+
 /** White's turns on the left and Black's on the right. A piece with two steps
  *  has both in one turn, and a step that stays put is left out. */
 export function moveRows(state: GameState): { n: number; w: string; b: string }[] {
@@ -30,9 +54,8 @@ export function moveRows(state: GameState): { n: number; w: string; b: string }[
   for (const m of state.history) {
     const side = m.piece.color;
     const second = last?.piece.color === side;
-    const stays = !!m.from && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured;
     last = m;
-    if (second && stays) continue;
+    if (second && stays(m)) continue;
     let row = rows[rows.length - 1];
     if (!row || (!second && (side === "w" || row.b))) {
       row = { n: rows.length + 1, w: "", b: "" };

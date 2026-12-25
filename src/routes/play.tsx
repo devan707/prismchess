@@ -60,6 +60,7 @@ import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { SoundSettings } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
+import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
@@ -422,6 +423,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={humanColor} selectedDrop={selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || !humanTurn} />}
         </PlayerStrip>
+        {!beside && <LastMoves state={state} shown={displayedState} names={names} onGo={timeline.go} />}
         {beside && (
           <div className="game-beside">
             {tip ?? <GameRecord state={state} names={names} onGo={timeline.go} />}
@@ -571,6 +573,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <Toggle id="opt-hints" label="Show where a piece can go" line="Lights up its squares when you tap it." checked={showHints} onChange={setShowHints} />
                 <Toggle id="opt-inspect" label="Look at the other side's moves" line="Tap one of their pieces to see where it can go." checked={enemyInspect} onChange={setEnemyInspect} />
                 <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, above the board." checked={tipsOn} onChange={setTipsOn} />
+                {!beside && <LastMovesSwitch />}
                 <AnimationSwitch />
               </div>
               {guide && <div className="grid">{guide}</div>}

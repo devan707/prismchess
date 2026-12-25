@@ -327,6 +327,28 @@
     width: calc(100% - var(--beside) - 1.5rem);
   }
 }
+/* A line that is there only when the game leaves room for all of it. It gives way long before the
+   board does, and what doesn't fit wraps into a second column, out of sight. */
+@utility spare-line {
+  display: flex;
+  flex-flow: column wrap;
+  flex: 0 9999 2.5rem;
+  min-height: 0;
+  width: 100%;
+  margin-block: -0.25rem;
+  overflow: hidden;
+  & > :first-child {
+    width: 100%;
+    height: 1px;
+  }
+  & > :not(:first-child) {
+    width: 100%;
+    height: 2.25rem;
+  }
+  @variant sideways {
+    display: none;
+  }
+}
 /* While such a game is open: no scrolling, and no pull to refresh. */
 :root.still-page {
   &, & body {
