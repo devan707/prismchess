@@ -36,7 +36,7 @@ export function PlayerStrip({ name, note, isTurn, timeLeft, running = false, low
     >
       {instead ?? (
         <div className="min-w-0 short:flex short:items-center short:gap-2">
-          <div className="truncate leading-5">
+          <div className="truncate leading-5 short:min-w-9">
             <span className="font-display font-semibold">{name}</span>
             {note && <span className="ml-2 text-xs text-muted-foreground">{note}</span>}
           </div>

@@ -78,3 +78,25 @@ test("music can still be played with the sound off, when asked for", async () =>
   p.saveSound("effects", { on: true });
   expect(await heard(p)).toEqual([false, false, false]);
 });
+
+test("one tap silences everything, and another brings back what was on", async () => {
+  const p = await in3D();
+  const both = () => [p.soundPrefs().effects.on, p.soundPrefs().music.on];
+  p.toggleSound();
+  expect(both()).toEqual([false, false]);
+  expect(await heard(p)).toEqual([false, false, false]);
+  p.toggleSound();
+  expect(both()).toEqual([true, true]);
+  // Music switched off in the options stays off.
+  p.saveSound("music", { on: false });
+  p.toggleSound();
+  p.toggleSound();
+  expect(both()).toEqual([true, false]);
+  // Only music.
+  p.saveSound("effects", { on: false });
+  p.saveSound("music", { on: true });
+  p.toggleSound();
+  expect(both()).toEqual([false, false]);
+  p.toggleSound();
+  expect(both()).toEqual([false, true]);
+});

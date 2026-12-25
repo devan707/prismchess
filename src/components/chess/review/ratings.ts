@@ -8,8 +8,10 @@ export const RATING_LOOK: Record<Rating, { name: string; sign: string; color: st
   best: { name: "Best", sign: "★", color: "#93c47d" },
   excellent: { name: "Excellent", sign: "✓", color: "#a9c79b" },
   good: { name: "Good", sign: "·", color: "#b3b8b0" },
+  book: { name: "Book", sign: "≡", color: "#c9ac8a" },
   inaccuracy: { name: "Inaccuracy", sign: "?!", color: "#e3c25f" },
   mistake: { name: "Mistake", sign: "?", color: "#e09a62" },
+  miss: { name: "Miss", sign: "×", color: "#e58f86" },
   blunder: { name: "Blunder", sign: "??", color: "#df7272" },
 };
 
@@ -31,10 +33,14 @@ export function describeMove(m: MoveReview): string {
       return best ? `About as good as ${best}, the top choice.` : "A sound opening move.";
     case "good":
       return `Solid. ${best} was a little better.`;
+    case "book":
+      return "A known opening move.";
     case "inaccuracy":
       return `Not quite. ${best} was better.`;
     case "mistake":
       return `This gives something away. ${best} was better.`;
+    case "miss":
+      return `The other side slipped, and this lets it pass. ${best} was the chance.`;
     case "blunder":
       return `This changes the game. ${best} was the move.`;
   }

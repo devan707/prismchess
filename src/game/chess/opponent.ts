@@ -1,7 +1,8 @@
 /** The computer in normal chess: how long to think, which move, and draw offers. */
 import type { Color, Difficulty, GameState, Move } from "../types";
 import type { EngineAnswer, EngineQuestion, Stockfish } from "./stockfish";
-import { centipawns, chessLevel, pickMove, type ChessLevel } from "./levels";
+import { chooseLikeAPerson, newTaste, type Taste } from "./human";
+import { centipawns, chessLevel, type ChessLevel } from "./levels";
 import { fromUci, toUci } from "./notation";
 
 const historyOf = (s: GameState) => s.history.map(toUci);
@@ -19,13 +20,14 @@ export function questionFor(
   level: ChessLevel,
   clock?: { left: number; increment: number },
 ): EngineQuestion {
-  const opening = !level.misjudge && !level.ask.elo && state.history.length < 8;
+  const opening = !level.habits && !level.ask.elo && state.history.length < 8;
   return {
     ...level.ask,
     moves: historyOf(state),
     // A safety limit for slow phones. The level sets how hard it looks.
     ms: thinkingMs(level.ask.ms ?? 2500, clock),
-    lines: level.misjudge ? 60 : opening ? 4 : 1,
+    lines: level.habits ? 60 : opening ? 4 : 1,
+    looks: !!level.habits,
   };
 }
 
@@ -37,6 +39,12 @@ function varied(a: EngineAnswer, random: () => number): string | null {
   return good[Math.floor(random() * good.length)].move;
 }
 
+let taste: Taste = newTaste();
+/** Every game gets an opponent with a taste of its own. */
+export const newOpponent = () => {
+  taste = newTaste();
+};
+
 export async function chooseChessMove(
   engine: Stockfish,
   state: GameState,
@@ -47,8 +55,8 @@ export async function chooseChessMove(
   const level = chessLevel(difficulty);
   const q = questionFor(state, level, clock);
   const answer = await engine.ask(q, signal);
-  const uci = level.misjudge
-    ? pickMove(answer, level)
+  const uci = level.habits
+    ? (chooseLikeAPerson(state, answer, level.habits, taste)?.move ?? answer.best)
     : q.lines! > 1
       ? varied(answer, Math.random)
       : answer.best;

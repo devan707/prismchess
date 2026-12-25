@@ -21,6 +21,8 @@ const listeners = new Set<() => void>();
 let prefs: SoundPrefs | null = null;
 /** Only what the player has set themselves. Everything else follows the usual settings. */
 let own: {
+  /** Silenced from the game screen while only the music was on. */
+  onlyMusic?: boolean;
   effects?: Partial<Channel>;
   /** `alone`: music switched on while the sound was already off. */
   music?: Partial<Channel> & { alone?: boolean };
@@ -66,14 +68,31 @@ export function saveSound(which: keyof SoundPrefs, patch: Partial<Channel>) {
   own = { ...own, [which]: { ...own[which], ...patch } };
   if (typeof patch.on === "boolean") {
     own.music = { ...own.music, alone: which === "music" && patch.on && !soundPrefs().effects.on };
+    delete own.onlyMusic;
   }
   prefs = settle();
+  keep();
+  listeners.forEach((l) => l());
+}
+
+function keep() {
   try {
     localStorage.setItem(KEY, JSON.stringify(own));
   } catch {
     /* private mode: lasts for this visit */
   }
-  listeners.forEach((l) => l());
+}
+
+/** One tap on the game screen: everything off, or back the way it was. It moves the same
+ *  switches as the options do. */
+export function toggleSound() {
+  const { effects, music } = soundPrefs();
+  if (effects.on || music.on) {
+    saveSound("effects", { on: false });
+    own.onlyMusic = !effects.on;
+    keep();
+  } else if (own.onlyMusic) saveSound("music", { on: true });
+  else saveSound("effects", { on: true });
 }
 
 export function onSoundPrefs(l: () => void) {

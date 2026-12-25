@@ -20,6 +20,13 @@ export function scoreWords(s: Standing): string {
   return `${side} is ${by < 0.13 ? "a little better" : by < 0.28 ? "better" : "much better"}`;
 }
 
+/** What a move did to that: "Before: even. Now: White is better." */
+export function changeWords(before: Standing, after: Standing): string {
+  const short = (s: Standing) => scoreWords(s).replace("The game is even", "even");
+  const [was, is] = [short(before), short(after)];
+  return was === is ? `Now: ${is}, as before.` : `Before: ${was}. Now: ${is}.`;
+}
+
 /** Who is ahead. The player at the bottom of the board fills it from the left. */
 export function EvalBar({ standing, side }: { standing: Standing | null; side: Color }) {
   const chance = standing ? (side === "w" ? standing.chance : 1 - standing.chance) : 0.5;
