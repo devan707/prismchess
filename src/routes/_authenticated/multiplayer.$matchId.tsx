@@ -593,6 +593,28 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           />
         )}
 
+        {match.status === "aborted" && amPlayer && (
+          <div className="w-full board-width prism-panel space-y-3 rounded-xl border p-3 text-center">
+            {down ? (
+              <div className="space-y-1">
+                <h2 className="title-card">{down === "mine" ? "Your challenge came off the list" : "Your opponent didn't start in time"}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {down === "mine"
+                    ? `${opponentName ?? "Someone"} joined, but the 2 minutes to start ran out. Nobody loses.`
+                    : "Nobody loses. Find another player, or play this one with the computer."}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm">{(lastBackOut(events)?.actor_id ?? meId) !== meId ? "Your opponent had to go before the start. Nobody loses." : "This game never started, so nobody loses."}</p>
+            )}
+            <div className="flex flex-col gap-2">
+              {down === "mine" && <Button className="min-h-11 w-full" disabled={puttingBack} onClick={handlePutBack}>{puttingBack ? "One moment…" : "Put it back up"}</Button>}
+              <Button variant={down === "theirs" ? "default" : "outline"} className="min-h-11 w-full" onClick={home}>{playingAsGuest ? "See the games" : "Other games"}</Button>
+              {down === "theirs" && <Button variant="outline" className="min-h-11 w-full" onClick={withComputer}>Play the computer</Button>}
+            </div>
+          </div>
+        )}
+
         {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={state}
@@ -641,28 +663,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             />
           )}
         </PlayerStrip>
-
-        {match.status === "aborted" && amPlayer && (
-          <div className="w-full board-width prism-panel space-y-3 rounded-xl border p-3 text-center">
-            {down ? (
-              <div className="space-y-1">
-                <h2 className="title-card">{down === "mine" ? "Your challenge came off the list" : "Your opponent didn't start in time"}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {down === "mine"
-                    ? `${opponentName ?? "Someone"} joined and waited 2 minutes. Nobody loses.`
-                    : "Nobody loses. Find another player, or play this one with the computer."}
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm">{(lastBackOut(events)?.actor_id ?? meId) !== meId ? "Your opponent had to go before the start. Nobody loses." : "This game never started, so nobody loses."}</p>
-            )}
-            <div className="flex flex-col gap-2">
-              {down === "mine" && <Button className="min-h-11 w-full" disabled={puttingBack} onClick={handlePutBack}>{puttingBack ? "One moment…" : "Put it back up"}</Button>}
-              <Button variant={down === "theirs" ? "default" : "outline"} className="min-h-11 w-full" onClick={home}>{playingAsGuest ? "See the games" : "Other games"}</Button>
-              {down === "theirs" && <Button variant="outline" className="min-h-11 w-full" onClick={withComputer}>Play the computer</Button>}
-            </div>
-          </div>
-        )}
 
         {match.status === "finished" && (
           <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
