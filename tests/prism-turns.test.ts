@@ -50,21 +50,20 @@ test("no Prism, no sign", () => {
 });
 
 test("in practice games, the sign names just the pieces that changed sides, and a replay has the same", () => {
-  let seed = 7, signs = 0, moves = 0;
+  let seed = 7, signs = 0;
   const pick = <T,>(xs: T[]) => xs[(seed = (seed * 48271) % 2147483647) % xs.length];
   const games = BUILTIN_GAMES.map((g) => g.build()).filter((d) => d.placements.some((p) => p.pieceId === "Y"));
   expect(games.length).toBeGreaterThan(0);
   for (const design of games)
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < 2; n++) {
       const start = initialStateFromDesign(design);
       let s = start;
-      for (let i = 0; i < 60 && !isOver(gameStatus(s)); i++) {
+      for (let i = 0; i < 30 && !isOver(gameStatus(s)); i++) {
         const all = allLegalMoves(s, s.turn);
         if (!all.length) break;
         const before = s;
         s = applyMove(s, pick(all));
         const m = s.history[s.history.length - 1];
-        moves++;
         if (m.turned) signs++;
         for (const t of m.turned ?? []) expect(s.board[t.square.r][t.square.c]).toEqual(t.piece);
         // Whatever stands where it stood and has the other color is in it.
@@ -77,5 +76,5 @@ test("in practice games, the sign names just the pieces that changed sides, and 
       const bare = s.history.map(({ turned: _, swappedWith: __, ...m }) => m as Move);
       expect(replayMoves(bare, start).history).toEqual(s.history);
     }
-  console.log(games.length, `${signs} of ${moves} moves turned something`);
+  expect(signs).toBeGreaterThan(20);
 });

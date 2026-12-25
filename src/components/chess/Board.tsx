@@ -488,7 +488,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 <ShootMark
                   hit={markerKind === "rangedCapture"}
                   walks={walkToo.get(squareKey(sq))}
-                  className={`absolute z-[2] ${walkToo.get(squareKey(sq)) ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`}
+                  // Around the piece it can hit, as a capture is. Any smaller and the piece hides it.
+                  className={`absolute z-[2] ${markerKind === "rangedCapture" ? "h-[92%] w-[92%]" : walkToo.get(squareKey(sq)) ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`}
                 />
               )}
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
