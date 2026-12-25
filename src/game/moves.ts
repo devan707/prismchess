@@ -1299,12 +1299,16 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
  * not attacks, but the strike pattern over empty squares still threatens.
  */
 export function attackSquaresFrom(state: GameState, from: Square): Square[] {
+  return threatsFrom(state, from).map((t) => t.square);
+}
+
+function threatsFrom(state: GameState, from: Square, emptyOnly = false): { square: Square; ranged: boolean }[] {
   const piece = state.board[from.r]?.[from.c];
   if (!piece) return [];
   const victimColor: Color = piece.color === "w" ? "b" : "w";
   const rows = state.board.length;
   const cols = state.board[0]?.length ?? 0;
-  const out: Square[] = [];
+  const out: { square: Square; ranged: boolean }[] = [];
   // For the side to move, probe with the full legality filter so we don't
   // paint orange "threat" dots on squares the piece can't actually reach
   // (e.g. a pinned assassin / dragon / archer). For enemy inspection we
@@ -1315,25 +1319,24 @@ export function attackSquaresFrom(state: GameState, from: Square): Square[] {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (r === from.r && c === from.c) continue;
+      if (emptyOnly && state.board[r][c]) continue;
       const probeBoard = state.board.map((row, ri) =>
         ri === r
           ? row.map((cell, ci) => (ci === c ? ({ id: "P", color: victimColor } as Piece) : cell))
           : row,
       );
       const probeState = { ...state, board: probeBoard } as GameState;
-      const moves = useLegal
-        ? legalMovesFrom(probeState, from)
-        : pseudoMovesFrom(probeState, from);
-      const hits = moves.some((m) => {
-        const ownHit = m.to.r === r && m.to.c === c && !!m.captured;
+      // Only the few moves that take here need the slow check for the king's safety.
+      const takes = (m: Move) => m.to.r === r && m.to.c === c && !!m.captured;
+      const hits = pseudoMovesFrom(probeState, from).filter((m) => {
         const partnerHit = (m.kind === "shadowLink" || m.kind === "twinLink") &&
           !!m.partnerTo && m.partnerTo.r === r && m.partnerTo.c === c && !!m.partnerCaptured;
-        if (!ownHit && !partnerHit) return false;
+        if (!takes(m) && !partnerHit) return false;
         if (m.kind === "portalSwap" || m.kind === "resurrect" || m.kind === "necroRaise") return false;
         if (m.kind === "juggShift" || m.kind === "juggExit") return false;
-        return true;
+        return !useLegal || obeysRules(probeState, m);
       });
-      if (hits) out.push({ r, c });
+      if (hits.length) out.push({ square: { r, c }, ranged: hits.some((m) => takes(m) && isRangedMove(m)) });
     }
   }
   return out;
@@ -1715,6 +1718,37 @@ function armourStops(state: GameState, m: Move): boolean {
   return false;
 }
 
+/** Whether a move the piece can make is also allowed: armour, and the own king's safety. */
+function obeysRules(state: GameState, m: Move): boolean {
+  if (armourStops(state, m)) return false;
+  // First-of-two King's Hand move: the king only has to be safe once the
+  // turn is over, so this step may leave it in check as long as staying here
+  // or some second step puts that right. Otherwise enforce it now (board
+  // pre-prism-flip).
+  // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
+  // steps — they can never move into or pass through check.
+  const isFirstHand = !state.pendingHand && m.piece.id === "H" && m.kind !== "handDouble";
+  if (isFirstHand) {
+    const halfway = applyMoveToState(state, m);
+    return !inCheck(halfway, state.turn) || safeMovesFrom(halfway, m.to).length > 0;
+  }
+  const preFlipBoard = applyMoveToBoard(state.board, m);
+  if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
+  // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
+  // also not pass through an attacked intermediate square (classic
+  // can't-move-through-check rule).
+  if (m.kind === "handDouble" && m.from && (m.piece.id === "G" || m.piece.id === "L")) {
+    const midR = (m.from.r + m.to.r) >> 1;
+    const midC = (m.from.c + m.to.c) >> 1;
+    // Simulate royal at the intermediate square (origin emptied).
+    const midBoard = cloneBoard(state.board);
+    midBoard[m.from.r][m.from.c] = null;
+    midBoard[midR][midC] = m.piece;
+    if (inCheck({ ...state, board: midBoard }, state.turn)) return false;
+  }
+  return true;
+}
+
 function safeMovesFrom(state: GameState, from: Square): Move[] {
   const p = state.board[from.r][from.c];
   if (!p || p.color !== state.turn) return [];
@@ -1724,35 +1758,7 @@ function safeMovesFrom(state: GameState, from: Square): Move[] {
     if (from.r !== state.pendingHand.r || from.c !== state.pendingHand.c) return [];
     if (p.id !== "H" && p.id !== "G" && p.id !== "L") return [];
   }
-  const filtered = pseudoMovesFrom(state, from).filter((m) => {
-    if (armourStops(state, m)) return false;
-    // First-of-two King's Hand move: the king only has to be safe once the
-    // turn is over, so this step may leave it in check as long as staying here
-    // or some second step puts that right. Otherwise enforce it now (board
-    // pre-prism-flip).
-    // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
-    // steps — they can never move into or pass through check.
-    const isFirstHand = !state.pendingHand && m.piece.id === "H" && m.kind !== "handDouble";
-    if (isFirstHand) {
-      const halfway = applyMoveToState(state, m);
-      return !inCheck(halfway, state.turn) || safeMovesFrom(halfway, m.to).length > 0;
-    }
-    const preFlipBoard = applyMoveToBoard(state.board, m);
-    if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
-    // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
-    // also not pass through an attacked intermediate square (classic
-    // can't-move-through-check rule).
-    if (m.kind === "handDouble" && m.from && (m.piece.id === "G" || m.piece.id === "L")) {
-      const midR = (m.from.r + m.to.r) >> 1;
-      const midC = (m.from.c + m.to.c) >> 1;
-      // Simulate royal at the intermediate square (origin emptied).
-      const midBoard = cloneBoard(state.board);
-      midBoard[m.from.r][m.from.c] = null;
-      midBoard[midR][midC] = m.piece;
-      if (inCheck({ ...state, board: midBoard }, state.turn)) return false;
-    }
-    return true;
-  });
+  const filtered = pseudoMovesFrom(state, from).filter((m) => obeysRules(state, m));
 
   // King's Hand 2nd step is OPTIONAL: always offer a "stay put" pass move
   // so the player (and AI) can end the turn here without making another
@@ -1833,20 +1839,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   }
 
   // Empty squares it could take on. Where a piece stands, the moves above have the answer.
-  for (const sq of attackSquaresFrom(state, from)) {
-    if (state.board[sq.r]?.[sq.c]) continue;
-    const probe = state.board.map((row, ri) =>
-      ri === sq.r
-        ? row.map((cell, ci) => (ci === sq.c ? ({ id: "P", color: piece.color === "w" ? "b" : "w" } as Piece) : cell))
-        : row,
-    );
-    const probeState = { ...state, board: probe } as GameState;
-    const probeMoves = useLegal
-      ? legalMovesFrom(probeState, from)
-      : pseudoMovesFrom(probeState, from);
-    const ranged = probeMoves.some((m) => m.to.r === sq.r && m.to.c === sq.c && !!m.captured && isRangedMove(m));
-    put(sq, ranged ? "ranged" : "attack");
-  }
+  for (const t of threatsFrom(state, from, true)) put(t.square, t.ranged ? "ranged" : "attack");
 
   return [...targets.values()];
 }
