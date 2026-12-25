@@ -88,6 +88,12 @@ export function PrismMark({ className }: { className?: string }) {
   );
 }
 
+/** A Prism's square in the list of moves, under a piece that it turned. It is a few pixels wide
+ *  there, so its light is stronger than on the board. */
+export function TurnedMark() {
+  return <span aria-hidden className="pointer-events-none absolute inset-0 block rounded-sm" style={{ background: "var(--prism-line)" }} />;
+}
+
 /** Round the mark of a move that a piece has only before it first moves. For cards only:
  *  on the board, a mark shows only while the move is there. */
 export function FirstMoveMark({ className }: { className?: string }) {
