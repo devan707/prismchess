@@ -40,6 +40,9 @@ const cors = { "access-control-allow-origin": "*", "access-control-allow-headers
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 const no = (msg: string, status = 400) => json({ code: status, error_code: "test_copy", msg, message: msg }, status);
 
+const passwords = new Map<string, string>();
+const resets = new Map<string, { id: string; email: string; used: boolean }>();
+const mail: { to: string; link: string }[] = [];
 async function auth(req: Request, u: URL): Promise<Response> {
   const path = u.pathname.slice("/auth/v1".length);
   const body = req.method === "POST" || req.method === "PUT" ? await req.json().catch(() => ({})) : {};
@@ -50,9 +53,30 @@ async function auth(req: Request, u: URL): Promise<Response> {
     const [row] = await sql`select email from auth.users where id = ${id}`;
     return row ? json(session(id, row.email ?? "")) : no("Please sign in again.");
   }
+  // The "Forgot password" email: kept here for /test-mail to show, never sent. Made-up players only.
+  if (path === "/recover") {
+    const [row] = await sql`select id from auth.users where email = ${email}`;
+    if (row && email.endsWith("@prism.test")) {
+      const token = randomBytes(12).toString("hex");
+      resets.set(token, { id: row.id, email, used: false });
+      mail.unshift({ to: email, link: `/auth/v1/verify?token=${token}&type=recovery&redirect_to=${encodeURIComponent(u.searchParams.get("redirect_to") ?? "/")}` });
+      mail.length = Math.min(mail.length, 5);
+    }
+    return json({});
+  }
+  if (path === "/verify") {
+    const r = resets.get(u.searchParams.get("token") ?? "");
+    const back = new URL(u.searchParams.get("redirect_to") ?? "/", "http://x");
+    const to = u.searchParams.get("home") ? "/" : back.pathname;
+    if (!r || r.used) return new Response(null, { status: 303, headers: { location: `${to}#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired` } });
+    r.used = true;
+    const s = session(r.id, r.email);
+    return new Response(null, { status: 303, headers: { location: `${to}#access_token=${s.access_token}&expires_at=${s.expires_at}&expires_in=${s.expires_in}&refresh_token=${encodeURIComponent(s.refresh_token)}&token_type=bearer&type=recovery` } });
+  }
   if (path === "/token") {
     const [row] = await sql`select id from auth.users where email = ${email}`;
-    if (!row || (row.id.startsWith("00000000-") && body.password !== PASSWORD)) return no("Invalid login credentials");
+    const chosen = row && passwords.get(row.id);
+    if (!row || (chosen ? body.password !== chosen : row.id.startsWith("00000000-") && body.password !== PASSWORD)) return no("Invalid login credentials");
     return json(session(row.id, email));
   }
   if (path === "/signup") {
@@ -71,6 +95,10 @@ async function auth(req: Request, u: URL): Promise<Response> {
   }
   if (path === "/settings") return json({ external: { anonymous_users: true } });
   if (path === "/user") { const c = claimsOf(req);
+    if (c?.sub && req.method === "PUT" && body.password) {
+      if (String(body.password).length < 8) return no("Password should be at least 8 characters.", 422);
+      passwords.set(c.sub, String(body.password));
+    }
     if (c?.sub && req.method === "PUT" && body.data) kept.set(c.sub, { ...kept.get(c.sub), ...body.data });
     return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
   if (path === "/logout") return new Response(null, { status: 204, headers: cors });
@@ -279,6 +307,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
     if (u.pathname === "/two/cut") {
