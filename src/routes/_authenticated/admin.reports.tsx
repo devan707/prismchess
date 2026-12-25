@@ -5,6 +5,7 @@ import { getMyRole } from "@/lib/profile.functions";
 import {
   adminListReports,
   adminResolveReport,
+  adminSettlePost,
   adminListAbilityRequests,
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
@@ -35,6 +36,7 @@ function ReportsPage() {
   const fetchRole = useServerFn(getMyRole);
   const list = useServerFn(adminListReports);
   const resolve = useServerFn(adminResolveReport);
+  const settle = useServerFn(adminSettlePost);
   const listAbilities = useServerFn(adminListAbilityRequests);
   const resolveAbility = useServerFn(adminResolveAbilityRequest);
   const listSupport = useServerFn(adminListSupportMessages);
@@ -74,6 +76,14 @@ function ReportsPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
+  const decide = async (r: Report, putBack: boolean) => {
+    try {
+      await settle({ data: { kind: r.target_type as "game", id: r.target_id, putBack } });
+      toast.success(putBack ? "It's back. Reports can't hide it again." : "It stays hidden.");
+      reload();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+
   return (
     <AppShell
       title="Reports and messages"
@@ -101,18 +111,24 @@ function ReportsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-xs first-letter:uppercase ${r.status === "open" ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground"}`}>{r.status}</span>
-                    <span className="font-medium">{r.target_type}</span>{" "}
-                    <code className="text-xs text-muted-foreground">{r.target_id}</code>
+                    <span className="font-medium first-letter:uppercase">{r.target_type.replace("_", " ")}</span>
+                    {r.post ? null : <code className="ml-2 text-xs text-muted-foreground">{r.target_id}</code>}
+                    {r.post?.hidden ? <span className="ml-2 text-xs text-muted-foreground">Hidden from players</span> : null}
                   </div>
                   <div className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</div>
                 </div>
-                {r.reply ? (
-                  <Link to="/forum/$topicId" params={{ topicId: r.reply.topic_id }} className="mt-1 block border-l-2 pl-2 text-muted-foreground whitespace-pre-wrap break-words hover:text-foreground">
-                    {r.reply.body}
+                {r.post ? (
+                  <Link to={r.post.link as "/"} hash={r.target_type === "comment" ? "comments" : undefined} className="mt-1 block border-l-2 pl-2 text-muted-foreground whitespace-pre-wrap break-words hover:text-foreground">
+                    {r.post.body}
                   </Link>
                 ) : null}
                 {r.reason ? <p className="mt-1 whitespace-pre-wrap">{r.reason}</p> : null}
-                {r.status === "open" ? (
+                {r.post?.hidden ? (
+                  <div className="mt-2 flex gap-2">
+                    <Button size="sm" onClick={() => decide(r, true)}>Put it back</Button>
+                    {r.status === "open" ? <Button size="sm" variant="outline" onClick={() => decide(r, false)}>Keep it hidden</Button> : null}
+                  </div>
+                ) : r.status === "open" ? (
                   <div className="mt-2 flex gap-2">
                     <Button size="sm" onClick={() => act(r.id, "resolved")}>Resolve</Button>
                     <Button size="sm" variant="outline" onClick={() => act(r.id, "dismissed")}>Dismiss</Button>

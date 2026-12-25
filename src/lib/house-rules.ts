@@ -2,11 +2,11 @@
  *  itself, so the rules and the terms never promise something that isn't there. */
 export const CHECKS = {
   /** Uploaded pictures are looked at automatically. */
-  pictures: false,
+  pictures: true,
   /** A post that several players report is hidden until someone looks. */
-  reports: false,
+  reports: true,
   /** Private messages, comments and friend requests have a limit too. */
-  messages: false,
+  messages: true,
 };
 
 /** Short on purpose. No exact numbers: they only help someone get around them. */

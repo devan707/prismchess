@@ -583,10 +583,13 @@ export const getPublishedGame = createServerFn({ method: "POST" })
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
     // Links carry the slug; the play page only knows the id. Both work.
-    const { data: game, error } = await supa
+    const { data: open, error } = await supa
       .from("published_games").select("*")
       .eq(UuidSchema.safeParse(data.slug).success ? "id" : "slug", data.slug).maybeSingle();
     if (error) throw new Error(error.message);
+    // A hidden game still opens for its maker and for staff.
+    const { hiddenForMe } = await import("./hidden.server");
+    const game = open ?? (await hiddenForMe("published_games", data.slug));
     if (!game) return null;
     const { publicProfiles } = await import("@/lib/public-profiles.server");
     const author = (await publicProfiles([game.author_id])).get(game.author_id) ?? null;
@@ -713,14 +716,16 @@ export const listComments = createServerFn({ method: "POST" })
     });
     const { data: rows, error } = await supa
       .from("game_comments")
-      .select("id, parent_id, author_id, body, created_at, updated_at")
+      .select("id, parent_id, author_id, body, created_at, updated_at, is_hidden")
       .eq("game_id", data.gameId)
       .order("created_at", { ascending: true })
       .limit(500);
     if (error) throw new Error(error.message);
+    const { hiddenCommentsForMe } = await import("./hidden.server");
+    const all = [...(rows ?? []), ...(await hiddenCommentsForMe(data.gameId))].sort((a, b) => a.created_at.localeCompare(b.created_at));
     const { publicProfiles } = await import("@/lib/public-profiles.server");
-    const byId = await publicProfiles((rows ?? []).map((r) => r.author_id));
-    return (rows ?? []).map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
+    const byId = await publicProfiles(all.map((r) => r.author_id));
+    return all.map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
   });
 
 export const addComment = createServerFn({ method: "POST" })
@@ -764,9 +769,14 @@ export const submitReport = createServerFn({ method: "POST" })
     const { error } = await context.supabase
       .from("reports")
       .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason: data.reason });
+    // Once is enough. A second one from the same player changes nothing.
+    if (error?.code === "23505") return { ok: true };
     if (error) throw new Error(error.message);
     // The report is saved. A failed notice must never fail it.
     try {
+      // Enough reports hid it, and staff already got one notice about that.
+      const { isHidden } = await import("./hidden.server");
+      if (await isHidden(data.targetType, data.targetId)) return { ok: true };
       const { notifyAdmins } = await import("./notify-admins.server");
       await notifyAdmins({
         kind: "report",

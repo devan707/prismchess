@@ -405,7 +405,7 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
     const sb = createClient(url, key, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
-    const { data: row, error } = await sb
+    const { data: open, error } = await sb
       .from("custom_pieces")
       .select("id, slug, name, description, def, visibility, like_count, created_at, author_id, image_url, is_hidden, is_featured, remixed_from_id, movement_summary")
       .eq("slug", data.slug)
@@ -413,6 +413,9 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
       .eq("is_hidden", false)
       .maybeSingle();
     if (error) throw new Error(error.message);
+    // A hidden piece still opens for its maker and for staff.
+    const { hiddenForMe } = await import("./hidden.server");
+    const row = open ?? (await hiddenForMe("custom_pieces", data.slug));
     if (!row) return null;
     const typedRow = row as {
       id: string; slug: string; name: string; description: string;
