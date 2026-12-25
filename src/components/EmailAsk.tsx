@@ -24,6 +24,7 @@ export function EmailAsk({ audience, onClose, title }: {
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
   const [state, setState] = useState<"asking" | "busy" | "done">("asking");
+  const [confirmLater, setConfirmLater] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isPlayer = audience === "player";
 
@@ -43,7 +44,8 @@ export function EmailAsk({ audience, onClose, title }: {
           },
         });
       } else {
-        await join({ data: { email, age_confirmed: true, website } });
+        const { sent } = await join({ data: { email, age_confirmed: true, website } });
+        setConfirmLater(!sent);
       }
       noteEmailGiven();
       setState("done");
@@ -57,7 +59,11 @@ export function EmailAsk({ audience, onClose, title }: {
   if (state === "done") {
     return (
       <div className="space-y-3 text-sm" role="status">
-        <p>{isPlayer ? "Done. You can change this on your profile." : "Check your email and press the link to confirm."}</p>
+        <p>
+          {isPlayer ? "Done. You can change this on your profile."
+            : confirmLater ? "Saved. We'll email you a link to confirm before we send anything else."
+            : "Check your email and press the link to confirm."}
+        </p>
         <Button size="sm" onClick={onClose}>Close</Button>
       </div>
     );
