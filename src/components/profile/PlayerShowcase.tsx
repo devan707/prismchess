@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Heart, MessageSquare } from "@/components/icons";
 import type { ReactNode } from "react";
+import { BadgeShelf } from "@/components/badges/BadgePicture";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { Button } from "@/components/ui/button";
 import type { PlayerPage } from "@/lib/player-page.functions";
@@ -16,6 +17,7 @@ export function PlayerShowcase({ page, isSelf, onPickFavorites }: {
   const { stats, pieces, games, favorites } = page;
   return (
     <div className="space-y-8">
+      <BadgeShelf ids={page.badges} />
       <section aria-label="Stats">
         <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {stats ? (
