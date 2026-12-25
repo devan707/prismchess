@@ -7,7 +7,7 @@ import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 
 /** Opens the guide to this game again, at any point while playing. */
-export function GuideButton({ id, name, design, guide, tool }: {
+export function GuideButton({ id, name, design, guide, tool, done }: {
   id: string;
   name: string;
   design: Design;
@@ -15,6 +15,8 @@ export function GuideButton({ id, name, design, guide, tool }: {
   guide?: GameTutorial;
   /** One of the small tools under an online game. */
   tool?: boolean;
+  /** What the last button says, when no game is going on. */
+  done?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -34,6 +36,7 @@ export function GuideButton({ id, name, design, guide, tool }: {
           design={design}
           open
           playing
+          done={done}
           onOpenChange={setOpen}
         />
       )}
