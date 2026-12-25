@@ -551,7 +551,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             </div>
           </div>
         )}
-        {present && <PresentCard present={present} onKept={badgeKept} className="prism-panel board-width w-full" />}
+        {present && <PresentCard present={present} onKept={badgeKept} className="prism-panel board-width w-full scroll-mb-24" />}
         {!present && playingAsGuest && match.status === "finished" && <GuestAccountCard />}
         {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
         {!present && firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
