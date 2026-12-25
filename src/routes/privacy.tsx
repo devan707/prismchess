@@ -81,7 +81,8 @@ function PrivacyPage() {
           </li>
           <li>
             <strong>Support messages:</strong> what you write in the support form, and the
-            email address you give if you want a reply.
+            email address you give if you want a reply. If you write without an account, your
+            device keeps a random key, so only that device can show you the answer.
           </li>
           <li>
             <strong>Email list:</strong> if you ask for updates without an account, your email

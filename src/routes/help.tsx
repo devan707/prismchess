@@ -19,7 +19,8 @@ import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
 import type { Design } from "@/game/types";
 import type { GameTutorial } from "@/game/tutorials";
-import { SupportForm } from "@/components/SupportForm";
+import { DeviceAnswerList } from "@/components/support/DeviceAnswers";
+import { SupportForm } from "@/components/support/SupportForm";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const Route = createFileRoute("/help")({
@@ -109,6 +110,7 @@ function HelpPage() {
           <h2 id="contact" className="title-section mb-3">Contact support</h2>
           <div className="prism-panel rounded-xl border p-4 text-sm space-y-3 text-foreground/90">
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
+            <DeviceAnswerList />
             <SupportForm />
             <p className="text-xs text-muted-foreground">
               Want something new for a piece you made? Use the special request box in the piece builder. For a new board or chess set, open Looks and tap Request a skin.
