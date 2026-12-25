@@ -1673,6 +1673,48 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
   return out;
 }
 
+/** Juggernauts and barricades can't be taken from the front, except by the few pieces that can. */
+function armourStops(state: GameState, m: Move): boolean {
+  const wide = state.cols > state.rows;
+  // Knights leap onto their target and treat juggernauts like ordinary
+  // capturable pieces. Trebuchets also crack front armor.
+  const knightBypass = m.piece.id === "N";
+  const trebuchetBypass = isTrebuchet(state.registry[m.piece.id]);
+  // Front-arc immunity: a juggernaut cannot be captured from the front,
+  // except by a Knight or Trebuchet.
+  if (m.captured && m.captured.id === "J" && m.from && !knightBypass && !trebuchetBypass) {
+    if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) {
+      return true;
+    }
+  }
+  // Front-arc immunity: a barricade cannot be captured from the front.
+  // Knights and trebuchets bypass this (trebuchets crack any front armor).
+  if (m.captured && state.registry[m.captured.id]?.immobile && m.from && !knightBypass && !trebuchetBypass) {
+    if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) return true;
+  }
+  // Juggernaut charges that would trample a front-protected barricade are also blocked.
+  if (m.juggTrampled && m.from) {
+    for (const tp of m.juggTrampled) {
+      if (state.registry[tp.id]?.immobile) {
+        const dir = m.piece.color === "w" ? 1 : -1;
+        const bDir = tp.color === "w" ? 1 : -1;
+        if (m.piece.color !== tp.color && dir === -bDir) {
+          return true;
+        }
+      }
+    }
+  }
+  if (m.juggTrampled && m.juggTrampled.some((p) => p.id === "J") && m.from) {
+    const enemyColor = m.juggTrampled.find((p) => p.id === "J")!.color;
+    const dir = m.piece.color === "w" ? 1 : -1;
+    if (m.piece.color !== enemyColor && dir === (enemyColor === "w" ? 1 : -1)) {
+      return true;
+    }
+    if (m.piece.color !== enemyColor) return true;
+  }
+  return false;
+}
+
 function safeMovesFrom(state: GameState, from: Square): Move[] {
   const p = state.board[from.r][from.c];
   if (!p || p.color !== state.turn) return [];
@@ -1682,44 +1724,8 @@ function safeMovesFrom(state: GameState, from: Square): Move[] {
     if (from.r !== state.pendingHand.r || from.c !== state.pendingHand.c) return [];
     if (p.id !== "H" && p.id !== "G" && p.id !== "L") return [];
   }
-  const wide = state.cols > state.rows;
   const filtered = pseudoMovesFrom(state, from).filter((m) => {
-    // Knights leap onto their target and treat juggernauts like ordinary
-    // capturable pieces. Trebuchets also crack front armor.
-    const knightBypass = m.piece.id === "N";
-    const trebuchetBypass = isTrebuchet(state.registry[m.piece.id]);
-    // Front-arc immunity: a juggernaut cannot be captured from the front,
-    // except by a Knight or Trebuchet.
-    if (m.captured && m.captured.id === "J" && m.from && !knightBypass && !trebuchetBypass) {
-      if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) {
-        return false;
-      }
-    }
-    // Front-arc immunity: a barricade cannot be captured from the front.
-    // Knights and trebuchets bypass this (trebuchets crack any front armor).
-    if (m.captured && state.registry[m.captured.id]?.immobile && m.from && !knightBypass && !trebuchetBypass) {
-      if (attackerInFrontArc(m.to, m.from, m.captured.color, wide)) return false;
-    }
-    // Juggernaut charges that would trample a front-protected barricade are also blocked.
-    if (m.juggTrampled && m.from) {
-      for (const tp of m.juggTrampled) {
-        if (state.registry[tp.id]?.immobile) {
-          const dir = m.piece.color === "w" ? 1 : -1;
-          const bDir = tp.color === "w" ? 1 : -1;
-          if (m.piece.color !== tp.color && dir === -bDir) {
-            return false;
-          }
-        }
-      }
-    }
-    if (m.juggTrampled && m.juggTrampled.some((p) => p.id === "J") && m.from) {
-      const enemyColor = m.juggTrampled.find((p) => p.id === "J")!.color;
-      const dir = m.piece.color === "w" ? 1 : -1;
-      if (m.piece.color !== enemyColor && dir === (enemyColor === "w" ? 1 : -1)) {
-        return false;
-      }
-      if (m.piece.color !== enemyColor) return false;
-    }
+    if (armourStops(state, m)) return false;
     // First-of-two King's Hand move: the king only has to be safe once the
     // turn is over, so this step may leave it in check as long as staying here
     // or some second step puts that right. Otherwise enforce it now (board
@@ -1798,7 +1804,9 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   if (!piece) return [];
   const onPendingHand = !!state.pendingHand && state.pendingHand.r === from.r && state.pendingHand.c === from.c;
   const useLegal = legal && piece.color === state.turn && (!state.pendingHand || onPendingHand);
-  const moves = useLegal ? legalMovesFrom(state, from) : pseudoMovesFrom(state, from);
+  const moves = useLegal
+    ? legalMovesFrom(state, from)
+    : pseudoMovesFrom(state, from).filter((m) => !armourStops(state, m));
   const targets = new Map<string, MoveTarget>();
   const rank: Record<MoveTarget["kind"], number> = {
     move: 0,
@@ -1819,13 +1827,14 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     const captured = !!m.captured;
     if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
     else if (captured) put(m.to, "capture");
-    else if (canRelocateTo(m)) put(m.to, "move");
+    // The other half of a linked pair takes at the same time.
+    if (m.partnerTo && m.partnerCaptured) put(m.partnerTo, "capture");
+    if (!ranged && !captured && canRelocateTo(m)) put(m.to, "move");
   }
 
-  const attacks = attackSquaresFrom(state, from);
-  for (const sq of attacks) {
-    const occ = state.board[sq.r]?.[sq.c];
-    if (occ && occ.color === piece.color) continue;
+  // Empty squares it could take on. Where a piece stands, the moves above have the answer.
+  for (const sq of attackSquaresFrom(state, from)) {
+    if (state.board[sq.r]?.[sq.c]) continue;
     const probe = state.board.map((row, ri) =>
       ri === sq.r
         ? row.map((cell, ci) => (ci === sq.c ? ({ id: "P", color: piece.color === "w" ? "b" : "w" } as Piece) : cell))
@@ -1836,8 +1845,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
       ? legalMovesFrom(probeState, from)
       : pseudoMovesFrom(probeState, from);
     const ranged = probeMoves.some((m) => m.to.r === sq.r && m.to.c === sq.c && !!m.captured && isRangedMove(m));
-    if (ranged) put(sq, occ && occ.color !== piece.color ? "rangedCapture" : "ranged");
-    else put(sq, occ && occ.color !== piece.color ? "capture" : "attack");
+    put(sq, ranged ? "ranged" : "attack");
   }
 
   return [...targets.values()];
