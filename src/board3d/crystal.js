@@ -17,12 +17,12 @@ vec4 crystal(vec3 n, vec3 v, vec3 l, vec3 body, float clear, float glow, float s
     // A whole piece. Its head tells which piece it is, so that is the clean, bright part, and the foot is smoky.
     // Creases and the outline are drawn in gray-blue shade. The light bands inside stay faint, most of all on the head.
     float key = max(0.0, dot(n, vec3(-.387, .774, .506))), side = max(0.0, dot(n, vec3(.6, .3, -.74)));
-    float day = .25 + .84 * key * (.25 + .75 * sun) + .16 * side;
+    float day = .42 + .66 * key * (.25 + .75 * sun) + .16 * side;
     float bend = .5 + .5 * sin(4.6 * t.x - 6.4 * t.y + 3.0 * t.z + l.y * 4.6 + seed * 6.0), head = smoothstep(.34, .70, up);
     vec3 tint = mix(vec3(1.0), (q - .58) * 2.5, mix(.30, .10, head));
-    vec3 ice = mix(vec3(.13,.165,.215), vec3(.80,.84,.89), smoothstep(.12, .64, up)) * tint * day * mix(1.0, mix(.55, 1.30, smoothstep(.04, .86, bend)), mix(.55, .16, head));
-    float rim = smoothstep(.02, .48, nv), deep = smoothstep(.40, .94, open);
-    ice *= mix(vec3(.13, .16, .21), vec3(1.0), rim) * mix(vec3(.09,.12,.17), vec3(1.0), deep);
+    vec3 ice = mix(vec3(.17,.21,.265), vec3(.80,.84,.89), smoothstep(.10, .62, up)) * tint * day * mix(1.0, mix(.55, 1.30, smoothstep(.04, .86, bend)), mix(.55, .16, head));
+    float rim = smoothstep(.02, .44, nv), deep = smoothstep(.34, .90, open);
+    ice *= mix(vec3(.13, .16, .21), vec3(1.0), rim) * mix(vec3(.13,.17,.23), vec3(1.0), deep);
     c = mix(c, ice, line); s *= mix(1.0, .50 * deep * (.35 + .65 * sun) * mix(.8, 1.0, head), line);
   }
   return vec4(c + vec3(s) + mix(q, vec3(1.0), .35) * glow, clamp(mix(clear, 1.0, f) + s + glow * .5, 0.0, 1.0));
