@@ -33,6 +33,8 @@ import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
 import { EmailAsk } from "@/components/EmailAsk";
 import { emailAskAudience, type EmailAskAudience } from "@/lib/email-ask";
+import { FirstGame } from "@/components/prompts/FirstGame";
+import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -271,16 +273,25 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each finished game
   }, [beaten]);
 
-  // After a full game, not one they gave up on, ask about email now and then.
+  // One thing to ask at the end, or nothing. A player's first game gets its own
+  // reminder. After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
+  const [firstGame, setFirstGame] = useState<Progress | null>(null);
   useEffect(() => {
-    if (!terminal || outcome?.reason === "resign") { setAskEmail(null); return; }
+    setAskEmail(null);
+    setFirstGame(null);
+    if (!terminal || !started) return;
     let cancelled = false;
-    emailAskAudience()
-      .then((who) => { if (!cancelled) setAskEmail(who); })
-      .catch(() => {});
+    (async () => {
+      const progress = await myProgress().catch(() => null);
+      if (cancelled) return;
+      if (reminderFits("first-game", progress)) return setFirstGame(progress);
+      if (outcome?.reason === "resign") return;
+      const who = await emailAskAudience();
+      if (!cancelled) setAskEmail(who);
+    })().catch(() => {});
     return () => { cancelled = true; };
-  }, [terminal, outcome?.reason]);
+  }, [terminal, started, outcome?.reason]);
 
   // Persist the finished solo game once (if the user is signed in).
   const recordSoloFn = useServerFn(recordSoloGame);
@@ -494,6 +505,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
+              {firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
               {askEmail && (
                 <div className="rounded-lg border p-3">
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />

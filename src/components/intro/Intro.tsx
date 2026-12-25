@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { hasPlayedBefore, hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { SETS } from "@/looks/catalog";
 import { VariantLooks } from "@/looks/context";
@@ -166,11 +167,10 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
 
 /** Opens the intro once, for someone who has never played on this device. */
 export function FirstVisitIntro() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!hasSeenTutorial(INTRO_ID) && !hasPlayedBefore()) setOpen(true);
-  }, []);
-  return open ? <IntroDialog open onClose={() => setOpen(false)} /> : null;
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => setOpen(!hasSeenTutorial(INTRO_ID) && !hasPlayedBefore()), []);
+  const show = usePromptTurn("intro", open);
+  return show ? <IntroDialog open onClose={() => { promptClosed("intro"); setOpen(false); }} /> : null;
 }
 
 export const hasSeenIntro = () => hasSeenTutorial(INTRO_ID);

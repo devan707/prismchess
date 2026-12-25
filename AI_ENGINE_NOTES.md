@@ -304,3 +304,12 @@ See `KNOWN_ISSUES.md` for the maintained list. As of the last audit:
   the suite. The fixtures are the source of truth — do not "fix" the
   engine by tuning until the live game stops failing; the fixture must
   fail first.
+
+## The opponent that ships with a game
+
+- `src/game/ai/official.ts`: what a maker trained, in the shape that ships. `cleanOfficial` limits every number and string, because it comes from other people's devices.
+- A new shared game takes its trained opponent along. For a game that's already out, the maker adds a newer one with "Put this opponent in the game" under Practice, in the builder or on the game's setup screen.
+- The order the computer uses: the player's own copy, then the game's opponent, then the old saved lessons. Practice starts from the same place. An opponent trained on a different version of the board is ignored.
+- A player's own copy stays on their device. Nobody else can see it or change it, and a newer opponent from the maker doesn't replace it. "Forget this practice" goes back to the game's own.
+- Table `game_opponents`: anyone who can see the game can read it, only the game's maker can write it, and it goes when the game is deleted.
+- Games that come with Prism Chess keep theirs in `official-builtin.ts`. A version goes in there only after a separate, bigger match shows it plays better.

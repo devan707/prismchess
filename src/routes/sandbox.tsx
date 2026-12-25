@@ -27,7 +27,9 @@ import {
 } from "@/game/design";
 import { copyLessons, keepDraftLessons } from "@/game/ai/playbook";
 import { stopPractice } from "@/game/ai/practice-run";
-import { boardCode, copyTraining } from "@/game/ai/training";
+import { officialFrom } from "@/game/ai/official";
+import { boardCode, copyTraining, loadTraining } from "@/game/ai/training";
+import { shipGameOpponent } from "@/lib/opponent.functions";
 import { PracticePanel } from "@/components/designer/PracticePanel";
 import { startOf } from "@/lib/playable";
 import { saveSavedGame } from "@/game/library";
@@ -80,6 +82,7 @@ function Sandbox() {
   const suggestDesc = useServerFn(suggestGameDescription);
   const genTutorial = useServerFn(generateGameTutorial);
   const publish = useServerFn(publishGame);
+  const ship = useServerFn(shipGameOpponent);
   const fetchMyGame = useServerFn(getMyPublishedGame);
   const fetchPublicGame = useServerFn(getPublishedGame);
   const [publishing, setPublishing] = useState(false);
@@ -447,6 +450,14 @@ function Sandbox() {
       setPublishedGameId(res.id);
       copyLessons(draftId(design), `published:${res.id}`);
       copyTraining(draftId(design), `published:${res.id}`);
+      // What was trained here goes along with a new game. For a game that's already out, the
+      // maker decides that under Practice.
+      const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
+      if (trained?.learned) {
+        await ship({ data: { gameId: res.id, opponent: { ...trained } } }).catch(() => {
+          toast.message("The game is shared, but its trained opponent didn't go along. You can add it under Practice.");
+        });
+      }
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
@@ -625,7 +636,13 @@ function Sandbox() {
               />
             </TabsContent>
             <TabsContent value="practice" className="mt-4">
-              <PracticePanel id={draftId(design)} design={design} problem={validationError} />
+              <PracticePanel
+                id={draftId(design)}
+                design={design}
+                problem={validationError}
+                shipTo={publishedGameId ? { gameId: publishedGameId, name: saveName.trim() || "this game" } : null}
+                shipsOnShare={!publishedGameId}
+              />
             </TabsContent>
             <TabsContent value="save" className="space-y-4">
               <div className="space-y-1.5">

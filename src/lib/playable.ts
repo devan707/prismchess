@@ -19,6 +19,8 @@ export interface PlayableGame {
   /** Its own page, with the story and the comments. */
   page?: string;
   by?: string | null;
+  /** The account that made it, for a shared game. */
+  makerId?: string;
 }
 
 export const STANDARD_GAME = `builtin:${STANDARD_ID}`;
@@ -55,6 +57,7 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
       cover: game.cover_url,
       page: `/g/${game.slug}`,
       by: author ? (author.display_name ?? author.username) : null,
+      makerId: game.author_id,
     };
   }
   // A board from the sandbox or the forum, put there by whoever sent the player here.
