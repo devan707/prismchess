@@ -507,7 +507,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   );
 
   return (
-    <div className="grid lg:grid-cols-[1fr_280px] gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_280px] gap-6">
       <div className="space-y-6">
         {resumed && (
           <div role="status" className="flex items-center justify-between gap-2 text-sm">
