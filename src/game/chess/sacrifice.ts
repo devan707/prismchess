@@ -8,7 +8,7 @@ import { worth } from "./notation";
  * What the side to move wins on one square if both sides keep taking there,
  * cheapest piece first, and either may stop. In pawns.
  */
-function winsOn(s: GameState, r: number, c: number): number {
+export function winsOn(s: GameState, r: number, c: number): number {
   const takers = allLegalMoves(s).filter((m) => m.captured && m.to.r === r && m.to.c === c);
   if (takers.length === 0) return 0;
   const m = takers.reduce((a, b) => (worth(b.piece) < worth(a.piece) ? b : a));
