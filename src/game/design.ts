@@ -301,6 +301,8 @@ export interface CurrentGameMeta {
   tutorial?: { slides: Array<{ title: string; body?: string; bullets?: string[]; pieceId?: string }> };
   /** What the player chose before the game. */
   setup?: ChessSetup;
+  /** Set for a game begun from "Try 3D": it has its own board, kept under this name. */
+  board3d?: string;
 }
 export function saveCurrentMeta(meta: CurrentGameMeta) {
   try { sessionStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}
