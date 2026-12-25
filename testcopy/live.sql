@@ -44,3 +44,6 @@ VALUES ('00000000-0000-4000-8000-00000000f0ff', '00000000-0000-4000-8000-0000000
 INSERT INTO public.reports (reporter_id, target_type, target_id, reason)
 SELECT id, 'forum_topic', '00000000-0000-4000-8000-00000000f0ff', 'Spam' FROM auth.users
 WHERE id IN ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004');
+
+-- Everyone but Penny has seen the newest terms, so the notice doesn't cover each page we look at.
+UPDATE public.profiles SET tos_version = '2026-12-25', privacy_version = '2026-12-25' WHERE onboarded AND id <> '00000000-0000-4000-8000-000000000003';
