@@ -39,7 +39,7 @@ export function PostFoot({ post, title, replies, onTap, joinTo, here }: {
   here?: boolean;
 }) {
   const said = `${replies} ${replies === 1 ? "reply" : "replies"}`;
-  const inside = <><MessageSquare className="h-4 w-4" aria-hidden /> {short(replies)}</>;
+  const inside = <><MessageSquare className="h-4 w-4" aria-hidden /> {replies > 0 && short(replies)}</>;
   return (
     <div className="flex items-start justify-between gap-2 px-3 pb-2 pt-2">
       <div className="min-w-0 pt-1.5"><Reactions post={post} what="post" onTap={onTap} joinTo={joinTo} /></div>

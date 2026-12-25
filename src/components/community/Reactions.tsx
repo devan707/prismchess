@@ -43,19 +43,19 @@ export function Reactions({ post, what, onTap, joinTo }: {
   if (joinTo) {
     const faces = REACTIONS.filter((r) => n(r.code) > 0);
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         {[{ code: "heart", face: <Heart className="h-3.5 w-3.5" aria-hidden />, name: "Like", n: post.like_count }, ...faces.map((r) => ({ ...r, n: n(r.code) }))].map((r) => (
           <Link key={r.code} to={joinTo as never} search={{ redirect: href } as never} className="react" aria-label={`${r.name}, ${r.n} so far. Sign in to react to this ${what}`}>
-            <span className="text-sm leading-none">{r.face}</span> {short(r.n)}
+            <span className="text-sm leading-none">{r.face}</span> {r.n > 0 && short(r.n)}
           </Link>
         ))}
       </div>
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1">
       <button type="button" className={`react ${post.liked_by_me ? "text-heart" : ""}`} aria-pressed={post.liked_by_me} aria-label={`Like this ${what}, ${post.like_count} so far`} onClick={() => onTap("heart")}>
-        <Heart className={`h-3.5 w-3.5 ${post.liked_by_me ? "fill-current text-heart" : ""}`} aria-hidden /> {short(post.like_count)}
+        <Heart className={`h-3.5 w-3.5 ${post.liked_by_me ? "fill-current text-heart" : ""}`} aria-hidden /> {post.like_count > 0 && short(post.like_count)}
       </button>
       {REACTIONS.map(({ code, face, name }) => (n(code) > 0 || open) && (
         <button key={code} type="button" className="react" aria-pressed={post.mine.includes(code)} aria-label={`${name}, ${n(code)} so far`} title={name} onClick={() => { onTap(code); setOpen(false); }}>

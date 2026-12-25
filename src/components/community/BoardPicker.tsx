@@ -113,8 +113,8 @@ function Moment({ game, onPick, onClose }: { game: HistoryEntry; onPick: (b: Pic
       {problem ? <EmptyState art="lost" title="Can't use this one" line={problem} /> : !got ? (
         <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
       ) : (
-        <div className="space-y-3">
-          {state && <VariantLooks art={got.design.art}><Board quiet disabled state={state} humanColor={state.turn} flipped={state.turn === "b"} legalFor={() => []} onMove={() => false} /></VariantLooks>}
+        <div className="space-y-3 [&>.grid]:mx-auto">
+          {state && <VariantLooks art={got.design.art}><Board quiet disabled state={state} humanColor={state.turn} flipped={false} legalFor={() => []} onMove={() => false} /></VariantLooks>}
           <div className="grid grid-cols-4 gap-2">
             {step(0, "To the start", ChevronsLeft)}
             {step(at - 1, "One move back", ChevronLeft)}
