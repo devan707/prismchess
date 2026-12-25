@@ -363,7 +363,7 @@ const Loading = () => <p role="status" className="py-8 text-center text-sm text-
 function SignInPrompt({ msg }: { msg: string }) {
   return (
     <EmptyState title="You're not signed in" line={msg}>
-      <Button asChild><Link to="/auth">Sign in</Link></Button>
+      <Button asChild><Link to="/auth" search={{ redirect: "/create" } as never}>Sign in</Link></Button>
     </EmptyState>
   );
 }

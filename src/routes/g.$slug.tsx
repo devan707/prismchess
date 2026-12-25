@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,7 @@ function SharedGamePage() {
   const { game, author, remixedFrom } = data;
 
   const handleLike = async () => {
-    if (!meId) { navigate({ to: "/auth" }); return; }
+    if (!meId) { navigate(signInTo()); return; }
     try {
       const r = await like({ data: { gameId: game.id } });
       setLiked(r.liked);
@@ -123,7 +124,7 @@ function SharedGamePage() {
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!meId) { navigate({ to: "/auth" }); return; }
+    if (!meId) { navigate(signInTo()); return; }
     const text = body.trim();
     if (!text || busy) return;
     setBusy(true);
@@ -180,7 +181,7 @@ function SharedGamePage() {
           {game.cover_url && (
             <GameCover name={game.name} id={`pub:${game.id}`} src={game.cover_url} as="h2" className="mb-3 aspect-[1200/630] w-full rounded-md" />
           )}
-          <p className="text-sm whitespace-pre-wrap">{game.description}</p>
+          <p className="text-sm whitespace-pre-wrap break-words">{game.description}</p>
 
           {game.design ? (
             <div className="mt-4">
@@ -258,7 +259,7 @@ function SharedGamePage() {
               <Button type="submit" disabled={busy || !body.trim()}>Post comment</Button>
             </form>
           ) : (
-            <p className="text-sm text-muted-foreground mb-4"><Link to="/auth" className="underline">Sign in</Link> to like and comment.</p>
+            <p className="text-sm text-muted-foreground mb-4"><Link to="/auth" search={{ redirect: `/g/${slug}#comments` } as never} className="underline">Sign in</Link> to like and comment.</p>
           )}
           {comments.length === 0 ? (
             <p className="text-sm text-muted-foreground">No comments yet. Be the first.</p>
@@ -295,7 +296,7 @@ function SharedGamePage() {
                       )}
                     </div>
                   </div>
-                  <p className="text-sm whitespace-pre-wrap">{c.body}</p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{c.body}</p>
                   <HiddenNote hidden={c.is_hidden} />
                 </li>
               ))}
