@@ -14,7 +14,7 @@ const pictureFor = (name: string) => {
   return g && menuPicture(g.id);
 };
 
-/** Games in progress, your move first, then what you played against the computer. */
+/** Games in progress, your move first, then what you played on this device. */
 export function YourGames({ matches, recent, signedIn }: { matches: Match[]; recent: RecentGame[]; signedIn: boolean }) {
   const going = goingOn(matches).slice(0, 8);
   const again = recent.slice(0, 3);
@@ -59,7 +59,7 @@ function Tile({ name, who, alone, children }: { name: string; who: string; alone
 function Again({ game, alone }: { game: RecentGame; alone: boolean }) {
   return (
     <div className={TILE(alone)}>
-      <Tile name={game.name} who="vs the computer" alone={alone}>
+      <Tile name={game.name} who={game.both ? "Both sides here" : "vs the computer"} alone={alone}>
         <Button asChild size="sm" variant="secondary" className="min-h-11 w-full max-w-48">
           <Link {...startOf(game.id)} aria-label={`Play ${game.name} again`}>Play again</Link>
         </Button>

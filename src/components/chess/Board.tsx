@@ -22,6 +22,8 @@ const SECOND_STEP = "second-step";
 interface BoardProps {
   state: GameState;
   humanColor: "w" | "b";
+  /** The side nearest the player, when that isn't always the one they move. */
+  bottom?: "w" | "b";
   flipped: boolean;
   /** No sounds: this is a second look at a game that has its own board. */
   quiet?: boolean;
@@ -44,7 +46,7 @@ interface BoardProps {
   showHints?: boolean;
 }
 
-export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore }: BoardProps) {
+export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore }: BoardProps) {
   const { board: theme } = useLooks();
   const fx = useMoveFx(state, quiet);
   const [selected, setSelected] = useState<Square | null>(null);
@@ -101,7 +103,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
 
   // Where a square sits on screen, and how the piece that just moved gets there.
   // What plays for each move is decided in src/fx/plan.ts.
-  const turned = (humanColor === "w") === flipped;
+  const turned = (bottom === "w") === flipped;
   const dispR = (r: number) => (turned ? r : rows - 1 - r);
   const dispC = (c: number) => (turned ? cols - 1 - c : c);
   const arrive = (sq: Square, m: Motion): React.CSSProperties => {
@@ -232,8 +234,8 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
 
   const rowIndices = Array.from({ length: rows }, (_, i) => i);
   const colIndices = Array.from({ length: cols }, (_, i) => i);
-  const displayRows = (humanColor === "w" ? rowIndices.slice().reverse() : rowIndices.slice());
-  const displayCols = (humanColor === "w" ? colIndices : colIndices.slice().reverse());
+  const displayRows = (bottom === "w" ? rowIndices.slice().reverse() : rowIndices.slice());
+  const displayCols = (bottom === "w" ? colIndices : colIndices.slice().reverse());
   if (flipped) { displayRows.reverse(); displayCols.reverse(); }
 
   // Prism aura: all king-distance-1 neighbors of every Prism on the board.
@@ -408,8 +410,8 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           const isLast = last && (last.from && last.from.r === r && last.from.c === c) || (last && last.to.r === r && last.to.c === c);
           const isCheck = checkSquares.some((k) => k.r === r && k.c === c);
 
-          const showFile = (humanColor === "w" ? r === 0 : r === rows - 1);
-          const showRank = (humanColor === "w" ? c === 0 : c === cols - 1);
+          const showFile = (bottom === "w" ? r === 0 : r === rows - 1);
+          const showRank = (bottom === "w" ? c === 0 : c === cols - 1);
           const fileLabel = "abcdefghijkl"[c];
           const rankLabel = String(r + 1);
 
