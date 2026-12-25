@@ -15,7 +15,7 @@ export function Doors() {
       <Door to="/create" name="Create" line="Invent a piece or a whole game."
         art={
           <span aria-hidden className="absolute inset-x-0 top-[10%] flex justify-center">
-            {[jester, octopus, owl].map((src, i) => <img key={i} src={src} alt="" className={`w-[42%] object-contain ${i === 1 ? "z-[1] -mx-[9%] mt-[5%]" : ""}`} />)}
+            {[jester, octopus, owl].map((src, i) => <img key={i} src={src} alt="" className={`w-[42%] object-contain sm:w-[30%] ${i === 1 ? "-mx-[9%] mt-[5%] sm:mx-0" : ""}`} />)}
           </span>
         }
       />
