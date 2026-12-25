@@ -58,7 +58,7 @@ function ForumPage() {
       title="Forum"
       back="/discover"
       intro="Talk strategy, share games and ask questions."
-      actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New topic</Link></Button>}
+      actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New post</Link></Button>}
     >
       <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2">
         {SECTIONS.map(({ value, label }) => (

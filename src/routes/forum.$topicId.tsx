@@ -1,27 +1,28 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createReply, deletePost, editPost, getTopic, readTopic, toggleLike, type ForumTopicPage } from "@/lib/forum.functions";
+import { createReply, deletePost, editPost, getTopic, readTopic, type ForumTopicPage } from "@/lib/forum.functions";
 import { adminDeleteForumReply, adminDeleteForumTopic } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
-import { Byline, EditBox, errorText, LikeButton, Loading, PostingAs, TopicLabels } from "@/components/forum/parts";
+import { changeKept, forgetFeed } from "@/components/community/feed-store";
+import { PostFoot, WithPost } from "@/components/community/PostCard";
+import { PostMenu } from "@/components/community/PostMenu";
+import { useReacting } from "@/components/community/Reactions";
+import { Replies } from "@/components/community/Replies";
+import { Byline, EditBox, errorText, Loading, PostingAs, TopicLabels } from "@/components/forum/parts";
 import { FirstPost } from "@/components/prompts/FirstPost";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
-import { Gamepad2, Pencil, Play, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
+import { oneLine } from "@/lib/feed";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { markLinkRead } from "@/lib/notifications.functions";
-import { putOnBoard, startOf } from "@/lib/playable";
-import type { Design } from "@/game/types";
 import { PostBody } from "@/components/announcements/PostBody";
 import { HiddenNote } from "@/components/HiddenNote";
-import { ReportDialog } from "@/components/social/ReportDialog";
-import { SharedCard } from "@/components/social/SharedCard";
 
 export const Route = createFileRoute("/forum/$topicId")({
   // As on the list: only the first page someone opens comes with its topic.
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/forum/$topicId")({
     const topic = loaderData?.page?.topic;
     if (!topic) return { meta: [{ title: "Forum · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
     const title = `${topic.title} · Prism Chess`;
-    const description = topic.body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 160);
+    const description = oneLine(topic.body).slice(0, 160) || "A post in the Prism Chess forum.";
     return {
       meta: [
         { title },
@@ -69,7 +70,6 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   const fetchAsPlayer = useServerFn(getTopic);
   const fetchAsVisitor = useServerFn(readTopic);
   const reply = useServerFn(createReply);
-  const like = useServerFn(toggleLike);
   const edit = useServerFn(editPost);
   const remove = useServerFn(deletePost);
   const staffDelReply = useServerFn(adminDeleteForumReply);
@@ -98,23 +98,19 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   const ready = !!first && !canPost;
   useEffect(() => { if (viewer && !ready) void load(); }, [viewer, ready, load]);
 
-  const onLike = async (type: Kind, id: string) => {
-    const flip = () => setData((d) => {
-      if (!d) return d;
-      const f = <T extends { id: string; liked_by_me: boolean; like_count: number }>(p: T): T =>
-        p.id === id ? { ...p, liked_by_me: !p.liked_by_me, like_count: p.like_count + (p.liked_by_me ? -1 : 1) } : p;
-      return { ...d, topic: f(d.topic), replies: d.replies.map(f) };
-    });
-    flip();
-    try { await like({ data: { targetType: type, targetId: id } }); } catch (e) { flip(); toast.error(errorText(e)); }
-  };
+  const onTap = useReacting((id, to) => {
+    setData((d) => d && { ...d, topic: d.topic.id === id ? to(d.topic) : d.topic, replies: d.replies.map((r) => (r.id === id ? to(r) : r)) });
+    changeKept(id, to);
+  });
 
   const onEdit = async (type: Kind, id: string, text: string) => {
     try {
       await edit({ data: { type, id, body: text } });
       setEditing(null);
+      forgetFeed();
       await load();
-    } catch (e) { toast.error(errorText(e)); }
+      return true;
+    } catch (e) { toast.error(errorText(e)); return false; }
   };
 
   const onDelete = async (type: Kind, id: string) => {
@@ -127,33 +123,30 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
     if (!sure) return;
     try {
       await remove({ data: { type, id } });
+      forgetFeed();
       if (type === "topic") void navigate({ to: "/forum" });
       else await load();
     } catch (e) { toast.error(errorText(e)); }
   };
 
+  /** True once it's posted. `answers` is the reply it goes under. */
+  const say = async (text: string, answers?: string) => {
+    try {
+      await reply({ data: { topicId, body: text, answers } });
+      forgetFeed();
+      toast.success("Reply posted");
+      await load();
+      return true;
+    } catch (err) {
+      toast.error(errorText(err));
+      return false;
+    }
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    try {
-      await reply({ data: { topicId, body: body.trim() } });
-      setBody("");
-      toast.success("Reply posted");
-      await load();
-    } catch (err) {
-      toast.error(errorText(err));
-    } finally { setBusy(false); }
-  };
-
-  const playGame = (design: unknown) => {
-    try {
-      // Without its own name the board would carry the last game's.
-      const id = `topic:${topicId}`;
-      putOnBoard({ id, name: data?.topic.shared_design_name ?? "Custom game", design: design as Design });
-      void navigate(startOf(id));
-    } catch {
-      toast.error("Couldn't load that game.");
-    }
+    if (await say(body.trim())) setBody("");
+    setBusy(false);
   };
 
   if (gone) {
@@ -172,78 +165,55 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   }
   const { topic, replies, me, hidden } = data;
 
-  /** Like, then edit and delete on your own post, or report on someone else's. */
-  const footer = (type: Kind, post: { id: string; author_id: string | null; liked_by_me: boolean; like_count: number }) => (
-    <div className="-mx-2 mt-1 flex items-center justify-between">
-      <LikeButton liked={post.liked_by_me} count={post.like_count} what={type} onClick={() => void onLike(type, post.id)} joinTo={canPost ? undefined : joinPath(viewer)} />
-      <span className="inline-flex items-center gap-1">
-        {!canPost ? null : me?.id === post.author_id ? (
-          <>
-            <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Edit your ${type}`} onClick={() => setEditing(post.id)}><Pencil className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Delete your ${type}`} onClick={() => void onDelete(type, post.id)}><Trash2 className="h-4 w-4" /></Button>
-          </>
-        ) : (
-          <>
-            <ReportDialog targetType={type === "topic" ? "forum_topic" : "forum_reply"} targetId={post.id} />
-            <AdminMenu
-              show={isModOrAdmin}
-              actions={[
-                type === "topic"
-                  ? { label: "Delete topic", destructive: true, confirm: "Delete this topic and all its replies?", onClick: async () => { await staffDelTopic({ data: { topicId: post.id } }); void navigate({ to: "/forum" }); } }
-                  : { label: "Delete reply", destructive: true, confirm: "Delete this reply?", onClick: async () => { await staffDelReply({ data: { replyId: post.id } }); await load(); } },
-              ]}
-            />
-          </>
-        )}
-      </span>
-    </div>
-  );
+  const joinTo = canPost ? undefined : joinPath(viewer);
+  const onBlocked = () => { forgetFeed(); void load(); };
+  const mine = !!me && me.id === topic.author_id;
 
   return (
-    <div className="space-y-6">
-      <article className="prism-panel rounded-xl border p-4 pb-1 sm:p-5 sm:pb-2">
-        <TopicLabels kind={topic.update_kind} featured={topic.is_featured} />
-        <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
-        <div className="mt-3"><Byline author={topic.author} at={topic.created_at} edited={!!topic.edited_at} /></div>
-        {editing === topic.id
-          ? <EditBox body={topic.body} onSave={(t) => onEdit("topic", topic.id, t)} onCancel={() => setEditing(null)} />
-          : <div className="mt-4 break-words"><PostBody body={topic.body} pictures={topic.pictures} /></div>}
-        {topic.shared ? <SharedCard card={topic.shared} /> : (topic.shared_design || (!canPost && topic.shared_design_name)) && (
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
-            <span className="inline-flex min-w-0 items-center gap-2 text-sm">
-              <Gamepad2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-              <strong className="truncate">{topic.shared_design_name ?? "Custom game"}</strong>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <article className="prism-panel rounded-xl border">
+        <div className="flex items-start gap-1 pl-3 pr-1 pt-2.5">
+          <div className="min-w-0 flex-1"><Byline author={topic.author} at={topic.created_at} edited={!!topic.edited_at} /></div>
+          {canPost && !mine && (
+            <AdminMenu show={isModOrAdmin} actions={[{ label: "Delete topic", destructive: true, confirm: "Delete this topic and all its replies?", onClick: async () => { await staffDelTopic({ data: { topicId } }); forgetFeed(); void navigate({ to: "/forum" }); } }]} />
+          )}
+          {canPost && (
+            <span className="-mt-1.5">
+              <PostMenu kind="topic" id={topic.id} own={mine} author={topic.author_id} name={topic.author?.name ?? "this player"} onEdit={() => setEditing(topic.id)} onDelete={() => void onDelete("topic", topic.id)} onBlocked={() => { forgetFeed(); void navigate({ to: "/forum" }); }} />
             </span>
-            {topic.shared_design ? (
-              <Button onClick={() => playGame(topic.shared_design)}><Play className="mr-1 h-4 w-4" /> Play</Button>
-            ) : (
-              <Button asChild variant="outline">
-                <Link to={joinPath(viewer) as never} search={{ redirect: `/forum/${topicId}` } as never}>Sign in to play</Link>
-              </Button>
-            )}
-          </div>
-        )}
-        <HiddenNote hidden={topic.is_hidden} />
-        {footer("topic", topic)}
+          )}
+        </div>
+        <div className="px-3 pt-3">
+          <TopicLabels kind={topic.update_kind} featured={topic.is_featured} />
+          <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
+          {editing === topic.id
+            ? <EditBox body={topic.body} onSave={async (t) => { await onEdit("topic", topic.id, t); }} onCancel={() => setEditing(null)} />
+            : topic.body && <div className="mt-3 break-words"><PostBody body={topic.body} pictures={topic.pictures} /></div>}
+          {(topic.board || topic.shared || topic.shared_design || topic.shared_design_name) && (
+            <div className="mt-4">
+              <WithPost topicId={topic.id} card={topic.shared} board={topic.board} own={topic.shared_design_name ?? (topic.shared_design ? "Custom game" : null)} joinTo={joinTo} />
+            </div>
+          )}
+          <HiddenNote hidden={topic.is_hidden} />
+        </div>
+        <PostFoot post={topic} title={topic.title} replies={replies.length} onTap={(code) => void onTap("topic", topic, code)} joinTo={joinTo} here />
       </article>
 
       <section id="replies" className="scroll-mt-20 space-y-2">
         <h2 className="title-section">
           {replies.length === 0 ? "No replies yet" : <>Replies <span className="font-sans text-base font-normal text-muted-foreground">{replies.length}</span></>}
         </h2>
-        <ul className="space-y-2">
-          {replies.map((r) => (
-            <li key={r.id} className="prism-panel rounded-xl border p-4 pb-1">
-              <Byline author={r.author} at={r.created_at} edited={!!r.edited_at} />
-              {editing === r.id
-                ? <EditBox body={r.body} onSave={(t) => onEdit("reply", r.id, t)} onCancel={() => setEditing(null)} />
-                : <div className="mt-3 break-words"><PostBody body={r.body} /></div>}
-              {r.shared && <SharedCard card={r.shared} />}
-              <HiddenNote hidden={r.is_hidden} />
-              {footer("reply", r)}
-            </li>
-          ))}
-        </ul>
+        <Replies
+          replies={replies}
+          me={canPost ? me : null}
+          joinTo={joinTo}
+          say={say}
+          onTap={(r, code) => void onTap("reply", r, code)}
+          onEdit={(id, text) => onEdit("reply", id, text)}
+          onDelete={(id) => void onDelete("reply", id)}
+          onBlocked={onBlocked}
+          staff={isModOrAdmin ? (id) => [{ label: "Delete reply", destructive: true, confirm: "Delete this reply?", onClick: async () => { await staffDelReply({ data: { replyId: id } }); await load(); } }] : undefined}
+        />
         {hidden > 0 && (
           <p className="px-1 text-xs text-muted-foreground">
             {hidden === 1 ? "1 reply is hidden" : `${hidden} replies are hidden`} because you blocked who wrote {hidden === 1 ? "it" : "them"}.

@@ -499,8 +499,16 @@ export type Database = {
         }
         Relationships: []
       }
+      forum_reactions: {
+        Row: { code: string; created_at: string; id: number; reply_id: string | null; topic_id: string | null; user_id: string }
+        Insert: { code: string; created_at?: string; id?: never; reply_id?: string | null; topic_id?: string | null; user_id: string }
+        Update: { code?: string; created_at?: string; id?: never; reply_id?: string | null; topic_id?: string | null; user_id?: string }
+        Relationships: []
+      }
       forum_replies: {
         Row: {
+          reaction_counts: Json
+          under: string[]
           author_id: string
           body: string
           created_at: string
@@ -515,6 +523,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          reaction_counts?: Json
+          under?: string[]
           author_id: string
           body: string
           created_at?: string
@@ -529,6 +539,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          reaction_counts?: Json
+          under?: string[]
           author_id?: string
           body?: string
           created_at?: string
@@ -554,6 +566,8 @@ export type Database = {
       }
       forum_topics: {
         Row: {
+          reaction_counts: Json
+          shared_position: Json | null
           author_id: string
           body: string
           category: string | null
@@ -579,6 +593,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          reaction_counts?: Json
+          shared_position?: Json | null
           author_id: string
           body: string
           category?: string | null
@@ -604,6 +620,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          reaction_counts?: Json
+          shared_position?: Json | null
           author_id?: string
           body?: string
           category?: string | null
