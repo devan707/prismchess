@@ -250,7 +250,7 @@ describe("the lower levels choose like a person", () => {
     taste: 0.05,
     worst: 0.35,
     book: 0,
-    alert: { depth: 2, most: 0.1 },
+    alert: { depth: 2, pawns: 1 },
   };
   const s = play("e2e4 e7e5 g1f3 b8c6 a2a3 a7a6 h2h3 h7h6");
 
