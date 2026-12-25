@@ -144,11 +144,10 @@ const LEGEND: [Marker, string][] = [
   ["ranged", "Shoots"],
 ];
 
-/** The most squares a shot can go, and one more way to the other side. */
+/** Room for the longest shot, 10 squares, on both sides. */
 const LARGEST = 21;
 
 export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }: Props) {
-
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? [];
   const special = specsForSpecial(def);
@@ -297,9 +296,9 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
               className="relative flex items-center justify-center aspect-square text-stone-900"
               style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
             >
-              {isCenter && <span className="text-base leading-none">●</span>}
+              {isCenter && <span className="absolute inset-0 m-auto h-2 w-2 max-w-[80%] rounded-full bg-stone-900" />}
               {!isCenter && shots.has(key) && <ShootMark className="absolute inset-0 m-auto h-[70%] w-[70%]" />}
-              {!isCenter && (kind && shots.has(key) ? <span className="absolute bottom-0 right-0 flex rounded-full bg-background p-px [&>span]:w-1.5 [&>span]:max-w-none">{dot(kind, isCond)}</span> : dot(kind, isCond))}
+              {!isCenter && (kind && shots.has(key) ? <span className="absolute bottom-0 right-0 flex w-[38%] rounded-full bg-background p-px [&>span]:w-full [&>span]:max-w-none">{dot(kind, isCond)}</span> : dot(kind, isCond))}
             </div>
           );
         })}
