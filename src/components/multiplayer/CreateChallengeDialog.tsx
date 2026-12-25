@@ -166,8 +166,8 @@ export function CreateChallengeDialog({
 /** The game this challenge is for, with a look inside it and a way to pick another. */
 function GameRow({ game, onLook, onChange }: { game: GamePick; onLook: () => void; onChange: () => void }) {
   return (
-    <section className="space-y-2">
-      <h2 className="title-section">Game</h2>
+    <section>
+      <h2 className="sr-only">Game</h2>
       <Card className="flex overflow-hidden">
         <GameCover as="p" name={game.name} id={game.id} src={game.cover} className="w-28 shrink-0" lines={3} />
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3">
