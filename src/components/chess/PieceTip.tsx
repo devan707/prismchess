@@ -8,6 +8,7 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Piece, PieceDef } from "@/game/types";
 import { getPiecePoints } from "@/game/pieceValue";
 import { useBackCloses } from "@/hooks/useBackCloses";
+import { cardRead } from "@/hooks/usePieceHint";
 import { cn } from "@/lib/utils";
 import { buildDiagram } from "./diagrams";
 import { MoveDiagram } from "./MoveDiagram";
@@ -71,11 +72,14 @@ export function PieceTip({
   piece,
   def,
   more = def.description,
+  hint,
 }: {
   piece: Piece;
   def: PieceDef;
   /** The whole text about it, for the sheet. */
   more?: string;
+  /** Says that a tap shows more, for someone who hasn't found the card yet. */
+  hint?: boolean;
 }) {
   const name = nameOf(piece, def);
   const worth = worthOf(piece, def);
@@ -84,7 +88,7 @@ export function PieceTip({
   useBackCloses(open, close);
   const from = useRef<{ x: number; y: number } | null>(null);
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (o) cardRead(); }}>
       <SheetTrigger asChild>
         <button
           type="button"
@@ -93,17 +97,21 @@ export function PieceTip({
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-piece-tile">
             <PieceById id={piece.id} color={piece.color} def={def} className="h-7 w-7" />
           </span>
-          <span className="min-w-0 flex-1">
+          <span className={cn("min-w-0", !hint && "flex-1")}>
             {/* One line. What doesn't fit goes under it whole, out of sight, last things first. */}
             <span className="flex h-5 flex-wrap gap-x-1.5 overflow-hidden text-sm font-semibold leading-5">
               <span className="max-w-full truncate">{name}</span>
               <Gift id={piece.id} def={def} />
-              {worth && <span className="font-normal text-muted-foreground">{worth}</span>}
+              {worth && !hint && <span className="font-normal text-muted-foreground">{worth}</span>}
             </span>
             <span className="block truncate text-xs leading-4 text-muted-foreground">{inShort(def)}</span>
           </span>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-foreground/40 bg-secondary text-foreground">
-            <Info aria-hidden className="h-4 w-4" />
+          {/* "Tap for more" gets the room that the piece leaves: all of it, only "more", or none. */}
+          <span className={cn("flex h-7 min-w-7 flex-wrap items-center gap-x-1 overflow-hidden", hint ? "flex-1 flex-row-reverse" : "shrink-0")}>
+            <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-secondary text-foreground", hint ? "border-primary" : "border-foreground/40")}>
+              <Info aria-hidden className="h-4 w-4" />
+            </span>
+            {hint && ["more", "Tap for"].map((word) => <span key={word} className="h-7 shrink-0 whitespace-nowrap text-xs font-semibold leading-7 text-foreground">{word}</span>)}
           </span>
         </button>
       </SheetTrigger>

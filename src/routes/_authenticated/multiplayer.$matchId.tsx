@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
 import { GuideButton } from "@/components/chess/GuideButton";
+import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
+import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
@@ -49,7 +51,7 @@ import { END_REASON_LABEL } from "@/game/rules";
 import type { Square, Color, Move } from "@/game/types";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useMusic } from "@/audio/music";
-import { SoundSettings } from "@/components/audio/SoundSettings";
+import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
 import { VariantLooks } from "@/looks/context";
@@ -306,8 +308,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const heldDef = heldPiece && state.registry[heldPiece.id];
   useStillPage(oneScreen);
   const beside = useBeside(state) && oneScreen;
-  const Tip = beside ? PieceBeside : PieceTip;
-  const tip = tipsOn && heldPiece && heldDef ? <Tip piece={heldPiece} def={heldDef} /> : undefined;
+  const hint = usePieceHint(state, { picked: !!heldPiece, off: !tipsOn || !oneScreen, beside });
+  const tip = !tipsOn || !heldPiece || !heldDef ? undefined
+    : beside ? <PieceBeside piece={heldPiece} def={heldDef} />
+    : <PieceTip piece={heldPiece} def={heldDef} hint={hint.more} />;
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {
@@ -347,6 +351,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   return (
     <div className={`text-foreground ${oneScreen ? "game-screen" : "flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]"}`}>
       <PageBar title={match.design_name} note={<span role="status" className="text-foreground">{timeline.past ? `Looking back, move ${timeline.at} of ${timeline.last}` : banner}</span>} back={playingAsGuest ? "/" : "/multiplayer"}>
+        <SoundToggle />
         <AdminCancelMatchButton matchId={matchId} />
         {canAdd && amPlayer && (
           <Button variant="ghost" size="icon" aria-label="Add your opponent as a friend" title="Add your opponent as a friend" onClick={handleAddFriend}><UserPlus /></Button>
@@ -465,7 +470,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           running={bottomIsTurn}
           timeLeft={() => liveTimeRemaining(match, myColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
-          under={<Took state={timeline.shown} by={myColor} />}
+          under={hint.tap ? <TapHint /> : <Took state={timeline.shown} by={myColor} />}
         >
           {reservesFitBars(state) && (
             <BarReserves
@@ -549,6 +554,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             <MoveHistory state={state} />
                       </div>
         )}
+        {oneScreen && !beside && <LastMoves state={state} shown={timeline.shown} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
         {beside && (
           <div className="game-beside">
             {tip ?? <GameRecord state={state} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
@@ -612,7 +618,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
                 />
               </div>
               <div className="rounded-xl border p-3"><SoundSettings /></div>
-              <div className="border-y"><AnimationSwitch /></div>
+              <div className="divide-y border-y">{oneScreen && !beside && <LastMovesSwitch />}<AnimationSwitch /></div>
               {!standard && <div className="grid"><GuideButton id={matchId} name={match.design_name} design={match.design} /></div>}
             </div>
           </SheetContent>
