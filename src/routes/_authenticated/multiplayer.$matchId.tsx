@@ -24,9 +24,10 @@ import {
   liveTimeRemaining, useMultiplayerGame, type MatchEvent, type MatchSnapshot,
 } from "@/hooks/useMultiplayerGame";
 import { Took } from "@/components/chess/Took";
-import { MovesSheet } from "@/components/chess/MovesSheet";
+import { GameRecord, MovesSheet } from "@/components/chess/MovesSheet";
 import { TimelineTools } from "@/components/chess/TimelineTools";
-import { PieceTip } from "@/components/chess/PieceTip";
+import { PieceBeside, PieceTip } from "@/components/chess/PieceTip";
+import { useBeside } from "@/hooks/useBeside";
 import { useTimeline } from "@/hooks/useTimeline";
 import { boardShape } from "@/game/board";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
@@ -287,6 +288,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const heldPiece = held && timeline.shown.board[held.r]?.[held.c];
   const heldDef = heldPiece && state.registry[heldPiece.id];
   useStillPage(oneScreen);
+  const beside = useBeside(state) && oneScreen;
+  const Tip = beside ? PieceBeside : PieceTip;
+  const tip = tipsOn && heldPiece && heldDef ? <Tip piece={heldPiece} def={heldDef} /> : undefined;
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {
@@ -332,7 +336,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         )}
       </PageBar>
 
-      <main className={oneScreen ? "game-room" : "flex flex-1 flex-col items-center gap-3 p-3"}>
+      <main className={oneScreen ? "game-room" : "flex flex-1 flex-col items-center gap-3 p-3"} style={boardShape(state)}>
         {cutOff && !terminal && (
           <p role="status" className="w-full max-w-[min(92vw,640px)] prism-panel rounded-xl border px-3 py-2 text-center text-sm">
             Your connection dropped, so the board may be behind. Trying again.
@@ -384,7 +388,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           timeLeft={() => liveTimeRemaining(match, opponentColor)}
           lowAt={match.time_control === "3day" ? 0 : 30_000}
           under={<Took state={timeline.shown} by={myColor === "w" ? "b" : "w"} />}
-          instead={tipsOn && heldPiece && heldDef ? <PieceTip piece={heldPiece} def={heldDef} /> : undefined}
+          instead={beside ? undefined : tip}
         >
           {reservesFitBars(state) && <BarReserves state={timeline.shown} color={opponentColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
         </PlayerStrip>
@@ -522,6 +526,11 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           <div className="w-full board-width">
             <MoveHistory state={state} />
                       </div>
+        )}
+        {beside && (
+          <div className="game-beside">
+            {tip ?? <GameRecord state={state} names={{ w: playerWhiteName, b: playerBlackName }} onGo={timeline.go} />}
+          </div>
         )}
       </main>
 

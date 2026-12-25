@@ -6,6 +6,7 @@ import { movesInWords } from "@/game/explain";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Piece, PieceDef } from "@/game/types";
 import { getPiecePoints } from "@/game/pieceValue";
+import { cn } from "@/lib/utils";
 import { buildDiagram } from "./diagrams";
 import { MoveDiagram } from "./MoveDiagram";
 import { MagicMark, ShootMark } from "./MoveMarks";
@@ -26,6 +27,44 @@ function Gift({ id, def }: { id: string; def: PieceDef }) {
   );
 }
 
+const nameOf = (piece: Piece, def: PieceDef) => `${piece.color === "w" ? "White" : "Black"} ${def.name}`;
+const worthOf = (piece: Piece, def: PieceDef) => {
+  const points = getPiecePoints(piece.id, def);
+  return points ? `${points} ${points === 1 ? "point" : "points"}` : null;
+};
+
+/** The whole card: where it goes, in a picture and in words. */
+function PieceCard({ piece, def, more, className }: { piece: Piece; def: PieceDef; more?: string; className?: string }) {
+  const worth = worthOf(piece, def);
+  return (
+    <div className={cn("space-y-3", className)}>
+      {PIECE_LIBRARY[piece.id] && buildDiagram(piece.id) ? (
+        <MoveDiagram id={piece.id} color={piece.color} maxSize={220} />
+      ) : (
+        <div className="mx-auto w-[220px]">
+          <PieceReachPreview def={def} size={9} />
+        </div>
+      )}
+      <HowItMoves def={def} />
+      {more && <p className="text-sm">{more}</p>}
+      {worth && <p className="text-sm">Worth {worth}.</p>}
+    </div>
+  );
+}
+
+/** The card of the piece in hand, beside the board where there's room for it. */
+export function PieceBeside({ piece, def, more = def.description }: { piece: Piece; def: PieceDef; more?: string }) {
+  return (
+    <section aria-live="polite" className="prism-panel rounded-xl border p-4">
+      <h2 className="title-card flex items-center gap-2">
+        <PieceById id={piece.id} color={piece.color} def={def} className="h-9 w-9 shrink-0" />
+        {nameOf(piece, def)}
+      </h2>
+      <PieceCard piece={piece} def={def} more={more} className="mt-3" />
+    </section>
+  );
+}
+
 /** What the piece in hand does, in the space of a name bar. A tap opens the whole tip. */
 export function PieceTip({
   piece,
@@ -37,9 +76,8 @@ export function PieceTip({
   /** The whole text about it, for the sheet. */
   more?: string;
 }) {
-  const points = getPiecePoints(piece.id, def);
-  const name = `${piece.color === "w" ? "White" : "Black"} ${def.name}`;
-  const worth = points ? `${points} ${points === 1 ? "point" : "points"}` : null;
+  const name = nameOf(piece, def);
+  const worth = worthOf(piece, def);
   // A player's own piece can come with a long story. Its moves in plain words say it sooner.
   const short = movesInWords(def)?.join(" ") || def.description || def.movementSummary;
   return (
@@ -62,25 +100,16 @@ export function PieceTip({
               {short}
             </span>
           </span>
-          <Info aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-foreground/40 bg-secondary text-foreground">
+            <Info aria-hidden className="h-4 w-4" />
+          </span>
         </button>
       </SheetTrigger>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{name}</SheetTitle>
         </SheetHeader>
-        <div className="mt-4 space-y-3">
-          {PIECE_LIBRARY[piece.id] && buildDiagram(piece.id) ? (
-            <MoveDiagram id={piece.id} color={piece.color} maxSize={220} />
-          ) : (
-            <div className="w-[220px]">
-              <PieceReachPreview def={def} size={9} />
-            </div>
-          )}
-          <HowItMoves def={def} />
-          {more && <p className="text-sm">{more}</p>}
-          {worth && <p className="text-sm">Worth {worth}.</p>}
-        </div>
+        <PieceCard piece={piece} def={def} more={more} className="mt-4" />
       </SheetContent>
     </Sheet>
   );
