@@ -632,6 +632,13 @@ export async function makeBoard(
     fray = { value: 0 },
     cutV = { value: new THREE.Vector2(-9, 9) },
     cutX = { value: new THREE.Vector2(-9, 9) };
+  // Lets the graphics chip get finishes ready beside the page. Some never say that they're done,
+  // so the wait has an end: what isn't ready then gets ready when it is first drawn.
+  const prepared = (what) =>
+    Promise.race([
+      Promise.resolve(gl.compileAsync?.(what, cam, what === scene ? null : scene)).catch(() => {}),
+      new Promise((done) => setTimeout(done, 1500)),
+    ]);
   const alive = (m, f) => {
     const bend = bendOf(f);
     m.customProgramCacheKey = () => "flex";
@@ -929,7 +936,7 @@ export async function makeBoard(
         ...(type === "king" ? [pane, slab, sides, tops] : []),
       ])
         trial.add(new THREE.Mesh(P.geo, m));
-      if (!dead && !gone) await gl.compileAsync?.(trial, cam, scene).catch(() => {});
+      if (!dead && !gone) await prepared(trial);
       return (near[type] = made);
     })().catch((e) => {
       delete loading[type];
@@ -3184,7 +3191,7 @@ export async function makeBoard(
     inside: () => ({ CH, knight, kIn, pawn, bits, live, A, P, arena, units, cam, opt, plan, tm }),
   };
   // every finish on the board gets ready beside the page, not in its way
-  await gl.compileAsync?.(scene, cam).catch(() => {});
+  await prepared(scene);
   calm();
   return api;
 }
