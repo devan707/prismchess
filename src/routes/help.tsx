@@ -97,7 +97,7 @@ function HelpPage() {
             </p>
             <ul className="list-disc pl-5 space-y-1">
               <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
-              <li>Tap any piece during a game to see legal moves. The <strong>Info</strong> toggle in the game's top bar shows per-piece tips.</li>
+              <li>Tap any piece during a game to see where it can go and what it does. Moves, looks and sound are under <strong>Options</strong>.</li>
               <li>Tap <strong>Create</strong> to make your own game. Start from standard chess, change a piece or two, name it and play.</li>
               <li>You can replay any tutorial here at any time.</li>
               <li>Posting, sharing or playing with other people? Here are the <HouseRulesLink />.</li>

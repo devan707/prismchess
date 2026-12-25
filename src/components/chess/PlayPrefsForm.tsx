@@ -49,7 +49,7 @@ export function HelpSwitches({ value, onChange }: Pick<Props, "value" | "onChang
       <div className="flex items-center justify-between gap-3 rounded-md border bg-card p-2.5">
         <div className="min-w-0">
           <Label className="text-sm">Piece tips</Label>
-          <p className="text-xs text-muted-foreground">What the piece you tap does, under the board.</p>
+          <p className="text-xs text-muted-foreground">What the piece you tap does, above the board.</p>
         </div>
         <Switch checked={value.showTips} onCheckedChange={(v) => set({ showTips: v })} aria-label="Piece tips" />
       </div>
