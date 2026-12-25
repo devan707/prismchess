@@ -21,7 +21,8 @@ import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { THEME_SCRIPT } from "../lib/theme";
-import { LOADING_SCREEN_CSS, LoadingScreen } from "../components/shell/LoadingScreen";
+import { OPENING_SCRIPT } from "../lib/opening";
+import { APP_STYLES_ID, LOADING_SCREEN_CSS, LoadingPreloads, LoadingScreen } from "../components/shell/LoadingScreen";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap";
 
@@ -97,11 +98,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "icon", href: "/favicon.ico?v=3", type: "image/x-icon" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=3" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=4" },
       { rel: "manifest", href: "/manifest.webmanifest?v=3" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: appCss },
     ],
     scripts: [
       // Added by script so a slow font server can't hold back the first screen.
@@ -123,10 +123,15 @@ function RootShell({ children }: { children: ReactNode }) {
         <noscript>
           <style dangerouslySetInnerHTML={{ __html: "#pc-loading{display:none}" }} />
         </noscript>
+        <LoadingPreloads />
         <HeadContent />
       </head>
       <body>
         <LoadingScreen />
+        <script dangerouslySetInnerHTML={{ __html: OPENING_SCRIPT }} />
+        {/* Here and not in <head>, where the browser would draw nothing at all until
+            it arrived. What comes after it waits for it, so nothing shows unstyled. */}
+        <link id={APP_STYLES_ID} rel="stylesheet" href={appCss} />
         {children}
         <Scripts />
       </body>
