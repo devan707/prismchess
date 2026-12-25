@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
+import { openWhereMade, useEditShared } from "@/components/designer/openWhereMade";
 import { saveWork, unfinishedWork } from "@/lib/sandbox-work";
 import { toast } from "sonner";
 
@@ -89,6 +90,9 @@ function Create() {
 
   const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
   const editDraft = async (g: SavedGame) => {
+    const made = await openWhereMade(g.id, async () => ({ name: g.name, about: g.description || undefined, design: g.design, guide: g.tutorial, savedId: g.id }));
+    if (made === "stay") return;
+    if (made) return void navigate({ to: "/make", search: made });
     // Changes to this very game that weren't saved yet are what they want back.
     if (unfinishedWork()?.savedId !== g.id) {
       if (!(await mayReplaceWork())) return;
@@ -104,9 +108,7 @@ function Create() {
 
   const playShared = (slug: string) => navigate(startOf(`published:${slug}`));
 
-  const editPublished = (g: MyGame) => {
-    navigate({ to: "/sandbox", search: { edit: g.id } as never });
-  };
+  const editPublished = useEditShared();
   const handleDeleteGame = async (g: MyGame) => {
     if (!(await ask({ title: `Delete ${g.name}?`, line: "Players won't find it in Discover any more, and this can't be undone. A copy on this device stays.", yes: "Delete", danger: true }))) return;
     try {
@@ -232,7 +234,7 @@ function Create() {
                         <RowMenu
                           name={g.name}
                           page={`/g/${g.slug}`}
-                          onEdit={() => editPublished(g)}
+                          onEdit={() => void editPublished(g.id)}
                           onDuplicate={() => void navigate({ to: "/sandbox", search: { duplicate: g.id } as never })}
                           invite={() => designOf(g.slug)}
                           share

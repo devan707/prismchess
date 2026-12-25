@@ -26,7 +26,7 @@ import {
 import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
-import { dropDraft, loadDraft, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { dropDraft, loadDraft, rememberMade, saveDraft, type MakeDraft } from "@/lib/make-draft";
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { saveWork } from "@/lib/sandbox-work";
@@ -131,6 +131,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     try {
       const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()) });
       change({ savedId: g.id, kept: true });
+      rememberMade(g.id, template.id);
       toast.success(`Saved ${name}. It's under Create.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
@@ -146,6 +147,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     try {
       const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId });
       change({ sharedId: res.id, kept: true });
+      rememberMade(res.id, template.id);
       setSharing(false);
       setShared({ slug: res.slug, name });
     } catch (e) {

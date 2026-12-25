@@ -26,6 +26,7 @@ import {
 import { ShareGame } from "@/components/designer/ShareGame";
 import { GONE_LINE, pieceLegend, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
+import { rememberMade } from "@/lib/make-draft";
 import { loadWork, saveWork, unfinishedWork, type SandboxWork } from "@/lib/sandbox-work";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { getAccountUser } from "@/lib/guest";
@@ -454,6 +455,7 @@ function Sandbox() {
       saveWork({ ...work, unsaved: false });
       const game = keep.keepHere(words, design, { id: savedId, tutorial });
       setSavedId(game.id);
+      if (make) rememberMade(game.id, make);
       setSaveName(name);
       setDescription(desc);
       nowKept(name, desc);
@@ -474,6 +476,7 @@ function Sandbox() {
     try {
       const res = await keep.share({ name, description: desc }, design, guide, { gameId: publishedGameId, remixedFromId });
       setPublishedGameId(res.id);
+      if (make) rememberMade(res.id, make);
       setSaveName(name);
       setDescription(desc);
       nowKept(name, desc);

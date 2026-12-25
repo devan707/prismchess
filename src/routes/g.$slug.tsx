@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEditShared } from "@/components/designer/openWhereMade";
 import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -122,6 +123,7 @@ function SharedGamePage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
+  const editShared = useEditShared();
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!meId) { navigate(signInTo()); return; }
@@ -201,7 +203,7 @@ function SharedGamePage() {
             </Button>
             <ShareGameButton slug={game.slug} name={game.name} image={game.cover_url ?? undefined} size="default" />
             {(meId === game.author_id || isModOrAdmin) ? (
-              <Button variant="outline" onClick={() => navigate({ to: "/sandbox", search: { edit: game.id } as never })}><Pencil /> Edit</Button>
+              <Button variant="outline" onClick={() => void editShared(game.id)}><Pencil /> Edit</Button>
             ) : (
               <Button variant="outline" title="Start your own game from this one" onClick={() => navigate({ to: "/sandbox", search: { remix: game.slug } as never })}><Wand2 /> Remix</Button>
             )}
