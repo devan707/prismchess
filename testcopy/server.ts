@@ -219,6 +219,7 @@ const TRIES: Array<[string, string, string[]]> = [
   ["The end of a game", "Queen to g7 is checkmate.", ["wKf6", "wQg3", "bKg8", "bPa7"]],
   ["The Prism and your king", "Try the Queen to e4. The Prism would turn her on your king, so it isn't allowed.", ["wKe1", "wQh4", "wNb3", "wPa2", "wYe5", "bKa8", "bPa7"]],
   ["A big board", "Tap the Dragon.", []],
+  ["An Archer and two Barricades", "Tap the Archer. It can shoot the Knight, but not the Barricades.", ["wKg1", "wAc3", "wPh2", "bNa5", "bXe5", "bXd3", "bKg8", "bPh7"]],
 ];
 const attempt = (n: number) => {
   const [name, , list] = TRIES[n - 1];
@@ -247,6 +248,7 @@ const STEPS: Array<[string, string, string]> = [
   ["/try?g=own", "10. Winning on your own board", "Queen to g7, then see what comes up."],
   ["/try?n=7", "11. A Prism turns a piece", "Knight to d4, then look at the line under the board."],
   ["/players?as=1&to=/g/castle-siege-jqopj", "12. Castle Siege", "Both sides have three Barricades to put down now."],
+  ["/try?n=9", "13. An Archer and two Barricades", "Tap the Archer. It can shoot the Knight, but not the Barricades."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
