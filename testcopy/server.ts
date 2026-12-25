@@ -276,6 +276,14 @@ Bun.serve<WsData>({
       else await sql`update public.forum_topics set category = 'updates'`;
       return new Response("ok");
     }
+    // Shows the pages with only a few shared games, or none. /few-games?n=4 , &old=1 makes them a month old. /few-games?n=99 brings them back.
+    if (u.pathname === "/few-games") {
+      const n = Number(u.searchParams.get("n") ?? 4) || 0;
+      await sql`create table if not exists held_games as select id, created_at from public.published_games`;
+      await sql`update public.published_games g set created_at = h.created_at - ${u.searchParams.get("old") ? "40 days" : "0 days"}::interval from held_games h where h.id = g.id`;
+      await sql`update public.published_games set is_hidden = id not in (select id from held_games order by created_at desc limit ${n})`;
+      return new Response("ok");
+    }
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
