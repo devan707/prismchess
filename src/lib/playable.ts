@@ -19,6 +19,8 @@ export interface PlayableGame {
   /** Its own page, with the story and the comments. */
   page?: string;
   by?: string | null;
+  /** The game it was made from, for a remix. */
+  remixOf?: { name: string; by: string | null } | null;
 }
 
 export const STANDARD_GAME = `builtin:${STANDARD_ID}`;
@@ -45,7 +47,7 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
   if (kind === "published") {
     const res = await getPublishedGame({ data: { slug: rest } });
     if (!res) return null;
-    const { game, author } = res;
+    const { game, author, remixedFrom: from } = res;
     return {
       id: `published:${game.id}`,
       name: game.name,
@@ -55,6 +57,7 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
       cover: game.cover_url,
       page: `/g/${game.slug}`,
       by: author ? (author.display_name ?? author.username) : null,
+      remixOf: from && { name: from.name, by: from.author ? (from.author.display_name ?? from.author.username) : null },
     };
   }
   // A board from the sandbox or the forum, put there by whoever sent the player here.

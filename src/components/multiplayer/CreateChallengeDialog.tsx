@@ -2,21 +2,24 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { InviteReady, type CreatedGame } from "@/components/multiplayer/InviteReady";
 import { createChallenge } from "@/lib/multiplayer.functions";
 import { drawColor, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
+import { GameCover } from "@/components/GameCover";
+import { GameDetails } from "@/components/play/GameDetails";
+import { BUILTIN_PICKS, GamePicker } from "@/components/play/GamePicker";
 import { ColorPick, SpeedPick } from "@/components/play/SpeedPick";
 import { Tiles } from "@/components/play/Tiles";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
-import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
 import type { Design } from "@/game/types";
+import type { GamePick } from "@/lib/game-picks";
 import { useSendPictures } from "@/lib/own-pictures";
+import { findPlayable } from "@/lib/playable";
 
 export interface CreateChallengeDialogProps {
   open: boolean;
@@ -37,8 +40,9 @@ export function CreateChallengeDialog({
   const navigate = useNavigate();
   const create = useServerFn(createChallenge);
   const sendPictures = useSendPictures();
-  const [saved, setSaved] = useState<SavedGame[]>([]);
-  const [selectedKey, setSelectedKey] = useState<string>("builtin:classic-8");
+  const [game, setGame] = useState<GamePick>(BUILTIN_PICKS[0]);
+  /** What lies over the box: all the games, or a look at the chosen one. */
+  const [step, setStep] = useState<"pick" | "look" | null>(null);
   const [time, setTime] = useState<Pick<ChessSetup, "minutes" | "increment">>({ minutes: 10, increment: 0 });
   const [side, setSide] = useState<ChessSetup["color"]>("random");
   const [visibility, setVisibility] = useState<"public" | "link">(defaultVisibility);
@@ -47,28 +51,22 @@ export function CreateChallengeDialog({
 
   useEffect(() => {
     if (!open) return;
-    setSaved(loadSavedGames());
     setCreated(null);
     setVisibility(defaultVisibility);
   }, [open, defaultVisibility]);
 
   const inviteOnly = !!lockVisibility && defaultVisibility === "link";
 
-  const chosen = (): { design: Design; name: string } => {
-    if (presetDesign) return presetDesign;
-    if (selectedKey.startsWith("builtin:")) {
-      const g = BUILTIN_GAMES.find((x) => x.id === selectedKey.slice("builtin:".length)) ?? BUILTIN_GAMES[0];
-      return { design: g.build(), name: g.name };
-    }
-    const s = saved.find((x) => x.id === selectedKey.slice("saved:".length));
-    if (!s) throw new Error("That saved game is gone.");
-    return { design: s.design, name: s.name };
+  const chosen = async (): Promise<{ design: Design; name: string }> => {
+    const found = presetDesign ?? (await findPlayable(game.id));
+    if (!found) throw new Error("That game isn't here any more. Pick another one.");
+    return found;
   };
 
   const submit = async () => {
     setBusy(true);
     try {
-      const { design, name } = chosen();
+      const { design, name } = await chosen();
       const player = await ensurePlayer();
       const guest = isGuestUser(player);
       if (guest && visibility === "public") {
@@ -127,28 +125,7 @@ export function CreateChallengeDialog({
           <InviteReady created={created} onLeave={() => onOpenChange(false)} />
         ) : (
           <div className="space-y-4">
-            {!presetDesign && (
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-game">Game</Label>
-                <Select value={selectedKey} onValueChange={setSelectedKey}>
-                  <SelectTrigger id="invite-game" className="h-11"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {saved.length > 0 && (
-                      <>
-                        <div className="px-2 py-1 text-xs text-muted-foreground">Saved on this device</div>
-                        {saved.map((s) => (
-                          <SelectItem key={s.id} value={`saved:${s.id}`}>{s.name}</SelectItem>
-                        ))}
-                      </>
-                    )}
-                    <div className="px-2 py-1 text-xs text-muted-foreground">Built in</div>
-                    {BUILTIN_GAMES.map((g) => (
-                      <SelectItem key={g.id} value={`builtin:${g.id}`}>{g.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            {!presetDesign && <GameRow game={game} onLook={() => setStep("look")} onChange={() => setStep("pick")} />}
 
             <SpeedPick value={time} onChange={setTime} person />
             <ColorPick value={side} onChange={setSide} />
@@ -170,7 +147,37 @@ export function CreateChallengeDialog({
             </Button>
           </div>
         )}
+        {step === "pick" && (
+          <GamePicker chosen={game.id} onClose={() => setStep(null)} onPick={(g) => { setGame(g); setStep(null); }} />
+        )}
+        {step === "look" && (
+          <GameDetails
+            name={game.name}
+            find={() => findPlayable(game.id)}
+            gone="It may have been taken down. Pick another one."
+            onClose={() => setStep(null)}
+          />
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The game this challenge is for, with a look inside it and a way to pick another. */
+function GameRow({ game, onLook, onChange }: { game: GamePick; onLook: () => void; onChange: () => void }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="title-section">Game</h2>
+      <Card className="flex overflow-hidden">
+        <GameCover as="p" name={game.name} id={game.id} src={game.cover} className="w-28 shrink-0" lines={3} />
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3">
+          <p className="line-clamp-2 text-sm text-muted-foreground">{game.line || (game.by ? `by ${game.by}` : `A ${game.rows}×${game.cols} board.`)}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="px-1" onClick={onLook} aria-label={`Details of ${game.name}`}>Details</Button>
+            <Button variant="secondary" className="px-1" onClick={onChange}>Change</Button>
+          </div>
+        </div>
+      </Card>
+    </section>
   );
 }

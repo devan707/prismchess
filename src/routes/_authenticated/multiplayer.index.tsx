@@ -5,7 +5,8 @@ import { parseTimeControl } from "@/lib/chess-setup";
 import { shortTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
 import { listMyMatches } from "@/lib/multiplayer.functions";
-import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
+import { ChallengeDetails } from "@/components/multiplayer/ChallengeDetails";
+import { useOpenChallenges, type Challenge } from "@/components/multiplayer/useOpenChallenges";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
@@ -31,7 +32,9 @@ function TimeControlLabel({ tc }: { tc: string }) {
 
 function LobbyPage() {
   const fetchMine = useServerFn(listMyMatches);
-  const { open, refresh: refreshOpen, join, cancel, busy } = useOpenChallenges();
+  const lobby = useOpenChallenges();
+  const { open, refresh: refreshOpen, join, cancel, busy } = lobby;
+  const [looking, setLooking] = useState<Challenge | null>(null);
   const [mine, setMine] = useState<MyMatch[]>([]);
 
   const refreshMine = useCallback(async () => {
@@ -72,7 +75,7 @@ function LobbyPage() {
             <Card>
               <ul className="divide-y">
                 {open.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 p-3">
+                  <li key={c.id} className="flex items-center gap-2 p-3">
                     <div className="min-w-0 flex-1">
                       <h3 className="title-card truncate">{c.game}</h3>
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -81,8 +84,9 @@ function LobbyPage() {
                         <span>{c.mine === (c.color === "b") ? "You play White" : "You play Black"}</span>
                       </div>
                     </div>
+                    <Button variant="outline" className="px-3" onClick={() => setLooking(c)} aria-label={`Details of ${c.game}`}>Details</Button>
                     {c.mine ? (
-                      <Button variant="ghost" onClick={async () => { await cancel(c); void refreshMine(); }}>Cancel</Button>
+                      <Button variant="ghost" className="px-3" onClick={async () => { await cancel(c); void refreshMine(); }}>Cancel</Button>
                     ) : (
                       <Button disabled={busy !== null} onClick={() => join(c)}>Join</Button>
                     )}
@@ -103,6 +107,7 @@ function LobbyPage() {
           </section>
         )}
       </div>
+      {looking && <ChallengeDetails challenge={looking} lobby={lobby} onClose={() => setLooking(null)} />}
     </AppShell>
   );
 }
