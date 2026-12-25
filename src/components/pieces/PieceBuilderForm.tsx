@@ -768,7 +768,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             <p className="text-xs font-semibold mb-1">Try it</p>
             <p className="text-xs text-muted-foreground mb-2">
               Put other pieces on the board, then tap yours to move it.
-              {ranged.enabled && " Orange squares show how far it shoots. Put an enemy on one to fire."}
+              {ranged.enabled && " Pink targets show how far it shoots. Put an enemy on one to fire."}
             </p>
             <PieceTestBoard
               def={previewDef}

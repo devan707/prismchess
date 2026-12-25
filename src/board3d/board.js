@@ -2923,11 +2923,12 @@ export async function makeBoard(
   };
 
   // ---------- what the player needs to see: the last move, the piece in hand, where it can go
+  // the colors are those of the flat board's marks (--board-legal and the others in styles.css)
   const paints = {
-      move: ["#7fd0a4", 0.36, 0.95],
+      move: ["#00cad7", 0.36, 0.95],
       attack: ["#ffa53d", 0.36, 0.95],
       castle: ["#ff9a2b", 0.44, 1],
-      capture: ["#f0705a", 0.98, 0.95],
+      capture: ["#ff4147", 0.98, 0.95],
       last: ["#a9d6bd", 0.985, 0.26],
       hand: ["#e8f4ff", 0.985, 0.42],
       check: ["#ff6b57", 1.5, 0.8],
