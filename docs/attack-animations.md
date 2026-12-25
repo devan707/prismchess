@@ -25,6 +25,7 @@ interface PieceDef {
   fx?: {
     shot?: AttackFx; // attacks from a distance and stays put
     capture?: AttackFx; // captures by moving
+    move?: MoveSound; // heard whenever it moves: "jingle"
   };
 }
 ```
