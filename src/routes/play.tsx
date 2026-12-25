@@ -49,6 +49,8 @@ import { usePresent } from "@/components/badges/usePresent";
 import { wasPlayed } from "@/lib/badges";
 import { FirstGame } from "@/components/prompts/FirstGame";
 import { AfterGame } from "@/components/social/AfterGame";
+import { ShareMineLine } from "@/components/designer/ShareAsk";
+import { mineOf } from "@/lib/share-ask";
 import { postOfGame } from "@/lib/post";
 import { useSocial } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
@@ -286,8 +288,10 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
 
   // What was played, when it's a game everyone has. Its comments open in place of the end box.
   const [played] = useState(() => postOfGame(loadCurrentMeta()));
-  const { sheet, sharing, join } = useSocial();
-  const talking = !!(sheet || sharing || join);
+  const { sheet, sharing, mine: sharingMine, join } = useSocial();
+  const talking = !!(sheet || sharing || sharingMine || join);
+  // Or a game they made themselves, which nobody else may have yet.
+  const [ownGame] = useState(() => { const meta = loadCurrentMeta(); return meta ? mineOf({ ...meta, design, tutorial: meta.tutorial as never }) : null; });
 
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
@@ -308,9 +312,12 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   // reminder. After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
   const [firstGame, setFirstGame] = useState<Progress | null>(null);
+  // Whether those two had their say, so nothing comes up beside them.
+  const [askedEnough, setAskedEnough] = useState(false);
   useEffect(() => {
     setAskEmail(null);
     setFirstGame(null);
+    setAskedEnough(false);
     if (!terminal || !started) return;
     let cancelled = false;
     (async () => {
@@ -320,7 +327,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
       if (outcome?.reason === "resign") return;
       const who = await emailAskAudience();
       if (!cancelled) setAskEmail(who);
-    })().catch(() => {});
+    })().catch(() => {}).finally(() => { if (!cancelled) setAskedEnough(true); });
     return () => { cancelled = true; };
   }, [terminal, started, outcome?.reason]);
 
@@ -506,6 +513,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 </div>
               )}
               {started && <AfterGame post={played} />}
+              {started && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">

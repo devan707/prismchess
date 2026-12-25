@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,11 +12,13 @@ import { listMyPublishedGames, unpublishGame } from "@/lib/social.functions";
 import { listMyPieces, deletePiece } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
 import { publishedDesign as designOf } from "@/lib/published-design";
-import { Hammer, Play, Crown } from "@/components/icons";
+import { Hammer, Lock, Play, Crown, Users } from "@/components/icons";
 import { RowMenu } from "@/components/social/RowMenu";
 import { LikedList } from "@/components/social/LikedList";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { gamePost, piecePost } from "@/lib/post";
+import { savedAsMine } from "@/lib/share-ask";
+import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Templates } from "@/components/make/Templates";
@@ -33,6 +35,8 @@ export const Route = createFileRoute("/create")({
       { name: "description", content: "Your custom games, pieces, drafts, and favorites." },
     ],
   }),
+  // ?share=<saved game>: back from signing in to share it.
+  validateSearch: (s: Record<string, unknown>): { share?: string } => (typeof s.share === "string" ? { share: s.share } : {}),
   component: Create,
 });
 
@@ -81,15 +85,37 @@ function Create() {
     return () => { cancelled = true; };
   }, [fetchMyGames, fetchMyPieces]);
 
+  const { share } = Route.useSearch();
+  useEffect(() => {
+    if (!share || signedIn === null) return;
+    const g = loadSavedGames().find((x) => x.id === share);
+    void navigate({ to: "/create", search: {}, replace: true });
+    if (g && signedIn) openShareMine(savedAsMine(g));
+  }, [share, signedIn, navigate]);
+  // Sharing one from here puts it in the other list.
+  const { mine: sharingMine } = useSocial();
+  const wasSharing = useRef(false);
+  useEffect(() => {
+    if (wasSharing.current && !sharingMine) {
+      setDrafts(loadSavedGames());
+      if (signedIn) fetchMyGames().then(setMyGames).catch(() => { /* on the next visit */ });
+    }
+    wasSharing.current = !!sharingMine;
+  }, [sharingMine, signedIn, fetchMyGames]);
+  /** The shared copy of a saved game. One saved before we kept track is known by its name. */
+  const sharedCopy = (g: SavedGame) => (signedIn && !loading
+    ? myGames.find((x) => x.id === g.sharedId) ?? myGames.find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase())
+    : g.sharedId ? { id: g.sharedId } : undefined);
+
   const playDraft = (g: SavedGame) => navigate(startOf(`saved:${g.id}`));
   const editDraft = async (g: SavedGame) => {
-    const made = await openWhereMade(g.id, async () => ({ name: g.name, about: g.description || undefined, design: g.design, guide: g.tutorial, savedId: g.id }));
+    const made = await openWhereMade(g.id, async () => ({ name: g.name, about: g.description || undefined, design: g.design, guide: g.tutorial, savedId: g.id, sharedId: sharedCopy(g)?.id }));
     if (made === "stay") return;
     if (made) return void navigate({ to: "/make", search: made });
     // Changes to this very game that weren't saved yet are what they want back.
     if (unfinishedWork()?.savedId !== g.id) {
       if (!(await mayReplaceWork())) return;
-      saveWork({ name: g.name, description: g.description, design: g.design, guide: g.tutorial, savedId: g.id });
+      saveWork({ name: g.name, description: g.description, design: g.design, guide: g.tutorial, savedId: g.id, publishedId: sharedCopy(g)?.id, remixedFromId: g.remixedFromId });
     }
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
@@ -162,8 +188,9 @@ function Create() {
             <TabsContent value="games" className="space-y-4">
               {/* Drafts (local) */}
               <div className="space-y-2">
-                <div className="flex items-end justify-between px-1">
+                <div className="px-1">
                   <h3 className="title-card">On this device</h3>
+                  {drafts.length > 0 && <p className="text-xs text-muted-foreground">Games you saved. Nobody else sees one until you share it.</p>}
                 </div>
                 {drafts.length === 0 ? (
                   <EmptyState art="games" title="No games yet" line="Start with a template to make your first." />
@@ -174,6 +201,13 @@ function Create() {
                         <div className="flex-1 min-w-0">
                           <div className="title-card truncate">{g.name}</div>
                           <div className="text-xs text-muted-foreground">{g.design.rows}×{g.design.cols} · saved {new Date(g.createdAt).toLocaleDateString()}</div>
+                          {sharedCopy(g)
+                            ? <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" aria-hidden /> Shared with everyone</p>
+                            : (
+                              <button type="button" onClick={() => openShareMine(savedAsMine(g))} className="-mb-2 inline-flex min-h-11 cursor-pointer items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">
+                                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span>Only you. <span className="font-semibold text-primary">Share it</span></span>
+                              </button>
+                            )}
                         </div>
                         <Button variant="secondary" onClick={() => playDraft(g)}><Play /> Play</Button>
                         <RowMenu name={g.name} onEdit={() => void editDraft(g)} invite={g.design} onDelete={() => void removeDraft(g)} />
@@ -193,7 +227,7 @@ function Create() {
                 ) : loading ? (
                   <Loading />
                 ) : myGames.length === 0 ? (
-                  <EmptyState title="Nothing shared yet" line="Edit one of your games, then tap Save and Share with everyone." />
+                  <EmptyState title="Nothing shared yet" line={drafts.length ? "Tap Share it on one of your games above." : "Make a game, then share it so anyone can play it."} />
                 ) : (
                   <Card className="divide-y">
                     {myGames.map((g) => (

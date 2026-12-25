@@ -46,7 +46,7 @@ export function AccountPrompts() {
   // Undefined until we know, so nothing else speaks first.
   const [prompt, setPrompt] = useState<"setup" | "terms" | "news" | null | undefined>();
   // Right after signing in to say something, the comments they came back to come first.
-  const { sheet, sharing } = useSocial();
+  const { sheet, sharing, mine } = useSocial();
   // Notifications are only for an account that is finished and has nothing more important to answer.
   const [ready, setReady] = useState(false);
   const settled = ready && (prompt === "news" || prompt === null);
@@ -85,7 +85,7 @@ export function AccountPrompts() {
   const wants = (p: "setup" | "terms" | "news") => (prompt === undefined ? null : prompt === p);
   const setup = usePromptTurn("setup", wants("setup"));
   const terms = usePromptTurn("terms", wants("terms"));
-  const over = !!sheet || !!sharing;
+  const over = !!sheet || !!sharing || !!mine;
   const notify = usePromptTurn("notify", !settled ? (prompt === undefined ? null : false) : touch.offer ? (over ? null : true) : touch.known ? false : null);
   const news = usePromptTurn("news", wants("news"));
   const done = (p: "terms" | "news") => () => { promptClosed(p); setPrompt(null); };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,9 @@ import type { Design } from "@/game/types";
 import type { GamePick } from "@/lib/game-picks";
 import { useSendPictures } from "@/lib/own-pictures";
 import { findPlayable } from "@/lib/playable";
+import { useShareToo } from "@/components/designer/ShareAsk";
+import { loadSavedGames } from "@/game/library";
+import { mineWithBoard, noteHosted, savedAsMine } from "@/lib/share-ask";
 
 export interface CreateChallengeDialogProps {
   open: boolean;
@@ -55,6 +58,15 @@ export function CreateChallengeDialog({
     setVisibility(defaultVisibility);
   }, [open, defaultVisibility]);
 
+  // A game they made themselves can go to everyone with it.
+  const mine = useMemo(() => {
+    if (!open) return null;
+    if (presetDesign) return mineWithBoard(presetDesign.design);
+    const saved = loadSavedGames().find((g) => `saved:${g.id}` === game.id);
+    return saved ? savedAsMine(saved) : null;
+  }, [open, presetDesign, game.id]);
+  const shareToo = useShareToo(mine, open && visibility === "public");
+
   const inviteOnly = !!lockVisibility && defaultVisibility === "link";
 
   const chosen = async (): Promise<{ design: Design; name: string }> => {
@@ -83,6 +95,8 @@ export function CreateChallengeDialog({
           visibility,
         },
       });
+      if (mine) noteHosted(res.id, mine);
+      shareToo.posted();
       setCreated({
         id: res.id,
         url: `${window.location.origin}/multiplayer/join/${encodeURIComponent(res.shareToken)}`,
@@ -142,6 +156,7 @@ export function CreateChallengeDialog({
               />
             )}
 
+            {shareToo.box}
             <Button className="w-full h-11" onClick={submit} disabled={busy}>
               {busy ? "One moment…" : visibility === "link" ? "Get the invite link" : "Post to the lobby"}
             </Button>

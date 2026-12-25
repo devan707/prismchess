@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { leaveUnfinished, type Unfinished } from "@/lib/after-sign-in";
 import type { ForumViewer } from "@/lib/forum-viewer";
 import { pageOf, postKey, type Counts, type Post } from "@/lib/post";
+import type { MyGame } from "@/lib/share-ask";
 import { builtinCounts, likePost, mySocial, readPost } from "@/lib/post.functions";
 
 /** What every card shares: who is looking, what they liked, and numbers that changed since
@@ -18,6 +19,8 @@ interface State {
   /** What lies over the page. */
   sheet: Post | null;
   sharing: Sharing | null;
+  /** A game they made, on its way to everyone. */
+  mine: MyGame | null;
   join: Omit<Unfinished, "at" | "path" | "y"> | null;
 }
 export interface Sharing {
@@ -32,7 +35,7 @@ export interface Sharing {
   fresh?: boolean;
 }
 
-const START: State = { viewer: null, likes: new Set(), counts: new Map(), ours: null, sheet: null, sharing: null, join: null };
+const START: State = { viewer: null, likes: new Set(), counts: new Map(), ours: null, sheet: null, sharing: null, mine: null, join: null };
 let state = START;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -103,6 +106,8 @@ export function usePost(post: Pick<Post, "kind" | "id">, given?: Counts): Counts
 // ── What people do ──────────────────────────────────────────────────────────
 export const openComments = (post: Post) => set({ sheet: post });
 export const closeComments = () => set({ sheet: null });
+export const openShareMine = (mine: MyGame) => set({ mine });
+export const closeShareMine = () => set({ mine: null });
 export function openShare(sharing: Sharing) {
   set({ sharing });
   // What the page didn't know: the game's own cover, and for one on the board the name its link carries.

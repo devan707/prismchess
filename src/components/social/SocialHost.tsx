@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Heart, MessageSquare, MessagesSquare, X } from "@/components/icons";
 import { CommentThread } from "@/components/social/CommentThread";
@@ -13,10 +13,12 @@ import { pickUp, type Unfinished } from "@/lib/after-sign-in";
 import { pageOf, postKey, short, type Post } from "@/lib/post";
 import { closeComments, closeJoin, closeShare, comeBackTo, like, NONE, openComments, openShare, usePost, useSocial, useViewer } from "@/lib/social-store";
 
+const ShareMine = lazy(() => import("@/components/designer/ShareMine"));
+
 /** What lies over a page when someone taps a comment, a share button, or a heart without an
  *  account. One of each for the whole app, so the page underneath never moves. */
 export function SocialHost() {
-  const { sheet, sharing, join } = useSocial();
+  const { sheet, sharing, mine, join } = useSocial();
   const navigate = useNavigate();
   usePickUp();
   useEffect(() => {
@@ -29,6 +31,7 @@ export function SocialHost() {
       <CommentsSheet post={sheet} />
       <ShareDialog sharing={sharing} onClose={closeShare} />
       <JoinBox join={join} />
+      {mine && <Suspense><ShareMine key={mine.savedId ?? mine.name} game={mine} /></Suspense>}
     </>
   );
 }

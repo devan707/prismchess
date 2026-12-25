@@ -3,7 +3,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
+import { askAfterSaving } from "@/components/designer/ShareAsk";
 import { ShareGame } from "@/components/designer/ShareGame";
+import { noteShared } from "@/game/library";
+import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
@@ -123,21 +126,27 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     const id = `draft:make:${template.id}`;
     const d = finished();
     saveDesign(d);
-    saveCurrentMeta({ id, ...words, tutorial: guideFor(d) });
+    saveCurrentMeta({ id, ...words, tutorial: guideFor(d), savedId: draft.savedId });
     navigate(startOf(id));
   };
-  const save = () => {
+  const save = async () => {
     try {
-      const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()) });
+      const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()), sharedId: draft.sharedId });
       change({ savedId: g.id, kept: true });
       rememberMade(g.id, template.id);
       toast.success(`Saved ${name}. It's under Create.`);
+      if (await askAfterSaving({ ...words, design: finished(), savedId: g.id, sharedId: draft.sharedId })) void askShare();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     }
   };
+  // Back from signing in to share it.
+  useEffect(() => {
+    if (shareNext()) void getAccountUser().then((user) => { if (user) setSharing(true); });
+  }, []);
   const askShare = async () => {
     if (await getAccountUser()) return setSharing(true);
+    shareNext(true);
     toast.message("Sharing with everyone needs a free account. Your game waits here.");
     navigate({ to: "/auth", search: { redirect: window.location.pathname + window.location.search } as never });
   };
@@ -146,13 +155,15 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     try {
       const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId });
       change({ sharedId: res.id, kept: true });
+      if (draft.savedId) noteShared(draft.savedId, res.id);
+      noteAnswer({ name, design: finished(), savedId: draft.savedId }, "done");
       rememberMade(res.id, template.id);
       setSharing(false);
       openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!draft.sharedId && SHARED_COPY_GONE.test(why);
-      if (gone) change({ sharedId: undefined });
+      if (gone) { change({ sharedId: undefined }); if (draft.savedId) noteShared(draft.savedId, undefined); }
       toast.error(gone ? GONE_LINE : why);
     } finally {
       setBusy(false);
@@ -207,7 +218,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
             <section className="space-y-2">
               <h2 className="title-section">Keep it</h2>
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" onClick={save} disabled={!!problem}><Save /> Save</Button>
+                <Button variant="outline" onClick={() => void save()} disabled={!!problem}><Save /> Save</Button>
                 <Button variant="outline" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
                 <Button variant="ghost" onClick={() => void fullEditor()}><Hammer /> Full editor</Button>
                 <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>

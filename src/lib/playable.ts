@@ -17,6 +17,9 @@ export interface PlayableGame {
   design: Design;
   tutorial?: GameTutorial;
   cover?: string | null;
+  /** For a game they made: its copy on this device, and the game it came from. */
+  savedId?: string;
+  remixedFromId?: string | null;
   /** Its own page, with the story and the comments. */
   page?: string;
   by?: string | null;
@@ -43,7 +46,7 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
   }
   if (kind === "saved") {
     const g = loadSavedGames().find((x) => x.id === rest);
-    return g ? { id, name: g.name, description: g.description, design: g.design, tutorial: tutorialForSaved(g) } : null;
+    return g ? { id, name: g.name, description: g.description, design: g.design, tutorial: tutorialForSaved(g), savedId: g.id, remixedFromId: g.remixedFromId } : null;
   }
   if (kind === "published") {
     const res = await getPublishedGame({ data: { slug: rest } });
@@ -65,15 +68,15 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
   const meta = loadCurrentMeta();
   const design = loadDesign();
   return meta?.id === id && design
-    ? { id, name: meta.name, description: meta.description, design, tutorial: meta.tutorial as GameTutorial | undefined }
+    ? { id, name: meta.name, description: meta.description, design, tutorial: meta.tutorial as GameTutorial | undefined, savedId: meta.savedId, remixedFromId: meta.remixedFromId }
     : null;
 }
 
 /** Puts a game on the board. `setup` is what the player chose; without it the
  *  board sends them to choose first. */
-export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial">, setup?: ChessSetup) {
+export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial" | "savedId" | "remixedFromId">, setup?: ChessSetup) {
   saveDesign(g.design);
-  saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup });
+  saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup, savedId: g.savedId, remixedFromId: g.remixedFromId });
 }
 
 /** The same game against the computer, from its setup screen. One of ours comes with its guide. */
