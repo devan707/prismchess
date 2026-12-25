@@ -5,7 +5,7 @@ import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
-import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom } from "@/game/moves";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, prismForbids } from "@/game/moves";
 import { squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
@@ -274,6 +274,10 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
       }
       const ok = onMove(selected, sq);
       if (ok) { setSelected(null); return; }
+      if (state.turn === humanColor && prismForbids(state, selected, sq)) {
+        toast.message("Not allowed: the Prism would then change a piece's side and put your king in check.", { id: "prism-forbids" });
+        return;
+      }
       if (p) { setSelected(sq); return; }
       setSelected(null);
     } else {

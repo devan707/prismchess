@@ -1342,6 +1342,28 @@ function threatsFrom(state: GameState, from: Square, emptyOnly = false): { squar
   return out;
 }
 
+/** Prism cancels attacks only when the attacker would flip color BEFORE reaching
+ *  its target, i.e. it crosses an aura square on the way in (and didn't already
+ *  start inside the aura). A royal standing inside the aura still dies on capture,
+ *  because the king is removed before the end-of-turn prism sweep flips the
+ *  attacker. Landing-in-aura alone does not cancel the threat. */
+function prismStops(state: GameState, m: Move, aura: Set<string>): boolean {
+  // Royals, prisms, juggernauts, portals, wizards, and necromancers are
+  // flip-exempt, so passing through the aura never cancels their attacks.
+  const def = state.registry[m.piece.id];
+  if (!m.from || !def || def.royal || (def.special && FLIP_EXEMPT.has(def.special))) return false;
+  if (aura.has(`${m.from.r},${m.from.c}`)) return false;
+  const dr = m.to.r - m.from.r, dc = m.to.c - m.from.c;
+  const aR = Math.abs(dr), aC = Math.abs(dc);
+  if (!(aR === 0 || aC === 0 || aR === aC)) return false;
+  const steps = Math.max(aR, aC);
+  for (let s = 1; s < steps; s++) {
+    if (aura.has(`${m.from.r + (s * dr) / steps},${m.from.c + (s * dc) / steps}`)) return true;
+  }
+  return false;
+}
+const FLIP_EXEMPT = new Set<string>(["prism", "juggernaut", "portal", "wizard", "necromancer"]);
+
 export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): boolean {
   const board = state.board;
   const aura = prismAuraCells(board, state.registry);
@@ -1365,44 +1387,7 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
           if (m.kind === "resurrect" || m.kind === "necroRaise") continue;
           if (m.kind === "juggExit") continue;
           if (m.kind === "castle" || m.kind === "juggCastle") continue;
-          // Prism cancels attacks only when the attacker would flip color
-          // BEFORE reaching `sq` — i.e. it crosses an aura square on the
-          // way in (and didn't already start inside the aura). A royal
-          // standing inside the aura still dies on capture, because the
-          // king is removed before the end-of-turn prism sweep flips the
-          // attacker. Landing-in-aura alone does not cancel the threat.
-          if (hasAura && m.from) {
-            // Only consider aura cancellation if the attacker would actually
-            // get flipped by the prism. Royals, prisms, juggernauts, portals,
-            // wizards, and necromancers are flip-exempt — their attacks are
-            // never cancelled by passing through the aura.
-            const adef = state.registry[p.id];
-            const flipEligible =
-              !!adef &&
-              !adef.royal &&
-              adef.special !== "prism" &&
-              adef.special !== "juggernaut" &&
-              adef.special !== "portal" &&
-              adef.special !== "wizard" &&
-              adef.special !== "necromancer";
-            if (flipEligible) {
-              const dr = m.to.r - m.from.r;
-              const dc = m.to.c - m.from.c;
-              const aR = Math.abs(dr), aC = Math.abs(dc);
-              const linear = aR === 0 || aC === 0 || aR === aC;
-              if (linear) {
-                const steps = Math.max(aR, aC);
-                const sR = steps ? dr / steps : 0;
-                const sC = steps ? dc / steps : 0;
-                const startedInAura = aura.has(`${m.from.r},${m.from.c}`);
-                let crossed = false;
-                for (let s = 1; s < steps; s++) {
-                  if (aura.has(`${m.from.r + s * sR},${m.from.c + s * sC}`)) { crossed = true; break; }
-                }
-                if (!startedInAura && crossed) continue;
-              }
-            }
-          }
+          if (hasAura && prismStops(state, m, aura)) continue;
           return true;
         }
       }
@@ -1607,23 +1592,25 @@ function prismAuraCells(board: Board, registry: Record<PieceId, PieceDef>): Set<
   return aura;
 }
 
-function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceId, PieceDef>) {
+function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceId, PieceDef>): boolean {
   const p = board[r][c];
-  if (!p) return;
+  if (!p) return false;
   const d = registry[p.id];
-  if (!d) return;
-  if (d.royal) return;
-  if (d.special === "prism") return;
-  if (d.special === "juggernaut") return; // pair would desync
-  if (d.special === "portal") return;
-  if (d.special === "wizard") return;
-  if (d.special === "necromancer") return;
+  if (!d) return false;
+  if (d.royal) return false;
+  if (d.special === "prism") return false;
+  if (d.special === "juggernaut") return false; // pair would desync
+  if (d.special === "portal") return false;
+  if (d.special === "wizard") return false;
+  if (d.special === "necromancer") return false;
   board[r][c] = { ...p, color: p.color === "w" ? "b" : "w" };
+  return true;
 }
 
-function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true) {
+function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true): boolean {
   const aura = prismAuraCells(board, registry);
-  if (aura.size === 0) return;
+  if (aura.size === 0) return false;
+  let changed = false;
   const inAura = (r: number, c: number) => aura.has(`${r},${c}`);
   // Pass-through flip on a linear move that crossed the aura and ended
   // outside it. Always applies (even on the King's Hand first step), but
@@ -1650,16 +1637,17 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
         if (inAura(move.from.r + s * sR, move.from.c + s * sC)) { crossed = true; break; }
       }
       if (!startedInAura && crossed && !inAura(move.to.r, move.to.c)) {
-        flipPieceAt(board, move.to.r, move.to.c, registry);
+        changed = flipPieceAt(board, move.to.r, move.to.c, registry);
       }
     }
   }
   // End-of-turn sweep — only when the turn actually ends.
-  if (!endOfTurn) return;
+  if (!endOfTurn) return changed;
   for (const key of aura) {
     const [r, c] = key.split(",").map(Number);
-    flipPieceAt(board, r, c, registry);
+    if (flipPieceAt(board, r, c, registry)) changed = true;
   }
+  return changed;
 }
 
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
@@ -1730,22 +1718,60 @@ function armourStops(state: GameState, m: Move): boolean {
   return false;
 }
 
+const prismOn = new WeakMap<Board, boolean>();
+function hasPrism(state: GameState): boolean {
+  let on = prismOn.get(state.board);
+  if (on === undefined) {
+    on = state.board.some((row) => row.some((p) => isFixture(p, state.registry)));
+    prismOn.set(state.board, on);
+  }
+  return on;
+}
+
+/** Whether the turn would end with the mover's own king in check once the Prism has changed pieces. */
+function prismExposes(state: GameState, m: Move): boolean {
+  if (!hasPrism(state)) return false;
+  const board = applyMoveToBoard(state.board, m);
+  // Nothing changed sides, so the position is the one that was already checked.
+  if (!applyPrismFlips(board, m, state.registry)) return false;
+  return inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, m] }, state.turn);
+}
+
+/** The position after a move, with the move on record: some pieces have moves only until they've moved. */
+const played = (state: GameState, m: Move): GameState => ({ ...applyMoveToState(state, m), history: [...state.history, m] });
+
+/** A move that would be fine if the Prism didn't then turn a piece against the mover's own king. */
+export function prismForbids(state: GameState, from: Square, to: Square): boolean {
+  if (!hasPrism(state) || state.board[from.r]?.[from.c]?.color !== state.turn) return false;
+  if (state.pendingHand && (from.r !== state.pendingHand.r || from.c !== state.pendingHand.c)) return false;
+  return pseudoMovesFrom(state, from).some((m) => m.to.r === to.r && m.to.c === to.c && !armourStops(state, m)
+    && !inCheck({ ...state, board: applyMoveToBoard(state.board, m) }, state.turn) && !obeysRules(state, m));
+}
+
 /** Whether a move the piece can make is also allowed: armour, and the own king's safety. */
 function obeysRules(state: GameState, m: Move): boolean {
   if (armourStops(state, m)) return false;
+  // What the Prism stops isn't check, so it can't take a king either.
+  const takesRoyal = [m.captured, m.partnerCaptured].some((p) => p && state.registry[p.id]?.royal);
+  if (takesRoyal && prismStops(state, m, prismAuraCells(state.board, state.registry))) return false;
   // First-of-two King's Hand move: the king only has to be safe once the
   // turn is over, so this step may leave it in check as long as staying here
-  // or some second step puts that right. Otherwise enforce it now (board
-  // pre-prism-flip).
+  // or some second step puts that right.
   // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
   // steps — they can never move into or pass through check.
-  const isFirstHand = !state.pendingHand && m.piece.id === "H" && m.kind !== "handDouble";
-  if (isFirstHand) {
-    const halfway = applyMoveToState(state, m);
-    return !inCheck(halfway, state.turn) || safeMovesFrom(halfway, m.to).length > 0;
+  const prism = hasPrism(state);
+  const twoSteps = m.piece.id === "H" || m.piece.id === "G" || m.piece.id === "L";
+  const isFirstStep = !state.pendingHand && twoSteps && m.kind !== "handDouble";
+  if (isFirstStep && m.piece.id === "H") {
+    const halfway = played(state, m);
+    return (!prism && !inCheck(halfway, state.turn)) || safeMovesFrom(halfway, m.to).length > 0;
   }
   const preFlipBoard = applyMoveToBoard(state.board, m);
   if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
+  // The Prism changes pieces as the turn ends, and one of them may then attack the own king.
+  if (prism && (isFirstStep
+    ? !safeMovesFrom(played(state, m), m.to).length
+    : prismExposes(state, m))) return false;
   // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
   // also not pass through an attacked intermediate square (classic
   // can't-move-through-check rule).
@@ -1776,9 +1802,8 @@ function safeMovesFrom(state: GameState, from: Square): Move[] {
   // so the player (and AI) can end the turn here without making another
   // king-step. Not while the own king is in check: a turn can't end that way.
   if (state.pendingHand && (p.id === "H" || p.id === "G" || p.id === "L")) {
-    if (!inCheck(state, state.turn)) {
-      filtered.push({ from, to: { r: from.r, c: from.c }, piece: p, kind: "handPass" });
-    }
+    const stay: Move = { from, to: { r: from.r, c: from.c }, piece: p, kind: "handPass" };
+    if (!inCheck(state, state.turn) && !prismExposes(state, stay)) filtered.push(stay);
   }
   return filtered;
 }
@@ -1875,7 +1900,7 @@ export function allLegalMoves(state: GameState): Move[] {
   // Drops
   for (const m of dropMoves(state, state.turn)) {
     const preFlipBoard = applyMoveToBoard(state.board, m);
-    if (!inCheck({ ...state, board: preFlipBoard }, state.turn)) out.push(m);
+    if (!inCheck({ ...state, board: preFlipBoard }, state.turn) && !prismExposes(state, m)) out.push(m);
   }
   return out;
 }
