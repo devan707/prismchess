@@ -3,7 +3,7 @@ import type { Beat, Man, Spot } from "./beats";
 export type View = "quick" | "cinematic";
 export type Sound = "move" | "capture" | "check" | "checkmate" | "promote";
 /** The kinds of squares a selected piece can go to, as in MoveTarget. */
-export type Target = Spot & { kind: "move" | "attack" | "capture" };
+export type Target = Spot & { kind: "move" | "attack" | "castle" | "capture" };
 
 export interface Board3D {
   /** Put these pieces on the board, at once. */

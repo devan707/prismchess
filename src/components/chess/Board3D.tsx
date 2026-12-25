@@ -290,9 +290,9 @@ export default function Board3D({
         mine && !showHints
           ? []
           : targets.flatMap((t) =>
-              t.kind === "move" || t.kind === "attack" || t.kind === "capture"
-                ? [{ ...toSpot(t.square), kind: t.kind }]
-                : [],
+              t.kind === "ranged" || t.kind === "rangedCapture"
+                ? []
+                : [{ ...toSpot(t.square), kind: t.kind }],
             ),
       check: king ? toSpot(king) : null,
     });

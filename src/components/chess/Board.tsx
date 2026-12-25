@@ -292,7 +292,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   RED  = piece can capture an enemy here (or juggernaut trample target).
           //   GREEN= legal/pseudo move to an empty square (no attack threatened).
           //   ORANGE= square is threatened (could capture if enemy were here),
-          //           but no enemy currently stands there.
+          //           but no enemy currently stands there. Also where a king may castle to.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -403,7 +403,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                 <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-legal)" }} />
               )}
-              {markerKind === "attack" && (
+              {(markerKind === "attack" || markerKind === "castle") && (
                 <div className="absolute z-[2] rounded-full pointer-events-none"
                   style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
               )}

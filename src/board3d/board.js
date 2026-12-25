@@ -2921,6 +2921,7 @@ export async function makeBoard(
         g.addColorStop(1, "rgba(255,255,255,0)");
         x.fillStyle = g;
         x.fillRect(0, 0, w, w);
+      castle: ["#ff9a2b", 0.44, 1],
       }),
       ring: pic(256, 256, (x, w) => {
         x.strokeStyle = "rgba(255,255,255,1)";
@@ -2937,7 +2938,14 @@ export async function makeBoard(
         x.fillRect(0, 0, w, w);
       }),
     },
-    shapeOf = { move: "disc", attack: "disc", capture: "ring", last: "pane", hand: "pane" },
+    shapeOf = {
+      move: "disc",
+      attack: "disc",
+      castle: "disc",
+      capture: "ring",
+      last: "pane",
+      hand: "pane",
+    },
     plate = new THREE.PlaneGeometry(1, 1),
     signPaints = {},
     signs = new THREE.Group();
