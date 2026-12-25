@@ -413,9 +413,11 @@ Bun.serve<WsData>({
   const alien = (games as any).alien.design, menagerie = (games as any).menagerie.design;
   const guide = { generatedBy: "maker", slides: [{ title: "They came from the back row", body: "This page is the maker's own guide." }] };
   await sql`insert into public.published_games(author_id, slug, name, description, design, tutorial) values (${who(2)}, 'alien-invasion-t1', 'Alien Invasion', 'Little green invaders against a normal army.', ${alien}::jsonb, ${guide}::jsonb)`;
+  // Nobody gets the notice about new terms here, except Penny, whose page is about it.
+  await sql`update public.profiles set tos_version = '2026-12-25', privacy_version = '2026-12-25' where id <> ${who(3)}`;
   const twisted = { ...alien, placements: alien.placements.slice(0, -1) };
   await sql`insert into public.published_games(author_id, slug, name, description, design, is_hidden) values (${who(4)}, 'archived-game-t2', 'Archived Game', 'Should not be in any list.', ${twisted}::jsonb, true)`;
-  for (const [n, name, design, time, color] of [[2, "Alien Invasion", alien, "10min", "w"], [4, "Menagerie", menagerie, "3day", "b"], [5, "Archived Game", twisted, "5min+3s", "w"]] as const)
+  for (const [n, name, design, time, color] of [[2, "Alien Invasion", alien, "10min", "w"], [4, "Menagerie", menagerie, "3day", "b"]] as const)
     await sql`insert into public.matches(host_id, design, design_name, time_control, host_color, visibility, white_time_ms, black_time_ms, turn, expires_at) values (${who(n)}, ${design}::jsonb, ${name}, ${time}, ${color}, 'public', 600000, 600000, 'w', now() + interval '30 days')`;
 }
 pollChanges();
