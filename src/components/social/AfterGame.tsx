@@ -8,7 +8,8 @@ import { openComments } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 
 /** One quiet line at the end of a game: a heart, and a word about it. Give the game that was on
- *  the board, or the online match it was. Shows nothing for a game only its player has. */
+ *  the board, or the online match it was. Shows nothing for a game only its player has,
+ *  or to the one who made it. */
 export function AfterGame({ post, matchId, className }: { post?: Post | null; matchId?: string; className?: string }) {
   const [it, setIt] = useState<Awaited<ReturnType<typeof readPost>>>(null);
   const kind = post?.kind;
@@ -20,7 +21,7 @@ export function AfterGame({ post, matchId, className }: { post?: Post | null; ma
     found?.then((r) => { if (alive) setIt(r); }).catch(() => { /* the game is over either way */ });
     return () => { alive = false; };
   }, [kind, id, matchId]);
-  if (!it) return null;
+  if (!it || it.mine) return null;
   return (
     <div className={cn("flex items-center justify-center gap-1 border-t pt-2 animate-in fade-in duration-300 motion-reduce:animate-none", className)}>
       <span className="mr-1 text-sm text-muted-foreground">Liked it?</span>

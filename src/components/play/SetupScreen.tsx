@@ -85,6 +85,15 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
           </div>
         </div>
       )}
+      {setup.opponent === "online" && (
+        <div className="space-y-3">
+          <p className="px-1 text-sm text-muted-foreground">
+            If nobody is waiting, your game goes in the public lobby so someone can join.
+          </p>
+          {/* It comes ticked, so it sits where they see it before the button. */}
+          {shareBox}
+        </div>
+      )}
       {setup.opponent === "computer" && (
         <div className="space-y-2">
           <Tiles
@@ -106,13 +115,6 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
           <HelpSwitches value={prefs} onChange={changePrefs} />
         </section>
       )}
-
-      {setup.opponent === "online" && (
-        <p className="px-1 text-sm text-muted-foreground">
-          If nobody is waiting, your game goes in the public lobby so someone can join.
-        </p>
-      )}
-      {shareBox}
       {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20">
         <Button onClick={() => start({ ...setup, level })} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
