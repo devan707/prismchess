@@ -49,13 +49,14 @@ export function MatchNotices() {
     let stop: (() => void) | undefined;
 
     const open = (to: string) => void router.navigate({ to: to as never });
-    const tell = (n: Pick<Notification, "id" | "kind" | "title" | "body" | "link">) => {
+    const tell = (n: Pick<Notification, "id" | "kind" | "title" | "body" | "link" | "metadata">) => {
       if (seen.current.has(n.id)) return;
       seen.current.add(n.id);
       window.dispatchEvent(new Event(NOTICES_CHANGED));
       if (!n.kind.startsWith("match_") || !n.link) return;
       const link = n.link;
-      if (lookingAt(link)) return read(link);
+      const about = (n.metadata as { match?: string } | null)?.match;
+      if (lookingAt(link) || (about && lookingAt(`/multiplayer/${about}`))) return read(link);
       if (document.hidden) {
         seen.current.delete(n.id); // when they come back
         return;

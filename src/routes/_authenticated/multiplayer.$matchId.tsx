@@ -434,7 +434,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     if (leaving) return null; // their own choice, and on the way out
     return (
       <AppShell title={match.design_name} back={playingAsGuest ? "/" : "/multiplayer"} prompts={false}>
-        <EmptyState art="nothing" title="Your opponent couldn't wait" line="The game never started, so nobody loses. It's open to others now.">
+        <EmptyState art="nothing" title="Your opponent couldn't wait" line={`The game never started, so nobody loses. ${match.visibility === "public" ? "It's open to others now." : "Your friend's link still works."}`}>
           <Button onClick={home}>{playingAsGuest ? "See the games" : "Find another game"}</Button>
         </EmptyState>
       </AppShell>

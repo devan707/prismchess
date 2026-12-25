@@ -41,7 +41,7 @@ export async function tellPlayer(userId: string | null | undefined, { kind, titl
         .from("notifications").update({ read_at: new Date().toISOString() })
         .eq("user_id", userId).eq("link", matchLink(matchId)).in("kind", STAND).is("read_at", null);
     }
-    const { error } = await db.from("notifications").insert({ user_id: userId, kind, title, body, link });
+    const { error } = await db.from("notifications").insert({ user_id: userId, kind, title, body, link, metadata: { match: matchId } });
     if (error) throw new Error(error.message);
     const { sendPushBackground } = await import("./push.server");
     const payload: PushPayload = { title, body, url: link, tag: `match:${matchId}:${kind === "match_chat" ? "chat" : "state"}` };
