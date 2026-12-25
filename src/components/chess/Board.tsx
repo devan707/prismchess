@@ -65,6 +65,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
     ? moveTargetsFrom(state, selected, false)
     : legalFor(selected ?? dragFrom);
   const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
+  const walkToo = new Set(selectedTargets.filter((t) => t.walks).map((t) => squareKey(t.square)));
   const last = state.history[state.history.length - 1];
 
   // Where a square sits on screen, and how the piece that just moved gets there.
@@ -326,6 +327,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
           //   ORANGE= square is threatened (could capture if enemy were here),
           //           but no enemy currently stands there. Also where a king may castle to.
           //   PINK TARGET= a shot could land here. It turns red with an enemy to hit.
+          //           With a green dot in it, the piece can also walk there.
           //   PURPLE RING = a piece the Portal can trade places with.
           let markerKind: MoveTarget["kind"] | null = null;
           if (juggTrample) {
@@ -435,7 +437,11 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                   style={{ width: "30%", height: "30%", background: "var(--color-board-attack)" }} />
               )}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
-                <ShootMark hit={markerKind === "rangedCapture"} className="absolute z-[2] h-[46%] w-[46%]" />
+                <ShootMark
+                  hit={markerKind === "rangedCapture"}
+                  walks={walkToo.has(squareKey(sq))}
+                  className={`absolute z-[2] ${walkToo.has(squareKey(sq)) ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`}
+                />
               )}
               {markerKind === "capture" && !juggFoot && (
                 <div className="absolute z-[2] inset-1 rounded-full pointer-events-none ring-4"

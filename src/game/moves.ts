@@ -1870,7 +1870,8 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   const put = (square: Square, kind: MoveTarget["kind"]) => {
     const key = `${square.r},${square.c}`;
     const prev = targets.get(key);
-    if (!prev || rank[kind] > rank[prev.kind]) targets.set(key, { square, kind });
+    if (prev && rank[kind] <= rank[prev.kind]) return;
+    targets.set(key, kind === "ranged" && prev?.kind === "move" ? { square, kind, walks: true } : { square, kind });
   };
 
   for (const m of moves) {

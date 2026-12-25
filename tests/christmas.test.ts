@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { soundsFor } from "../src/fx/catalog";
 import { planMove } from "../src/fx/plan";
 import { inShort, movesInWords, rulesInWords } from "../src/game/explain";
-import { inCheck, legalMovesFrom } from "../src/game/moves";
+import { inCheck, legalMovesFrom, moveTargetsFrom } from "../src/game/moves";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
 import type { Color, Design, GameState, PieceDef, Square } from "../src/game/types";
 import { GAME } from "./fixtures/christmas";
@@ -57,6 +57,15 @@ describe("the Snowman", () => {
     expect(legalMovesFrom(next, at(3, 3)).some((m) => m.kind === "ep")).toBe(true);
     expect(legalMovesFrom(s, at(6, 6)).map((m) => m.promotion)).toContain("Q");
   });
+});
+
+test("the board shows a first step of two where a snowball could land", () => {
+  const s = initialStateFromDesign(GAME);
+  const mark = (from: Square, to: Square) => moveTargetsFrom(s, from).find((t) => t.square.r === to.r && t.square.c === to.c);
+  expect(mark(at(1, 4), at(3, 4))).toEqual({ square: at(3, 4), kind: "ranged", walks: true });
+  expect(mark(at(1, 4), at(2, 4))?.kind).toBe("move");
+  const later = initialStateFromDesign(board([...KINGS, ["u:snowman", "w", 3, 4]]));
+  expect(moveTargetsFrom(later, at(3, 4)).find((t) => t.square.r === 5)).toEqual({ square: at(5, 4), kind: "ranged" });
 });
 
 describe("the Jingle Bell Horse", () => {
