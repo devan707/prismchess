@@ -40,6 +40,12 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
     onGuide(made);
     setWriting(false);
   };
+  // The first page starts as these words, and follows them until the maker rewrites it.
+  const describe = (text: string) => {
+    onAbout(text);
+    const [first, ...rest] = guide?.slides ?? [];
+    if (guide && first?.body !== undefined && first.body.trim() === about.trim()) onGuide({ ...guide, slides: [{ ...first, body: text }, ...rest] });
+  };
   // Written once, when the box opens. After that only when the maker asks for it.
   useEffect(() => {
     if (open && !guide && about.trim()) void start();
@@ -58,7 +64,7 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
         </DialogHeader>
         <div className="space-y-1.5">
           <Label htmlFor="about">What's it about?</Label>
-          <Textarea id="about" value={about} onChange={(e) => onAbout(e.target.value)} maxLength={2000} rows={3} placeholder="What's different from normal chess?" />
+          <Textarea id="about" value={about} onChange={(e) => describe(e.target.value)} maxLength={2000} rows={3} placeholder="What's different from normal chess?" />
         </div>
         <GuideEditor design={design} guide={guide} onGuide={onGuide} writing={writing} onWrite={async () => {
           if (guide?.generatedBy === "maker" && !(await ask({ title: "Write it again?", line: "This replaces the guide, with the words you changed.", yes: "Write it again", danger: true }))) return;

@@ -4,10 +4,12 @@ import { ArtPickButton } from "@/components/art/ArtEditor";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { ChevronLeft, ChevronRight, Images, Shuffle, Undo, Wand2 } from "@/components/icons";
 import { LookPicker } from "@/components/looks/LookPicker";
+import { HowItMoves } from "@/components/pieces/HowItMoves";
 import { PieceBuilderForm } from "@/components/pieces/PieceBuilderForm";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import { crowned, lostPromotion, ownMovesFrom, standIns, type Slot } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { pictureLook } from "@/lib/own-pictures";
@@ -76,6 +78,7 @@ export function PieceSheet({ design, slot, noCastling, onClose, onLook, onSwap, 
 
         {step === "menu" && (
           <>
+            {!PIECE_LIBRARY[def.id] && <HowItMoves def={def} />}
             {noCastling && <Note>There's no castling in this game now. It needs the normal King and Rook.</Note>}
             {lostPromotion(slot) && <Note>These don't turn into another piece at the far end. Only Pawns and Shapeshifter Pawns do.</Note>}
             <div className="space-y-2">
@@ -83,7 +86,7 @@ export function PieceSheet({ design, slot, noCastling, onClose, onLook, onSwap, 
               <ArtPickButton
                 kind="piece"
                 label="Use your own picture"
-                className="h-14 w-full justify-start gap-3 border-border bg-transparent px-3 text-base font-semibold shadow-none [&_svg]:size-5"
+                className="h-14 w-full justify-start gap-3 border-border bg-transparent px-3 text-base font-semibold shadow-none [&_svg]:mr-0 [&_svg]:size-5"
                 onDone={async ({ blob }) => {
                   try { onLook(await pictureLook(blob)); } catch { toast.error("We couldn't use that picture. Try another one."); }
                 }}

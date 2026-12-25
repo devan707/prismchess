@@ -387,6 +387,31 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
     }
   };
 
+  const ways = (
+    <>
+      <div className="space-y-3">
+        {options.map((opt, idx) => (
+          <OptionCard
+            key={idx}
+            idx={idx}
+            option={opt}
+            canRemove={options.length > 1}
+            onChange={(patch) => updateOption(idx, patch)}
+            onRemove={() => removeOption(idx)}
+            onStepChange={(stepIdx, patch) => updateStep(idx, stepIdx, patch)}
+            onAddStep={() => addStep(idx)}
+            onRemoveStep={(stepIdx) => removeStep(idx, stepIdx)}
+          />
+        ))}
+      </div>
+      {options.length < MAX_OPTIONS && (
+        <Button variant="outline" size="sm" onClick={addOption}>
+          <Plus className="h-4 w-4 mr-1" /> Add another way to move
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="grid lg:grid-cols-[1fr_280px] gap-6">
       <div className="space-y-6">
@@ -466,29 +491,18 @@ export function PieceBuilderForm({ onSaved, initial, template, onUse }: Props) {
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">{onUse ? 2 : 3}. How it moves</h2>
           <p className="text-xs text-muted-foreground">
-            Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture.
+            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture."}
           </p>
-          {onUse && <AlsoLike options={options} onChange={setOptions} />}
-          <div className="space-y-3">
-            {options.map((opt, idx) => (
-              <OptionCard
-                key={idx}
-                idx={idx}
-                option={opt}
-                canRemove={options.length > 1}
-                onChange={(patch) => updateOption(idx, patch)}
-                onRemove={() => removeOption(idx)}
-                onStepChange={(stepIdx, patch) => updateStep(idx, stepIdx, patch)}
-                onAddStep={() => addStep(idx)}
-                onRemoveStep={(stepIdx) => removeStep(idx, stepIdx)}
-              />
-            ))}
-          </div>
-          {options.length < MAX_OPTIONS && (
-            <Button variant="outline" size="sm" onClick={addOption}>
-              <Plus className="h-4 w-4 mr-1" /> Add another way to move
-            </Button>
-          )}
+          {onUse ? (
+            <>
+              <AlsoLike options={options} onChange={setOptions} />
+              {!validation && <HowItMoves def={{ ...previewDef, id: "new" }} />}
+              <details className="space-y-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Set every step yourself</summary>
+                {ways}
+              </details>
+            </>
+          ) : ways}
         </section>
 
         {/* Ranged attack */}

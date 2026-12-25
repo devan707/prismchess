@@ -89,7 +89,7 @@ function wayOf(opt: MoveOption): Way | null {
     return { ...base, dirs: each(s.direction.dir), far, jumps: s.jumps && far !== 1 };
   }
   const path = opt.steps.map((x) => `${count(x.distance as number)} ${x.direction.kind === "absolute" ? towards(each(x.direction.dir)) : TURN[x.direction.rel]}`);
-  return { ...base, words: `jumps ${path.join(", then ")}. Nothing on the way blocks it` };
+  return { ...base, words: `jumps ${path.join(", then ")}, over anything in between` };
 }
 
 /** Older pieces have finished squares and lines, not steps. */
@@ -152,7 +152,8 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   const lines = joined.map(sentence);
   // Before 1.2 "up" was the same way for both sides, so forward means nothing exact.
   if (!def.facesForward && [...lines, ...shots].some((l) => /forward|back|sideways|the right|the left|its right|its left|either side/.test(l))) return null;
-  if (joined.some((w) => w.dirs && !w.jumps && w.far !== 1)) lines.push("Other pieces block its way.");
+  if (joined.some((w) => w.dirs && !w.jumps && w.far !== 1))
+    lines.push(joined.some((w) => w.jumps || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
   return [...lines, ...shots, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
 }
 
