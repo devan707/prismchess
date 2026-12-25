@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { STANDARD_ID } from "@/game/standard";
 import { shareImagePath, shareTargets } from "@/lib/share";
+import { StayInTouchLine } from "@/components/prompts/StayInTouch";
+import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { PostInTopic } from "@/components/social/PostInTopic";
 import { canAct, type Sharing } from "@/lib/social-store";
 
@@ -29,7 +31,8 @@ export function ShareDialog({ sharing, onClose }: { sharing: Sharing | null; onC
   );
 }
 
-function Box({ name, path, post, onClose, ...given }: Sharing & { onClose: () => void }) {
+function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose: () => void }) {
+  const touch = useStayInTouch("later", !!fresh);
   const text = given.text ?? (path.startsWith("/pieces/") ? `Meet ${name}, a chess piece made on Prism Chess` : `Play ${name} on Prism Chess`);
   const image = given.image ?? usualImage(path);
   const [origin, setOrigin] = useState("");
@@ -112,6 +115,7 @@ function Box({ name, path, post, onClose, ...given }: Sharing & { onClose: () =>
           </div>
         </section>
       )}
+      {touch.offer && <StayInTouchLine touch={touch} text="Tell me when someone comments on it" />}
     </DialogContent>
   );
 }

@@ -28,6 +28,8 @@ export interface Sharing {
   image?: string;
   /** What to put in the forum. Left out for what can't go there. */
   post?: Post;
+  /** They put it out just now, so people may answer. */
+  fresh?: boolean;
 }
 
 const START: State = { viewer: null, likes: new Set(), counts: new Map(), ours: null, sheet: null, sharing: null, join: null };

@@ -148,7 +148,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
       change({ sharedId: res.id, kept: true });
       rememberMade(res.id, template.id);
       setSharing(false);
-      openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}` });
+      openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!draft.sharedId && SHARED_COPY_GONE.test(why);

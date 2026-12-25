@@ -57,6 +57,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
 
   const body = JSON.stringify(payload);
   const stale: string[] = [];
+  const sent: string[] = [];
   await Promise.all(
     subs.map(async (s) => {
       try {
@@ -65,6 +66,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
           body,
           { TTL: 60 * 60 * 12 },
         );
+        sent.push(s.id);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
         if (status === 404 || status === 410) {
@@ -75,6 +77,9 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
       }
     }),
   );
+  if (sent.length) {
+    await supabaseAdmin.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).in("id", sent);
+  }
   if (stale.length) {
     await supabaseAdmin.from("push_subscriptions").delete().in("id", stale);
   }

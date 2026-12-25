@@ -4,15 +4,15 @@ import { useEffect, useSyncExternalStore } from "react";
  *  Only the first one that has something to say is shown.
  *
  *  - setup: finish the account
- *  - terms, intro, announcement, news: boxes over the page
+ *  - terms, notify, intro, announcement, news: boxes over the page
  *  - answer: staff answered a message sent from this device without an account
  *  - moment: the one that fits what they just did (a first game, a first post)
  *  - comeback: someone played, liked or answered
  *  - start: the "Get started" card
  *  - install: put the game on the home screen */
-export const PROMPT_ORDER = ["setup", "terms", "intro", "announcement", "news", "answer", "moment", "comeback", "start", "install"] as const;
+export const PROMPT_ORDER = ["setup", "terms", "notify", "intro", "announcement", "news", "answer", "moment", "comeback", "start", "install"] as const;
 export type Prompt = (typeof PROMPT_ORDER)[number];
-const BOXES: Prompt[] = ["terms", "intro", "announcement", "news"];
+const BOXES: Prompt[] = ["terms", "notify", "intro", "announcement", "news"];
 
 /** Null: still finding out, so whoever comes later waits. */
 export type Wants = boolean | null;

@@ -6,6 +6,8 @@ import { HiddenNote } from "@/components/HiddenNote";
 import { Heart, Send, Trash2, X } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
 import { AvatarFace } from "@/components/profile/AvatarFace";
+import { StayInTouchLine } from "@/components/prompts/StayInTouch";
+import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,8 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [answers, setAnswers] = useState(false);
+  const touch = useStayInTouch("later", answers);
   const box = useRef<HTMLTextAreaElement>(null);
   const key = postKey(post);
   const { kind, id } = post;
@@ -83,6 +87,7 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
       const { id: said } = await addComment({ data: { post: { kind, id }, body, replyTo: replyTo?.id ?? null } });
       write("", null);
       setFresh(said);
+      setAnswers(true);
       await load();
       requestAnimationFrame(() => document.getElementById(`c-${said}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     } catch (err) { problem(err); }
@@ -125,6 +130,7 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
 
   const writer = page && !page.off && (
     <form onSubmit={send} className={cn("space-y-2", sheet && "border-t bg-popover p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]")}>
+      {touch.offer && !text && <StayInTouchLine touch={touch} text="Tell me when someone answers" />}
       {replyTo && (
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <span className="min-w-0 truncate">Replying to <span className="font-medium text-foreground">{replyTo.name}</span></span>
