@@ -24,7 +24,7 @@ import {
   type UserPreset,
 } from "@/game/design";
 import { ShareGame } from "@/components/designer/ShareGame";
-import { pieceLegend, useKeepGame } from "@/components/designer/useKeepGame";
+import { GONE_LINE, pieceLegend, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
 import { loadWork, saveWork } from "@/lib/sandbox-work";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
@@ -421,7 +421,10 @@ function Sandbox() {
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't publish");
+      const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
+      const gone = !!publishedGameId && SHARED_COPY_GONE.test(why);
+      if (gone) setPublishedGameId(null);
+      toast.error(gone ? GONE_LINE : why);
     } finally {
       setPublishing(false);
     }

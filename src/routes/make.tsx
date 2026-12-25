@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
 import { ShareGame } from "@/components/designer/ShareGame";
-import { useKeepGame } from "@/components/designer/useKeepGame";
+import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { tidyArt } from "@/components/looks/LooksPanel";
@@ -149,16 +149,15 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
       setShared({ slug: res.slug, name });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
-      // Deleted since, or shared from someone else's account on this device.
-      const gone = !!draft.sharedId && /not found|you published/i.test(why);
+      const gone = !!draft.sharedId && SHARED_COPY_GONE.test(why);
       if (gone) change({ sharedId: undefined });
-      toast.error(gone ? "The shared copy is gone. Share again to put up a new one." : why);
+      toast.error(gone ? GONE_LINE : why);
     } finally {
       setBusy(false);
     }
   };
   const fullEditor = () => {
-    saveWork({ name: draft.name, description: draft.about ?? "", design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
+    saveWork({ name: draft.name, description: about, design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
   const startOver = async () => {

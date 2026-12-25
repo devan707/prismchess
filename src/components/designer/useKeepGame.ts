@@ -11,6 +11,11 @@ import { generateGameTutorial } from "@/lib/tutorial.functions";
 const defOf = (d: Design, id: string): PieceDef | undefined => d.customPieces.find((p) => p.id === id) ?? PIECE_LIBRARY[id];
 const kinds = (d: Design) => [...new Set(d.placements.map((p) => p.pieceId))];
 
+/** Said when the shared copy was deleted since, or belongs to another account that
+ *  used this device. The next share puts up a new one. */
+export const SHARED_COPY_GONE = /not found|you published/i;
+export const GONE_LINE = "The shared copy is gone. Share again to put up a new one.";
+
 /** The pieces in the game, for the writer of descriptions and tutorials: "P=Pawn, K=King, …" */
 export const pieceLegend = (d: Design) => kinds(d).map((id) => `${id}=${defOf(d, id)?.name ?? id}`).join(", ");
 

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { movesInWords } from "@/game/explain";
-import { fitGuide, type GameTutorial, type TutorialSlide } from "@/game/tutorials";
+import { buildBaseTutorial, fitGuide, type GameTutorial, type TutorialSlide } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import type { useKeepGame } from "./useKeepGame";
 
@@ -32,6 +32,7 @@ interface Props {
 export function ShareGame({ open, onOpenChange, name, about, onAbout, design, guide, onGuide, write, updating, busy, onShare }: Props) {
   const [writing, setWriting] = useState(false);
   const turn = useRef(0);
+  const plain = (text: string) => buildBaseTutorial({ name, description: text.trim(), design });
   const start = async () => {
     const mine = ++turn.current;
     setWriting(true);
@@ -44,11 +45,12 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
   const describe = (text: string) => {
     onAbout(text);
     const [first, ...rest] = guide?.slides ?? [];
-    if (guide && first?.body !== undefined && first.body.trim() === about.trim()) onGuide({ ...guide, slides: [{ ...first, body: text }, ...rest] });
+    if (guide && first && first.body === plain(about).slides[0].body) onGuide({ ...guide, slides: [{ ...first, body: plain(text).slides[0].body }, ...rest] });
   };
   // Written once, when the box opens. After that only when the maker asks for it.
   useEffect(() => {
-    if (open && !guide && about.trim()) void start();
+    // With nothing said about the game yet, the plain guide is the start.
+    if (open && !guide) { if (about.trim()) void start(); else onGuide(plain("")); }
     if (!open) { turn.current++; setWriting(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
