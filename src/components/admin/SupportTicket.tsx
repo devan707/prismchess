@@ -1,0 +1,123 @@
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { SUPPORT_TOPICS, adminAnswerSupport, adminSetSupportStatus, type adminListSupportMessages } from "@/lib/support.functions";
+
+export type SupportMessage = Awaited<ReturnType<typeof adminListSupportMessages>>[number];
+
+const day = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** Whether an answer can get to this person, in plain words. */
+export function reachLine(m: Pick<SupportMessage, "reach" | "reply_until" | "reply_email" | "username">): string {
+  const mail = m.reply_email ? " They left an email, so you can still answer there." : "";
+  switch (m.reach) {
+    case "account": return `Your answer goes to ${m.username ? `@${m.username}` : "them"} as a message in the game.`;
+    case "device": return `Your answer shows when they open the game on the device they wrote from, until ${day(m.reply_until!)}.`;
+    case "expired": return `Too late for the game: their device could show an answer until ${day(m.reply_until!)}.${mail}`;
+    case "none": return m.reply_email
+      ? "An answer can only reach them by email."
+      : "An answer can't reach this person. They have no account, left no email, and their device isn't set to show one.";
+  }
+}
+
+/** Opens your own mail app. The game sends nothing itself. */
+const mailTo = (m: SupportMessage, answer = "") =>
+  `mailto:${m.reply_email}?subject=${encodeURIComponent("Your message to Prism Chess")}&body=${encodeURIComponent(`${answer}\n\nYou wrote:\n${m.message}`)}`;
+
+export function SupportTicket({ message: m, onChange }: { message: SupportMessage; onChange: () => void }) {
+  const answer = useServerFn(adminAnswerSupport);
+  const setStatus = useServerFn(adminSetSupportStatus);
+  const [text, setText] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inGame = m.reach === "account" || m.reach === "device";
+  const latest = m.answers.at(-1);
+
+  const run = async (work: () => Promise<unknown>, done?: string) => {
+    setBusy(true);
+    try {
+      await work();
+      if (done) toast.success(done);
+      setText(null);
+      onChange();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{SUPPORT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic}</span>
+        <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
+      </div>
+      <p className="whitespace-pre-wrap break-words">{m.message}</p>
+      <p className="text-xs text-muted-foreground">
+        {m.username ? <Link to="/u/$username" params={{ username: m.username }} className="underline">@{m.username}</Link> : "Not signed in"}
+        {" · "}
+        {m.reply_email ? <a href={`mailto:${m.reply_email}`} className="underline">{m.reply_email}</a> : "No email left"}
+      </p>
+      {m.forum_topic && (
+        <p className="text-xs text-muted-foreground">
+          Also in the forum:{" "}
+          <Link to="/forum/$topicId" params={{ topicId: m.forum_topic.id }} className="break-words text-foreground underline">{m.forum_topic.title}</Link>
+          {" · "}
+          {m.forum_topic.reply_count === 1 ? "1 reply" : `${m.forum_topic.reply_count} replies`}
+        </p>
+      )}
+
+      {m.answers.map((a) => (
+        <div key={a.id} className="border-l-2 border-primary/60 pl-3">
+          <p className="whitespace-pre-wrap break-words">{a.body}</p>
+          <p className="text-xs text-muted-foreground">
+            You, {day(a.created_at)}
+            {" · "}
+            {a.via === "account" ? "Sent as a message in the game" : a.seen_at ? `Opened ${day(a.seen_at)}` : "Not opened yet"}
+          </p>
+        </div>
+      ))}
+
+      <p className="text-xs text-muted-foreground">{reachLine(m)}</p>
+      {inGame && latest && m.reply_email && (
+        <p className="text-xs text-muted-foreground">
+          They also left an email, and the game doesn't send answers there.{" "}
+          <a href={mailTo(m, latest.body)} className="text-foreground underline">Email your answer</a> from your own address.
+        </p>
+      )}
+
+      {text !== null ? (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => answer({ data: { id: m.id, body: text } }), "Answer sent");
+          }}
+        >
+          <Textarea autoFocus aria-label="Your answer" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" className="min-h-11" disabled={busy || !text.trim()}>{busy ? "Sending…" : "Send answer"}</Button>
+            <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => setText(null)}>Cancel</Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {inGame
+            ? <Button size="sm" onClick={() => setText("")}>{latest ? "Reply again" : "Reply"}</Button>
+            : m.reply_email && <Button asChild size="sm"><a href={mailTo(m)}>Reply by email</a></Button>}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run(() => setStatus({ data: { id: m.id, status: m.status === "open" ? "closed" : "open" } }))}
+          >
+            {m.status === "open" ? "Mark as done" : "Reopen"}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}

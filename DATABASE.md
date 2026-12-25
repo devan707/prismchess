@@ -57,6 +57,12 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 ### Support & email
 
 - `support_messages` — sent from the form on `/help`, with or without an account. Admins only.
+  Without an account, the sender's device gets a random key and only its hash is stored in
+  `reply_key_hash`. The key opens the answer until `reply_until`: 90 days from the message, and at
+  least 30 from the answer. `forum_topic_id` is set when the sender also posted it in the forum.
+- `support_answers` — what staff wrote back. `via` is `account` (a private message and a bell notice)
+  or `device` (shown on the device it was sent from; `seen_at` is when it was opened there). Admins only;
+  devices read theirs through `readSupportAnswers()`, which checks the key.
 - `email_subscribers` — people without an account who asked for updates. They count once
   `confirmed_at` is set and `unsubscribed_at` is not. Players with an account keep their choices on `profiles`.
   `profiles.email_choice_at` is when they answered; while it's empty, `AccountPrompts` asks once.
