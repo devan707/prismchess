@@ -1653,6 +1653,15 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
   return changed;
 }
 
+/** The pieces a Prism turned to the other side with this move, as they stand on `after`. */
+export function turnedBy(state: GameState, move: Move, after: Board): { square: Square; piece: Piece }[] {
+  if (!hasPrism(state)) return [];
+  const before = applyMoveToBoard(state.board, move);
+  return after.flatMap((row, r) =>
+    row.flatMap((piece, c) => (piece && before[r][c] && before[r][c]!.color !== piece.color ? [{ square: { r, c }, piece }] : [])),
+  );
+}
+
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
 export function secondStepLine(state: GameState): string | null {
   if (!state.pendingHand) return null;

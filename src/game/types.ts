@@ -151,6 +151,9 @@ export interface Move {
   partnerCaptured?: Piece | null;
   /** The piece a Portal traded places with. Filled in by `applyMove` in rules.ts, for the list of moves. */
   swappedWith?: Piece;
+  /** The pieces a Prism turned to the other side as this move was played, on their new side.
+   *  Filled in there as well. */
+  turned?: { square: Square; piece: Piece }[];
 }
 
 /** A piece taken in the turn that was just played, and the square it stood on. */
