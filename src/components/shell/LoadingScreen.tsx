@@ -1,37 +1,84 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import barFill from "@/assets/loading/bar-fill.webp";
+import barTrack from "@/assets/loading/bar-track.webp";
+import tall from "@/assets/loading/tall.webp";
+import titleTall from "@/assets/loading/title-tall.webp";
+import titleWide from "@/assets/loading/title-wide.webp";
+import wide from "@/assets/loading/wide.webp";
+import { holdLeft } from "@/lib/opening";
+import { TALL_PREVIEW, WIDE_PREVIEW } from "./loading-preview";
 
 /** Marks <html> once the app can be used. The styles below key off it. */
 const READY = "data-app-ready";
+/** The app's own stylesheet, which comes after the loading screen in the page. */
+export const APP_STYLES_ID = "pc-styles";
+
+const WIDE = "(min-aspect-ratio: 1/1)";
+const TALL = `not all and ${WIDE}`;
 
 /**
  * Everything the loading screen needs, written into the page itself so it shows
- * before any other file has arrived. It hides the moment the app is ready. If
- * the app's code never arrives, it hides by itself after 12 seconds, so the
- * page underneath can still be read.
+ * before any other file has arrived. It starts in the color of Android's icon
+ * screen, which comes just before it, and the picture fades in from there. It
+ * hides once the app is ready and the picture has had its moment (see
+ * src/lib/opening.ts). If the app's code never arrives, it hides by itself after
+ * 12 seconds, so the page underneath can still be read.
  *
- * To change the art, replace the six pictures in public/loading. The tall ones
- * are for phones and the wide ones for everything else. Then raise the number
- * below, so browsers don't mix old and new pictures.
+ * To change the art, replace the six pictures in src/assets/loading and make the
+ * two small ones in loading-preview.ts again. The tall ones are for phones and the
+ * wide ones for everything else. Each file's address changes with its content, so
+ * phones keep them and never mix old and new.
  */
-const ART = (name: string) => `/loading/${name}.webp?v=4`;
-
 export const LOADING_SCREEN_CSS = `
 html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-scheme:light}
-#pc-loading{position:fixed;inset:0;z-index:2147483646;background:#050b09;overflow:hidden;opacity:1;transition:opacity .22s ease-out,visibility 0s linear .22s;animation:pc-giveup 0s linear 12s forwards}
+#pc-loading{position:fixed;inset:0;z-index:2147483646;background:#0c1113;overflow:hidden;opacity:1;transition:opacity .22s ease-out,visibility 0s linear .22s;animation:pc-giveup 0s linear 12s forwards}
 #pc-loading picture,#pc-loading picture img{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}
 #pc-loading picture.pc-title{inset:auto;left:50%;top:12%;width:min(80%,38vh);height:auto;transform:translate(-50%,-50%)}
 #pc-loading picture.pc-title img{position:static;height:auto;object-fit:contain}
-#pc-loading .pc-bar{position:absolute;left:50%;top:92.5%;width:70%;aspect-ratio:16/1;transform:translateX(-50%);background:url(${ART("bar-track")}) center/100% 100% no-repeat}
-#pc-loading .pc-fill{position:absolute;inset:0;background:url(${ART("bar-fill")}) left center/100% 100% no-repeat;clip-path:inset(0 92% 0 0);animation:pc-fill 7s cubic-bezier(.12,.72,.24,1) forwards}
+#pc-loading .pc-soft,#pc-loading .pc-bar{animation:pc-in .3s ease-out both}
+#pc-loading .pc-art,#pc-loading .pc-title{opacity:0;transition:opacity .3s ease-out}
+html[data-pc-art] #pc-loading .pc-art,html[data-pc-title] #pc-loading .pc-title{opacity:1}
+#pc-loading .pc-bar{position:absolute;left:50%;top:92.5%;width:70%;aspect-ratio:16/1;transform:translateX(-50%);background:url(${barTrack}) center/100% 100% no-repeat}
+#pc-loading .pc-fill{position:absolute;inset:0;background:url(${barFill}) left center/100% 100% no-repeat;clip-path:inset(0 92% 0 0);animation:pc-fill 7s cubic-bezier(.12,.72,.24,1) forwards}
 @media (min-aspect-ratio:1/1){#pc-loading picture.pc-title{top:10.5%;width:min(56%,100vh)}#pc-loading .pc-bar{top:93.8%;width:min(36%,64vh)}}
+@keyframes pc-in{from{opacity:0}}
 @keyframes pc-fill{to{clip-path:inset(0 7% 0 0)}}
 @keyframes pc-giveup{to{opacity:0;visibility:hidden}}
 html[${READY}] #pc-loading{opacity:0;visibility:hidden;pointer-events:none}
-html[${READY}] #pc-loading .pc-fill{animation:none;clip-path:inset(0)}
-@media (prefers-reduced-motion:reduce){#pc-loading{transition:none}#pc-loading .pc-fill{animation:none;clip-path:inset(0 40% 0 0)}}
+@media (prefers-reduced-motion:reduce){#pc-loading,#pc-loading .pc-art,#pc-loading .pc-title{transition:none}#pc-loading .pc-soft,#pc-loading .pc-bar{animation:none}#pc-loading .pc-fill{animation:none;clip-path:inset(0 40% 0 0)}}
 `;
+
+/** Resolves once the app's styles are in, or can't be had. */
+function styled(): Promise<void> {
+  const link = document.getElementById(APP_STYLES_ID) as HTMLLinkElement | null;
+  if (!link || link.sheet) return Promise.resolve();
+  return new Promise((done) => {
+    link.addEventListener("load", () => done(), { once: true });
+    link.addEventListener("error", () => done(), { once: true });
+  });
+}
+
+/** Runs the bar from wherever it is to its end. */
+function finishBar(ms: number) {
+  const fill = document.querySelector<HTMLElement>("#pc-loading .pc-fill");
+  if (!fill?.animate) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  fill.animate([{ clipPath: getComputedStyle(fill).clipPath }, { clipPath: "inset(0 0% 0 0)" }], {
+    duration: still ? 0 : ms, easing: "ease-in-out", fill: "forwards",
+  });
+}
+
+/** Goes first in <head>, so the picture is asked for before the app's code. */
+export function LoadingPreloads() {
+  return (
+    <>
+      <link rel="preload" as="image" type="image/webp" href={tall} media={TALL} fetchPriority="high" />
+      <link rel="preload" as="image" type="image/webp" href={wide} media={WIDE} fetchPriority="high" />
+    </>
+  );
+}
 
 export function LoadingScreen() {
   // Ready means: the page can respond to taps, and the first screen isn't still
@@ -40,18 +87,32 @@ export function LoadingScreen() {
     select: (s) => s.status === "idle" && s.matches.every((m) => m.status !== "pending"),
   });
   useEffect(() => {
-    if (ready) document.documentElement.setAttribute(READY, "");
+    const page = document.documentElement;
+    if (!ready || page.hasAttribute(READY)) return;
+    let timer: number | undefined;
+    let gone = false;
+    void styled().then(() => {
+      if (gone) return;
+      const left = holdLeft(window.__pcOpening, performance.now());
+      finishBar(Math.max(left, 200));
+      timer = window.setTimeout(() => page.setAttribute(READY, ""), left);
+    });
+    return () => { gone = true; window.clearTimeout(timer); };
   }, [ready]);
 
   return (
     <div id="pc-loading" role="status" aria-label="Loading Prism Chess">
-      <picture aria-hidden="true">
-        <source media="(min-aspect-ratio: 1/1)" srcSet={ART("wide")} type="image/webp" />
-        <img src={ART("tall")} alt="" fetchPriority="high" decoding="async" />
+      <picture className="pc-soft" aria-hidden="true">
+        <source media={WIDE} srcSet={WIDE_PREVIEW} type="image/webp" />
+        <img src={TALL_PREVIEW} alt="" />
+      </picture>
+      <picture className="pc-art" aria-hidden="true">
+        <source media={WIDE} srcSet={wide} type="image/webp" />
+        <img src={tall} alt="" fetchPriority="high" decoding="async" />
       </picture>
       <picture className="pc-title" aria-hidden="true">
-        <source media="(min-aspect-ratio: 1/1)" srcSet={ART("title-wide")} type="image/webp" />
-        <img src={ART("title-tall")} alt="" fetchPriority="high" decoding="async" />
+        <source media={WIDE} srcSet={titleWide} type="image/webp" />
+        <img src={titleTall} alt="" fetchPriority="high" decoding="async" />
       </picture>
       <div className="pc-bar" aria-hidden="true">
         <div className="pc-fill" />
