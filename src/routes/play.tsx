@@ -48,6 +48,9 @@ import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
 import { wasPlayed } from "@/lib/badges";
 import { FirstGame } from "@/components/prompts/FirstGame";
+import { AfterGame } from "@/components/social/AfterGame";
+import { postOfGame } from "@/lib/post";
+import { useSocial } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -281,6 +284,11 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
     : humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
     : (check ? "The computer is in check" : "The computer's move"));
 
+  // What was played, when it's a game everyone has. Its comments open in place of the end box.
+  const [played] = useState(() => postOfGame(loadCurrentMeta()));
+  const { sheet, sharing, join } = useSocial();
+  const talking = !!(sheet || sharing || join);
+
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
@@ -473,7 +481,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
         )}
       </main>
 
-      {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
+      {terminal && showEndModal && !reviewOpen && !talkOpen && !talking && overlayHost && createPortal(
         <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 pointer-events-auto touch-none"
           role="presentation"
@@ -497,6 +505,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
+              {started && <AfterGame post={played} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">

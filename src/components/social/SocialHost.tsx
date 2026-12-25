@@ -98,8 +98,7 @@ function JoinBox({ join }: { join: Omit<Unfinished, "at" | "path" | "y"> | null 
   const { icon: Icon, title } = JOIN[it.act];
   const setup = viewer === "setup";
   const go = () => {
-    comeBackTo(it);
-    const back = window.location.pathname + window.location.search;
+    const back = comeBackTo(it);
     closeJoin();
     closeShare();
     void navigate({ to: setup ? "/onboarding" : "/auth", search: { redirect: back } as never });
@@ -136,12 +135,15 @@ function usePickUp() {
     const key = postKey(post);
     const start = Date.now();
     let timer = 0;
+    // The heart needs no card on the page to count.
+    if (act === "like") void like(post, NONE, true).then((ok) => { if (ok) toast.success(`You liked ${post.name}`); });
     const show = (el: Element | null) => {
       if (el) el.scrollIntoView({ block: "center" }); else window.scrollTo(0, todo.y);
-      if (act === "like") void like(post, NONE, true).then((ok) => { if (ok) toast.success(`You liked ${post.name}`); });
-      else if (act === "share") openShare({ post, name: post.name, path: pageOf(post) });
-      else if (el?.matches("[data-comments]")) el.querySelector("textarea")?.focus();
-      else openComments(post);
+      if (act === "share") openShare({ post, name: post.name, path: pageOf(post) });
+      if (act === "comment") {
+        if (el?.matches("[data-comments]")) el.querySelector("textarea")?.focus();
+        else openComments(post);
+      }
       setTodo(null);
     };
     // The card can take a moment to load.

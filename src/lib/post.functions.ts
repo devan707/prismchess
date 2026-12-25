@@ -94,6 +94,20 @@ export const readPost = createServerFn({ method: "POST" })
     };
   });
 
+/** The same for the game an online match was played with, when it still is one everyone can open. */
+export const postOfMatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ matchId: Id }).parse(i))
+  .handler(async ({ data, context }): Promise<{ post: Post; counts: Counts; off: boolean } | null> => {
+    // Only the two who played it can read it.
+    const { data: match } = await context.supabase.from("matches").select("design, design_name").eq("id", data.matchId).maybeSingle();
+    if (!match) return null;
+    const { gameOf } = await import("./game-of.server");
+    const from = await gameOf(match.design_name, match.design);
+    const row = from && await postRow({ kind: from.post.kind, id: from.post.id } as Which, null);
+    return row && from && { post: from.post, counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count }, off: row.comments_off };
+  });
+
 /** Sets my like, so asking twice changes nothing. Gives back the new number. */
 export const likePost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

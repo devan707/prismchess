@@ -122,9 +122,14 @@ export async function canAct(act: Unfinished["act"], post: Post): Promise<boolea
   return false;
 }
 
-/** Remembers where they were, to come back to after signing in. */
-export function comeBackTo(u: Omit<Unfinished, "at" | "path" | "y">) {
-  leaveUnfinished({ ...u, path: window.location.pathname + window.location.search, y: window.scrollY });
+/** Remembers where they were, and gives the page to come back to after signing in. A game that's
+ *  over isn't there anymore, so from its board that's the game's own page. */
+export function comeBackTo(u: Omit<Unfinished, "at" | "path" | "y">): string {
+  const { pathname, search } = window.location;
+  const board = /^\/(play|multiplayer\/.+)$/.test(pathname);
+  const path = board ? pageOf(u.post) : pathname + search;
+  leaveUnfinished({ ...u, path, y: board ? 0 : window.scrollY });
+  return path;
 }
 
 const TOLD = "pc:likesTold";
