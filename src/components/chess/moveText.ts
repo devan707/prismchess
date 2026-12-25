@@ -20,6 +20,8 @@ export interface MoveLine {
   /** What a pawn became. */
   became?: Piece;
   inPassing?: boolean;
+  /** The pieces a Prism turned as the move ended, on their new side. No square for the piece that moved. */
+  turned?: { piece: Piece; at?: string }[];
   /** All of it in words. */
   said: string;
 }
@@ -56,6 +58,15 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (m.kind === "castle" || m.kind === "juggCastle") what = `castles, ${what}`;
   if (m.kind === "ep") what += ", in passing";
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
+  const wentTo = did === "go" || did === "put" || did === "take";
+  const turned = m.turned?.map(({ piece, square }) => ({
+    piece,
+    ...(wentTo && square.r === m.to.r && square.c === m.to.c ? {} : { at: fileRank(square.c, square.r) }),
+  }));
+  for (const side of ["w", "b"] as const) {
+    const now = turned?.filter((t) => t.piece.color === side) ?? [];
+    if (now.length) what += `, and the Prism turns ${list(now.map((t) => (t.at ? `${name(t.piece.id)} on ${t.at}` : "it")))} to ${side === "w" ? "White" : "Black"}`;
+  }
   return {
     piece: m.piece,
     from,
@@ -64,14 +75,32 @@ export function moveLine(state: GameState, m: Move): MoveLine {
     others,
     ...(m.promotion ? { became: { id: m.promotion, color: mine } } : {}),
     ...(m.kind === "ep" ? { inPassing: true } : {}),
+    ...(turned?.length ? { turned } : {}),
     said: `${mine === "w" ? "White" : "Black"} ${name(m.piece.id)} ${what}`,
   };
 }
 
+/** The moves without the second steps that stayed put. What a Prism turned as such a step ended the
+ *  turn goes with the step before it. */
+function played(history: Move[]): Move[] {
+  const out: Move[] = [];
+  let last: Color | undefined;
+  for (const m of history) {
+    const second = last === m.piece.color;
+    last = m.piece.color;
+    if (!second || !stays(m)) out.push(m);
+    else if (m.turned && out.length) {
+      const step = out[out.length - 1];
+      out[out.length - 1] = { ...step, turned: [...(step.turned ?? []), ...m.turned] };
+    }
+  }
+  return out;
+}
+
 /** The last few moves, newest last, for the line on the game screen. */
 export function lastMoves(state: GameState, count = 2): MoveLine[] {
-  // A second step that wasn't taken is no move.
-  return state.history.filter((m) => !stays(m)).slice(-count).map((m) => moveLine(state, m));
+  // No turn has more than two moves in its history.
+  return played(state.history.slice(-2 * count - 1)).slice(-count).map((m) => moveLine(state, m));
 }
 
 /** White's turns on the left and Black's on the right. A piece with two steps
@@ -79,11 +108,10 @@ export function lastMoves(state: GameState, count = 2): MoveLine[] {
 export function moveRows(state: GameState): { n: number; w: MoveLine[]; b: MoveLine[] }[] {
   const rows: { n: number; w: MoveLine[]; b: MoveLine[] }[] = [];
   let last: Color | undefined;
-  for (const m of state.history) {
+  for (const m of played(state.history)) {
     const side = m.piece.color;
     const second = last === side;
     last = side;
-    if (second && stays(m)) continue;
     let row = rows[rows.length - 1];
     if (!row || (!second && (side === "w" || row.b.length))) {
       row = { n: rows.length + 1, w: [], b: [] };
