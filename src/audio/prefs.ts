@@ -20,7 +20,11 @@ export const SOUND_DEFAULTS: SoundPrefs = {
 const listeners = new Set<() => void>();
 let prefs: SoundPrefs | null = null;
 /** Only what the player has set themselves. Everything else follows the usual settings. */
-let own: { effects?: Partial<Channel>; music?: Partial<Channel> } = {};
+let own: {
+  effects?: Partial<Channel>;
+  /** `alone`: music switched on while the sound was already off. */
+  music?: Partial<Channel> & { alone?: boolean };
+} = {};
 let usualMusic = SOUND_DEFAULTS.music;
 
 function channel(saved: unknown, usual: Channel): Channel {
@@ -42,12 +46,14 @@ export function soundPrefs(): SoundPrefs {
   return (prefs = settle());
 }
 
-const settle = (): SoundPrefs => ({
-  effects: channel(own.effects, SOUND_DEFAULTS.effects),
-  music: channel(own.music, usualMusic),
-});
+/** Sound off means music off too, until the player switches the music on by itself. */
+function settle(): SoundPrefs {
+  const effects = channel(own.effects, SOUND_DEFAULTS.effects);
+  const music = channel(own.music, usualMusic);
+  return { effects, music: effects.on ? music : { ...music, on: own.music?.alone === true } };
+}
 
-/** The 3D board has quiet music, unless the player has switched music on or off themselves. */
+/** The 3D board has quiet music, unless the player has switched music or sound off. */
 export function musicByItself(on: boolean) {
   soundPrefs();
   usualMusic = { ...SOUND_DEFAULTS.music, on };
@@ -58,6 +64,9 @@ export function musicByItself(on: boolean) {
 export function saveSound(which: keyof SoundPrefs, patch: Partial<Channel>) {
   soundPrefs();
   own = { ...own, [which]: { ...own[which], ...patch } };
+  if (typeof patch.on === "boolean") {
+    own.music = { ...own.music, alone: which === "music" && patch.on && !soundPrefs().effects.on };
+  }
   prefs = settle();
   try {
     localStorage.setItem(KEY, JSON.stringify(own));
