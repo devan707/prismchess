@@ -32,13 +32,13 @@ export function GameDetails({ name, find, onClose, back, note, gone, footer }: {
   const here = game && typeof game === "object" ? game : null;
 
   return (
-    <FullScreen title={name} line="Tap a piece to see how it moves." onClose={onClose} back={back} footer={here && footer}>
+    <FullScreen title={name} line="Tap a piece to see how it moves." onClose={onClose} back={back} narrow footer={here && footer}>
       {here ? (
-        <div className="mx-auto max-w-md space-y-4">
+        <div className="space-y-4">
           {(note || here.by || here.description) && (
             <div className="space-y-1 px-1 text-sm">
               {note}
-              {here.by && <p className="text-muted-foreground">by {here.by}</p>}
+              {here.by && <p className="text-muted-foreground">Made by {here.by}</p>}
               {here.remixOf && (
                 <p className="text-muted-foreground">Remixed from "{here.remixOf.name}"{here.remixOf.by && ` by ${here.remixOf.by}`}</p>
               )}
