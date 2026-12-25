@@ -1,6 +1,7 @@
 /** What practice taught the computer about each game, kept on this device. `practice-run.ts` fills it in. */
 import type { Design, PieceDef } from "../types";
 import { normalizeLearned, type Learned } from "./learned";
+import type { Replies } from "./losses";
 import type { Sample } from "./practice";
 import { edgeFrom, type Tally } from "./verdict";
 
@@ -19,6 +20,9 @@ export interface Training {
   samples: Sample[];
   /** The new version being tested, if there is one. */
   test: { learned: Learned; tally: Tally } | null;
+  /** Better moves for positions it lost from, and how many lost games they came from. */
+  replies: Replies;
+  losses: number;
   /** How fast this device plays: games, and the seconds they took. */
   speed: { games: number; seconds: number };
   done: boolean;
@@ -35,6 +39,8 @@ export const freshTraining = (board: string): Training => ({
   plies: 0,
   samples: [],
   test: null,
+  replies: {},
+  losses: 0,
   speed: { games: 0, seconds: 0 },
   done: false,
 });
@@ -98,16 +104,22 @@ export function loadTraining(id: string, design: Design): Training {
   const board = boardCode(design);
   const t = read(id);
   if (!t) return freshTraining(board);
-  return t.board === board ? t : { ...freshTraining(board), learned: t.learned, proof: t.proof };
+  if (t.board === board) return t;
+  // Old positions can't come up on a changed board more than by chance, and those still count.
+  const { learned, proof, replies, losses } = t;
+  return { ...freshTraining(board), learned, proof, replies, losses };
 }
 
-/** What the computer should use in a game. Null when practice hasn't proven anything. */
-export const learnedFor = (id: string): Learned | null => read(id)?.learned ?? null;
+/** What the computer should use in a game: what practice proved, and better moves from its losses. */
+export function learnedFor(id: string): Pick<Training, "learned" | "replies" | "losses"> {
+  const { learned = null, replies = {}, losses = 0 } = read(id) ?? {};
+  return { learned, replies, losses };
+}
 
 /** Saving or sharing a game takes its training along. Newer training replaces older. */
 export function copyTraining(from: string, to: string): void {
   const t = read(from);
-  if (t && (t.learned || t.speed.games)) saveTraining(to, t);
+  if (t && (t.learned || t.speed.games || t.losses)) saveTraining(to, t);
 }
 
 export function forgetTraining(id: string): void {
@@ -116,6 +128,12 @@ export function forgetTraining(id: string): void {
   } catch {
     /* storage is blocked, so nothing was kept */
   }
+}
+
+/** Drops practice, and keeps what it remembers from games people beat it in. */
+export function forgetPractice(id: string): void {
+  const t = read(id);
+  if (t) saveTraining(id, { ...freshTraining(t.board), replies: t.replies, losses: t.losses });
 }
 
 // ── In words ───────────────────────────────────────────────────────────────

@@ -40,6 +40,8 @@ export interface LookBack {
   turning: Moment | null;
   /** One side was already far ahead at the start, before anyone made a mistake. */
   unevenFor: Color | null;
+  /** The best move found in each position of the game, where one was looked for. */
+  best?: Array<Move | null>;
   done: boolean;
 }
 
@@ -134,6 +136,7 @@ export function lookBack(start: GameState, history: Move[], opts: LookBackOption
     .sort((a, b) => b.lost - a.lost)
     .slice(0, MOST_MOMENTS);
 
+  const best = looks.map((l) => l.move);
   // A short look can be wrong, so anything we're going to say gets a much longer one.
   const moments: Moment[] = [];
   for (const { ply } of suspects) {
@@ -141,6 +144,7 @@ export function lookBack(start: GameState, history: Move[], opts: LookBackOption
     const after = look(states[ply + 1], 6);
     tick();
     const { got, lost } = cost(ply, before, after);
+    best[ply] = before.move ?? best[ply];
     if (lost < WORTH_NOTING || !before.move) continue;
     const theirs =
       after.mate !== undefined
@@ -171,6 +175,7 @@ export function lookBack(start: GameState, history: Move[], opts: LookBackOption
     moments,
     turning: turningPoint(moments, opts.loser ?? loserOnBoard(states[states.length - 1])),
     unevenFor: first > 0.85 ? "w" : first < 0.15 ? "b" : null,
+    best,
     done: true,
   };
 }

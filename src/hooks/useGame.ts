@@ -263,9 +263,11 @@ export function useGame(opts: UseGameOptions) {
     // Off-thread AI: worker keeps UI responsive (spinner animates, Nudge works).
     // Snapshot this variant's playbook so the worker's evaluate() actually sees it.
     const variantId = typeof window !== "undefined" ? loadCurrentMeta()?.id : undefined;
+    const training = variantId && !standard ? learnedFor(variantId) : null;
     const playbook = {
       ...(cloudPlaybook ?? loadPlaybook(variantId ?? undefined)),
-      trained: variantId ? learnedFor(variantId) : null,
+      trained: training?.learned,
+      replies: training?.replies,
     };
     const debug = isAiDebugEnabled();
     const stop = new AbortController();

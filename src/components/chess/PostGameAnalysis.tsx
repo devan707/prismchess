@@ -10,7 +10,7 @@ import { Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2,
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Board } from "@/components/chess/Board";
 import { analyzeGame, fmtMove } from "@/lib/api/analyze-game.functions";
-import { askLookBack } from "@/game/ai/ask-look-back";
+import { lookBackOnce } from "@/game/ai/ask-look-back";
 import { forgetTraining, learnedFor } from "@/game/ai/training";
 import { askStockfish } from "@/game/chess/look-back";
 import { factsInWords, piecesInWords, plainReview } from "@/game/ai/coach-facts";
@@ -125,9 +125,10 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     // Start at the final position so the player sees how it ended.
     setViewIndex(state.history.length);
     const loser = outcome === "aiWon" ? humanColor : outcome === "aiLost" ? aiColor : null;
-    const looking = { loser, signal: stop.signal, onProgress: setPart };
-    (normalChess ? askStockfish(state.history, looking) : askLookBack(design, state.history, looking))
+    const looking = { loser, signal: stop.signal, onProgress: (p: number) => { if (!stop.signal.aborted) setPart(p); } };
+    (normalChess ? askStockfish(state.history, looking) : lookBackOnce(design, state.history, looking))
       .then((found) => {
+        if (stop.signal.aborted) return;
         setLook(found);
         if (found.turning) show(found.turning, false);
         void runReview(found);
@@ -153,12 +154,13 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
   };
 
   const onReset = async () => {
-    if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned about ${designName}, from chats and from practice. This can't be undone.`, yes: "Forget it", danger: true }))) return;
+    if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned about ${designName}, from chats, practice and lost games. This can't be undone.`, yes: "Forget it", danger: true }))) return;
     if (variantId) forgetTraining(variantId);
     const fresh = resetPlaybook(variantId);
     setPlaybookState(fresh);
   };
 
+  const trained = variantId && open ? learnedFor(variantId) : null;
   const total = state.history.length;
   const noopMove = (_f: Square, _t: Square) => false;
   const noLegal = (_sq: Square | null): MoveTarget[] => [];
@@ -184,7 +186,8 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                   <Badge variant="secondary">caution ×{playbook.cautionMultiplier.toFixed(2)}</Badge>
                   <Badge variant="secondary">aggression {playbook.aggressionBonus >= 0 ? "+" : ""}{Math.round(playbook.aggressionBonus)}</Badge>
                   <Badge variant="secondary">{playbook.gamesReviewed} games reviewed</Badge>
-                  {variantId && learnedFor(variantId) && <Badge variant="secondary">better from practice</Badge>}
+                  {trained?.learned && <Badge variant="secondary">better from practice</Badge>}
+                  {!!trained?.losses && <Badge variant="secondary">better moves from {trained.losses} lost {trained.losses === 1 ? "game" : "games"}</Badge>}
                   {Object.entries(playbook.pieceValueMultipliers).map(([id, m]) => (
                     <Badge key={`pv-${id}`} variant="secondary" title="Piece value multiplier the engine applies next game">
                       {state.registry[id]?.name ?? id} ×{m.toFixed(2)}
@@ -284,6 +287,9 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                           </Button>
                         ))}
                     </div>
+                  )}
+                  {!normalChess && outcome === "aiLost" && total > 5 && (
+                    <p className="text-sm">The computer went over this loss too. It keeps the better moves it found, for the next time you play it this way.</p>
                   )}
                   <p className="text-[11px] text-muted-foreground">Worked out by the computer, looking ahead from every move. Chances are its estimate.</p>
                 </div>

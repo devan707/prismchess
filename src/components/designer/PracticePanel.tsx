@@ -11,7 +11,7 @@ import {
 import {
   boardCode,
   edgeInWords,
-  forgetTraining,
+  forgetPractice,
   lengthInWords,
   loadTraining,
   resultInWords,
@@ -63,7 +63,7 @@ export function PracticePanel({ id, design, problem }: Props) {
       danger: true,
     });
     if (!yes) return;
-    forgetTraining(id);
+    forgetPractice(id);
     setRun(null);
     setForgot((n) => n + 1);
   };

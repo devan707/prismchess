@@ -17,6 +17,7 @@ import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, drawReason } from "../rules";
 import { Brain, MATE_NEAR, type Limits } from "./brain";
 import { Rules, coreSupports, matchMove } from "./core";
+import { moveCode, recall } from "./losses";
 import { getActivePlaybook, type Playbook } from "./playbook";
 import { fromPlaybook } from "./learned";
 import type { CandidateAnalysis } from "./safety";
@@ -77,10 +78,16 @@ export class Thinker {
     const brain = this.brainFor(state, getActivePlaybook());
     const R = brain.R;
     const map = new Map<number, Move>();
+    // It lost from here before. The quick levels play the better move it found afterward. With
+    // all its time it sees further than that look did, so there it only rules out what lost.
+    const known = recall(getActivePlaybook().replies, state, legal);
+    const strong = level.ms > 2000;
     const allowed = (m: number) => {
       const x = matchMove(m, legal, R);
-      if (x) map.set(m, x);
-      return !!x;
+      if (!x || (known && !strong && x !== known.better)) return false;
+      if (known?.bad && strong && moveCode(x) === known.bad) return false;
+      map.set(m, x);
+      return true;
     };
 
     const spread = level.openingSpread > 0 && state.history.length < 8;

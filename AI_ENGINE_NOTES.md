@@ -92,8 +92,19 @@ from the page (`practice.worker.ts`, run by `practice-run.ts`).
 Learned numbers stay between half and double what the computer works out itself.
 The search still sees every capture, so nothing learned makes it give a piece away.
 
-First results, learning from 390 to 465 games: Menagerie 62% of 550 games. Mini
-Chess 50% of 1,336 and a player's board 47% of 444, so those were dropped.
+First results, learning from 365 to 465 games: Menagerie 62% of 550 games and a 10
+by 10 board 59% of 602. Mini Chess 50% of 1,336 and a player's board 47% of 444, so
+those were dropped.
+
+### Learning from a loss
+
+When someone beats it, the computer looks back over the game by itself, with more
+time than it had, and keeps the better move for each of its positions
+(`learn-from-loss.ts`, `losses.ts`). It plays that move when the very same position
+comes up again. On hard, where it sees further than the look back did, it only
+avoids the move that lost. Tested at medium against an equal player who keeps
+repeating the last way it won: 63% of 240 games with this, 51% without. It does
+nothing for a plan that never reaches the same position twice.
 
 ### Looking back
 
