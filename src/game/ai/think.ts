@@ -15,11 +15,13 @@
 import type { Difficulty, GameState, Move } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, drawReason } from "../rules";
-import { Brain, MATE_NEAR, WEIGHTS, type Limits } from "./brain";
+import { Brain, MATE_NEAR, type Limits } from "./brain";
 import { Rules, coreSupports, matchMove } from "./core";
 import { getActivePlaybook, type Playbook } from "./playbook";
+import { fromPlaybook } from "./learned";
 import type { CandidateAnalysis } from "./safety";
 import type { SearchResult } from "./search";
+import { weightsFor } from "./trained-brain";
 
 export interface Level extends Limits {
   /** Chance of simply playing any safe-looking legal move. */
@@ -139,7 +141,8 @@ export class Thinker {
   }
 
   private brainFor(state: GameState, pb: Playbook): Brain {
-    const mult = pb.pieceValueMultipliers ?? {};
+    // What practice proved counts before lessons from old chats, which stay saved.
+    const known = pb.trained ?? fromPlaybook(pb);
     const ids = [
       ...new Set([
         ...(state.startingPieceIds ?? []),
@@ -168,16 +171,12 @@ export class Thinker {
       }),
       Object.keys(state.reserves.w),
       Object.keys(state.reserves.b),
-      mult,
-      pb.cautionMultiplier,
+      known,
       pb.squareDefenseBonuses,
     ]);
     if (!this.brain || this.key !== key) {
-      const brain = new Brain(new Rules(state.rows, state.cols, state), {
-        ...WEIGHTS,
-        shield: WEIGHTS.shield * (pb.cautionMultiplier ?? 1),
-      });
-      brain.coach(mult, pb.squareDefenseBonuses ?? {}, state.turn === "w" ? 0 : 1);
+      const brain = new Brain(new Rules(state.rows, state.cols, state), weightsFor(known));
+      brain.coach(known.worth, pb.squareDefenseBonuses ?? {}, state.turn === "w" ? 0 : 1);
       this.brain = brain;
       this.key = key;
     }
