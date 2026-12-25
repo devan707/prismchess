@@ -1,11 +1,13 @@
+import { useRef, useState } from "react";
 import { Info } from "@/components/icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { HowItMoves } from "@/components/pieces/HowItMoves";
 import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
-import { movesInWords } from "@/game/explain";
+import { inShort } from "@/game/explain";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Piece, PieceDef } from "@/game/types";
 import { getPiecePoints } from "@/game/pieceValue";
+import { useBackCloses } from "@/hooks/useBackCloses";
 import { cn } from "@/lib/utils";
 import { buildDiagram } from "./diagrams";
 import { MoveDiagram } from "./MoveDiagram";
@@ -78,10 +80,12 @@ export function PieceTip({
 }) {
   const name = nameOf(piece, def);
   const worth = worthOf(piece, def);
-  // A player's own piece can come with a long story. Its moves in plain words say it sooner.
-  const short = movesInWords(def)?.join(" ") || def.description || def.movementSummary;
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  useBackCloses(open, close);
+  const from = useRef<{ x: number; y: number } | null>(null);
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
           type="button"
@@ -91,25 +95,36 @@ export function PieceTip({
             <PieceById id={piece.id} color={piece.color} def={def} className="h-7 w-7" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold leading-4">
+            <span className="block truncate text-sm font-semibold leading-5">
               {name}
               {worth && <span className="font-normal text-muted-foreground"> · {worth}</span>}
               <Gift id={piece.id} def={def} />
             </span>
-            <span className="line-clamp-2 text-xs leading-[0.95rem] text-muted-foreground">
-              {short}
-            </span>
+            <span className="block truncate text-xs leading-4 text-muted-foreground">{inShort(def)}</span>
           </span>
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-foreground/40 bg-secondary text-foreground">
             <Info aria-hidden className="h-4 w-4" />
           </span>
         </button>
       </SheetTrigger>
-      <SheetContent className="overflow-y-auto">
+      <SheetContent
+        aria-describedby={undefined}
+        className="overflow-y-auto overscroll-contain max-sm:w-full max-sm:max-w-none max-sm:border-0 sideways:w-full sideways:max-w-none"
+        onTouchStart={(e) => {
+          const t = e.touches.length === 1 ? e.touches[0] : null;
+          from.current = t && { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={(e) => {
+          // A swipe to the right puts it back where it came from.
+          const t = e.changedTouches[0];
+          if (from.current && t.clientX - from.current.x > 80 && Math.abs(t.clientY - from.current.y) < 50) close();
+          from.current = null;
+        }}
+      >
         <SheetHeader>
           <SheetTitle>{name}</SheetTitle>
         </SheetHeader>
-        <PieceCard piece={piece} def={def} more={more} className="mt-4" />
+        <PieceCard piece={piece} def={def} more={more} className="mx-auto mt-4 max-w-lg" />
       </SheetContent>
     </Sheet>
   );

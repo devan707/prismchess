@@ -270,6 +270,7 @@
 }
 @utility game-room {
   --board: min(100%, 44rem, max(20rem, calc(100dvh - 15.5rem)));
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -287,7 +288,6 @@
   @variant sideways {
     --board: 100%;
     --beside: clamp(12rem, 36%, 18rem);
-    position: relative;
     justify-content: space-evenly;
     padding-left: calc(100% - var(--beside) - 0.5rem);
   }
