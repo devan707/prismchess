@@ -1,6 +1,6 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
 import { emptyBoard, findRoyals } from "./board";
-import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom } from "./moves";
+import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
 import { isStandardChess } from "./standard";
 import { nobodyCanMate } from "./chess/material";
@@ -72,9 +72,11 @@ function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken
 export function applyMove(state: GameState, played: Move): GameState {
   const swapped = played.kind === "portalSwap" ? state.board[played.to.r]?.[played.to.c] : null;
   const move = swapped ? { ...played, swappedWith: swapped } : played;
+  const after = applyMoveToState(state, move);
+  const turned = turnedBy(state, move, after.board);
   const next: GameState = {
-    ...applyMoveToState(state, move),
-    history: [...state.history, move],
+    ...after,
+    history: [...state.history, turned.length ? { ...move, turned } : move],
   };
   // Both steps of a two-step piece are one turn.
   next.taken = [...((state.pendingHand && state.taken) || []), ...takenBy(state, move, next.board)];
