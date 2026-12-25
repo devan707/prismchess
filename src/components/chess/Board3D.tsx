@@ -38,6 +38,13 @@ function oneMoveOn(then: GameState, now: GameState): boolean {
   return sameMen(menOf(applyMove(then, lastOf(now)).board), menOf(now.board));
 }
 
+/** The page hands over the same position in a new object now and then, such as while the next
+ *  move comes in. Nothing on the board changes then, and a scene mustn't stop for it. */
+const samePlace = (a: GameState, b: GameState) =>
+  a.history.length === b.history.length &&
+  a.turn === b.turn &&
+  sameMen(menOf(a.board), menOf(b.board));
+
 interface Props {
   state: GameState;
   humanColor: "w" | "b";
@@ -195,7 +202,7 @@ export default function Board3D({
     shown.current = state;
     const beats: { beat: Beat; view: View }[] = [];
 
-    if (before !== state) {
+    if (!before || !samePlace(before, state)) {
       const step = before && animations && oneMoveOn(before, state);
       if (!step) {
         settle(engine, menOf(state.board));
