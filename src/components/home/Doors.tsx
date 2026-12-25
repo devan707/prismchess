@@ -14,8 +14,8 @@ export function Doors() {
       <Door to="/variants" name="Variants" line="New pieces, boards and rules." src={menuPicture("menagerie-wide")} />
       <Door to="/create" name="Create" line="Invent a piece or a whole game."
         art={
-          <span aria-hidden className="absolute inset-x-1 top-[8%] flex justify-center">
-            {[jester, octopus, owl].map((src, i) => <img key={i} src={src} alt="" className={`w-[36%] object-contain ${i === 1 ? "z-[1] -mx-[4%] mt-[6%]" : ""}`} />)}
+          <span aria-hidden className="absolute inset-x-0 top-[10%] flex justify-center">
+            {[jester, octopus, owl].map((src, i) => <img key={i} src={src} alt="" className={`w-[42%] object-contain ${i === 1 ? "z-[1] -mx-[9%] mt-[5%]" : ""}`} />)}
           </span>
         }
       />
@@ -29,7 +29,7 @@ function Door({ to, name, line, src, art }: { to: string; name: string; line: st
       to={to as never}
       className="prism-panel flex flex-col overflow-hidden rounded-xl border transition hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <GameCover as="span" name={name} id={`door:${name}`} src={src} art={art} className="aspect-square sm:aspect-[3/2]" />
+      <GameCover as="span" name={name} id={`door:${name}`} src={src} art={art} lines={3} className="aspect-square sm:aspect-[3/2]" />
       <span className="p-2 text-xs leading-snug text-muted-foreground sm:p-3 sm:text-sm">{line}</span>
     </Link>
   );
