@@ -505,12 +505,14 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       // "pending" sends a reply and leaves the request open.
       status: z.enum(["pending", "approved", "declined"]),
       adminNote: z.string().trim().max(1000).optional(),
+      /** Also send the reply to the player's account email. Admins only. */
+      email: z.boolean().optional(),
     }).refine((v) => v.status !== "pending" || !!v.adminNote, {
       message: "Write a reply first.",
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    await assertMod(context);
+    await (data.email ? assertAdmin(context) : assertMod(context));
     const { data: request, error } = await context.supabase
       .from("piece_ability_requests")
       .update({
@@ -525,6 +527,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     // Players never see admin_note itself. They get it as a message they can
     // answer, and in full under their bell.
+    let emailed: boolean | null = null;
     if (data.adminNote) {
       const { messagePlayer } = await import("./player-message.server");
       const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
@@ -537,12 +540,16 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
         link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
       });
       if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
+      if (data.email) {
+        const { emailAnswer } = await import("./player-message.server");
+        emailed = await emailAnswer(request.author_id, piece?.name ?? null, data.adminNote, threadId);
+      }
     }
     await log(context, "ability_request.resolve", "ability_request", data.requestId, {
       status: data.status,
       adminNote: data.adminNote ?? null,
     });
-    return { ok: true };
+    return { ok: true, emailed };
   });
 
 // ─── Content library (pieces & variants) ───────────────────────────────────

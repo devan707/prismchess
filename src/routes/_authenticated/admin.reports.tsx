@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin.functions";
 import { SUPPORT_TOPICS, adminListSupportMessages, adminSetSupportStatus } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
@@ -170,10 +171,11 @@ function ReportsPage() {
               <AbilityRow
                 key={r.id}
                 row={r}
-                onResolve={async (status, note) => {
+                onResolve={async (status, note, email) => {
                   try {
-                    await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
-                    toast.success(status === "pending" ? "Reply sent" : `Marked ${status}`);
+                    const { emailed } = await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined, email: email && !!note } });
+                    if (emailed === false) toast.warning("Sent in the game, but the email didn't go out.");
+                    else toast.success(status === "pending" ? "Reply sent" : `Marked ${status}`);
                     reload();
                   } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
                 }}
@@ -186,8 +188,9 @@ function ReportsPage() {
   );
 }
 
-function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "approved" | "declined", note: string) => void }) {
+function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "approved" | "declined", note: string, email: boolean) => void }) {
   const [note, setNote] = useState("");
+  const [email, setEmail] = useState(false);
   const r = row as any;
   return (
     <li className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
@@ -222,10 +225,14 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
           {row.admin_note ? (
             <p className="text-xs text-muted-foreground">Last reply: {row.admin_note}</p>
           ) : null}
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={email} onCheckedChange={(v) => setEmail(v === true)} />
+            Email this reply to the player too
+          </label>
           <div className="flex gap-2">
-            <Button size="sm" disabled={!note.trim()} onClick={() => onResolve("pending", note)}>Send reply</Button>
-            <Button size="sm" variant="outline" onClick={() => onResolve("approved", note)}>Approve</Button>
-            <Button size="sm" variant="outline" onClick={() => onResolve("declined", note)}>Decline</Button>
+            <Button size="sm" disabled={!note.trim()} onClick={() => onResolve("pending", note, email)}>Send reply</Button>
+            <Button size="sm" variant="outline" onClick={() => onResolve("approved", note, email)}>Approve</Button>
+            <Button size="sm" variant="outline" onClick={() => onResolve("declined", note, email)}>Decline</Button>
           </div>
         </div>
       ) : (

@@ -7,11 +7,11 @@ export const Route = createFileRoute("/api/public/hooks/play-notices")({
   server: {
     handlers: {
       POST: async () => {
-        const { APP_URL, emailLinkToken, playerEmailIsConfigured, playerFooter, sendEmail } = await import("@/lib/email.server");
+        const { APP_URL, playNoticeFooter, playNoticesAreConfigured, sendEmail } = await import("@/lib/email.server");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin.rpc("tidy_player_email");
         // Claiming marks makers as told, so don't claim what can't be sent.
-        if (!playerEmailIsConfigured()) return Response.json({ ok: true, sent: 0 });
+        if (!playNoticesAreConfigured()) return Response.json({ ok: true, sent: 0 });
 
         const { data, error } = await supabaseAdmin.rpc("claim_play_notices", { _limit: 50 });
         if (error) return Response.json({ ok: false }, { status: 500 });
@@ -27,12 +27,10 @@ export const Route = createFileRoute("/api/public/hooks/play-notices")({
             const lines = items.map(
               (i) => `${i.name}: ${i.new_plays} new ${i.new_plays === 1 ? "game" : "games"}\n${APP_URL}/${i.kind === "piece" ? "pieces" : "g"}/${i.slug}`,
             );
-            const token = emailLinkToken("stop-plays", ownerId);
             await sendEmail({
               to,
               subject: items.length === 1 ? `Someone played ${items[0].name}` : "People played what you made",
-              text: `People have been playing what you shared on Prism Chess.\n\n${lines.join("\n\n")}${playerFooter(token)}`,
-              unsubscribeToken: token,
+              text: `People have been playing what you shared on Prism Chess.\n\n${lines.join("\n\n")}${playNoticeFooter()}`,
             });
             sent++;
           } catch (e) {

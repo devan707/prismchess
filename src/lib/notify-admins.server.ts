@@ -12,27 +12,42 @@ export interface AdminNotice {
   email?: { details?: string[]; replyTo?: string; noReplyHint?: string };
 }
 
-/** Sends the notice to the support inbox, when one is set up. */
+/** Emails the notice to SUPPORT_INBOX, or to each admin's own account email. */
 async function emailInbox(notice: AdminNotice): Promise<void> {
-  const inbox = process.env.SUPPORT_INBOX;
-  if (!inbox || !emailIsConfigured()) return;
+  if (!emailIsConfigured()) return;
   const replyTo = notice.email?.replyTo;
-  await sendEmail({
-    to: inbox,
-    subject: `Prism Chess: ${notice.title}`,
-    replyTo,
-    text: [
-      ...(notice.email?.details ?? []),
-      "",
-      notice.body,
-      "",
-      replyTo ? `Reply to this email to answer ${replyTo}.` : (notice.email?.noReplyHint ?? ""),
-      `Open it in the game: ${APP_URL}${notice.link}`,
-    ].join("\n").trim(),
-  });
+  const inbox = process.env.SUPPORT_INBOX?.trim();
+  for (const to of inbox ? [inbox] : await adminEmails()) {
+    await sendEmail({
+      to,
+      subject: `Prism Chess: ${notice.title}`,
+      replyTo,
+      text: [
+        ...(notice.email?.details ?? []),
+        "",
+        notice.body,
+        "",
+        replyTo ? `Reply to this email to answer ${replyTo}.` : (notice.email?.noReplyHint ?? ""),
+        `Open it in the game: ${APP_URL}${notice.link}`,
+      ].join("\n").trim(),
+    });
+  }
 }
 
-/** Emails the support inbox, adds a bell notification for each admin and sends
+async function adminIds(): Promise<string[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+  if (error) throw new Error(error.message);
+  return Array.from(new Set((data ?? []).map((a) => a.user_id)));
+}
+
+async function adminEmails(): Promise<string[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const accounts = await Promise.all((await adminIds()).map((id) => supabaseAdmin.auth.admin.getUserById(id)));
+  return accounts.flatMap(({ data }) => (data.user?.email ? [data.user.email] : []));
+}
+
+/** Emails the admins, adds a bell notification for each admin and sends
  *  a push to any device they registered. */
 export async function notifyAdmins(notice: AdminNotice): Promise<void> {
   // One way of telling them failing must not stop the others.
@@ -46,12 +61,7 @@ export async function notifyAdmins(notice: AdminNotice): Promise<void> {
 
 async function notifyInApp(notice: AdminNotice): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: admins, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "admin");
-  if (error) throw new Error(error.message);
-  const ids = Array.from(new Set((admins ?? []).map((a) => a.user_id)));
+  const ids = await adminIds();
   if (ids.length === 0) return;
 
   const { error: insertError } = await supabaseAdmin.from("notifications").insert(

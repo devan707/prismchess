@@ -26,6 +26,33 @@ export async function messagePlayer(
   return thread.id;
 }
 
+/** The same answer by email, to the address on the player's account. False when
+ *  it didn't go out, and the player still has the message in the game. */
+export async function emailAnswer(
+  playerId: string,
+  pieceName: string | null,
+  answer: string,
+  threadId: string | null,
+): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { APP_URL, answerLine, playerReplyTo, sendEmail } = await import("./email.server");
+    const { data } = await supabaseAdmin.auth.admin.getUserById(playerId);
+    const to = data.user?.email;
+    if (!to) return false;
+    await sendEmail({
+      to,
+      subject: pieceName ? `Your request for ${pieceName}` : "Your request on Prism Chess",
+      replyTo: playerReplyTo(),
+      text: `${answer}\n\n${threadId ? `You can write back in the game: ${APP_URL}/messages/${threadId}` : answerLine()}`,
+    });
+    return true;
+  } catch (e) {
+    console.warn("[answer] email failed:", (e as Error).message);
+    return false;
+  }
+}
+
 /** One bell notice per conversation until it is read, so a chat doesn't fill the bell. */
 export async function bellAboutMessage(playerId: string, threadId: string, senderName: string): Promise<void> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");

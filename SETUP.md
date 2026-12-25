@@ -51,11 +51,16 @@ project. If you're forking, replace these.
 |-----------------------|----------------------------------------------------|
 | `VAPID_PUBLIC_KEY`    | Web push (browser, set as `VITE_VAPID_PUBLIC_KEY`) |
 | `VAPID_PRIVATE_KEY`   | Web push signing, server-side                      |
-| `RESEND_API_KEY`      | Sends email. Without it, support messages are still saved and ring the admin bell |
-| `EMAIL_FROM`          | Sender, e.g. `Prism Chess <hello@example.com>`, on a domain verified in Resend |
-| `SUPPORT_INBOX`       | Where support messages, piece requests and reports are emailed |
-| `EMAIL_ADDRESS_LINE`  | Mailing address shown under emails to players. Until it's set, no player emails go out |
+| `SUPPORT_INBOX`       | Where support messages, piece requests and reports are emailed. Without it, each admin's own account email |
+| `EMAIL_REPLY_TO`      | Where a player's reply to an email goes            |
+| `EMAIL_ADDRESS_LINE`  | Mailing address shown under the daily play notices. Until it's set, they don't go out |
 | `SUPABASE_DB_URL`     | Direct Postgres URL (migrations / psql)            |
+
+Email goes out through Lovable's own email service with `LOVABLE_API_KEY`. The
+project needs the sender `notify.prismchess.app`, set up under More > Emails
+with "Show as sent from @prismchess.app" on (see `src/lib/email.server.ts`).
+Without it, support messages are still saved and ring the admin bell. It may
+not be used for news or other marketing.
 
 Server-only variables must **not** be prefixed with `VITE_`; the Vite
 bundler will leak them into the browser if you do.
