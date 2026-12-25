@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allLegalMoves, inCheck, legalMovesFrom, moveTargetsFrom } from "../src/game/moves";
+import { allLegalMoves, inCheck, legalMovesFrom, moveTargetsFrom, secondStepLine } from "../src/game/moves";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
 import type { Color, GameState, PieceId } from "../src/game/types";
 
@@ -67,4 +67,14 @@ test("a game saved in the middle of a step that is no longer allowed can still g
   const only = [{ from: at("a6"), to: at("a6"), piece: { id: "H", color: "w" }, kind: "handPass" }];
   expect(legalMovesFrom(s, at("a6"))).toMatchObject(only);
   expect(allLegalMoves(s)).toMatchObject(only);
+});
+
+test("after the first step, the page says what can come next", () => {
+  const start = board("wKa1", "wHd4", "bKh8");
+  expect(secondStepLine(start)).toBeNull();
+  const half = applyMove(start, legalMovesFrom(start, at("d4")).find((m) => name(m.to) === "d5")!);
+  expect(half.turn).toBe("w");
+  expect(secondStepLine(half)).toBe("Step again, or tap it to stay");
+  const stay = legalMovesFrom(half, at("d5")).find((m) => m.kind === "handPass")!;
+  expect(secondStepLine(applyMove(half, stay))).toBeNull();
 });

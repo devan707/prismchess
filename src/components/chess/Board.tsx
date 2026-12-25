@@ -374,15 +374,15 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                     aria-hidden
                   />
                   <span
-                    className="absolute top-0.5 left-1/2 -translate-x-1/2 px-1.5 py-px rounded-full text-[9px] font-bold pointer-events-none uppercase tracking-wide"
+                    className="absolute z-20 top-0.5 left-1/2 -translate-x-1/2 px-1.5 py-px rounded-full text-[9px] font-bold pointer-events-none uppercase tracking-wide"
                     style={{
                       background: "var(--color-board-legal)",
                       color: "oklch(0.18 0.04 145)",
                       lineHeight: 1,
                       letterSpacing: "0.04em",
                     }}
-                    aria-label="Click this piece to stay (skip 2nd step)"
-                    title="Click to stay — 2nd king-step is optional"
+                    aria-label="Tap this piece to stay here"
+                    title="Tap to stay here"
                   >
                     ↺ stay
                   </span>

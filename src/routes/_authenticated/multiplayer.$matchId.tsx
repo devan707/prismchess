@@ -32,6 +32,7 @@ import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
+import { secondStepLine } from "@/game/moves";
 import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
 import type { Color, Move } from "@/game/types";
@@ -247,6 +248,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     banner = `${winnerLabel} ${reasonLabel}`.trim();
   } else if (!amPlayer) {
     banner = "Watching";
+  } else if (match.turn === myColor && secondStepLine(state)) {
+    banner = secondStepLine(state)!;
   } else if (check && match.turn === myColor) {
     banner = "You're in check";
   } else if (match.turn === myColor) {

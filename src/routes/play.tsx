@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
 import { drawColor, type ChessSetup } from "@/lib/chess-setup";
+import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
 import { isStandardChess, STANDARD_NAME } from "@/game/standard";
@@ -254,7 +255,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
   const statusLabel =
     endTitle
-    ?? (humanTurn ? (check ? "You're in check" : "Your move")
+    ?? (humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
     : (check ? "The computer is in check" : "The computer's move"));
 
   // Delay the end-of-game modal so the player can see the final board.
