@@ -8,6 +8,8 @@
  *   move that looks fine that far and fails later is a mistake people make too.
  * - It has a taste of its own that lasts the whole game, so it keeps heading for
  *   the squares it likes and seems to follow a plan.
+ * - Now and then it walks into something deeper than it looks: the move is fine a few
+ *   moves ahead and goes wrong after that.
  * - The lowest levels overlook things in the ways beginners do: a piece of theirs
  *   that is under attack, a pawn that is protected, something free to take.
  *
@@ -31,6 +33,9 @@ export interface Habits {
   /** It never plays a move that already looks this much worse at a quick look. This
    *  is what keeps a level from leaving a piece to be taken. */
   alert?: { depth: number; most: number };
+  /** How often it plays a move that looks right as far as this depth and turns out to be
+   *  a mistake, when the position has one. */
+  slips?: { depth: number; share: number };
   /** How many moves, counting both sides, it may know from the book. */
   book: number;
   /** How often it doesn't notice that a piece of its own is attacked. */
@@ -55,11 +60,17 @@ export function newTaste(random = Math.random): Taste {
   };
 }
 
-/** Winning chance, and a little for material, so a won game still gets won faster. */
-function value(s: Score): number {
+/** Winning chance, and a little for material. Once a game is decided the chance hardly
+ *  moves any more, so material and the way to checkmate count for more. */
+function value(s: Score, decided: boolean): number {
+  const step = decided ? 100 : 20;
   const cp =
-    s.mate !== undefined ? (s.mate > 0 ? 3000 - s.mate * 20 : -3000 - s.mate * 20) : (s.cp ?? 0);
-  return chanceFromScore(s) + Math.max(-3000, Math.min(3000, cp)) / 8000;
+    s.mate !== undefined
+      ? s.mate > 0
+        ? 3000 - s.mate * step
+        : -3000 - s.mate * step
+      : (s.cp ?? 0);
+  return chanceFromScore(s) + Math.max(-3000, Math.min(3000, cp)) / (decided ? 1000 : 8000);
 }
 
 /** Adds pawns to a score, for something it doesn't see. */
@@ -109,17 +120,39 @@ function manners(s: GameState, m: Move, ahead: number, last: Move | undefined): 
   const piece = m.piece as Piece;
   let v = 0;
   if (last?.captured && m.captured && last.to.r === m.to.r && last.to.c === m.to.c) v += 0.04;
-  if (s.history.length < 24) {
-    if (m.kind === "castle") v += 0.05;
-    else if (piece.id === "K") v -= 0.06;
-    if (piece.id === "Q" && !m.captured && s.history.length < 12) v -= 0.03;
-    const home = piece.color === "w" ? 0 : 7;
-    if ((piece.id === "N" || piece.id === "B") && m.from?.r === home && m.to.r !== home) v += 0.02;
-  }
+  if (s.history.length < 24) v += opening(s, m, piece);
   // Ahead, it likes to trade pieces. Behind, it keeps them.
   if (m.captured && worth(m.captured) >= 3 && worth(m.captured) === worth(piece))
     v += ahead > 0.15 ? 0.04 : ahead < -0.15 ? -0.03 : 0;
   return v;
+}
+
+/** The first dozen moves: bring the pieces out, take the center, castle. */
+function opening(s: GameState, m: Move, piece: Piece): number {
+  if (m.kind === "castle") return 0.12;
+  if (m.captured || !m.from) return 0;
+  const home = piece.color === "w" ? 0 : 7;
+  const { c } = m.to;
+  const edge = c === 0 || c === 7;
+  switch (piece.id) {
+    case "K":
+      return -0.15;
+    case "Q":
+      return s.history.length < 12 ? -0.08 : 0;
+    case "R":
+      return edge || m.to.r !== home ? -0.12 : -0.05;
+    case "N":
+      return (m.from.r === home && m.to.r !== home ? 0.05 : -0.02) - (edge ? 0.06 : 0);
+    case "B": {
+      // Not in front of a center pawn that still has to move.
+      const pawn = s.board[home === 0 ? 1 : 6][c];
+      const blocks = (c === 3 || c === 4) && m.to.r === (home === 0 ? 2 : 5) && pawn?.id === "P";
+      return (m.from.r === home ? 0.05 : -0.02) - (blocks ? 0.08 : 0);
+    }
+    default:
+      if (c === 3 || c === 4) return 0.04;
+      return edge ? -0.06 : c === 1 || c === 6 ? -0.04 : 0;
+  }
 }
 
 export interface Choice {
@@ -157,18 +190,34 @@ export function chooseLikeAPerson(
     for (const b of known) if ((roll -= Math.sqrt(b.weight)) < 0) return done(b.move);
   }
 
-  const seen = lookAt(a, share(h.sight, random()));
   const moves = new Map(allLegalMoves(s).map((m) => [toUci(m), m]));
   const last = s.history[s.history.length - 1];
   const chance = chanceFromScore(best.score);
-  // When the game is as good as decided there is less to weigh up.
-  const calm = chance > 0.93 || chance < 0.07 ? 0.5 : 1;
+  // Far ahead there is less to weigh up, so it sees further and gets on with winning.
+  const won = chance > 0.9;
+  const decided = won || chance < 0.1;
+  const calm = won ? 0.2 : decided ? 0.5 : 1;
+  const depth = share(h.sight, random());
+  const seen = lookAt(a, won ? depth + 3 : depth);
+
+  // Only the queen, unless another piece is really the move.
+  const oddPromotion = (move: string) =>
+    move.length === 5 &&
+    !move.endsWith("q") &&
+    (move !== best.move || (cost.get(move.slice(0, 4) + "q") ?? 1) < 0.05);
 
   const quick = h.alert && lookAt(a, h.alert.depth);
   const quickBest = quick ? Math.max(...quick.map((l) => chanceFromScore(l.score))) : 0;
   const ruledOut = new Set(
     quick?.filter((l) => quickBest - chanceFromScore(l.score) > h.alert!.most).map((l) => l.move),
   );
+
+  // Something free to take isn't passed over for a slip.
+  const free = moves.get(best.move)?.captured;
+  if (h.slips && !decided && !(free && worth(free) >= 3) && random() < h.slips.share) {
+    const slip = trap(s, lookAt(a, h.slips.depth), moves, cost, h, ruledOut, chance, last);
+    if (slip) return done(slip);
+  }
 
   const danger = random() < (h.overlooks ?? 0) ? threatened(s) : null;
   const careless = random() < (h.careless ?? 0);
@@ -178,7 +227,7 @@ export function chooseLikeAPerson(
   let top = -Infinity;
   for (const line of seen) {
     const m = moves.get(line.move);
-    if (!m) continue;
+    if (!m || oddPromotion(line.move)) continue;
     let score = line.score;
     const recapture = !!last?.captured && last.to.r === m.to.r && last.to.c === m.to.c;
     if (danger || careless || (misses && m.captured && !recapture)) {
@@ -196,7 +245,9 @@ export function chooseLikeAPerson(
     const plan = m.from ? at(m.to) - at(m.from) : 0;
     const mood = (random() + random() + random()) / 1.5 - 1;
     const v =
-      value(score) + manners(s, m, chance - 0.5, last) + h.taste * calm * (plan * 0.7 + mood);
+      value(score, decided) +
+      manners(s, m, chance - 0.5, last) +
+      h.taste * calm * (plan * 0.7 + mood);
     const allowed = (cost.get(line.move) ?? 0) <= h.worst && !ruledOut.has(line.move);
     if (v > top && (allowed || line.move === best.move)) {
       top = v;
@@ -204,4 +255,39 @@ export function chooseLikeAPerson(
     }
   }
   return done(pick ?? best.move);
+}
+
+/** The best-looking move that turns out to be a mistake further on, if there is one. It
+ *  never leaves a piece to be taken at once: that isn't hard to see. */
+function trap(
+  s: GameState,
+  looks: EngineLine[],
+  moves: Map<string, Move>,
+  cost: Map<string, number>,
+  h: Habits,
+  ruledOut: Set<string>,
+  chance: number,
+  last: Move | undefined,
+): string | null {
+  const top = Math.max(...looks.map((l) => chanceFromScore(l.score)));
+  let pick: string | null = null;
+  let most = -Infinity;
+  for (const l of looks) {
+    const m = moves.get(l.move);
+    const real = cost.get(l.move) ?? 0;
+    if (!m || real < 0.1 || real > h.worst || ruledOut.has(l.move)) continue;
+    if (top - chanceFromScore(l.score) > 0.05) continue;
+    const v = value(l.score, false) + manners(s, m, chance - 0.5, last);
+    if (v <= most) continue;
+    const after = play(s, m);
+    const hangs = after.board.some((row, r) =>
+      row.some(
+        (p, c) => p?.color === s.turn && p.id !== "P" && p.id !== "K" && winsOn(after, r, c) >= 2,
+      ),
+    );
+    if (hangs) continue;
+    most = v;
+    pick = l.move;
+  }
+  return pick;
 }
