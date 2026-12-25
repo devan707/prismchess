@@ -195,7 +195,7 @@ function Sandbox() {
   useEffect(() => {
     if (!ready) return;
     saveWork(work);
-    if (search.open !== "work" && work.unsaved) void navigate({ to: "/sandbox", search: { open: "work" }, replace: true });
+    if (search.open !== "work" && work.unsaved) void navigate({ to: "/sandbox", search: { open: "work" }, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, saveName, description, design, guide, savedId, publishedGameId, remixedFromId, make, keptCount]);
   /** Saved or shared as it stands. */

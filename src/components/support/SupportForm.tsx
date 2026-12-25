@@ -25,6 +25,7 @@ interface Sent {
 export function SupportForm() {
   const send = useServerFn(sendSupportMessage);
   const form = useRef<HTMLFormElement>(null);
+  const thanks = useRef<HTMLDivElement>(null);
   const openedAt = useRef(0);
   const viewer = useForumViewer();
   const hasAccount = viewer === "player" || viewer === "setup";
@@ -57,6 +58,11 @@ export function SupportForm() {
     setPost(left.post);
     form.current?.scrollIntoView({ block: "start" });
   }, []);
+
+  // The thanks is much shorter than the form, so without this it ends up above the screen.
+  useEffect(() => {
+    if (sent) thanks.current?.scrollIntoView({ block: "center" });
+  }, [sent]);
 
   useEffect(() => {
     if (viewer !== "player") return;
@@ -120,7 +126,7 @@ export function SupportForm() {
 
   if (sent) {
     return (
-      <div className="space-y-3" role="status">
+      <div ref={thanks} className="space-y-3" role="status">
         <p>Thanks, we got your message. A person reads every one.</p>
         {sent.answer && <p>{sent.answer}</p>}
         {sent.post && <ForumPost id={sent.id} post={sent.post} />}
