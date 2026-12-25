@@ -4,7 +4,7 @@ import { ExternalLink, Heart } from "@/components/icons";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CODE_URL, SUPPORT_URL } from "@/lib/about";
+import { CODE_URL, MAKER_URL, SUPPORT_URL } from "@/lib/about";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -23,8 +23,9 @@ function About() {
     <AppShell title="About" back="/more" width="narrow">
       <Card className="space-y-4 p-5 leading-relaxed">
         <p>
-          Prism Chess is made by one solo developer. It's free while it's in development, and the plan is to keep it up
-          for a very long time.
+          Prism Chess is made by{" "}
+          <a href={MAKER_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">one solo developer</a>.
+          It's free while it's in development, and the plan is to keep it up for a very long time.
         </p>
         <p>If you love it and want to see it stay alive, help pay for the hosting.</p>
         <Out to={SUPPORT_URL}><Heart /> Support Prism Chess</Out>
