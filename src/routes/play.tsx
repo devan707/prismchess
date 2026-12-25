@@ -38,6 +38,7 @@ import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessagesSquare } from "@/components/icons";
@@ -291,6 +292,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, showHints, tips
     const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
   }, [terminal]);
+
+  // Home remembers what was played here.
+  const started = state.history.length > 0;
+  useEffect(() => { if (started) notePlaying(); }, [started]);
+  useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
 
   // After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);

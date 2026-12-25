@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
+import { useAddToHomeScreen } from "@/components/home/AddToHomeScreen";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountName } from "@/hooks/useAccountName";
@@ -14,7 +15,7 @@ import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
-  Bell, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Shield,
+  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Shield,
 } from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
@@ -58,6 +59,7 @@ function More() {
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
   const name = useAccountName();
+  const homeScreen = useAddToHomeScreen();
 
 
   const signOut = async () => {
@@ -124,6 +126,7 @@ function More() {
               <div className="text-sm font-medium">Background</div>
               <ThemeChoice />
             </div>
+            {homeScreen.way && <Row onClick={homeScreen.add} icon={Download} label="Add to your home screen" hint="Open Prism Chess like an app" />}
             <Row to="/profile" icon={Bell} label="Profile and notifications" hint="Picture, name, emails and alerts" />
             <Row to="/help" icon={LifeBuoy} label="Help & support" hint="Learn the games, or write to us" />
             <Row
@@ -155,6 +158,7 @@ function More() {
           </section>
         )}
       </div>
+      {homeScreen.box}
     </AppShell>
   );
 }
