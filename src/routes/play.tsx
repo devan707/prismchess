@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
 import { drawColor, type ChessSetup } from "@/lib/chess-setup";
+import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
 import { isStandardChess, STANDARD_NAME } from "@/game/standard";
@@ -182,7 +183,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
-    takeback, pendingPromotion, promotionOptions, confirmPromotion,
+    takeback, pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
     gameOver: terminal, outcome, clock, canTakeBack, resign, offerDraw, offering, canOfferDraw,
   } = game;
@@ -240,7 +241,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     if (!selectedDef) return "";
     let d = selectedDef.description ?? "";
     if (selectedDef.id === "K" && hasJuggernaut) {
-      d += " JUGGERNAUT CASTLE: instead of castling with a rook, the King may jump 3 squares sideways toward an un-moved Juggernaut pair on its back rank; the Juggernaut then slides into the two squares the King crossed, landing right next to him on the other side. Same safety rules as normal castling — the King cannot be in check, may not pass through or land on an attacked square, neither the King nor the Juggernaut may have moved, and every square between them must be empty.";
+      d += " He can also castle with a Juggernaut: he jumps 3 squares toward it, and it lands on the 2 squares he crossed. Neither may have moved, the squares between them must be empty, and he can't castle out of check or across an attacked square.";
     }
     return d;
   }, [selectedDef, hasJuggernaut]);
@@ -254,7 +255,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
   const statusLabel =
     endTitle
-    ?? (humanTurn ? (check ? "You're in check" : "Your move")
+    ?? (humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
     : (check ? "The computer is in check" : "The computer's move"));
 
   // Delay the end-of-game modal so the player can see the final board.
@@ -508,9 +509,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`w-full max-w-sm rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
-            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl" />
-            <div className="space-y-3 p-5">
+          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
+            {/* On a short screen this part scrolls, and the buttons below stay in reach. */}
+            <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-xl" onTouchMove={(e) => e.stopPropagation()}>
+            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl object-cover [@media(max-height:30rem)]:h-20" />
+            <div className="space-y-3 p-5 pb-3">
               <div>
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
@@ -521,7 +524,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
+            </div>
+            </div>
+              <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
                   <Brain /> {standard ? "Review" : "Review with AI"}
@@ -534,7 +539,6 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
                 <Button variant="outline" onClick={handleQuit}>Leave</Button>
               </div>
-            </div>
           </div>
         </div>,
         overlayHost,
@@ -642,6 +646,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         options={promotionOptions}
         registry={state.registry}
         onChoose={(p) => confirmPromotion(p)}
+        onCancel={cancelPromotion}
       />
 
       <AiThinkingIndicator

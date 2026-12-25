@@ -194,8 +194,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
       <div
         className="grid border border-border rounded-sm overflow-hidden w-full max-w-[320px] aspect-square select-none"
         style={{
-          gridTemplateColumns: `repeat(${size}, 1fr)`,
-          gridTemplateRows: `repeat(${size}, 1fr)`,
+          gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
         }}
       >
         {Array.from({ length: size * size }).map((_, i) => {
@@ -243,8 +243,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
               })()}
               {isSelfSel && <span className="absolute inset-0 ring-2 ring-amber-400" />}
               {occ === "self" && (
-                <span className="relative z-10 text-2xl leading-none">
-                  <PieceById id={def.id} color="w" def={def} className="text-2xl" />
+                <span className="relative z-10 leading-none" style={{ fontSize: Math.min(24, Math.floor(250 / size)) }}>
+                  <PieceById id={def.id} color="w" def={def} className="text-[1em]" />
                 </span>
               )}
               {occ === "enemy" && (

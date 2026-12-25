@@ -49,12 +49,19 @@ interface PageBarProps {
 
 /** The bar at the top of every page that isn't one of the five tabs. */
 export function PageBar({ title, note, back, onBack, children, width = "max-w-3xl" }: PageBarProps) {
+  // On a phone, a long name takes two smaller lines instead of being cut off.
+  const long = typeof title === "string" && title.length > 22;
   return (
     <header className={BAR}>
       <div className={`mx-auto flex h-14 items-center gap-1 pl-1 pr-2 sm:pr-3 ${width}`}>
         <BackArrow to={back} onClick={onBack} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-lg font-bold leading-tight">{title}</h1>
+          <h1
+            title={typeof title === "string" ? title : undefined}
+            className={`font-display font-bold leading-tight ${long ? "line-clamp-2 text-sm [overflow-wrap:anywhere] sm:block sm:truncate sm:text-lg" : "truncate text-lg"}`}
+          >
+            {title}
+          </h1>
           {note && <div className="truncate text-xs text-muted-foreground">{note}</div>}
         </div>
         {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}

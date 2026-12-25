@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Flag } from "@/components/icons";
+import { getAccountUser } from "@/lib/guest";
 import { submitReport } from "@/lib/social.functions";
 import { toast } from "sonner";
 
@@ -26,6 +28,13 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const send = useServerFn(submitReport);
+  const { href } = useLocation();
+  // Only accounts can send reports. Better to say so before someone writes one.
+  const [noAccount, setNoAccount] = useState(false);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    if (next) getAccountUser().then((u) => setNoAccount(!u)).catch(() => {});
+  };
 
   const submit = async () => {
     if (!reason.trim()) return;
@@ -43,7 +52,7 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={toggle}>
       <DialogTrigger asChild>
         <Button variant={variant} size={size} className="gap-1" aria-label={label || "Report"}>
           <Flag /> {size !== "icon" && label}
@@ -51,6 +60,16 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
       </DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Report this {NAMES[targetType] ?? targetType}</DialogTitle></DialogHeader>
+        {noAccount ? (
+          <>
+            <p className="text-sm">Reports need a free account. Without one you can write to us instead, and tell us where you saw it.</p>
+            <DialogFooter className="gap-2">
+              <Button asChild variant="outline"><Link to="/help" hash="contact">Write to us</Link></Button>
+              <Button asChild><Link to="/auth" search={{ redirect: href } as never}>Sign in</Link></Button>
+            </DialogFooter>
+          </>
+        ) : (
+        <>
         <Textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -62,6 +81,8 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
           <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
           <Button onClick={submit} disabled={busy || !reason.trim()}>Send report</Button>
         </DialogFooter>
+        </>
+        )}
       </DialogContent>
     </Dialog>
   );

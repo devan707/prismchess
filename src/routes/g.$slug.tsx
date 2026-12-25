@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEditShared } from "@/components/designer/openWhereMade";
+import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -113,7 +115,7 @@ function SharedGamePage() {
   const { game, author, remixedFrom } = data;
 
   const handleLike = async () => {
-    if (!meId) { navigate({ to: "/auth" }); return; }
+    if (!meId) { navigate(signInTo()); return; }
     try {
       const r = await like({ data: { gameId: game.id } });
       setLiked(r.liked);
@@ -121,9 +123,10 @@ function SharedGamePage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
+  const editShared = useEditShared();
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!meId) { navigate({ to: "/auth" }); return; }
+    if (!meId) { navigate(signInTo()); return; }
     const text = body.trim();
     if (!text || busy) return;
     setBusy(true);
@@ -180,7 +183,8 @@ function SharedGamePage() {
           {game.cover_url && (
             <GameCover name={game.name} id={`pub:${game.id}`} src={game.cover_url} as="h2" className="mb-3 aspect-[1200/630] w-full rounded-md" />
           )}
-          <p className="text-sm whitespace-pre-wrap">{game.description}</p>
+          {(!game.cover_url || game.name.length > 40) && <h2 className="mb-1 title-card [overflow-wrap:anywhere]">{game.name}</h2>}
+          <p className="text-sm whitespace-pre-wrap break-words">{game.description}</p>
 
           {game.design ? (
             <div className="mt-4">
@@ -199,7 +203,7 @@ function SharedGamePage() {
             </Button>
             <ShareGameButton slug={game.slug} name={game.name} image={game.cover_url ?? undefined} size="default" />
             {(meId === game.author_id || isModOrAdmin) ? (
-              <Button variant="outline" onClick={() => navigate({ to: "/sandbox", search: { edit: game.id } as never })}><Pencil /> Edit</Button>
+              <Button variant="outline" onClick={() => void editShared(game.id)}><Pencil /> Edit</Button>
             ) : (
               <Button variant="outline" title="Start your own game from this one" onClick={() => navigate({ to: "/sandbox", search: { remix: game.slug } as never })}><Wand2 /> Remix</Button>
             )}
@@ -258,7 +262,7 @@ function SharedGamePage() {
               <Button type="submit" disabled={busy || !body.trim()}>Post comment</Button>
             </form>
           ) : (
-            <p className="text-sm text-muted-foreground mb-4"><Link to="/auth" className="underline">Sign in</Link> to like and comment.</p>
+            <p className="text-sm text-muted-foreground mb-4"><Link to="/auth" search={{ redirect: `/g/${slug}#comments` } as never} className="underline">Sign in</Link> to like and comment.</p>
           )}
           {comments.length === 0 ? (
             <p className="text-sm text-muted-foreground">No comments yet. Be the first.</p>
@@ -295,7 +299,7 @@ function SharedGamePage() {
                       )}
                     </div>
                   </div>
-                  <p className="text-sm whitespace-pre-wrap">{c.body}</p>
+                  <p className="text-sm whitespace-pre-wrap break-words">{c.body}</p>
                   <HiddenNote hidden={c.is_hidden} />
                 </li>
               ))}

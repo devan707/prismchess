@@ -78,8 +78,7 @@ function buildDiagram(id: PieceId): Diagram | null {
       return { rows, cols, center, markers };
     case "G":
     case "L": {
-      // Regent / Lich King: TWO king-steps per turn (second is mandatory and
-      // may return to the starting square). Show every square reachable in
+      // Regent / Lich King: TWO king-steps per turn (the second is optional). Show every square reachable in
       // up to 2 king-steps (Chebyshev ≤ 2) — the full 5×5 ring around the
       // piece. Royal: must not end the turn in check.
       const m: Array<{ r: number; c: number; type: Marker }> = [];
@@ -96,8 +95,8 @@ function buildDiagram(id: PieceId): Diagram | null {
         markers: m,
         note:
           id === "L"
-            ? "Lich King: two king-steps per turn (the second step is mandatory and may return to the starting square). Royal — checkmating it wins the game, and it can never step into or pass through check."
-            : "Regent: two king-steps per turn (the second step is mandatory and may return to the starting square). Royal — checkmating it wins the game, and it can never step into or pass through check.",
+            ? "The Lich King takes one or two steps each turn. Neither may put it in check."
+            : "The Regent takes one or two steps each turn. Neither may put it in check.",
       };
     }
     case "Q":
@@ -134,8 +133,8 @@ function buildDiagram(id: PieceId): Diagram | null {
       return { rows, cols, center, markers };
 
     case "M":
-      // Necromancer: 1 diagonal, move only.
-      for (const [dr, dc] of DIAG) markers.push({ r: cr + dr, c: cc + dc, type: "m" });
+      // Necromancer: 1 diagonal, to move or to take.
+      for (const [dr, dc] of DIAG) markers.push({ r: cr + dr, c: cc + dc, type: "b" });
       return { rows, cols, center, markers };
     case "Z": {
       // Assassin: every turn is a 3-step infiltration. There is NO single
@@ -197,7 +196,7 @@ function buildDiagram(id: PieceId): Diagram | null {
           { r: 1, c: 2 }, // placeholder — overwritten below
         ],
         caption:
-          "Three king-steps per turn. The first two landings must be empty; capture only happens on step 3. Consecutive turns must stay within 90°, the three steps can't all go the same way, and the final square must be at least 2 squares from where you started — so adjacent squares are never reachable.",
+          "Three steps in one turn. The first two squares must be empty, and it can take a piece on the third. It can't walk in one straight line or turn back sharply, and it can't reach the squares right next to it.",
       };
       // Better-shaped scenario: NW → N → NE (each turn = 45°) lands on a
       // square 2 NW + 0 from start? Use a clean curve: N → NE → NW.
@@ -268,7 +267,7 @@ function buildDiagram(id: PieceId): Diagram | null {
             { r: cr + dr * 2, c: cc + dc * 2, type: "a" as Marker },
           ]),
         ],
-        note: "Flight: also move to ANY empty square on the board (non-capturing).",
+        note: "It can also fly to any empty square on the board.",
       };
     case "X":
       return {
@@ -276,7 +275,7 @@ function buildDiagram(id: PieceId): Diagram | null {
         cols: 3,
         center: [{ r: 1, c: 1 }],
         markers: [],
-        note: "Immobile barricade. Drop from reserve onto any empty square; never moves.",
+        note: "Put it on an empty square right in front of one of your own pieces. It never moves.",
       };
     case "T":
       return {
@@ -284,7 +283,7 @@ function buildDiagram(id: PieceId): Diagram | null {
         cols: 3,
         center: [{ r: 1, c: 1 }],
         markers: [],
-        note: "Cannot move or capture. Swap places with any one friendly piece anywhere on the board.",
+        note: "It trades places with one of your own pieces, anywhere on the board.",
       };
     case "Y": {
       // 3x3 with the Prism in the center; all 8 neighbors are the rainbow aura.
@@ -296,7 +295,7 @@ function buildDiagram(id: PieceId): Diagram | null {
         cols: 3,
         center: [{ r: cr2, c: cc2 }],
         markers: m,
-        note: "Indestructible fixture. Any non-royal piece that ENTERS or PASSES through one of the 8 highlighted aura squares flips color. At end of every turn, non-royal pieces still in the aura flip again — walk converted pieces out next turn to keep them. Kings are immune.",
+        note: "A piece that passes through one of these 8 squares changes sides, and so does every piece still on them at the end of each turn. Kings, Juggernauts, Portals, Wizards and Necromancers don't change.",
       };
     }
     default:

@@ -73,6 +73,10 @@ function ProfilePage() {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!displayName.trim()) {
+      toast.error("Your display name needs at least one letter.");
+      return;
+    }
     setBusy(true);
     try {
       await update({ data: { username: username.toLowerCase().trim(), display_name: displayName.trim() } });
