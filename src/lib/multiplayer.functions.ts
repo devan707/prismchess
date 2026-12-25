@@ -369,14 +369,16 @@ export const markReady = createServerFn({ method: "POST" })
 
     // Every step below is one change to the row, and only for the same two players while there's
     // still time. Someone may have backed out just now, or the time may have run out.
-    const inTime = () => `expires_at.is.null,expires_at.gt.${new Date(Date.now() - READY_GRACE_MS).toISOString()}`;
+    const step = (change: Record<string, unknown>) => {
+      const q = supabaseAdmin.from("matches").update(change as never)
+        .eq("id", data.matchId).eq("status", "ready_check").eq("guest_id", guest);
+      return match.expires_at ? q.gt("expires_at", new Date(Date.now() - READY_GRACE_MS).toISOString()) : q.is("expires_at", null);
+    };
     const start = async () => {
-      const { data: on, error: uErr } = await supabaseAdmin.from("matches")
-        .update({
-          [mine]: true, status: "active", expires_at: null,
-          last_clock_update_at: new Date(Date.now() + COUNTDOWN_MS).toISOString(),
-        } as never)
-        .eq("id", data.matchId).eq("status", "ready_check").eq("guest_id", guest).eq(theirs, true).or(inTime()).select("id");
+      const { data: on, error: uErr } = await step({
+        [mine]: true, status: "active", expires_at: null,
+        last_clock_update_at: new Date(Date.now() + COUNTDOWN_MS).toISOString(),
+      }).eq(theirs, true).select("id");
       if (uErr) throw new Error(uErr.message);
       if (!on?.length) return false;
       // Whoever just tapped is looking at the board. The other one may not be.
@@ -392,9 +394,7 @@ export const markReady = createServerFn({ method: "POST" })
 
     // Set my flag first, then look at both. Reading first would leave the game
     // stuck when both players tap at the same moment.
-    const { data: now, error: flagErr } = await supabaseAdmin.from("matches")
-      .update({ [mine]: true, ...(old ? { [theirs]: false } : {}) } as never)
-      .eq("id", data.matchId).eq("status", "ready_check").eq("guest_id", guest).or(inTime())
+    const { data: now, error: flagErr } = await step({ [mine]: true, ...(old ? { [theirs]: false } : {}) })
       .select("ready_w, ready_b").maybeSingle();
     if (flagErr) throw new Error(flagErr.message);
     if (now?.[theirs] && (await start())) return { ok: true, started: true };
