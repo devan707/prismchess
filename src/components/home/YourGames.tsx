@@ -1,12 +1,11 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
 import { GameCover } from "@/components/GameCover";
 import { menuPicture } from "@/components/menuPicture";
 import { Button } from "@/components/ui/button";
 import { BUILTIN_GAMES } from "@/game/library";
 import { goingOn, nameOf, opponentOf, type Match } from "@/lib/home";
-import { forgetGame, setUpAgain, type RecentGame } from "@/lib/recent-games";
+import { startOf } from "@/lib/playable";
+import type { RecentGame } from "@/lib/recent-games";
 import { Row, Section } from "./Section";
 
 /** The menu's picture for a game we only know by name. */
@@ -58,22 +57,11 @@ function Tile({ name, who, alone, children }: { name: string; who: string; alone
 }
 
 function Again({ game, alone }: { game: RecentGame; alone: boolean }) {
-  const navigate = useNavigate();
-  const [state, setState] = useState<"ready" | "busy" | "gone">("ready");
-  const play = async () => {
-    setState("busy");
-    const page = await setUpAgain(game.id);
-    if (page) return navigate({ to: page });
-    forgetGame(game.id);
-    setState("gone");
-    toast.error("That game is gone.");
-  };
-  if (state === "gone") return null;
   return (
     <div className={TILE(alone)}>
       <Tile name={game.name} who="vs the computer" alone={alone}>
-        <Button size="sm" variant="secondary" className="min-h-11 w-full max-w-48" disabled={state === "busy"} onClick={play} aria-label={`Play ${game.name} again`}>
-          Play again
+        <Button asChild size="sm" variant="secondary" className="min-h-11 w-full max-w-48">
+          <Link {...startOf(game.id)} aria-label={`Play ${game.name} again`}>Play again</Link>
         </Button>
       </Tile>
     </div>

@@ -29,6 +29,7 @@ import { copyLessons, keepDraftLessons } from "@/game/ai/playbook";
 import { stopPractice } from "@/game/ai/practice-run";
 import { boardCode, copyTraining } from "@/game/ai/training";
 import { PracticePanel } from "@/components/designer/PracticePanel";
+import { startOf } from "@/lib/playable";
 import { saveSavedGame } from "@/game/library";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
@@ -392,7 +393,7 @@ function Sandbox() {
       description,
       tutorial: buildBaseTutorial({ name, description, design }),
     });
-    navigate({ to: "/play" });
+    navigate(startOf(id));
   };
 
   const handleSave = async () => {

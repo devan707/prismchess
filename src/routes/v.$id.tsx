@@ -1,12 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Play, MessagesSquare } from "@/components/icons";
-import { BUILTIN_GAMES, tutorialForBuiltin } from "@/game/library";
-import { saveCurrentMeta, saveDesign } from "@/game/design";
+import { BUILTIN_GAMES } from "@/game/library";
+import { startOf } from "@/lib/playable";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
@@ -31,37 +31,25 @@ export const Route = createFileRoute("/v/$id")({
 
 function VariantPage() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
   const game = useMemo(() => BUILTIN_GAMES.find((g) => g.id === id), [id]);
   const design = useMemo(() => (game ? game.build() : null), [game]);
 
   if (!game || !design) {
     return (
-      <AppShell title="Not found" back="/variants">
+      <AppShell title="Not found" back="/lobby">
         <EmptyState art="lost" title="No game by that name" line="It may have moved.">
-          <Button asChild><Link to="/variants">See the games</Link></Button>
+          <Button asChild><Link to="/lobby">See the games</Link></Button>
         </EmptyState>
       </AppShell>
     );
   }
 
-  const handlePlay = () => {
-    saveDesign(design);
-    saveCurrentMeta({
-      id: `builtin:${game.id}`,
-      name: game.name,
-      description: game.description,
-      tutorial: tutorialForBuiltin(game),
-    });
-    navigate({ to: "/play" });
-  };
-
   return (
-    <AppShell title={game.name} back="/variants">
+    <AppShell title={game.name} back="/lobby">
       <div className="space-y-4">
         <p className="px-1 text-sm">{game.description}</p>
         <div className="flex flex-wrap gap-2">
-          <Button className="flex-1" onClick={handlePlay}><Play /> Play</Button>
+          <Button asChild className="flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
           <InviteButton name={game.name} design={design} size="default" className="flex-1" />
           <InviteButton name={game.name} design={design} lobby size="default" className="flex-1" />
           <ShareGameButton path={`/v/${game.id}`} name={game.name} size="default" />

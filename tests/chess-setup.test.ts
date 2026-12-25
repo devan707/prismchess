@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cleanSetup, DEFAULT_SETUP, parseTimeControl, timeControlOf } from "../src/lib/chess-setup";
+import { cleanSetup, DEFAULT_SETUP, parseTimeControl, timeControlOf, withUsualClock } from "../src/lib/chess-setup";
 import { isStandardChess, standardDesign } from "../src/game/standard";
 import { BUILTIN_GAMES } from "../src/game/library";
 
@@ -16,6 +16,15 @@ test("saved choices that make no sense fall back", () => {
   expect(cleanSetup({ opponent: "cat", level: 9, color: "red", minutes: "x", increment: -4 })).toEqual(DEFAULT_SETUP);
   expect(cleanSetup({ minutes: 999, increment: 999 })).toMatchObject({ minutes: 180, increment: 60 });
   expect(cleanSetup({ minutes: null, increment: 5 })).toMatchObject({ minutes: null, increment: 0 });
+});
+
+test("a variant has no clock against the computer until the player picks one", () => {
+  const vs = (opponent: "computer" | "friend" | "online", more = {}) => cleanSetup({ opponent, ...more });
+  expect(withUsualClock(vs("computer"), "variant").minutes).toBeNull();
+  expect(withUsualClock(vs("friend"), "variant").minutes).toBe(10);
+  expect(withUsualClock(vs("computer", { minutes: 5, timed: true }), "variant").minutes).toBe(5);
+  expect(withUsualClock(vs("friend", { minutes: null, timed: true }), "variant").minutes).toBeNull();
+  expect(withUsualClock(vs("computer"), "chess").minutes).toBe(10);
 });
 
 test("only the normal game counts as normal chess", () => {
