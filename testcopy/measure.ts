@@ -35,7 +35,7 @@ export async function paced(req: Request, res: Response): Promise<Response> {
 /** Goes first in the page and watches it, frame by frame. */
 export const WATCH = `<script>(()=>{const m={};let f=0;const look=(t)=>{const h=document.documentElement,b=document.getElementById("pc-loading");
 if(b){const i=b.querySelector(".pc-art img")||b.querySelector("picture img");const s=getComputedStyle(b);
-if(!m.box)m.box=t;const sharp=b.querySelector(".pc-art")?h.hasAttribute("data-pc-art"):i.complete&&i.naturalWidth>0;
+if(!m.box)m.box=t;const sharp=b.querySelector(".pc-art")?h.hasAttribute("data-pc-art"):!!i&&i.complete&&i.naturalWidth>0;
 if(sharp&&!m.art&&s.visibility==="visible")m.art=t;
 if(h.hasAttribute("data-app-ready")&&!m.hide)m.hide=t;
 if(s.visibility==="hidden"&&!m.gone){m.gone=t;m.styled=getComputedStyle(document.body).fontFamily.includes("Inter")}}
@@ -53,7 +53,7 @@ export const measurePage = () => new Response(`<!doctype html><meta charset="utf
 <script>(async()=>{const q=new URLSearchParams(location.search),n=+(q.get("n")||3),nets=(q.get("net")||"slow,fast,wifi").split(","),f=document.getElementById("f"),t=document.getElementById("t"),all={};
 const set=(k,v)=>document.cookie=k+"="+v+";path=/";
 const go=()=>new Promise(async(done)=>{f.src="about:blank";await new Promise(r=>setTimeout(r,250));sessionStorage.removeItem("pc:last-here");
-const stop=setTimeout(()=>end(null),30000),end=(d)=>{clearTimeout(stop);removeEventListener("message",on);done(d)},on=(e)=>{if(e.data&&e.data.pc)end(e.data.pc)};addEventListener("message",on);f.src="/"});
+const stop=setTimeout(()=>end(null),20000),end=(d)=>{clearTimeout(stop);removeEventListener("message",on);done(d)},on=(e)=>{if(e.data&&e.data.pc)end(e.data.pc)};addEventListener("message",on);f.src="/"});
 const mid=(a)=>a.sort((x,y)=>x-y)[a.length>>1];
 for(const net of nets)for(const cold of ["1","0"])for(const ver of ["before","after"]){set("m-ver",ver);set("m-net",net);set("m-cold",cold);
 const runs=[];if(cold==="0")await go();for(let i=0;i<n;i++){const d=await go();if(d)runs.push(d)}
