@@ -377,9 +377,12 @@ export class Rules {
     this.types.push(t);
     const generic = special === S_NONE && !t.immobile;
     if (generic) {
-      const white = this.patternsFor(def, 0),
-        shots = this.shotsFor(def, 0);
+      const white = this.patternsFor(def, 0);
       t.patterns = [white, def.facesForward ? this.patternsFor(def, 1) : white];
+    }
+    // A pawn can throw or shoot as well, such as the Snowman.
+    if (generic || special === S_PAWN || special === S_SHIFTER) {
+      const shots = this.shotsFor(def, 0);
       if (shots) t.shots = [shots, def.facesForward ? this.shotsFor(def, 1)! : shots];
     }
     t.multi = t.patterns[0].length > 1 && t.patterns[0][0].isOption;
@@ -446,6 +449,7 @@ export class Rules {
                   ],
             ))
               put(col, s, to, 1);
+            for (const to of t.shots?.[col][s] ?? []) put(col, s, to, 1);
           }
           break;
         case S_DRAGON:
@@ -1607,7 +1611,7 @@ export class Position {
         const fwd = (wide ? 1 : cols) * dir;
         const x = wide ? s % cols : (s / cols) | 0,
           nx = x + dir;
-        if (nx < 0 || nx >= len) return n;
+        if (nx < 0 || nx >= len) return this.genShots(s, T, us, out, n);
         const last = nx === (us === 0 ? len - 1 : 0);
         const f1 = s + fwd;
         if (!bd[f1]) {
@@ -1640,7 +1644,7 @@ export class Position {
               out[n++] = mk(s, to, K_EP);
           }
         }
-        return n;
+        return this.genShots(s, T, us, out, n);
       }
       case S_DRAGON: {
         if (!loud) for (let q = 0; q < R.N; q++) if (!bd[q]) out[n++] = mk(s, q, K_NORMAL);
@@ -1804,6 +1808,17 @@ export class Position {
   }
 
   /** Pieces described only by their pattern: all the normal ones, and player-made ones. */
+  private genShots(s: number, T: PieceType, us: number, out: Int32Array, n: number): number {
+    if (!T.shots) return n;
+    for (const q of T.shots[us][s]) {
+      const t = this.bd[q];
+      if (!t || !this.canTake(s, T, q, t, us)) continue;
+      if (!T.breaksBarricade && this.R.types[typeOf(t)].immobile) continue;
+      out[n++] = mk(s, q, K_SHOOT);
+    }
+    return n;
+  }
+
   private genPattern(
     s: number,
     T: PieceType,
@@ -1843,11 +1858,7 @@ export class Position {
         }
       }
     }
-    if (T.shots)
-      for (const q of T.shots[us][s]) {
-        const t = bd[q];
-        if (t && this.canTake(s, T, q, t, us)) out[n++] = mk(s, q, K_SHOOT);
-      }
+    n = this.genShots(s, T, us, out, n);
     if (T.hand && this.pending < 0)
       for (let i = 0; i < 8; i++) {
         const a = this.shift(s, KING8[i][0], KING8[i][1]);
