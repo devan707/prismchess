@@ -142,12 +142,12 @@ function opening(s: GameState, m: Move, piece: Piece): number {
     case "R":
       return edge || m.to.r !== home ? -0.12 : -0.05;
     case "N":
-      return (m.from.r === home && m.to.r !== home ? 0.05 : -0.02) - (edge ? 0.06 : 0);
+      return (m.from.r === home ? 0.05 : m.to.r === home ? -0.1 : -0.02) - (edge ? 0.06 : 0);
     case "B": {
       // Not in front of a center pawn that still has to move.
       const pawn = s.board[home === 0 ? 1 : 6][c];
       const blocks = (c === 3 || c === 4) && m.to.r === (home === 0 ? 2 : 5) && pawn?.id === "P";
-      return (m.from.r === home ? 0.05 : -0.02) - (blocks ? 0.08 : 0);
+      return (m.from.r === home ? 0.05 : m.to.r === home ? -0.1 : -0.02) - (blocks ? 0.08 : 0);
     }
     default:
       if (c === 3 || c === 4) return 0.04;
@@ -185,7 +185,11 @@ export function chooseLikeAPerson(
 
   // An opening it knows. The engine has the last word, so no known trap is walked into.
   if (s.history.length < h.book) {
-    const known = bookMoves(s.history.map(toUci)).filter((b) => (cost.get(b.move) ?? 1) < 0.04);
+    // Not the oddities that open with an edge pawn.
+    const odd = (move: string) => s.history.length < 5 && /^[ah][27]/.test(move);
+    const known = bookMoves(s.history.map(toUci)).filter(
+      (b) => (cost.get(b.move) ?? 1) < 0.04 && !odd(b.move),
+    );
     let roll = random() * known.reduce((sum, b) => sum + Math.sqrt(b.weight), 0);
     for (const b of known) if ((roll -= Math.sqrt(b.weight)) < 0) return done(b.move);
   }
@@ -196,7 +200,8 @@ export function chooseLikeAPerson(
   // Far ahead there is less to weigh up, so it sees further and gets on with winning.
   const won = chance > 0.9;
   const decided = won || chance < 0.1;
-  const calm = won ? 0.2 : decided ? 0.5 : 1;
+  // The first ten moves are the ones people know best.
+  const calm = won ? 0.2 : decided || s.history.length < 20 ? 0.5 : 1;
   const depth = share(h.sight, random());
   const seen = lookAt(a, won ? depth + 3 : depth);
 
