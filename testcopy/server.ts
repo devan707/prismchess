@@ -182,14 +182,14 @@ ${link("1", "Test Player", "has a game under way, a friend request and a publish
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
 ${link("new", "A brand new player", "starts at sign-up setup")}
-${link("out", "Signed out", "a visitor with no account")}
+${link("out", "A first-time visitor", "no account, and nothing played yet")}
 <p>To see every attack animation, open <a href="/g/attack-show-n784c">Attack Show</a> and tap a piece, then a target.</p>
 <p>Everything resets when the copy goes to sleep.</p>`);
   }
   let s: ReturnType<typeof session> | null = null;
   if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
   else if (/^[1-9]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();sessionStorage.clear();" : ""}localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more

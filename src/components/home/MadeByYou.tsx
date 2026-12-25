@@ -68,7 +68,7 @@ export function MadeByYou({ pieces, games, drafts }: { pieces: MyPiece[]; games:
       <Row>
         {made.slice(0, 12).map((m) => m.card)}
         <Link to="/create" className={CARD}>
-          <span className={PICTURE}><Plus className="h-10 w-10 text-muted-foreground" aria-hidden /></span>
+          <span className="flex aspect-square items-center justify-center bg-muted/40"><Plus className="h-10 w-10 text-muted-foreground" aria-hidden /></span>
           <Words name="Make one" note="Piece or game" />
         </Link>
       </Row>

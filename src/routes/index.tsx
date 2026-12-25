@@ -48,14 +48,14 @@ type Discovery = Awaited<ReturnType<typeof listDiscoveryGames>>;
 type Friends = Awaited<ReturnType<typeof listFriends>>;
 
 /** What this device knows before anything loads. */
-interface Here { back: boolean; saved: SavedGame[]; recent: RecentGame[]; opened: string[] }
-const NOTHING: Here = { back: false, saved: [], recent: [], opened: [] };
+interface Here { back: boolean; signedIn: boolean; saved: SavedGame[]; recent: RecentGame[]; opened: string[] }
+const NOTHING: Here = { back: false, signedIn: false, saved: [], recent: [], opened: [] };
 
 function lookHere(): Here {
   const saved = loadSavedGames();
   let signedIn = false;
   try { signedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token/.test(k)); } catch { /* private mode */ }
-  return { back: signedIn || saved.length > 0 || hasPlayedBefore(), saved, recent: recentGames(), opened: gamesOpened() };
+  return { back: signedIn || saved.length > 0 || hasPlayedBefore(), signedIn, saved, recent: recentGames(), opened: gamesOpened() };
 }
 
 /** What an account adds. Null while it loads, and for someone without one. */
@@ -115,7 +115,10 @@ function Home() {
         <div className="space-y-6">
           <h1 className="sr-only">Prism Chess</h1>
           <WhatsNewCard />
-          <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />
+          {here.signedIn && !known
+            // Holds the place, so nothing jumps under a thumb when the games arrive.
+            ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
+            : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
           <AddToHomeScreenCard />
           <Community />
           {known && <People people={people} />}
