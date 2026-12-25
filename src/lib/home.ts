@@ -20,6 +20,16 @@ export function stateOf(m: Match): { order: number; line: string; mine: boolean 
   return null;
 }
 
+/** How long a shared game we feature keeps the big card on Home. */
+const SPOTLIGHT_DAYS = 14;
+
+/** The newest shared game among the featured ones, while it's new: a holiday special takes
+ *  the big card, and gives it back by itself. */
+export const freshlyFeatured = <T extends { created_at: string }>(featured: T[], now = Date.now()): T | null =>
+  featured
+    .filter((g) => now - Date.parse(g.created_at) < SPOTLIGHT_DAYS * 86_400_000)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
+
 /** Games still going, the ones that wait on you first. */
 export const goingOn = (matches: Match[]) =>
   matches

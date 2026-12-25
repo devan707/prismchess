@@ -1,10 +1,11 @@
 import { cn } from "@/lib/utils";
 
 /** The target of a shot: a ring with a cross in it, in a color of its own. Red when an
- *  enemy stands there to be hit. The dark edge keeps it clear on every board. */
-export function ShootMark({ hit, className }: { hit?: boolean; className?: string }) {
+ *  enemy stands there to be hit. Where the piece can also walk, the cross makes room for
+ *  the dot of a move. The dark edge keeps it clear on every board. */
+export function ShootMark({ hit, walks, className }: { hit?: boolean; walks?: boolean; className?: string }) {
   const ink = hit ? "var(--color-board-capture)" : "var(--color-board-shoot)";
-  const lines = "M12 3v18M3 12h18";
+  const lines = walks ? "" : "M12 3v18M3 12h18";
   return (
     <svg aria-hidden viewBox="0 0 24 24" fill="none" className={cn("pointer-events-none", className)}>
       <g stroke="rgb(20 12 24 / 0.55)" strokeWidth="4.6">
@@ -15,7 +16,7 @@ export function ShootMark({ hit, className }: { hit?: boolean; className?: strin
         <circle cx="12" cy="12" r="9" />
         <path d={lines} />
       </g>
-      <circle cx="12" cy="12" r="2.8" fill={ink} />
+      <circle cx="12" cy="12" r={walks ? 5.6 : 2.8} fill={walks ? "var(--color-board-legal)" : ink} />
     </svg>
   );
 }

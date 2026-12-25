@@ -886,6 +886,27 @@ export type Database = {
         }
         Relationships: []
       }
+      player_badges: {
+        Row: {
+          badge: string
+          earned_at: string
+          gift: string | null
+          user_id: string
+        }
+        Insert: {
+          badge: string
+          earned_at?: string
+          gift?: string | null
+          user_id: string
+        }
+        Update: {
+          badge?: string
+          earned_at?: string
+          gift?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       piece_ability_requests: {
         Row: {
           admin_note: string | null
@@ -1426,6 +1447,7 @@ export type Database = {
         }[]
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
+      claim_badge: { Args: { _badge: string }; Returns: string | null }
       claim_play_notices: {
         Args: { _limit?: number }
         Returns: {
