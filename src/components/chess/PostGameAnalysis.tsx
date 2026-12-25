@@ -164,7 +164,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl w-[95vw] h-[92dvh] md:h-auto max-h-[92dvh] flex flex-col gap-0 p-0">
-        <DialogHeader className="px-4 pt-3 pb-2 border-b">
+        <DialogHeader className="border-b py-2 pl-4 pr-12">
           <div className="flex items-center gap-2 flex-wrap">
             <DialogTitle className="flex items-center gap-2 mr-auto text-base">
               <Brain className="h-4 w-4" /> {normalChess ? "Talk about this game" : "Looking back"}
@@ -304,7 +304,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                 </div>
               )}
               {error && (
-                <div className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</div>
+                <div className={look ? "text-sm text-muted-foreground" : "text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2"}>{error}</div>
               )}
               {!normalChess && playbook.lessons.length > 0 && (
                 <details className="mt-4 rounded-md border bg-muted/40">
