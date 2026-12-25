@@ -321,6 +321,11 @@ export class Brain {
         return r >= 0 && r < this.R.rows && c < this.R.cols ? [{ s: r * this.R.cols + c, w }] : [];
       })
       .slice(0, 8);
+    // Saved strengths were set for the older engine. At full size they made this one give
+    // pieces away, so read them at a tenth, and never let all of them outweigh a pawn.
+    const total = this.guard.reduce((a, g) => a + Math.abs(g.w), 0);
+    const scale = Math.min(0.1, 60 / total);
+    for (const g of this.guard) g.w *= scale;
     this.guardFor = color;
   }
   private guard: Array<{ s: number; w: number }> = [];
