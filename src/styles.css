@@ -386,6 +386,23 @@
   }
 }
 
+/* A quiet button in a row under a post, a full thumb wide. */
+@utility act {
+  @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded px-2 text-sm text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+}
+
+/* A heart or a reaction, with its number. Looks small, and takes a full thumb. */
+@utility react {
+  @apply relative inline-flex h-8 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-input px-2.5 text-[13px] tabular-nums text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-x-0.5 after:-inset-y-1.5 after:content-[''];
+  &[aria-pressed="true"] { @apply prism-edge font-semibold text-foreground; }
+}
+
+/* What was said under a reply. */
+@utility branch {
+  border-left: 2px solid transparent;
+  border-image: linear-gradient(180deg, oklch(0.82 0.09 20 / 0.7), oklch(0.87 0.08 155 / 0.5), oklch(0.81 0.1 310 / 0.6)) 1;
+}
+
 /* The one thing to tap. Pale frosted glass on the dark theme, dark glass on the
    light one, so it stands out on both. */
 @utility prism-main {

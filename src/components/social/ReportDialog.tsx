@@ -21,10 +21,12 @@ interface Props {
   label?: string;
   variant?: "ghost" | "outline" | "default";
   size?: "sm" | "icon";
+  /** Opened from somewhere else, such as a menu: no button of its own. */
+  onClose?: () => void;
 }
 
-export function ReportDialog({ targetType, targetId, label = "Report", variant = "ghost", size = "sm" }: Props) {
-  const [open, setOpen] = useState(false);
+export function ReportDialog({ targetType, targetId, label = "Report", variant = "ghost", size = "sm", onClose }: Props) {
+  const [open, setOpen] = useState(!!onClose);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const send = useServerFn(submitReport);
@@ -33,6 +35,7 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
   const [noAccount, setNoAccount] = useState(false);
   const toggle = (next: boolean) => {
     setOpen(next);
+    if (!next) onClose?.();
     if (next) getAccountUser().then((u) => setNoAccount(!u)).catch(() => {});
   };
 
@@ -42,7 +45,7 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
     try {
       await send({ data: { targetType, targetId, reason: reason.trim() } });
       toast.success("Thanks. We'll look at it.");
-      setOpen(false);
+      toggle(false);
       setReason("");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to send report");
@@ -53,11 +56,13 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
 
   return (
     <Dialog open={open} onOpenChange={toggle}>
-      <DialogTrigger asChild>
-        <Button variant={variant} size={size} className="gap-1" aria-label={label || "Report"}>
-          <Flag /> {size !== "icon" && label}
-        </Button>
-      </DialogTrigger>
+      {!onClose && (
+        <DialogTrigger asChild>
+          <Button variant={variant} size={size} className="gap-1" aria-label={label || "Report"}>
+            <Flag /> {size !== "icon" && label}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader><DialogTitle>Report this {NAMES[targetType] ?? targetType}</DialogTitle></DialogHeader>
         {noAccount ? (
@@ -78,7 +83,7 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
           rows={4}
         />
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => toggle(false)}>Cancel</Button>
           <Button onClick={submit} disabled={busy || !reason.trim()}>Send report</Button>
         </DialogFooter>
         </>
