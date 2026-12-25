@@ -1665,10 +1665,13 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
 export function secondStepLine(state: GameState): string | null {
   if (!state.pendingHand) return null;
-  const moves = legalMovesFrom(state, state.pendingHand);
-  const stay = moves.some((m) => m.kind === "handPass");
-  if (!stay) return "One more step";
-  return moves.length > 1 ? "Step again, or tap it to stay" : "Tap it to stay";
+  if (!mayStay(state)) return "Take a second step";
+  return legalMovesFrom(state, state.pendingHand).length > 1 ? "Step again, or tap the piece to stay" : "Tap the piece to stay";
+}
+
+/** Whether a piece between its two steps may end the turn where it stands. */
+export function mayStay(state: GameState): boolean {
+  return !!state.pendingHand && legalMovesFrom(state, state.pendingHand).some((m) => m.kind === "handPass");
 }
 
 export function legalMovesFrom(state: GameState, from: Square): Move[] {

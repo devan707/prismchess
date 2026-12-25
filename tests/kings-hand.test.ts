@@ -74,7 +74,7 @@ test("after the first step, the page says what can come next", () => {
   expect(secondStepLine(start)).toBeNull();
   const half = applyMove(start, legalMovesFrom(start, at("d4")).find((m) => name(m.to) === "d5")!);
   expect(half.turn).toBe("w");
-  expect(secondStepLine(half)).toBe("Step again, or tap it to stay");
+  expect(secondStepLine(half)).toBe("Step again, or tap the piece to stay");
   const stay = legalMovesFrom(half, at("d5")).find((m) => m.kind === "handPass")!;
   expect(secondStepLine(applyMove(half, stay))).toBeNull();
 });

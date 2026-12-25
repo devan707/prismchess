@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { GameState, MoveTarget, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
-import { inCheck, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom } from "@/game/moves";
 import { squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
@@ -217,6 +217,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
 
   const pendingHand = state.pendingHand ?? null;
   const isPendingHandTurn = !!pendingHand;
+  const staying = useMemo(() => state.turn === humanColor && mayStay(state), [state, humanColor]);
 
   const handleSquareClick = (sq: Square) => {
     if (disabled) return;
@@ -363,7 +364,7 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
               {isSelected && (
                 <div className="absolute inset-0 pointer-events-none" style={{ background: "var(--color-board-highlight)" }} />
               )}
-              {isPendingHandSquare && (
+              {isPendingHandSquare && staying && (
                 <>
                   <div
                     className="absolute inset-1 rounded-lg pointer-events-none ring-2 ring-dashed animate-pulse"
@@ -374,17 +375,10 @@ export function Board({ state, humanColor, flipped, legalFor, onMove, dropPiece,
                     aria-hidden
                   />
                   <span
-                    className="absolute z-20 top-0.5 left-1/2 -translate-x-1/2 px-1.5 py-px rounded-full text-[9px] font-bold pointer-events-none uppercase tracking-wide"
-                    style={{
-                      background: "var(--color-board-legal)",
-                      color: "oklch(0.18 0.04 145)",
-                      lineHeight: 1,
-                      letterSpacing: "0.04em",
-                    }}
-                    aria-label="Tap this piece to stay here"
-                    title="Tap to stay here"
+                    className="absolute z-20 bottom-0 left-1/2 -translate-x-1/2 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none pointer-events-none"
+                    style={{ background: "var(--color-board-legal)", color: "oklch(0.18 0.04 145)" }}
                   >
-                    ↺ stay
+                    Stay
                   </span>
                 </>
               )}
