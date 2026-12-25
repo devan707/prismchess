@@ -46,7 +46,7 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
     setSetup(loadSetup(kind));
     setPrefs(loadDefaultPrefs());
   }, [kind]);
-  const { start, busy, invite, closeInvite } = useStartGame(game);
+  const { start, busy, shareBox, invite, closeInvite } = useStartGame(game, setup.opponent);
 
   const change = (patch: Partial<ChessSetup>) => put(withUsualClock({ ...setup, ...patch }, kind));
   const put = (next: ChessSetup) => {
@@ -112,6 +112,7 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
           If nobody is waiting, your game goes in the public lobby so someone can join.
         </p>
       )}
+      {shareBox}
       {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20">
         <Button onClick={() => start({ ...setup, level })} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">

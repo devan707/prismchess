@@ -303,6 +303,9 @@ export interface CurrentGameMeta {
   setup?: ChessSetup;
   /** Set for a game begun from "Try 3D": it has its own board, kept under this name. */
   board3d?: string;
+  /** For a game they made: its copy on this device, and the game it came from. */
+  savedId?: string;
+  remixedFromId?: string | null;
 }
 export function saveCurrentMeta(meta: CurrentGameMeta) {
   try { sessionStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}

@@ -82,6 +82,20 @@ async function whoAmI() {
   return { id: user.id, staff: await isModerator(user.id) };
 }
 
+/** Whether someone shared a game with this very board, hidden ones too. */
+export const isShared = createServerFn({ method: "POST" })
+  .inputValidator((i: unknown) => z.object({ design: z.object({ rows: z.number(), cols: z.number(), placements: z.array(z.unknown()).max(1000) }).passthrough() }).parse(i))
+  .handler(async ({ data }): Promise<boolean> => {
+    const { designKey, withoutSpares } = await import("@/game/design-key");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: same, error } = await db.from("published_games").select("design")
+      .eq("design->>rows", String(data.design.rows)).eq("design->>cols", String(data.design.cols)).order("created_at", { ascending: false }).limit(500);
+    if (error) throw new Error(error.message);
+    const keyOf = (d: unknown) => designKey(withoutSpares(d as never));
+    const key = keyOf(data.design);
+    return (same ?? []).some((g) => keyOf(g.design) === key);
+  });
+
 /** The covers of these shared games, by id. A game without one, or that's gone, is left out. */
 export const coversOf = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ ids: z.array(Id).max(12) }).parse(i))
