@@ -630,6 +630,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "forum_topics_shared_game_id_fkey"
+            columns: ["shared_game_id"]
+            isOneToOne: false
+            referencedRelation: "published_games"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "forum_topics_shared_piece_id_fkey"
             columns: ["shared_piece_id"]
             isOneToOne: false

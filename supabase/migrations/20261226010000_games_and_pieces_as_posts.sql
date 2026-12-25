@@ -352,3 +352,30 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.public_forum_topic(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_forum_topic(uuid) TO anon, authenticated, service_role;
+
+-- The list says which game a topic is about.
+CREATE OR REPLACE FUNCTION public.public_forum_topics(_category text DEFAULT NULL, _offset int DEFAULT 0, _limit int DEFAULT 20)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT COALESCE(jsonb_agg(row ORDER BY n), '[]'::jsonb) FROM (
+    SELECT row_number() OVER (ORDER BY t.is_pinned DESC, t.last_activity_at DESC, t.id) AS n,
+      jsonb_build_object(
+        'id', t.id, 'title', public.blank_emails(t.title), 'body', left(public.blank_emails(t.body), 600),
+        'author_name', public.forum_author_name(t.author_id),
+        'reply_count', (SELECT count(*) FROM public.forum_replies r
+                        WHERE r.topic_id = t.id AND NOT public.forum_post_reported('forum_reply', r.id)),
+        'like_count', t.like_count, 'last_activity_at', t.last_activity_at,
+        'is_pinned', t.is_pinned, 'is_featured', t.is_featured, 'is_announcement', t.is_announcement,
+        'update_kind', t.update_kind, 'shared_builtin_id', t.shared_builtin_id,
+        'shared_design_name', public.blank_emails(COALESCE(t.shared_design_name,
+          (SELECT g.name FROM public.published_games g WHERE g.id = t.shared_game_id AND NOT g.is_hidden)))) AS row
+    FROM public.forum_topics t
+    WHERE NOT public.forum_post_reported('forum_topic', t.id)
+      AND CASE WHEN _category IS NULL THEN t.category IS DISTINCT FROM 'updates' ELSE t.category = _category END
+    ORDER BY t.is_pinned DESC, t.last_activity_at DESC, t.id
+    LIMIT LEAST(GREATEST(_limit, 1), 50) OFFSET GREATEST(_offset, 0)
+  ) x
+$$;
+REVOKE ALL ON FUNCTION public.public_forum_topics(text, int, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_forum_topics(text, int, int) TO anon, authenticated, service_role;

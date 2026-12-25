@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { leaveUnfinished, type Unfinished } from "@/lib/after-sign-in";
 import type { ForumViewer } from "@/lib/forum-viewer";
-import { postKey, type Counts, type Post } from "@/lib/post";
-import { builtinCounts, likePost, mySocial } from "@/lib/post.functions";
+import { pageOf, postKey, type Counts, type Post } from "@/lib/post";
+import { builtinCounts, likePost, mySocial, readPost } from "@/lib/post.functions";
 
 /** What every card shares: who is looking, what they liked, and numbers that changed since
  *  the page loaded. One copy, so a heart tapped on one card is red on all of them. */
@@ -101,7 +101,15 @@ export function usePost(post: Pick<Post, "kind" | "id">, given?: Counts): Counts
 // ── What people do ──────────────────────────────────────────────────────────
 export const openComments = (post: Post) => set({ sheet: post });
 export const closeComments = () => set({ sheet: null });
-export const openShare = (sharing: Sharing) => set({ sharing });
+export function openShare(sharing: Sharing) {
+  set({ sharing });
+  // A game on the board is known by its id. The link people get carries its name.
+  const { post } = sharing;
+  if (post?.kind !== "game" || post.slug !== post.id) return;
+  readPost({ data: { kind: "game", id: post.id } }).then((r) => {
+    if (r && state.sharing === sharing) set({ sharing: { ...sharing, post: r.post, path: pageOf(r.post) } });
+  }).catch(() => { /* the id opens the page too */ });
+}
 export const closeShare = () => set({ sharing: null });
 export const closeJoin = () => set({ join: null });
 
