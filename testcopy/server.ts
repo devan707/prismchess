@@ -206,6 +206,24 @@ const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
+// Small positions that show one fix each. /try lists them, /try?n=1 opens one.
+const TRIES: Array<[string, string, string[]]> = [
+  ["King's Hand in check", "Your king is in check. The Hand only gets the steps that can still save him, or the game is over.", ["wKa1", "wHc3", "wPh2", "bRa8", "bKh8", "bPg7"]],
+  ["The Regent's second step", "Move the Regent one square. Then tap another piece, or wait 8 seconds.", ["wGd3", "wPa2", "wPh2", "wRa1", "bLe8", "bPa7", "bPh7", "bRh8"]],
+  ["What a Portal can swap", "Tap the Portal. Your other pieces get a purple ring.", ["wKe1", "wTd4", "wRa1", "wPf2", "wNg1", "bKe8", "bPa7", "bRh8"]],
+  ["Only real targets are red", "Tap the Rook. The Juggernaut can't be taken from the front, so it has no red ring.", ["wKa1", "wRd2", "wPh2", "bJd7", "bJe7", "bKa8", "bPh7"]],
+  ["Pawns and a king", "Move the pawn to the end.", ["wKe1", "wPb7", "wPg2", "bKh8", "bPh7"]],
+  ["The end of a game", "Queen to g7 is checkmate.", ["wKf6", "wQg3", "bKg8", "bPa7"]],
+  ["A big board", "Tap the Dragon.", []],
+];
+const attempt = (n: number) => {
+  const [name, , list] = TRIES[n - 1];
+  const placements = list.map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 }));
+  const design = { rows: 8, cols: 8, placements, reserves: { w: {}, b: {} }, customPieces: [] };
+  const meta = { id: `try-${n}`, name, description: "", setup: { opponent: "computer", level: "easy", color: "w", minutes: null, increment: 0 } };
+  return page(`<p>One moment…</p><script>const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,"${meta.id}"])]));sessionStorage.setItem("designer:current",${JSON.stringify(JSON.stringify(design))});sessionStorage.setItem("designer:currentMeta",${JSON.stringify(JSON.stringify(meta))});location.replace("/play")</script>`);
+};
+const tries = () => page(`<h1>Try the fixes</h1><p>Each one starts a small game that shows one fix.</p>${TRIES.map(([name, line], i) => `<a class="b" href="${i === 6 ? "/v/grand-menagerie-12" : `/try?n=${i + 1}`}">${name}<br><small>${line}</small></a>`).join("")}<a class="b" href="/auth?forgot=true">Forgot password<br><small>Use player1@prism.test. The link shows on /test-mail.</small></a><p><a href="/players">Pick a player first</a></p>`);
 async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
@@ -307,6 +325,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && n <= 6 ? attempt(n) : tries(); }
     if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
