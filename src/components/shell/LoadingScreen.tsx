@@ -22,7 +22,8 @@ const TALL = `not all and ${WIDE}`;
  * before any other file has arrived. It starts in the color of Android's icon
  * screen, which comes just before it, and the picture fades in from there. It
  * hides once the app is ready and the picture has had its moment (see
- * src/lib/opening.ts). If the app's code never arrives, it hides by itself after
+ * src/lib/opening.ts). On a refresh or through a link nothing is held, so the
+ * picture only comes if that takes a while. If the app's code never arrives, it hides by itself after
  * 12 seconds, so the page underneath can still be read.
  *
  * To change the art, replace the six pictures in src/assets/loading and make the
@@ -37,8 +38,11 @@ html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-sc
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}
 #pc-loading picture.pc-title{inset:auto;left:50%;top:12%;width:min(80%,38vh);height:auto;transform:translate(-50%,-50%)}
 #pc-loading picture.pc-title img{position:static;height:auto;object-fit:contain}
+#pc-loading .pc-soft img{filter:blur(14px);transform:scale(1.1)}
 #pc-loading .pc-soft,#pc-loading .pc-bar{animation:pc-in .3s ease-out both}
 #pc-loading .pc-art,#pc-loading .pc-title{opacity:0;transition:opacity .3s ease-out}
+html[data-pc-again] #pc-loading :is(.pc-soft,.pc-bar){animation-delay:.4s}
+html[data-pc-again] #pc-loading :is(.pc-art,.pc-title){transition-delay:.4s}
 html[data-pc-art] #pc-loading .pc-art,html[data-pc-title] #pc-loading .pc-title{opacity:1}
 #pc-loading .pc-bar{position:absolute;left:50%;top:92.5%;width:70%;aspect-ratio:16/1;transform:translateX(-50%);background:url(${barTrack}) center/100% 100% no-repeat}
 #pc-loading .pc-fill{position:absolute;inset:0;background:url(${barFill}) left center/100% 100% no-repeat;clip-path:inset(0 92% 0 0);animation:pc-fill 7s cubic-bezier(.12,.72,.24,1) forwards}
@@ -47,7 +51,7 @@ html[data-pc-art] #pc-loading .pc-art,html[data-pc-title] #pc-loading .pc-title{
 @keyframes pc-fill{to{clip-path:inset(0 7% 0 0)}}
 @keyframes pc-giveup{to{opacity:0;visibility:hidden}}
 html[${READY}] #pc-loading{opacity:0;visibility:hidden;pointer-events:none}
-@media (prefers-reduced-motion:reduce){#pc-loading,#pc-loading .pc-art,#pc-loading .pc-title{transition:none}#pc-loading .pc-soft,#pc-loading .pc-bar{animation:none}#pc-loading .pc-fill{animation:none;clip-path:inset(0 40% 0 0)}}
+@media (prefers-reduced-motion:reduce){#pc-loading{transition:none}#pc-loading :is(.pc-art,.pc-title){transition-duration:0s}#pc-loading :is(.pc-soft,.pc-bar){animation-duration:0s}#pc-loading .pc-fill{animation:none;clip-path:inset(0 40% 0 0)}}
 `;
 
 /** Resolves once the app's styles are in, or can't be had. */
