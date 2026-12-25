@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { MoveOption } from "../src/game/customMovement";
 import { compileOption } from "../src/game/customMovement";
-import { movesInWords, rulesInWords } from "../src/game/explain";
+import { inShort, movesInWords, rulesInWords } from "../src/game/explain";
+import { PIECE_LIBRARY } from "../src/game/pieces";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { allLegalMoves } from "../src/game/moves";
 import { initialStateFromDesign } from "../src/game/rules";
@@ -119,5 +120,20 @@ describe("the guide", () => {
     expect(shown.some((s) => s.title === "How you win")).toBe(false);
     expect(shown.at(-2)!.title).toBe("The rules");
     expect(JSON.stringify(old)).toBe(before);
+  });
+});
+
+describe("a piece in one line", () => {
+  test("every piece of ours has words that fit", () => {
+    for (const def of Object.values(PIECE_LIBRARY)) {
+      expect(inShort(def)).not.toBe(def.name);
+      expect(inShort(def).length).toBeLessThanOrEqual(36);
+    }
+  });
+  test("a player's piece says its first way to move, however long its story", () => {
+    const long = { description: "Once upon a time. ".repeat(40) };
+    expect(inShort(piece([opt("any-8", 2, {}, true)], long))).toBe("Jumps 2 squares in any direction");
+    expect(inShort(piece([opt("any-diag", "unlimited"), opt("N", 1)], long))).toBe("Any distance diagonally and more");
+    expect(inShort(piece([], { ...long, special: "odd" } as never))).toBe("Tap to see what it does");
   });
 });
