@@ -45,6 +45,7 @@ var o=w.__pcOpening={fresh:false,first:0,art:0},l=w.location,h=d.documentElement
 function here(){try{w.sessionStorage.setItem(k,String(Date.now()))}catch(e){}}
 try{last=Number(w.sessionStorage.getItem(k))||0}catch(e){}
 o.fresh=l.pathname==="/"&&!l.search&&!l.hash&&Date.now()-last>${SAME_VISIT_MS};
+if(!o.fresh)h.setAttribute("data-pc-again","");
 here();w.addEventListener("pagehide",here);d.addEventListener("visibilitychange",function(){if(d.hidden)here()});
 w.requestAnimationFrame(function(t){o.first=t});
 [["pc-art","art"],["pc-title",""]].forEach(function(p){

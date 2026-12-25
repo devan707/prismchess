@@ -49,7 +49,9 @@ describe("what counts as opening the game", () => {
   test("not a refresh", () => {
     const kept = new Map<string, string>();
     visit("/", kept);
-    expect(visit("/", kept).fresh).toBe(false);
+    const again = visit("/", kept);
+    expect(again.fresh).toBe(false);
+    expect(again.marks).toContain("data-pc-again");
   });
   test("not an invite, a shared game, or the way back from a sign-in", () => {
     for (const a of ["/join/abc", "/g/castle-siege", "/multiplayer", "/?code=1", "/#access_token=1"]) expect(visit(a, new Map()).fresh).toBe(false);
