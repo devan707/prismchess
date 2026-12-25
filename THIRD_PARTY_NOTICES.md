@@ -1,6 +1,13 @@
 # Third-party notices
 
-Prism Chess is under the MIT license (see `LICENSE`). One program shipped with it is not:
+Prism Chess is under the MIT license (see `LICENSE`). These parts come from others:
+
+## Three.js 0.170 (MIT)
+
+- **What:** draws the 3D board. It's installed from npm (`three`) and only loads when
+  someone opens the 3D board.
+- **License:** MIT, copyright 2010 to 2024 three.js authors. Source:
+  https://github.com/mrdoob/three.js
 
 ## Stockfish 19 (GNU GPL v3)
 
