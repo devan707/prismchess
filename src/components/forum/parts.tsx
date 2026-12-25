@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { when } from "@/lib/when";
 import { updateLabel } from "@/lib/updates";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
@@ -103,7 +104,7 @@ export function PostingAs({ me }: { me: { name: string } | null }) {
         </>
       )}
       Anyone can read this, even without an account, and it can show up in search engines. Be kind, and keep real
-      names, schools, addresses, emails and phone numbers out of posts.
+      names, schools, addresses, emails and phone numbers out of posts. <HouseRulesLink />
     </p>
   );
 }
