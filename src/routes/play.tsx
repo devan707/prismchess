@@ -22,8 +22,10 @@ import { CHESS_LEVELS, levelName, variantLevel } from "@/game/chess/levels";
 import { timeLeft, type ClockSetting } from "@/game/chess/clock";
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { Took } from "@/components/chess/Took";
-import { PieceTip } from "@/components/chess/PieceTip";
-import { MovesSheet } from "@/components/chess/MovesSheet";
+import { PieceBeside, PieceTip } from "@/components/chess/PieceTip";
+import { useBeside } from "@/hooks/useBeside";
+import { useBoardChoice } from "@/board3d/prefs";
+import { GameRecord, MovesSheet } from "@/components/chess/MovesSheet";
 import { TimelineTools } from "@/components/chess/TimelineTools";
 import { boardShape } from "@/game/board";
 import { DRAW_WORDS } from "@/game/chess/opponent";
@@ -214,6 +216,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   const { shown: displayedState, past: viewingPast } = timeline;
   // A game stays on one screen: what isn't needed for the next move is in the options.
   useStillPage(true);
+  const beside = useBeside(design, useBoardChoice(board3d) === "3d");
   const [optionsOpen, setOptionsOpen] = useState(false);
 
   const handleSelectionChange = useCallback((sq: Square | null) => {
@@ -349,8 +352,9 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     else toast.message(DRAW_WORDS[answer]);
   };
   const names = { [humanColor]: "You", [computerColor]: "Computer" } as Record<Color, string>;
+  const Tip = beside ? PieceBeside : PieceTip;
   const tip = tipsOn && selectedDef && selectedPiece
-    ? <PieceTip piece={selectedPiece} def={selectedDef} more={selectedDescription} />
+    ? <Tip piece={selectedPiece} def={selectedDef} more={selectedDescription} />
     : undefined;
 
   return (
@@ -359,7 +363,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         <PlayShareSheet design={design} />
       </PageBar>
 
-      <main className="game-room">
+      <main className="game-room" style={boardShape(state)}>
         {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={displayedState}
@@ -376,7 +380,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           running={!!clock?.since && clock.side === computerColor}
           timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
           under={<Took state={displayedState} by={computerColor} />}
-          instead={tip}
+          instead={beside ? undefined : tip}
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={computerColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
         </PlayerStrip>
@@ -414,6 +418,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={humanColor} selectedDrop={selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || !humanTurn} />}
         </PlayerStrip>
+        {beside && (
+          <div className="game-beside">
+            {tip ?? <GameRecord state={state} names={names} onGo={timeline.go} />}
+          </div>
+        )}
       </main>
 
       {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(

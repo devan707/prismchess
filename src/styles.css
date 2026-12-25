@@ -292,6 +292,19 @@
     padding-left: calc(100% - var(--beside) - 0.5rem);
   }
 }
+/* On a computer: a card beside the board, which stays in the middle. Nothing shifts. */
+@utility game-beside {
+  --half: calc(min(44rem, (100dvh - 15.5rem) * max(1, var(--shape, 1))) / 2);
+  position: absolute;
+  inset-block: 0.5rem;
+  left: calc(50% + var(--half) + 1.25rem);
+  right: 1.25rem;
+  max-width: 22rem;
+  overflow-y: auto;
+  .game-room:has([data-room="all"]) > & {
+    --half: calc((100% - 44rem) / 2);
+  }
+}
 @utility game-board {
   /* The space itself, and inside it the largest board of this shape (cols / rows) that fits. */
   container-type: size;
@@ -304,6 +317,9 @@
   min-height: 0;
   &:has([data-room="all"]) {
     flex: 1;
+    .game-room:has(> .game-beside) & {
+      max-width: calc(100% - 44rem);
+    }
   }
   @variant sideways {
     position: absolute;
