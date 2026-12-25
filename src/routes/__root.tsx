@@ -168,10 +168,10 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <TermsGate />
-      <MatchNotices />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
       <AskHost />
+      <MatchNotices />
     </QueryClientProvider>
   );
 }
