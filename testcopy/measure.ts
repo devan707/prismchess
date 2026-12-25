@@ -52,11 +52,11 @@ export const measurePage = () => new Response(`<!doctype html><meta charset="utf
 <table><thead><tr><th>run<th>server answer<th>styles in<th>first paint<th>sharp picture<th>starts to go<th>gone<th>picture up for<th>picture kept</tr></thead><tbody id="t"></tbody></table><iframe id="f" width="412" height="780"></iframe>
 <script>(async()=>{const q=new URLSearchParams(location.search),n=+(q.get("n")||3),nets=(q.get("net")||"slow,fast,wifi").split(","),f=document.getElementById("f"),t=document.getElementById("t"),all={};
 const set=(k,v)=>document.cookie=k+"="+v+";path=/";
-const go=()=>new Promise(async(done)=>{f.src="about:blank";await new Promise(r=>setTimeout(r,250));sessionStorage.removeItem("pc:last-here");
+const go=(kind)=>new Promise(async(done)=>{f.src="about:blank";await new Promise(r=>setTimeout(r,250));if(kind!=="refresh")sessionStorage.removeItem("pc:last-here");if(kind==="first visit")await fetch("/measure/clear");
 const stop=setTimeout(()=>end(null),20000),end=(d)=>{clearTimeout(stop);removeEventListener("message",on);done(d)},on=(e)=>{if(e.data&&e.data.pc)end(e.data.pc)};addEventListener("message",on);f.src="/"});
 const mid=(a)=>a.sort((x,y)=>x-y)[a.length>>1];
-for(const net of nets)for(const cold of ["1","0"])for(const ver of ["before","after"]){set("m-ver",ver);set("m-net",net);set("m-cold",cold);
-const runs=[];if(cold==="0")await go();for(let i=0;i<n;i++){const d=await go();if(d)runs.push(d)}
+for(const net of nets)for(const kind of (q.get("kind")||"first visit,again,refresh").split(","))for(const ver of ["before","after"]){set("m-ver",ver);set("m-net",net);const cold=kind==="first visit"?"1":"0";set("m-cold",cold);
+const runs=[];if(cold==="0")await go(kind);for(let i=0;i<n;i++){const d=await go(kind);if(d)runs.push(d)}
 const g=(k)=>Math.round(mid(runs.map(r=>k(r)||0)));const row=document.createElement("tr");
-row.innerHTML="<td>"+[net,cold==="1"?"first visit":"again",ver,runs.length].join(" ")+[r=>r.answer,r=>r.css,r=>r.paint,r=>r.art,r=>r.hide,r=>r.gone,r=>r.art&&r.hide?Math.max(0,r.hide-r.art):0].map(k=>"<td>"+g(k)).join("")+"<td>"+(runs[0]&&runs[0].fileFromPhone)+(runs.every(r=>r.styled)?"":" UNSTYLED");t.append(row)}
+row.innerHTML="<td>"+[net,kind,ver,runs.length].join(" ")+[r=>r.answer,r=>r.css,r=>r.paint,r=>r.art,r=>r.hide,r=>r.gone,r=>r.art&&r.hide?Math.max(0,r.hide-r.art):0].map(k=>"<td>"+g(k)).join("")+"<td>"+(runs[0]&&runs[0].fileFromPhone)+(runs.every(r=>r.styled)?"":" UNSTYLED");t.append(row)}
 for(const k of ["m-ver","m-net","m-cold"])document.cookie=k+"=;path=/;max-age=0";f.remove();document.title="Measured"})()</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });

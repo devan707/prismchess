@@ -337,6 +337,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/measure") return measurePage();
+    if (u.pathname === "/measure/clear") return new Response("ok", { headers: { "clear-site-data": '"cache"' } });
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
@@ -382,8 +383,8 @@ Bun.serve<WsData>({
     const h = new Headers(r.headers); h.set("x-robots-tag", "noindex");
     if (!(h.get("content-type") ?? "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
     if (measured) return paced(req, new HTMLRewriter().on("head", { element(el) { el.prepend(WATCH, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h })));
-    // /?loading=1 leaves the loading screen up, to look at it.
-    if (u.searchParams.has("loading")) return new HTMLRewriter().on('script[type="module"]', { element(el) { el.remove(); } }).on("body", { element(el) { el.append("<style>#pc-loading{animation:none!important}</style>", { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    // /?loading=1 leaves the loading screen up, to look at it. loading=soft shows it before its pictures arrive.
+    if (u.searchParams.has("loading")) return new HTMLRewriter().on('script[type="module"]', { element(el) { el.remove(); } }).on("body", { element(el) { el.append(`<style>#pc-loading{animation:none!important}${u.searchParams.get("loading") === "soft" ? "#pc-loading .pc-art,#pc-loading .pc-title{display:none}" : ""}</style>`, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     // ?slow=1 plays attack animations about 12 times slower, to look at them. ?slow=0 stops that.
     if (u.searchParams.has("slow")) h.append("set-cookie", `slow=${u.searchParams.get("slow")}; path=/`);
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
