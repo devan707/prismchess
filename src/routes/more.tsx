@@ -15,7 +15,7 @@ import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
-  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Shield,
+  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield,
 } from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
@@ -129,6 +129,7 @@ function More() {
             {homeScreen.way && <Row onClick={homeScreen.add} icon={Download} label="Add to your home screen" hint="Open Prism Chess like an app" />}
             <Row to="/profile" icon={Bell} label="Profile and notifications" hint="Picture, name, emails and alerts" />
             <Row to="/help" icon={LifeBuoy} label="Help & support" hint="Learn the games, or write to us" />
+            <Row to="/about" icon={Info} label="About" hint="Who makes it, and how to support it" />
             <Row
               onClick={async () => {
                 if (!(await ask({ title: "Make the computer forget?", line: "It drops everything it learned from your games, in every variant. This can't be undone.", yes: "Forget it all", danger: true }))) return;
