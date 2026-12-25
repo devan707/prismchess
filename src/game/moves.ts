@@ -36,7 +36,7 @@ function canDestroyBarricade(piece: Piece, registry: Record<PieceId, PieceDef>):
 
 /** A "trebuchet" is any custom siege piece whose name contains "trebuchet".
  *  Trebuchets are the only attackers that can crack a juggernaut's front arc. */
-function isTrebuchet(def: PieceDef | undefined): boolean {
+export function isTrebuchet(def: PieceDef | undefined): boolean {
   if (!def) return false;
   return /trebuchet/i.test(def.name ?? "");
 }

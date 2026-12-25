@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
 import { drawColor, type ChessSetup } from "@/lib/chess-setup";
+import { linesHere } from "@/game/explain";
 import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { END_REASON_LABEL } from "@/game/rules";
@@ -228,22 +229,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
   const selectedPiece = selectedSquare ? displayedState.board[selectedSquare.r][selectedSquare.c] : null;
   const selectedDef = selectedPiece ? displayedState.registry[selectedPiece.id] : null;
-  const hasJuggernaut = useMemo(() => {
-    for (const row of displayedState.board) {
-      for (const cell of row) {
-        if (cell && displayedState.registry[cell.id]?.special === "juggernaut") return true;
-      }
-    }
-    return false;
-  }, [displayedState.board, displayedState.registry]);
-  const selectedDescription = useMemo(() => {
-    if (!selectedDef) return "";
-    let d = selectedDef.description ?? "";
-    if (selectedDef.id === "K" && hasJuggernaut) {
-      d += " He can also castle with a Juggernaut: he jumps 3 squares toward it, and it lands on the 2 squares he crossed. Neither may have moved, the squares between them must be empty, and he can't castle out of check or across an attacked square.";
-    }
-    return d;
-  }, [selectedDef, hasJuggernaut]);
+  const extra = selectedDef ? linesHere(selectedDef.id, displayedState) : undefined;
 
 
 
@@ -359,8 +345,8 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   const names = { [humanColor]: "You", [computerColor]: "Computer" } as Record<Color, string>;
   const hint = usePieceHint(state, { picked: !!selectedPiece, off: !tipsOn, beside });
   const tip = !tipsOn || !selectedDef || !selectedPiece ? undefined
-    : beside ? <PieceBeside piece={selectedPiece} def={selectedDef} more={selectedDescription} />
-    : <PieceTip piece={selectedPiece} def={selectedDef} more={selectedDescription} hint={hint.more} />;
+    : beside ? <PieceBeside piece={selectedPiece} def={selectedDef} extra={extra} />
+    : <PieceTip piece={selectedPiece} def={selectedDef} extra={extra} hint={hint.more} />;
 
   return (
     <div className="game-screen text-foreground">

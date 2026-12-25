@@ -3,6 +3,7 @@ import { BookOpen } from "@/components/icons";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { GameTool } from "@/components/shell/GameTools";
 import { Button } from "@/components/ui/button";
+import { useBackCloses } from "@/hooks/useBackCloses";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 
@@ -15,10 +16,11 @@ export function GuideButton({ id, name, design, guide, tool, done }: {
   guide?: GameTutorial;
   /** One of the small tools under an online game. */
   tool?: boolean;
-  /** What the last button says, when no game is going on. */
+  /** What the last button says, when no game is going on. The phone's back button closes the guide then. */
   done?: string;
 }) {
   const [open, setOpen] = useState(false);
+  useBackCloses(open && !!done, () => setOpen(false));
   return (
     <>
       {tool ? (

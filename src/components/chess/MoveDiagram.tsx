@@ -163,12 +163,6 @@ export function MoveDiagram({ id, color = "w", maxSize = 180 }: Props) {
         </ul>
       )}
 
-      {diag.note && (
-        <p className="text-xs text-muted-foreground italic text-center max-w-[220px] leading-snug">
-          {diag.note}
-        </p>
-      )}
-
       {diag.scenario && (
         <ScenarioGrid
           scenario={diag.scenario}
