@@ -5,7 +5,7 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
-import { captureFx, FX, SHEETS, shotFx, type Sheet } from "./catalog";
+import { captureFx, FX, moveSound, SHEETS, shotFx, type Sheet } from "./catalog";
 import type { AttackFx } from "./types";
 
 export type Cue =
@@ -119,7 +119,11 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
       plan.cues.push(sprite("sparkle", from), sprite("sparkle", to));
       plan.sounds.push({ name: "sparkle", delay: 0 });
     }
-    if (!plan.sounds.length) {
+    const own = moveSound(def);
+    if (!plan.sounds.length && own) {
+      if (move.captured) plan.sounds.push({ name: "capture", delay: lands + touch(ms) });
+      plan.sounds.push({ name: own, delay: lands });
+    } else if (!plan.sounds.length) {
       const takes = !!(move.captured || move.partnerCaptured);
       plan.sounds.push({ name: takes ? "capture" : "move", delay: lands + touch(ms) });
     }

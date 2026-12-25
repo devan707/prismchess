@@ -106,6 +106,7 @@ const BOARD_ORDER = [
   "onyx",
   "crystal",
   "rose-gold",
+  "snow",
 ];
 const place = (id: string) => BOARD_ORDER.indexOf(id) + 1 || BOARD_ORDER.length + 1;
 

@@ -294,7 +294,50 @@ def boulder(t):
     return f
 
 
+def snowball(t):
+    """A packed ball with a little powder coming off it."""
+    f = Frame(0.8, 0.4)
+    yy, xx = np.mgrid[0 : f.size[1], 0 : f.size[0]] / U
+    cx, cy, r = 0.6, 0.2, 0.115
+    rnd = random.Random(21)
+    for i in range(16):
+        p = (rnd.random() + t) % 1
+        x, y = cx - 0.05 - 0.48 * p, cy + rnd.uniform(-0.07, 0.07) * (0.5 + p)
+        s = rnd.uniform(0.012, 0.026) * (1 - 0.6 * p)
+        f.fill(np.clip((s - np.hypot(xx - x, yy - y)) * U / 3 + 0.5, 0, 1), (0.95, 0.98, 1), 0.85 * (1 - p))
+    d = np.hypot(xx - cx, yy - cy)
+    lumps = 0.0035 * np.sin(5 * np.arctan2(yy - cy, xx - cx) + t * 2 * math.pi)
+    inside = np.clip((r + lumps - d) * U / 2 + 0.5, 0, 1)
+    f.fill(np.clip((r + 0.014 + lumps - d) * U / 2 + 0.5, 0, 1), (0.36, 0.47, 0.62), 0.9)
+    lit = np.clip(1 - np.hypot(xx - cx + 0.04, yy - cy + 0.045) / 0.2, 0, 1)
+    f.fill(inside, np.asarray((0.7, 0.8, 0.92)) + lit[..., None] * np.asarray((0.34, 0.24, 0.12)))
+    return f
+
+
 # ---- what happens on the target ----
+
+
+def snowburst(t):
+    """The ball bursts: a soft puff, lumps that fall, a few slow flakes."""
+    f = Frame(1.3, 1.3)
+    yy, xx = np.mgrid[0 : f.size[1], 0 : f.size[0]] / U
+    rnd = random.Random(33)
+    fade = 1 - ramp(t, 0.35, 1)
+    for i in range(11):
+        a, reach = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.1, 0.34)
+        x, y = 0.65 + math.cos(a) * reach * out(t), 0.62 + math.sin(a) * reach * 0.8 * out(t) - 0.03 * t
+        s = rnd.uniform(0.09, 0.17) * (0.55 + 0.6 * out(t))
+        soft = np.clip(1.25 * (1 - np.hypot(xx - x, yy - y) / s), 0, 1) ** 1.3
+        f.fill(soft, (0.93, 0.96, 1), 0.62 * fade)
+    for i in range(18):
+        a, reach = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.25, 0.55)
+        x = 0.65 + math.cos(a) * reach * out(t, 1.8)
+        y = 0.62 + math.sin(a) * reach * 0.75 * out(t, 1.8) + 0.3 * t * t
+        s = rnd.uniform(0.012, 0.032) * (1 - 0.5 * t)
+        dot = lambda grow: np.clip((s + grow - np.hypot(xx - x, yy - y)) * U / 3 + 0.5, 0, 1)
+        f.fill(dot(0.008), (0.42, 0.54, 0.7), 0.6 * (1 - ramp(t, 0.55, 1)))
+        f.fill(dot(0), (1, 1, 1), 1 - ramp(t, 0.55, 1))
+    return f
 
 
 def glint(t):
@@ -611,6 +654,8 @@ SHEETS = {
     "ice": (ice, 1, 0, True),
     "bolt": (bolt, 8, 480, True),
     "dagger": (dagger, 1, 0, True),
+    "snowball": (snowball, 8, 480, True),
+    "hit-snow": (snowburst, 12, 560, False),
     "hit-star": (glint, 10, 420, False),
     "hit-fire": (embers, 12, 560, False),
     "hit-magic": (shimmer, 12, 520, False),
