@@ -50,3 +50,7 @@ test("the Archer's card has its dash, and the Dragon takes what is beside it by 
   expect(archer.markers.filter((x) => x.type === "m")).toHaveLength(4);
   expect(buildDiagram("D")!.markers.filter((x) => x.type === "b")).toHaveLength(8);
 });
+
+test("the King's Hand shows both of its steps", () => {
+  expect(buildDiagram("H")!.markers).toHaveLength(24);
+});
