@@ -2,12 +2,13 @@
  * The computer's six levels in normal chess.
  *
  * Stockfish can't play below a rating of about 1320, and even there it plays
- * sound chess with sudden blunders. So the three lower levels ask it to rank
- * every move after a short look, then misjudge them by a random amount, the way
- * a newer player does. How strong each level came out is in AI_ENGINE_NOTES.md.
+ * sound chess with sudden blunders. So on the three lower levels it looks at the
+ * position properly and then chooses like a person of that strength, see human.ts.
+ * How strong each level came out is in AI_ENGINE_NOTES.md.
  */
 import type { Difficulty, VariantDifficulty } from "../types";
-import type { EngineAnswer, EngineQuestion, Score } from "./stockfish";
+import type { EngineQuestion, Score } from "./stockfish";
+import type { Habits } from "./human";
 
 export interface ChessLevel {
   id: Difficulty;
@@ -15,35 +16,68 @@ export interface ChessLevel {
   /** One line for the player who is choosing. */
   hint: string;
   ask: Pick<EngineQuestion, "depth" | "nodes" | "elo" | "ms">;
-  misjudge?: {
-    /** Typical size of a misjudgement, in hundredths of a pawn. */
-    blur: number;
-    /** Chance of playing the first move that comes to mind. */
-    whim: number;
-  };
+  /** How it falls short of what Stockfish sees. Leave out to play what Stockfish says. */
+  habits?: Habits;
 }
+
+/** Enough to know who's ahead and what each move does to that. */
+const PROPER_LOOK = { depth: 8, nodes: 150_000, ms: 1200 };
 
 export const CHESS_LEVELS: ChessLevel[] = [
   {
     id: "beginner",
     name: "Beginner",
     hint: "Just learned the moves. Leaves pieces to take.",
-    ask: { depth: 1 },
-    misjudge: { blur: 300, whim: 0.18 },
+    ask: PROPER_LOOK,
+    habits: {
+      sight: [
+        [1, 3],
+        [2, 1],
+      ],
+      taste: 0.45,
+      worst: 1,
+      book: 3,
+      overlooks: 0.35,
+      careless: 0.08,
+      misses: 0.15,
+    },
   },
   {
     id: "easy",
     name: "Easy",
     hint: "Knows the basics and misses things.",
-    ask: { depth: 2 },
-    misjudge: { blur: 260, whim: 0.075 },
+    ask: PROPER_LOOK,
+    habits: {
+      sight: [
+        [1, 3],
+        [2, 4],
+        [3, 3],
+      ],
+      taste: 0.45,
+      worst: 0.5,
+      book: 5,
+      alert: { depth: 2, most: 0.14 },
+      overlooks: 0.06,
+      careless: 0.02,
+      misses: 0.04,
+    },
   },
   {
     id: "medium",
     name: "Medium",
     hint: "A steady casual player.",
-    ask: { depth: 3 },
-    misjudge: { blur: 210, whim: 0.02 },
+    ask: PROPER_LOOK,
+    habits: {
+      sight: [
+        [1, 3],
+        [2, 5],
+        [3, 4],
+      ],
+      taste: 0.45,
+      worst: 0.4,
+      book: 8,
+      alert: { depth: 2, most: 0.1 },
+    },
   },
   {
     id: "hard",
@@ -86,22 +120,4 @@ export function centipawns(s: Score): number {
     return s.mate > 0 ? MATE - s.mate * 10 : -MATE - s.mate * 10;
   }
   return Math.max(-2000, Math.min(2000, s.cp ?? 0));
-}
-
-/** Pick a move the way this level would. */
-export function pickMove(a: EngineAnswer, level: ChessLevel, random = Math.random): string | null {
-  if (!level.misjudge || a.lines.length === 0) return a.best;
-  if (random() < level.misjudge.whim) return a.lines[Math.floor(random() * a.lines.length)].move;
-  let pick = a.lines[0].move;
-  let top = -Infinity;
-  for (const line of a.lines) {
-    // Three dice: small errors are common and big ones are rare.
-    const error = ((random() + random() + random()) / 1.5 - 1) * 2 * level.misjudge.blur;
-    const seen = centipawns(line.score) + error;
-    if (seen > top) {
-      top = seen;
-      pick = line.move;
-    }
-  }
-  return pick;
 }
