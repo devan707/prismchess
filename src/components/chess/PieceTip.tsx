@@ -11,20 +11,18 @@ import { useBackCloses } from "@/hooks/useBackCloses";
 import { cardRead } from "@/hooks/usePieceHint";
 import { cn } from "@/lib/utils";
 import { buildDiagram } from "./diagrams";
-import { MoveDiagram } from "./MoveDiagram";
-import { MagicMark, ShootMark } from "./MoveMarks";
+import { MAGIC, MoveDiagram } from "./MoveDiagram";
+import { KeyMark, ShootMark } from "./MoveMarks";
 import { PieceById } from "./PieceGlyph";
 
 /** The one thing about it that no move shows: it shoots, or it works some magic. */
 function Gift({ id, def }: { id: string; def: PieceDef }) {
   const diagram = PIECE_LIBRARY[id] ? buildDiagram(id) : null;
   const shoots = diagram ? diagram.markers.some((m) => m.type === "s") : !!def.rangedCapture?.spec.leaps?.length;
-  const words = shoots ? "Shoots" : diagram?.magic;
-  if (!words) return null;
-  const Mark = shoots ? ShootMark : MagicMark;
+  if (!shoots && !diagram?.magic) return null;
   return (
     <span className="flex items-center gap-1 font-normal">
-      <Mark className="h-3.5 w-3.5" /> {words}
+      <KeyMark>{shoots ? <ShootMark className="h-full w-full" /> : MAGIC[diagram!.magic!.mark]}</KeyMark> {shoots ? "Shoots" : diagram!.magic!.words}
     </span>
   );
 }
