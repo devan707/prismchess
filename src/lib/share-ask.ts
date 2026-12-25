@@ -94,7 +94,7 @@ export function aboutOf(g: Pick<MyGame, "description" | "design">): string {
   if (own) return own;
   const { rows, cols } = g.design;
   const names = [...new Set(specialPieces(g.design).map((p) => p.name))].slice(0, 3);
-  return `Chess on a ${rows}×${cols} board${names.length ? ` with ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}` : ""}.`;
+  return `Chess on ${rows === 8 || rows === 11 ? "an" : "a"} ${rows}×${cols} board${names.length ? ` with the ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}` : ""}.`;
 }
 
 // ── Online games with a board of their own ──────────────────────────────────

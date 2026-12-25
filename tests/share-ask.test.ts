@@ -54,6 +54,6 @@ test("an online game knows the game they brought to it, and nobody else's", () =
   expect(hostedGame("m1", match)).toBeNull();
   noteHosted("m1", { name: "Mine", design: board(2) });
   expect(hostedGame("m1", match)?.name).toBe("Mine");
-  expect(aboutOf({ design: board(0) })).toMatch(/^Chess on a 8×8 board with .+ and .+\.$/);
+  expect(aboutOf({ design: board(0) })).toMatch(/^Chess on an 8×8 board with the .+ and .+\.$/);
   expect(aboutOf({ description: " My words ", design: board(0) })).toBe("My words");
 });
