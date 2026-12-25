@@ -10,7 +10,11 @@ import { Brain, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2,
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Board } from "@/components/chess/Board";
 import { analyzeGame, fmtMove } from "@/lib/api/analyze-game.functions";
-import { loadPlaybook, savePlaybook, resetPlaybook, type Playbook } from "@/game/ai/playbook";
+import { askLookBack } from "@/game/ai/ask-look-back";
+import { factsInWords, piecesInWords, plainReview } from "@/game/ai/coach-facts";
+import type { LookBack, Moment } from "@/game/ai/look-back";
+import { loadPlaybook, resetPlaybook, type Playbook } from "@/game/ai/playbook";
+import { BoardMarks } from "@/components/chess/review/BoardMarks";
 import { initialStateFromDesign, replayMoves } from "@/game/rules";
 import { loadCurrentMeta } from "@/game/design";
 import type { Color, Design, Difficulty, GameState, MoveTarget, Square } from "@/game/types";
@@ -38,6 +42,10 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
   const [error, setError] = useState<string | null>(null);
   // viewIndex: number of moves applied. 0 = starting position, history.length = final position.
   const [viewIndex, setViewIndex] = useState<number>(state.history.length);
+  const [look, setLook] = useState<LookBack | null>(null);
+  const [part, setPart] = useState(0);
+  /** The moment whose better move is drawn on the board. */
+  const [better, setBetter] = useState<Moment | null>(null);
   const initRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const runAnalyze = useServerFn(analyzeGame);
@@ -46,19 +54,6 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     () => state.history.map((m, i) => fmtMove(m, state.cols, i + 1, state.registry)),
     [state.history, state.cols, state.registry],
   );
-  const legend = useMemo(() => {
-    const seen = new Set<string>();
-    const lines: string[] = [
-      "Side prefix in move list: (W)=White, (B)=Black. Piece names are spelled out — do NOT shorten or guess.",
-    ];
-    for (const [id, def] of Object.entries(state.registry)) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      lines.push(`${def.name} [id=${id}]${def.special ? ` (${def.special})` : ""}`);
-    }
-    return lines.join("\n");
-  }, [state.registry]);
-
   const displayed = useMemo(() => {
     if (viewIndex >= state.history.length) return state;
     return replayMoves(state.history.slice(0, viewIndex), initialStateFromDesign(design));
@@ -66,19 +61,32 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
 
   const currentMoveLabel = viewIndex > 0 ? moves[viewIndex - 1] : null;
 
-  const runReview = async (userMessage?: string) => {
+  const go = (i: number) => {
+    setViewIndex(Math.max(0, Math.min(state.history.length, i)));
+    setBetter(null);
+  };
+  const show = (m: Moment, betterMove: boolean) => {
+    // The better move is drawn on the board as it stood before the real one.
+    setViewIndex(betterMove ? m.ply : m.ply + 1);
+    setBetter(betterMove ? m : null);
+  };
+  const howItEnded =
+    outcome === "aiWon" ? `The computer (${aiColor === "w" ? "White" : "Black"}) won.`
+    : outcome === "aiLost" ? `The player (${humanColor === "w" ? "White" : "Black"}) won.`
+    : outcome === "draw" ? "A draw." : "The game wasn't finished.";
+
+  const runReview = async (found: LookBack, userMessage?: string) => {
     setError(null);
     setLoading(true);
     try {
       const result = await runAnalyze({
         data: {
-          design: { name: designName, rows: state.rows, cols: state.cols, pieceLegend: legend },
+          design: { name: designName.slice(0, 120), rows: state.rows, cols: state.cols, pieces: piecesInWords(state).slice(0, 12000) },
           aiSide: aiColor,
           aiDifficulty: difficulty,
-          outcome,
+          facts: factsInWords(found, state, howItEnded).slice(0, 8000),
           moves: moves.slice(-400),
-          currentPlaybook: playbook,
-          priorTurns: turns,
+          priorTurns: turns.slice(-20).map((t) => ({ ...t, content: t.content.slice(0, 4000) })),
           userMessage,
         },
       });
@@ -86,12 +94,6 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
         setError(result.error);
         return;
       }
-      const nextPlaybook: Playbook = {
-        ...result.updatedPlaybook,
-        gamesReviewed: (playbook.gamesReviewed ?? 0) + (userMessage ? 0 : 1),
-      };
-      savePlaybook(nextPlaybook, variantId);
-      setPlaybookState(nextPlaybook);
       setTurns((prev) => [
         ...prev,
         ...(userMessage ? [{ role: "user" as const, content: userMessage }] : []),
@@ -104,16 +106,27 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     }
   };
 
-  // Kick off the initial review the first time the dialog opens after a game.
+  // When it opens: the computer looks back over the game first, then the coach explains what it found.
   useEffect(() => {
     if (!open) { initRef.current = false; return; }
     if (initRef.current) return;
     initRef.current = true;
+    const stop = new AbortController();
     setTurns([]);
     setError(null);
-    // Start at the final position so the user immediately sees the checkmating move.
+    setLook(null);
+    setPart(0);
+    setBetter(null);
+    // Start at the final position so the player sees how it ended.
     setViewIndex(state.history.length);
-    void runReview();
+    askLookBack(design, state.history, { signal: stop.signal, onProgress: setPart })
+      .then((found) => {
+        setLook(found);
+        if (found.turning) show(found.turning, false);
+        void runReview(found);
+      })
+      .catch(() => { if (!stop.signal.aborted) setError("The computer couldn't look back over this game. You can still step through it."); });
+    return () => { stop.abort(); initRef.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -123,21 +136,19 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
 
   const onSend = async () => {
     const text = input.trim();
-    if (!text || loading) return;
-    // Tag feedback with the move the user is currently viewing so the AI knows what they mean.
+    if (!text || loading || !look) return;
+    // Tag feedback with the move the user is currently viewing so the coach knows what they mean.
     const tagged = currentMoveLabel
       ? `[Viewing move ${viewIndex}: ${currentMoveLabel}]\n${text}`
       : text;
     setInput("");
-    await runReview(tagged);
+    await runReview(look, tagged);
   };
 
   const onReset = async () => {
     if (!(await ask({ title: "Make the computer forget?", line: `It drops what it learned from your ${designName} games. This can't be undone.`, yes: "Forget it", danger: true }))) return;
     const fresh = resetPlaybook(variantId);
     setPlaybookState(fresh);
-    setTurns([]);
-    initRef.current = false;
   };
 
   const total = state.history.length;
@@ -150,13 +161,13 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
         <DialogHeader className="px-4 pt-3 pb-2 border-b">
           <div className="flex items-center gap-2 flex-wrap">
             <DialogTitle className="flex items-center gap-2 mr-auto text-base">
-              <Brain className="h-4 w-4" /> Post-game review
+              <Brain className="h-4 w-4" /> Looking back
             </DialogTitle>
             <Popover>
               <PopoverTrigger asChild>
                 <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]">
                   <Sparkles className="h-3 w-3 mr-1" />
-                  Playbook · {playbook.lessons.length}
+                  What it learned
                   <ChevronDown className="h-3 w-3 ml-1" />
                 </Button>
               </PopoverTrigger>
@@ -192,45 +203,81 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                 ? "Starting position"
                 : `Move ${viewIndex} of ${total}${currentMoveLabel ? ` — ${currentMoveLabel}` : ""}`}
             </div>
-            <div className="mx-auto w-full max-w-[320px]">
+            <div className="relative mx-auto w-full max-w-[320px]">
               <Board
                 state={displayed}
                 humanColor={humanColor}
                 flipped={false}
+                quiet
                 legalFor={noLegal}
                 onMove={noopMove}
                 disabled
               />
+              {better?.better.from && (
+                <BoardMarks side={humanColor} rows={state.rows} cols={state.cols} arrow={{ from: better.better.from, to: better.better.to }} />
+              )}
             </div>
             <div className="flex items-center justify-center gap-1">
               <Button variant="ghost" size="icon" aria-label="Jump to start"
-                onClick={() => setViewIndex(0)} disabled={viewIndex === 0}>
+                onClick={() => go(0)} disabled={viewIndex === 0}>
                 <ChevronsLeft className="h-4 w-4" />
               </Button>
               <Button variant="ghost" size="icon" aria-label="Previous move"
-                onClick={() => setViewIndex((i) => Math.max(0, i - 1))} disabled={viewIndex === 0}>
+                onClick={() => go(viewIndex - 1)} disabled={viewIndex === 0}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="tabular-nums text-xs min-w-[4.5rem] text-center">{viewIndex} / {total}</span>
               <Button variant="ghost" size="icon" aria-label="Next move"
-                onClick={() => setViewIndex((i) => Math.min(total, i + 1))} disabled={viewIndex >= total}>
+                onClick={() => go(viewIndex + 1)} disabled={viewIndex >= total}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
               <Button variant="ghost" size="icon" aria-label="Jump to end"
-                onClick={() => setViewIndex(total)} disabled={viewIndex >= total}>
+                onClick={() => go(total)} disabled={viewIndex >= total}>
                 <ChevronsRight className="h-4 w-4" />
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground text-center px-1">
-              Notes you send below are tagged with the move shown here.
+              {better ? "The arrow is the better move." : "Ask about the move shown here."}
             </p>
           </div>
 
           {/* Conversation panel */}
           <div className="flex flex-col min-h-0">
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-              {turns.length === 0 && !loading && !error && (
-                <p className="text-sm text-muted-foreground">Starting analysis…</p>
+              {!look && !error && (
+                <div className="space-y-1.5" role="status">
+                  <p className="text-sm text-muted-foreground">Looking back over the game</p>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full bg-primary transition-[width]" style={{ width: `${Math.round(part * 100)}%` }} />
+                  </div>
+                </div>
+              )}
+              {look && (
+                <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
+                  <div className="prose prose-sm dark:prose-invert max-w-none text-sm">
+                    <ReactMarkdown>{plainReview(look, state, humanColor)}</ReactMarkdown>
+                  </div>
+                  {look.moments.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {[look.turning, ...look.moments.filter((m) => m !== look.turning)]
+                        .filter((m): m is Moment => !!m)
+                        .slice(0, 4)
+                        .map((m) => (
+                          <Button
+                            key={m.ply}
+                            size="sm"
+                            variant={better === m ? "default" : "outline"}
+                            className="h-9"
+                            aria-pressed={better === m}
+                            onClick={() => show(m, better !== m)}
+                          >
+                            {better === m ? `Back to move ${m.ply + 1}` : `Better move ${m.ply + 1}`}
+                          </Button>
+                        ))}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-muted-foreground">Worked out by the computer, looking ahead from every move. Chances are its estimate.</p>
+                </div>
               )}
               {turns.map((t, i) => (
                 <div key={i} className={t.role === "user" ? "flex justify-end" : ""}>
@@ -255,7 +302,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
               )}
               {playbook.lessons.length > 0 && (
                 <details className="mt-4 rounded-md border bg-muted/40">
-                  <summary className="cursor-pointer px-3 py-2 text-xs font-semibold">Current lessons ({playbook.lessons.length})</summary>
+                  <summary className="cursor-pointer px-3 py-2 text-xs font-semibold">Lessons from earlier games ({playbook.lessons.length})</summary>
                   <ul className="px-5 py-2 list-disc text-xs space-y-1">
                     {playbook.lessons.map((l, i) => <li key={i}>{l}</li>)}
                   </ul>
@@ -269,16 +316,16 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={
                   currentMoveLabel
-                    ? `Note about move ${viewIndex} (${currentMoveLabel})…`
-                    : "Tell the computer what to change, like 'You sacrificed the Wizard for no reason.'"
+                    ? `Ask about move ${viewIndex} (${currentMoveLabel})`
+                    : "Ask the coach about this game"
                 }
                 className="min-h-[60px] max-h-32 resize-none text-sm"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void onSend(); }
                 }}
-                disabled={loading}
+                disabled={loading || !look}
               />
-              <Button onClick={onSend} disabled={loading || !input.trim()} size="icon" aria-label="Send feedback">
+              <Button onClick={onSend} disabled={loading || !look || !input.trim()} size="icon" aria-label="Ask">
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </Button>
             </div>

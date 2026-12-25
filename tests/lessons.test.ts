@@ -1,6 +1,13 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { draftId, oldDraftId } from "../src/game/design";
-import { copyLessons, keepDraftLessons, loadPlaybook, resetPlaybook, savePlaybook, DEFAULT_PLAYBOOK } from "../src/game/ai/playbook";
+import {
+  copyLessons,
+  keepDraftLessons,
+  loadPlaybook,
+  resetPlaybook,
+  savePlaybook,
+  DEFAULT_PLAYBOOK,
+} from "../src/game/ai/playbook";
 import { BUILTIN_GAMES } from "../src/game/library";
 import type { Design, PieceDef } from "../src/game/types";
 
@@ -16,12 +23,24 @@ afterAll(() => void delete (globalThis as Record<string, unknown>).window);
 
 const V3 = "menagerie.ai.playbook.v3:";
 const classic = () => BUILTIN_GAMES[0].build();
-const leaper = (dr: number): PieceDef => ({ id: "u:one", name: "One", glyph: "o", movement: { leaps: [{ dr, dc: 1 }] } });
+const leaper = (dr: number): PieceDef => ({
+  id: "u:one",
+  name: "One",
+  glyph: "o",
+  movement: { leaps: [{ dr, dc: 1 }] },
+});
 const withPiece = (def: PieceDef): Design => {
   const d = classic();
-  return { ...d, customPieces: [def], placements: d.placements.map((p) => (p.pieceId === "N" ? { ...p, pieceId: def.id } : p)) };
+  return {
+    ...d,
+    customPieces: [def],
+    placements: d.placements.map((p) => (p.pieceId === "N" ? { ...p, pieceId: def.id } : p)),
+  };
 };
-const taught = (id: string, x: number) => ({ ...DEFAULT_PLAYBOOK, pieceValueMultipliers: { [id]: x } });
+const taught = (id: string, x: number) => ({
+  ...DEFAULT_PLAYBOOK,
+  pieceValueMultipliers: { [id]: x },
+});
 
 test("two games never share a memory, and small edits don't lose one", () => {
   const a = classic(),
@@ -30,7 +49,12 @@ test("two games never share a memory, and small edits don't lose one", () => {
   expect(draftId(a)).not.toBe(draftId(b));
   expect(draftId(b)).not.toBe(draftId(withPiece(leaper(3))));
   // Shuffled, moved, renamed and repainted: still the same game.
-  const moved = { ...a, placements: [...a.placements].reverse().map((p) => (p.pieceId === "P" && p.c === 0 && p.color === "w" ? { ...p, r: 2 } : p)) };
+  const moved = {
+    ...a,
+    placements: [...a.placements]
+      .reverse()
+      .map((p) => (p.pieceId === "P" && p.c === 0 && p.color === "w" ? { ...p, r: 2 } : p)),
+  };
   expect(draftId(moved)).toBe(draftId(a));
   expect(draftId(withPiece({ ...leaper(2), name: "Two", glyph: "t" }))).toBe(draftId(b));
   // An extra custom piece in the drawer that isn't on the board changes nothing.
@@ -67,7 +91,10 @@ test("saving a board keeps its lessons, and never overwrites others", () => {
 });
 
 test("the oldest lessons go to one game, not every game", () => {
-  store.set("menagerie.ai.playbook.v1", JSON.stringify({ ...DEFAULT_PLAYBOOK, squareDefenseBonuses: { e4: 50 } }));
+  store.set(
+    "menagerie.ai.playbook.v1",
+    JSON.stringify({ ...DEFAULT_PLAYBOOK, squareDefenseBonuses: { e4: 50 } }),
+  );
   expect(loadPlaybook("builtin:first").squareDefenseBonuses).toEqual({ e4: 50 });
   expect(loadPlaybook("builtin:second").squareDefenseBonuses).toEqual({});
 });
