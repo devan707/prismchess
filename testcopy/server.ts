@@ -199,7 +199,9 @@ type Ready = { name: string; line: string; design: unknown; meta: { board3d?: st
 const ready = games as unknown as Record<string, Ready>;
 const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const put = (g: Ready) => `sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));const m=${safe(g.meta)};if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));`;
-const begin = (k: string) => (Object.hasOwn(ready, k) ? page(`<p>One moment…</p><script>${put(ready[k])}location.replace("/play")</script>`) : tryOut());
+// A sign-in from before a restart no longer works, and the game would ask for it again.
+const asGuest = `for(const k of Object.keys(localStorage))if(/^sb-.*-auth-token$/.test(k))localStorage.removeItem(k);`;
+const begin = (k: string) => (Object.hasOwn(ready, k) ? page(`<p>One moment…</p><script>${asGuest}${put(ready[k])}location.replace("/play")</script>`) : tryOut());
 const tryOut = () => page(`<h1>Try the new games</h1><p>Each button starts a game against the computer. Nothing here touches the live game.</p>${Object.entries(ready).map(([k, g]) => `<a class="b" href="/start?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a>`);
 
 // Watches pieces cross the board and counts the pictures in which they are on their way.
