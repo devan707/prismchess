@@ -24,6 +24,7 @@ import {
 } from "@/hooks/useMultiplayerGame";
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
+import { noteFinished } from "@/lib/recent-games";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
@@ -256,6 +257,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       Object.values(state.reserves.b).some((n) => n > 0),
     [state.reserves],
   );
+
+  const finished = amPlayer && match.status === "finished";
+  useEffect(() => { if (finished) noteFinished(); }, [finished]);
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);

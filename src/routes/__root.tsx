@@ -1,3 +1,4 @@
+import "@/lib/install"; // listens for the browser's install offer, which comes early
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,

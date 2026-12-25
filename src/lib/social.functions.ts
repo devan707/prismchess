@@ -600,7 +600,7 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at")
+      .select("id, slug, name, description, like_count, comment_count, created_at, cover_url")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);

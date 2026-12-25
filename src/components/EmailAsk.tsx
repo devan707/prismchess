@@ -9,7 +9,12 @@ import { joinEmailList } from "@/lib/player-email.functions";
 import { updateNotificationPrefs } from "@/lib/profile.functions";
 
 /** The email question itself. Nothing is ticked for them. */
-export function EmailAsk({ audience, onClose }: { audience: EmailAskAudience; onClose: () => void }) {
+export function EmailAsk({ audience, onClose, title }: {
+  audience: EmailAskAudience;
+  onClose: () => void;
+  /** What this place offers, in place of the usual question. */
+  title?: string;
+}) {
   const savePrefs = useServerFn(updateNotificationPrefs);
   const join = useServerFn(joinEmailList);
   const [plays, setPlays] = useState(false);
@@ -61,7 +66,7 @@ export function EmailAsk({ audience, onClose }: { audience: EmailAskAudience; on
     <form onSubmit={submit} className="space-y-3 text-left text-sm">
       <div>
         <p className="font-display text-base font-semibold">
-          {isPlayer ? "Want to know when someone plays your piece?" : "Want to hear about new pieces?"}
+          {title ?? (isPlayer ? "Want to know when someone plays your piece?" : "Want to hear about new pieces?")}
         </p>
         <p className="mt-1 text-muted-foreground">
           {isPlayer ? "We'll write to your account email." : "Leave your email and we'll write when there's something new to play."}
