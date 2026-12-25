@@ -22,16 +22,16 @@ export function NewGames({ newest, popular }: { newest: SharedGame[] | null; pop
   const [lead, ...rest] = (showing === "new" ? newest ?? [] : liked).slice(0, 10);
   return (
     <section className="space-y-2" aria-labelledby="made-by-players">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
         <h2 id="made-by-players" className="title-section">
           <Link to="/discover" className="inline-flex min-h-11 items-center gap-0.5">
             Made by players <ChevronRight className="h-4 w-4 text-primary" aria-hidden />
           </Link>
         </h2>
         {liked.length > 0 && (
-          <div role="group" aria-label="Which games to show" className="flex gap-1.5">
-            <button type="button" className="pick" aria-pressed={showing === "new"} onClick={() => setShowing("new")}>New</button>
-            <button type="button" className="pick" aria-pressed={showing === "popular"} onClick={() => setShowing("popular")}>Popular</button>
+          <div role="group" aria-label="Which games to show" className="flex gap-1">
+            <button type="button" className="pick px-2.5" aria-pressed={showing === "new"} onClick={() => setShowing("new")}>New</button>
+            <button type="button" className="pick px-2.5" aria-pressed={showing === "popular"} onClick={() => setShowing("popular")}>Popular</button>
           </div>
         )}
       </div>
