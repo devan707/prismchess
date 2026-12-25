@@ -56,8 +56,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Saves the first setup step on its own, so the age and email answers survive
- *  if the player leaves before picking a name. */
+/** Saves the answers from the sign-up form on their own, so they survive if the
+ *  player leaves before picking a name. */
 export const saveConsent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -140,8 +140,10 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .update({
         username: data.username,
         display_name: data.display_name,
-        avatar: data.avatar ?? null,
-        avatar_url: data.avatar_url ?? null,
+        // Setup no longer asks for these, so leave any earlier answer alone.
+        ...("avatar" in data ? { avatar: data.avatar ?? null } : {}),
+        ...("avatar_url" in data ? { avatar_url: data.avatar_url ?? null } : {}),
+        ...(typeof data.gameplay_notify_opt_in === "boolean" ? { gameplay_notify_opt_in: data.gameplay_notify_opt_in } : {}),
         onboarded: true,
         age_confirmed: true,
         tos_version: data.tos_version,
@@ -150,7 +152,6 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         marketing_opt_in: data.marketing_opt_in ?? false,
         community_updates_opt_in: data.community_updates_opt_in ?? false,
         email_choice_at: new Date().toISOString(),
-        gameplay_notify_opt_in: data.gameplay_notify_opt_in ?? true,
       })
       .eq("id", context.userId);
     if (error) {

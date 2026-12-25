@@ -10,10 +10,12 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { InviteReady, type CreatedGame } from "@/components/multiplayer/InviteReady";
 import { createChallenge } from "@/lib/multiplayer.functions";
-import { timeControlOf } from "@/lib/chess-setup";
+import { drawColor, timeControlOf, type ChessSetup } from "@/lib/chess-setup";
+import { ColorPick, SpeedPick } from "@/components/play/SpeedPick";
+import { Tiles } from "@/components/play/Tiles";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
-import type { Color, Design } from "@/game/types";
+import type { Design } from "@/game/types";
 
 export interface CreateChallengeDialogProps {
   open: boolean;
@@ -27,9 +29,6 @@ export interface CreateChallengeDialogProps {
   onCreated?: () => void;
 }
 
-type Pace = "10min" | "3day" | "2min" | "30min" | "custom";
-type Side = Color | "random";
-
 /** Pick a game, a pace and a side, get a link. No account needed for links. */
 export function CreateChallengeDialog({
   open, onOpenChange, presetDesign, defaultVisibility = "public", lockVisibility, onCreated,
@@ -38,10 +37,8 @@ export function CreateChallengeDialog({
   const create = useServerFn(createChallenge);
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [selectedKey, setSelectedKey] = useState<string>("builtin:classic-8");
-  const [pace, setPace] = useState<Pace>("10min");
-  const [customMinutes, setCustomMinutes] = useState<number>(5);
-  const [bonus, setBonus] = useState(0);
-  const [side, setSide] = useState<Side>("random");
+  const [time, setTime] = useState<Pick<ChessSetup, "minutes" | "increment">>({ minutes: 10, increment: 0 });
+  const [side, setSide] = useState<ChessSetup["color"]>("random");
   const [visibility, setVisibility] = useState<"public" | "link">(defaultVisibility);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<CreatedGame | null>(null);
@@ -81,11 +78,8 @@ export function CreateChallengeDialog({
         data: {
           design: design as unknown as Record<string, unknown>,
           designName: name.trim().slice(0, 80) || "Custom game",
-          timeControl: timeControlOf({
-            minutes: pace === "3day" ? null : pace === "custom" ? Math.max(1, Math.min(180, Math.floor(customMinutes || 1))) : parseInt(pace, 10),
-            increment: bonus,
-          }),
-          hostColor: side === "random" ? (Math.random() < 0.5 ? "w" : "b") : side,
+          timeControl: timeControlOf(time),
+          hostColor: drawColor(side),
           visibility,
         },
       });
@@ -154,67 +148,14 @@ export function CreateChallengeDialog({
               </div>
             )}
 
-            <Choice
-              legend="How fast?"
-              value={pace === "10min" || pace === "3day" ? pace : "more"}
-              onChange={(v) => setPace(v === "more" ? "2min" : (v as Pace))}
-              options={[
-                { value: "10min", label: "Play now", hint: "10 minutes each" },
-                { value: "3day", label: "Take your time", hint: "3 days per move" },
-                { value: "more", label: "Other", hint: "Pick the minutes" },
-              ]}
-            />
-            {pace !== "10min" && pace !== "3day" && (
-              <div className="flex items-center gap-2">
-                <Select value={pace} onValueChange={(v) => setPace(v as Pace)}>
-                  <SelectTrigger className="h-11" aria-label="Minutes"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2min">2 minutes each</SelectItem>
-                    <SelectItem value="30min">30 minutes each</SelectItem>
-                    <SelectItem value="custom">My own time</SelectItem>
-                  </SelectContent>
-                </Select>
-                {pace === "custom" && (
-                  <input
-                    type="number" min={1} max={180}
-                    aria-label="Minutes per player"
-                    value={customMinutes}
-                    onChange={(e) => setCustomMinutes(Number(e.target.value))}
-                    className="h-11 w-24 rounded-md border bg-background px-2 text-base"
-                  />
-                )}
-              </div>
-            )}
-
-            {pace !== "3day" && (
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="invite-bonus" className="text-sm font-normal text-muted-foreground">Bonus time for every move</Label>
-                <Select value={String(bonus)} onValueChange={(v) => setBonus(Number(v))}>
-                  <SelectTrigger id="invite-bonus" className="h-11 w-36"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">None</SelectItem>
-                    {[2, 5, 10, 30].map((n) => <SelectItem key={n} value={String(n)}>{n} seconds</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <Choice
-              legend="You play"
-              value={side}
-              onChange={(v) => setSide(v as Side)}
-              options={[
-                { value: "random", label: "Either" },
-                { value: "w", label: "White" },
-                { value: "b", label: "Black" },
-              ]}
-            />
+            <SpeedPick value={time} onChange={setTime} person />
+            <ColorPick value={side} onChange={setSide} />
 
             {!lockVisibility && (
-              <Choice
-                legend="Who can join?"
+              <Tiles
+                title="Who can join?"
                 value={visibility}
-                onChange={(v) => setVisibility(v as "public" | "link")}
+                onChange={setVisibility}
                 options={[
                   { value: "link", label: "A friend", hint: "With your link" },
                   { value: "public", label: "Anyone", hint: "Public lobby" },
@@ -229,34 +170,5 @@ export function CreateChallengeDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Choice({ legend, value, onChange, options }: {
-  legend: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string; hint?: string }[];
-}) {
-  return (
-    <fieldset className="space-y-1.5">
-      <legend className="text-sm font-medium">{legend}</legend>
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-            className={`min-h-11 rounded-md border px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              value === o.value ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-accent"
-            }`}
-          >
-            {o.label}
-            {o.hint && <span className="block text-xs font-normal opacity-80">{o.hint}</span>}
-          </button>
-        ))}
-      </div>
-    </fieldset>
   );
 }

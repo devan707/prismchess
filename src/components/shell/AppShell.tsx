@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import logoUrl from "@/assets/logo-small.webp";
+import wordmarkUrl from "@/assets/wordmark.webp";
 import { AccountPrompts } from "@/components/AccountPrompts";
 import { AdminBadge } from "@/components/admin/AdminBadge";
 import { Play } from "@/components/icons";
@@ -47,9 +48,8 @@ export function AppShell({ children, title, back, intro, actions, width = "norma
           <div className={`mx-auto flex h-14 items-center justify-between gap-2 px-3 ${max}`}>
             <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
-              <span className="whitespace-nowrap font-display text-sm font-bold uppercase tracking-[0.08em] sm:text-lg sm:tracking-[0.2em]">
-                Prism Chess
-              </span>
+              {/* The title from the loading screen. On a light page it's dark steel, to stand out. */}
+              <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className="h-auto w-32 min-w-0 sm:w-48 [:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125" />
             </Link>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <NotificationsBell />

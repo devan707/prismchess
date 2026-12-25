@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 /** Adds someone without an account to the email list. It only counts once they
- *  press the button in the email we send them. */
+ *  press the button in the email we send them. Until the game can send email the
+ *  address is kept, and `sent` is false. */
 export const joinEmailList = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z
@@ -15,7 +16,7 @@ export const joinEmailList = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data }) => {
-    if (data.website) return { ok: true };
+    if (data.website) return { sent: true };
     const { withinLimit, withinVisitorLimit } = await import("./rate-limit.server");
     if (
       !(await withinVisitorLimit("join-list", 5, 3600)) ||
@@ -26,15 +27,16 @@ export const joinEmailList = createServerFn({ method: "POST" })
       throw new Error("Please try again later.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { emailLinkToken, sendEmail, APP_URL } = await import("./email.server");
+    const { emailIsConfigured, emailLinkToken, sendEmail, APP_URL } = await import("./email.server");
     const { data: row, error } = await supabaseAdmin
       .from("email_subscribers")
       .upsert({ email: data.email }, { onConflict: "email" })
       .select("id, confirmed_at, unsubscribed_at")
       .single();
     if (error) throw new Error("Couldn't save that. Please try again.");
+    if (!emailIsConfigured()) return { sent: false };
     // Already on the list: say the same thing, so the form can't be used to look people up.
-    if (row.confirmed_at && !row.unsubscribed_at) return { ok: true };
+    if (row.confirmed_at && !row.unsubscribed_at) return { sent: true };
     try {
       await sendEmail({
         to: data.email,
@@ -48,7 +50,7 @@ export const joinEmailList = createServerFn({ method: "POST" })
       console.warn("[email-list] confirmation failed:", (e as Error).message);
       throw new Error("Couldn't send the email. Please try again later.");
     }
-    return { ok: true };
+    return { sent: true };
   });
 
 export const followEmailLink = createServerFn({ method: "POST" })
@@ -75,11 +77,14 @@ export const recordCreationPlays = createServerFn({ method: "POST" })
     if (!(await withinVisitorLimit("plays", 30, 3600))) return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { signedInUserId } = await import("./signed-in-user.server");
+    const player = await signedInUserId();
     const { error } = await supabaseAdmin.rpc("record_creation_plays", {
       _piece_def_ids: data.pieceDefIds,
       _game_id: data.gameId,
-      _player: await signedInUserId(),
+      _player: player,
     });
     if (error) throw new Error(error.message);
+    const { noticePlays } = await import("./made-notices.server");
+    await noticePlays(data.pieceDefIds, data.gameId, player).catch((e) => console.warn("[plays] notice failed:", (e as Error).message));
     return { ok: true };
   });

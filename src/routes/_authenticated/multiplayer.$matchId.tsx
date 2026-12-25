@@ -8,7 +8,7 @@ import { PageBar } from "@/components/shell/PageBar";
 import { ask, askText } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
-import { BoardTool, GameBoard } from "@/components/chess/GameBoard";
+import { Board } from "@/components/chess/Board";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
@@ -25,6 +25,9 @@ import {
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
+import { FirstGame } from "@/components/prompts/FirstGame";
+import { YourMove } from "@/components/prompts/YourMove";
+import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
 import { toast } from "sonner";
@@ -260,13 +263,10 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
   const finished = amPlayer && match.status === "finished";
   useEffect(() => { if (finished) noteFinished(); }, [finished]);
+  const firstGame = useReminder("first-game", finished && !playingAsGuest);
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
-  const ending = useMemo(
-    () => match.status === "finished" && match.result ? { result: match.result, reason: match.result_reason ?? "" } : null,
-    [match.status, match.result, match.result_reason],
-  );
   const canReview = standard && match.status === "finished" && state.history.length > 0;
 
   const offerDraw = async () => {
@@ -393,10 +393,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           />
         )}
 
-        <GameBoard
-          standard={standard}
-          hurry={match.time_control !== "3day"}
-          ending={ending}
+        <Board
           state={state}
           humanColor={amPlayer ? myColor : "w"}
           flipped={flipped}
@@ -480,6 +477,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           </div>
         )}
         {playingAsGuest && match.status === "finished" && <GuestAccountCard />}
+        {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
+        {firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
         <div className="w-full board-width space-y-3">
           <MoveHistory state={state} />
@@ -507,7 +506,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         />
       )}
       <GameTools>
-        <BoardTool standard={standard} />
         <LookSheet
           art={match.design.art}
           rows={state.rows}

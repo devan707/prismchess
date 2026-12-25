@@ -1,10 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { GameCover } from "@/components/GameCover";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
+import { ComeBack } from "@/components/home/ComeBack";
 import { Community } from "@/components/home/Community";
 import { Doors } from "@/components/home/Doors";
+import { GetStarted } from "@/components/home/GetStarted";
 import { HeroBoard } from "@/components/home/HeroBoard";
 import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
@@ -21,10 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BUILTIN_GAMES, loadSavedGames, type GameType, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
+import { myProgress, type Progress } from "@/lib/get-started";
 import { peopleYouKnow, toTryNext, type Match } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
-import { recentGames, setUpBuiltin, type RecentGame } from "@/lib/recent-games";
+import { startOf } from "@/lib/playable";
+import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
 import { gamesOpened, hasPlayedBefore } from "@/lib/tutorial-state";
 
@@ -59,7 +63,7 @@ function lookHere(): Here {
 }
 
 /** What an account adds. Null while it loads, and for someone without one. */
-interface Mine { matches: Match[]; friends: Friends; pieces: MyPiece[]; games: MyGame[] }
+interface Mine { matches: Match[]; friends: Friends; pieces: MyPiece[]; games: MyGame[]; progress: Progress | null }
 
 // The page comes with the newcomer's Home in it. Anyone else's is put in its
 // place before the first paint, so it never flashes by.
@@ -84,13 +88,14 @@ function Home() {
       setAccount(guest ? "guest" : "player");
       // One part that fails leaves the others standing.
       const or = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[]);
-      const [matches, friends, pieces, games] = await Promise.all([
+      const [matches, friends, pieces, games, progress] = await Promise.all([
         or(listMyMatches()),
         guest ? [] : or(listFriends()),
         guest ? [] : or(listMyPieces()),
         guest ? [] : or(listMyPublishedGames()),
+        guest ? null : myProgress().catch(() => null),
       ]);
-      if (alive) setMine({ matches, friends, pieces, games });
+      if (alive) setMine({ matches, friends, pieces, games, progress });
     })().catch(() => { if (alive) setAccount("none"); });
     return () => { alive = false; };
   }, []);
@@ -119,6 +124,9 @@ function Home() {
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
+          {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
+          <ComeBack player={account === "unknown" ? null : account === "player"} />
+          <GetStarted progress={mine?.progress ?? null} loading={!known} />
           <AddToHomeScreenCard />
           <Community />
           {known && <People people={people} />}
@@ -148,7 +156,6 @@ function Home() {
 }
 
 function Featured({ title, game }: { title: string; game: GameType }) {
-  const navigate = useNavigate();
   return (
     <Section title={title}>
       <Card className="p-4">
@@ -163,7 +170,7 @@ function Featured({ title, game }: { title: string; game: GameType }) {
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">{game.description}</p>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="secondary" className="col-span-2 sm:flex-1" onClick={() => { setUpBuiltin(game); navigate({ to: "/play" }); }}><Play /> Play</Button>
+          <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
           <Button asChild variant="outline"><Link to="/v/$id" params={{ id: game.id }}>View</Link></Button>
           <InviteButton key={game.id} name={game.name} design={() => Promise.resolve(game.build())} size="default" />
         </div>
@@ -176,7 +183,7 @@ function Featured({ title, game }: { title: string; game: GameType }) {
 function SignatureGames({ shared }: { shared: Discovery["featured"] }) {
   const tile = "block w-44 shrink-0 snap-start text-left sm:w-52";
   return (
-    <Section title="Signature games" to="/variants">
+    <Section title="Signature games" to="/lobby">
       <Row>
         {shared.map((g) => (
           <Link key={g.id} to="/g/$slug" params={{ slug: g.slug }} className={tile}>

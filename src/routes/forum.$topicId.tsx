@@ -7,6 +7,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
 import { Byline, EditBox, errorText, LikeButton, Loading, PostingAs, TopicLabels } from "@/components/forum/parts";
+import { FirstPost } from "@/components/prompts/FirstPost";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,7 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChevronRight, Gamepad2, Pencil, Play, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
-import { saveDesign } from "@/game/design";
+import { markLinkRead } from "@/lib/notifications.functions";
+import { putOnBoard, startOf } from "@/lib/playable";
 import type { Design, PieceDef } from "@/game/types";
 import { PostBody } from "@/components/announcements/PostBody";
 import { ReportDialog } from "@/components/social/ReportDialog";
@@ -78,6 +80,9 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  // Reading a topic answers its notice in the bell.
+  useEffect(() => { if (canPost) markLinkRead({ data: { link: `/forum/${topicId}` } }).catch(() => {}); }, [canPost, topicId]);
 
   const load = useCallback(async () => {
     try {
@@ -141,8 +146,10 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
 
   const playGame = (design: unknown) => {
     try {
-      saveDesign(design as Design);
-      void navigate({ to: "/play" });
+      // Without its own name the board would carry the last game's.
+      const id = `topic:${topicId}`;
+      putOnBoard({ id, name: data?.topic.shared_design_name ?? "Custom game", design: design as Design });
+      void navigate(startOf(id));
     } catch {
       toast.error("Couldn't load that game.");
     }
@@ -244,7 +251,8 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
       {canPost ? (
         <form onSubmit={submit} className="space-y-2">
           <label htmlFor="reply" className="px-1 text-sm font-medium">Your reply</label>
-          <Textarea id="reply" required maxLength={8000} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+          <Textarea id="reply" required maxLength={8000} rows={4} value={body} onChange={(e) => setBody(e.target.value)} onFocus={() => setWriting(true)} />
+          <FirstPost writing={writing} />
           <PostingAs me={me} />
           <Button type="submit" className="w-full sm:w-auto" disabled={busy || !body.trim()}>{busy ? "Posting…" : "Post reply"}</Button>
         </form>

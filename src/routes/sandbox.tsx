@@ -23,6 +23,7 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { startOf } from "@/lib/playable";
 import { saveSavedGame } from "@/game/library";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
@@ -373,14 +374,15 @@ function Sandbox() {
   const startGame = async () => {
     if (validationError) { toast.error(validationError); return; }
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
+    const id = `draft:${design.rows}x${design.cols}:${design.placements.length}`;
     saveDesign(design);
     saveCurrentMeta({
-      id: `draft:${design.rows}x${design.cols}:${design.placements.length}`,
+      id,
       name,
       description,
       tutorial: buildBaseTutorial({ name, description, design }),
     });
-    navigate({ to: "/play" });
+    navigate(startOf(id));
   };
 
   const handleSave = async () => {

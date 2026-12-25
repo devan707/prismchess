@@ -443,7 +443,7 @@ export function makeMoments(c) {
         riders = round.map((q) =>
           units.find((u) => u.on && Math.abs(u.at.x - q.wx) + Math.abs(u.at.z - q.wz) < 0.1),
         ),
-        b = V(k.x, 1.15, k.z),
+        b = V(k.x, far[K.type].H * 0.62, k.z),
         lens = Qs.map((Q) => V(Q.at.x, far[Q.type].H * 0.7, Q.at.z).distanceTo(b));
       Qs.forEach((Q) => dress(Q));
       dress(K);

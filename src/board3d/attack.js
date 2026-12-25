@@ -2,7 +2,9 @@
 // Everything is measured from the captured piece: x runs the way the attack goes, z is towards the camera, one unit is one square.
 import { TRAP } from "./mate.js";
 import { clamp, ss, mix, MOVES, LEVELS, ENDS, knightPose, contactTime } from "./motion.js";
-// from: where the attacker starts. flex: where the stone may bend, nothing below y0 and all of it above y1.
+// How big the pieces stand on their squares. Every piece is scaled by this alike, so none is stretched and the order of heights stays.
+export const SIZE = 0.85;
+// height: at full size. from: where the attacker starts. flex: where the stone may bend, nothing below y0 and all of it above y1.
 export const SET = {
   pawn: { height: 1.06, turn: 0, from: [-1, 1], flex: { y0: 0.3, y1: 0.85, x: 0, lead: 0 } },
   knight: {
@@ -16,6 +18,10 @@ export const SET = {
   queen: { height: 1.68, turn: 0, from: [-2, -2], flex: { y0: 0.38, y1: 1.3, x: 0, lead: 0 } },
   king: { height: 1.85, turn: 0, from: [-1, 0], flex: { y0: 0.4, y1: 1.45, x: 0, lead: 0 } },
 };
+for (const S of Object.values(SET)) {
+  S.height *= SIZE;
+  for (const k in S.flex) if (k !== "lead") S.flex[k] *= SIZE;
+}
 // ---------- THE LEVEL RULE, the only place that decides how big a capture plays. Move ratings can replace it later.
 // view is the player's switch: 'quick' keeps everything on the board, 'cinematic' lets the captured piece decide. A king is never captured: that is checkmate.
 // THE ENDING RULE: how the captured piece leaves. A pawn is knocked over by a pawn and pressed into the board by anything bigger. Breaking into glass or light belongs to white, crumbling and exploding to black.
@@ -90,7 +96,7 @@ export const hold = (kind, end) => ENDS[end].hold[kind] || 0;
 export const sinkTime = (kind) => ENDS.sink.down[kind];
 // a bigger piece that takes a pawn steps on top of it and presses it into the board
 export const presses = (att, H, end) =>
-  end === "sink" && att !== "pawn" && att !== "knight" && H < 1.15;
+  end === "sink" && att !== "pawn" && att !== "knight" && H < 1.15 * SIZE;
 function pressPose(att, kind, u, H) {
   const [W, G] = pace(kind, att),
     g2 = G + 0.16,
