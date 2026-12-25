@@ -24,10 +24,11 @@ import { Card } from "@/components/ui/card";
 import { BUILTIN_GAMES, loadSavedGames, type GameType, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { myProgress, type Progress } from "@/lib/get-started";
-import { peopleYouKnow, toTryNext, type Match } from "@/lib/home";
+import { freshlyFeatured, peopleYouKnow, toTryNext, type Match } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { listMyPieces } from "@/lib/piece-builder.functions";
 import { startOf } from "@/lib/playable";
+import { publishedDesign } from "@/lib/published-design";
 import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN, SLOGAN_LINE } from "@/lib/slogan";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { listDiscoveryGames, listFriends, listMyPublishedGames } from "@/lib/social.functions";
@@ -111,7 +112,10 @@ function Home() {
   // Don't tell someone to make a first piece while theirs are on the way.
   const known = account === "none" || mine !== null;
 
-  const signature = <SignatureGames shared={discovery?.featured ?? []} />;
+  // A shared game we just featured gets the big card, near the top, while it's new.
+  const special = freshlyFeatured(discovery?.featured ?? []);
+  const spotlight = special && <FeaturedShared game={special} />;
+  const signature = <SignatureGames shared={(discovery?.featured ?? []).filter((g) => g !== special)} />;
   // Near the top on purpose: sharing a game puts it where everyone lands.
   const players = !noGames && <NewGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} />;
   const soon = <ComingSoon3D signedIn={account === "player"} />;
@@ -127,6 +131,7 @@ function Home() {
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
+          {spotlight}
           {players}
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
@@ -135,7 +140,7 @@ function Home() {
           <Forum />
           {known && <People people={people} />}
           {known && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
-          <Featured title={next.isNew ? "Try something new" : "Featured game"} game={next.game} />
+          <Featured title={next.isNew || special ? "Try something new" : "Featured game"} game={next.game} />
           {signature}
           {soon}
         </div>
@@ -149,9 +154,10 @@ function Home() {
             <HeroBoard />
             <Doors />
           </div>
+          {spotlight}
           {players}
           <WhatsNewCard />
-          <Featured title="Featured game" game={next.game} />
+          {!special && <Featured title="Featured game" game={next.game} />}
           <Forum />
           {signature}
           {soon}
@@ -179,6 +185,25 @@ function Featured({ title, game }: { title: string; game: GameType }) {
           <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
           <Button asChild variant="outline"><Link to="/v/$id" params={{ id: game.id }}>View</Link></Button>
           <InviteButton key={game.id} name={game.name} design={() => Promise.resolve(game.build())} size="default" />
+        </div>
+      </Card>
+    </Section>
+  );
+}
+
+/** The same card for a game that lives among the shared ones, such as a holiday special. */
+function FeaturedShared({ game: g }: { game: Discovery["featured"][number] }) {
+  return (
+    <Section title="Featured game">
+      <Card className="p-4">
+        <div className="gap-4 sm:flex sm:items-center">
+          <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80" />
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{g.description}</p>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+          <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`published:${g.slug}`)}><Play /> Play</Link></Button>
+          <Button asChild variant="outline"><Link to="/g/$slug" params={{ slug: g.slug }}>View</Link></Button>
+          <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />
         </div>
       </Card>
     </Section>

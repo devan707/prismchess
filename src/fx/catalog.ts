@@ -1,7 +1,7 @@
 import type { SoundName } from "@/audio/sounds";
 import type { PieceDef } from "@/game/types";
 import sheetInfo from "@/assets/fx/sheets.json";
-import type { AttackFx } from "./types";
+import type { AttackFx, MoveSound } from "./types";
 
 export type Sheet = keyof typeof sheetInfo;
 
@@ -78,6 +78,11 @@ export const FX: Record<AttackFx, FxSpec> = {
   shark: { name: "Shark", hit: { sheet: "shark", gone: 540, sound: "shark", heard: 300 } },
   fire: { name: "Fire breath", beam: { sheet: "fire", gone: 320, sound: "fire-breath" } },
   burst: { name: "Magic burst", hit: { sheet: "burst", gone: 160, sound: "magic-burst" } },
+  snowball: {
+    name: "Snowball",
+    shot: { sheet: "snowball", sound: "launch-snowball", nose: 0.2, arc: 0.45 },
+    hit: { sheet: "hit-snow", gone: 60, sound: "hit-snowball" },
+  },
 };
 
 /** What the piece builder offers, in order. */
@@ -90,6 +95,7 @@ export const SHOT_CHOICES: AttackFx[] = [
   "ice",
   "bolt",
   "dagger",
+  "snowball",
   "lightning",
   "explosion",
   "shark",
@@ -126,6 +132,10 @@ export function captureFx(def: FxPiece | undefined): AttackFx {
   return def?.special === "wizard" ? "burst" : "none";
 }
 
+/** What a piece sounds like as it moves, if its maker gave it a sound we know. */
+export const moveSound = (def: FxPiece | undefined): MoveSound | null =>
+  def?.fx?.move === "jingle" ? "jingle" : null;
+
 /** Every attack a piece can make. */
 function attacksOf(def: PieceDef): AttackFx[] {
   const picks: AttackFx[] = [captureFx(def)];
@@ -156,6 +166,8 @@ export function soundsFor(def: PieceDef): SoundName[] {
     const { shot, hit, beam } = FX[id];
     return [shot?.sound, hit?.sound, beam?.sound].filter(there);
   });
+  const heard = moveSound(def);
+  if (heard) out.push(heard);
   if (def.special === "wizard") out.push("sparkle");
   if (def.special === "portal") out.push("portal");
   if (def.special === "necromancer") out.push("raise");

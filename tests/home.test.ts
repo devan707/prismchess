@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { goingOn, isFresh, latestTopics, mostLiked, peopleYouKnow, toTryNext, type Match } from "../src/lib/home";
+import { freshlyFeatured, goingOn, isFresh, latestTopics, mostLiked, peopleYouKnow, toTryNext, type Match } from "../src/lib/home";
 import { tabFor } from "../src/components/shell/BottomTabs";
 import { releaseLine } from "../src/lib/version";
 
@@ -73,4 +73,13 @@ test("Community is the tab for games, pieces and the forum", () => {
   for (const page of ["/discover", "/pieces", "/pieces/a-piece", "/g/a-game", "/forum", "/forum/new", "/forum/123"]) expect(tabFor(page)).toBe("/discover");
   expect(tabFor("/pieces/new")).toBe("/create");
   expect(tabFor("/friends")).toBe("/more");
+});
+
+test("a shared game just featured gets the big card for two weeks, then gives it back", () => {
+  const now = Date.parse("2026-12-26T00:00:00Z");
+  const old = { id: "siege", created_at: "2026-06-01T00:00:00Z" };
+  const special = { id: "special", created_at: "2026-12-25T18:00:00Z" };
+  expect(freshlyFeatured([old, special], now)?.id).toBe("special");
+  expect(freshlyFeatured([old], now)).toBeNull();
+  expect(freshlyFeatured([old, special], now + 14 * 86_400_000)).toBeNull();
 });

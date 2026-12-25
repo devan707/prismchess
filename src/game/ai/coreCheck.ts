@@ -153,6 +153,31 @@ const TEST_PIECES: PieceDef[] = [
       timing: "replace",
     },
   },
+  // Pawns that also throw.
+  {
+    id: "u:snowman",
+    name: "Snowman",
+    glyph: "s",
+    special: "pawn",
+    facesForward: true,
+    rangedCapture: { spec: { leaps: [{ dr: -2, dc: 0 }] }, timing: "replace" },
+  },
+  {
+    id: "u:thrower",
+    name: "Thrower",
+    glyph: "h",
+    special: "pawn",
+    rangedCapture: {
+      spec: {
+        leaps: [
+          { dr: 1, dc: 1 },
+          { dr: -3, dc: 0 },
+          { dr: 0, dc: 2 },
+        ],
+      },
+      timing: "replace",
+    },
+  },
 ];
 
 function randomDesign(): Design {
