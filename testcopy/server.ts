@@ -6,6 +6,8 @@ import { SQL } from "bun";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import games from "./games.json";
 import wins from "./wins.json";
+import signature from "./signature.json";
+import xmas from "./xmas.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -249,11 +251,28 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 const NEW = { easy: "Easy", normal: "Medium", hard: "Hard" } as const;
 /** A real won raid without its last move, so the end can be seen without playing a whole one. */
 const almost = (l: keyof typeof NEW) => page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",${safe(JSON.stringify({ drawing: DUNGEONS[0].map.join("|"), past: (wins as Record<string, number[]>)[l].slice(0, -1), level: l, used: 0, left: l === "hard" ? 90000 : null, over: false }))});location.replace("/quests/dungeon-raid")</script>`);
-const tries = () => page(`<h1>Chess Quests, test copy</h1><p>Everything here is made up, and nothing touches the live game.</p>
-<a class="b" href="/players?as=out&to=/lobby">1. Look as a visitor<br><small>The Play tab as someone new sees it. Scroll down to Chess Quests.</small></a>
-<a class="b" href="/players?as=1&to=/lobby">2. Play with an account<br><small>You're Test Player, who has no chests yet.</small></a>
-<a class="b" href="/try?almost=easy">3. One move from winning<br><small>Tap the hero with the chest, then the door. Works for whoever you are in 1 or 2.</small></a>
-<p>The same on <a href="/try?almost=normal">Medium</a> and <a href="/try?almost=hard">Hard</a>. It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
+// Each signature game with its own music, already switched on. /try?music=menagerie-8
+const MUSIC: Array<[key: string, name: string, line: string]> = [
+  ["castle-siege", "Castle Siege", "War drums and low horns"],
+  ["christmas", "The Knight Before Christmas", "A music box and sleigh bells"],
+  ["menagerie-8", "Menagerie", "The forest at night, harp and a low flute"],
+  ["grand-menagerie-12", "Grand Menagerie", "The same tune with the full orchestra"],
+  ["house-of-mirrors-8", "House of Mirrors", "Glass chimes, answered backwards"],
+  ["knights-5", "Battle of the Knights", "A gallop, two sides trading the tune"],
+  ["mini-6", "Mini Chess", "Plucked strings"],
+  ["lone-king-8", "Pawns & King", "One clarinet over stepping harp"],
+  ["classic-8", "Classic Chess", "Not changed: piano, then harp"],
+];
+async function musicGame(key: string): Promise<Response> {
+  const [, name] = MUSIC.find((m) => m[0] === key)!;
+  const design = key === "castle-siege" ? (await sql`select design from public.published_games where slug = 'castle-siege-jqopj'`)[0].design
+    : key === "christmas" ? xmas : (signature as Record<string, { design: unknown }>)[key].design;
+  const meta = { id: `music:${key}`, name, setup: { opponent: "computer", level: "medium", color: "w", minutes: null, increment: 0 } };
+  return page(`<p>One moment…</p><script>const p=JSON.parse(localStorage.getItem("play:sound")||"{}");p.effects={...p.effects,on:true};p.music={...p.music,on:true};localStorage.setItem("play:sound",JSON.stringify(p));sessionStorage.setItem("designer:current",JSON.stringify(${safe(design)}));sessionStorage.setItem("designer:currentMeta",JSON.stringify(${safe(meta)}));location.replace("/play")</script>`);
+}
+const tries = () => page(`<h1>Music for each signature game</h1><p>Open a game and make a move. The music starts with your first tap. Change the volume under Options.</p>
+${MUSIC.map(([key, name, line]) => `<a class="b" href="/try?music=${key}">${name.replace("&", "&amp;")}<br><small>${line}</small></a>`).join("\n")}
+<p>Music is switched on for you on this page. In the live game it starts off, except on the 3D board. This is a test copy, and nothing here touches the live game.</p>`);
 async function startAt(u: URL): Promise<Response> {
   const m = u.searchParams.get("m") ?? "wait", as = /^[1-9ab]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
   const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
@@ -394,6 +413,7 @@ Bun.serve<WsData>({
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/start") return startAt(u);
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/try" && MUSIC.some((m) => m[0] === u.searchParams.get("music"))) return musicGame(u.searchParams.get("music")!);
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && Object.hasOwn(NEW, u.searchParams.get("almost") ?? "")) return almost(u.searchParams.get("almost") as keyof typeof NEW);
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
