@@ -172,6 +172,7 @@ export interface Comment {
   maker: boolean;
   author: PublicProfile | null;
   badges?: string[];
+  level?: number;
 }
 export interface CommentsPage {
   post: Post;
@@ -220,11 +221,12 @@ export const readComments = createServerFn({ method: "POST" })
 
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { publicProfiles } = await import("@/lib/public-profiles.server");
-    const { badgesByPlayer } = await import("@/lib/badges.functions");
+    const { badgesByPlayer, levelsByPlayer } = await import("@/lib/badges.functions");
     const writers = [...new Set(all.map((c) => c.author_id))];
-    const [authors, badges, liked, blocked] = await Promise.all([
+    const [authors, badges, levels, liked, blocked] = await Promise.all([
       publicProfiles(writers),
       me ? badgesByPlayer(db, writers) : {} as Record<string, string[] | undefined>,
+      me ? levelsByPlayer(db, writers) : {} as Record<string, number | undefined>,
       me ? db.from("comment_likes").select("comment_id").eq("user_id", me.id).order("created_at", { ascending: false }).limit(1000).then((r) => new Set((r.data ?? []).map((l) => l.comment_id))) : new Set<string>(),
       me ? db.from("blocks").select("blocked_id").eq("blocker_id", me.id).then((r) => new Set((r.data ?? []).map((b) => b.blocked_id))) : new Set<string>(),
     ]);
@@ -242,6 +244,7 @@ export const readComments = createServerFn({ method: "POST" })
         maker: !!row.author_id && author_id === row.author_id,
         author: authors.get(author_id) ?? null,
         badges: badges[author_id],
+        level: me && authors.has(author_id) ? levels[author_id] ?? 1 : undefined,
       })),
     };
   });

@@ -1,6 +1,6 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
 import { BetaNote } from "@/components/play/Try3D";
 import { SceneSwitch } from "@/components/play/SceneSwitch";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { did } from "@/lib/levels";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
 import { drawColor, loadSetup, saveSetup, type ChessSetup } from "@/lib/chess-setup";
@@ -74,7 +75,7 @@ import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
-import { VariantLooks } from "@/looks/context";
+import { useLooks, VariantLooks } from "@/looks/context";
 
 
 export const Route = createFileRoute("/play")({
@@ -337,6 +338,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   // Persist the finished solo game once (if the user is signed in). A game with both
   // sides here is nobody's win or loss, so it stays out of their record.
   const recordSoloFn = useServerFn(recordSoloGame);
+  const setId = useRef("");
+  setId.current = useLooks().set.id;
   const [savedKey, setSavedKey] = useState<string | null>(null);
   useEffect(() => {
     if (both || !outcome || state.history.length === 0) return;
@@ -359,6 +362,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
             moves: state.history as unknown as Record<string, unknown>[],
           },
         });
+        did("You finished a game", setId.current);
       } catch {
         // Non-fatal; the player can still review the game.
       }

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PostBody } from "@/components/announcements/PostBody";
 import { NameBadges } from "@/components/badges/BadgePicture";
+import { LevelTag } from "@/components/levels/LevelTag";
 import { Avatar, EditBox, PostingAs } from "@/components/forum/parts";
 import { HiddenNote } from "@/components/HiddenNote";
 import { ChevronDown } from "@/components/icons";
@@ -65,6 +66,7 @@ function One({ branch: b, ...doing }: { branch: Branch<Reply> } & Doing) {
           {r.author?.username
             ? <Link to="/u/$username" params={{ username: r.author.username }} className="truncate text-sm font-medium text-foreground hover:underline">{name}</Link>
             : <span className="truncate text-sm font-medium text-foreground">{name}</span>}
+          <LevelTag level={r.author?.level} />
           <NameBadges ids={r.author?.badges} />
           <span className="shrink-0">· <time dateTime={r.created_at} title={new Date(r.created_at).toLocaleString()}>{when(r.created_at)}</time>{r.edited_at && " · edited"}</span>
         </div>

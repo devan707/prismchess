@@ -19,7 +19,7 @@ export function PostPictures({ pictures }: { pictures: unknown }) {
       <div className={one ? "" : "grid grid-cols-2 gap-1.5"}>
         {pics.map((p, i) => (
           <button key={p.src} type="button" aria-label={`Open ${p.alt}`} onClick={() => setOpen(i)}
-            className={`block w-full overflow-hidden rounded-xl border bg-muted ${one ? "" : pics.length === 3 && i === 0 ? "col-span-2 aspect-[2/1]" : "aspect-square"}`}>
+            className={`block w-full overflow-hidden rounded-xl border bg-muted ${one ? "min-h-40" : pics.length === 3 && i === 0 ? "col-span-2 aspect-[2/1]" : "aspect-square"}`}>
             <img src={p.src} alt="" loading="lazy" onError={() => lost(p)} className={one ? "mx-auto max-h-[32rem] w-full object-contain" : "h-full w-full object-cover"} />
           </button>
         ))}
