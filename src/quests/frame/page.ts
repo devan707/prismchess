@@ -74,6 +74,7 @@ const BODY = `<main id="app">
     <button class="corner br" id="back"><svg viewBox="0 0 24 24"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg><span>Take back</span><em id="left"></em></button>
   </div></div>
   <button id="info" aria-haspopup="dialog"></button>
+  <div id="lesson" hidden></div>
 </main>
 <div id="scene" hidden></div>
 <div id="over"></div>`;
