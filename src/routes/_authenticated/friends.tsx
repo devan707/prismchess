@@ -162,11 +162,11 @@ function UserRow({ user }: { user: { username: string; display_name: string | nu
         <AvatarFace avatar={user.avatar} name={user.username} />
       </div>
       <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate font-medium">{user.display_name ?? user.username}</span>
+        <div className="truncate font-medium">{user.display_name ?? user.username}</div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           <LevelTag level={user.level} />
+          <span className="truncate">@{user.username}</span>
         </div>
-        <div className="text-xs text-muted-foreground truncate">@{user.username}</div>
       </div>
     </Link>
   );
