@@ -19,6 +19,7 @@ $P -d game -f live.sql
 $P -d game -v xmas="$(cat xmas.json)" -f social.sql >/dev/null
 $P -d game -v finished="$(cat finished.json)" -f feed.sql >/dev/null
 $P -d game -f levels.sql >/dev/null
+$P -d game -f captures.sql >/dev/null
 PGRST_DB_URI=postgres://postgres@127.0.0.1:5432/game PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$TESTCOPY_SECRET \
 PGRST_DB_POOL=6 PGRST_SERVER_HOST=127.0.0.1 PGRST_SERVER_PORT=3001 PGRST_LOG_LEVEL=error PGRST_DB_EXTRA_SEARCH_PATH=public,extensions \
   postgrest &
