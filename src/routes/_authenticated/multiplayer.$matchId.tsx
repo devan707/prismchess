@@ -203,7 +203,7 @@ function StartsIn({ seconds }: { seconds: number }) {
 }
 
 function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: knownGuest, guestShown, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
-  useMusic();
+  useMusic(initialMatch.design_name, initialMatch.design);
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
