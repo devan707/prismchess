@@ -58,6 +58,7 @@ import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedMessagesThreadIdRouteImport } from './routes/_authenticated/messages.$threadId'
 import { Route as AuthenticatedMultiplayerIndexRouteImport } from './routes/_authenticated/multiplayer.index'
 import { Route as AuthenticatedMultiplayerMatchIdRouteImport } from './routes/_authenticated/multiplayer.$matchId'
+import { Route as AuthenticatedOwnIdRouteImport } from './routes/_authenticated/own.$id'
 import { Route as AuthenticatedUUsernameRouteImport } from './routes/_authenticated/u.$username'
 import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.join.$token'
@@ -320,6 +321,11 @@ const AuthenticatedMultiplayerMatchIdRoute =
     path: '/$matchId',
     getParentRoute: () => AuthenticatedMultiplayerRoute,
   } as any)
+const AuthenticatedOwnIdRoute = AuthenticatedOwnIdRouteImport.update({
+  id: '/own/$id',
+  path: '/own/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUUsernameRoute = AuthenticatedUUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -410,6 +416,7 @@ export interface FileRoutesByFullPath {
   '/history/$id': typeof AuthenticatedHistoryIdRoute
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/own/$id': typeof AuthenticatedOwnIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -466,6 +473,7 @@ export interface FileRoutesByTo {
   '/history/$id': typeof AuthenticatedHistoryIdRoute
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/own/$id': typeof AuthenticatedOwnIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -526,6 +534,7 @@ export interface FileRoutesById {
   '/_authenticated/history_/$id': typeof AuthenticatedHistoryIdRoute
   '/_authenticated/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/_authenticated/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/_authenticated/own/$id': typeof AuthenticatedOwnIdRoute
   '/_authenticated/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -586,6 +595,7 @@ export interface FileRouteTypes {
     | '/history/$id'
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
+    | '/own/$id'
     | '/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -642,6 +652,7 @@ export interface FileRouteTypes {
     | '/history/$id'
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
+    | '/own/$id'
     | '/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -701,6 +712,7 @@ export interface FileRouteTypes {
     | '/_authenticated/history_/$id'
     | '/_authenticated/messages/$threadId'
     | '/_authenticated/multiplayer/$matchId'
+    | '/_authenticated/own/$id'
     | '/_authenticated/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -1096,6 +1108,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMultiplayerMatchIdRouteImport
       parentRoute: typeof AuthenticatedMultiplayerRoute
     }
+    '/_authenticated/own/$id': {
+      id: '/_authenticated/own/$id'
+      path: '/own/$id'
+      fullPath: '/own/$id'
+      preLoaderRoute: typeof AuthenticatedOwnIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/u/$username': {
       id: '/_authenticated/u/$username'
       path: '/u/$username'
@@ -1204,6 +1223,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
   AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
+  AuthenticatedOwnIdRoute: typeof AuthenticatedOwnIdRoute
   AuthenticatedUUsernameRoute: typeof AuthenticatedUUsernameRoute
 }
 
@@ -1225,6 +1245,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
   AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
+  AuthenticatedOwnIdRoute: AuthenticatedOwnIdRoute,
   AuthenticatedUUsernameRoute: AuthenticatedUUsernameRoute,
 }
 

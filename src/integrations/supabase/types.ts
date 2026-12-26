@@ -1077,6 +1077,33 @@ export type Database = {
           },
         ]
       }
+      private_games: {
+        Row: {
+          files: Json
+          id: string
+          key: string
+          name: string
+          owner_id: string
+          updated_at: string
+        }
+        Insert: {
+          files: Json
+          id?: string
+          key: string
+          name: string
+          owner_id: string
+          updated_at?: string
+        }
+        Update: {
+          files?: Json
+          id?: string
+          key?: string
+          name?: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           age_confirmed: boolean
