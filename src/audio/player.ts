@@ -24,7 +24,8 @@ const LONGEST_WAIT = 120_000;
 /** Playing, but not a step further in this time: the download got stuck. */
 const STUCK = 6_000;
 
-export function makePlayer({ tracks, element: el, wanted, now = Date.now }: Setup) {
+export function makePlayer({ tracks: first, element: el, wanted, now = Date.now }: Setup) {
+  let tracks = first;
   let track = 0;
   /** Not before this time: a call shouldn't lose its sound on every tap. */
   let notBefore = 0;
@@ -81,6 +82,16 @@ export function makePlayer({ tracks, element: el, wanted, now = Date.now }: Setu
   });
 
   return {
+    /** Another game, another set of tracks. The same set goes on where it was. */
+    use(next: string[]) {
+      if (next === tracks) return;
+      tracks = next;
+      track = place = notBefore = 0;
+      wait = FIRST_WAIT;
+      broken = false;
+      el.loop = tracks.length === 1;
+      el.src = tracks[track];
+    },
     /** Call it whenever something changed, and on every tap. */
     check() {
       if (!wanted()) return el.pause();
