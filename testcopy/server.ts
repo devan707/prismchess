@@ -221,7 +221,7 @@ const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorA
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: one tap to start</a></div>`;
 
 // Says at the top which music is playing and where it is, as the browser itself reports it.
-const PLAYING = `<script>(()=>{const P=HTMLMediaElement.prototype,play=P.play;let el;P.play=function(){el=this;return play.call(this)};setInterval(()=>{const b=document.querySelector('a[href="/try"]');if(!b||!el)return;const n=(decodeURI(el.src).split("/").pop()||"").replace(/-[\\w-]{8}\\.mp3$/,"");const t=Math.floor(el.currentTime),x="Test copy: "+n+" "+(el.paused?"stopped":"playing")+" "+Math.floor(t/60)+":"+String(t%60).padStart(2,"0");if(b.textContent!==x)b.textContent=x},500)})()</script>`;
+const PLAYING = `<script>(()=>{const P=HTMLMediaElement.prototype,play=P.play;let el,g;P.play=function(){el=this;return play.call(this)};const N=MediaElementAudioSourceNode.prototype,C=AudioNode.prototype.connect;N.connect=function(d){g=d;return C.apply(this,arguments)};setInterval(()=>{const b=document.querySelector('a[href="/try"]');if(!b)return;if(!el){if(b.textContent!=="Test copy: no music yet")b.textContent="Test copy: no music yet";return}const n=(decodeURI(el.src).split("/").pop()||"").replace(/-[\\w-]{8}\\.mp3$/,"");const t=Math.floor(el.currentTime),x="Test copy: "+n+" "+(el.paused?"stopped":"playing")+" "+Math.floor(t/60)+":"+String(t%60).padStart(2,"0")+(g&&g.gain?" at "+(g.gain.value*100).toFixed(1)+"%":"");if(b.textContent!==x)b.textContent=x},500)})()</script>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
@@ -266,16 +266,23 @@ const MUSIC: Array<[key: string, name: string, line: string]> = [
   ["lone-king-8", "Pawns & King", "One clarinet over stepping harp"],
   ["classic-8", "Classic Chess", "Not changed: piano, then harp"],
 ];
-async function musicGame(key: string): Promise<Response> {
+/** A player who set their sound before. /try?music=menagerie-8&set=musicoff */
+const SOUND = {
+  musicoff: { music: { on: false, alone: false } },
+  soundoff: { effects: { on: false }, music: { alone: false } },
+  older: { effects: { on: true, volume: 0.7 }, music: { on: false, volume: 0.3 } },
+  musicon: { music: { on: true, alone: false } },
+};
+async function musicGame(key: string, set: string | null): Promise<Response> {
   const [, name] = MUSIC.find((m) => m[0] === key)!;
   const design = key === "castle-siege" ? (await sql`select design from public.published_games where slug = 'castle-siege-jqopj'`)[0].design
     : key === "christmas" ? xmas : (signature as Record<string, { design: unknown }>)[key].design;
   const meta = { id: `music:${key}`, name, setup: { opponent: "computer", level: "medium", color: "w", minutes: null, increment: 0 } };
-  return page(`<p>One moment…</p><script>const p=JSON.parse(localStorage.getItem("play:sound")||"{}");p.effects={...p.effects,on:true};p.music={...p.music,on:true};localStorage.setItem("play:sound",JSON.stringify(p));sessionStorage.setItem("designer:current",JSON.stringify(${safe(design)}));sessionStorage.setItem("designer:currentMeta",JSON.stringify(${safe(meta)}));location.replace("/play")</script>`);
+  return page(`<p>One moment…</p><script>${set === "new" ? 'localStorage.removeItem("play:sound");' : set && set in SOUND ? `localStorage.setItem("play:sound",${safe(JSON.stringify(SOUND[set as keyof typeof SOUND]))});` : ""}sessionStorage.setItem("designer:current",JSON.stringify(${safe(design)}));sessionStorage.setItem("designer:currentMeta",JSON.stringify(${safe(meta)}));location.replace("/play")</script>`);
 }
-const tries = () => page(`<h1>Music for each signature game</h1><p>Open a game and make a move. The music starts with your first tap. Change the volume under Options.</p>
+const tries = () => page(`<h1>Music for each signature game</h1><p>Open a game and make a move. The music comes in softly after the first move. The sound icon at the top turns it off.</p>
 ${MUSIC.map(([key, name, line]) => `<a class="b" href="/try?music=${key}">${name.replace("&", "&amp;")}<br><small>${line}</small></a>`).join("\n")}
-<p>Music is switched on for you on this page. In the live game it starts off, except on the 3D board. This is a test copy, and nothing here touches the live game.</p>`);
+<p>This is a test copy, and nothing here touches the live game.</p>`);
 async function startAt(u: URL): Promise<Response> {
   const m = u.searchParams.get("m") ?? "wait", as = /^[1-9ab]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
   const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
@@ -416,7 +423,7 @@ Bun.serve<WsData>({
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
     if (u.pathname === "/start") return startAt(u);
     if (u.pathname === "/players") return players(u);
-    if (u.pathname === "/try" && MUSIC.some((m) => m[0] === u.searchParams.get("music"))) return musicGame(u.searchParams.get("music")!);
+    if (u.pathname === "/try" && MUSIC.some((m) => m[0] === u.searchParams.get("music"))) return musicGame(u.searchParams.get("music")!, u.searchParams.get("set"));
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && Object.hasOwn(NEW, u.searchParams.get("almost") ?? "")) return almost(u.searchParams.get("almost") as keyof typeof NEW);
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
