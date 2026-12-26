@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { goingOn, nameOf, opponentOf, type Match } from "@/lib/home";
 import { startOf } from "@/lib/playable";
 import { coversOf } from "@/lib/post.functions";
+import { coverUrl, myPrivateGames, type PrivateGame } from "@/lib/private-games";
 import type { RecentGame } from "@/lib/recent-games";
 import { Row, Section } from "./Section";
 
@@ -22,13 +23,39 @@ function useCovers(games: RecentGame[]) {
   return (id: string) => (id.startsWith("builtin:") ? menuPicture(id.slice(8)) : covers[id.slice(10)]);
 }
 
-/** Games in progress, your move first, then what you played on this device. */
+/** Games with a page of their own that only this player can see. */
+function usePrivateGames(signedIn: boolean) {
+  const [games, setGames] = useState<(PrivateGame & { src?: string })[]>([]);
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    const urls: string[] = [];
+    (async () => {
+      const mine = await myPrivateGames();
+      if (!alive || mine.length === 0) return;
+      setGames(mine);
+      for (const g of mine) {
+        const src = await coverUrl(g).catch(() => null); // the plain cover does
+        if (!src) continue;
+        if (!alive) return URL.revokeObjectURL(src);
+        urls.push(src);
+        setGames((all) => all.map((x) => (x.id === g.id ? { ...x, src } : x)));
+      }
+    })().catch(() => { /* the rest of the page stands without them */ });
+    return () => { alive = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [signedIn]);
+  return games;
+}
+
+/** Games in progress, your move first, then your private ones, then what you played on this device. */
 export function YourGames({ matches, recent, signedIn }: { matches: Match[]; recent: RecentGame[]; signedIn: boolean }) {
   const going = goingOn(matches).slice(0, 8);
   const again = recent.slice(0, 3);
   const coverOf = useCovers(again);
-  if (going.length + again.length === 0) return null;
-  const alone = going.length + again.length === 1;
+  const own = usePrivateGames(signedIn);
+  const count = going.length + own.length + again.length;
+  if (count === 0) return null;
+  const alone = count === 1;
   return (
     <Section title="Your games" to={signedIn ? "/multiplayer" : undefined}>
       <Row>
@@ -41,6 +68,19 @@ export function YourGames({ matches, recent, signedIn }: { matches: Match[]; rec
           >
             <Tile name={m.design_name} src={pictureOf(m.picture)} alone={alone} who={nameOf(opponentOf(m)) ? `vs ${nameOf(opponentOf(m))}` : m.status === "open" ? "Tap to send the link" : "vs a guest"}>
               <span className="text-sm font-semibold">{line}</span>
+            </Tile>
+          </Link>
+        ))}
+        {own.map((g) => (
+          <Link
+            key={g.id}
+            to="/own/$id"
+            params={{ id: g.id }}
+            aria-label={`Play ${g.name}`}
+            className={`${TILE(alone)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+          >
+            <Tile name={g.name} src={g.src} who="Only you can see this" alone={alone}>
+              <span className="text-sm font-semibold">Play</span>
             </Tile>
           </Link>
         ))}
