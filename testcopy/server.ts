@@ -220,6 +220,9 @@ const SLOW = `<script>(() => {
 const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: one tap to start</a></div>`;
 
+// Says at the top which music is playing and where it is, as the browser itself reports it.
+const PLAYING = `<script>(()=>{const P=HTMLMediaElement.prototype,play=P.play;let el,P.play=function(){el=this;return play.call(this)};setInterval(()=>{const b=document.querySelector('a[href="/try"]');if(!b||!el)return;const n=(decodeURI(el.src).split("/").pop()||"").replace(/-[\\w-]{8}\\.mp3$/,"");const t=Math.floor(el.currentTime),x="Test copy: "+n+" "+(el.paused?"stopped":"playing")+" "+Math.floor(t/60)+":"+String(t%60).padStart(2,"0");if(b.textContent!==x)b.textContent=x},500)})()</script>`;
+
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
 // Small positions that show one fix each. /try lists them, /try?n=1 opens one.
@@ -465,7 +468,7 @@ Bun.serve<WsData>({
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
     if (slow === "1") return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + SLOW, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     const named = (req.headers.get("cookie") ?? "").includes("squares=1");
-    return new HTMLRewriter().on("body", { element(el) { el.append(named ? BANNER + SQUARES : BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    return new HTMLRewriter().on("body", { element(el) { el.append((named ? BANNER + SQUARES : BANNER) + PLAYING, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
     open(ws) { sockets.add(ws); },
