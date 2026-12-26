@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { Dungeon } from "../src/quests/frame/engine.js";
 import won from "./fixtures/won-raids.json";
@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 const { BADGES } = await import("../src/lib/badges");
-const { bringOldRaid, chestId, chestOf, LEVELS, levelsWon, QUESTS, savedAt, underway } = await import("../src/quests/quests");
+const { bringOldRaid, chestId, chestOf, LEVELS, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
 const { dropWaitingWin, MOST_MOVES, setWaitingWin, waitingWins } = await import("../src/quests/wins");
 
 const raid = DUNGEONS[0];
@@ -92,4 +92,15 @@ test("a raid begun in the private game carries on, and never over a newer one", 
   kept.set(savedAt("dungeon-raid"), "{}");
   bringOldRaid("dungeon-raid");
   expect(kept.get(savedAt("dungeon-raid"))).toBe("{}");
+});
+
+test("a shared quest carries its own page and picture, and a win says which chest", () => {
+  for (const q of QUESTS) {
+    const it = sharingOf(q);
+    expect(it.path).toBe(`/quests/${q.id}`);
+    expect(existsSync(`public${it.image}`)).toBe(true);
+    // The forum can't show a quest, and the box leaves it out when there's no post.
+    expect(it.post).toBeUndefined();
+    for (const l of LEVELS) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
+  }
 });

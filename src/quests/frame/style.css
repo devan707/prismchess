@@ -109,7 +109,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 @media(prefers-reduced-motion:reduce){.moment h2,.moment p{opacity:1}}
 #left{position:absolute;top:-8px;right:-3px;min-width:21px;padding:1px 5px;border-radius:99px;background:#ffe39a;color:#17120a;font:600 13px/19px Inter,sans-serif;text-align:center}#left:empty{display:none}#back.gone{visibility:hidden}
 /* The clock on Hard: gold for the last minute, red for the last 15 seconds. The board is hidden while a sheet stops it. */
-#turns{font-variant-numeric:tabular-nums}.low b{color:#ffc956}.last b{color:#ff8478}#over.clocked:not(:has(.end)){background:#0a0e10}
+#turns{font-variant-numeric:tabular-nums}.low b{color:#ffc956}.last b{color:#ff8478}#over.clocked:not(:has(.end)){background:#0a0e10}#board.held{visibility:hidden}
 /* the levels on the first screen: tap one to go on */
 #scene.title .cast{width:min(66vw,290px,29dvh)}#scene.title h2{margin:22px 0 4px}
 #scene .aim{margin:0 0 16px;color:#cfd3d4}
@@ -117,6 +117,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .picks button{display:flex;align-items:center;gap:12px;min-height:68px;padding:6px 14px 6px 8px;border:1px solid #ffffff2b;border-radius:8px;background:#0d1214d9;color:#b9c0c3;text-align:left;font-size:14px;line-height:1.35}
 .picks button:active{background:#2a2110;border-color:#f0bd55}@media(hover:hover){.picks button:hover{border-color:#f0bd55}}
 .picks img{width:58px;height:54px;object-fit:contain;flex:none}.picks span{flex:1}.picks b{display:block;font-size:17px;line-height:1.25;color:#f3f4f4}.picks em{font-style:normal;font-weight:600;color:#f0c66b}
+.end .btn svg{width:20px;margin-right:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .btn{padding:6px 4px;font-size:15px}
 #prize{margin-top:12px}#prize p{margin:0 0 12px}#prize .btn{margin-bottom:8px}
 @media (max-height:620px){#scene.title .cast{width:23dvh}#scene.title h2{margin:14px 0 0;font-size:32px}#scene .aim{margin-bottom:10px}.picks button{min-height:60px}.picks img{height:48px}}
 /* a phone held sideways: the words on the left, the board on the right */
