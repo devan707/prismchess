@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, toggleSound } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
 import { BackArrow } from "@/components/shell/PageBar";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
+import { openShare, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { bringOldRaid, chestOf, LEVELS, levelsWon, savedAt, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, LEVELS, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -25,6 +27,8 @@ interface Said {
   badge?: boolean;
   /** Tapped the sound switch. */
   sound?: boolean;
+  /** Tapped Share after winning this level. */
+  share?: Level;
 }
 
 /** The app's sliders, against where they usually stand. */
@@ -47,6 +51,9 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   const win = useRef<Win | null>(null);
   const tell = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
   useStillPage(true);
+  // The share box lies over the quest, so its clock waits.
+  const sharing = !!useSocial().sharing;
+  useEffect(() => tell({ hold: sharing }), [sharing]);
   useBackCloses(sheet, () => { setSheet(false); tell({ close: true }); });
 
   useEffect(() => {
@@ -92,9 +99,10 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip } = e.data;
+      const { open, won, again, badge, sound: flip, share } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (flip) toggleSound();
+      if (share && LEVELS.includes(share)) openShare(sharingOf(quest, share));
       if (badge) void navigate({ to: "/badge" });
       if (won && LEVELS.includes(won.level) && Array.isArray(won.moves)) {
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
@@ -115,7 +123,10 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         <div className="mx-auto flex h-11 max-w-[640px] items-center justify-between pl-1 pr-1">
           <BackArrow to="/lobby" />
           <h1 className="sr-only">{quest.name}</h1>
-          <SoundToggle />
+          <div className="flex items-center">
+            <ShareGameButton {...sharingOf(quest)} size="icon" variant="ghost" iconOnly />
+            <SoundToggle />
+          </div>
         </div>
       </header>
       {page ? (
@@ -123,6 +134,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
           ref={frame}
           title={quest.name}
           srcDoc={page}
+          onLoad={() => tell({ hold: sharing })}
           allow="autoplay"
           className="block w-full min-h-0 flex-1 border-0 bg-black"
         />

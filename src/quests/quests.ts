@@ -1,5 +1,6 @@
 import cover from "@/assets/quests/dungeon-raid.webp";
 import { badgeOf, type Badge } from "@/lib/badges";
+import type { Sharing } from "@/lib/social-store";
 
 // Chess Quests: one player against the computer, with a story and a chest to win on each level.
 // A new one is a drawing in frame/dungeons.js, an entry here, and its badges.
@@ -37,6 +38,15 @@ export const chestOf = (quest: string, level: Level): Badge => badgeOf(chestId(q
 /** The levels of this quest behind these badge ids. */
 export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
   LEVELS.filter((l) => badges.includes(chestId(quest, l)));
+
+/** What the share box shows for a quest, or for a level somebody just won. It has no post, so the
+ *  box leaves the forum out: a forum card can only hold a game, a variant or a piece. */
+export const sharingOf = (q: Quest, won?: Level): Sharing => ({
+  name: q.name,
+  path: `/quests/${q.id}`,
+  image: q.share,
+  text: won ? `I won ${chestOf(q.id, won).called} in ${q.name} on Prism Chess. Can you?` : undefined,
+});
 
 // ── The raid somebody is in, kept on this device by the quest's page ────────
 export const savedAt = (quest: string) => `pc:quest:${quest}`;
