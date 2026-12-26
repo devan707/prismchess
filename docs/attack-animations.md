@@ -49,6 +49,31 @@ piece builder. It plays the pick on a small real board.
 A variant with different animations is not a different variant: `rulesOf` in
 `src/lib/social.functions.ts` leaves `fx` and `look` out of the duplicate check.
 
+## How a captured piece leaves
+
+A captured piece doesn't just vanish. `exit` on each entry of `FX` in
+`src/fx/catalog.ts` names how it goes, and `EXITS` there holds the timing, the
+art and the sound of each way.
+
+| Hit by | The piece |
+|---|---|
+| An ordinary capture, an arrow, a dagger, a snowball | Is knocked over |
+| A cannonball, an exploding arrow, an explosion | Shatters like glass |
+| Ice | Freezes, then shatters |
+| A boulder | Crumbles |
+| Fire | Burns up |
+| Lightning | Turns to ash |
+| Magic | Dissolves into light |
+| A shark | Is dragged under |
+| A chomp | Is swallowed |
+
+`planMove` lists it as an `exit` cue and `PieceExit` draws it from the piece's own
+picture, so it works for uploaded pieces too. What is left stays behind the piece
+that moves in. The computer doesn't wait for it. Normal chess, and pieces whose
+maker picked no capture animation, stay plain.
+
+The seven sounds for this are made by `scripts/make-exit-sounds.py`, not recorded.
+
 ## The player's switch
 
 `<AnimationSwitch />` sits in the game settings, in the looks panel
@@ -58,8 +83,8 @@ pictures are loaded and pieces change squares at once.
 
 ## Sound
 
-`planMove` also lists the sounds: at most one when a shot leaves and one when it
-lands, timed from the same numbers as the pictures. `soundsOf` decides what is
+`planMove` also lists the sounds: at most one when a shot leaves, one when it
+lands and one as the captured piece goes, timed from the same numbers as the pictures. `soundsOf` decides what is
 heard: nothing on an undo, a reload or several moves at once, and one sound at
 once when animations are off. `useMoveFx` plays them, plus check and checkmate.
 
