@@ -645,6 +645,82 @@ def raise_(t):
     return f
 
 
+# ---- what is left of a captured piece ----
+
+
+def glass(t):
+    """Slivers turning in the light, with a hint of prism."""
+    f = Frame(1.6, 1.6)
+    rnd = random.Random(52)
+    c = 0.8
+    for i in range(22):
+        a, reach = i / 22 * 2 * math.pi + rnd.random() * 0.4, rnd.uniform(0.3, 0.74)
+        size, spin, end = rnd.uniform(0.02, 0.055), rnd.uniform(-9, 9), rnd.uniform(0.6, 1)
+        if t >= end:
+            continue
+        p = t / end
+        d = 0.12 + reach * out(p, 2.4)
+        x, y = c + math.cos(a) * d, c + math.sin(a) * d + 0.26 * p * p
+        turn, thin = a + spin * p, 0.25 + 0.75 * abs(math.cos(spin * p * 1.6 + i))
+        tri = [(x + math.cos(turn + k) * size * m, y + math.sin(turn + k) * size * m * thin) for k, m in ((0, 1.6), (2.2, 0.9), (4.1, 0.8))]
+        tint = PRISM[i % 6]
+        solid(f, tri, blend(tint, (1, 1, 1), 0.6), 0.5 * (1 - p) ** 0.6)
+        f.beam([tri[0], tri[1]], 0.005, blend(tint, (1, 1, 1), 0.4), 1.3 * thin * (1 - p) ** 0.8, 0.5)
+    f.orb(c, c, 0.14, (0.9, 0.96, 1), 1.1 * (1 - t) ** 6)
+    return f
+
+
+def dust(t):
+    """A low puff where something heavy came down."""
+    f = Frame(1.4, 1.2)
+    for i, dx in enumerate((-0.3, -0.12, 0.1, 0.3)):
+        k = out(t, 2)
+        f.haze(0.7 + dx * (0.6 + 1.1 * k), 0.94 - 0.05 * k, 0.11 + 0.13 * k, (0.66, 0.63, 0.58), 0.5 * ramp(t, 0, 0.12) * (1 - ramp(t, 0.2, 1)), 80 + i, 0.55)
+    rnd = random.Random(55)
+    for i in range(6):
+        way, reach = -1 if i % 2 else 1, rnd.uniform(0.2, 0.52)
+        rock(f, 0.7 + way * reach * out(t), 0.98 - 0.7 * t * (1 - t) * rnd.uniform(0.5, 1), rnd.uniform(0.012, 0.026), 5 * t + i, 90 + i, 1 - ramp(t, 0.55, 0.95))
+    return f
+
+
+def smoulder(t):
+    """Embers and thin smoke going up."""
+    f = Frame(1.2, 1.5)
+    base = 1.36
+    rnd = random.Random(58)
+    for i in range(4):
+        k = ramp(t, 0.1 + 0.08 * i, 1)
+        f.haze(0.6 + (i - 1.5) * 0.11 + 0.05 * math.sin(4 * t + i), base - 0.15 - 0.75 * k, 0.1 + 0.13 * k, ASH, 0.34 * ramp(t, 0.08, 0.3) * (1 - ramp(t, 0.5, 1)), 95 + i)
+    f.begin()
+    for i in range(34):
+        born, x = rnd.random() * 0.6, 0.6 + rnd.uniform(-0.3, 0.3)
+        p = (t - born) / 0.4
+        if 0 < p < 1:
+            y = base - born * 0.95 - 0.5 * out(p, 1.4) * rnd.uniform(0.5, 1)
+            f.streak(x + 0.05 * math.sin(p * 6 + i), y, 0.012 * math.cos(p * 6 + i), -0.05, rnd.uniform(0.01, 0.018), GOLD if i % 3 else EMBER, 1.9 * (1 - p) ** 0.8)
+    f.end()
+    return f
+
+
+def motes(t):
+    """Specks of light drifting up and out."""
+    f = Frame(1.4, 1.4)
+    rnd = random.Random(61)
+    f.begin()
+    for i in range(38):
+        born = rnd.random() * 0.4
+        p = (t - born) / 0.6
+        if not 0 < p < 1:
+            continue
+        x, y = 0.7 + rnd.uniform(-0.28, 0.28), 0.8 + rnd.uniform(-0.32, 0.32)
+        x += (x - 0.7) * 0.7 * out(p) + 0.04 * math.sin(p * 5 + i)
+        y -= 0.45 * out(p, 1.5)
+        f.streak(x, y, 0.005, -0.03, rnd.uniform(0.012, 0.024), PRISM[i % 6] if i % 2 else VIOLET, 1.8 * math.sin(p * math.pi) ** 0.8)
+    f.end()
+    f.orb(0.7, 0.72, 0.3, VIOLET, 0.5 * math.sin(min(1, t * 1.6) * math.pi))
+    return f
+
+
 # name: (draw, frames, milliseconds, loops)
 SHEETS = {
     "arrow": (arrow, 8, 480, True),
@@ -670,6 +746,10 @@ SHEETS = {
     "charge": (charge, 8, 420, True),
     "portal": (portal, 18, 900, False),
     "raise": (raise_, 18, 1050, False),
+    "glass": (glass, 14, 620, False),
+    "dust": (dust, 10, 460, False),
+    "smoulder": (smoulder, 16, 760, False),
+    "motes": (motes, 14, 720, False),
 }
 
 
