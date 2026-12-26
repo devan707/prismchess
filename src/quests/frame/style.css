@@ -110,3 +110,12 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #left{position:absolute;top:-8px;right:-3px;min-width:21px;padding:1px 5px;border-radius:99px;background:#ffe39a;color:#17120a;font:600 13px/19px Inter,sans-serif;text-align:center}#left:empty{display:none}#back.gone{visibility:hidden}
 /* The clock on Hard: gold for the last minute, red for the last 15 seconds. The board is hidden while a sheet stops it. */
 #turns{font-variant-numeric:tabular-nums}.low b{color:#ffc956}.last b{color:#ff8478}#over.clocked:not(:has(.end)){background:#0a0e10}
+/* the level tiles on the first screen, and what the end sheet says about the chest */
+#scene.title .cast{width:min(70vw,300px,30dvh)}#scene.title h2{margin:26px 0 6px}
+#scene .aim{margin:0 0 16px;color:#cfd3d4}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:420px;margin:0 0 14px}
+.picks button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:1px solid #ffffff2b;border-radius:6px;background:#0d1214;color:#eef0f0;font:inherit;cursor:pointer}
+.picks img{width:min(56px,9dvh);height:auto;margin-bottom:4px;opacity:.6}.picks b{font-size:16px;line-height:1.2}.picks span{font-size:13px;color:#b3babc}
+.picks [aria-checked=true]{border-color:#f0bd55;background:#2a2110;box-shadow:inset 0 0 0 1px #f0bd55}.picks [aria-checked=true] img{opacity:1}
+#prize{min-height:1px}#prize p{margin:0 0 12px}#prize .btn{margin-bottom:8px}
+@media (max-height:620px){#scene.title .cast{width:26dvh}#scene.title h2{margin:18px 0 2px;font-size:32px}#scene .aim{margin-bottom:10px}.picks button{padding:7px 4px}}
