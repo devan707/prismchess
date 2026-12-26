@@ -1,12 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
-import { getAccountUser } from "@/lib/guest";
 import { keepChest, type Kept } from "./quests.functions";
 import { dropWaitingWin, type Win } from "./wins";
 
 /** Whether chests can go onto a page now: signed in, with a player name. */
 export async function standing(): Promise<"visitor" | "halfway" | "ready"> {
-  if (!(await getAccountUser())) return "visitor";
-  const { data } = await supabase.rpc("get_my_profile");
+  // The session on this device, so a lost connection doesn't make a player look like a visitor.
+  const { data: here } = await supabase.auth.getSession();
+  if (!here.session || here.session.user.is_anonymous) return "visitor";
+  const { data, error } = await supabase.rpc("get_my_profile");
+  if (error) throw new Error(error.message);
   return (data as { onboarded?: boolean } | null)?.onboarded ? "ready" : "halfway";
 }
 
