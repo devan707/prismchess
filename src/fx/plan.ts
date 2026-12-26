@@ -5,8 +5,18 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
-import { captureFx, EXITS, FX, moveSound, SHEETS, shotFx, type Exit, type Sheet } from "./catalog";
-import type { AttackFx } from "./types";
+import {
+  captureFx,
+  chosenExit,
+  EXITS,
+  FX,
+  moveSound,
+  SHEETS,
+  shotFx,
+  type Exit,
+  type Sheet,
+} from "./catalog";
+import type { AttackFx, CaptureStyle } from "./types";
 
 export type Cue =
   /** Plays once at a square. */
@@ -96,8 +106,9 @@ const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
 const at = (s: GameState, q: Square): Piece | null => s.board[q.r]?.[q.c] ?? null;
 
 /** Null when `next` isn't one move after `prev`: a new game, an undo, a jump in
- *  the history, or several moves at once after a lost connection. */
-export function planMove(prev: GameState, next: GameState): MovePlan | null {
+ *  the history, or several moves at once after a lost connection. `style` is the maker's
+ *  pick for every capture in the game. */
+export function planMove(prev: GameState, next: GameState, style?: CaptureStyle): MovePlan | null {
   const n = next.history.length;
   if (n !== prev.history.length + 1) return null;
   if (prev.rows !== next.rows || prev.cols !== next.cols) return null;
@@ -110,11 +121,16 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
   const def = next.registry[move.piece.id];
   const plan: MovePlan = { cues: [], motion: {}, sounds: [], ms: 0 };
   const lost = lostPieces(prev, next, move);
+  const chosen = chosenExit(def, style);
+  /** The maker's pick, or the usual way for this attack. */
+  const pickOr = (usual: Exit | undefined) =>
+    !chosen ? usual : chosen === "none" ? undefined : chosen;
   let leaving: Exit | undefined;
 
   if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
     const pick = shotFx(def);
-    if (attack(plan, pick, from, to, lost)) leaving = FX[pick].exit;
+    const how = pickOr(FX[pick].exit);
+    if (attack(plan, pick, from, to, lost, how)) leaving = how;
   } else if (move.kind === "portalSwap") {
     swap(plan, prev, from, to);
   } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
@@ -122,8 +138,8 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     plan.cues.push(sprite("raise", to));
     plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };
   } else if (def?.special === "juggernaut") {
-    juggernaut(plan, prev, next, move, from, lost);
-    leaving = lost.length ? "fall" : undefined;
+    leaving = lost.length ? pickOr("fall") : undefined;
+    juggernaut(plan, prev, next, move, from, lost, leaving);
     const quiet = lost.length ? "capture" : "move";
     plan.sounds.push(
       move.kind === "juggCharge"
@@ -132,19 +148,17 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     );
   } else {
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
-    const lands = attack(plan, pick, from, to, lost, true);
+    const lands = attack(plan, pick, from, to, lost, pickOr(FX[pick].exit), true);
     const ms = slideMs(from, to);
     plan.motion[squareKey(to)] = FX[pick].leap
       ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
       : { kind: "slide", from, delay: lands, ms };
     // With no attack to show, a captured piece stands there until it is reached.
     // Normal chess stays plain, and so does a piece whose maker chose no animation.
-    leaving = lands
-      ? FX[pick].exit
-      : next.standard || def?.fx?.capture === "none"
-        ? undefined
-        : "fall";
-    if (!lands) leave(plan, lost, leaving, from, touch(ms) - 40);
+    leaving = pickOr(
+      lands ? FX[pick].exit : next.standard || def?.fx?.capture === "none" ? undefined : "fall",
+    );
+    if (!lands) leave(plan, lost, leaving, from, touch(ms) - 40, true);
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
     }
@@ -219,6 +233,7 @@ function attack(
   from: Square,
   to: Square,
   lost: Lost[],
+  exit: Exit | undefined,
   movesIn = false,
 ): number {
   const { shot, hit, beam, leap } = FX[id];
@@ -255,7 +270,7 @@ function attack(
     plan.sounds.push({ name: hit.sound, delay: clock + (hit.heard ?? 0) });
     clock += hit.gone;
   }
-  if (clock) leave(plan, lost, FX[id].exit, from, clock, movesIn);
+  if (clock) leave(plan, lost, exit, from, clock, movesIn);
   return clock;
 }
 
@@ -296,6 +311,7 @@ function juggernaut(
   move: Move,
   from: Square,
   lost: Lost[],
+  exit: Exit | undefined,
 ) {
   const { to } = move;
   const dr = to.r - from.r;
@@ -338,7 +354,7 @@ function juggernaut(
       Math.abs(l.at.r - from.r) * +(dr !== 0),
       Math.abs(l.at.c - from.c) * +(dc !== 0),
     );
-    leave(plan, [l], "fall", from, Math.max(60, (ms * reach) / dist - 40));
+    leave(plan, [l], exit, from, Math.max(60, (ms * reach) / dist - 40));
   }
 }
 

@@ -4,6 +4,7 @@ import { SOUNDS } from "../src/audio/sounds";
 import {
   CAPTURE_CHOICES,
   captureFx,
+  EXIT_CHOICES,
   EXITS,
   FX,
   SHOT_CHOICES,
@@ -329,6 +330,57 @@ describe("sounds", () => {
       const { plan } = go(board(def), from, to);
       const known = [...soundsFor(def), "move", "capture"];
       for (const x of plan.sounds) expect(known).toContain(x.name);
+    }
+  });
+});
+
+describe("the maker's pick for captured pieces", () => {
+  const board = (fx?: PieceDef["fx"]) =>
+    setup(
+      8,
+      8,
+      [...KINGS, ["u:test", "w", 0, 0], ["N", "b", 0, 3], ["B", "b", 3, 3]],
+      [shooter(fx)],
+    );
+  const take = (s: GameState, to: Square, style?: Parameters<typeof planMove>[2]) => {
+    const { next } = go(s, { r: 0, c: 0 }, to);
+    return planMove(s, next, style)!;
+  };
+  const how = (p: { cues: Cue[] }) => p.cues.flatMap((c) => (c.t === "exit" ? [c.how] : []));
+  const near = { r: 0, c: 3 };
+  const far = { r: 3, c: 3 };
+
+  test("left alone, it goes with the attack", () => {
+    expect(how(take(board(), near))).toEqual(["fall"]);
+    expect(how(take(board({ shot: "ice" }), far))).toEqual(["frost"]);
+  });
+  test("a piece's pick counts for both ways it attacks", () => {
+    const s = board({ shot: "ice", exit: "dissolve" });
+    expect(how(take(s, near))).toEqual(["dissolve"]);
+    expect(how(take(s, far))).toEqual(["dissolve"]);
+  });
+  test("a game's pick covers every piece, unless the piece has its own", () => {
+    expect(how(take(board({ shot: "fire" }), far, "frost"))).toEqual(["frost"]);
+    expect(how(take(board({ exit: "ash" }), near, "frost"))).toEqual(["ash"]);
+    const s = setup(8, 8, [...KINGS, ["R", "w", 0, 0], ["N", "b", 0, 3]]);
+    expect(how(take(s, near, "shatter"))).toEqual(["shatter"]);
+  });
+  test("disappearing at once shows and sounds like nothing extra", () => {
+    const p = take(board({ exit: "none" }), near);
+    expect(how(p)).toEqual([]);
+    expect(p.sounds.some((x) => x.exit)).toBe(false);
+  });
+  test("a name we don't know is ignored", () => {
+    expect(how(take(board({ exit: "toString" as never }), near, "x" as never))).toEqual(["fall"]);
+  });
+  test("each choice can be drawn and heard, and the sound is the chosen one", () => {
+    for (const { id } of EXIT_CHOICES) {
+      if (id === "none") continue;
+      const p = take(board(), near, id);
+      expect(how(p)).toEqual([id]);
+      expect(p.sounds.at(-1)).toMatchObject({ name: EXITS[id].sound!, exit: true });
+      expect(settled(p)).toBe(settled(take(board(), near)));
+      expect(soundsFor(shooter({ exit: id }))).toContain(EXITS[id].sound!);
     }
   });
 });

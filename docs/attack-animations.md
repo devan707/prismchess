@@ -25,6 +25,7 @@ interface PieceDef {
   fx?: {
     shot?: AttackFx; // attacks from a distance and stays put
     capture?: AttackFx; // captures by moving
+    exit?: CaptureStyle; // what becomes of the pieces it takes
     move?: MoveSound; // heard whenever it moves: "jingle"
   };
 }
@@ -71,6 +72,19 @@ art and the sound of each way.
 picture, so it works for uploaded pieces too. What is left stays behind the piece
 that moves in. The computer doesn't wait for it. Normal chess, and pieces whose
 maker picked no capture animation, stay plain.
+
+A maker can choose instead of leaving it to the attack:
+
+- **One piece:** `fx.exit`, the third choice in the piece builder. It counts for
+  both ways the piece attacks.
+- **The whole game:** `design.art.capture`, under Captures in the looks of a game.
+  It covers the normal pieces too.
+
+The piece's own pick comes first, then the game's, then the attack's usual way.
+"none" makes pieces disappear at once. `EXIT_CHOICES` in the catalog is the list.
+Being swallowed isn't in it, because it needs the jaws. Both are left out when games
+are compared for duplicates, and neither needs a database change. A player's own
+look never changes them.
 
 The seven sounds for this are made by `scripts/make-exit-sounds.py`, not recorded.
 

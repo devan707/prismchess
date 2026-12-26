@@ -1,25 +1,15 @@
 import type { SoundName } from "@/audio/sounds";
 import type { PieceDef } from "@/game/types";
 import sheetInfo from "@/assets/fx/sheets.json";
-import type { AttackFx, MoveSound } from "./types";
+import type { AttackFx, CaptureStyle, Exit, MoveSound } from "./types";
+
+export type { Exit };
 
 export type Sheet = keyof typeof sheetInfo;
 
 /** Size in board squares, number of frames, and how long one pass takes. */
 export const SHEETS: Record<Sheet, { w: number; h: number; frames: number; ms: number }> =
   sheetInfo;
-
-/** How a captured piece leaves the board. */
-export type Exit =
-  | "fall"
-  | "shatter"
-  | "crumble"
-  | "frost"
-  | "ash"
-  | "burn"
-  | "dissolve"
-  | "sink"
-  | "swallow";
 
 interface ExitSpec {
   ms: number;
@@ -179,6 +169,30 @@ export const CAPTURE_CHOICES: AttackFx[] = [
   "burst",
 ];
 
+/** What a maker can choose for the pieces that get taken. Swallowing isn't here: it needs the jaws. */
+export const EXIT_CHOICES: { id: CaptureStyle; name: string }[] = [
+  { id: "fall", name: "Knocked over" },
+  { id: "shatter", name: "Shatters like glass" },
+  { id: "frost", name: "Freezes, then shatters" },
+  { id: "crumble", name: "Crumbles" },
+  { id: "burn", name: "Burns up" },
+  { id: "ash", name: "Turns to ash" },
+  { id: "dissolve", name: "Dissolves into light" },
+  { id: "sink", name: "Sinks out of sight" },
+  { id: "none", name: "Disappears at once" },
+];
+const known = (id: unknown): CaptureStyle | undefined => EXIT_CHOICES.find((e) => e.id === id)?.id;
+
+/** The pick for this piece, or else for the whole game. Undefined = go with the attack. */
+export const chosenExit = (
+  def: Pick<PieceDef, "fx"> | undefined,
+  game?: CaptureStyle,
+): CaptureStyle | undefined => known(def?.fx?.exit) ?? known(game);
+
+/** What a chosen way of leaving needs to show and to be heard. */
+export const exitNeeds = (id: CaptureStyle | undefined): ExitSpec | undefined =>
+  id && id !== "none" ? EXITS[id] : undefined;
+
 /** Trebuchets from Castle Siege, made before a piece could carry its own pick. */
 const BOULDER_PIECES = ["u:4yazww", "u:9zx7yq"];
 
@@ -219,6 +233,8 @@ export function sheetsFor(def: PieceDef): Sheet[] {
     const { shot, hit, beam, exit } = FX[id];
     return [shot?.sheet, hit?.sheet, beam?.sheet, exit && EXITS[exit].sheet].filter(there);
   });
+  const own = exitNeeds(chosenExit(def))?.sheet;
+  if (own) out.push(own);
   if (def.special === "wizard") out.push("sparkle");
   if (def.special === "portal") out.push("portal");
   if (def.special === "necromancer") out.push("raise");
@@ -232,6 +248,8 @@ export function soundsFor(def: PieceDef): SoundName[] {
     const { shot, hit, beam, exit } = FX[id];
     return [shot?.sound, hit?.sound, beam?.sound, exit && EXITS[exit].sound].filter(there);
   });
+  const own = exitNeeds(chosenExit(def))?.sound;
+  if (own) out.push(own);
   const heard = moveSound(def);
   if (heard) out.push(heard);
   if (def.special === "wizard") out.push("sparkle");
