@@ -136,3 +136,5 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
   #scene.title .cast,#scene.mission .cast{display:none}#scene.title h2{margin-top:0}
   .picks{grid-template-columns:repeat(3,1fr);max-width:760px}
 }
+/* TEST COPY ONLY */
+body[data-glow=green]{--glow:130 245 150}

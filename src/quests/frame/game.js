@@ -323,6 +323,7 @@ function send(message) { parent.postMessage({ quest: QUEST.id, ...message }, win
 addEventListener("message", e => {
   if (e.source !== parent) return; const m = e.data ?? {};
   if (m.sound) { HOST.sound = m.sound; music(SOUND.stage, true); if ($("over").querySelector("[data-do=sound]")) menu(); }
+  if (m.glow) document.body.dataset.glow = m.glow; // TEST COPY ONLY
   if ("hold" in m) { held = m.hold; drawClock(); }
   if (m.prize) { prize = m.prize; showPrize(); }
   if (m.close && !$("over").querySelector(".end")) close();
