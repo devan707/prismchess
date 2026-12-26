@@ -272,7 +272,7 @@ const PRIZE = {
 };
 function showPrize() { const e = $("prize"); if (e && prize) e.innerHTML = PRIZE[prize.state](CHEST[prize.level ?? level].toLowerCase()); }
 /** Stage 1: the title, where a level is chosen, then the mission. Only when the page opens: a restart goes straight to the board. */
-const TELL = { easy: "Take back as often as you like.", normal: `${BACKS.normal} take backs.`, hard: `${CLOCK.hard / 60} minute clock, no take backs.` };
+const TELL = { easy: "Unlimited take backs.", normal: `${BACKS.normal} take backs.`, hard: `${CLOCK.hard / 60} minute clock, no take backs.` };
 async function begin() {
   const levels = Object.keys(NAME).map(id => ({ id, name: NAME[id], prize: CHEST[id], line: TELL[id], won: HOST.won.includes(id) }));
   if (await missionScene(QUEST, levels, setLevel) === "guide") guide();
@@ -289,6 +289,7 @@ addEventListener("message", e => {
 });
 
 // ---- Begin ----
+for (const src of Object.values(HOST.chests)) new Image().src = src; // so the prize is there even if the connection goes
 D.start(QUEST); drawFloor();
 { const s = saved(); level = D.LEVELS[s?.level] ? s.level : "easy"; wind(); const same = s?.drawing === drawing && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();
   if (done()) fresh(); else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }
