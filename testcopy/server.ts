@@ -452,7 +452,7 @@ Bun.serve<WsData>({
 // Made-up posts with pictures and a video, so they're there to see without adding any.
 async function picturePosts() {
   const at = (p: string) => Bun.file(new URL(p, import.meta.url)).arrayBuffer();
-  const raid = await at("../public/updates/dungeon-raid.jpg"), knight = await at("./covers/knight-before-christmas.jpg"), banner = await at("../public/og-banner.jpg");
+  const raid = await at("../dist/client/updates/dungeon-raid.jpg"), knight = await at("./covers/knight-before-christmas.jpg"), banner = await at("../dist/client/og-banner.jpg");
   const add = async (owner: string, topic: string | null, body: ArrayBuffer, status = "approved") => {
     const path = `${owner}/post-${randomUUID()}.jpg`;
     files.set(`piece-images/${path}`, { type: "image/jpeg", body });
