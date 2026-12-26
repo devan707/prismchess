@@ -300,7 +300,7 @@ function nextStep() { if (busy) return; sel = -1; if (++lesson.at >= QUEST.intro
 /** Lights up what the step is about and says it. */
 function drawLesson() {
   const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0;
-  $("say").textContent = "";
+  $("say").textContent = ""; $("men").classList.toggle("shows", shows);
   for (const e of $("men").children) e.classList.toggle("dim", !shows && !(e.dataset.p ? IS[now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset));
   if (!now.then) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
   const last = lesson.at === all.length - 1, go = shows || !now.then;
