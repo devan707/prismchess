@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { anyWaitingPick, badgeOf, setWaitingPick, type Badge } from "@/lib/badges";
 import { claimBadge } from "@/lib/badges.functions";
 import { keepWin } from "@/quests/keep";
+import { LEVELS } from "@/quests/quests";
 import { chestOfWin, waitingWins } from "@/quests/wins";
 
 export const Route = createFileRoute("/_authenticated/badge")({
@@ -36,7 +37,7 @@ function BadgePage() {
       if (!alive || !username) return;
       setName(username);
       const waiting = anyWaitingPick();
-      const wins = waitingWins();
+      const wins = waitingWins().sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
       if (!waiting && !wins.length) return void navigate({ to: "/u/$username", params: { username }, replace: true });
       if (!waiting) {
         // The best chest last, so that's the one shown.

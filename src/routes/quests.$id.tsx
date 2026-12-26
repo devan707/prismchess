@@ -9,11 +9,11 @@ import { shareMeta } from "@/lib/share";
 export const Route = createFileRoute("/quests/$id")({
   head: ({ params }) => {
     const q = questOf(params.id);
-    if (!q) return { meta: [{ title: "Quest | Prism Chess" }] };
+    if (!q) return { meta: [{ title: "Chess Quests | Prism Chess" }] };
     return {
       meta: shareMeta({
-        title: `${q.name} | Prism Chess`,
-        description: `${q.line} One player against the computer.`,
+        title: `${q.name}, a chess quest | Prism Chess`,
+        description: `${q.line} Chess Quests, for one player.`,
         path: `/quests/${q.id}`,
         image: q.share,
         imageAlt: `The cover of ${q.name}`,

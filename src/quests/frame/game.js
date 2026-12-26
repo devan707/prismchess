@@ -2,7 +2,7 @@
 const D = Dungeon, $ = id => document.getElementById(id), QUEST = DUNGEONS.find(q => q.id === HOST.quest), CELL = 100 / 11;
 const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra"];
 const wordsFor = p => WORDS[PIC[D.kindOf(p)]], nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
-const img = (n, cls = "") => `<img src="${HOST.art[n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
+const img = (n, cls = "") => `<img src="${HOST.art[n === "chest" ? `chest-${level}` : n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
 const calm = HOST.calm;
 let G, past, level = "easy", sel = -1, step = null, busy = false, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
 
@@ -94,7 +94,7 @@ function draw() {
   if (path && !busy) h = `<svg class="path" viewBox="0 0 11 11"><polyline points="${path.map(s => `${s % 11 + .5},${(s / 11 | 0) + .5}`).join(" ")}"/></svg>` + h;
   $("men").innerHTML = h;
   drawClock(); $("foes").textContent = D.cells.filter(s => V.b[s] > 3).length;
-  { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = level[0].toUpperCase() + level.slice(1);
+  { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? "chest"], carrying = p && held === me;
   const pic = p ? PIC[p] : looking === "door" || looking === "stone" ? null : "chest";
   $("info").innerHTML = `${pic ? img(pic) : "<span></span>"}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : w.short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
@@ -217,17 +217,17 @@ $("over").addEventListener("click", e => {
   if (a === "level") { if (CLOCK[v] && v !== level && past.length && !done()) return fromStart(v); setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
-const NAME = { easy: "Easy", normal: "Normal", hard: "Hard" }, CHEST = { easy: "Wooden chest", normal: "Silver chest", hard: "Prism chest" };
-const LEVEL = { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Normal they see your next move, but they slip now and then. The Assassin doesn't. You get 2 take backs a game.", hard: `On Hard they look further ahead and don't slip. There are no take backs, and you have ${CLOCK.hard / 60} minutes for the whole raid. The clock runs only on your turns.` };
+const NAME = { easy: "Easy", normal: "Medium", hard: "Hard" }, CHEST = { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest" };
+const LEVEL = { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Medium they see your next move, but they slip now and then. The Assassin doesn't. You get 2 take backs a game.", hard: `On Hard they look further ahead and don't slip. There are no take backs, and you have ${CLOCK.hard / 60} minutes for the whole raid. The clock runs only on your turns.` };
 function setLevel(v) { if (v === level) return; const over = done(); level = v; if (!over) wind(); news = past.length ? news : idle(); keep(); draw(); }
 /** A level with a clock is played from turn 1, so nobody can think on Easy and finish on Hard. */
 function fromStart(v) {
-  const n = level[0].toUpperCase() + level.slice(1), h = v[0].toUpperCase() + v.slice(1);
+  const n = NAME[level], h = NAME[v];
   sheet(`<div class="top"><h2>Start over on ${h}?</h2></div><p>${h} is played from turn 1, with ${CLOCK[v] / 60} minutes on the clock and no take backs. The raid you're in now ends.</p><button class="btn main" data-do="over:${v}">Start over on ${h}</button><button class="btn" data-do="close">Keep playing on ${n}</button>`);
 }
 function menu() {
   sheet(`<div class="top"><h2>Menu</h2><button class="round" data-do="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <p>${LEVEL[level]} Win to get the ${CHEST[level].toLowerCase()}.</p><div class="lv">${["easy", "normal", "hard"].map(l => `<button class="btn" data-do="level:${l}" aria-pressed="${l === level}">${l[0].toUpperCase() + l.slice(1)}</button>`).join("")}</div>
+  <p>${LEVEL[level]} Win to get the ${CHEST[level].toLowerCase()}.</p><div class="lv">${["easy", "normal", "hard"].map(l => `<button class="btn" data-do="level:${l}" aria-pressed="${l === level}">${NAME[l]}</button>`).join("")}</div>
   <button class="btn" data-do="guide">How to play</button><button class="btn" data-do="sound">Sound is ${SOUND.on ? "on" : "off"}</button><button class="btn main" data-do="new">Restart the level</button>`);
 }
 function guide() {
@@ -254,7 +254,7 @@ function card(kind, fromGuide) {
 function ending(won) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
   const next = { easy: "normal", normal: "hard" }[level];
-  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${level[0].toUpperCase() + level.slice(1)}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button>`
+  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${NAME[level]}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button>`
     : `${img("chest")}<h2>${late ? "Time's up" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
 }
 // ---- The prize. The app keeps it, after the server has gone over the raid; this only shows how that's going. ----
@@ -271,9 +271,10 @@ const PRIZE = {
   refused: c => `<p>This raid couldn't be checked, so the ${c} wasn't given.</p>`,
 };
 function showPrize() { const e = $("prize"); if (e && prize) e.innerHTML = PRIZE[prize.state](CHEST[prize.level ?? level].toLowerCase()); }
-/** Stage 1: the title, then the mission. Only when the page opens: a restart goes straight to the board. */
+/** Stage 1: the title, where a level is chosen, then the mission. Only when the page opens: a restart goes straight to the board. */
+const TELL = { easy: "Take back as often as you like.", normal: `${BACKS.normal} take backs.`, hard: `${CLOCK.hard / 60} minute clock, no take backs.` };
 async function begin() {
-  const levels = Object.keys(NAME).map(id => ({ id, name: NAME[id], prize: CHEST[id], on: id === level, won: HOST.won.includes(id) }));
+  const levels = Object.keys(NAME).map(id => ({ id, name: NAME[id], prize: CHEST[id], line: TELL[id], won: HOST.won.includes(id) }));
   if (await missionScene(QUEST, levels, setLevel) === "guide") guide();
 }
 function fresh() { prize = null; run++; asked++; busy = false; sel = -1; step = null; trail = []; path = null; looking = null; used = 0; wind(); replay([]); news = idle(); keep(); draw(); }

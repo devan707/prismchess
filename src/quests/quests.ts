@@ -1,12 +1,13 @@
 import cover from "@/assets/quests/dungeon-raid.webp";
 import { badgeOf, type Badge } from "@/lib/badges";
 
-// Quests: one player against the computer, with a story and a chest to win on each level.
+// Chess Quests: one player against the computer, with a story and a chest to win on each level.
 // A new one is a drawing in frame/dungeons.js, an entry here, and its badges.
 
+/** "normal" is Medium on the screen. The id stays, because raids and badges are kept under it. */
 export const LEVELS = ["easy", "normal", "hard"] as const;
 export type Level = (typeof LEVELS)[number];
-export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Medium", hard: "Hard" };
 
 export interface Quest {
   id: string;

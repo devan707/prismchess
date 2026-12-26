@@ -246,14 +246,14 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
-const NEW = { easy: "Easy", normal: "Normal", hard: "Hard" } as const;
+const NEW = { easy: "Easy", normal: "Medium", hard: "Hard" } as const;
 /** A real won raid without its last move, so the end can be seen without playing a whole one. */
 const almost = (l: keyof typeof NEW) => page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",${safe(JSON.stringify({ drawing: DUNGEONS[0].map.join("|"), past: (wins as Record<string, number[]>)[l].slice(0, -1), level: l, used: 0, left: l === "hard" ? 90000 : null, over: false }))});location.replace("/quests/dungeon-raid")</script>`);
-const tries = () => page(`<h1>Quests, test copy</h1><p>Everything here is made up, and nothing touches the live game.</p>
-<a class="b" href="/players?as=out&to=/lobby">1. Look as a visitor<br><small>The Play tab as someone new sees it. Scroll to Quests.</small></a>
+const tries = () => page(`<h1>Chess Quests, test copy</h1><p>Everything here is made up, and nothing touches the live game.</p>
+<a class="b" href="/players?as=out&to=/lobby">1. Look as a visitor<br><small>The Play tab as someone new sees it. Scroll down to Chess Quests.</small></a>
 <a class="b" href="/players?as=1&to=/lobby">2. Play with an account<br><small>You're Test Player, who has no chests yet.</small></a>
 <a class="b" href="/try?almost=easy">3. One move from winning<br><small>Tap the hero with the chest, then the door. Works for whoever you are in 1 or 2.</small></a>
-<p>The same on <a href="/try?almost=normal">Normal</a> and <a href="/try?almost=hard">Hard</a>. It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
+<p>The same on <a href="/try?almost=normal">Medium</a> and <a href="/try?almost=hard">Hard</a>. It all resets when the copy goes to sleep, after about 15 minutes without use.</p>`);
 async function startAt(u: URL): Promise<Response> {
   const m = u.searchParams.get("m") ?? "wait", as = /^[1-9ab]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
   const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
