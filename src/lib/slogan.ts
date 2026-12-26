@@ -1,6 +1,7 @@
 /** What Prism Chess is, in one line and one more. Every place that says it reads it
- *  from here: Home, the page title, search results and shared links.
- *  `public/manifest.webmanifest` and `public/og-banner.jpg` can't, so change them too.
+ *  from here: Home, sign-up, the page title, search results and shared links.
+ *  `public/manifest.webmanifest`, `public/og-banner.jpg` and the loading screen's drawn
+ *  letters (src/components/shell/loading-tagline.ts) can't, so change them too.
  *
  *  The second line only promises what players can change today. "The rules" can go in
  *  once whole-game rule switches exist. */
