@@ -26,6 +26,10 @@ export interface MoveStep {
     | { kind: "relative"; rel: StepDirRel };
   distance: number | "unlimited";  // 1..3 or "unlimited"
   jumps: boolean;                  // ignore intervening pieces
+  /** Goes the whole distance or not at all, and only when nothing is in the way.
+   *  Counts on a single step of 2 or more squares that doesn't jump. Without it,
+   *  such a step can stop sooner. */
+  exact?: boolean;
   /** Whether this step can capture an enemy on the landing square.
    *  For multi-step chains, only the final step's flag is used. */
   captures: boolean;
@@ -137,7 +141,8 @@ function offsetKey(o: Offset) { return `${o.dr},${o.dc}`; }
 
 /**
  * Compile a chain of MoveSteps into a MovementSpec.
- * - One step, unlimited distance, no jump   -> slide direction(s)
+ * - One step, no jump, unlimited or 2+      -> slide direction(s), `exact` when it
+ *   must go the whole distance
  * - Otherwise                                -> precomputed leap endpoints
  *   (path validation is left to the runtime; for v1 we require either a
  *    single step or all steps to be jumping so we don't have to track
@@ -167,7 +172,7 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
       const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc }));
       moveSpec = { slides };
     } else if (typeof s.distance === "number" && s.distance > 1 && !s.jumps) {
-      const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc, max: s.distance as number }));
+      const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc, max: s.distance as number, ...(s.exact ? { exact: true } : {}) }));
       moveSpec = { slides };
     } else {
       const dist = s.distance === "unlimited" ? 1 : s.distance;
