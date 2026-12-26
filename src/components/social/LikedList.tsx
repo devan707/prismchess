@@ -57,7 +57,7 @@ export function LikedList() {
   if (!games.length && !pieces.length && !mine.length) {
     return (
       <EmptyState art="nothing" title="Nothing here yet" line="Tap the heart on a game or a piece to keep it here. Only you can see this list.">
-        <Button asChild variant="outline"><Link to="/discover">Find games</Link></Button>
+        <Button asChild variant="outline"><Link to="/discover" search={{ show: "games" }}>Find games</Link></Button>
         <Button asChild variant="outline"><Link to="/pieces">Find pieces</Link></Button>
       </EmptyState>
     );

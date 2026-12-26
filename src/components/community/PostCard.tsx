@@ -1,0 +1,86 @@
+import { Link, useLocation } from "@tanstack/react-router";
+import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
+import { PostBody } from "@/components/announcements/PostBody";
+import { Byline, TopicLabels } from "@/components/forum/parts";
+import { MessageSquare, Share2 } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import type { TopicItem } from "@/lib/feed.functions";
+import { openShare } from "@/lib/social-store";
+import { when } from "@/lib/when";
+import { short } from "@/lib/post";
+import { BoardInPost, OwnGameInPost, SharedInPost } from "./Attached";
+import { PostMenu } from "./PostMenu";
+import { Reactions } from "./Reactions";
+import type { ReactionCode } from "@/lib/reactions";
+
+/** What goes with a post: a board, a game or a piece. */
+export function WithPost({ topicId, card, board, own, joinTo }: { topicId: string; card: TopicItem["shared"]; board: TopicItem["board"]; own: string | null; joinTo?: string }) {
+  const { href } = useLocation();
+  if (board && !(board.own && joinTo)) return <BoardInPost topicId={topicId} meta={board} />;
+  if (card) return <SharedInPost card={card} />;
+  if (!own && !board) return null;
+  return (
+    <OwnGameInPost
+      topicId={topicId}
+      name={own ?? board!.name}
+      join={joinTo && <Button asChild variant="outline"><Link to={joinTo as never} search={{ redirect: href } as never}>Sign in to play</Link></Button>}
+    />
+  );
+}
+
+/** Heart and reactions, replies, and share, under every post. */
+export function PostFoot({ post, title, replies, onTap, joinTo, here }: {
+  post: TopicItem | { id: string; like_count: number; liked_by_me: boolean; reactions: TopicItem["reactions"]; mine: ReactionCode[] };
+  title: string;
+  replies: number;
+  onTap: (code: ReactionCode | "heart") => void;
+  joinTo?: string;
+  /** Its own page, with the replies right below. */
+  here?: boolean;
+}) {
+  const said = `${replies} ${replies === 1 ? "reply" : "replies"}`;
+  const inside = <><MessageSquare className="h-4 w-4" aria-hidden /> {replies > 0 && short(replies)}</>;
+  return (
+    <div className="flex items-start justify-between gap-2 px-3 pb-2 pt-2">
+      <div className="min-w-0 pt-1.5"><Reactions post={post} what="post" onTap={onTap} joinTo={joinTo} /></div>
+      <div className="-mr-2 flex shrink-0">
+        {here
+          ? <a href="#replies" aria-label={said} className="act">{inside}</a>
+          : <Link to="/forum/$topicId" params={{ topicId: post.id }} hash="replies" aria-label={said} className="act">{inside}</Link>}
+        <button type="button" className="act" aria-label={`Share "${title}"`} onClick={() => openShare({ name: title, path: `/forum/${post.id}` })}><Share2 className="h-4 w-4" aria-hidden /></button>
+      </div>
+    </div>
+  );
+}
+
+/** A player's post in the feed, whole, with what goes with it. */
+export function PostCard({ post: p, onTap, joinTo, onBlocked, staff, isStaff }: {
+  post: TopicItem;
+  onTap: (code: ReactionCode | "heart") => void;
+  joinTo?: string;
+  onBlocked: () => void;
+  isStaff: boolean;
+  staff: AdminAction[];
+}) {
+  const open = { to: "/forum/$topicId" as const, params: { topicId: p.id } };
+  // An older post came back because someone answered.
+  const back = p.answered_at && Date.parse(p.answered_at) - Date.parse(p.created_at) > 6 * 3_600_000;
+  return (
+    <article className="prism-panel rounded-xl border">
+      <div className="flex items-start gap-1 pl-3 pr-1 pt-2.5">
+        <div className="min-w-0 flex-1"><Byline author={p.author} at={p.created_at} edited={p.edited} /></div>
+        <AdminMenu show={isStaff} actions={staff} />
+        {!joinTo && <span className="-mt-1.5"><PostMenu kind="topic" id={p.id} own={p.own} author={p.author_id} name={p.author?.name ?? "this player"} onBlocked={onBlocked} /></span>}
+      </div>
+      <div className="px-3 pt-2">
+        <TopicLabels kind={null} featured={p.featured} />
+        <h3 className="title-card break-words text-base"><Link {...open} className="hover:underline">{p.title}</Link></h3>
+        {p.body && <div className="mt-1 break-words text-foreground/85"><PostBody body={p.cut ? `${p.body.replace(/\s+\S*$/, "")}…` : p.body} /></div>}
+        {p.cut && <Link {...open} className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Read the rest</Link>}
+      </div>
+      {(p.board || p.shared || p.own_board) && <div className="mt-3 px-3"><WithPost topicId={p.id} card={p.shared} board={p.board} own={p.own_board} joinTo={joinTo} /></div>}
+      {back && <Link {...open} hash="replies" className="mx-3 mt-1 inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground">New reply {when(p.answered_at!)}</Link>}
+      <PostFoot post={p} title={p.title} replies={p.replies} onTap={onTap} joinTo={joinTo} />
+    </article>
+  );
+}

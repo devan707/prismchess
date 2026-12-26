@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { badgesByPlayer } from "@/lib/badges.functions";
+import { MOST_MOVES, type BoardMeta } from "@/lib/board-post";
+import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reactions";
+import { withoutBlocked } from "@/lib/reply-tree";
 import { UPDATES_CATEGORY } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
 import type { Database } from "@/integrations/supabase/types";
@@ -64,6 +67,18 @@ async function blockedBy(ctx: Ctx): Promise<Set<string>> {
 export const preview = (body: string, length = 240) =>
   body.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim().slice(0, length);
 
+/** My reactions in one topic: to it, and to its replies. */
+async function myReactions(ctx: Ctx, topicId: string, replyIds: string[]): Promise<(id: string) => ReactionCode[]> {
+  const { data } = await ctx.supabase.from("forum_reactions").select("topic_id, reply_id, code").eq("user_id", ctx.userId).order("id", { ascending: false }).limit(2000);
+  const here = new Set([topicId, ...replyIds]);
+  const mine = new Map<string, ReactionCode[]>();
+  for (const r of data ?? []) {
+    const id = (r.topic_id ?? r.reply_id) as string;
+    if (here.has(id) && isReaction(r.code)) mine.set(id, [...(mine.get(id) ?? []), r.code]);
+  }
+  return (id) => mine.get(id) ?? [];
+}
+
 const ListInput = (input: unknown) =>
   z
     .object({ category: z.string().min(1).max(40).optional(), page: z.number().int().min(0).max(500).optional() })
@@ -77,7 +92,7 @@ export const listTopics = createServerFn({ method: "GET" })
     const from = (data.page ?? 0) * TOPICS_PER_PAGE;
     let q = context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, update_kind, shared_design, shared_design_name, shared_piece_id, shared_builtin_id, shared_game:published_games!forum_topics_shared_game_id_fkey(name, is_hidden)")
+      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, update_kind, shared_design, shared_design_name, shared_piece_id, shared_builtin_id, board:shared_position->meta, shared_game:published_games!forum_topics_shared_game_id_fkey(name, is_hidden)")
       .order("is_pinned", { ascending: false })
       .order("last_activity_at", { ascending: false })
       .order("id")
@@ -102,9 +117,9 @@ export const listTopics = createServerFn({ method: "GET" })
     const ours = await oursByName();
     return {
       more,
-      topics: topics.map(({ body, shared_game, ...t }) => ({
+      topics: topics.map(({ body, shared_game, board, ...t }) => ({
         ...t,
-        shared_design_name: t.shared_design_name ?? (shared_game && !shared_game.is_hidden ? shared_game.name : ours(t.shared_builtin_id)),
+        shared_design_name: t.shared_design_name ?? (shared_game && !shared_game.is_hidden ? shared_game.name : ours(t.shared_builtin_id)) ?? (board as unknown as BoardMeta | null)?.name ?? null,
         preview: preview(body),
         author: authors[t.author_id] ?? null,
         liked_by_me: liked.has(t.id),
@@ -118,7 +133,7 @@ export const getTopic = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase")
+      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase, reaction_counts, board:shared_position->meta")
       .eq("id", data.topicId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -126,13 +141,13 @@ export const getTopic = createServerFn({ method: "GET" })
 
     const { data: all, error: rErr } = await context.supabase
       .from("forum_replies")
-      .select("id, body, author_id, like_count, created_at, edited_at, is_hidden, shared_game_id, shared_piece_id, shared_builtin_id")
+      .select("id, body, author_id, like_count, created_at, edited_at, is_hidden, shared_game_id, shared_piece_id, shared_builtin_id, under, reaction_counts")
       .eq("topic_id", data.topicId)
       .order("created_at", { ascending: true })
       .limit(1000);
     if (rErr) throw new Error(rErr.message);
     const blocked = await blockedBy(context);
-    const replies = (all ?? []).filter((r) => !blocked.has(r.author_id));
+    const replies = withoutBlocked(all ?? [], blocked);
 
     const authors = await authorsOf(context, [context.userId, topic.author_id, ...replies.map((r) => r.author_id)]);
     // Every like this person gave in this topic. Asked for by person, so a long
@@ -144,17 +159,23 @@ export const getTopic = createServerFn({ method: "GET" })
     const liked = new Set((likes ?? []).map((l) => l.target_id));
 
     const { sharedCards } = await import("./shared-cards.server");
-    const cardOf = await sharedCards([topic, ...replies]);
+    const [cardOf, mine] = await Promise.all([sharedCards([topic, ...replies]), myReactions(context, topic.id, replies.map((r) => r.id))]);
+    const { reaction_counts, ...rest } = topic;
     return {
       me: authors[context.userId] ?? null,
       hidden: (all ?? []).length - replies.length,
       topic: {
-        ...topic,
+        ...rest,
+        board: rest.board as unknown as BoardMeta | null,
+        reactions: readCounts(reaction_counts),
+        mine: mine(topic.id),
         author: authors[topic.author_id] ?? null,
         liked_by_me: liked.has(topic.id),
         shared: cardOf(topic) as SharedCard | null,
       },
-      replies: replies.map((r) => ({ ...r, author: authors[r.author_id] ?? null, liked_by_me: liked.has(r.id), shared: cardOf(r) as SharedCard | null })),
+      replies: replies.map(({ reaction_counts: counts, ...r }) => ({
+        ...r, author: authors[r.author_id] ?? null, liked_by_me: liked.has(r.id), shared: cardOf(r) as SharedCard | null, reactions: readCounts(counts), mine: mine(r.id),
+      })),
     };
   });
 
@@ -205,7 +226,7 @@ export const readTopic = createServerFn({ method: "GET" })
     const { data: raw, error } = await (await visitor()).rpc("public_forum_topic", { _id: data.topicId });
     if (error) throw new Error(error.message);
     if (!raw) return null;
-    const { replies, author_name, edited, shared_piece: _piece, ...topic } = raw as any;
+    const { replies, author_name, edited, shared_piece: _piece, reaction_counts, ...topic } = raw as any;
     void _piece;
     const { sharedCards } = await import("./shared-cards.server");
     const cardOf = await sharedCards([topic, ...replies]);
@@ -218,8 +239,12 @@ export const readTopic = createServerFn({ method: "GET" })
         ...post({ author_name, edited, created_at: topic.created_at }),
         shared_design: null,
         shared: cardOf(topic),
+        reactions: readCounts(reaction_counts),
+        mine: [],
       },
-      replies: replies.map((r: any) => ({ id: r.id, body: r.body, created_at: r.created_at, like_count: r.like_count, ...post(r), shared: cardOf(r) })),
+      replies: replies.map((r: any) => ({
+        id: r.id, body: r.body, created_at: r.created_at, like_count: r.like_count, under: r.under ?? [], ...post(r), shared: cardOf(r), reactions: readCounts(r.reaction_counts), mine: [],
+      })),
     };
   });
 
@@ -229,14 +254,20 @@ export const createTopic = createServerFn({ method: "POST" })
     z
       .object({
         title: Title,
-        body: Body,
+        body: z.string().trim().max(8000),
         isFeatured: z.boolean().optional(),
         sharedDesign: z.object({ design: z.unknown(), name: z.string().min(1).max(80) }).optional(),
         shared: Shared.optional(),
+        /** A moment from one of their finished games. */
+        board: z.object({ source: z.enum(["solo", "multiplayer"]), id: Id, move: z.number().int().min(0).max(MOST_MOVES), puzzle: z.boolean() }).optional(),
       })
+      .refine((d) => d.body || d.sharedDesign || d.shared || d.board, "Write something, or add a board, a game or a piece.")
+      .refine((d) => [d.sharedDesign, d.shared, d.board].filter(Boolean).length <= 1, "Add one thing at a time.")
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Read from the game itself, so a post can't claim a board that never was.
+    const board = data.board && await (await import("./board-post.server")).boardFromGame(context.userId, data.board);
     // The database ignores "featured" from anyone who isn't staff.
     const { data: row, error } = await context.supabase
       .from("forum_topics")
@@ -253,6 +284,15 @@ export const createTopic = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    if (board) {
+      const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+      const { error: lost } = await db.from("forum_topics").update({ shared_position: board as unknown as Json }).eq("id", row.id);
+      // Without its board the post says nothing.
+      if (lost) {
+        await db.from("forum_topics").delete().eq("id", row.id);
+        throw new Error("Couldn't add that board. Try again.");
+      }
+    }
     return { id: row.id };
   });
 
@@ -292,20 +332,23 @@ export const deletePost = createServerFn({ method: "POST" })
 
 export const createReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ topicId: Id, body: Body, shared: Shared.optional() }).parse(input))
+  .inputValidator((input: unknown) => z.object({ topicId: Id, body: Body, shared: Shared.optional(), answers: Id.optional() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const { data: said, error } = await context.supabase
       .from("forum_replies")
-      .insert({ topic_id: data.topicId, body: data.body, author_id: context.userId, ...sharedColumn(data.shared) });
+      // The database works out where an answer stands.
+      .insert({ topic_id: data.topicId, body: data.body, author_id: context.userId, under: data.answers ? [data.answers] : [], ...sharedColumn(data.shared) })
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
     // The reply is saved. A failed notice must never fail it.
     try {
       const { notifyTopic } = await import("./forum-notices.server");
-      await notifyTopic(data.topicId, context.userId);
+      await notifyTopic(data.topicId, context.userId, data.answers);
     } catch (e) {
       console.warn("[forum] reply notice failed:", (e as Error).message);
     }
-    return { ok: true };
+    return { id: said.id };
   });
 
 /** Topics to put a game or piece into: the latest ones, or those whose title has these words.
@@ -354,4 +397,20 @@ export const toggleLike = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     return { liked: true };
+  });
+
+/** Sets one of my reactions, so asking twice changes nothing. */
+export const react = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ targetType: z.enum(["topic", "reply"]), targetId: Id, code: z.enum(REACTIONS.map((r) => r.code) as [ReactionCode, ...ReactionCode[]]), on: z.boolean() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const column = data.targetType === "topic" ? "topic_id" : "reply_id";
+    const table = context.supabase.from("forum_reactions");
+    const { error } = data.on
+      ? await table.insert({ [column]: data.targetId, user_id: context.userId, code: data.code } as { user_id: string; code: string })
+      : await table.delete().eq(column, data.targetId).eq("user_id", context.userId).eq("code", data.code);
+    if (error && error.code !== "23505") throw new Error(error.code === "42501" ? "Your account can't do that right now." : error.message);
+    return { on: data.on };
   });
