@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { did } from "@/lib/levels";
 import { createReply, topicsToShareIn } from "@/lib/forum.functions";
 import type { Post } from "@/lib/post";
 import { when } from "@/lib/when";
@@ -38,6 +39,7 @@ export function PostInTopic({ post, name, onBack, onClose }: { post: Post; name:
     try {
       await createReply({ data: { topicId: topic.id, body: body.trim(), shared: { kind: post.kind, id: post.id } as { kind: "builtin"; id: string } } });
       onClose();
+      did("You replied");
       toast.success("Posted in the forum", { action: { label: "See it", onClick: () => void navigate({ to: "/forum/$topicId", params: { topicId: topic.id }, hash: "replies" }) } });
     } catch (err) {
       toast.error(errorText(err));

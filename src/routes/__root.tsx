@@ -16,6 +16,7 @@ import { MatchNotices } from "@/components/multiplayer/MatchNotices";
 import { AppShell } from "@/components/shell/AppShell";
 import { SocialHost } from "@/components/social/SocialHost";
 import { AskHost } from "@/components/ui/ask";
+import { LevelNews } from "@/components/levels/LevelNews";
 import { KeepWaitingBadge } from "@/components/badges/KeepWaitingBadge";
 import { TermsGate } from "@/components/TermsGate";
 import { Button } from "@/components/ui/button";
@@ -175,6 +176,7 @@ function RootComponent() {
       <SocialHost />
       <AskHost />
       <MatchNotices />
+      <LevelNews />
     </QueryClientProvider>
   );
 }

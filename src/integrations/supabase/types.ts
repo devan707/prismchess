@@ -1022,6 +1022,12 @@ export type Database = {
         }
         Relationships: []
       }
+      player_levels: {
+        Row: { level: number; points: number; user_id: string }
+        Insert: { level?: number; points?: number; user_id: string }
+        Update: { level?: number; points?: number; user_id?: string }
+        Relationships: []
+      }
       piece_ability_requests: {
         Row: {
           admin_note: string | null
@@ -1596,6 +1602,11 @@ export type Database = {
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       count_play: { Args: { _who: string; _player: string | null; _game_id: string | null; _builtin_id: string | null; _piece_def_ids: string[] }; Returns: undefined }
+      count_play_for_makers: { Args: { _who: string; _player: string | null; _game_id: string | null; _builtin_id: string | null; _piece_def_ids: string[] }; Returns: { maker: string; kind: string; name: string; link: string }[] }
+      notice_plays: { Args: { _maker: string; _kind: string; _name: string; _link: string }; Returns: undefined }
+      refresh_player: { Args: { _user: string; _all_sets?: number; _quiet?: boolean }; Returns: Json }
+      check_in: { Args: { _user: string; _set?: string; _all_sets?: number }; Returns: Json }
+      badge_counts: { Args: { _user: string }; Returns: Json }
       claim_badge: { Args: { _badge: string }; Returns: string | null }
       claim_play_notices: {
         Args: { _limit?: number }

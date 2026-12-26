@@ -115,10 +115,11 @@ export const readFeed = createServerFn({ method: "POST" })
     const topicIds = of("topic").map((t) => t.id);
     const about = (k: "game_id" | "piece_id") => [...new Set(said.flatMap((c) => (c[k] ? [c[k]] : [])))];
     const none = { data: [] as never[] };
-    const [cardOf, people, badges, tops, offGames, offPieces, reported, likes, mine] = await Promise.all([
+    const [cardOf, people, badges, levels, tops, offGames, offPieces, reported, likes, mine] = await Promise.all([
       sharedCards([...of("topic"), ...said.map(refs)]),
       publicProfiles([...of("topic"), ...of("game"), ...of("piece"), ...said, ...(featured.data ?? [])].map((x) => x.author_id)),
       me ? import("@/lib/badges.functions").then((b) => b.badgesByPlayer(db, of("topic").map((t) => t.author_id))) : ({} as Record<string, string[] | undefined>),
+      me ? import("@/lib/badges.functions").then((b) => b.levelsByPlayer(db, of("topic").map((t) => t.author_id))) : ({} as Record<string, number | undefined>),
       parents.length ? db.from("game_comments").select("id, author_id").in("id", parents).eq("is_hidden", false) : none,
       about("game_id").length ? db.from("published_games").select("id").in("id", about("game_id")).eq("comments_off", true) : none,
       about("piece_id").length ? db.from("custom_pieces").select("id").in("id", about("piece_id")).eq("comments_off", true) : none,
@@ -140,7 +141,7 @@ export const readFeed = createServerFn({ method: "POST" })
       const p = people.get(id);
       if (!p) return { id: null, username: null, name: "New player", avatar: null, avatar_url: null };
       const name = clean(p.display_name || p.username);
-      return me ? { id, username: p.username, name, avatar: p.avatar, avatar_url: faces.get(id) ?? null, badges: badges[id] } : { id: null, username: null, name, avatar: null, avatar_url: null };
+      return me ? { id, username: p.username, name, avatar: p.avatar, avatar_url: faces.get(id) ?? null, badges: badges[id], level: levels[id] ?? 1 } : { id: null, username: null, name, avatar: null, avatar_url: null };
     };
     const gameCard = (g: NonNullable<typeof games.data>[number]): FeedGame => {
       const { author_id, rows, cols, ...rest } = g;

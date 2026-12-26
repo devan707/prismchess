@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
+import { LevelTag } from "@/components/levels/LevelTag";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +36,7 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
           ) : (
             <span className="truncate">{author?.name ?? "Former player"}</span>
           )}
+          <LevelTag level={author?.level} />
           <NameBadges ids={author?.badges} />
         </div>
         <time dateTime={at} title={new Date(at).toLocaleString()}>{when(at)}</time>
