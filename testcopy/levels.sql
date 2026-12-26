@@ -19,3 +19,8 @@ insert into player_badges(user_id, badge, earned_at) values ('00000000-0000-4000
 insert into notifications(user_id, kind, title, body, link, created_at) values
   ('00000000-0000-4000-8000-000000000001', 'new_badge', 'New badge: Played by 10', '10 people play your game', '/badges', now() - interval '2 hours'),
   ('00000000-0000-4000-8000-000000000001', 'made_played', 'Your game was played 6 times. +12', 'Ferret Frenzy', '/g/ferret-frenzy-p4rnq', now() - interval '2 hours');
+
+-- The old welcome note would cover the first page someone opens.
+update announcements set active = false;
+update profiles p set avatar = v.a from (values (1, 'piece:w:animals/fox'), (2, 'piece:b:animals/raven'), (3, 'piece:w:animals/frog'), (4, 'piece:b:animals/owl'), (5, 'piece:w:medieval-and-war/jester'), (6, 'piece:b:animals/lion'), (7, 'piece:w:medieval-and-war/plumed-helmet')) v(n, a)
+  where p.id = ('00000000-0000-4000-8000-00000000000' || v.n)::uuid;

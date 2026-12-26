@@ -247,8 +247,8 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 const STEPS: Array<[string, string, string]> = [
   ["/levels", "1. Your page", "You're Test Player, Level 3 and 2 points from Level 4. Your points and newest badges are near the top."],
   ["/players?as=1&to=/badges", "2. All the badges", "What you have, what's left, and how to get it. Tap any badge."],
-  ["/levels?to=win", "3. Reach Level 4", "Your queen to g7 wins the game. Then tap Back to variants, and your new level shows."],
-  ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f102", "4. Levels by names", "In the forum, on the feed and under comments."],
+  ["/levels?to=win", "3. Reach Level 4", "Your queen to g7 wins the game. Then tap Leave, and your new level shows."],
+  ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f101", "4. Levels by names", "In the forum, on the feed and under comments."],
   ["/players?as=1&to=/u/mossy_rook", "5. Someone else's page", "Everyone sees a player's level, points and badges."],
   ["/players?as=1&to=/points", "6. How to get points", "What gives points, and how many each level takes."],
 ];
