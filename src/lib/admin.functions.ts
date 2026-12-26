@@ -46,6 +46,7 @@ export const adminDeleteForumTopic = createServerFn({ method: "POST" })
     await assertMod(context);
     const { error } = await context.supabase.from("forum_topics").delete().eq("id", data.topicId);
     if (error) throw new Error(error.message);
+    await (await import("@/lib/art.server")).purgePostPictures(data.topicId).catch(() => {});
     await log(context, "forum_topic.delete", "forum_topic", data.topicId);
     return { ok: true };
   });

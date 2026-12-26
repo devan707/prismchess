@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { createTopic } from "@/lib/forum.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,16 +12,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Check, Gamepad2, Sparkles, Swords, X } from "@/components/icons";
+import { Check, Gamepad2, ImagePlus, Sparkles, Swords, X } from "@/components/icons";
 import { toast } from "sonner";
 import { SharedInPost } from "@/components/community/Attached";
 import { BoardPicker, type PickedBoard } from "@/components/community/BoardPicker";
 import { forgetFeed } from "@/components/community/feed-store";
 import { LiveBoard } from "@/components/community/LiveBoard";
+import { PostVideoPlayer } from "@/components/community/PostMedia";
 import { PiecePicker } from "@/components/community/PiecePicker";
 import { GameCover } from "@/components/GameCover";
 import { GamePicker } from "@/components/play/GamePicker";
 import type { GamePick } from "@/lib/game-picks";
+import { uploadArt } from "@/lib/art.functions";
+import { wholePicture } from "@/lib/image-edit";
+import { MOST_POST_PICTURES, POST_PICTURE_SIZE, videoIn } from "@/lib/post-media";
 import { findPlayable } from "@/lib/playable";
 import type { Post } from "@/lib/post";
 import type { SharedCard } from "@/lib/shared-cards.server";
@@ -57,6 +61,9 @@ function readShare(): PendingShare | null {
   }
 }
 
+/** A picture on its way into the post. */
+type Pic = { url: string; blob: Blob; sent?: { id: string; shown: boolean } };
+
 function NewTopicPage() {
   const navigate = useNavigate();
   const create = useServerFn(createTopic);
@@ -71,6 +78,14 @@ function NewTopicPage() {
   const [busy, setBusy] = useState(false);
   const [me, setMe] = useState<{ name: string } | null>(null);
   const added = !!share || !!board;
+  const upload = useServerFn(uploadArt);
+  const file = useRef<HTMLInputElement>(null);
+  const [pics, setPics] = useState<Pic[]>([]);
+  const latest = useRef(pics);
+  latest.current = pics;
+  useEffect(() => () => latest.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+  const { video } = videoIn(body);
+
 
   useEffect(() => {
     supabase.rpc("get_my_profile").then(({ data }) => {
@@ -103,15 +118,44 @@ function NewTopicPage() {
     } catch (e) { toast.error(errorText(e)); }
   };
 
+  const addPics = async (files: File[]) => {
+    const room = MOST_POST_PICTURES - pics.length;
+    if (files.length > room) toast.message(`A post can have ${MOST_POST_PICTURES} pictures.`);
+    for (const f of files.slice(0, room)) {
+      try {
+        const blob = await wholePicture(f, POST_PICTURE_SIZE);
+        setPics((all) => [...all, { url: URL.createObjectURL(blob), blob }].slice(0, MOST_POST_PICTURES));
+      } catch (e) { toast.error(errorText(e)); }
+    }
+  };
+  const dropPic = (url: string) => { URL.revokeObjectURL(url); setPics((all) => all.filter((p) => p.url !== url)); };
+  /** One at a time, so they keep their order. One already sent isn't sent again after a problem. */
+  const sendPics = async () => {
+    const sent: NonNullable<Pic["sent"]>[] = [];
+    for (const p of pics) {
+      if (!p.sent) {
+        const form = new FormData();
+        form.set("kind", "post");
+        form.set("file", p.blob, "picture.jpg");
+        const { id, status } = await upload({ data: form });
+        p.sent = { id, shown: status === "approved" };
+      }
+      sent.push(p.sent);
+    }
+    return sent;
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
+      const sent = await sendPics();
       const { id } = await create({
         data: {
           title: title.trim(),
           body: body.trim(),
           isFeatured: featured,
+          pictures: sent.length ? sent.map((p) => p.id) : undefined,
           sharedDesign: share?.design ? { design: share.design, name: share.name } : undefined,
           shared: share?.post ? ({ kind: share.post.kind, id: share.post.id } as never) : undefined,
           board: board ? { source: board.source, id: board.id, move: board.move, puzzle: board.puzzle } : undefined,
@@ -119,6 +163,8 @@ function NewTopicPage() {
       });
       localStorage.removeItem(SHARE_KEY);
       forgetFeed();
+      const waiting = sent.filter((p) => !p.shown).length;
+      if (waiting) toast.message(waiting === 1 ? "Posted. We're looking at one picture first. It shows here once it's approved." : `Posted. We're looking at ${waiting} pictures first. They show here once they're approved.`);
       void navigate({ to: "/forum/$topicId", params: { topicId: id }, replace: true });
     } catch (err) {
       toast.error(errorText(err));
@@ -135,9 +181,24 @@ function NewTopicPage() {
           <Input id="title" required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="body">What do you want to say?{added && <span className="font-normal text-muted-foreground"> (optional)</span>}</Label>
-          <Textarea id="body" required={!added} maxLength={8000} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+          <Label htmlFor="body">What do you want to say?{(added || pics.length > 0) && <span className="font-normal text-muted-foreground"> (optional)</span>}</Label>
+          <Textarea id="body" required={!added && !pics.length} maxLength={8000} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+          <p className="px-1 text-xs text-muted-foreground">For a video, paste its YouTube link here.</p>
         </div>
+        {video && <PostVideoPlayer key={video.id} video={video} />}
+        {pics.length > 0 && (
+          <ul aria-label="Your pictures" className="grid grid-cols-4 gap-2">
+            {pics.map((p, i) => (
+              <li key={p.url} className="relative">
+                <img src={p.url} alt={`Picture ${i + 1}`} className="aspect-square w-full rounded-lg border object-cover" />
+                <button type="button" aria-label={`Remove picture ${i + 1}`} disabled={busy} onClick={() => dropPic(p.url)}
+                  className="absolute right-0 top-0 grid h-11 w-11 place-items-start justify-end p-1"><span className="grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white"><X className="h-4 w-4" aria-hidden /></span></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <input ref={file} type="file" accept="image/*" multiple aria-label="Pictures for your post" className="hidden"
+          onChange={(e) => { void addPics([...(e.target.files ?? [])]); e.target.value = ""; }} />
         <div className="space-y-2">
           {added ? (
             <>
@@ -145,6 +206,7 @@ function NewTopicPage() {
                 <span className="flex min-w-0 items-center gap-1.5 text-sm"><Check className="h-4 w-4 shrink-0" aria-hidden /> Added to your post</span>
                 <Button type="button" variant="ghost" onClick={clear}><X /> Remove</Button>
               </div>
+              {pics.length < MOST_POST_PICTURES && <Button type="button" variant="outline" disabled={busy} onClick={() => file.current?.click()}><ImagePlus /> Add a picture too</Button>}
               {board ? <LiveBoard design={board.design} moves={board.moves} puzzle={board.puzzle} />
                 : share?.card ? <SharedInPost card={share.card} />
                 : <GameCover as="p" id={share!.post ? `pub:${share!.post.id}` : "mine"} name={share!.name} className="aspect-[16/10] rounded-xl border" />}
@@ -152,10 +214,11 @@ function NewTopicPage() {
           ) : (
             <>
               <p id="add" className="px-1 text-sm font-medium">Add something to it</p>
-              <div role="group" aria-labelledby="add" className="grid grid-cols-3 gap-2">
+              <div role="group" aria-labelledby="add" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <button type="button" className="pick" disabled={busy || pics.length >= MOST_POST_PICTURES} onClick={() => file.current?.click()}><ImagePlus className="h-4 w-4" aria-hidden /> Picture</button>
                 {KINDS.map(({ kind, label, Icon }) => <button key={kind} type="button" className="pick" onClick={() => setPicking(kind)}><Icon className="h-4 w-4" aria-hidden /> {label}</button>)}
               </div>
-              <p className="px-1 text-xs text-muted-foreground">A board from a game you played, a whole game, or a piece you made. People can play it right in your post.</p>
+              <p className="px-1 text-xs text-muted-foreground">Up to four pictures. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</p>
             </>
           )}
         </div>
@@ -166,7 +229,7 @@ function NewTopicPage() {
           </label>
         )}
         <PostingAs me={me} />
-        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added)}>
+        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added || pics.length)}>
           {busy ? "Posting…" : "Post"}
         </Button>
       </form>

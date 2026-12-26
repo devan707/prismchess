@@ -68,6 +68,7 @@ import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './rout
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
+import { Route as ApiPublicVideoImgIdRouteImport } from './routes/api/public/video-img.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -374,6 +375,11 @@ const ApiPublicShareImgSplatRoute = ApiPublicShareImgSplatRouteImport.update({
   path: '/api/public/share-img/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVideoImgIdRoute = ApiPublicVideoImgIdRouteImport.update({
+  id: '/api/public/video-img/$id',
+  path: '/api/public/video-img/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -434,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -492,6 +499,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -554,6 +562,7 @@ export interface FileRoutesById {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -616,6 +625,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -674,6 +684,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   id:
     | '__root__'
     | '/'
@@ -735,6 +746,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -774,6 +786,7 @@ export interface RootRouteChildren {
   ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
   ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
+  ApiPublicVideoImgIdRoute: typeof ApiPublicVideoImgIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1191,6 +1204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicShareImgSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/video-img/$id': {
+      id: '/api/public/video-img/$id'
+      path: '/api/public/video-img/$id'
+      fullPath: '/api/public/video-img/$id'
+      preLoaderRoute: typeof ApiPublicVideoImgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1310,6 +1330,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
   ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,
+  ApiPublicVideoImgIdRoute: ApiPublicVideoImgIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

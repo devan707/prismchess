@@ -7,7 +7,7 @@ const DAY = 86_400;
 const WAIT_MS = 15_000;
 
 const RULES = [
-  "You check pictures for a chess game that children also play. Players upload art for chess pieces, game covers and profile pictures.",
+  "You check pictures for a chess game that children also play. Players upload art for chess pieces, game covers and profile pictures, and put pictures in forum posts.",
   "Answer with one word.",
   "FINE: suitable for a twelve-year-old. Fantasy and cartoon art, monsters, skulls, weapons, knights in battle, animals, logos, patterns, landscapes and everyday photos are fine.",
   "NO: nudity or anything sexual, blood and gore, real violence or cruelty, self-harm, drugs, hate symbols, slurs, insults aimed at a group of people, or private details such as a phone number or a home address.",
