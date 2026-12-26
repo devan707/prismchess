@@ -247,7 +247,7 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 const STEPS: Array<[string, string, string]> = [
   ["/players?as=1&to=/discover", "1. The Community feed", "You're Test Player. Posts, new games and pieces, comments, and someone to play."],
   ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f101", "2. A post with a puzzle", "Find the winning move, react, and answer a reply."],
-  ["/players?as=1&to=/forum/new", "3. Write a post", "New: add up to four pictures, or paste a YouTube link. Boards, games and pieces work as before."],
+  ["/players?as=1&to=/forum/new", "3. Write a post", "New: add up to four pictures, or paste a YouTube link. The feed has samples of both."],
   ["/players?as=2&to=/discover", "4. The same feed as someone else", "You're Mossy Rook, who made some of what's in it."],
   ["/players?as=out&to=/discover", "5. Without an account", "Read everything and play the boards. Posting and reacting ask you to sign in."],
   ["/quiet", "6. A quiet day", "Nobody has posted, so the game of the day comes first."],
@@ -449,5 +449,28 @@ Bun.serve<WsData>({
     message(ws, raw) { hear(ws, String(raw)); },
   },
 });
+// Made-up posts with pictures and a video, so they're there to see without adding any.
+async function picturePosts() {
+  const at = (p: string) => Bun.file(new URL(p, import.meta.url)).arrayBuffer();
+  const raid = await at("../public/updates/dungeon-raid.jpg"), knight = await at("./covers/knight-before-christmas.jpg"), banner = await at("../public/og-banner.jpg");
+  const add = async (owner: string, topic: string | null, body: ArrayBuffer, status = "approved") => {
+    const path = `${owner}/post-${randomUUID()}.jpg`;
+    files.set(`piece-images/${path}`, { type: "image/jpeg", body });
+    await sql`insert into public.art_uploads (owner_id, kind, target_id, path, status, bytes) values (${owner}, 'post', ${topic ?? owner}, ${path}, ${status}, ${body.byteLength})`;
+    return path;
+  };
+  const post = async (id: string, by: string, title: string, body: string, minutes: number, list: ArrayBuffer[]) => {
+    await sql`insert into public.forum_topics (id, author_id, title, body, created_at, last_activity_at) values (${id}, ${madeUp(by)}, ${title}, ${body}, now() - ${minutes} * interval '1 minute', now() - ${minutes} * interval '1 minute')`;
+    const pictures = [];
+    for (const [i, b] of list.entries()) pictures.push({ src: `/api/public/piece-img/${await add(madeUp(by), id, b)}`, alt: `picture ${i + 1} in this post` });
+    await sql`update public.forum_topics set pictures = ${pictures} where id = ${id}`;
+  };
+  const f = (n: string) => `00000000-0000-4000-8000-00000000f20${n}`;
+  await post(f("1"), "2", "Got the chest out alive", "Third try, on Medium. The Archer did most of the work.", 20, [raid, knight, banner]);
+  await post(f("2"), "8", "The video that got me started", "Worth the ten minutes.\n\nhttps://www.youtube.com/watch?v=M7lc1UVf-VE", 50, []);
+  await post(f("3"), "1", "My first raid", "Going back in on Hard tomorrow.", 90, [raid]);
+  await add(madeUp("3"), null, knight, "pending");
+}
+await picturePosts().catch((e) => console.error("picture posts:", e.message));
 pollChanges();
 console.log("test copy ready on", PORT);
