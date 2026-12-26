@@ -22,6 +22,8 @@ export interface Looks {
   set: PieceSet;
   board: BoardTheme;
   overrides: VariantArt["looks"];
+  /** The maker's pick for captured pieces, whatever set the player likes. */
+  capture: VariantArt["capture"];
 }
 
 export function useLooks(): Looks {
@@ -32,7 +34,7 @@ export function useLooks(): Looks {
     const set = findSet(mine?.set) ?? findSet(art?.set) ?? findSet(DEFAULT_SET)!;
     const board =
       findBoard(mine?.board) ?? findBoard(art?.board) ?? findBoard(set.board) ?? findBoard("classic")!;
-    return { set, board, overrides: art?.looks };
+    return { set, board, overrides: art?.looks, capture: art?.capture };
   }, [art, asMade, prefs]);
 }
 

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { SLOGAN } from "@/lib/slogan";
 import logoUrl from "@/assets/logo.webp";
 import { AppShell } from "@/components/shell/AppShell";
 import { RESET_PATH } from "@/lib/password-reset";
@@ -166,7 +167,8 @@ function AuthPage() {
     <AppShell title={tab === "signup" ? "Create an account" : "Sign in"} back="/" width="narrow" actions={<span />}>
         <div className="mb-5 text-center">
           <img src={logoUrl} alt="" width={112} height={112} className="mx-auto h-28 w-28" />
-          <p className="mt-2 text-sm text-muted-foreground">Save your games, play friends, and share what you make.</p>
+          <p className="mt-1 font-display text-xl font-bold">{SLOGAN}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Save your games, play friends, and share what you make.</p>
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>

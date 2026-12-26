@@ -1,3 +1,5 @@
+import type { CaptureStyle } from "@/fx/types";
+
 /**
  * How pieces look. Nothing here changes how a piece moves, and nothing under
  * src/game may import from this folder except these types.
@@ -73,4 +75,6 @@ export interface VariantArt {
   board?: string;
   /** One-off looks for single pieces in this variant, by piece id. */
   looks?: Record<string, PieceLook>;
+  /** What becomes of every captured piece in this game. A piece's own pick wins. */
+  capture?: CaptureStyle;
 }

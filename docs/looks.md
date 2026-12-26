@@ -53,6 +53,7 @@ interface Design {
     set?: string;
     board?: string;
     looks?: Record<string, PieceLook>; // by piece id, for this variant only
+    capture?: CaptureStyle; // how taken pieces leave, see attack-animations.md
   };
 }
 ```

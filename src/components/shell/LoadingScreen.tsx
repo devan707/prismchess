@@ -8,6 +8,7 @@ import titleWide from "@/assets/loading/title-wide.webp";
 import wide from "@/assets/loading/wide.webp";
 import { holdLeft } from "@/lib/opening";
 import { TALL_PREVIEW, WIDE_PREVIEW } from "./loading-preview";
+import { LOADING_TAGLINE, LOADING_TAGLINE_HEIGHT } from "./loading-tagline";
 
 /** Marks <html> once the app can be used. The styles below key off it. */
 const READY = "data-app-ready";
@@ -16,6 +17,7 @@ export const APP_STYLES_ID = "pc-styles";
 
 const WIDE = "(min-aspect-ratio: 1/1)";
 const TALL = `not all and ${WIDE}`;
+const WIDEST = Math.max(...LOADING_TAGLINE.map((part) => part.width));
 
 /**
  * Everything the loading screen needs, written into the page itself so it shows
@@ -36,8 +38,10 @@ html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-sc
 #pc-loading{position:fixed;inset:0;z-index:2147483646;background:#0c1113;overflow:hidden;opacity:1;transition:opacity .22s ease-out,visibility 0s linear .22s;animation:pc-giveup 0s linear 12s forwards}
 #pc-loading picture,#pc-loading picture img{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}
-#pc-loading picture.pc-title{inset:auto;left:50%;top:12%;width:min(80%,38vh);height:auto;transform:translate(-50%,-50%)}
-#pc-loading picture.pc-title img{position:static;height:auto;object-fit:contain}
+#pc-loading .pc-title{position:absolute;left:50%;top:12%;width:min(80%,38vh);transform:translate(-50%,-50%)}
+#pc-loading .pc-title :is(picture,img){position:static;height:auto;object-fit:contain}
+#pc-loading .pc-line{position:absolute;top:104%;right:.6%;width:50%;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;column-gap:4%;fill:#e2e8f0;filter:drop-shadow(0 1px 3px #000)}
+#pc-loading .pc-line svg{display:block;min-width:0;height:auto}
 #pc-loading .pc-soft img{filter:blur(14px);transform:scale(1.1)}
 #pc-loading .pc-soft,#pc-loading .pc-bar{animation:pc-in .3s ease-out both}
 #pc-loading .pc-art,#pc-loading .pc-title{opacity:0;transition:opacity .3s ease-out}
@@ -46,7 +50,7 @@ html[data-pc-again] #pc-loading :is(.pc-art,.pc-title){transition-delay:.4s}
 html[data-pc-art] #pc-loading .pc-art,html[data-pc-title] #pc-loading .pc-title{opacity:1}
 #pc-loading .pc-bar{position:absolute;left:50%;top:92.5%;width:70%;aspect-ratio:16/1;transform:translateX(-50%);background:url(${barTrack}) center/100% 100% no-repeat}
 #pc-loading .pc-fill{position:absolute;inset:0;background:url(${barFill}) left center/100% 100% no-repeat;clip-path:inset(0 92% 0 0);animation:pc-fill 7s cubic-bezier(.12,.72,.24,1) forwards}
-@media (min-aspect-ratio:1/1){#pc-loading picture.pc-title{top:10.5%;width:min(56%,100vh)}#pc-loading .pc-bar{top:93.8%;width:min(36%,64vh)}}
+@media (min-aspect-ratio:1/1){#pc-loading .pc-title{top:10.5%;width:min(56%,100vh)}#pc-loading .pc-line{top:118%;width:48%;flex-wrap:nowrap}#pc-loading .pc-bar{top:93.8%;width:min(36%,64vh)}}
 @keyframes pc-in{from{opacity:0}}
 @keyframes pc-fill{to{clip-path:inset(0 7% 0 0)}}
 @keyframes pc-giveup{to{opacity:0;visibility:hidden}}
@@ -114,10 +118,20 @@ export function LoadingScreen() {
         <source media={WIDE} srcSet={wide} type="image/webp" />
         <img src={tall} alt="" fetchPriority="high" decoding="async" />
       </picture>
-      <picture className="pc-title" aria-hidden="true">
-        <source media={WIDE} srcSet={titleWide} type="image/webp" />
-        <img src={titleTall} alt="" fetchPriority="high" decoding="async" />
-      </picture>
+      <div className="pc-title" aria-hidden="true">
+        <picture>
+          <source media={WIDE} srcSet={titleWide} type="image/webp" />
+          <img src={titleTall} alt="" fetchPriority="high" decoding="async" />
+        </picture>
+        {/* On the right, clear of the crystal, which reaches the title on some screens. */}
+        <div className="pc-line">
+          {LOADING_TAGLINE.map((part) => (
+            <svg key={part.text} viewBox={`0 -8 ${part.width} ${LOADING_TAGLINE_HEIGHT}`} style={{ width: `${(100 * part.width) / WIDEST}%` }}>
+              <path d={part.d} />
+            </svg>
+          ))}
+        </div>
+      </div>
       <div className="pc-bar" aria-hidden="true">
         <div className="pc-fill" />
       </div>
