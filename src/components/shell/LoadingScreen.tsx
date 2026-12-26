@@ -40,7 +40,7 @@ html{background:#0c1113;color-scheme:dark}html.light{background:#fbf9f3;color-sc
 #pc-loading picture img{object-fit:cover;object-position:50% 50%}
 #pc-loading .pc-title{position:absolute;left:50%;top:12%;width:min(80%,38vh);transform:translate(-50%,-50%)}
 #pc-loading .pc-title :is(picture,img){position:static;height:auto;object-fit:contain}
-#pc-loading .pc-line{position:absolute;top:104%;right:.6%;width:50%;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;column-gap:4%;fill:#e2e8f0;filter:drop-shadow(0 1px 3px #000)}
+#pc-loading .pc-line{position:absolute;top:106%;right:.6%;width:50%;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;column-gap:2.2%;fill:#e2e8f0;filter:drop-shadow(0 1px 3px #000)}
 #pc-loading .pc-line svg{display:block;min-width:0;height:auto}
 #pc-loading .pc-soft img{filter:blur(14px);transform:scale(1.1)}
 #pc-loading .pc-soft,#pc-loading .pc-bar{animation:pc-in .3s ease-out both}
