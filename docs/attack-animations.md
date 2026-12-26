@@ -72,7 +72,8 @@ once when animations are off. `useMoveFx` plays them, plus check and checkmate.
 - **Music:** put a calm loop in `src/assets/music`. The music control stays
   hidden until there is one, and music starts switched off. Those tracks are for every
   game. Our signature games each have one of their own in `src/assets/music/signature`,
-  matched by name and board size in `src/audio/signature.ts`.
+  matched by name and board size in `src/audio/signature.ts`. Their music starts by itself,
+  softly, after the first move, unless the player has switched music or sound off.
 - **Settings:** `<SoundSettings />` has a switch and a volume for each, on the
   profile. `<SoundButton />` opens the same from a game's top bar and the piece
   builder. Kept on the device.
