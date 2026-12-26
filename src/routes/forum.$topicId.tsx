@@ -1,13 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createReply, deletePost, editPost, getTopic, readTopic, type ForumTopicPage } from "@/lib/forum.functions";
+import { createReply, deletePost, editPost, getTopic, preview, readTopic, type ForumTopicPage } from "@/lib/forum.functions";
 import { adminDeleteForumReply, adminDeleteForumTopic } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
 import { changeKept, forgetFeed } from "@/components/community/feed-store";
 import { PostFoot, WithPost } from "@/components/community/PostCard";
+import { PostPictures, PostVideoPlayer } from "@/components/community/PostMedia";
 import { PostMenu } from "@/components/community/PostMenu";
 import { useReacting } from "@/components/community/Reactions";
 import { Replies } from "@/components/community/Replies";
@@ -18,9 +19,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { oneLine } from "@/lib/feed";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { markLinkRead } from "@/lib/notifications.functions";
+import { postPictures, videoIn } from "@/lib/post-media";
 import { PostBody } from "@/components/announcements/PostBody";
 import { HiddenNote } from "@/components/HiddenNote";
 
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/forum/$topicId")({
     const topic = loaderData?.page?.topic;
     if (!topic) return { meta: [{ title: "Forum · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
     const title = `${topic.title} · Prism Chess`;
-    const description = oneLine(topic.body).slice(0, 160) || "A post in the Prism Chess forum.";
+    const description = preview(topic.body, 160) || "A post in the Prism Chess forum.";
     return {
       meta: [
         { title },
@@ -165,6 +166,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
   }
   const { topic, replies, me, hidden } = data;
 
+  const { video, words } = videoIn(topic.body);
   const joinTo = canPost ? undefined : joinPath(viewer);
   const onBlocked = () => { forgetFeed(); void load(); };
   const mine = !!me && me.id === topic.author_id;
@@ -188,7 +190,9 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
           <h2 className="break-words font-display text-2xl font-bold leading-tight">{topic.title}</h2>
           {editing === topic.id
             ? <EditBox body={topic.body} onSave={async (t) => { await onEdit("topic", topic.id, t); }} onCancel={() => setEditing(null)} />
-            : topic.body && <div className="mt-3 break-words"><PostBody body={topic.body} pictures={topic.pictures} /></div>}
+            : words && <div className="mt-3 break-words"><PostBody body={words} pictures={topic.pictures} /></div>}
+          {video && <div className="mt-4"><PostVideoPlayer video={video} /></div>}
+          {postPictures(topic.pictures).length > 0 && <div className="mt-4"><PostPictures pictures={topic.pictures} /></div>}
           {(topic.board || topic.shared || topic.shared_design || topic.shared_design_name) && (
             <div className="mt-4">
               <WithPost topicId={topic.id} card={topic.shared} board={topic.board} own={topic.shared_design_name ?? (topic.shared_design ? "Custom game" : null)} joinTo={joinTo} />

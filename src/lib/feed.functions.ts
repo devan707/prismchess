@@ -4,6 +4,7 @@ import type { Design, Move } from "@/game/types";
 import type { BoardMeta, BoardPost } from "@/lib/board-post";
 import { dayOf, mergePage, pickOfTheDay, together } from "@/lib/feed";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { postPictures, type PostPicture } from "@/lib/post-media";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { isReaction, readCounts, type Reacted, type ReactionCode } from "@/lib/reactions";
 import type { SharedCard } from "@/lib/shared-cards.server";
@@ -35,6 +36,8 @@ export interface TopicItem extends Reacted {
   own: boolean;
   author_id: string | null;
   author: ForumAuthor | null;
+  /** Ones that passed the check. */
+  pictures: PostPicture[];
   shared: SharedCard | null;
   board: BoardMeta | null;
   /** A board of the writer's own that isn't shared. Players can open it. */
@@ -76,7 +79,7 @@ export const readFeed = createServerFn({ method: "POST" })
     const me = await playerHere();
     const older = <Q extends { lt: (c: string, v: string) => Q }>(q: Q, column: string) => (data.before ? q.lt(column, data.before) : q);
 
-    const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, board:shared_position->meta";
+    const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, board:shared_position->meta";
     const GAME = "id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols";
     const [topics, games, pieces, comments, blocks, pinned, featured] = await Promise.all([
       older(db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_pinned", false)
@@ -160,7 +163,7 @@ export const readFeed = createServerFn({ method: "POST" })
           reactions: readCounts(t.reaction_counts),
           mine: (mine.data ?? []).flatMap((m: { topic_id: string | null; code: string }) => (m.topic_id === t.id && isReaction(m.code) ? [m.code as ReactionCode] : [])),
           own: t.author_id === me?.id, author_id: me ? t.author_id : null, author: by(t.author_id),
-          shared: cardOf(t), board: t.board as unknown as BoardMeta | null, own_board: t.shared_design_name && clean(t.shared_design_name),
+          pictures: postPictures(t.pictures), shared: cardOf(t), board: t.board as unknown as BoardMeta | null, own_board: t.shared_design_name && clean(t.shared_design_name),
         }];
       }
       if (r.kind === "game") return [{ kind: "games", at: r.at, id: `g:${r.x.id}`, games: [gameCard(r.x)] }];

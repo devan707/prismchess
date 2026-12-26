@@ -46,6 +46,7 @@ export const adminDeleteForumTopic = createServerFn({ method: "POST" })
     await assertMod(context);
     const { error } = await context.supabase.from("forum_topics").delete().eq("id", data.topicId);
     if (error) throw new Error(error.message);
+    await (await import("@/lib/art.server")).purgePostPictures(data.topicId).catch(() => {});
     await log(context, "forum_topic.delete", "forum_topic", data.topicId);
     return { ok: true };
   });
@@ -501,7 +502,8 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("piece_ability_requests")
       .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by")
-      .order("status", { ascending: true })
+      // "pending" is last in the alphabet, so the ones still waiting are never cut off.
+      .order("status", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
@@ -512,6 +514,7 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     }>;
     const pieceIds = Array.from(new Set(rows.map((r) => r.piece_id).filter((id): id is string => !!id)));
     const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
+    // Read as the staff member, so a private piece comes back empty and stays private.
     const [{ data: pieces }, { data: profs }] = await Promise.all([
       pieceIds.length
         ? context.supabase.from("custom_pieces").select("id, name, slug").in("id", pieceIds)
@@ -534,11 +537,10 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z.object({
       requestId: z.string().uuid(),
-      // "pending" sends a reply and leaves the request open.
-      status: z.enum(["pending", "approved", "declined"]),
+      // The note goes to the player, whatever the status. Without one nobody is told.
+      // "pending" leaves the request open, or opens it again.
+      status: z.enum(["pending", "answered", "approved", "declined"]),
       adminNote: z.string().trim().max(1000).optional(),
-    }).refine((v) => v.status !== "pending" || !!v.adminNote, {
-      message: "Write a reply first.",
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -547,7 +549,8 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       .from("piece_ability_requests")
       .update({
         status: data.status,
-        admin_note: data.adminNote ?? null,
+        // Without a new reply, the last one stays on record.
+        ...(data.adminNote ? { admin_note: data.adminNote } : {}),
         reviewed_by: context.userId,
         reviewed_at: new Date().toISOString(),
       })

@@ -12,7 +12,7 @@ import type { ArtKind as AnyKind } from "@/lib/art.functions";
 
 export type EditedArt = { blob: Blob };
 /** A look for one game is made in the same way as a piece's own picture. */
-type ArtKind = Exclude<AnyKind, "look">;
+type ArtKind = Exclude<AnyKind, "look" | "post">;
 
 const SETUP: Record<ArtKind, { title: string; help: string; width: number; height: number; type: "image/png" | "image/jpeg" }> = {
   piece: { title: "Your piece", help: "Drag to move it, slide to resize it.", width: 300, height: 300, type: "image/png" },

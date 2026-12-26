@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { badgesByPlayer } from "@/lib/badges.functions";
 import { MOST_MOVES, type BoardMeta } from "@/lib/board-post";
-import { oneLine } from "@/lib/feed";
 import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reactions";
+import { MOST_POST_PICTURES } from "@/lib/post-media";
 import { withoutBlocked } from "@/lib/reply-tree";
 import { UPDATES_CATEGORY } from "@/lib/updates";
 import type { SharedCard } from "@/lib/shared-cards.server";
@@ -64,7 +64,9 @@ async function blockedBy(ctx: Ctx): Promise<Set<string>> {
   return new Set((data ?? []).map((b: any) => b.blocked_id as string));
 }
 
-const preview = (body: string) => oneLine(body).slice(0, 240);
+/** The start of a post as one line of plain text, without the marks for bold and lists. */
+export const preview = (body: string, length = 240) =>
+  body.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim().slice(0, length);
 
 /** My reactions in one topic: to it, and to its replies. */
 async function myReactions(ctx: Ctx, topicId: string, replyIds: string[]): Promise<(id: string) => ReactionCode[]> {
@@ -259,8 +261,10 @@ export const createTopic = createServerFn({ method: "POST" })
         shared: Shared.optional(),
         /** A moment from one of their finished games. */
         board: z.object({ source: z.enum(["solo", "multiplayer"]), id: Id, move: z.number().int().min(0).max(MOST_MOVES), puzzle: z.boolean() }).optional(),
+        /** Pictures they just sent, in this order. */
+        pictures: z.array(Id).max(MOST_POST_PICTURES).optional(),
       })
-      .refine((d) => d.body || d.sharedDesign || d.shared || d.board, "Write something, or add a board, a game or a piece.")
+      .refine((d) => d.body || d.sharedDesign || d.shared || d.board || d.pictures?.length, "Write something, or add a picture, a board, a game or a piece.")
       .refine((d) => [d.sharedDesign, d.shared, d.board].filter(Boolean).length <= 1, "Add one thing at a time.")
       .parse(input),
   )
@@ -283,6 +287,13 @@ export const createTopic = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    if (data.pictures?.length) {
+      const { artTable, showPostPictures } = await import("./art.server");
+      // Only their own, and only ones no other post has.
+      await (await artTable()).update({ target_id: row.id }).in("id", data.pictures).eq("owner_id", context.userId)
+        .eq("kind", "post").eq("target_id", context.userId).neq("status", "replaced");
+      await showPostPictures(row.id);
+    }
     if (board) {
       const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
       const { error: lost } = await db.from("forum_topics").update({ shared_position: board as unknown as Json }).eq("id", row.id);
@@ -326,6 +337,8 @@ export const deletePost = createServerFn({ method: "POST" })
       .select("id");
     if (error) throw new Error(error.message);
     if (!done?.length) throw new Error("You can only delete your own posts.");
+    // The post is gone either way. Files that stay behind are never shown.
+    if (data.type === "topic") await (await import("./art.server")).purgePostPictures(data.id).catch(() => {});
     return { ok: true };
   });
 

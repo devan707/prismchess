@@ -68,7 +68,18 @@ function PrivacyPage() {
             forum posts and comments, friendships, direct messages, matches, moves,
             ratings, and other activity that makes the service work. Anyone can read the
             forum, even without an account. Your posts there show the name you chose and can
-            appear in search engines.
+            appear in search engines. Anyone can also read the comments you leave on games
+            and pieces, even without an account.
+          </li>
+          <li>
+            <strong>Guests:</strong> If you play from an invite link without an account, we
+            make a temporary guest profile with a made-up name, and keep the game and its
+            moves. We delete guest profiles that aren&rsquo;t being used. A game against
+            someone with an account stays in that player&rsquo;s history.
+          </li>
+          <li>
+            <strong>Picture cookie:</strong> When you upload a picture, a small cookie lets you
+            see it before other players can. It lasts 30 days, or until you sign out.
           </li>
           <li>
             <strong>Notification tokens:</strong> if you enable browser push notifications,
@@ -138,6 +149,10 @@ function PrivacyPage() {
             <strong>Picture check:</strong> when you upload a picture, an AI service reached
             through Lovable checks it automatically before other players see it. We send it
             only the picture, not your name or anything about your account.
+          </li>
+          <li>
+            <strong>Videos:</strong> a post can hold a YouTube video. Nothing goes to YouTube
+            until you press play. Then YouTube&rsquo;s own privacy policy applies to the video.
           </li>
           <li>
             <strong>Email delivery:</strong> the email provider used to send emails about your

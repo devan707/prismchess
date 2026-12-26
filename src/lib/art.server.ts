@@ -1,4 +1,5 @@
-import { artPathFromUrl } from "@/lib/art-url";
+import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
+import { MOST_POST_PICTURES } from "@/lib/post-media";
 
 /**
  * Who may see a player's picture. Everyone sees approved ones. A picture that is
@@ -58,6 +59,30 @@ async function fileAt(path: string): Promise<Uint8Array | null> {
 export async function artTable() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin.from("art_uploads");
+}
+
+/** Delete the files for good. The records stay for a month, without a picture, so
+ *  that uploading and deleting over and over still counts toward the daily limit. */
+export async function purge(rows: { id: string; path: string }[]) {
+  if (rows.length === 0) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.storage.from(ART_BUCKET).remove(rows.map((r) => r.path));
+  await (await artTable()).update({ status: "replaced" }).in("id", rows.map((r) => r.id));
+}
+
+/** A deleted post takes its pictures along. */
+export async function purgePostPictures(topicId: string) {
+  const { data } = await (await artTable()).select("id, path").eq("kind", "post").eq("target_id", topicId).neq("status", "replaced");
+  await purge(data ?? []);
+}
+
+/** Puts the pictures of a post that everyone may see into the post, in the order they were added. */
+export async function showPostPictures(topicId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await (await artTable()).select("path").eq("kind", "post").eq("target_id", topicId).eq("status", "approved").order("created_at").limit(MOST_POST_PICTURES);
+  const pictures = (data ?? []).map((p, i) => ({ src: artUrlForPath(p.path), alt: `picture ${i + 1} in this post` }));
+  const { error } = await supabaseAdmin.from("forum_topics").update({ pictures }).eq("id", topicId);
+  if (error) throw new Error("Couldn't add the pictures. Try again.");
 }
 
 /** An approved picture's bytes, for drawing share pictures. */

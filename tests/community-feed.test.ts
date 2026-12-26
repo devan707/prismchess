@@ -6,7 +6,7 @@ import { allLegalMoves } from "../src/game/moves";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
 import type { Move } from "../src/game/types";
 import { boardAt, isOver, lastPlayable, winningMoves } from "../src/lib/board-post";
-import { dayGameAt, dayOf, mergePage, oneLine, pickOfTheDay, together } from "../src/lib/feed";
+import { dayGameAt, dayOf, mergePage, pickOfTheDay, together } from "../src/lib/feed";
 import { flip, isReaction, readCounts, REACTIONS } from "../src/lib/reactions";
 import { DEEP, replyTree, withoutBlocked } from "../src/lib/reply-tree";
 
@@ -57,10 +57,6 @@ describe("the feed", () => {
     expect(dayGameAt([2999, 2998, 2997].map((n) => ({ at: at(n), kind: "topic" })), now)).toBe(2);
     expect(dayGameAt([{ at: at(2999), kind: "topic" }], now)).toBe(1);
   });
-
-  test("a list in a post reads as a list on one line", () => {
-    expect(oneLine("**New**\n\n- one\n- two")).toBe("New • one • two");
-  });
 });
 
 describe("reactions", () => {
@@ -76,7 +72,7 @@ describe("reactions", () => {
     expect(isReaction("boo")).toBe(false);
   });
   test("the database takes the same four", () => {
-    const sql = readFileSync("supabase/migrations/20261227010000_community_feed.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261227030000_community_feed.sql", "utf8");
     const codes = /code IN \(([^)]+)\)/.exec(sql)![1].replaceAll("'", "").split(", ");
     expect(codes).toEqual(REACTIONS.map((r) => r.code));
     expect(sql).toContain(`cardinality(under) <= ${DEEP - 1}`);
