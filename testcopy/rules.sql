@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.current_user_suspended() RETURNS boolean LANGU
 CREATE TABLE IF NOT EXISTS public.use_limits (what text NOT NULL, seconds int NOT NULL, most int NOT NULL, PRIMARY KEY (what, seconds));
 ALTER TABLE public.use_limits ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.use_limits FROM PUBLIC, anon, authenticated;
-INSERT INTO public.use_limits VALUES ('game_comments', 60, 15), ('comment_likes', 60, 60), ('builtin_likes', 60, 60), ('share the same thing', 600, 2) ON CONFLICT DO NOTHING;
+INSERT INTO public.use_limits VALUES ('game_comments', 60, 15), ('comment_likes', 60, 60), ('builtin_likes', 60, 60), ('share the same thing', 600, 2), ('picture_check', 86400, 500) ON CONFLICT DO NOTHING;
 CREATE OR REPLACE FUNCTION public.keep_to_limits() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE me uuid := auth.uid(); r record;
 BEGIN

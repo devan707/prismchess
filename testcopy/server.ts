@@ -184,6 +184,15 @@ async function pollChanges() {
   setTimeout(pollChanges, sockets.size ? 400 : 3000);
 }
 
+// Stands in for the automatic picture check, which says yes to every picture here.
+process.env.LOVABLE_API_KEY ??= "test-copy";
+const realFetch = globalThis.fetch;
+globalThis.fetch = Object.assign(async (input: any, init?: any) => {
+  if (!String(input?.url ?? input).startsWith("https://ai.gateway.lovable.dev/")) return realFetch(input, init);
+  if (!String(init?.body ?? "").includes("Check this picture.")) return new Response("Off on the test copy", { status: 503 });
+  return Response.json({ id: "x", object: "chat.completion", created: 1, model: "test", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "FINE" } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
+}, realFetch) as typeof fetch;
+
 const app = (await import("../dist/server/server.js")).default as { fetch(r: Request, env: unknown, ctx: unknown): Promise<Response> };
 /** When someone last used it, so an update doesn't land in the middle of a game. */
 let lastPath = "";
@@ -238,7 +247,7 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 const STEPS: Array<[string, string, string]> = [
   ["/players?as=1&to=/discover", "1. The Community feed", "You're Test Player. Posts, new games and pieces, comments, and someone to play."],
   ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f101", "2. A post with a puzzle", "Find the winning move, react, and answer a reply."],
-  ["/players?as=1&to=/forum/new", "3. Write a post", "Add a board from a game you finished, a whole game, or a piece."],
+  ["/players?as=1&to=/forum/new", "3. Write a post", "New: add up to four pictures, or paste a YouTube link. Boards, games and pieces work as before."],
   ["/players?as=2&to=/discover", "4. The same feed as someone else", "You're Mossy Rook, who made some of what's in it."],
   ["/players?as=out&to=/discover", "5. Without an account", "Read everything and play the boards. Posting and reacting ask you to sign in."],
   ["/quiet", "6. A quiet day", "Nobody has posted, so the game of the day comes first."],
