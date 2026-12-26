@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { User, Users } from "@/components/icons";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
+import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import type { PieceDef, PieceId } from "@/game/types";
 import { DEFAULT_SET } from "@/looks/catalog";
 import { useLooks, VariantLooks } from "@/looks/context";
@@ -141,6 +142,9 @@ function ForEveryone({ art, maker }: { art: VariantArt; maker: NonNullable<Props
           }
         />
       </Part>
+      <Part title="Captures" line="What happens to a piece when it's taken.">
+        <CaptureStylePicker value={art.capture} onChange={(capture) => set({ capture })} />
+      </Part>
       {maker.pieces.length > 0 && (
         <Part title="One piece" line="Tap a piece to give it a different look in this game.">
           <div className="flex flex-wrap gap-1.5">
@@ -181,6 +185,7 @@ export function tidyArt(art: VariantArt): VariantArt | undefined {
   if (art.set && art.set !== DEFAULT_SET) out.set = art.set;
   if (art.board) out.board = art.board;
   if (art.looks && Object.keys(art.looks).length > 0) out.looks = art.looks;
+  if (art.capture) out.capture = art.capture;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

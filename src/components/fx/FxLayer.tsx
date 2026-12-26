@@ -7,6 +7,7 @@ import { picture } from "@/fx/pictures";
 import type { Cue } from "@/fx/plan";
 import type { Run } from "@/fx/useMoveFx";
 import type { GameState, Square } from "@/game/types";
+import { PieceExit } from "./PieceExit";
 
 interface Props {
   runs: Run[];
@@ -105,6 +106,17 @@ interface ViewProps {
 }
 
 function CueView({ cue, place, registry, turned, rows, cols }: ViewProps) {
+  if (cue.t === "exit") {
+    return (
+      <PieceExit
+        cue={cue}
+        place={place}
+        registry={registry}
+        juggernaut={juggernautPose(rows, cols, cue.piece.color, turned)}
+      />
+    );
+  }
+
   if (cue.t === "ghost") {
     const { x, y } = place(cue.at);
     const box: CSSProperties = {
@@ -122,7 +134,10 @@ function CueView({ cue, place, registry, turned, rows, cols }: ViewProps) {
       box.top = sq(Math.min(y, other.y) - 0.5);
       return (
         <div style={box}>
-          <JuggernautGlyph color={cue.piece.color} {...juggernautPose(rows, cols, cue.piece.color, turned)} />
+          <JuggernautGlyph
+            color={cue.piece.color}
+            {...juggernautPose(rows, cols, cue.piece.color, turned)}
+          />
         </div>
       );
     }

@@ -38,6 +38,14 @@ export const SOUNDS = {
   shark: { level: 0.7, instead: "capture" },
   "fire-breath": { level: 0.7, instead: "capture" },
   "magic-burst": { level: 0.7, instead: "capture" },
+  // How a captured piece leaves, under the sound of the hit
+  fall: { level: 0.4, instead: null },
+  shatter: { level: 0.4, instead: null },
+  crumble: { level: 0.45, instead: null },
+  frost: { level: 0.4, instead: null },
+  burn: { level: 0.35, instead: null },
+  dissolve: { level: 0.35, instead: null },
+  sink: { level: 0.4, instead: null },
   // Pieces with their own move
   sparkle: { level: 0.4, instead: "move" },
   portal: { level: 0.55, instead: "move" },
