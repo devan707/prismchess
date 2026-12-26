@@ -87,7 +87,7 @@ export interface MovePlan {
   cues: Cue[];
   /** By square, "r,c". */
   motion: Record<string, Motion>;
-  /** At most a launch, a landing and a captured piece leaving, in that order. */
+  /** At most a launch, a landing and a captured piece leaving, by time. */
   sounds: SoundCue[];
   /** When the last cue ends. */
   ms: number;
@@ -150,15 +150,22 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
     const lands = attack(plan, pick, from, to, lost, pickOr(FX[pick].exit), true);
     const ms = slideMs(from, to);
-    plan.motion[squareKey(to)] = FX[pick].leap
-      ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
-      : { kind: "slide", from, delay: lands, ms };
     // With no attack to show, a captured piece stands there until it is reached.
     // Normal chess stays plain, and so does a piece whose maker chose no animation.
     leaving = pickOr(
       lands ? FX[pick].exit : next.standard || def?.fx?.capture === "none" ? undefined : "fall",
     );
-    if (!lands) leave(plan, lost, leaving, from, touch(ms) - 40, true);
+    // A way of leaving the maker picked is seen first, then the piece comes in.
+    const { seen = 0, early = 0 } = (chosen && leaving && EXITS[leaving]) || {};
+    const wait = lost.length && seen ? Math.max(0, seen + (lands ? 0 : 40) - touch(ms)) : 0;
+    const sets = lands + wait;
+    plan.motion[squareKey(to)] = FX[pick].leap
+      ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
+      : { kind: "slide", from, delay: sets, ms };
+    if (!lands) {
+      const clear = seen ? wait + touch(ms) - seen + early : touch(ms) - 40;
+      leave(plan, lost, leaving, from, clear, true);
+    }
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
     }
@@ -168,11 +175,11 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     }
     const own = moveSound(def);
     if (!plan.sounds.length && own) {
-      if (move.captured) plan.sounds.push({ name: "capture", delay: lands + touch(ms) });
-      plan.sounds.push({ name: own, delay: lands });
+      if (move.captured) plan.sounds.push({ name: "capture", delay: sets + touch(ms) });
+      plan.sounds.push({ name: own, delay: sets });
     } else if (!plan.sounds.length) {
       const takes = !!(move.captured || move.partnerCaptured);
-      plan.sounds.push({ name: takes ? "capture" : "move", delay: lands + touch(ms) });
+      plan.sounds.push({ name: takes ? "capture" : "move", delay: sets + touch(ms) });
     }
   }
 
@@ -180,6 +187,8 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   const heard = leaving && EXITS[leaving].sound;
   if (gone && heard)
     plan.sounds.push({ name: heard, delay: gone.delay + (EXITS[leaving!].lands ?? 0), exit: true });
+
+  plan.sounds.sort((a, b) => a.delay - b.delay);
 
   // Later cues are drawn over earlier ones: the shark goes over what it eats.
   const piece = (c: Cue) => +(c.t === "ghost" || c.t === "exit");

@@ -21,17 +21,20 @@ interface ExitSpec {
   sound?: SoundName;
   /** When the sheet and the sound start, if not with the first movement. */
   lands?: number;
+  /** When a maker picks this one, the piece moving in lets it be seen for this long
+   *  first. Otherwise it would all happen out of sight, behind that piece. */
+  seen?: number;
 }
 
 export const EXITS: Record<Exit, ExitSpec> = {
   fall: { ms: 520, under: true, sheet: "dust", sound: "fall", lands: 205 },
   shatter: { ms: 620, sheet: "glass", sound: "shatter" },
-  crumble: { ms: 560, sound: "crumble" },
-  frost: { ms: 720, sheet: "glass", sound: "frost" },
-  ash: { ms: 580, sheet: "smoulder", sound: "burn" },
-  burn: { ms: 720, early: 60, sheet: "smoulder", sound: "burn" },
-  dissolve: { ms: 680, sheet: "motes", sound: "dissolve" },
-  sink: { ms: 380, early: 90, sound: "sink" },
+  crumble: { ms: 560, sound: "crumble", seen: 340 },
+  frost: { ms: 720, sheet: "glass", sound: "frost", seen: 190 },
+  ash: { ms: 580, sheet: "smoulder", sound: "burn", seen: 360 },
+  burn: { ms: 720, early: 60, sheet: "smoulder", sound: "burn", seen: 500 },
+  dissolve: { ms: 680, sheet: "motes", sound: "dissolve", seen: 440 },
+  sink: { ms: 380, early: 90, sound: "sink", seen: 320 },
   // The jaws have their own sound.
   swallow: { ms: 120, early: 90 },
 };
@@ -181,6 +184,9 @@ export const EXIT_CHOICES: { id: CaptureStyle; name: string }[] = [
   { id: "sink", name: "Sinks out of sight" },
   { id: "none", name: "Disappears at once" },
 ];
+/** The name of a whole game's pick. */
+export const exitName = (id: CaptureStyle | undefined) =>
+  EXIT_CHOICES.find((e) => e.id === id)?.name ?? "Each piece's own way";
 const known = (id: unknown): CaptureStyle | undefined => EXIT_CHOICES.find((e) => e.id === id)?.id;
 
 /** The pick for this piece, or else for the whole game. Undefined = go with the attack. */

@@ -365,6 +365,16 @@ describe("the maker's pick for captured pieces", () => {
     const s = setup(8, 8, [...KINGS, ["R", "w", 0, 0], ["N", "b", 0, 3]]);
     expect(how(take(s, near, "shatter"))).toEqual(["shatter"]);
   });
+  test("a picked way of leaving is seen before the other piece covers it", () => {
+    for (const id of ["burn", "sink", "dissolve", "ash", "crumble", "frost"] as const) {
+      const p = take(board(), near, id);
+      const gone = p.cues.find((c) => c.t === "exit")!;
+      const m = p.motion["0,3"] as { delay: number; ms: number };
+      const starts = "delay" in gone ? gone.delay : 0;
+      expect(starts).toBeGreaterThan(0);
+      expect(m.delay + Math.round(m.ms * 0.7) - starts).toBeGreaterThanOrEqual(EXITS[id].seen!);
+    }
+  });
   test("disappearing at once shows and sounds like nothing extra", () => {
     const p = take(board({ exit: "none" }), near);
     expect(how(p)).toEqual([]);
@@ -378,8 +388,8 @@ describe("the maker's pick for captured pieces", () => {
       if (id === "none") continue;
       const p = take(board(), near, id);
       expect(how(p)).toEqual([id]);
-      expect(p.sounds.at(-1)).toMatchObject({ name: EXITS[id].sound!, exit: true });
-      expect(settled(p)).toBe(settled(take(board(), near)));
+      expect(p.sounds.find((x) => x.exit)?.name).toBe(EXITS[id].sound!);
+      expect(settled(p) - settled(take(board(), near))).toBeLessThan(350);
       expect(soundsFor(shooter({ exit: id }))).toContain(EXITS[id].sound!);
     }
   });

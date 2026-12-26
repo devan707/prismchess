@@ -70,7 +70,8 @@ art and the sound of each way.
 
 `planMove` lists it as an `exit` cue and `PieceExit` draws it from the piece's own
 picture, so it works for uploaded pieces too. What is left stays behind the piece
-that moves in. The computer doesn't wait for it. Normal chess, and pieces whose
+that moves in. The computer doesn't wait for it. When a maker picked it, the piece
+moving in waits up to a third of a second (`seen`), so the pick isn't hidden behind it. Normal chess, and pieces whose
 maker picked no capture animation, stay plain.
 
 A maker can choose instead of leaving it to the attack:

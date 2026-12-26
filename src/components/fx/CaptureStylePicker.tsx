@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
-import { EXIT_CHOICES } from "@/fx/catalog";
+import { EXIT_CHOICES, exitName } from "@/fx/catalog";
 import type { CaptureStyle } from "@/fx/types";
 import { VariantLooks } from "@/looks/context";
 import { CaptureSample } from "./CaptureSample";
-
-const OWN = "Each piece's own way";
-export const exitName = (id: CaptureStyle | undefined) =>
-  EXIT_CHOICES.find((e) => e.id === id)?.name ?? OWN;
 
 interface Props {
   value: CaptureStyle | undefined;
@@ -25,7 +21,7 @@ export function CaptureStylePicker({ value, onChange }: Props) {
     <div className="grid items-start gap-3 sm:grid-cols-2">
       <div className="space-y-2">
         <div role="radiogroup" aria-label="Captures" className="flex flex-wrap gap-1.5">
-          {[{ id: undefined, name: OWN }, ...EXIT_CHOICES].map((e) => (
+          {[{ id: undefined, name: exitName(undefined) }, ...EXIT_CHOICES].map((e) => (
             <button
               key={e.name}
               type="button"
