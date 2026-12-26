@@ -8,4 +8,3 @@ It has no link to the live site or its data, and everything resets when it resta
 - Google sign-in, emails and the AI helpers are off here.
 - Open `/sheet?p=/,/lobby,/more` to see several screens side by side at phone size.
 - Open `/angles/index.html` to measure the direction and timing of every attack.
-- Open `/3d` to land on the Play page, signed in, where "Try 3D, beta" is.

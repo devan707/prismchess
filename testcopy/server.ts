@@ -3,7 +3,11 @@
 // the real site, and everything is wiped each time it restarts.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SQL } from "bun";
+import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import games from "./games.json";
+import wins from "./wins.json";
+import signature from "./signature.json";
+import xmas from "./xmas.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -25,9 +29,11 @@ const claimsOf = (req: Request): Record<string, any> | null => {
   return JSON.parse(Buffer.from(p, "base64url").toString());
 };
 const subOf = (token = "") => claimsOf(new Request("http://x", { headers: { authorization: `Bearer ${token}` } }))?.sub;
+// What the game keeps on an account, such as which reminders were closed.
+const kept = new Map<string, Record<string, unknown>>();
 const userJson = (id: string, email: string) => ({
   is_anonymous: !email,
-  id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {},
+  id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: kept.get(id) ?? {},
   identities: [], created_at: new Date().toISOString(), email_confirmed_at: new Date().toISOString(),
 });
 const session = (id: string, email: string) => ({
@@ -39,9 +45,21 @@ const cors = { "access-control-allow-origin": "*", "access-control-allow-headers
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 const no = (msg: string, status = 400) => json({ code: status, error_code: "test_copy", msg, message: msg }, status);
 
+const passwords = new Map<string, string>();
+// One player has a private game. The game's key and the word that opens this player are only in this service's settings.
+const MAKER = "00000000-0000-4000-8000-00000000000d", PASS = process.env.TRY_PASS ?? "";
+if (PASS && process.env.OWN_GAME) {
+  const g = JSON.parse(process.env.OWN_GAME);
+  passwords.set(MAKER, randomBytes(16).toString("hex"));
+  await sql`insert into auth.users(id, email) values (${MAKER}, 'maker@prism.test')`;
+  await sql`update public.profiles set (username, display_name, onboarded, tos_version, privacy_version, email_choice_at) = (select 'test_maker', 'Test Maker', true, tos_version, privacy_version, now() from public.profiles where id = ${"00000000-0000-4000-8000-000000000001"}) where id = ${MAKER}`;
+  await sql`insert into public.private_games ${sql({ id: g.id, owner_id: MAKER, name: g.name, files: g.files, key: g.key })}`;
+}
+const resets = new Map<string, { id: string; email: string; used: boolean }>();
+const mail: { to: string; link: string }[] = [];
 async function auth(req: Request, u: URL): Promise<Response> {
   const path = u.pathname.slice("/auth/v1".length);
-  const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+  const body = req.method === "POST" || req.method === "PUT" ? await req.json().catch(() => ({})) : {};
   const email = String(body.email ?? "").trim().toLowerCase();
   if (path === "/token" && u.searchParams.get("grant_type") === "refresh_token") {
     const [id, sig] = String(body.refresh_token ?? "").split("~");
@@ -49,9 +67,30 @@ async function auth(req: Request, u: URL): Promise<Response> {
     const [row] = await sql`select email from auth.users where id = ${id}`;
     return row ? json(session(id, row.email ?? "")) : no("Please sign in again.");
   }
+  // The "Forgot password" email: kept here for /test-mail to show, never sent. Made-up players only.
+  if (path === "/recover") {
+    const [row] = await sql`select id from auth.users where email = ${email}`;
+    if (row && email.endsWith("@prism.test")) {
+      const token = randomBytes(12).toString("hex");
+      resets.set(token, { id: row.id, email, used: false });
+      mail.unshift({ to: email, link: `/auth/v1/verify?token=${token}&type=recovery&redirect_to=${encodeURIComponent(u.searchParams.get("redirect_to") ?? "/")}` });
+      mail.length = Math.min(mail.length, 5);
+    }
+    return json({});
+  }
+  if (path === "/verify") {
+    const r = resets.get(u.searchParams.get("token") ?? "");
+    const back = new URL(u.searchParams.get("redirect_to") ?? "/", "http://x");
+    const to = u.searchParams.get("home") ? "/" : back.pathname;
+    if (!r || r.used) return new Response(null, { status: 303, headers: { location: `${to}#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired` } });
+    r.used = true;
+    const s = session(r.id, r.email);
+    return new Response(null, { status: 303, headers: { location: `${to}#access_token=${s.access_token}&expires_at=${s.expires_at}&expires_in=${s.expires_in}&refresh_token=${encodeURIComponent(s.refresh_token)}&token_type=bearer&type=recovery` } });
+  }
   if (path === "/token") {
     const [row] = await sql`select id from auth.users where email = ${email}`;
-    if (!row || (row.id.startsWith("00000000-") && body.password !== PASSWORD)) return no("Invalid login credentials");
+    const chosen = row && passwords.get(row.id);
+    if (!row || (chosen ? body.password !== chosen : row.id.startsWith("00000000-") && body.password !== PASSWORD)) return no("Invalid login credentials");
     return json(session(row.id, email));
   }
   if (path === "/signup") {
@@ -68,7 +107,14 @@ async function auth(req: Request, u: URL): Promise<Response> {
     await sql`insert into auth.users(id, email, raw_user_meta_data) values (${id}, ${email}, ${body.data ?? {}})`;
     return json(session(id, email));
   }
-  if (path === "/user") { const c = claimsOf(req); return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
+  if (path === "/settings") return json({ external: { anonymous_users: true } });
+  if (path === "/user") { const c = claimsOf(req);
+    if (c?.sub && req.method === "PUT" && body.password) {
+      if (String(body.password).length < 8) return no("Password should be at least 8 characters.", 422);
+      passwords.set(c.sub, String(body.password));
+    }
+    if (c?.sub && req.method === "PUT" && body.data) kept.set(c.sub, { ...kept.get(c.sub), ...body.data });
+    return c?.sub ? json(userJson(c.sub, c.email ?? "")) : no("Not signed in.", 401); }
   if (path === "/logout") return new Response(null, { status: 204, headers: cors });
   if (path === "/.well-known/jwks.json") return json({ keys: [] });
   return no("Google sign-in and email links don't work on the test copy. Use an email and any password.");
@@ -170,61 +216,133 @@ const SLOW = `<script>(() => {
     }
   }).observe(document, { childList: true, subtree: true });
 })()</script>`;
-const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: more games to try</a></div>`;
+// Names every square for a browser that is driven by words. On after /try?squares=1, for that browser only.
+const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
+const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: one tap to start</a></div>`;
+
+// Says at the top which music is playing and where it is, as the browser itself reports it.
+const PLAYING = `<script>(()=>{const P=HTMLMediaElement.prototype,play=P.play;let el;P.play=function(){el=this;return play.call(this)};setInterval(()=>{const b=document.querySelector('a[href="/try"]');if(!b||!el)return;const n=(decodeURI(el.src).split("/").pop()||"").replace(/-[\\w-]{8}\\.mp3$/,"");const t=Math.floor(el.currentTime),x="Test copy: "+n+" "+(el.paused?"stopped":"playing")+" "+Math.floor(t/60)+":"+String(t%60).padStart(2,"0");if(b.textContent!==x)b.textContent=x},500)})()</script>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
 const page = (body: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test copy</title><style>body{font:17px/1.5 system-ui;max-width:30rem;margin:0 auto;padding:1.5rem;background:#0b3d2e;color:#fff}a.b{display:block;margin:.6rem 0;padding:.9rem 1rem;border-radius:12px;background:#fff;color:#123;text-decoration:none;font-weight:600}small{font-weight:400;color:#456}p a{color:#bfe}</style>${body}`, { headers: { "content-type": "text/html; charset=utf-8", "set-cookie": "art_pass=; path=/api/public/piece-img; max-age=0" } });
+// Small positions that show one fix each. /try lists them, /try?n=1 opens one.
+const TRIES: Array<[string, string, string[]]> = [
+  ["King's Hand in check", "Your king is in check. The Hand only gets the steps that can still save him, or the game is over.", ["wKa1", "wHc3", "wPh2", "bRa8", "bKh8", "bPg7"]],
+  ["The Regent's second step", "Move the Regent one square. Then tap another piece, or wait 8 seconds.", ["wGd3", "wPa2", "wPh2", "wRa1", "bLe8", "bPa7", "bPh7", "bRh8"]],
+  ["What a Portal can swap", "Tap the Portal. Your other pieces get a purple ring.", ["wKe1", "wTd4", "wRa1", "wPf2", "wNg1", "bKe8", "bPa7", "bRh8"]],
+  ["Only real targets are red", "Tap the Rook. The Juggernaut can't be taken from the front, so it has no red ring.", ["wKa1", "wRd2", "wPh2", "bJd7", "bJe7", "bKa8", "bPh7"]],
+  ["Pawns and a king", "Move the pawn to the end.", ["wKe1", "wPb7", "wPg2", "bKh8", "bPh7"]],
+  ["The end of a game", "Queen to g7 is checkmate.", ["wKf6", "wQg3", "bKg8", "bPa7"]],
+  ["The Prism and your king", "Try the Queen to e4. The Prism would turn her on your king, so it isn't allowed.", ["wKe1", "wQh4", "wNb3", "wPa2", "wYe5", "bKa8", "bPa7"]],
+  ["A big board", "Tap the Dragon.", []],
+  ["An Archer and two Barricades", "Tap the Archer. It can shoot the Knight, but not the Barricades.", ["wKg1", "wAc3", "wPh2", "bNa5", "bXe5", "bXd3", "bKg8", "bPh7"]],
+];
+const attempt = (n: number) => {
+  const [name, , list] = TRIES[n - 1];
+  const placements = list.map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 }));
+  const design = { rows: 8, cols: 8, placements, reserves: { w: {}, b: {} }, customPieces: [] };
+  const meta = { id: `try-${n}`, name, description: "", setup: { opponent: "computer", level: "easy", color: "w", minutes: null, increment: 0 } };
+  return page(`<p>One moment…</p><script>const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,"${meta.id}"])]));sessionStorage.setItem("designer:current",${JSON.stringify(JSON.stringify(design))});sessionStorage.setItem("designer:currentMeta",${JSON.stringify(JSON.stringify(meta))});location.replace("/play")</script>`);
+};
+// Whole games that begin at once, with nothing to set up. /try?g=alien
+type Ready = { name: string; line: string; design: unknown; meta: { id: string; board3d?: string } };
+const ready = games as unknown as Record<string, Ready>;
+const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
+// Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
+const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
+// Games already at the moment worth looking at. /start?m=wait
+const NEW = { easy: "Easy", normal: "Medium", hard: "Hard" } as const;
+/** A real won raid without its last move, so the end can be seen without playing a whole one. */
+const almost = (l: keyof typeof NEW) => page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",${safe(JSON.stringify({ drawing: DUNGEONS[0].map.join("|"), past: (wins as Record<string, number[]>)[l].slice(0, -1), level: l, used: 0, left: l === "hard" ? 90000 : null, over: false }))});location.replace("/quests/dungeon-raid")</script>`);
+// Each signature game with its own music, already switched on. /try?music=menagerie-8
+const MUSIC: Array<[key: string, name: string, line: string]> = [
+  ["castle-siege", "Castle Siege", "War drums and low horns"],
+  ["christmas", "The Knight Before Christmas", "A music box and sleigh bells"],
+  ["menagerie-8", "Menagerie", "The forest at night, harp and a low flute"],
+  ["grand-menagerie-12", "Grand Menagerie", "The same tune with the full orchestra"],
+  ["house-of-mirrors-8", "House of Mirrors", "Glass chimes, answered backwards"],
+  ["knights-5", "Battle of the Knights", "A gallop, two sides trading the tune"],
+  ["mini-6", "Mini Chess", "Plucked strings"],
+  ["lone-king-8", "Pawns & King", "One clarinet over stepping harp"],
+  ["classic-8", "Classic Chess", "Not changed: piano, then harp"],
+];
+async function musicGame(key: string): Promise<Response> {
+  const [, name] = MUSIC.find((m) => m[0] === key)!;
+  const design = key === "castle-siege" ? (await sql`select design from public.published_games where slug = 'castle-siege-jqopj'`)[0].design
+    : key === "christmas" ? xmas : (signature as Record<string, { design: unknown }>)[key].design;
+  const meta = { id: `music:${key}`, name, setup: { opponent: "computer", level: "medium", color: "w", minutes: null, increment: 0 } };
+  return page(`<p>One moment…</p><script>const p=JSON.parse(localStorage.getItem("play:sound")||"{}");p.effects={...p.effects,on:true};p.music={...p.music,on:true};localStorage.setItem("play:sound",JSON.stringify(p));sessionStorage.setItem("designer:current",JSON.stringify(${safe(design)}));sessionStorage.setItem("designer:currentMeta",JSON.stringify(${safe(meta)}));location.replace("/play")</script>`);
+}
+const tries = () => page(`<h1>Music for each signature game</h1><p>Open a game and make a move. The music starts with your first tap. Change the volume under Options.</p>
+${MUSIC.map(([key, name, line]) => `<a class="b" href="/try?music=${key}">${name.replace("&", "&amp;")}<br><small>${line}</small></a>`).join("\n")}
+<p>Music is switched on for you on this page. In the live game it starts off, except on the 3D board. This is a test copy, and nothing here touches the live game.</p>`);
+async function startAt(u: URL): Promise<Response> {
+  const m = u.searchParams.get("m") ?? "wait", as = /^[1-9ab]$/.test(u.searchParams.get("as") ?? "") ? u.searchParams.get("as")! : "1", me = madeUp(as), other = madeUp("2");
+  const g = ready[u.searchParams.get("g") ?? "menagerie"] ?? Object.values(ready)[0];
+  const link = u.searchParams.get("v") === "link", secs = Math.min(120, Number(u.searchParams.get("s")) || 120);
+  const joined = m === "joined", met = m === "ready" || joined;
+  const [row] = await sql`insert into public.matches ${sql({
+    host_id: joined ? other : me, guest_id: m === "wait" ? null : joined ? me : other, design: g.design, design_name: g.name, time_control: "10min", visibility: link ? "link" : "public",
+    host_color: m === "theirs" ? "b" : "w", turn: "w", white_time_ms: 600000, black_time_ms: 600000,
+    status: m === "wait" ? "open" : met ? "ready_check" : m === "down" ? "aborted" : "active", result_reason: m === "down" ? "aborted" : null, finished_at: m === "down" ? new Date() : null,
+    expires_at: m === "wait" ? new Date(Date.now() + 36e5) : m === "down" ? new Date(Date.now() - 6e4) : met && !link ? new Date(Date.now() + secs * 1000) : null,
+    started_at: m === "wait" ? null : new Date(), last_clock_update_at: m === "theirs" ? new Date() : null, ready_w: m === "theirs", ready_b: m !== "wait",
+  })} returning id`;
+  return new Response(null, { status: 303, headers: { location: `/players?as=${as}&to=/multiplayer/${row.id}` } });
+}
+// The live site sweeps every 5 minutes. Here too, sooner, while someone is using it.
+setInterval(() => { if (Date.now() - lastUse < 6e5) void app.fetch(new Request(`http://127.0.0.1:${PORT}/api/public/hooks/cleanup-stale-challenges`, { method: "POST" }), process.env, {}).catch(() => {}); }, Number(process.env.SWEEP_MS) || 6e4);
+// The note about the copied piece comes once a device, so this forgets it was seen.
+const editor = () => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");location.replace("/sandbox?open=blank")</script>`);
 async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
     const link = (who: string, name: string, what: string) => `<a class="b" href="/players?as=${who}">${name}<br><small>${what}</small></a>`;
-    return page(`<h1>Test copy of 1.2</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
+    return page(`<h1>Test copy</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
 ${link("1", "Test Player", "has a game under way, a friend request and a published game")}
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
-${link("new", "A brand new player", "starts at sign-up setup")}
+${link("new", "A brand new player", "first time with Google: the whole sign-up screen")}
+${link("mail", "A new player by email", "answered the boxes on the sign-up form, so only the name is left")}
 ${link("3", "Penny Forks", "joined before the new terms, so the terms notice shows")}
 ${link("out", "A first-time visitor", "no account, and nothing played yet")}
+<h2>See the reminders</h2><p>Tapping a name again starts their reminders over.</p>
+${link("a", "Ivy Pawn", "just finished sign-up: the Get started card, then the first game, first piece and first post")}
+${link("b", "Basil Stone", "someone commented on their game while they were away")}
 <p>To see every attack animation, open <a href="/g/attack-show-n784c">Attack Show</a> and tap a piece, then a target.</p>
 <p>Everything resets when the copy goes to sleep.</p>`);
   }
   let s: ReturnType<typeof session> | null = null;
-  if (n === "new") { const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`; await sql`insert into auth.users(id, email) values (${id}, ${email})`; s = session(id, email); }
-  else if (/^[1-9]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();sessionStorage.clear();" : ""}localStorage.removeItem(k);${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" ? "/onboarding" : u.searchParams.get("go") === "3d" ? "/lobby" : /^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  if (n === "d") { if (!PASS || u.searchParams.get("k") !== PASS) return page("<p>This link needs its word at the end.</p>"); s = session(MAKER, "maker@prism.test"); }
+  if (n === "new" || n === "mail") {
+    const id = randomUUID(), email = `new-${id.slice(0, 8)}@prism.test`;
+    await sql`insert into auth.users(id, email) values (${id}, ${email})`;
+    if (n === "mail") kept.set(id, { signup_choices: { age_confirmed: true, terms_accepted: true, email_updates: false } });
+    s = session(id, email);
+  }
+  else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
+  if (s && n !== "mail") kept.delete(s.user.id);
+  // Ivy and Basil start over, so each reminder can be seen as often as wanted. Only this copy's made-up data.
+  if (n === "a" && s) {
+    const id = s.user.id;
+    for (const [table, column] of [["solo_games", "user_id"], ["custom_pieces", "author_id"], ["forum_replies", "author_id"], ["forum_topics", "author_id"]]) await sql`delete from ${sql("public." + table)} where ${sql(column)} = ${id}`;
+    await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
+  }
+  if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);for(const x of Object.keys(localStorage))if(x.startsWith("pc:askedToNotify")||x.startsWith("pc:closedReminders"))localStorage.removeItem(x);${s && /^[1-35-9d]$/.test(n) ? `localStorage.setItem("pc:askedToNotify:${s.user.id}","1");` : ""}${n === "back" || n === "d" ? 'const w=new Set(JSON.parse(localStorage.getItem("tutorials:seen")||"[]"));w.add("intro");localStorage.setItem("tutorials:seen",JSON.stringify([...w]));' : ""}${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/?=-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
-// A game that begins at once, with nothing to set up. Everything it needs goes where the game looks for it.
-type Ready = { name: string; line: string; design: unknown; meta: { board3d?: string } };
-const ready = games as unknown as Record<string, Ready>;
-const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
-const put = (g: Ready) => `sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));const m=${safe(g.meta)};if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));`;
-// A sign-in from before a restart no longer works, and the game would ask for it again.
-const asGuest = `for(const k of Object.keys(localStorage))if(/^sb-.*-auth-token$/.test(k))localStorage.removeItem(k);`;
-const begin = (k: string) => (Object.hasOwn(ready, k) ? page(`<p>One moment…</p><script>${asGuest}${put(ready[k])}location.replace("/play")</script>`) : tryOut());
-const tryOut = () => page(`<h1>Try the new games</h1><p>Each button starts a game against the computer. Nothing here touches the live game.</p>${Object.entries(ready).map(([k, g]) => `<a class="b" href="/start?g=${k}">${g.name}<br><small>${g.line}</small></a>`).join("")}<a class="b" href="/players?as=1&to=/multiplayer">Online<br><small>As a made-up player with a game under way</small></a>`);
-
-// Watches pieces cross the board and counts the pictures in which they are on their way.
-// /slide?g=alien&n=8&busy=70 keeps the page busy 70 percent of the time, like a slow phone.
-const slide = (u: URL) => {
-  const g = ready[u.searchParams.get("g") ?? "alien"] ?? ready.alien;
-  const n = Math.min(60, Number(u.searchParams.get("n")) || 8), busy = Math.min(90, Number(u.searchParams.get("busy")) || 0);
-  return new Response(`<!doctype html><meta charset="utf-8"><title>Watching</title><body style="font:13px monospace;white-space:pre-wrap;margin:8px"><div id="t">watching</div><iframe id="f" width="412" height="780" style="border:1px solid"></iframe><script>
-${put(g)}const wait=(ms)=>new Promise(r=>setTimeout(r,ms)),out=[];
-f.onload=async()=>{const W=f.contentWindow,D=f.contentDocument;let G;for(let i=0;i<80&&!G;i++){await wait(250);G=[...D.querySelectorAll("div")].find(d=>d.style.gridTemplateColumns)}
-if(!G){t.textContent="no board";return}await wait(1500);
-const N=()=>Math.round(Math.sqrt([...G.children].filter(c=>!("fxLayer" in c.dataset)).length)),seen=new Map();
-const loop=()=>{const now=performance.now();for(const a of D.getAnimations()){if(!/^piece-/.test(a.animationName||""))continue;const e=a.effect.target;if(!G.contains(e))continue;const m=new W.DOMMatrix(W.getComputedStyle(e).transform),d=Math.hypot(m.e,m.f);const k=e;if(!seen.has(k))seen.set(k,{at:now,frames:0,first:d,last:d,end:now,sq:[...G.children].indexOf(e.parentElement)});const s=seen.get(k);if(d>1&&d!==s.last||s.frames===0){s.frames++;s.last=d;s.end=now}}W.requestAnimationFrame(loop)};W.requestAnimationFrame(loop);
-if(${busy})setInterval(()=>{const z=performance.now()+${busy};while(performance.now()<z);},100);
-let frames=0;const c=()=>{frames++;requestAnimationFrame(c)};c();const t0=performance.now();
-const cells=()=>[...G.children].slice(0,N()*N());
-for(let i=0;i<${n};i++){let done=false;const own=cells().map((c,i)=>[c,i]).filter(([c])=>c.querySelector('[aria-label^="White"]')).sort(()=>Math.random()-.5);
-for(const [c] of own){c.click();await wait(30);const to=cells().filter(x=>[...x.children].some(y=>/rounded-full/.test(y.className)&&/30%/.test(y.style.width)));if(to.length){const x=to[Math.floor(Math.random()*to.length)];seen.clear();const clicked=performance.now();x.click();await wait(2600);out.push("move "+(i+1)+": "+[...seen.values()].map(s=>"square "+s.sq+" from "+Math.round(s.at-clicked)+"ms, "+s.frames+" pictures over "+Math.round(s.end-s.at)+"ms, started "+Math.round(s.first)+"px away").join(" | "));done=true;break}c.click();await wait(20)}
-if(!done){out.push("no move found");break}t.textContent=out.slice(-14).join("\\n")}
-t.textContent="DONE, "+Math.round(frames/(performance.now()-t0)*1000)+" pictures a second\\n"+out.join("\\n");document.title="Watched"};
-f.src="/play";
-</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
-};
+// What this browser keeps: whether the notification worker registers, and how long pages and files stay stored, here and on the live game.
+async function stored(): Promise<Response> {
+  const rows: string[] = [];
+  const look = async (name: string, url: string) => { try { const r = await fetch(url); const t = await r.text(); rows.push(`${name}: ${r.status}, cache-control: ${r.headers.get("cache-control") ?? "none"}`); return t; } catch (e) { rows.push(`${name}: ${e}`); return ""; } };
+  for (const [name, at] of [["Live", "https://www.prismchess.app"], ["Copy", `http://127.0.0.1:${PORT}`]]) {
+    const html = await look(`${name} page`, at + "/");
+    for (const re of [/\/assets\/[\w.-]+\.js/, /\/assets\/[\w.-]+\.css/, /\/assets\/tall-[\w-]+\.webp/]) { const f = re.exec(html)?.[0]; if (f) await look(`${name} ${f}`, at + f); }
+    await look(`${name} push-sw.js`, at + "/push-sw.js");
+  }
+  return page(`<h1>What is stored</h1><pre style="white-space:pre-wrap">${rows.join("\n")}</pre><pre id="w">checking the worker</pre><script>(async()=>{const o=document.getElementById("w");try{const g=await navigator.serviceWorker.register("/push-sw.js",{scope:"/"});await navigator.serviceWorker.ready;const c=await caches.keys();o.textContent="Notification worker: "+(g.active?g.active.state:"starting")+", files it keeps: "+c.length}catch(e){o.textContent="Worker: "+e}})()</script>`);
+}
 
 // Many screens side by side at phone size, to compare them. /sheet?w=390&h=844&p=/,/lobby,/more
 // Add tall=1 to see whole pages, click=text to press a button by its words first, theme=light for the light theme.
@@ -287,14 +405,30 @@ Bun.serve<WsData>({
       else await sql`update public.forum_topics set category = 'updates'`;
       return new Response("ok");
     }
+    // A feed where the newest thing is days old. It stays that way until the copy restarts, or with ?back=1.
+    if (u.pathname === "/quiet") {
+      const by = u.searchParams.get("back") ? "- interval '6 days'" : "+ interval '6 days'";
+      const [{ quiet }] = await sql`select max(last_activity_at) < now() - interval '2 days' as quiet from public.forum_topics where not is_pinned`;
+      if (quiet === !!u.searchParams.get("back")) for (const [t, c] of [["forum_topics", "last_activity_at"], ["forum_topics", "created_at"], ["published_games", "created_at"], ["custom_pieces", "created_at"], ["game_comments", "created_at"]]) await sql.unsafe(`set session_replication_role = replica; update public.${t} set ${c} = ${c} - (interval '0' ${by}); set session_replication_role = origin`);
+      return new Response(null, { status: 303, headers: { location: "/players?as=1&to=/discover" } });
+    }
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
+    if (u.pathname === "/start") return startAt(u);
     if (u.pathname === "/players") return players(u);
-    // Straight into a game against the computer on the 3D board, or any other from /try.
-    if (u.pathname === "/3d") return begin("3d");
-    if (u.pathname === "/try") return tryOut();
-    if (u.pathname === "/start") return begin(u.searchParams.get("g") ?? "");
-    if (u.pathname === "/slide") return slide(u);
+    if (u.pathname === "/try" && MUSIC.some((m) => m[0] === u.searchParams.get("music"))) return musicGame(u.searchParams.get("music")!);
+    if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
+    if (u.pathname === "/try" && Object.hasOwn(NEW, u.searchParams.get("almost") ?? "")) return almost(u.searchParams.get("almost") as keyof typeof NEW);
+    if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
+    if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "Dragon Duel", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wDb1", "bKg8", "bPa7", "bDb8"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "Dragon Duel" } });
+    if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
+    if (u.pathname === "/try" && u.searchParams.get("k")) return PASS && u.searchParams.get("k") === PASS ? new Response(null, { status: 303, headers: { location: `/players?as=d&k=${PASS}&to=/lobby` } }) : tries();
+    if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && (n <= 7 || n === 9) ? attempt(n) : tries(); }
+    if (u.pathname === "/test-mail") return page(`<h1>Reset emails</h1><p>Nothing is sent from the test copy. A reset link for a made-up player shows here instead.</p>${mail.map((m) => `<a class="b" href="${m.link}">Choose a new password<br><small>for ${m.to}</small></a>`).join("") || "<p>None yet.</p>"}<p><a href="/auth?forgot=true">Ask for one</a></p>`);
+    if (u.pathname === "/own") return page(`<p>One moment…</p><script>localStorage.removeItem("pc:shareAsks");localStorage.setItem("designer:savedGames",JSON.stringify([{id:"own-1",name:"Alien Invasion",description:"Aliens land on both sides.",design:${safe(ready.alien.design)},createdAt:Date.now()}]));location.replace("/create")</script>`);
+    if (u.pathname === "/play-same") return begin({ ...ready["2d"], meta: { ...ready["2d"].meta, setup: { opponent: "same", level: "easy", color: "w", minutes: null, increment: 0 } } as never });
+    if (u.pathname.startsWith("/test-covers/")) { const f = Bun.file(new URL(`./covers/${u.pathname.slice(13).replace(/[^\w.-]/g, "")}`, import.meta.url)); return (await f.exists()) ? new Response(f, { headers: { "cache-control": "public, max-age=3600" } }) : no("Not found", 404); }
+    if (u.pathname === "/stored") return stored();
     if (u.pathname === "/sheet") return sheet(u);
     if (u.pathname === "/two") return two(u);
     if (u.pathname === "/two/cut") {
@@ -317,6 +451,8 @@ Bun.serve<WsData>({
       for (const [k, v] of Object.entries(cors)) rh.set(k, v);
       return new Response(r.status === 204 || r.status === 304 ? null : await r.arrayBuffer(), { status: r.status, headers: rh });
     }
+    // Its own name, so this copy on a home screen isn't mixed up with the real game.
+    if (u.pathname === "/manifest.webmanifest") return Response.json({ ...(await Bun.file(new URL("../dist/client/manifest.webmanifest", import.meta.url)).json()), name: "Prism Chess TEST", short_name: "Prism TEST" }, { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache" } });
     if (req.method === "GET" && !u.pathname.includes("..") && /\.\w+$/.test(u.pathname)) {
       const f = Bun.file(new URL("../dist/client" + decodeURIComponent(u.pathname), import.meta.url));
       if (await f.exists()) return new Response(f, { headers: { "cache-control": u.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=300" } });
@@ -326,12 +462,13 @@ Bun.serve<WsData>({
     const h = new Headers(r.headers); h.set("x-robots-tag", "noindex");
     if (!(h.get("content-type") ?? "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
     // /?loading=1 leaves the loading screen up, to look at it.
-    if (u.searchParams.has("loading")) return new HTMLRewriter().on("script", { element(el) { el.remove(); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    if (u.searchParams.has("loading")) return new HTMLRewriter().on('script[type="module"]', { element(el) { el.remove(); } }).on("body", { element(el) { el.append("<style>#pc-loading{animation:none!important}</style>", { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     // ?slow=1 plays attack animations about 12 times slower, to look at them. ?slow=0 stops that.
     if (u.searchParams.has("slow")) h.append("set-cookie", `slow=${u.searchParams.get("slow")}; path=/`);
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
     if (slow === "1") return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + SLOW, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
-    return new HTMLRewriter().on("body", { element(el) { el.append(BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    const named = (req.headers.get("cookie") ?? "").includes("squares=1");
+    return new HTMLRewriter().on("body", { element(el) { el.append((named ? BANNER + SQUARES : BANNER) + PLAYING, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
     open(ws) { sockets.add(ws); },

@@ -18,5 +18,6 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY supabase/migrations ./supabase/migrations
 COPY testcopy ./testcopy
+COPY src/quests/frame ./src/quests/frame
 ENTRYPOINT []
 CMD ["bash", "testcopy/start.sh"]
