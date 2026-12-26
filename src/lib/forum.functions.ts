@@ -3,7 +3,6 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { badgesByPlayer } from "@/lib/badges.functions";
 import { MOST_MOVES, type BoardMeta } from "@/lib/board-post";
-import { oneLine } from "@/lib/feed";
 import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reactions";
 import { withoutBlocked } from "@/lib/reply-tree";
 import { UPDATES_CATEGORY } from "@/lib/updates";
@@ -64,7 +63,9 @@ async function blockedBy(ctx: Ctx): Promise<Set<string>> {
   return new Set((data ?? []).map((b: any) => b.blocked_id as string));
 }
 
-const preview = (body: string) => oneLine(body).slice(0, 240);
+/** The start of a post as one line of plain text, without the marks for bold and lists. */
+export const preview = (body: string, length = 240) =>
+  body.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim().slice(0, length);
 
 /** My reactions in one topic: to it, and to its replies. */
 async function myReactions(ctx: Ctx, topicId: string, replyIds: string[]): Promise<(id: string) => ReactionCode[]> {

@@ -81,7 +81,7 @@ const MAX_OPTIONS = 6;
 
 /** A way made of two or more steps goes a set distance and jumps over whatever is between. */
 const asPlayed = (o: MoveOption): MoveOption =>
-  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
+  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, exact: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
 
 function buildPieceDef(opts: {
   id: string;
@@ -138,7 +138,8 @@ function summarizeOption(opt: MoveOption): string {
       dir = "turning";
     }
   }
-  const dist = s ? (s.distance === "unlimited" ? "any distance" : `${s.distance} ${s.distance === 1 ? "square" : "squares"}`) : "";
+  const some = !!s && opt.steps.length === 1 && !s.jumps && s.distance !== 1 ? (s.exact ? "exactly " : "up to ") : "";
+  const dist = s ? (s.distance === "unlimited" ? "any distance" : `${some}${s.distance} ${s.distance === 1 ? "square" : "squares"}`) : "";
   const cond = opt.condition === "from-starting-square" ? " · first move only" : "";
   return `${kindLabel} · ${dir} · ${dist}${cond}`;
 }
@@ -993,7 +994,8 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             value={typeof step.distance === "number" ? String(step.distance) : "unlimited"}
             onChange={(e) => {
               const v = e.target.value;
-              onChange({ distance: v === "unlimited" ? "unlimited" : Number(v) });
+              const distance = v === "unlimited" ? "unlimited" : Number(v);
+              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined });
             }}
           >
             <option value="1">1 square</option>
@@ -1007,12 +1009,27 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             <input
               type="checkbox"
               checked={step.jumps}
-              onChange={(e) => onChange({ jumps: e.target.checked })}
+              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined })}
             />
             Jumps over pieces
           </label>
         </div>}
       </div>
+      {!several && !step.jumps && (step.distance === 2 || step.distance === 3) && (
+        <div>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!step.exact}
+              onChange={(e) => onChange({ exact: e.target.checked || undefined })}
+            />
+            Must go exactly {step.distance} squares
+          </label>
+          <p className="text-xs text-muted-foreground">
+            {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop after ${step.distance === 2 ? "1 square" : "1 or 2 squares"}.`}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

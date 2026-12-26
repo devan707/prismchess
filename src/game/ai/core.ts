@@ -105,6 +105,8 @@ interface Pattern {
   leaps: Int16Array[];
   /** Per square: rays, each a list of squares in order. */
   rays: Int16Array[][];
+  /** Per square: like rays, for a move that has to go all the way. Only the last square counts. */
+  paths: Int16Array[][];
   move: boolean;
   capture: boolean;
   /** Only while nothing has ever moved from or to this square. */
@@ -273,7 +275,8 @@ export class Rules {
 
   private pattern(spec: MovementSpec, o: Partial<Pattern>): Pattern {
     const leaps: Int16Array[] = [],
-      rays: Int16Array[][] = [];
+      rays: Int16Array[][] = [],
+      paths: Int16Array[][] = [];
     const full = Math.max(this.rows, this.cols);
     for (let s = 0; s < this.N; s++) {
       leaps.push(
@@ -284,11 +287,29 @@ export class Rules {
       );
       rays.push(
         (spec.slides ?? [])
+          .filter((d) => !d.exact)
           .map((d) => this.ray(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full))
           .filter((x) => x.length > 0),
       );
+      paths.push(
+        (spec.slides ?? []).flatMap((d) => {
+          if (!d.exact) return [];
+          const path = this.ray(s, d.dr, d.dc, d.max!);
+          // Shorter when it leaves the board before it gets there.
+          return path.length === d.max ? [path] : [];
+        }),
+      );
     }
-    return { leaps, rays, move: true, capture: true, startOnly: false, isOption: false, ...o };
+    return {
+      leaps,
+      rays,
+      paths,
+      move: true,
+      capture: true,
+      startOnly: false,
+      isOption: false,
+      ...o,
+    };
   }
 
   private patternsFor(def: PieceDef, col: number): Pattern[] {
@@ -487,7 +508,14 @@ export class Rules {
                 sides,
               );
               for (const d of spec.slides ?? [])
-                slide(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full, 0, sides);
+                slide(
+                  s,
+                  d.dr,
+                  d.dc,
+                  d.max && d.max > 0 ? d.max : full,
+                  d.exact ? d.max! - 1 : 0,
+                  sides,
+                );
             }
           };
           if (def.options && def.options.length > 0) {
@@ -1408,6 +1436,8 @@ export class Position {
               if (q === s) return true;
               if (bd[q]) break;
             }
+          for (const path of pt.paths[from])
+            if (path[path.length - 1] === s && this.clear(path)) return true;
         }
         if (T.hand)
           for (const [dr, dc] of KING8) {
@@ -1859,6 +1889,14 @@ export class Position {
           break;
         }
       }
+      const paths = pt.paths[s];
+      for (let j = 0; j < paths.length; j++) {
+        const path = paths[j],
+          q = path[path.length - 1],
+          t = bd[q];
+        if ((t === 0 ? quiet : this.takes(pt, T, s, q, t, us, loud)) && this.clear(path))
+          n = this.add(out, n, start, multi, s | (q << 8));
+      }
     }
     n = this.genShots(s, T, us, out, n);
     if (T.hand && this.pending < 0)
@@ -1873,6 +1911,11 @@ export class Position {
     if (T.isKing && !loud && us === this.stm && !this.kMoved[us])
       n = this.genCastles(s, us, out, n);
     return n;
+  }
+  /** Nothing stands on the squares before the last one. */
+  private clear(path: Int16Array): boolean {
+    for (let i = 0; i < path.length - 1; i++) if (this.bd[path[i]]) return false;
+    return true;
   }
   /** Overlapping patterns can reach the same square twice. */
   private add(out: Int32Array, n: number, start: number, multi: boolean, m: number): number {

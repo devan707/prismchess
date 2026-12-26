@@ -65,6 +65,8 @@ interface Way {
   first: boolean;
   dirs?: Dir[];
   far?: number | "unlimited";
+  /** All of `far` or nothing, with a clear way there. */
+  exact?: boolean;
   /** Jumps to exactly these distances. */
   jumps?: number[];
   /** Jumps so far straight, then so far to the side, whichever way. */
@@ -85,6 +87,7 @@ function sentence(w: Way, fixed: boolean): string {
     how = w.jumps ? `jumps exactly ${squaresAway(w.jumps)} ${to}, over anything in between`
       : w.far === "unlimited" ? `goes any distance ${to}`
       : w.far === 1 ? `goes 1 square ${to}`
+      : w.exact ? `goes exactly ${count(w.far as number)} ${to}, only when nothing is in the way`
       : `goes up to ${count(w.far as number)} ${to}`;
   }
   const only = w.kind === "move-only" ? ", but it can't capture that way" : w.kind === "capture-only" ? ", but only to capture" : "";
@@ -99,7 +102,7 @@ const sameDirs = (a: Way, b: Way) => a.dirs!.length === b.dirs!.length && a.dirs
 function join(ways: Way[]): Way[] {
   const out: Way[] = [];
   for (const w of ways) {
-    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && String(o.jumps) === String(w.jumps));
+    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && o.exact === w.exact && String(o.jumps) === String(w.jumps));
     if (same) same.dirs = [...new Set([...same.dirs!, ...w.dirs!])];
     else out.push({ ...w });
   }
@@ -141,7 +144,7 @@ function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): 
   for (const s of spec.slides ?? []) {
     const hit = along(s);
     if (!hit || hit[1] !== 1) return null;
-    out.push({ ...base, dirs: [hit[0]], far: s.max || "unlimited" });
+    out.push({ ...base, dirs: [hit[0]], far: s.max || "unlimited", ...(s.exact ? { exact: true } : {}) });
   }
   return out;
 }
@@ -161,7 +164,7 @@ function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
     const together = waysOfSpec({ leaps: specs.flatMap((c) => c.spec.leaps ?? []), slides: specs.flatMap((c) => c.spec.slides ?? []) }, opt.kind, first);
     if (together) {
       // In the order the maker put them.
-      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && String(x.dirs) === String(w.dirs)));
+      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && String(x.dirs) === String(w.dirs)));
       out.push(...together.map((w) => ({ w, at: at(w) })).sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at)).map((x) => x.w));
       continue;
     }
@@ -251,7 +254,7 @@ export function inShort(def: PieceDef): string {
       : !to ? "jumps along a path"
       : w.jumps ? `jumps ${squaresAway(w.jumps)} ${to}`
       : w.far === "unlimited" ? `any distance ${to}`
-      : `${w.far === 1 ? "" : "up to "}${count(w.far as number)} ${to}`;
+      : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
     return w.kind === "capture-only" ? `${how} to take` : how;
   });
   const more = said.length > 1 ? " and more" : "";
@@ -277,7 +280,7 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (!ways || !shots || (!ways.length && !shots.length)) return null;
   const joined = join(ways);
   const lines = joined.map((w) => sentence(w, !def.facesForward));
-  if (joined.some((w) => w.dirs && !w.jumps && w.far !== 1))
+  if (joined.some((w) => w.dirs && !w.jumps && !w.exact && w.far !== 1))
     lines.push(joined.some((w) => w.jumps || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
   return [...lines, ...shots, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];

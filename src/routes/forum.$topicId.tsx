@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createReply, deletePost, editPost, getTopic, readTopic, type ForumTopicPage } from "@/lib/forum.functions";
+import { createReply, deletePost, editPost, getTopic, preview, readTopic, type ForumTopicPage } from "@/lib/forum.functions";
 import { adminDeleteForumReply, adminDeleteForumTopic } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
@@ -18,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { oneLine } from "@/lib/feed";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { markLinkRead } from "@/lib/notifications.functions";
 import { PostBody } from "@/components/announcements/PostBody";
@@ -38,7 +37,7 @@ export const Route = createFileRoute("/forum/$topicId")({
     const topic = loaderData?.page?.topic;
     if (!topic) return { meta: [{ title: "Forum · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
     const title = `${topic.title} · Prism Chess`;
-    const description = oneLine(topic.body).slice(0, 160) || "A post in the Prism Chess forum.";
+    const description = preview(topic.body, 160) || "A post in the Prism Chess forum.";
     return {
       meta: [
         { title },

@@ -43,6 +43,8 @@ export interface Offset {
 export interface SlideDir extends Offset {
   /** Max steps. Undefined / 0 = unlimited. */
   max?: number;
+  /** Lands only on the last of its `max` squares, and only when the ones before it are empty. */
+  exact?: boolean;
 }
 
 export interface MovementSpec {

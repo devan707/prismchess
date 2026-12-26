@@ -50,5 +50,3 @@ export function dayGameAt(items: { at: string; kind: string }[], now = Date.now(
   return fresh ? Math.min(2, items.length) : 0;
 }
 
-/** The words of a post on one line, for a list. */
-export const oneLine = (body: string) => body.replaceAll("**", "").replace(/(^|\n)[-•] /g, "$1• ").replace(/\s+/g, " ").trim();
