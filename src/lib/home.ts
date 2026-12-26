@@ -30,6 +30,14 @@ export function stateOf(m: Match): { order: number; line: string; mine: boolean 
   return null;
 }
 
+/** Our strongest games lead the signature row, where the ones after the second are a swipe away.
+ *  The rest keep their order. */
+export function strongestFirst<T extends { name: string }>(games: T[]): T[] {
+  const lead = [/^menagerie$/i, /^castle siege$/i];
+  const rank = (g: T) => { const i = lead.findIndex((r) => r.test(g.name.trim())); return i < 0 ? lead.length : i; };
+  return [...games].sort((a, b) => rank(a) - rank(b));
+}
+
 /** How long a shared game we feature keeps the big card on Home. */
 const SPOTLIGHT_DAYS = 14;
 

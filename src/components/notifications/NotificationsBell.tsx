@@ -1,3 +1,4 @@
+import { spotOf } from "@/lib/come-back";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -146,7 +147,7 @@ export function NotificationsBell() {
                       type="button"
                       onClick={() => {
                         void onItemClick(n);
-                        if (n.link) router.navigate({ to: n.link as never });
+                        if (n.link) router.navigate({ to: n.link as never, hash: spotOf(n.kind) });
                       }}
                       className="block w-full text-left hover:bg-accent/50 transition-colors"
                     >

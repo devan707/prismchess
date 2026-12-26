@@ -40,3 +40,12 @@ into the game. Please keep it that way:
 - **License:** CC0, so nothing is asked in return. Source:
   https://github.com/lichess-org/chess-openings
 - **To refresh it:** `bun scripts/opening-book.ts <folder with a.tsv to e.tsv>`.
+
+## Instrument recordings from Versilian Studios (CC0, public domain)
+
+- **What:** the music of the signature games, in `src/assets/music/signature`, was
+  written for Prism Chess and is played with recorded notes from two libraries:
+  VSCO 2 Community Edition and the Versilian Community Sample Library. The recordings
+  themselves aren't in this repository.
+- **License:** CC0, so nothing is asked in return. Sources:
+  https://github.com/sgossner/VSCO-2-CE and https://github.com/sgossner/VCSL

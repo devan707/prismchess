@@ -1,18 +1,35 @@
 /** Background music for a game. The control stays hidden until there is a
- *  track in src/assets/music. Tracks play one after another, then start over. */
+ *  track in src/assets/music. Those tracks are for every game: they play one after
+ *  another, then start over. Our signature games have a track of their own in
+ *  src/assets/music/signature, which repeats. Only the track being played is fetched. */
 import { useEffect } from "react";
 import { audio, onTouch, resume } from "./context";
 import { makePlayer } from "./player";
 import { gainOf, onSoundPrefs, soundPrefs } from "./prefs";
+import { signatureTrack } from "./signature";
 
-const tracks = Object.values(
+const shared = Object.values(
   import.meta.glob<string>("../assets/music/*.mp3", {
     eager: true,
     query: "?url&no-inline",
     import: "default",
   }),
 );
-export const HAS_MUSIC = tracks.length > 0;
+export const HAS_MUSIC = shared.length > 0;
+
+/** By file name, each as a list of one. */
+const signature = new Map(
+  Object.entries(
+    import.meta.glob<string>("../assets/music/signature/*.mp3", {
+      eager: true,
+      query: "?url&no-inline",
+      import: "default",
+    }),
+  ).map(([file, url]) => [file.replace(/^.*\/|\.mp3$/g, ""), [url]]),
+);
+
+/** What the game on screen plays. */
+let tracks = shared;
 
 /** How many games are on screen. Music plays while there is one. */
 let games = 0;
@@ -36,6 +53,7 @@ function start(): boolean {
 function update() {
   if (!wanted()) return player?.check();
   if (!start()) return;
+  player!.use(tracks);
   gain!.gain.setTargetAtTime(gainOf(soundPrefs().music), audio()!.currentTime, 0.05);
   player!.check();
 }
@@ -46,10 +64,12 @@ function seen() {
   update();
 }
 
-export function useMusic() {
+export function useMusic(name: string, board: { rows: number; cols: number }) {
+  const own = signatureTrack(name, board);
   useEffect(() => {
     if (!HAS_MUSIC) return;
     games++;
+    tracks = (own && signature.get(own)) || shared;
     update();
     // The browser keeps music waiting until the first tap. Later taps bring it back
     // when something stopped it.
@@ -61,5 +81,5 @@ export function useMusic() {
       document.removeEventListener("visibilitychange", seen);
       update();
     };
-  }, []);
+  }, [own]);
 }

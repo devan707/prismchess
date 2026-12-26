@@ -10,8 +10,11 @@ import { Shuffle } from "@/components/icons";
 import {
   completeOnboarding, getMyProfile, isUsernameAvailable, saveConsent,
 } from "@/lib/profile.functions";
+import { StayInTouchPage } from "@/components/prompts/StayInTouch";
+import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { forgetSignupChoices, readSignupChoices } from "@/lib/signup-choices";
 import { safeRedirectFromSearch } from "@/lib/redirect-after-auth";
+import { setUpDone } from "@/lib/social-store";
 import { supabase } from "@/integrations/supabase/client";
 import { suggestDisplayName, suggestFreeUsername, suggestUsername } from "@/lib/chess-names";
 import { isReservedUsername, TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
@@ -24,14 +27,25 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
 });
 
 /** Everything an account needs, on one screen: a name, their age, the terms, and
- *  whether they want news. A picture and notifications come later, from the
- *  reminders or on the profile. */
+ *  whether they want news. Then one question about notifications. A picture comes
+ *  later, from the reminders or on the profile. */
 function OnboardingPage() {
   const navigate = useNavigate();
   const fetchProfile = useServerFn(getMyProfile);
   const checkUsername = useServerFn(isUsernameAvailable);
   const complete = useServerFn(completeOnboarding);
   const recordConsent = useServerFn(saveConsent);
+
+  // The last step, once the account is there.
+  const [asking, setAsking] = useState(false);
+  const leave = useCallback(() => {
+    const redirect = safeRedirectFromSearch();
+    if (redirect) window.location.assign(redirect);
+    else void navigate({ to: "/", replace: true });
+  }, [navigate]);
+  const touch = useStayInTouch("visit", asking, leave);
+  // Nothing to ask on this device.
+  useEffect(() => { if (asking && touch.known && !touch.offer) leave(); }, [asking, touch.known, touch.offer, leave]);
 
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,7 +137,7 @@ function OnboardingPage() {
 
   const finish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || asking) return;
     const wrong = setupProblem({ displayName, username, status, consentGiven, isOldEnough, agree });
     setProblem(wrong);
     if (wrong) return;
@@ -141,12 +155,8 @@ function OnboardingPage() {
         },
       });
       toast.success(`Welcome, ${displayName.trim()}!`);
-      const redirect = safeRedirectFromSearch();
-      if (redirect) {
-        window.location.assign(redirect);
-        return;
-      }
-      navigate({ to: "/", replace: true });
+      setUpDone();
+      setAsking(true);
     } catch (err) {
       setProblem(err instanceof Error ? err.message : "Couldn't save that. Please try again.");
       // Someone took it a moment ago: offer one that's free.
@@ -162,6 +172,7 @@ function OnboardingPage() {
   // What was wrong may be fixed by now.
   useEffect(() => setProblem(null), [displayName, username, isOldEnough, agree]);
 
+  if (asking && touch.offer) return <StayInTouchPage touch={touch} />;
   if (!loaded) {
     return <div className="min-h-dvh" />;
   }
@@ -264,7 +275,7 @@ function OnboardingPage() {
           )}
 
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-          <Button type="submit" className="w-full" disabled={busy}>{busy ? "Saving…" : "Finish"}</Button>
+          <Button type="submit" className="w-full" disabled={busy || asking}>{busy || asking ? "Saving…" : "Finish"}</Button>
           <Button type="button" variant="ghost" onClick={signOut} className="w-full" disabled={busy}>
             Sign out and play without an account
           </Button>

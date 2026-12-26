@@ -1,17 +1,20 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight, Heart, Play } from "@/components/icons";
+import { ChevronRight, Play } from "@/components/icons";
 import { GameCover } from "@/components/GameCover";
 import type { SharedGame } from "@/components/social/GameCard";
+import { MakerLink } from "@/components/social/MakerLink";
+import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
 import { isFresh, mostLiked } from "@/lib/home";
 import { startOf } from "@/lib/playable";
+import { gamePost } from "@/lib/post";
 import { Row } from "./Section";
 
 const CARD = "prism-panel flex shrink-0 snap-start flex-col overflow-hidden rounded-xl border transition hover:border-foreground/40";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 // Holds the row's height, so nothing below jumps when the games arrive.
-const TALL = "h-44";
+const TALL = "h-[13.5rem]";
 
 /** Home's small row of games players shared. The first one leads, a little
  *  bigger and ready to play; the rest open their page. Community and the
@@ -45,7 +48,7 @@ export function NewGames({ newest, popular }: { newest: SharedGame[] | null; pop
       ) : (
         <Row key={showing}>
           <Lead game={lead} popular={showing === "popular"} />
-          {rest.map((g) => <Small key={g.id} game={g} popular={showing === "popular"} />)}
+          {rest.map((g) => <Small key={g.id} game={g} />)}
           <Link to="/discover" className={`${CARD} ${TALL} ${FOCUS} w-24 items-center justify-center gap-1 text-sm font-medium text-primary`}>
             See all <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
@@ -64,30 +67,30 @@ function Lead({ game: g, popular }: { game: SharedGame; popular: boolean }) {
         <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="flex-1"
           corner={!popular && isFresh(g.created_at) ? "New" : undefined} />
       </Link>
-      <div className="flex items-center gap-2 py-2 pl-3 pr-2">
-        <Under game={g} popular={popular} />
+      <div className="flex items-center gap-2 pl-3 pr-2 pt-2">
+        <Under game={g} />
         <Button asChild variant="secondary" className="shrink-0"><Link {...startOf(`published:${g.slug}`)} aria-label={`Play ${g.name}`}><Play /> Play</Link></Button>
       </div>
+      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />
     </div>
   );
 }
 
-function Small({ game: g, popular }: { game: SharedGame; popular: boolean }) {
+function Small({ game: g }: { game: SharedGame }) {
   return (
-    <Link {...page(g)} className={`${CARD} ${TALL} ${FOCUS} w-36`}>
-      <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="flex-1" />
-      <span className="flex h-9 items-center px-3"><Under game={g} popular={popular} /></span>
-    </Link>
+    <div className={`${CARD} ${TALL} w-40`}>
+      <Link {...page(g)} className={`flex min-h-0 flex-1 flex-col ${FOCUS}`}>
+        <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="flex-1" />
+      </Link>
+      <div className="flex h-11 items-center px-3"><Under game={g} /></div>
+      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} tight className="px-1" />
+    </div>
   );
 }
 
 /** Who made it, or the board's size when its maker has no name to show yet. */
-function Under({ game: g, popular }: { game: SharedGame; popular: boolean }) {
-  const by = g.author ? (g.author.display_name ?? g.author.username) : null;
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
-      <span className="min-w-0 truncate">{by ? `by ${by}` : g.rows && g.cols ? `${g.rows}×${g.cols} board` : "Player's game"}</span>
-      {popular && <span className="inline-flex shrink-0 items-center gap-1"><Heart className="h-3 w-3" aria-hidden /> {g.like_count}<span className="sr-only"> likes</span></span>}
-    </span>
-  );
+function Under({ game: g }: { game: SharedGame }) {
+  return g.author
+    ? <MakerLink maker={g.author} className="flex-1" />
+    : <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{g.rows && g.cols ? `${g.rows}×${g.cols} board` : "Player's game"}</span>;
 }

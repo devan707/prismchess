@@ -40,9 +40,3 @@ test("a taken name gets one that's free", async () => {
   expect(asked).toBe(3);
   expect(validUsername(name)).toBe(true);
 });
-
-test("the notifications question comes once", () => {
-  const p = { ready: true, picture: false, games: 5, pieces: 0, posts: 0, closed: [] as string[] };
-  expect(reminderFits("your-move", p)).toBe(true);
-  expect(reminderFits("your-move", { ...p, closed: ["your-move"] })).toBe(false);
-});

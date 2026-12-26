@@ -1,0 +1,115 @@
+import { beforeEach, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { DUNGEONS } from "../src/quests/frame/dungeons.js";
+import { Dungeon } from "../src/quests/frame/engine.js";
+import won from "./fixtures/won-raids.json";
+
+const kept = new Map<string, string>();
+beforeEach(() => {
+  kept.clear();
+  (globalThis as any).localStorage = new Proxy({
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  }, {
+    ownKeys: () => [...kept.keys()],
+    getOwnPropertyDescriptor: (_, k) => (kept.has(k as string) ? { enumerable: true, configurable: true, value: kept.get(k as string) } : undefined),
+  });
+});
+
+const { BADGES } = await import("../src/lib/badges");
+const { bringOldRaid, chestId, chestOf, LEVELS, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
+const { dropWaitingWin, MOST_MOVES, setWaitingWin, waitingWins } = await import("../src/quests/wins");
+
+const raid = DUNGEONS[0];
+const raids = won as Record<(typeof LEVELS)[number], number[]>;
+
+test("the server accepts a raid that was really won, on each level", () => {
+  for (const level of LEVELS) expect(Dungeon.check(raid, raids[level], level)).toBe(true);
+}, 30000);
+
+test("it refuses one that stops short, goes on, or has a move changed", () => {
+  const m = raids.normal;
+  expect(Dungeon.check(raid, m.slice(0, -1), "normal")).toBe(false);
+  expect(Dungeon.check(raid, [...m, m[0]], "normal")).toBe(false);
+  expect(Dungeon.check(raid, m.with(2, m[2] + 1), "normal")).toBe(false);
+  expect(Dungeon.check(raid, [m.at(-1)!], "normal")).toBe(false);
+  expect(Dungeon.check(raid, [0, 2 ** 40, 7], "normal")).toBe(false);
+}, 30000);
+
+test("an Easy win isn't a Hard one", () => {
+  expect(Dungeon.check(raid, raids.easy, "hard")).toBe(false);
+}, 30000);
+
+test("every quest has a dungeon and a chest for each level, and the database knows them", () => {
+  const sql = readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8");
+  for (const q of QUESTS) {
+    expect(DUNGEONS.some((d) => d.id === q.id)).toBe(true);
+    for (const l of LEVELS) {
+      expect(BADGES.some((b) => b.id === chestId(q.id, l))).toBe(true);
+      expect(chestOf(q.id, l).picture).toBeTruthy();
+      expect(sql).toContain(`('${chestId(q.id, l)}'`);
+    }
+  }
+  expect(levelsWon("dungeon-raid", ["dungeon-raid-hard", "founder"])).toEqual(["hard"]);
+});
+
+test("nothing gives the dragon away before it's met", () => {
+  const page = readFileSync("src/quests/quests.ts", "utf8") + readFileSync("src/routes/quests.$id.tsx", "utf8") + readFileSync("src/components/play/Quests.tsx", "utf8");
+  expect(page).not.toMatch(/dragon/i);
+  expect(LEVELS.map((l) => Object.values(chestOf("dungeon-raid", l)).join(" ")).join(" ")).not.toMatch(/dragon/i);
+  expect(raid.story.aim).not.toMatch(/dragon/i);
+});
+
+test("a win waits on the device, the newest for each level, until it's handed in", () => {
+  setWaitingWin({ quest: "dungeon-raid", level: "easy", moves: [1] });
+  setWaitingWin({ quest: "dungeon-raid", level: "hard", moves: [2] });
+  setWaitingWin({ quest: "dungeon-raid", level: "easy", moves: [3] });
+  expect(waitingWins().map((w) => [w.level, w.moves[0]])).toEqual([["hard", 2], ["easy", 3]]);
+  dropWaitingWin({ quest: "dungeon-raid", level: "easy" });
+  expect(waitingWins().map((w) => w.level)).toEqual(["hard"]);
+  kept.set("pc:questWins", "nonsense");
+  expect(waitingWins()).toEqual([]);
+  for (const l of LEVELS) expect(raids[l].length).toBeLessThan(MOST_MOVES);
+});
+
+test("a raid in progress can be carried on, a finished one can't", () => {
+  const save = (o: object) => kept.set(savedAt("dungeon-raid"), JSON.stringify(o));
+  expect(underway("dungeon-raid")).toBeNull();
+  save({ past: [1, 2, 3, 4], level: "hard" });
+  expect(underway("dungeon-raid")).toEqual({ level: "hard", turn: 3 });
+  save({ past: [1, 2, 3], level: "hard", over: true });
+  expect(underway("dungeon-raid")).toBeNull();
+  save({ past: [], level: "easy" });
+  expect(underway("dungeon-raid")).toBeNull();
+});
+
+test("a raid begun in the private game carries on, and never over a newer one", () => {
+  const old = JSON.stringify({ past: [1, 2], level: "normal" });
+  kept.set("pc:own:abc", JSON.stringify({ "dungeon-raid-1": old }));
+  bringOldRaid("dungeon-raid");
+  expect(underway("dungeon-raid")).toEqual({ level: "normal", turn: 2 });
+  kept.set(savedAt("dungeon-raid"), "{}");
+  bringOldRaid("dungeon-raid");
+  expect(kept.get(savedAt("dungeon-raid"))).toBe("{}");
+});
+
+test("a shared quest carries its own page and picture, and a win says which chest", () => {
+  for (const q of QUESTS) {
+    const it = sharingOf(q);
+    expect(it.path).toBe(`/quests/${q.id}`);
+    expect(existsSync(`public${it.image}`)).toBe(true);
+    // The forum can't show a quest, and the box leaves it out when there's no post.
+    expect(it.post).toBeUndefined();
+    for (const l of LEVELS) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
+  }
+});
+
+test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
+  for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
+    expect(["hero", "enemy", "chest", "door"]).toContain(s.on);
+    for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
+  }
+  const game = readFileSync("src/quests/frame/game.js", "utf8");
+  for (const on of ["hero", "enemy", "chest", "door"]) expect(game).toContain(`${on}: s =>`);
+});

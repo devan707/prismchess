@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
 import { BetaNote } from "@/components/play/Try3D";
 import { SceneSwitch } from "@/components/play/SceneSwitch";
-import { useGame } from "@/hooks/useGame";
+import { showingMs, useGame } from "@/hooks/useGame";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
-import { drawColor, type ChessSetup } from "@/lib/chess-setup";
+import { drawColor, loadSetup, saveSetup, type ChessSetup } from "@/lib/chess-setup";
 import { linesHere } from "@/game/explain";
 import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
@@ -48,6 +48,11 @@ import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
 import { wasPlayed } from "@/lib/badges";
 import { FirstGame } from "@/components/prompts/FirstGame";
+import { AfterGame } from "@/components/social/AfterGame";
+import { ShareMineLine } from "@/components/designer/ShareAsk";
+import { mineOf } from "@/lib/share-ask";
+import { postOfGame } from "@/lib/post";
+import { useSocial } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -121,9 +126,15 @@ function PlayRoute() {
   );
 }
 
+const SIDE: Record<Color, string> = { w: "White", b: "Black" };
+const OTHER: Record<Color, Color> = { w: "b", b: "w" };
+
 /** `waiting`: the first look at how the game works is still open. */
 function Play({ design, name, setup, board3d, waiting, guide }: { design: Design; name: string; setup: ChessSetup; board3d?: string; waiting: boolean; guide: ReactNode }) {
-  const [humanColor, setHumanColor] = useState<Color>(() => drawColor(setup.color));
+  // On one device White starts at the bottom, and there is no side to choose.
+  const both = setup.opponent === "same";
+  const [humanColor, setHumanColor] = useState<Color>(() => (both ? "w" : drawColor(setup.color)));
+  const [turnBoard, setTurnBoard] = useState(!!setup.turnBoard);
   const prefs = useMemo(() => loadDefaultPrefs(), []);
   const [difficulty, setDifficulty] = useState<Difficulty>(setup.level);
   const [showHints, setShowHints] = useState<boolean>(prefs.showHints);
@@ -138,13 +149,20 @@ function Play({ design, name, setup, board3d, waiting, guide }: { design: Design
 
   const newGame = () => {
     setResetKey((k) => k + 1);
-    if (setup.color === "random") setHumanColor(drawColor("random"));
+    if (setup.color === "random" && !both) setHumanColor(drawColor("random"));
   };
 
   return (
     <GameView
       key={resetKey}
       humanColor={humanColor}
+      both={both}
+      turnBoard={turnBoard}
+      setTurnBoard={(on) => {
+        setTurnBoard(on);
+        const kind = standard ? "chess" : "variant";
+        saveSetup({ ...loadSetup(kind), turnBoard: on }, kind);
+      }}
       difficulty={standard ? difficulty : variantLevel(difficulty)}
       clock={clock}
       waiting={waiting}
@@ -166,7 +184,13 @@ function Play({ design, name, setup, board3d, waiting, guide }: { design: Design
 }
 
 interface GVProps {
+  /** The side the player has. With both sides here, the one that starts at the bottom. */
   humanColor: Color;
+  /** Both sides are moved on this device, and there is no computer. */
+  both: boolean;
+  /** Then the side to move can always be at the bottom. */
+  turnBoard: boolean;
+  setTurnBoard: (on: boolean) => void;
   difficulty: Difficulty;
   clock: ClockSetting | null;
   waiting: boolean;
@@ -188,19 +212,18 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, guide, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, guide, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
-  const game = useGame({ humanColor, difficulty, design, clock: clockSetting, waiting });
+  const game = useGame({ humanColor, both, difficulty, design, clock: clockSetting, waiting });
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
     takeback, pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
-    gameOver: terminal, outcome, clock, canTakeBack, resign, offerDraw, offering, canOfferDraw,
+    gameOver: terminal, outcome, clock, canTakeBack, resign, callDraw, offerDraw, offering, canOfferDraw,
   } = game;
   const standard = !!state.standard;
-  const computerColor: Color = humanColor === "w" ? "b" : "w";
-  const humanTurn = state.turn === humanColor && !terminal;
+  const humanTurn = (both || state.turn === humanColor) && !terminal;
 
   const [reviewOpen, setReviewOpen] = useState(false);
   // Normal chess has its own review, and the chat beside it.
@@ -226,10 +249,25 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   useStillPage(true);
   const beside = useBeside(design, useBoardChoice(board3d) === "3d");
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [scenePlaying, setScenePlaying] = useState(false);
 
   const handleSelectionChange = useCallback((sq: Square | null) => {
     setSelectedSquare(sq);
   }, []);
+
+  // With both sides here, the one at the bottom. It changes once the last move has been shown.
+  const [bottom, setBottom] = useState<Color>(humanColor);
+  const wanted: Color = both && turnBoard && !terminal ? state.turn : both && turnBoard ? bottom : humanColor;
+  useEffect(() => {
+    if (bottom === wanted || scenePlaying) return;
+    const t = setTimeout(() => setBottom(wanted), state.history.length ? showingMs(state, design, 250) || 250 : 0);
+    return () => clearTimeout(t);
+  }, [bottom, wanted, scenePlaying, state, design]);
+  // The two name bars. Against the computer they stay put when the board is turned.
+  const near: Color = both && flipped ? OTHER[bottom] : bottom;
+  const far = OTHER[near];
+  /** Whose pieces can be moved. */
+  const mover = both ? displayedState.turn : humanColor;
 
   const selectedPiece = selectedSquare ? displayedState.board[selectedSquare.r][selectedSquare.c] : null;
   const selectedDef = selectedPiece ? displayedState.registry[selectedPiece.id] : null;
@@ -239,18 +277,25 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
   const check = status.kind === "playing" ? status.check : false;
   const winner = outcome && outcome.result !== "draw" ? outcome.result : null;
-  const endTitle = !outcome ? null : winner === null ? "Draw" : winner === humanColor ? "You won" : "You lost";
+  const endTitle = !outcome ? null : winner === null ? "Draw" : both ? `${SIDE[winner]} won` : winner === humanColor ? "You won" : "You lost";
   const endReason = outcome ? (END_REASON_LABEL[outcome.reason] ?? "") : "";
 
   const statusLabel =
     endTitle
-    ?? (humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
+    ?? (both ? (secondStepLine(displayedState) ?? `${SIDE[state.turn]} ${check ? "is in check" : "to move"}`)
+    : humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
     : (check ? "The computer is in check" : "The computer's move"));
+
+  // What was played, when it's a game everyone has. Its comments open in place of the end box.
+  const [played] = useState(() => postOfGame(loadCurrentMeta()));
+  const { sheet, sharing, mine: sharingMine, join } = useSocial();
+  const talking = !!(sheet || sharing || sharingMine || join);
+  // Or a game they made themselves, which nobody else may have yet.
+  const [ownGame] = useState(() => { const meta = loadCurrentMeta(); return meta ? mineOf({ ...meta, design, tutorial: meta.tutorial as never }) : null; });
 
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
-  const [scenePlaying, setScenePlaying] = useState(false);
   useEffect(() => {
     if (!terminal) { setShowEndModal(false); setEndSeen(false); return; }
     if (scenePlaying) return; // the 3D board is still showing how it ended
@@ -260,16 +305,19 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
   // Home remembers what was played here.
   const started = state.history.length > 0;
-  useEffect(() => { if (started) notePlaying(); }, [started]);
+  useEffect(() => { if (started) notePlaying(both); }, [started, both]);
   useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
 
   // One thing to ask at the end, or nothing. A player's first game gets its own
   // reminder. After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
   const [firstGame, setFirstGame] = useState<Progress | null>(null);
+  // Whether those two had their say, so nothing comes up beside them.
+  const [askedEnough, setAskedEnough] = useState(false);
   useEffect(() => {
     setAskEmail(null);
     setFirstGame(null);
+    setAskedEnough(false);
     if (!terminal || !started) return;
     let cancelled = false;
     (async () => {
@@ -279,18 +327,19 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
       if (outcome?.reason === "resign") return;
       const who = await emailAskAudience();
       if (!cancelled) setAskEmail(who);
-    })().catch(() => {});
+    })().catch(() => {}).finally(() => { if (!cancelled) setAskedEnough(true); });
     return () => { cancelled = true; };
   }, [terminal, started, outcome?.reason]);
 
   // A game that brings a present shows that, and asks nothing else.
   const [present, badgeKept] = usePresent(design, terminal && wasPlayed(state.history.length, outcome?.reason));
 
-  // Persist the finished solo game once (if the user is signed in).
+  // Persist the finished solo game once (if the user is signed in). A game with both
+  // sides here is nobody's win or loss, so it stays out of their record.
   const recordSoloFn = useServerFn(recordSoloGame);
   const [savedKey, setSavedKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!outcome || state.history.length === 0) return;
+    if (both || !outcome || state.history.length === 0) return;
     const { result, reason } = outcome;
     const key = `${state.history.length}:${reason}:${result}`;
     if (savedKey === key) return;
@@ -314,13 +363,13 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         // Non-fatal; the player can still review the game.
       }
     })();
-  }, [outcome, standard, name, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
+  }, [both, outcome, standard, name, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
 
   const dropTargets = selectedDrop ? legalDropSquares(selectedDrop) : [];
   const hasReserves = Object.values(state.reserves.w).some((n) => n > 0) ||
                       Object.values(state.reserves.b).some((n) => n > 0);
 
-  useMusic();
+  useMusic(name, design);
   const underWay = state.history.length > 0 && !terminal;
   // A game against the computer isn't saved, so ask before any way out of it,
   // the phone's own back button included.
@@ -342,14 +391,26 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     setHumanColor(c);
   };
   const handleResign = async () => {
+    if (both) {
+      const side = state.turn;
+      if (await ask({ title: `${SIDE[side]} resigns?`, line: `${SIDE[OTHER[side]]} gets the win.`, yes: "Resign", no: "Keep playing", danger: true })) resign();
+      return;
+    }
     if (await ask({ title: "Resign this game?", line: "The computer gets the win. You can look back at the game right after.", yes: "Resign", no: "Keep playing", danger: true })) resign();
   };
   const handleDraw = async () => {
+    if (both) {
+      if (await ask({ title: "Call it a draw?", line: "If you both agree, nobody wins.", yes: "It's a draw", no: "Keep playing" })) callDraw();
+      return;
+    }
     const answer = await offerDraw();
     if (answer === "accept") toast.success(DRAW_WORDS.accept);
     else toast.message(DRAW_WORDS[answer]);
   };
-  const names = { [humanColor]: "You", [computerColor]: "Computer" } as Record<Color, string>;
+  const names = both ? SIDE : ({ [humanColor]: "You", [OTHER[humanColor]]: "Computer" } as Record<Color, string>);
+  const canDraw = both || standard;
+  // The computer looks at a game of ours to learn from it, and here it had no part in it.
+  const canReview = standard || !both;
   const hint = usePieceHint(state, { picked: !!selectedPiece, off: !tipsOn, beside });
   const tip = !tipsOn || !selectedDef || !selectedPiece ? undefined
     : beside ? <PieceBeside piece={selectedPiece} def={selectedDef} extra={extra} />
@@ -366,22 +427,22 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={displayedState}
-            color={state.turn === humanColor ? humanColor : (humanColor === "w" ? "b" : "w")}
+            color={state.turn}
             selectedDrop={selectedDrop}
             onSelectDrop={setSelectedDrop}
-            disabled={viewingPast || state.turn !== humanColor || terminal}
+            disabled={viewingPast || !humanTurn}
           />
         )}
         <PlayerStrip
-          name="Computer"
-          note={levelName(difficulty)}
-          isTurn={!terminal && !humanTurn}
-          running={!!clock?.since && clock.side === computerColor}
-          timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
-          under={<Took state={displayedState} by={computerColor} />}
+          name={names[far]}
+          note={both ? undefined : levelName(difficulty)}
+          isTurn={!terminal && state.turn === far}
+          running={!!clock?.since && clock.side === far}
+          timeLeft={clock ? () => timeLeft(clock, far, Date.now()) : undefined}
+          under={<Took state={displayedState} by={far} />}
           instead={beside ? undefined : tip}
         >
-          {reservesFitBars(state) && <BarReserves state={displayedState} color={computerColor} selectedDrop={null} onSelectDrop={() => {}} disabled />}
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={far} selectedDrop={both && state.turn === far ? selectedDrop : null} onSelectDrop={setSelectedDrop} disabled={!both || viewingPast || terminal || state.turn !== far} />}
         </PlayerStrip>
         <div className="game-board" style={boardShape(state)}>
           <GameBoard
@@ -391,7 +452,8 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             ending={outcome}
             onBusy={setScenePlaying}
             state={displayedState}
-            humanColor={humanColor}
+            humanColor={mover}
+            bottom={bottom}
             flipped={flipped}
             legalFor={legalFor}
             onMove={(f, t) => {
@@ -410,13 +472,13 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         </div>
 
         <PlayerStrip
-          name="You"
-          isTurn={humanTurn}
-          running={!!clock?.since && clock.side === humanColor}
-          timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
-          under={hint.tap ? <TapHint /> : <Took state={displayedState} by={humanColor} />}
+          name={names[near]}
+          isTurn={!terminal && state.turn === near}
+          running={!!clock?.since && clock.side === near}
+          timeLeft={clock ? () => timeLeft(clock, near, Date.now()) : undefined}
+          under={hint.tap ? <TapHint /> : <Took state={displayedState} by={near} />}
         >
-          {reservesFitBars(state) && <BarReserves state={displayedState} color={humanColor} selectedDrop={selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || !humanTurn} />}
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={near} selectedDrop={both && state.turn !== near ? null : selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || terminal || state.turn !== near} />}
         </PlayerStrip>
         {!beside && <LastMoves state={state} shown={displayedState} names={names} onGo={timeline.go} />}
         {beside && (
@@ -426,7 +488,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
         )}
       </main>
 
-      {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
+      {terminal && showEndModal && !reviewOpen && !talkOpen && !talking && overlayHost && createPortal(
         <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 pointer-events-auto touch-none"
           role="presentation"
@@ -434,10 +496,10 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
+          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner && (both || winner === humanColor) ? "prism-edge" : ""}`}>
             {/* On a short screen this part scrolls, and the buttons below stay in reach. */}
             <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-xl" onTouchMove={(e) => e.stopPropagation()}>
-            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl object-cover [@media(max-height:30rem)]:h-20" />
+            <ResultPicture outcome={winner === null ? "draw" : both || winner === humanColor ? "win" : "loss"} className="rounded-t-xl object-cover [@media(max-height:30rem)]:h-20" />
             <div className="space-y-3 p-5 pb-3">
               <div>
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
@@ -450,14 +512,18 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
+              {started && <AfterGame post={played} />}
+              {started && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
-                <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
-                  <Brain /> {standard ? "Review" : "Review with AI"}
-                </Button>
-                {standard && (
+                {canReview && (
+                  <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
+                    <Brain /> {standard ? "Review" : "Review with AI"}
+                  </Button>
+                )}
+                {standard && !both && (
                   <Button onClick={() => setTalkOpen(true)} variant="secondary">
                     <MessagesSquare /> Talk it over
                   </Button>
@@ -476,20 +542,20 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           onOpenChange={setReviewOpen}
           history={state.history}
           side={humanColor}
-          names={{ [humanColor]: "You", [computerColor]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>}
+          names={both ? SIDE : ({ [humanColor]: "You", [OTHER[humanColor]]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>)}
           result={`${statusLabel} ${endReason}`.trim()}
-          onTalk={() => { setReviewOpen(false); setTalkOpen(true); }}
+          onTalk={both ? undefined : () => { setReviewOpen(false); setTalkOpen(true); }}
         />
       )}
 
-      <PostGameAnalysis
+      {!both && <PostGameAnalysis
         open={standard ? talkOpen && terminal : reviewOpen}
         onOpenChange={standard ? setTalkOpen : setReviewOpen}
         normalChess={standard}
         state={state}
         design={design}
         humanColor={humanColor}
-        aiColor={humanColor === "w" ? "b" : "w"}
+        aiColor={OTHER[humanColor]}
         difficulty={difficulty}
         outcome={
           !terminal ? "unknown"
@@ -498,13 +564,13 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           : "aiWon"
         }
         designName={name}
-      />
+      />}
 
       <GameTools>
         {terminal ? (
           <>
             <GameTool icon={RefreshCw} label="New game" onClick={handleNewGame} />
-            <GameTool icon={Brain} label="Review" onClick={() => setReviewOpen(true)} />
+            {canReview && <GameTool icon={Brain} label="Review" onClick={() => setReviewOpen(true)} />}
             {present && !present.kept && endSeen && <GameTool icon={Gift} label="Present" onClick={() => { setReviewOpen(false); setTalkOpen(false); setShowEndModal(true); }} />}
           </>
         ) : (
@@ -517,8 +583,8 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             label="End"
             title="End or leave the game"
             ways={[
-              ...(standard ? [{ icon: Handshake, label: offering ? "Asking…" : "Offer a draw", line: "If the computer says yes, nobody wins.", onPick: () => void handleDraw(), disabled: !canOfferDraw }] : []),
-              { icon: Flag, label: "Resign", line: "The computer gets the win.", onPick: () => void handleResign(), danger: true },
+              ...(canDraw ? [{ icon: Handshake, label: both ? "Call it a draw" : offering ? "Asking…" : "Offer a draw", line: both ? "If you both agree, nobody wins." : "If the computer says yes, nobody wins.", onPick: () => void handleDraw(), disabled: !both && !canOfferDraw }] : []),
+              { icon: Flag, label: both ? `${SIDE[state.turn]} resigns` : "Resign", line: `${both ? SIDE[OTHER[state.turn]] : "The computer"} gets the win.`, onPick: () => void handleResign(), danger: true },
               { icon: DoorOpen, label: "Leave the game", line: "It isn't saved, so you'd start over.", onPick: () => void handleQuit() },
             ]}
           />
@@ -530,7 +596,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             <div className="mt-4 space-y-4">
               {!terminal && (
                 <div className="grid auto-cols-fr grid-flow-col gap-2">
-                  {standard && <SheetClose asChild><Button variant="outline" onClick={handleDraw} disabled={!canOfferDraw}><Handshake /> {offering ? "Asking…" : "Offer draw"}</Button></SheetClose>}
+                  {canDraw && <SheetClose asChild><Button variant="outline" onClick={handleDraw} disabled={!both && !canOfferDraw}><Handshake /> {both ? "Draw" : offering ? "Asking…" : "Offer draw"}</Button></SheetClose>}
                   <SheetClose asChild><Button variant="outline" onClick={handleResign}><Flag /> Resign</Button></SheetClose>
                 </div>
               )}
@@ -553,7 +619,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
               </div>
               {standard && <BoardSwitch game={board3d} />}
               {standard && board3d && !clockSetting && <SceneSwitch game={board3d} />}
-              <div className="grid grid-cols-2 gap-2">
+              {!both && <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
                   <Label id="play-as">You play</Label>
                   <Select value={humanColor} onValueChange={(v) => void changeSide(v as Color)}>
@@ -575,9 +641,10 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
+              </div>}
               <div className="rounded-xl border p-3"><SoundSettings /></div>
               <div className="divide-y border-y">
+                {both && <Toggle id="opt-turn" label="Turn the board after each move" line="The side to move is always at the bottom." checked={turnBoard} onChange={setTurnBoard} />}
                 <Toggle id="opt-hints" label="Show where a piece can go" line="Lights up its squares when you tap it." checked={showHints} onChange={setShowHints} />
                 <Toggle id="opt-inspect" label="Look at the other side's moves" line="Tap one of their pieces to see where it can go." checked={enemyInspect} onChange={setEnemyInspect} />
                 <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, above the board." checked={tipsOn} onChange={setTipsOn} />
@@ -594,7 +661,7 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
       <PromotionDialog
         open={!!pendingPromotion}
-        color={humanColor}
+        color={both ? state.turn : humanColor}
         options={promotionOptions}
         registry={state.registry}
         onChoose={(p) => confirmPromotion(p)}

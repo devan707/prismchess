@@ -8,7 +8,9 @@ import { Play, MessagesSquare } from "@/components/icons";
 import { BUILTIN_GAMES } from "@/game/library";
 import { startOf } from "@/lib/playable";
 import { GamePreview } from "@/components/chess/GamePreview";
-import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { CommentsSection } from "@/components/social/CommentsSection";
+import { SocialRow } from "@/components/social/SocialRow";
+import { builtinPost } from "@/lib/post";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { shareImagePath, shareMeta } from "@/lib/share";
 
@@ -44,6 +46,7 @@ function VariantPage() {
     );
   }
 
+  const post = builtinPost(game);
   return (
     <AppShell title={game.name} back="/lobby">
       <div className="space-y-4">
@@ -52,9 +55,11 @@ function VariantPage() {
           <Button asChild className="flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
           <InviteButton name={game.name} design={design} size="default" className="flex-1" />
           <InviteButton name={game.name} design={design} lobby size="default" className="flex-1" />
-          <ShareGameButton path={`/v/${game.id}`} name={game.name} size="default" />
         </div>
+        <SocialRow post={post} className="-mx-1 border-y py-0.5"
+          onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })} />
         <Card className="p-4"><GamePreview design={design} /></Card>
+        <CommentsSection post={post} />
         <Button asChild variant="ghost" className="w-full"><Link to="/forum"><MessagesSquare /> Talk about it in the forum</Link></Button>
       </div>
     </AppShell>

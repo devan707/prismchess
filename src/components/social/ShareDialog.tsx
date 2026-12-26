@@ -1,26 +1,40 @@
-import { useEffect, useState } from "react";
-import { Download, Link as LinkIcon, Share2 } from "@/components/icons";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Download, Link as LinkIcon, MessagesSquare, Plus, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { shareTargets } from "@/lib/share";
+import { STANDARD_ID } from "@/game/standard";
+import { shareImagePath, shareTargets } from "@/lib/share";
+import { StayInTouchLine } from "@/components/prompts/StayInTouch";
+import { useStayInTouch } from "@/components/prompts/useStayInTouch";
+import { PostInTopic } from "@/components/social/PostInTopic";
+import { canAct, type Sharing } from "@/lib/social-store";
 
-export interface ShareDialogProps {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  /** What is being shared, e.g. "Castle Siege". */
-  name: string;
-  /** App path of the page to share. */
-  path: string;
-  /** The line that goes with the link. */
-  text: string;
-  /** Address of the picture people will see. */
-  image?: string;
+function usualImage(path: string): string | undefined {
+  if (path === "/chess") return shareImagePath("v", STANDARD_ID);
+  const m = /^\/(v|g|pieces)\/([^/?#]+)/.exec(path);
+  return m ? shareImagePath(m[1] === "pieces" ? "p" : (m[1] as "v" | "g"), decodeURIComponent(m[2])) : undefined;
 }
 
-/** One share box for games, variants and pieces: the picture people will see,
- *  the phone's own share menu, the big networks, and a plain link. */
-export function ShareDialog({ open, onOpenChange, name, path, text, image }: ShareDialogProps) {
+/** One share box for games, variants and pieces: the picture people will see, the phone's
+ *  own share menu, the big networks, a plain link, and the forum here. */
+export function ShareDialog({ sharing, onClose }: { sharing: Sharing | null; onClose: () => void }) {
+  // The last one stays drawn while the box fades away.
+  const last = useRef(sharing);
+  if (sharing) last.current = sharing;
+  const it = last.current;
+  return (
+    <Dialog open={!!sharing} onOpenChange={(o) => { if (!o) onClose(); }}>
+      {it && <Box key={it.post?.id ?? it.path} {...it} onClose={onClose} />}
+    </Dialog>
+  );
+}
+
+function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose: () => void }) {
+  const touch = useStayInTouch("later", !!fresh);
+  const text = given.text ?? (path.startsWith("/pieces/") ? `Meet ${name}, a chess piece made on Prism Chess` : `Play ${name} on Prism Chess`);
+  const image = given.image ?? usualImage(path);
   const [origin, setOrigin] = useState("");
   const [canNative, setCanNative] = useState(false);
   const [imageOk, setImageOk] = useState(true);
@@ -29,6 +43,8 @@ export function ShareDialog({ open, onOpenChange, name, path, text, image }: Sha
     setCanNative(typeof navigator.share === "function");
   }, []);
   const url = `${origin}${path}`;
+  const [inTopic, setInTopic] = useState(false);
+  const navigate = useNavigate();
 
   const copy = async () => {
     try {
@@ -42,54 +58,64 @@ export function ShareDialog({ open, onOpenChange, name, path, text, image }: Sha
   const native = async () => {
     try {
       await navigator.share({ title: `${name} on Prism Chess`, text, url });
-      onOpenChange(false);
+      onClose();
     } catch {
       /* closed the menu */
     }
   };
 
+  /** The forum needs an account. It asks for one, and comes back to this box. */
+  const toForum = async (where: "new" | "topic") => {
+    if (!post || !(await canAct("share", post))) return;
+    if (where === "topic") return setInTopic(true);
+    try { localStorage.setItem("forum:pendingShare", JSON.stringify({ post, name })); } catch { /* storage full */ }
+    onClose();
+    void navigate({ to: "/forum/new" });
+  };
+
+  if (inTopic && post) return <DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col sm:max-w-md"><PostInTopic post={post} name={name} onBack={() => setInTopic(false)} onClose={onClose} /></DialogContent>;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="font-display">Share {name}</DialogTitle>
-          <DialogDescription>Anyone with the link can open it. No account needed.</DialogDescription>
-        </DialogHeader>
-        {image && imageOk && (
-          <img
-            src={image}
-            alt={`The picture people will see for ${name}`}
-            width={1200}
-            height={630}
-            className="w-full h-auto rounded-md border"
-            onError={() => setImageOk(false)}
-          />
-        )}
-        <div className="space-y-2">
-          {canNative && (
-            <Button className="w-full h-11" onClick={native}>
-              <Share2 className="h-4 w-4 mr-2" /> Share
-            </Button>
-          )}
-          <Button className="w-full h-11" variant={canNative ? "outline" : "default"} onClick={copy}>
-            <LinkIcon className="h-4 w-4 mr-2" /> Copy link
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle className="pr-6 font-display [overflow-wrap:anywhere]">Share {name}</DialogTitle>
+        <DialogDescription>Anyone with the link can open it. No account needed.</DialogDescription>
+      </DialogHeader>
+      {image && imageOk && (
+        <img
+          src={image}
+          alt={`The picture people will see for ${name}`}
+          width={1200}
+          height={630}
+          className="h-auto w-full rounded-md border"
+          onError={() => setImageOk(false)}
+        />
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        {canNative && <Button className="h-11" onClick={native}><Share2 /> Share</Button>}
+        <Button className={canNative ? "h-11" : "col-span-2 h-11"} variant={canNative ? "outline" : "default"} onClick={copy}><LinkIcon /> Copy link</Button>
+        {shareTargets(url, text).map((t) => (
+          <Button key={t.label} asChild variant="outline" className="h-11">
+            <a href={t.href} target="_blank" rel="noreferrer noopener">{t.label}</a>
           </Button>
+        ))}
+        {image && imageOk && (
+          <Button asChild variant="ghost" className="col-span-2 h-11">
+            <a href={image} download={`${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-prism-chess.${image.endsWith(".jpg") ? "jpg" : "png"}`}>
+              <Download /> Save the picture
+            </a>
+          </Button>
+        )}
+      </div>
+      {post && (
+        <section aria-label="In the forum" className="space-y-2 border-t pt-3">
+          <h3 className="text-sm font-medium">In the forum</h3>
           <div className="grid grid-cols-2 gap-2">
-            {shareTargets(url, text).map((t) => (
-              <Button key={t.label} asChild variant="outline" className="h-11">
-                <a href={t.href} target="_blank" rel="noreferrer noopener">{t.label}</a>
-              </Button>
-            ))}
+            <Button variant="outline" className="h-11" onClick={() => void toForum("new")}><Plus /> New topic</Button>
+            <Button variant="outline" className="h-11" onClick={() => void toForum("topic")}><MessagesSquare /> Existing topic</Button>
           </div>
-          {image && imageOk && (
-            <Button asChild variant="ghost" className="w-full h-11">
-              <a href={image} download={`${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-prism-chess.${image.endsWith(".jpg") ? "jpg" : "png"}`}>
-                <Download className="h-4 w-4 mr-2" /> Save the picture
-              </a>
-            </Button>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </section>
+      )}
+      {touch.offer && <StayInTouchLine touch={touch} text="Tell me when someone comments on it" />}
+    </DialogContent>
   );
 }

@@ -55,9 +55,9 @@ export function useKeepGame() {
   };
 
   /** `id` is the saved game to write over. Without one it's a new game. */
-  const keepHere = (words: Words, design: Design, opts: { id?: string; tutorial?: GameTutorial } = {}) => {
+  const keepHere = (words: Words, design: Design, opts: { id?: string; tutorial?: GameTutorial; sharedId?: string; remixedFromId?: string | null } = {}) => {
     const tutorial = opts.tutorial ?? buildBaseTutorial({ ...words, design });
-    const game = saveSavedGame(words.name, design, { description: words.description, tutorial, id: opts.id });
+    const game = saveSavedGame(words.name, design, { ...opts, description: words.description, tutorial });
     if (!loadSavedGames().some((g) => g.id === game.id && g.createdAt === game.createdAt)) {
       throw new Error("There's no room left on this device. Delete a game you saved, or use fewer pictures of your own.");
     }

@@ -1,22 +1,25 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import soonStill from "@/assets/teaser/3d-tall.webp";
 import { GameCover } from "@/components/GameCover";
 import { PlayerGames } from "@/components/home/PlayerGames";
-import { Section } from "@/components/home/Section";
+import { Row, Section } from "@/components/home/Section";
 import { YourGames } from "@/components/home/YourGames";
 import { menuPicture } from "@/components/menuPicture";
 import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { GameTile } from "@/components/play/GameTile";
 import { OpenChallenges } from "@/components/play/OpenChallenges";
+import { Quests } from "@/components/play/Quests";
 import { Try3D } from "@/components/play/Try3D";
 import { AppShell } from "@/components/shell/AppShell";
+import { countsOf } from "@/components/social/SocialRow";
 import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { BUILTIN_GAMES, loadSavedGames, type SavedGame } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
-import type { Match } from "@/lib/home";
+import { strongestFirst, type Match } from "@/lib/home";
+import { builtinPost, gamePost } from "@/lib/post";
 import { listMyMatches } from "@/lib/multiplayer.functions";
 import { recentGames, type RecentGame } from "@/lib/recent-games";
 import { listDiscoveryGames } from "@/lib/social.functions";
@@ -38,6 +41,7 @@ function PlayPage() {
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [recent, setRecent] = useState<RecentGame[]>([]);
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
+  const [noGames, setNoGames] = useState(false);
   const [matches, setMatches] = useState<Match[]>([]);
   const [player, setPlayer] = useState(false);
   const lobby = useOpenChallenges();
@@ -46,7 +50,7 @@ function PlayPage() {
     let alive = true;
     setSaved(loadSavedGames());
     setRecent(recentGames());
-    listDiscoveryGames().then((d) => alive && setDiscovery(d)).catch(() => { /* best-effort */ });
+    listDiscoveryGames().then((d) => alive && setDiscovery(d)).catch(() => { if (alive) setNoGames(true); });
     (async () => {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
@@ -61,20 +65,27 @@ function PlayPage() {
   // Your own open challenge shows in the lobby, so not up here as well.
   const posted = useMemo(() => new Set(lobby.open?.filter((c) => c.mine).map((c) => c.id)), [lobby.open]);
   const resume = useMemo(() => matches.filter((m) => !posted.has(m.id)), [matches, posted]);
-  const featured = discovery?.featured ?? [];
-  const pictures = useMemo(() => {
-    const all = discovery ? [...discovery.archive, ...discovery.popular, ...discovery.newest, ...discovery.featured] : [];
-    return new Map<string, string | null | undefined>([
-      ...all.map((g) => [g.name, g.cover_url] as const),
-      ...BUILTIN_GAMES.map((g) => [g.name, menuPicture(g.id)] as const),
-    ]);
-  }, [discovery]);
+
+  // One row to swipe, so what players made isn't buried under it. Links to #signature, such as
+  // Variants on Home, open all of them.
+  const { hash } = useLocation();
+  const [all, setAll] = useState(false);
+  useEffect(() => { if (hash === "signature") setAll(true); }, [hash]);
+  const signature = useMemo(() => strongestFirst([
+    ...BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => ({
+      key: g.id, id: `builtin:${g.id}`, name: g.name, rows: g.rows, cols: g.cols, line: g.description, picture: menuPicture(g.id), post: builtinPost(g),
+    })),
+    ...(discovery?.featured ?? []).map((g) => ({
+      key: g.id, id: `published:${g.slug}`, name: g.name, rows: g.rows, cols: g.cols, line: g.description, picture: g.cover_url,
+      post: gamePost(g), given: countsOf(g), off: g.comments_off,
+    })),
+  ]), [discovery]);
 
   return (
     <AppShell title="Play">
       <div className="space-y-6">
         <YourGames matches={resume} recent={recent} signedIn={player} />
-        <OpenChallenges lobby={lobby} pictureOf={(name) => pictures.get(name)} />
+        <OpenChallenges lobby={lobby} />
         <Section title="Classic Chess">
           <div className="grid grid-cols-2 gap-3">
             <Link to="/chess" className={CHOICE}>
@@ -84,19 +95,16 @@ function PlayPage() {
           </div>
           <Try3D />
         </Section>
+        {!noGames && <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />}
         <div id="signature" className="scroll-mt-16">
-          <Section title="Signature games">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {BUILTIN_GAMES.filter((g) => g.id !== STANDARD_ID).map((g) => (
-                <GameTile key={g.id} id={`builtin:${g.id}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={menuPicture(g.id)} />
-              ))}
-              {featured.map((g) => (
-                <GameTile key={g.id} id={`published:${g.slug}`} name={g.name} rows={g.rows} cols={g.cols} line={g.description} picture={g.cover_url} />
-              ))}
-            </div>
+          <Section title="Signature games" more={all ? "Show fewer" : "See all"} onMore={() => setAll(!all)}>
+            {all ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{signature.map(({ key, ...g }) => <GameTile key={key} {...g} />)}</div>
+            ) : (
+              <Row>{signature.map(({ key, ...g }) => <div key={key} className="w-44 shrink-0 snap-start sm:w-52"><GameTile {...g} /></div>)}</Row>
+            )}
           </Section>
         </div>
-        <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />
         {saved.length > 0 && (
           <Section title="Your saved games" to="/create" more="Edit">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -106,6 +114,8 @@ function PlayPage() {
             </div>
           </Section>
         )}
+        {/* Its place isn't settled yet. It can go anywhere, this one line is all of it. */}
+        <Quests />
         <p className="px-1 text-sm text-muted-foreground">Tournaments are coming later.</p>
       </div>
     </AppShell>
