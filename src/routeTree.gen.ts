@@ -43,6 +43,7 @@ import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as PiecesIndexRouteImport } from './routes/pieces.index'
 import { Route as PiecesSlugRouteImport } from './routes/pieces.$slug'
 import { Route as PiecesNewRouteImport } from './routes/pieces.new'
+import { Route as QuestsIdRouteImport } from './routes/quests.$id'
 import { Route as VIdRouteImport } from './routes/v.$id'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin.announcements'
 import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
@@ -238,6 +239,11 @@ const PiecesNewRoute = PiecesNewRouteImport.update({
   path: '/pieces/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuestsIdRoute = QuestsIdRouteImport.update({
+  id: '/quests/$id',
+  path: '/quests/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VIdRoute = VIdRouteImport.update({
   id: '/v/$id',
   path: '/v/$id',
@@ -401,6 +407,7 @@ export interface FileRoutesByFullPath {
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
+  '/quests/$id': typeof QuestsIdRoute
   '/v/$id': typeof VIdRoute
   '/forum/': typeof ForumIndexRoute
   '/pieces/': typeof PiecesIndexRoute
@@ -458,6 +465,7 @@ export interface FileRoutesByTo {
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
+  '/quests/$id': typeof QuestsIdRoute
   '/v/$id': typeof VIdRoute
   '/forum': typeof ForumIndexRoute
   '/pieces': typeof PiecesIndexRoute
@@ -519,6 +527,7 @@ export interface FileRoutesById {
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
+  '/quests/$id': typeof QuestsIdRoute
   '/v/$id': typeof VIdRoute
   '/forum/': typeof ForumIndexRoute
   '/pieces/': typeof PiecesIndexRoute
@@ -580,6 +589,7 @@ export interface FileRouteTypes {
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
+    | '/quests/$id'
     | '/v/$id'
     | '/forum/'
     | '/pieces/'
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
+    | '/quests/$id'
     | '/v/$id'
     | '/forum'
     | '/pieces'
@@ -697,6 +708,7 @@ export interface FileRouteTypes {
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
+    | '/quests/$id'
     | '/v/$id'
     | '/forum/'
     | '/pieces/'
@@ -751,6 +763,7 @@ export interface RootRouteChildren {
   GSlugRoute: typeof GSlugRoute
   PiecesSlugRoute: typeof PiecesSlugRoute
   PiecesNewRoute: typeof PiecesNewRoute
+  QuestsIdRoute: typeof QuestsIdRoute
   VIdRoute: typeof VIdRoute
   ForumIndexRoute: typeof ForumIndexRoute
   PiecesIndexRoute: typeof PiecesIndexRoute
@@ -1001,6 +1014,13 @@ declare module '@tanstack/react-router' {
       path: '/pieces/new'
       fullPath: '/pieces/new'
       preLoaderRoute: typeof PiecesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quests/$id': {
+      id: '/quests/$id'
+      path: '/quests/$id'
+      fullPath: '/quests/$id'
+      preLoaderRoute: typeof QuestsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v/$id': {
@@ -1278,6 +1298,7 @@ const rootRouteChildren: RootRouteChildren = {
   GSlugRoute: GSlugRoute,
   PiecesSlugRoute: PiecesSlugRoute,
   PiecesNewRoute: PiecesNewRoute,
+  QuestsIdRoute: QuestsIdRoute,
   VIdRoute: VIdRoute,
   ForumIndexRoute: ForumIndexRoute,
   PiecesIndexRoute: PiecesIndexRoute,

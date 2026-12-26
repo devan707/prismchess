@@ -9,6 +9,7 @@ import { menuPicture } from "@/components/menuPicture";
 import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { GameTile } from "@/components/play/GameTile";
 import { OpenChallenges } from "@/components/play/OpenChallenges";
+import { Quests } from "@/components/play/Quests";
 import { Try3D } from "@/components/play/Try3D";
 import { AppShell } from "@/components/shell/AppShell";
 import { countsOf } from "@/components/social/SocialRow";
@@ -113,6 +114,8 @@ function PlayPage() {
             </div>
           </Section>
         )}
+        {/* Its place isn't settled yet. It can go anywhere, this one line is all of it. */}
+        <Quests />
         <p className="px-1 text-sm text-muted-foreground">Tournaments are coming later.</p>
       </div>
     </AppShell>
