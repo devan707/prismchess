@@ -38,7 +38,9 @@ export const listFriends = createServerFn({ method: "GET" })
     const profiles = otherIds.length
       ? (await supabase.from("profiles").select("id, username, display_name, avatar").in("id", otherIds)).data ?? []
       : [];
-    const byId = new Map(profiles.map((p) => [p.id, p]));
+    const { levelsByPlayer } = await import("@/lib/badges.functions");
+    const levels = await levelsByPlayer(supabase, otherIds);
+    const byId = new Map(profiles.map((p) => [p.id, { ...p, level: levels[p.id] ?? 1 }]));
     return rows.map((r) => {
       const otherId = r.user_a === userId ? r.user_b : r.user_a;
       return {
@@ -47,7 +49,7 @@ export const listFriends = createServerFn({ method: "GET" })
         requested_by: r.requested_by,
         incoming: r.status === "pending" && r.requested_by !== userId,
         outgoing: r.status === "pending" && r.requested_by === userId,
-        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null },
+        other: byId.get(otherId) ?? { id: otherId, username: "unknown", display_name: null, avatar: null, level: undefined },
       };
     });
   });

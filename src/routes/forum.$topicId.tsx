@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { did } from "@/lib/levels";
 import { createReply, deletePost, editPost, getTopic, preview, readTopic, type ForumTopicPage } from "@/lib/forum.functions";
 import { adminDeleteForumReply, adminDeleteForumTopic } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -134,6 +135,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
       await reply({ data: { topicId, body: text, answers } });
       forgetFeed();
       toast.success("Reply posted");
+      did("You replied");
       await load();
       return true;
     } catch (err) {
