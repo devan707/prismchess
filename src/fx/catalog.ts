@@ -9,6 +9,43 @@ export type Sheet = keyof typeof sheetInfo;
 export const SHEETS: Record<Sheet, { w: number; h: number; frames: number; ms: number }> =
   sheetInfo;
 
+/** How a captured piece leaves the board. */
+export type Exit =
+  | "fall"
+  | "shatter"
+  | "crumble"
+  | "frost"
+  | "ash"
+  | "burn"
+  | "dissolve"
+  | "sink"
+  | "swallow";
+
+interface ExitSpec {
+  ms: number;
+  /** Starts this long before the square is clear, while the attack still covers it. */
+  early?: number;
+  /** Behind the pieces, so the one arriving stays in front. */
+  under?: boolean;
+  sheet?: Sheet;
+  sound?: SoundName;
+  /** When the sheet and the sound start, if not with the first movement. */
+  lands?: number;
+}
+
+export const EXITS: Record<Exit, ExitSpec> = {
+  fall: { ms: 520, under: true, sheet: "dust", sound: "fall", lands: 205 },
+  shatter: { ms: 620, sheet: "glass", sound: "shatter" },
+  crumble: { ms: 560, sound: "crumble" },
+  frost: { ms: 720, sheet: "glass", sound: "frost" },
+  ash: { ms: 680, sheet: "smoulder", sound: "burn" },
+  burn: { ms: 720, early: 60, sheet: "smoulder", sound: "burn" },
+  dissolve: { ms: 680, sheet: "motes", sound: "dissolve" },
+  sink: { ms: 380, early: 90, sound: "sink" },
+  // The jaws have their own sound.
+  swallow: { ms: 120, early: 90 },
+};
+
 interface FxSpec {
   name: string;
   /** Something that flies to the target first. `nose` is how far its front is
@@ -21,6 +58,8 @@ interface FxSpec {
   beam?: { sheet: Sheet; gone: number; sound: SoundName };
   /** The attacker leaps in instead of sliding. */
   leap?: boolean;
+  /** What becomes of the piece it takes. */
+  exit?: Exit;
 }
 
 export const FX: Record<AttackFx, FxSpec> = {
@@ -29,59 +68,70 @@ export const FX: Record<AttackFx, FxSpec> = {
     name: "Glowing arrow",
     shot: { sheet: "arrow", sound: "launch-arrow", nose: 0.5 },
     hit: { sheet: "hit-star", gone: 40, sound: "hit-arrow" },
+    exit: "fall",
   },
   "arrow-explosion": {
     name: "Glowing arrow that explodes",
     shot: { sheet: "arrow", sound: "launch-arrow", nose: 0.5 },
     hit: { sheet: "explosion", gone: 150, sound: "explosion" },
+    exit: "shatter",
   },
   boulder: {
     name: "Flying boulder",
     shot: { sheet: "boulder", sound: "launch-boulder", arc: 1.1, windup: 160 },
     hit: { sheet: "hit-stone", gone: 40, sound: "hit-stone" },
+    exit: "crumble",
   },
   cannonball: {
     name: "Cannonball",
     shot: { sheet: "cannonball", sound: "launch-cannon" },
     hit: { sheet: "explosion", gone: 150, sound: "explosion" },
+    exit: "shatter",
   },
   fireball: {
     name: "Fireball",
     shot: { sheet: "fireball", sound: "launch-fireball", nose: 0.3 },
     hit: { sheet: "hit-fire", gone: 60, sound: "hit-fire" },
+    exit: "burn",
   },
   ice: {
     name: "Ice shard",
     shot: { sheet: "ice", sound: "launch-ice", nose: 0.4 },
     hit: { sheet: "hit-magic", gone: 60, sound: "hit-magic" },
+    exit: "frost",
   },
   bolt: {
     name: "Magic bolt",
     shot: { sheet: "bolt", sound: "launch-magic", nose: 0.35 },
     hit: { sheet: "hit-magic", gone: 60, sound: "hit-magic" },
+    exit: "dissolve",
   },
   dagger: {
     name: "Thrown dagger",
     shot: { sheet: "dagger", sound: "launch-dagger", nose: 0.35 },
     hit: { sheet: "hit-star", gone: 40, sound: "hit-blade" },
+    exit: "fall",
   },
   lightning: {
     name: "Lightning bolt",
     hit: { sheet: "lightning", gone: 150, sound: "lightning", heard: 110 },
+    exit: "ash",
   },
-  explosion: { name: "Explosion", hit: { sheet: "explosion", gone: 150, sound: "explosion" } },
+  explosion: { name: "Explosion", hit: { sheet: "explosion", gone: 150, sound: "explosion" }, exit: "shatter" },
   chomp: {
     name: "Jump, then chomp",
     hit: { sheet: "chomp", gone: 300, sound: "chomp", heard: 290 },
     leap: true,
+    exit: "swallow",
   },
-  shark: { name: "Shark", hit: { sheet: "shark", gone: 540, sound: "shark", heard: 300 } },
-  fire: { name: "Fire breath", beam: { sheet: "fire", gone: 320, sound: "fire-breath" } },
-  burst: { name: "Magic burst", hit: { sheet: "burst", gone: 160, sound: "magic-burst" } },
+  shark: { name: "Shark", hit: { sheet: "shark", gone: 540, sound: "shark", heard: 300 }, exit: "sink" },
+  fire: { name: "Fire breath", beam: { sheet: "fire", gone: 320, sound: "fire-breath" }, exit: "burn" },
+  burst: { name: "Magic burst", hit: { sheet: "burst", gone: 160, sound: "magic-burst" }, exit: "dissolve" },
   snowball: {
     name: "Snowball",
     shot: { sheet: "snowball", sound: "launch-snowball", nose: 0.2, arc: 0.45 },
     hit: { sheet: "hit-snow", gone: 60, sound: "hit-snowball" },
+    exit: "fall",
   },
 };
 
@@ -150,8 +200,8 @@ const there = <T>(x: T | undefined): x is T => x !== undefined;
 /** Every sheet a piece may need, so a game loads only what it can show. */
 export function sheetsFor(def: PieceDef): Sheet[] {
   const out = attacksOf(def).flatMap((id) => {
-    const { shot, hit, beam } = FX[id];
-    return [shot?.sheet, hit?.sheet, beam?.sheet].filter(there);
+    const { shot, hit, beam, exit } = FX[id];
+    return [shot?.sheet, hit?.sheet, beam?.sheet, exit && EXITS[exit].sheet].filter(there);
   });
   if (def.special === "wizard") out.push("sparkle");
   if (def.special === "portal") out.push("portal");
@@ -163,8 +213,8 @@ export function sheetsFor(def: PieceDef): Sheet[] {
 /** Every sound a piece may need, beside the ones in every game. */
 export function soundsFor(def: PieceDef): SoundName[] {
   const out = attacksOf(def).flatMap((id) => {
-    const { shot, hit, beam } = FX[id];
-    return [shot?.sound, hit?.sound, beam?.sound].filter(there);
+    const { shot, hit, beam, exit } = FX[id];
+    return [shot?.sound, hit?.sound, beam?.sound, exit && EXITS[exit].sound].filter(there);
   });
   const heard = moveSound(def);
   if (heard) out.push(heard);

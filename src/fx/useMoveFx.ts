@@ -77,7 +77,9 @@ export function useMoveFx(state: GameState, quiet = false) {
   useEffect(() => (on ? preloadFx(state) : undefined), [on, state.registry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!quiet) sfx.load([...BASICS, ...pieces(state).flatMap(soundsFor)]);
+    if (quiet) return;
+    sfx.load([...BASICS, ...pieces(state).flatMap(soundsFor)]);
+    if (!state.standard) sfx.load(["fall"]);
   }, [quiet, state.registry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const heard = useRef(0);

@@ -1,7 +1,7 @@
 // Run with: bun test tests
 import { describe, expect, test } from "bun:test";
 import { SOUNDS } from "../src/audio/sounds";
-import { CAPTURE_CHOICES, captureFx, FX, SHOT_CHOICES, shotFx, soundsFor } from "../src/fx/catalog";
+import { CAPTURE_CHOICES, captureFx, EXITS, FX, SHOT_CHOICES, sheetsFor, shotFx, soundsFor } from "../src/fx/catalog";
 import { planMove, settled, soundsOf, type Cue } from "../src/fx/plan";
 import type { AttackFx } from "../src/fx/types";
 import { BUILTIN_GAMES } from "../src/game/library";
@@ -28,7 +28,8 @@ const go = (s: GameState, from: Square, to: Square) => {
   const next = applyMove(s, move);
   return { next, plan: planMove(s, next)! };
 };
-const sheets = (cues: Cue[]) => cues.map((c) => (c.t === "ghost" ? "ghost" : c.sheet));
+const sheets = (cues: Cue[]) =>
+  cues.filter((c) => !("late" in c)).map((c) => (c.t === "ghost" || c.t === "exit" ? c.t : c.sheet));
 const shooter = (fx?: PieceDef["fx"], id = "u:test"): PieceDef => ({
   id,
   name: "Shooter",
@@ -71,8 +72,9 @@ describe("a shot", () => {
   const s = setup(8, 8, [...KINGS, ["u:test", "w", 1, 1], ["N", "b", 4, 4]], [shooter()]);
   const { next, plan } = go(s, { r: 1, c: 1 }, { r: 4, c: 4 });
   test("flies from shooter to target, and the target stays until it lands", () => {
-    expect(sheets(plan.cues)).toEqual(["ghost", "arrow", "hit-star"]);
-    const [ghost, fly] = plan.cues as [Cue & { t: "ghost" }, Cue & { t: "fly" }];
+    expect(sheets(plan.cues)).toEqual(["ghost", "exit", "arrow", "hit-star"]);
+    const ghost = plan.cues.find((c) => c.t === "ghost") as Cue & { t: "ghost" };
+    const fly = plan.cues.find((c) => c.t === "fly") as Cue & { t: "fly" };
     expect(fly.from).toEqual({ r: 1, c: 1 });
     // The arrow stops when its tip, not its middle, reaches the target.
     expect(Math.hypot(4 - fly.to.r, 4 - fly.to.c)).toBeCloseTo(0.5);
@@ -101,8 +103,8 @@ describe("a capture by moving", () => {
     );
     return go(s, { r: 1, c: 1 }, { r: 1, c: 5 }).plan;
   };
-  test("no pick: the usual slide, and the piece stands there until it is reached", () => {
-    const plan = take();
+  test("no animation: just the slide, and the piece stands there until it is reached", () => {
+    const plan = take("none");
     const { ms } = plan.motion["1,5"];
     expect(plan.motion).toEqual({
       "1,5": { kind: "slide", from: { r: 1, c: 1 }, delay: 0, ms },
@@ -114,17 +116,34 @@ describe("a capture by moving", () => {
     expect(heard.delay).toBeLessThan(ms);
     expect(settled(plan)).toBe(ms);
   });
+  test("no pick: the same, and the piece is knocked over as it is reached", () => {
+    const [plain, plan] = [take("none"), take()];
+    expect(plan.motion).toEqual(plain.motion);
+    expect(sheets(plan.cues)).toEqual(["ghost", "exit"]);
+    expect(plan.sounds.map((s) => s.name)).toEqual(["capture", "fall"]);
+    // The computer answers no later than before.
+    expect(settled(plan)).toBe(settled(plain));
+  });
+  test("normal chess stays plain", () => {
+    const s = setup(8, 8, [...KINGS, ["R", "w", 1, 1], ["N", "b", 1, 5]]);
+    const pawnless = go({ ...s, standard: true }, { r: 1, c: 1 }, { r: 1, c: 5 }).plan;
+    expect(sheets(pawnless.cues)).toEqual(["ghost"]);
+    expect(pawnless.sounds.map((x) => x.name)).toEqual(["capture"]);
+  });
   test("lightning strikes first, then the piece moves in", () => {
     const plan = take("lightning");
-    expect(sheets(plan.cues)).toEqual(["ghost", "lightning"]);
+    expect(sheets(plan.cues)).toEqual(["ghost", "exit", "lightning"]);
     expect(plan.motion["1,5"]).toMatchObject({ kind: "slide", delay: 150 });
   });
   test("chomp: the piece leaps in and lands as the jaws shut", () => {
     const plan = take("chomp");
     const ghost = plan.cues.find((c) => c.t === "ghost")!;
     const m = plan.motion["1,5"];
+    const exit = plan.cues.find((c) => c.t === "exit") as Cue & { t: "exit" };
     expect(m.kind).toBe("leap");
-    expect(m.delay + m.ms).toBe(ghost.ms);
+    expect(exit.delay).toBe(ghost.ms);
+    // It is flat between the jaws just after the piece lands.
+    expect(exit.delay + exit.ms).toBeCloseTo(m.delay + m.ms + 30);
   });
   test("every choice ends within a second and a half", () => {
     for (const id of CAPTURE_CHOICES) expect(take(id).ms).toBeLessThan(1500);
@@ -245,7 +264,7 @@ describe("sounds", () => {
       if (!flies || !hit) continue;
       const [launch, landing] = plan.sounds;
       const fly = plan.cues.find((c) => c.t === "fly") as Cue & { t: "fly" };
-      expect(plan.sounds).toHaveLength(2);
+      expect(plan.sounds.filter((s) => !s.exit)).toHaveLength(2);
       // A trebuchet creaks before it lets go, so its sound starts with the arm.
       expect(launch).toEqual({ name: flies.sound!, delay: 0 });
       expect(landing).toEqual({ name: hit.sound, delay: fly.delay + fly.ms });
@@ -254,7 +273,7 @@ describe("sounds", () => {
   test("a captured piece leaves about when its attack is heard", () => {
     for (const capture of CAPTURE_CHOICES) {
       const { plan } = go(board(shooter({ capture })), from, { r: 1, c: 4 });
-      expect(plan.sounds, capture).toHaveLength(1);
+      expect(plan.sounds.filter((s) => !s.exit), capture).toHaveLength(1);
       expect(plan.sounds[0].delay).toBeLessThan(plan.ms + 50);
     }
   });
@@ -270,7 +289,25 @@ describe("sounds", () => {
     expect(soundsOf(next, s, null, true)).toBeNull();
     expect(soundsOf(next, next, null, true)).toBeNull();
     expect(soundsOf(next, later, null, true)).toBeNull();
-    expect(soundsOf(s, next, plan, true)).toHaveLength(2);
+    expect(soundsOf(s, next, plan, true)).toEqual(plan.sounds);
+  });
+  test("a captured piece leaves in the way of its attack, never before the hit", () => {
+    for (const shot of SHOT_CHOICES) {
+      const def = shooter({ shot });
+      const { plan } = go(board(def), from, to);
+      const exit = plan.cues.find((c) => c.t === "exit") as (Cue & { t: "exit" }) | undefined;
+      expect(exit?.how).toBe(FX[shot].exit);
+      if (!exit) continue;
+      const ghost = plan.cues.find((c) => c.t === "ghost")!;
+      expect(exit.delay).toBe(ghost.ms);
+      const { sheet, sound, lands = 0 } = EXITS[exit.how];
+      expect(plan.sounds.filter((s) => s.exit)).toEqual(
+        sound ? [{ name: sound, delay: exit.delay + lands, exit: true }] : [],
+      );
+      if (sheet) expect(sheetsFor(def)).toContain(sheet);
+      const hits = plan.sounds.filter((s) => !s.exit).map((s) => s.delay);
+      if (FX[shot].shot) expect(exit.delay).toBeGreaterThanOrEqual(Math.max(...hits) - 60);
+    }
   });
   test("a game loads every sound its pieces can make", () => {
     for (const shot of SHOT_CHOICES) {

@@ -5,12 +5,21 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
-import { captureFx, FX, moveSound, SHEETS, shotFx, type Sheet } from "./catalog";
+import { captureFx, EXITS, FX, moveSound, SHEETS, shotFx, type Exit, type Sheet } from "./catalog";
 import type { AttackFx } from "./types";
 
 export type Cue =
   /** Plays once at a square. */
-  | { t: "sprite"; sheet: Sheet; at: Square; delay: number; ms: number; under?: boolean }
+  | {
+      t: "sprite";
+      sheet: Sheet;
+      at: Square;
+      delay: number;
+      ms: number;
+      under?: boolean;
+      /** Part of a captured piece leaving. */
+      late?: true;
+    }
   /** Travels from one square to another, turned to face the way it goes. */
   | {
       t: "fly";
@@ -36,6 +45,19 @@ export type Cue =
       /** Drawn across this square too (the Juggernaut). */
       also?: Square;
       shrink?: boolean;
+    }
+  /** A captured piece breaking up, burning, falling and so on. Follows its ghost. */
+  | {
+      t: "exit";
+      how: Exit;
+      piece: Piece;
+      at: Square;
+      /** Where the attack came from, so it goes the other way. */
+      from: Square;
+      delay: number;
+      ms: number;
+      also?: Square;
+      under?: boolean;
     };
 
 /** How a piece on the new board arrives on its square. */
@@ -47,13 +69,15 @@ export type Motion =
 export interface SoundCue {
   name: SoundName;
   delay: number;
+  /** Goes with a captured piece leaving. Not heard with animations off. */
+  exit?: boolean;
 }
 
 export interface MovePlan {
   cues: Cue[];
   /** By square, "r,c". */
   motion: Record<string, Motion>;
-  /** At most a launch and a landing, in that order. */
+  /** At most a launch, a landing and a captured piece leaving, in that order. */
   sounds: SoundCue[];
   /** When the last cue ends. */
   ms: number;
@@ -86,9 +110,11 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
   const def = next.registry[move.piece.id];
   const plan: MovePlan = { cues: [], motion: {}, sounds: [], ms: 0 };
   const lost = lostPieces(prev, next, move);
+  let leaving: Exit | undefined;
 
   if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
-    attack(plan, shotFx(def), from, to, lost);
+    const pick = shotFx(def);
+    if (attack(plan, pick, from, to, lost)) leaving = FX[pick].exit;
   } else if (move.kind === "portalSwap") {
     swap(plan, prev, from, to);
   } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
@@ -97,6 +123,7 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };
   } else if (def?.special === "juggernaut") {
     juggernaut(plan, prev, next, move, from, lost);
+    leaving = lost.length ? "fall" : undefined;
     const quiet = lost.length ? "capture" : "move";
     plan.sounds.push(
       move.kind === "juggCharge"
@@ -111,7 +138,9 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
       ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
       : { kind: "slide", from, delay: lands, ms };
     // With no attack to show, a captured piece stands there until it is reached.
-    if (!lands) for (const l of lost) plan.cues.push({ t: "ghost", ...l, ms: touch(ms) - 40 });
+    // Normal chess stays plain, and so does a piece whose maker chose no animation.
+    leaving = lands ? FX[pick].exit : next.standard || def?.fx?.capture === "none" ? undefined : "fall";
+    if (!lands) leave(plan, lost, leaving, from, touch(ms) - 40);
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
     }
@@ -129,15 +158,25 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     }
   }
 
+  const gone = plan.cues.find((c) => c.t === "exit");
+  const heard = leaving && EXITS[leaving].sound;
+  if (gone && heard) plan.sounds.push({ name: heard, delay: gone.delay + (EXITS[leaving!].lands ?? 0), exit: true });
+
   // Later cues are drawn over earlier ones: the shark goes over what it eats.
-  plan.cues.sort((a, b) => +(b.t === "ghost") - +(a.t === "ghost"));
+  const piece = (c: Cue) => +(c.t === "ghost" || c.t === "exit");
+  plan.cues.sort((a, b) => piece(b) - piece(a));
   for (const c of plan.cues) plan.ms = Math.max(plan.ms, ("delay" in c ? c.delay : 0) + c.ms);
   return plan;
 }
 
-/** When everything a move shows has come to rest. */
+/** When everything a move shows has come to rest. Nobody waits for the last bits of a
+ *  captured piece, so the computer answers no later than without them. */
 export const settled = (plan: MovePlan): number =>
-  Math.max(plan.ms, ...Object.values(plan.motion).map((m) => m.delay + m.ms));
+  Math.max(
+    0,
+    ...plan.cues.map((c) => (c.t === "exit" || "late" in c ? 0 : ("delay" in c ? c.delay : 0) + c.ms)),
+    ...Object.values(plan.motion).map((m) => m.delay + m.ms),
+  );
 
 /** What to hear when the board changes, or null when it didn't go forward by
  *  exactly one move. With animations off there is one sound, at once. */
@@ -155,7 +194,7 @@ export function soundsOf(
     return [{ name: captured ? "capture" : "move", delay: 0 }];
   }
   if (animated) return plan.sounds;
-  return plan.sounds.slice(-1).map((s) => ({ ...s, delay: 0 }));
+  return plan.sounds.filter((s) => !s.exit).slice(-1).map((s) => ({ ...s, delay: 0 }));
 }
 
 function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
@@ -198,8 +237,21 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
     plan.sounds.push({ name: hit.sound, delay: clock + (hit.heard ?? 0) });
     clock += hit.gone;
   }
-  if (clock) for (const l of lost) plan.cues.push({ t: "ghost", ...l, ms: clock });
+  if (clock) leave(plan, lost, FX[id].exit, from, clock);
   return clock;
+}
+
+/** Captured pieces stand there until `clear`, then leave in their own way. */
+function leave(plan: MovePlan, lost: Lost[], how: Exit | undefined, from: Square, clear: number) {
+  const spec = how && EXITS[how];
+  const start = Math.max(1, clear - (spec?.early ?? 0));
+  for (const l of lost) {
+    plan.cues.push({ t: "ghost", ...l, ms: start });
+    if (!spec) continue;
+    const { ms, under, sheet, lands = 0 } = spec;
+    plan.cues.push({ t: "exit", how, ...l, from, delay: start, ms, under });
+    if (sheet) plan.cues.push({ ...sprite(sheet, l.at, start + lands, under), late: true } as Cue);
+  }
 }
 
 function swap(plan: MovePlan, prev: GameState, from: Square, to: Square) {
@@ -261,7 +313,7 @@ function juggernaut(
       Math.abs(l.at.r - from.r) * +(dr !== 0),
       Math.abs(l.at.c - from.c) * +(dc !== 0),
     );
-    plan.cues.push({ t: "ghost", ...l, ms: Math.max(60, (ms * reach) / dist - 40) });
+    leave(plan, [l], "fall", from, Math.max(60, (ms * reach) / dist - 40));
   }
 }
 
