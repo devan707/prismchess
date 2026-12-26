@@ -4,22 +4,22 @@ const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc
 const wordsFor = p => WORDS[PIC[D.kindOf(p)]], nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
 const img = (n, cls = "") => `<img src="${HOST.art[n === "chest" ? `chest-${level}` : n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
 const calm = HOST.calm;
-let G, past, level = "easy", sel = -1, step = null, busy = false, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
+let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
 
 // How many take backs a game has. The Warrior's first step can always be undone, that isn't one.
 const BACKS = { easy: Infinity, normal: 2, hard: 0 }, backsLeft = () => Math.max(0, BACKS[level] - used);
 // ---- The clock. Seconds for a whole raid, change it here. A level that isn't listed has no clock. ----
 // It runs only while it's your turn and you can see the board: not while the enemies move, in a story moment,
-// with a sheet open (the board is hidden then, see .clocked) or while the page is in the background.
+// with a sheet or the app's share box open (the board is hidden then, see .clocked and .held) or while the page is in the background.
 const CLOCK = { hard: 5 * 60 }; let left = Infinity;
 const wind = () => { left = CLOCK[level] ? CLOCK[level] * 1000 : Infinity; };
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`; };
 /** 1 the heroes won, -1 they lost or the time is up, 0 still going. */
 const done = () => D.over(G) || (left <= 0 ? -1 : 0);
-const ticking = () => Number.isFinite(left) && !busy && G.turn === 0 && !done() && $("scene").hidden && !$("over").innerHTML && !document.hidden;
+const ticking = () => Number.isFinite(left) && !busy && !held && G.turn === 0 && !done() && $("scene").hidden && !$("over").innerHTML && !document.hidden;
 function drawClock() {
   const on = Number.isFinite(left), n = Math.floor(past.length / 2) + 1; $("turns").textContent = on ? mmss(left) : n; $("turnword").textContent = on ? `turn ${n}` : "turn";
-  $("turns").parentElement.classList.toggle("low", on && left <= 60000); $("turns").parentElement.classList.toggle("last", on && left <= 15000); $("over").classList.toggle("clocked", on && !done());
+  $("turns").parentElement.classList.toggle("low", on && left <= 60000); $("turns").parentElement.classList.toggle("last", on && left <= 15000); $("over").classList.toggle("clocked", on && !done()); $("board").classList.toggle("held", held && on && !done());
 }
 let beat = performance.now(); setInterval(() => {
   const t = performance.now(), gone = Math.min(1000, t - beat); beat = t; if (!ticking()) return; // never more than a second at once, so a sleeping phone costs nothing
@@ -214,7 +214,7 @@ const close = () => { $("over").innerHTML = ""; send({ open: false }); };
 $("over").addEventListener("click", e => {
   if (e.target === $("over")) { if (!$("over").querySelector(".end")) close(); return; } const b = e.target.closest("[data-do]"); if (!b) return; const [a, v] = b.dataset.do.split(":");
   if (a === "close") close(); if (a === "new") { close(); fresh(); } if (a === "back") { close(); takeBack(); } if (a === "card") card(v, true); if (a === "guide") guide(); if (a === "menu") menu();
-  if (a === "level") { if (CLOCK[v] && v !== level && past.length && !done()) return fromStart(v); setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
+  if (a === "level") { if (CLOCK[v] && v !== level && past.length && !done()) return fromStart(v); setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "share") send({ share: level }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
 const NAME = { easy: "Easy", normal: "Medium", hard: "Hard" }, CHEST = { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest" };
@@ -254,7 +254,7 @@ function card(kind, fromGuide) {
 function ending(won) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
   const next = { easy: "normal", normal: "hard" }[level];
-  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${NAME[level]}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button>`
+  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${NAME[level]}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
     : `${img("chest")}<h2>${late ? "Time's up" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
 }
 // ---- The prize. The app keeps it, after the server has gone over the raid; this only shows how that's going. ----
@@ -284,6 +284,7 @@ function send(message) { parent.postMessage({ quest: QUEST.id, ...message }, win
 addEventListener("message", e => {
   if (e.source !== parent) return; const m = e.data ?? {};
   if (m.sound) { HOST.sound = m.sound; music(SOUND.stage, true); if ($("over").querySelector("[data-do=sound]")) menu(); }
+  if ("hold" in m) { held = m.hold; drawClock(); }
   if (m.prize) { prize = m.prize; showPrize(); }
   if (m.close && !$("over").querySelector(".end")) close();
 });
