@@ -251,8 +251,8 @@ async function pictureAt(p: Pack, src: string, kit: Kit): Promise<Art | null> {
   return png ? decodePng(png).catch(() => null) : null;
 }
 
-/** What one piece looks like, ready to draw. `token` puts it on the set's disc. */
-/** `fromAbove` marks the game's own Juggernaut, drawn with its face at the bottom. */
+/** What one piece looks like, ready to draw. `token` puts it on the set's disc.
+ *  `fromAbove` marks the game's own Juggernaut, drawn with its face at the bottom. */
 type Outfit = { art: Art; token?: SideFinish; fromAbove?: boolean };
 
 function halfTurn(art: Art): Art {
