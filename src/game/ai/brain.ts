@@ -178,6 +178,7 @@ export class Brain {
           if (p.move && !p.startOnly) {
             x += p.leaps[s].length;
             for (const ray of p.rays[s]) for (let k = 0; k < ray.length; k++) x += Math.pow(0.7, k);
+            for (const path of p.paths[s]) x += Math.pow(0.7, path.length - 1);
           }
         return x;
       });
