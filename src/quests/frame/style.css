@@ -1,5 +1,5 @@
 /* One dark look in both themes: it's a dungeon. */
-:root{color-scheme:dark;--ink:#e9ecee;--soft:#a9b3ba;--edge:#ffffff24;--gold:#eebb55;--move:oklch(.74 .16 220);--take:oklch(.66 .23 25);--shoot:rgb(255 56 186);--raise:oklch(.72 .18 305);--glow:oklch(.8 .13 230/.9)}
+:root{color-scheme:dark;--ink:#e9ecee;--soft:#a9b3ba;--edge:#ffffff24;--gold:#eebb55;--move:oklch(.74 .16 220);--take:oklch(.66 .23 25);--shoot:rgb(255 56 186);--raise:oklch(.72 .18 305);--glow:96 205 255}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:#0c1113 url(img/bg.webp) center/cover fixed;color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -47,8 +47,10 @@ h1{flex:1;font-size:21px;white-space:nowrap}
 #men .ghost{opacity:.3;z-index:0;filter:grayscale(1)}#men .ghost img{inset:16%;width:68%;height:68%}
 #men .up{z-index:3}
 /* Your heroes glow, a little more on your turn. Only the opacity moves, which costs a phone next to nothing. */
-#men .hero:after{content:"";position:absolute;inset:-14%;z-index:-1;border-radius:50%;background:radial-gradient(var(--glow) 22%,#0000 70%);opacity:.5;animation:breathe 3.6s ease-in-out var(--at,0ms) infinite}
-#men.yours .hero:after{opacity:.95}@keyframes breathe{50%{opacity:.38}}.calm #men .hero:after,.calm .here{animation:none}
+#men .hero img:not(.bag){filter:drop-shadow(0 0 2px rgb(var(--glow))) drop-shadow(0 1px 1.5px #000a)}
+#men .hero:after,.learning #men .foe:not(.dim):after{content:"";position:absolute;inset:-30%;z-index:-1;border-radius:50%;background:radial-gradient(rgb(var(--glow)/.95) 12%,rgb(var(--glow)/.5) 40%,#0000 69%);opacity:.5;animation:breathe 3.6s ease-in-out var(--at,0ms) infinite}
+#men.yours .hero:after{opacity:1}@keyframes breathe{50%{opacity:.4}}.calm #men :after,.calm .here{animation:none}
+.learning #men .foe:not(.dim):after{--glow:255 120 96;opacity:.8}.learning #men.shows .foe:after{display:none!important}
 #men .holds:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(#ffd36fcc 25%,#ffc34a55 60%,#0000 72%)}
 #men img.bag{inset:auto -8% -6% auto;width:56%;height:56%;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000)}
 #men .loot:before{content:"";position:absolute;inset:-25%;border-radius:50%;background:radial-gradient(#ffcf6699,#0000 68%);animation:glow 2.4s ease-in-out infinite}
