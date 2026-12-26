@@ -1,5 +1,6 @@
 import { memo, useEffect, type CSSProperties } from "react";
 import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
+import { juggernautPose } from "@/components/chess/juggernautPose";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
 import { SHEETS, type Sheet } from "@/fx/catalog";
 import { picture } from "@/fx/pictures";
@@ -64,7 +65,8 @@ export const FxLayer = memo(function FxLayer({
                   place={place}
                   registry={registry}
                   turned={turned}
-                  wide={cols > rows}
+                  rows={rows}
+                  cols={cols}
                 />
               ),
             )}
@@ -98,10 +100,11 @@ interface ViewProps {
   place: (s: Square) => { x: number; y: number };
   registry: GameState["registry"];
   turned: boolean;
-  wide: boolean;
+  rows: number;
+  cols: number;
 }
 
-function CueView({ cue, place, registry, turned, wide }: ViewProps) {
+function CueView({ cue, place, registry, turned, rows, cols }: ViewProps) {
   if (cue.t === "ghost") {
     const { x, y } = place(cue.at);
     const box: CSSProperties = {
@@ -117,14 +120,9 @@ function CueView({ cue, place, registry, turned, wide }: ViewProps) {
       const other = place(cue.also);
       box.left = sq(Math.min(x, other.x) - 0.5);
       box.top = sq(Math.min(y, other.y) - 0.5);
-      const white = cue.piece.color === "w";
       return (
         <div style={box}>
-          <JuggernautGlyph
-            color={cue.piece.color}
-            orientation={wide ? "vertical" : "horizontal"}
-            facing={wide ? (white ? "right" : "left") : white ? "up" : "down"}
-          />
+          <JuggernautGlyph color={cue.piece.color} {...juggernautPose(rows, cols, cue.piece.color, turned)} />
         </div>
       );
     }
