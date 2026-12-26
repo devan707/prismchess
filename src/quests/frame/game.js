@@ -4,19 +4,19 @@ const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc
 const wordsFor = p => WORDS[PIC[D.kindOf(p)]], nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
 const img = (n, cls = "") => `<img src="${HOST.art[n === "chest" ? `chest-${level}` : n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
 const calm = HOST.calm;
-let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
+let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, lesson = null, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
 
 // How many take backs a game has. The Warrior's first step can always be undone, that isn't one.
 const BACKS = { easy: Infinity, normal: 2, hard: 0 }, backsLeft = () => Math.max(0, BACKS[level] - used);
 // ---- The clock. Seconds for a whole raid, change it here. A level that isn't listed has no clock. ----
 // It runs only while it's your turn and you can see the board: not while the enemies move, in a story moment,
-// with a sheet or the app's share box open (the board is hidden then, see .clocked and .held) or while the page is in the background.
+// in the intro, with a sheet or the app's share box open (the board is hidden then, see .clocked and .held) or while the page is in the background.
 const CLOCK = { hard: 5 * 60 }; let left = Infinity;
 const wind = () => { left = CLOCK[level] ? CLOCK[level] * 1000 : Infinity; };
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`; };
 /** 1 the heroes won, -1 they lost or the time is up, 0 still going. */
 const done = () => D.over(G) || (left <= 0 ? -1 : 0);
-const ticking = () => Number.isFinite(left) && !busy && !held && G.turn === 0 && !done() && $("scene").hidden && !$("over").innerHTML && !document.hidden;
+const ticking = () => Number.isFinite(left) && !busy && !held && !lesson && G.turn === 0 && !done() && $("scene").hidden && !$("over").innerHTML && !document.hidden;
 function drawClock() {
   const on = Number.isFinite(left), n = Math.floor(past.length / 2) + 1; $("turns").textContent = on ? mmss(left) : n; $("turnword").textContent = on ? `turn ${n}` : "turn";
   $("turns").parentElement.classList.toggle("low", on && left <= 60000); $("turns").parentElement.classList.toggle("last", on && left <= 15000); $("over").classList.toggle("clocked", on && !done()); $("board").classList.toggle("held", held && on && !done());
@@ -82,6 +82,7 @@ function draw() {
     if (R.has(s)) h += `<i class="risk"></i>`; if (s === me) h += `<i class="sel"></i>`; if (M.has(s)) h += `<u class="${M.get(s)}"></u>`;
     b.innerHTML = h; b.setAttribute("aria-label", `Row ${11 - (s / 11 | 0)}, ${s % 11 + 1}${p ? ", " + nameOf(p) : ""}${V.chest === s ? ", chest" : ""}${s === D.DOOR ? ", door" : ""}${M.has(s) ? ", you can go here" : ""}`);
   }
+  $("men").classList.toggle("yours", !busy && G.turn === 0 && !won); $("men").style.setProperty("--at", `${-Math.round(performance.now() % 3600)}ms`); // drawn again, the glow goes on where it was
   let h = ""; const raiser = D.cells.some(s => V.b[s] === D.NEC), held = D.carrier(V);
   for (const s of D.cells) {
     const p = V.b[s], pos = `style="left:${s % 11 * CELL}%;top:${(s / 11 | 0) * CELL}%"`;
@@ -89,7 +90,7 @@ function draw() {
     if (!p && V.chest === s) h += `<div class="loot" data-loot ${pos}>${img("chest")}</div>`;
     if (!p) continue;
     const shield = (p === D.WAR || p === D.UWAR) && held !== s ? shieldArc(p === D.WAR ? V.face : V.uface, p !== D.WAR) : "";
-    h += `<div data-p="${s}" class="${held === s ? "holds" : ""}${s === me ? " up" : ""}" ${pos}>${img(PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}</div>`;
+    h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${held === s ? " holds" : ""}${s === me ? " up" : ""}" ${pos}>${img(PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}</div>`;
   }
   if (path && !busy) h = `<svg class="path" viewBox="0 0 11 11"><polyline points="${path.map(s => `${s % 11 + .5},${(s / 11 | 0) + .5}`).join(" ")}"/></svg>` + h;
   $("men").innerHTML = h;
@@ -99,7 +100,7 @@ function draw() {
   const pic = p ? PIC[p] : looking === "door" || looking === "stone" ? null : "chest";
   $("info").innerHTML = `${pic ? img(pic) : "<span></span>"}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : w.short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
   $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? "chest";
-  music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news;
+  if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news;
 }
 let news = "";
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
@@ -171,7 +172,7 @@ async function foes() {
 
 // ---- Taps ----
 $("floor").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b || busy || done()) return;
+  const b = e.target.closest("button"); if (!b || busy) return; if (lesson) return learn(+(b.dataset.s ?? -1)); if (done()) return;
   if (b.dataset.stone !== undefined && !step) { const near = nearest(e); if (near < 0) { sel = -1; looking = "stone"; return draw(); } return tap(near); }
   let s = +b.dataset.s; const M = marks(), V = shown(), can = M.has(s) && G.b[sel] <= 3 || V.b[s] && V.b[s] <= 3;
   if (!can) { const n = nearest(e); if (n >= 0) s = n; } tap(s);
@@ -213,7 +214,7 @@ const sheet = (html, cls = "") => { $("over").innerHTML = `<div class="sheet ${c
 const close = () => { $("over").innerHTML = ""; send({ open: false }); };
 $("over").addEventListener("click", e => {
   if (e.target === $("over")) { if (!$("over").querySelector(".end")) close(); return; } const b = e.target.closest("[data-do]"); if (!b) return; const [a, v] = b.dataset.do.split(":");
-  if (a === "close") close(); if (a === "new") { close(); fresh(); } if (a === "back") { close(); takeBack(); } if (a === "card") card(v, true); if (a === "guide") guide(); if (a === "menu") menu();
+  if (a === "close") close(); if (a === "new") { close(); fresh(); } if (a === "back") { close(); takeBack(); } if (a === "card") card(v, true); if (a === "guide") guide(); if (a === "intro") { close(); startLesson(); } if (a === "menu") menu();
   if (a === "level") { if (CLOCK[v] && v !== level && past.length && !done()) return fromStart(v); setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "share") send({ share: level }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
@@ -231,7 +232,7 @@ function menu() {
   <button class="btn" data-do="guide">How to play</button><button class="btn" data-do="sound">Sound is ${SOUND.on ? "on" : "off"}</button><button class="btn main" data-do="new">Restart the level</button>`);
 }
 function guide() {
-  sheet(`<div class="top"><h2>How to play</h2></div><ul>
+  sheet(`<div class="top"><h2>How to play</h2></div>${QUEST.intro ? `<button class="btn" data-do="intro">Play the intro</button>` : ""}<ul>
   <li>Your three heroes start at the door. You move one of them, then one enemy moves.</li><li>Land on the chest to pick it up. The hero carrying it goes only 1 square a turn.</li>
   <li>If that hero is taken, the chest drops. Enemies can carry it back.</li><li>Lifting the chest wakes something up. Leave someone near the door.</li><li>Bring the chest to the door to win. Lose all three heroes and it's over.</li><li>Tap any piece, friend or enemy, to see where it can go. Some move differently here than in other Prism Chess games. Squares shaded red are where an enemy can take you.</li></ul>
   <div class="who">${["war", "arc", "wiz", "ske", "nec", "ass", "lich", "chest"].map(k => `<button data-do="card:${k}">${img(k)}${WORDS[k].name}</button>`).join("")}</div><button class="btn main" data-do="close">Back to the game</button>`);
@@ -275,7 +276,45 @@ function showPrize() { const e = $("prize"); if (e && prize) e.innerHTML = PRIZE
 const TELL = { easy: "Unlimited take backs.", normal: `${BACKS.normal} take backs.`, hard: `${CLOCK.hard / 60} minute clock, no take backs.` };
 async function begin() {
   const levels = Object.keys(NAME).map(id => ({ id, name: NAME[id], prize: CHEST[id], line: TELL[id], won: HOST.won.includes(id) }));
-  if (await missionScene(QUEST, levels, setLevel) === "guide") guide();
+  const first = QUEST.intro && !seenIntro();
+  if (await missionScene(QUEST, levels, setLevel) === "guide") guide(); else if (first) startLesson();
+}
+
+// ---- The intro: a few taps on the real board, the first time and again from How to play ----
+// Each quest gives its own steps, see intro in dungeons.js. It shows the dungeon as it stands on turn 1 and
+// nothing done in it is kept: the raid is put aside, as it was, and comes back when the intro is over.
+const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
+const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR };
+async function startLesson() {
+  while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
+  lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
+  G = D.start(QUEST); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
+  $("app").classList.add("learning"); $("info").hidden = true; $("lesson").hidden = false; draw();
+}
+function endLesson() {
+  if (!lesson || busy) return; ({ G, sel, step, danger, looking, trail, path } = lesson.raid); lesson = null;
+  try { localStorage.setItem(INTRO, "1"); } catch {} knows = true;
+  $("app").classList.remove("learning"); $("info").hidden = false; $("lesson").hidden = true; draw();
+}
+function nextStep() { if (busy) return; sel = -1; if (++lesson.at >= QUEST.intro.length) endLesson(); else draw(); }
+/** Lights up what the step is about and says it. */
+function drawLesson() {
+  const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0;
+  $("say").textContent = "";
+  for (const e of $("men").children) e.classList.toggle("dim", !shows && !(e.dataset.p ? IS[now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset));
+  if (!now.then) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
+  const last = lesson.at === all.length - 1, go = shows || !now.then;
+  $("lesson").innerHTML = `<p role="status">${shows ? now.then : now.say}</p><div><span aria-label="Step ${lesson.at + 1} of ${all.length}">${all.map((_, i) => `<b${i <= lesson.at ? ` class="on"` : ""}></b>`).join("")}</span>
+    <button data-learn="skip">Skip</button>${go ? `<button class="on" data-learn="next">${last ? "Start" : "Next"}</button>` : ""}</div>`;
+}
+$("lesson").onclick = e => { const b = e.target.closest("[data-learn]"); if (b) b.dataset.learn === "skip" ? endLesson() : nextStep(); };
+/** A tap on the board during the intro. */
+async function learn(s) {
+  const now = QUEST.intro[lesson.at]; if (!now.then) return IS[now.on](s) && nextStep();
+  if (sel >= 0 && G.b[sel] <= 3 && marks().has(s)) { // they try the move: the hero goes there and comes back
+    const from = sel, e = man(from); busy = true; e?.classList.add("up"); await slide(e, from, s, 220); hear("move"); await wait(450); await slide(e, s, from, 220); busy = false; return nextStep();
+  }
+  if (IS[now.on](s)) { sel = s; draw(); }
 }
 function fresh() { prize = null; run++; asked++; busy = false; sel = -1; step = null; trail = []; path = null; looking = null; used = 0; wind(); replay([]); news = idle(); keep(); draw(); }
 
@@ -291,6 +330,7 @@ addEventListener("message", e => {
 
 // ---- Begin ----
 for (const src of Object.values(HOST.chests)) new Image().src = src; // so the prize is there even if the connection goes
-D.start(QUEST); drawFloor();
-{ const s = saved(); level = D.LEVELS[s?.level] ? s.level : "easy"; wind(); const same = s?.drawing === drawing && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();
+D.start(QUEST); drawFloor(); document.body.classList.toggle("calm", calm);
+let knows = false; // someone who has played before doesn't need the intro
+{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = D.LEVELS[s?.level] ? s.level : "easy"; wind(); const same = s?.drawing === drawing && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();
   if (done()) fresh(); else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }
