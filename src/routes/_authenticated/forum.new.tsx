@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { did } from "@/lib/levels";
 import { createTopic } from "@/lib/forum.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -165,6 +166,7 @@ function NewTopicPage() {
       forgetFeed();
       const waiting = sent.filter((p) => !p.shown).length;
       if (waiting) toast.message(waiting === 1 ? "Posted. We're looking at one picture first. It shows here once it's approved." : `Posted. We're looking at ${waiting} pictures first. They show here once they're approved.`);
+      did("You started a topic");
       void navigate({ to: "/forum/$topicId", params: { topicId: id }, replace: true });
     } catch (err) {
       toast.error(errorText(err));

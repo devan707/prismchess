@@ -24,3 +24,10 @@ export async function badgesByPlayer(supabase: any, ids: string[]): Promise<Reco
   for (const r of (data ?? []) as { user_id: string; badge: string }[]) (all[r.user_id] ??= []).push(r.badge);
   return all;
 }
+
+/** The level of each of these players. Left out when it can't be read, or for someone brand new. */
+export async function levelsByPlayer(supabase: any, ids: string[]): Promise<Record<string, number | undefined>> {
+  if (!ids.length) return {};
+  const { data } = await supabase.from("player_levels").select("user_id, level").in("user_id", ids);
+  return Object.fromEntries(((data ?? []) as { user_id: string; level: number }[]).map((r) => [r.user_id, r.level]));
+}

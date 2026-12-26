@@ -39,6 +39,7 @@ import type { PieceDef } from "@/game/types";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
 import type { PieceFx } from "@/fx/types";
 import { estimatePiecePoints } from "@/game/pieceValue";
+import { did } from "@/lib/levels";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
@@ -463,6 +464,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       if (draftKey) dropPieceDraft(draftKey);
       setResumed(false);
       clean.current = isEdit ? now : snapshot(EMPTY, false);
+      if (!isEdit || visibility === "public") did(visibility === "public" ? "You shared a piece" : "You made a piece");
       onSaved?.(row.id, def, visibility === "public" ? (row as { slug?: string }).slug : undefined);
       if (!isEdit) {
         // Reset for the next piece (creation mode only).

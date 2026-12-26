@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { badgesByPlayer } from "@/lib/badges.functions";
+import { badgesByPlayer, levelsByPlayer } from "@/lib/badges.functions";
 import { MOST_MOVES, type BoardMeta } from "@/lib/board-post";
 import { isReaction, readCounts, REACTIONS, type ReactionCode } from "@/lib/reactions";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
@@ -41,19 +41,22 @@ export interface ForumAuthor {
   avatar_url: string | null;
   /** Badge ids, oldest first. Left out for a visitor. */
   badges?: string[];
+  /** Left out for a visitor too. */
+  level?: number;
 }
 
 async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumAuthor | undefined>> {
   const unique = Array.from(new Set(ids));
   if (!unique.length) return {};
-  const [{ data }, badges] = await Promise.all([
+  const [{ data }, badges, levels] = await Promise.all([
     ctx.supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", unique),
     badgesByPlayer(ctx.supabase, unique),
+    levelsByPlayer(ctx.supabase, unique),
   ]);
   return Object.fromEntries(
     (data ?? []).map((p: any) => [
       p.id,
-      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, badges: badges[p.id] },
+      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, badges: badges[p.id], level: levels[p.id] ?? 1 },
     ]),
   );
 }
