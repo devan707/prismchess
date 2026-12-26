@@ -1,7 +1,10 @@
 import type { Design } from "@/game/types";
 import bell from "@/assets/badges/bell.svg";
 import krampus from "@/assets/badges/krampus.svg";
+import prismChest from "@/assets/badges/prism-chest.svg";
 import santa from "@/assets/badges/santa.svg";
+import silverChest from "@/assets/badges/silver-chest.svg";
+import woodenChest from "@/assets/badges/wooden-chest.svg";
 
 /** Something a player earned. It shows on their page and by their name in the forum.
  *  A new one is a line here plus a row in the `badges` table, under the same id. */
@@ -20,6 +23,10 @@ export const BADGES: Badge[] = [
   { id: "christmas-2026-santa", name: "Santa", called: "Santa", line: CHRISTMAS, picture: santa },
   { id: "christmas-2026-krampus", name: "Krampus", called: "Krampus", line: CHRISTMAS, picture: krampus },
   { id: "christmas-2026-bell", name: "Jingle bell", called: "the jingle bell", line: CHRISTMAS, picture: bell },
+  // Won in a quest. See src/quests/quests.ts for which level gives which.
+  { id: "dungeon-raid-easy", name: "Wooden chest", called: "the wooden chest", line: "Dungeon Raid, Easy", picture: woodenChest },
+  { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Normal", picture: silverChest },
+  { id: "dungeon-raid-hard", name: "Prism chest", called: "the prism chest", line: "Dungeon Raid, Hard", picture: prismChest },
 ];
 
 /** The badges behind these ids, without any this version doesn't know. */

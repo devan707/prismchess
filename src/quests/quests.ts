@@ -1,0 +1,64 @@
+import cover from "@/assets/quests/dungeon-raid.webp";
+import { badgeOf, type Badge } from "@/lib/badges";
+
+// Quests: one player against the computer, with a story and a chest to win on each level.
+// A new one is a drawing in frame/dungeons.js, an entry here, and its badges.
+
+export const LEVELS = ["easy", "normal", "hard"] as const;
+export type Level = (typeof LEVELS)[number];
+export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+
+export interface Quest {
+  id: string;
+  name: string;
+  /** One or two short sentences for its card. */
+  line: string;
+  cover: string;
+  /** The picture for a shared link, name included. */
+  share: string;
+}
+
+export const QUESTS: Quest[] = [
+  {
+    id: "dungeon-raid",
+    name: "Dungeon Raid",
+    line: "Three heroes, one treasure. Steal it from the Lich King and get out alive.",
+    cover,
+    share: "/covers/dungeon-raid.jpg",
+  },
+];
+
+export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
+
+export const chestId = (quest: string, level: Level) => `${quest}-${level}`;
+export const chestOf = (quest: string, level: Level): Badge => badgeOf(chestId(quest, level))!;
+
+/** The levels of this quest behind these badge ids. */
+export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
+  LEVELS.filter((l) => badges.includes(chestId(quest, l)));
+
+// ── The raid somebody is in, kept on this device by the quest's page ────────
+export const savedAt = (quest: string) => `pc:quest:${quest}`;
+
+/** The raid to carry on with: its level and the turn it's on. Null for one that hasn't begun or is over. */
+export function underway(quest: string): { level: Level; turn: number } | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(savedAt(quest)) ?? "null");
+    if (!Array.isArray(s?.past) || !s.past.length || s.over || !LEVELS.includes(s.level)) return null;
+    return { level: s.level, turn: Math.floor(s.past.length / 2) + 1 };
+  } catch {
+    return null;
+  }
+}
+
+/** Dungeon Raid was a private game first. A raid begun there carries on here. */
+export function bringOldRaid(quest: string) {
+  try {
+    if (quest !== "dungeon-raid" || localStorage.getItem(savedAt(quest))) return;
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith("pc:own:")) continue;
+      const raid = JSON.parse(localStorage.getItem(key) ?? "null")?.["dungeon-raid-1"];
+      if (typeof raid === "string") return localStorage.setItem(savedAt(quest), raid);
+    }
+  } catch { /* storage blocked, or not ours */ }
+}

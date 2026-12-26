@@ -8,21 +8,23 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { supabase } from "@/integrations/supabase/client";
 import { anyWaitingPick, badgeOf, setWaitingPick, type Badge } from "@/lib/badges";
 import { claimBadge } from "@/lib/badges.functions";
+import { keepWin } from "@/quests/keep";
+import { chestOfWin, waitingWins } from "@/quests/wins";
 
 export const Route = createFileRoute("/_authenticated/badge")({
   head: () => ({ meta: [{ title: "Your badge · Prism Chess" }, { name: "robots", content: "noindex" }] }),
   component: BadgePage,
 });
 
-/** Where someone lands after signing in to keep a badge. By now they have an account with a
- *  name, so the pick waiting on this device becomes theirs. With nothing waiting it goes on
- *  to their own page. */
+/** Where someone lands after signing in to keep a badge or a chest. By now they have an account
+ *  with a name, so what waits on this device becomes theirs. With nothing waiting it goes on to
+ *  their own page. */
 function BadgePage() {
   const navigate = useNavigate();
   const claim = useServerFn(claimBadge);
   const [name, setName] = useState<string | null>(null);
-  const [kept, setKept] = useState<{ badge: Badge; before: boolean } | null>(null);
-  const [problem, setProblem] = useState<"over" | "failed" | null>(null);
+  const [kept, setKept] = useState<{ badge: Badge; before: boolean; chest?: boolean } | null>(null);
+  const [problem, setProblem] = useState<"over" | "refused" | "failed" | null>(null);
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
@@ -34,7 +36,20 @@ function BadgePage() {
       if (!alive || !username) return;
       setName(username);
       const waiting = anyWaitingPick();
-      if (!waiting) return void navigate({ to: "/u/$username", params: { username }, replace: true });
+      const wins = waitingWins();
+      if (!waiting && !wins.length) return void navigate({ to: "/u/$username", params: { username }, replace: true });
+      if (!waiting) {
+        // The best chest last, so that's the one shown.
+        let shown: { badge: Badge; before: boolean; chest: boolean } | null = null;
+        for (const win of wins) {
+          const result = await keepWin(win);
+          if (result !== "refused") shown = { badge: chestOfWin(win), before: result === "had", chest: true };
+        }
+        if (!alive) return;
+        if (shown) setKept(shown);
+        else setProblem("refused");
+        return;
+      }
       const { badge } = await claim({ data: { badge: waiting.badge.id } });
       setWaitingPick(waiting.gift, null);
       if (!alive) return;
@@ -52,17 +67,21 @@ function BadgePage() {
   return (
     <AppShell title="Your badge" back="/" width="narrow">
       {problem === "failed" ? (
-        <EmptyState art="offline" title="That didn't save" line="Your pick is still on this device.">
+        <EmptyState art="offline" title="That didn't save" line="Your badge is still waiting on this device.">
           <Button onClick={() => setTries((n) => n + 1)}>Try again</Button>
         </EmptyState>
       ) : problem === "over" ? (
         <EmptyState art="lost" title="This present is over" line="The badge isn't being given out any more.">{myPage}</EmptyState>
+      ) : problem === "refused" ? (
+        <EmptyState art="lost" title="No chest this time" line="That raid couldn't be checked. Win it once more while you're signed in.">
+          <Button asChild><Link to="/lobby">Play again</Link></Button>
+        </EmptyState>
       ) : kept ? (
         <div role="status" className="py-8 text-center">
           <BadgePicture badge={kept.badge} className="mx-auto h-32 w-32" />
           <h2 className="mt-4 font-display text-2xl font-bold first-letter:uppercase">{kept.badge.called} is yours</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {kept.before ? "You picked this one before, so it stays." : "It shows on your page and by your name in the forum."}
+            {kept.before ? (kept.chest ? "You already had this one." : "You picked this one before, so it stays.") : "It shows on your page and by your name in the forum."}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             {myPage}

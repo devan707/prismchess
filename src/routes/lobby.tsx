@@ -9,6 +9,7 @@ import { menuPicture } from "@/components/menuPicture";
 import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
 import { GameTile } from "@/components/play/GameTile";
 import { OpenChallenges } from "@/components/play/OpenChallenges";
+import { Quests } from "@/components/play/Quests";
 import { Try3D } from "@/components/play/Try3D";
 import { AppShell } from "@/components/shell/AppShell";
 import { countsOf } from "@/components/social/SocialRow";
@@ -94,6 +95,7 @@ function PlayPage() {
           </div>
           <Try3D />
         </Section>
+        <Quests />
         {!noGames && <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />}
         <div id="signature" className="scroll-mt-16">
           <Section title="Signature games" more={all ? "Show fewer" : "See all"} onMore={() => setAll(!all)}>
