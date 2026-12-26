@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { PageBar } from "@/components/shell/PageBar";
+import { BackArrow } from "@/components/shell/PageBar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useStillPage } from "@/hooks/useStillPage";
@@ -43,7 +43,14 @@ function OwnGame() {
 
   return (
     <div className="flex h-dvh flex-col text-foreground">
-      <PageBar title={game?.name ?? "Your game"} note={game ? "Only you can see this" : undefined} back="/lobby" />
+      {/* The game brings its own name and buttons, so this only leads back. */}
+      <header className="shrink-0 border-b border-foreground/10 bg-background pt-[env(safe-area-inset-top)]">
+        <div className="flex h-11 items-center pl-1 pr-3">
+          <BackArrow to="/lobby" />
+          <h1 className="sr-only">{game?.name ?? "Your game"}</h1>
+          {game && <p className="text-xs text-muted-foreground">Only you can see this</p>}
+        </div>
+      </header>
       {game ? (
         <iframe
           ref={frame}
