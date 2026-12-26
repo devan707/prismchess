@@ -104,3 +104,12 @@ test("a shared quest carries its own page and picture, and a win says which ches
     for (const l of LEVELS) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
   }
 });
+
+test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
+  for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
+    expect(["hero", "enemy", "chest", "door"]).toContain(s.on);
+    for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
+  }
+  const game = readFileSync("src/quests/frame/game.js", "utf8");
+  for (const on of ["hero", "enemy", "chest", "door"]) expect(game).toContain(`${on}: s =>`);
+});
