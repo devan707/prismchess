@@ -203,7 +203,6 @@ function StartsIn({ seconds }: { seconds: number }) {
 }
 
 function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: knownGuest, guestShown, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
-  useMusic(initialMatch.design_name, initialMatch.design);
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -231,6 +230,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
   } = game;
+  useMusic(match.design_name, match.design, match.status === "active" && !terminal && state.history.length > 0);
 
   // When the rematch is accepted (by either side), both clients see the
   // accept event arrive via realtime and navigate to the new match.
