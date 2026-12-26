@@ -1,7 +1,16 @@
 // Run with: bun test tests
 import { describe, expect, test } from "bun:test";
 import { SOUNDS } from "../src/audio/sounds";
-import { CAPTURE_CHOICES, captureFx, EXITS, FX, SHOT_CHOICES, sheetsFor, shotFx, soundsFor } from "../src/fx/catalog";
+import {
+  CAPTURE_CHOICES,
+  captureFx,
+  EXITS,
+  FX,
+  SHOT_CHOICES,
+  sheetsFor,
+  shotFx,
+  soundsFor,
+} from "../src/fx/catalog";
 import { planMove, settled, soundsOf, type Cue } from "../src/fx/plan";
 import type { AttackFx } from "../src/fx/types";
 import { BUILTIN_GAMES } from "../src/game/library";
@@ -29,7 +38,9 @@ const go = (s: GameState, from: Square, to: Square) => {
   return { next, plan: planMove(s, next)! };
 };
 const sheets = (cues: Cue[]) =>
-  cues.filter((c) => !("late" in c)).map((c) => (c.t === "ghost" || c.t === "exit" ? c.t : c.sheet));
+  cues
+    .filter((c) => !("late" in c))
+    .map((c) => (c.t === "ghost" || c.t === "exit" ? c.t : c.sheet));
 const shooter = (fx?: PieceDef["fx"], id = "u:test"): PieceDef => ({
   id,
   name: "Shooter",
@@ -273,7 +284,10 @@ describe("sounds", () => {
   test("a captured piece leaves about when its attack is heard", () => {
     for (const capture of CAPTURE_CHOICES) {
       const { plan } = go(board(shooter({ capture })), from, { r: 1, c: 4 });
-      expect(plan.sounds.filter((s) => !s.exit), capture).toHaveLength(1);
+      expect(
+        plan.sounds.filter((s) => !s.exit),
+        capture,
+      ).toHaveLength(1);
       expect(plan.sounds[0].delay).toBeLessThan(plan.ms + 50);
     }
   });

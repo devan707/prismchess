@@ -54,8 +54,8 @@ function splinters(): Point[][] {
 /** Rough blocks, like stone. */
 function blocks(across: number, down: number): Point[][] {
   const corner = (i: number, j: number): Point => [
-    (100 * i) / across + (i % across ? (roll(i * 9 + j) - 0.5) * 60 / across : 0),
-    (100 * j) / down + (j % down ? (roll(i * 5 + j * 3 + 40) - 0.5) * 60 / down : 0),
+    (100 * i) / across + (i % across ? ((roll(i * 9 + j) - 0.5) * 60) / across : 0),
+    (100 * j) / down + (j % down ? ((roll(i * 5 + j * 3 + 40) - 0.5) * 60) / down : 0),
   ];
   const out: Point[][] = [];
   for (let j = 0; j < down; j++) {
@@ -72,7 +72,16 @@ const BREAKS: Partial<Record<Exit, Breaks>> = {
   shatter: { bits: GLASS, out: 0.62, push: 0.32, down: 0.3, spin: 150, size: 0.6 },
   frost: { bits: GLASS, out: 0.42, push: 0.16, down: 0.42, spin: 110, size: 0.6, hold: 150 },
   crumble: { bits: STONE, out: 0.3, push: 0.2, down: 0.36, spin: 60, size: 0.6 },
-  ash: { bits: STONE, out: 0.14, push: 0, down: 0.26, spin: 24, size: 0.55, hold: 130, spread: 110 },
+  ash: {
+    bits: STONE,
+    out: 0.14,
+    push: 0,
+    down: 0.26,
+    spin: 24,
+    size: 0.55,
+    hold: 110,
+    spread: 90,
+  },
   dissolve: { bits: STONE, out: 0.16, push: 0, down: -0.42, spin: 40, size: 0.3, spread: 170 },
 };
 
@@ -129,11 +138,20 @@ export function PieceExit({ cue, place, registry, juggernaut }: Props) {
     const { bits, hold = 0, spread = 0 } = breaks;
     return (
       <div data-exit={how} style={box}>
-        {hold > 0 && <div style={{ ...FILL, ...play(`fx-${how}-hold`, "ease-out", hold) }}>{glyph}</div>}
-        <div style={{ ...FILL, animation: `fx-${how} ${ms - hold}ms ${delay + hold}ms ease-out backwards` }}>
+        {hold > 0 && (
+          <div style={{ ...FILL, ...play(`fx-${how}-hold`, "ease-out", hold) }}>{glyph}</div>
+        )}
+        <div
+          style={{
+            ...FILL,
+            animation: `fx-${how} ${ms - hold}ms ${delay + hold}ms ease-out backwards`,
+          }}
+        >
           {bits.map((bit, i) => {
-            const cx = bit.reduce((n, p) => n + Math.min(100, Math.max(0, p[0])), 0) / bit.length / 100;
-            const cy = bit.reduce((n, p) => n + Math.min(100, Math.max(0, p[1])), 0) / bit.length / 100;
+            const cx =
+              bit.reduce((n, p) => n + Math.min(100, Math.max(0, p[0])), 0) / bit.length / 100;
+            const cy =
+              bit.reduce((n, p) => n + Math.min(100, Math.max(0, p[1])), 0) / bit.length / 100;
             const loose = 0.7 + 0.6 * roll(i + 60);
             const wait = spread * cy;
             const dx = ((cx - 0.5) * 2 * breaks.out + push.x * breaks.push) * loose;
@@ -167,8 +185,18 @@ export function PieceExit({ cue, place, registry, juggernaut }: Props) {
   if (how === "burn") {
     return (
       <div data-exit={how} style={box}>
-        <div className="fx-burn-body" style={{ ...FILL, ...play("fx-burn-body", "ease-in") }}>{glyph}</div>
-        <div className="fx-burn-edge" style={{ ...FILL, ...play("fx-burn-edge", "ease-in") }}>{glyph}</div>
+        <div
+          className="fx-burn-body"
+          style={{ ...FILL, ...play("fx-burn-body", "cubic-bezier(.4,.15,.7,.9)") }}
+        >
+          {glyph}
+        </div>
+        <div
+          className="fx-burn-edge"
+          style={{ ...FILL, ...play("fx-burn-edge", "cubic-bezier(.4,.15,.7,.9)") }}
+        >
+          {glyph}
+        </div>
       </div>
     );
   }
@@ -182,7 +210,9 @@ export function PieceExit({ cue, place, registry, juggernaut }: Props) {
   }
   if (how === "swallow") {
     return (
-      <div data-exit={how} style={{ ...box, ...play("fx-swallow", "ease-in") }}>{glyph}</div>
+      <div data-exit={how} style={{ ...box, ...play("fx-swallow", "ease-in") }}>
+        {glyph}
+      </div>
     );
   }
   // Knocked over, away from the blow. From straight ahead, to one side.

@@ -132,14 +132,18 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
     );
   } else {
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
-    const lands = attack(plan, pick, from, to, lost);
+    const lands = attack(plan, pick, from, to, lost, true);
     const ms = slideMs(from, to);
     plan.motion[squareKey(to)] = FX[pick].leap
       ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
       : { kind: "slide", from, delay: lands, ms };
     // With no attack to show, a captured piece stands there until it is reached.
     // Normal chess stays plain, and so does a piece whose maker chose no animation.
-    leaving = lands ? FX[pick].exit : next.standard || def?.fx?.capture === "none" ? undefined : "fall";
+    leaving = lands
+      ? FX[pick].exit
+      : next.standard || def?.fx?.capture === "none"
+        ? undefined
+        : "fall";
     if (!lands) leave(plan, lost, leaving, from, touch(ms) - 40);
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
@@ -160,7 +164,8 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
 
   const gone = plan.cues.find((c) => c.t === "exit");
   const heard = leaving && EXITS[leaving].sound;
-  if (gone && heard) plan.sounds.push({ name: heard, delay: gone.delay + (EXITS[leaving!].lands ?? 0), exit: true });
+  if (gone && heard)
+    plan.sounds.push({ name: heard, delay: gone.delay + (EXITS[leaving!].lands ?? 0), exit: true });
 
   // Later cues are drawn over earlier ones: the shark goes over what it eats.
   const piece = (c: Cue) => +(c.t === "ghost" || c.t === "exit");
@@ -174,7 +179,9 @@ export function planMove(prev: GameState, next: GameState): MovePlan | null {
 export const settled = (plan: MovePlan): number =>
   Math.max(
     0,
-    ...plan.cues.map((c) => (c.t === "exit" || "late" in c ? 0 : ("delay" in c ? c.delay : 0) + c.ms)),
+    ...plan.cues.map((c) =>
+      c.t === "exit" || "late" in c ? 0 : ("delay" in c ? c.delay : 0) + c.ms,
+    ),
     ...Object.values(plan.motion).map((m) => m.delay + m.ms),
   );
 
@@ -194,15 +201,26 @@ export function soundsOf(
     return [{ name: captured ? "capture" : "move", delay: 0 }];
   }
   if (animated) return plan.sounds;
-  return plan.sounds.filter((s) => !s.exit).slice(-1).map((s) => ({ ...s, delay: 0 }));
+  return plan.sounds
+    .filter((s) => !s.exit)
+    .slice(-1)
+    .map((s) => ({ ...s, delay: 0 }));
 }
 
 function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
   return { t: "sprite", sheet, at: square, delay, ms: SHEETS[sheet].ms, under };
 }
 
-/** Adds one attack. Returns when the target square is clear. */
-function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lost[]): number {
+/** Adds one attack. Returns when the target square is clear. With `movesIn` the attacker
+ *  comes to that square next, in front of what is left of the captured piece. */
+function attack(
+  plan: MovePlan,
+  id: AttackFx,
+  from: Square,
+  to: Square,
+  lost: Lost[],
+  movesIn = false,
+): number {
   const { shot, hit, beam, leap } = FX[id];
   let clock = 0;
   if (shot) {
@@ -237,19 +255,26 @@ function attack(plan: MovePlan, id: AttackFx, from: Square, to: Square, lost: Lo
     plan.sounds.push({ name: hit.sound, delay: clock + (hit.heard ?? 0) });
     clock += hit.gone;
   }
-  if (clock) leave(plan, lost, FX[id].exit, from, clock);
+  if (clock) leave(plan, lost, FX[id].exit, from, clock, movesIn);
   return clock;
 }
 
 /** Captured pieces stand there until `clear`, then leave in their own way. */
-function leave(plan: MovePlan, lost: Lost[], how: Exit | undefined, from: Square, clear: number) {
+function leave(
+  plan: MovePlan,
+  lost: Lost[],
+  how: Exit | undefined,
+  from: Square,
+  clear: number,
+  movesIn = false,
+) {
   const spec = how && EXITS[how];
   const start = Math.max(1, clear - (spec?.early ?? 0));
   for (const l of lost) {
     plan.cues.push({ t: "ghost", ...l, ms: start });
     if (!spec) continue;
     const { ms, under, sheet, lands = 0 } = spec;
-    plan.cues.push({ t: "exit", how, ...l, from, delay: start, ms, under });
+    plan.cues.push({ t: "exit", how, ...l, from, delay: start, ms, under: under || movesIn });
     if (sheet) plan.cues.push({ ...sprite(sheet, l.at, start + lands, under), late: true } as Cue);
   }
 }

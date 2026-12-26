@@ -134,7 +134,10 @@ function CueView({ cue, place, registry, turned, rows, cols }: ViewProps) {
       box.top = sq(Math.min(y, other.y) - 0.5);
       return (
         <div style={box}>
-          <JuggernautGlyph color={cue.piece.color} {...juggernautPose(rows, cols, cue.piece.color, turned)} />
+          <JuggernautGlyph
+            color={cue.piece.color}
+            {...juggernautPose(rows, cols, cue.piece.color, turned)}
+          />
         </div>
       );
     }

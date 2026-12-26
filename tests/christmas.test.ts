@@ -41,8 +41,8 @@ describe("the Snowman", () => {
     expect(next.board[3][4]?.id).toBe("u:snowman");
     expect(next.board[5][4]).toBeNull();
     const plan = planMove(s, next)!;
-    expect(plan.cues.map((c) => (c.t === "ghost" ? c.t : c.sheet))).toEqual(["ghost", "snowball", "hit-snow"]);
-    expect(plan.sounds.map((x) => x.name)).toEqual(["launch-snowball", "hit-snowball"]);
+    expect(plan.cues.filter((c) => !("late" in c)).map((c) => ("sheet" in c ? c.sheet : c.t))).toEqual(["ghost", "exit", "snowball", "hit-snow"]);
+    expect(plan.sounds.map((x) => x.name)).toEqual(["launch-snowball", "hit-snowball", "fall"]);
   });
   test("its aim is a check", () => {
     const s = initialStateFromDesign(board([["K", "w", 0, 0], ["K", "b", 5, 4], ["u:snowman", "w", 3, 4]]));
