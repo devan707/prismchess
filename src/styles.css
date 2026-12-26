@@ -114,6 +114,13 @@
     oklch(0.81 0.1 310)
   );
 
+  /* Level 10, and how far along something is. The same on both themes. */
+  --level-ten: linear-gradient(100deg, #f3b0a8, #edd39a 25%, #a9dfb4 50%, #93cdf0 75%, #cdb4f0);
+  --level-haze:
+    radial-gradient(60% 34% at 18% 26%, #8a4a5566, transparent),
+    radial-gradient(60% 36% at 84% 30%, #6a5f9a70, transparent),
+    radial-gradient(70% 34% at 40% 52%, #4d857350, transparent);
+
   /* A switch or slider that is on: the same light, frosted almost to white. */
   --prism-on: linear-gradient(100deg, oklch(0.88 0.045 20), oklch(0.93 0.03 90) 35%, oklch(0.91 0.035 170) 60%, oklch(0.86 0.05 305));
 

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { did } from "@/lib/levels";
 import { createTopic } from "@/lib/forum.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -119,6 +120,7 @@ function NewTopicPage() {
       });
       localStorage.removeItem(SHARE_KEY);
       forgetFeed();
+      did("You started a topic");
       void navigate({ to: "/forum/$topicId", params: { topicId: id }, replace: true });
     } catch (err) {
       toast.error(errorText(err));

@@ -1,0 +1,51 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Bot, Hammer, Heart, MessageSquare, Play, Swords, type LucideIcon } from "@/components/icons";
+import { LevelTag } from "@/components/levels/LevelTag";
+import { AppShell } from "@/components/shell/AppShell";
+import { LEVEL_POINTS, POINTS } from "@/lib/levels";
+
+export const Route = createFileRoute("/_authenticated/points")({
+  head: () => ({ meta: [{ title: "How to get points · Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  component: PointsPage,
+});
+
+const WAYS: { title: string; limit: string; rows: [LucideIcon, string, number][] }[] = [
+  { title: "From other players", limit: "no limit", rows: [[Play, "Someone plays your game or piece", POINTS.play], [Heart, "Someone likes your game or piece", POINTS.like]] },
+  { title: "From you", limit: `up to ${POINTS.bigDay} a day`, rows: [[Hammer, "Share a piece or a game", POINTS.share], [Swords, "Finish a game with a person", POINTS.person]] },
+  { title: "Small things", limit: `up to ${POINTS.smallDay} a day`, rows: [[Bot, "Finish a game with the computer", POINTS.computer], [MessageSquare, "Comment, reply or start a topic", POINTS.talk]] },
+];
+
+function PointsPage() {
+  return (
+    <AppShell title="How to get points" back="/more">
+      <div className="space-y-6">
+        {WAYS.map(({ title, limit, rows }) => (
+          <section key={title}>
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <h2 className="title-section">{title}</h2>
+              <span className="shrink-0 px-1 text-sm text-muted-foreground">{limit}</span>
+            </div>
+            <ul className="prism-panel divide-y rounded-xl border">
+              {rows.map(([Icon, what, points]) => (
+                <li key={what} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
+                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">{what}</span>
+                  <b className="text-base font-semibold tabular-nums">{points}</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <section>
+          <h2 className="title-section mb-2">Points for each level</h2>
+          <ul className="prism-panel grid grid-cols-2 gap-x-2 gap-y-4 rounded-xl border p-4 min-[380px]:grid-cols-3">
+            {LEVEL_POINTS.slice(1).map((points, i) => (
+              <li key={points} className="flex items-center gap-2 text-sm font-semibold tabular-nums"><LevelTag level={i + 2} /> {points.toLocaleString()}</li>
+            ))}
+          </ul>
+          <p className="mt-3 px-1 text-sm text-muted-foreground">Levels never go down, and losing a game costs nothing.</p>
+        </section>
+      </div>
+    </AppShell>
+  );
+}

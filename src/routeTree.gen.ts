@@ -31,11 +31,13 @@ import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
 import { Route as AuthenticatedBadgeRouteImport } from './routes/_authenticated/badge'
+import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedMultiplayerRouteImport } from './routes/_authenticated/multiplayer'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedPointsRouteImport } from './routes/_authenticated/points'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as ForumIndexRouteImport } from './routes/forum.index'
 import { Route as ForumTopicIdRouteImport } from './routes/forum.$topicId'
@@ -178,6 +180,11 @@ const AuthenticatedBadgeRoute = AuthenticatedBadgeRouteImport.update({
   path: '/badge',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBadgesRoute = AuthenticatedBadgesRouteImport.update({
+  id: '/badges',
+  path: '/badges',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedFriendsRoute = AuthenticatedFriendsRouteImport.update({
   id: '/friends',
   path: '/friends',
@@ -202,6 +209,11 @@ const AuthenticatedMultiplayerRoute =
 const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPointsRoute = AuthenticatedPointsRouteImport.update({
+  id: '/points',
+  path: '/points',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -397,11 +409,13 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
   '/badge': typeof AuthenticatedBadgeRoute
+  '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/messages': typeof AuthenticatedMessagesRouteWithChildren
   '/multiplayer': typeof AuthenticatedMultiplayerRouteWithChildren
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/points': typeof AuthenticatedPointsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
@@ -457,9 +471,11 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
   '/badge': typeof AuthenticatedBadgeRoute
+  '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/points': typeof AuthenticatedPointsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
@@ -517,11 +533,13 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
   '/_authenticated/badge': typeof AuthenticatedBadgeRoute
+  '/_authenticated/badges': typeof AuthenticatedBadgesRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteWithChildren
   '/_authenticated/multiplayer': typeof AuthenticatedMultiplayerRouteWithChildren
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
+  '/_authenticated/points': typeof AuthenticatedPointsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
@@ -579,11 +597,13 @@ export interface FileRouteTypes {
     | '/terms'
     | '/variants'
     | '/badge'
+    | '/badges'
     | '/friends'
     | '/history'
     | '/messages'
     | '/multiplayer'
     | '/onboarding'
+    | '/points'
     | '/profile'
     | '/forum/$topicId'
     | '/g/$slug'
@@ -639,9 +659,11 @@ export interface FileRouteTypes {
     | '/terms'
     | '/variants'
     | '/badge'
+    | '/badges'
     | '/friends'
     | '/history'
     | '/onboarding'
+    | '/points'
     | '/profile'
     | '/forum/$topicId'
     | '/g/$slug'
@@ -698,11 +720,13 @@ export interface FileRouteTypes {
     | '/terms'
     | '/variants'
     | '/_authenticated/badge'
+    | '/_authenticated/badges'
     | '/_authenticated/friends'
     | '/_authenticated/history'
     | '/_authenticated/messages'
     | '/_authenticated/multiplayer'
     | '/_authenticated/onboarding'
+    | '/_authenticated/points'
     | '/_authenticated/profile'
     | '/forum/$topicId'
     | '/g/$slug'
@@ -932,6 +956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBadgeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/badges': {
+      id: '/_authenticated/badges'
+      path: '/badges'
+      fullPath: '/badges'
+      preLoaderRoute: typeof AuthenticatedBadgesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/friends': {
       id: '/_authenticated/friends'
       path: '/friends'
@@ -965,6 +996,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/points': {
+      id: '/_authenticated/points'
+      path: '/points'
+      fullPath: '/points'
+      preLoaderRoute: typeof AuthenticatedPointsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -1227,11 +1265,13 @@ const AuthenticatedMultiplayerRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBadgeRoute: typeof AuthenticatedBadgeRoute
+  AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRouteWithChildren
   AuthenticatedMultiplayerRoute: typeof AuthenticatedMultiplayerRouteWithChildren
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
+  AuthenticatedPointsRoute: typeof AuthenticatedPointsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
   AuthenticatedAdminArtRoute: typeof AuthenticatedAdminArtRoute
@@ -1249,11 +1289,13 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBadgeRoute: AuthenticatedBadgeRoute,
+  AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRouteWithChildren,
   AuthenticatedMultiplayerRoute: AuthenticatedMultiplayerRouteWithChildren,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
+  AuthenticatedPointsRoute: AuthenticatedPointsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
   AuthenticatedAdminArtRoute: AuthenticatedAdminArtRoute,
