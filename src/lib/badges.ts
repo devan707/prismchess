@@ -1,7 +1,10 @@
 import type { Design } from "@/game/types";
 import bell from "@/assets/badges/bell.svg";
 import krampus from "@/assets/badges/krampus.svg";
+import goldChest from "@/assets/badges/gold-chest.webp";
 import santa from "@/assets/badges/santa.svg";
+import silverChest from "@/assets/badges/silver-chest.webp";
+import woodChest from "@/assets/badges/wood-chest.webp";
 
 /** Something a player earned. It shows on their page and by their name in the forum.
  *  A new one is a line here plus a row in the `badges` table, under the same id. */
@@ -20,6 +23,10 @@ export const BADGES: Badge[] = [
   { id: "christmas-2026-santa", name: "Santa", called: "Santa", line: CHRISTMAS, picture: santa },
   { id: "christmas-2026-krampus", name: "Krampus", called: "Krampus", line: CHRISTMAS, picture: krampus },
   { id: "christmas-2026-bell", name: "Jingle bell", called: "the jingle bell", line: CHRISTMAS, picture: bell },
+  // Won in Chess Quests, one for each level. See src/quests/quests.ts. A new level only adds a line and a row.
+  { id: "dungeon-raid-easy", name: "Wood chest", called: "the wood chest", line: "Dungeon Raid, Easy", picture: woodChest },
+  { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest },
+  { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest },
 ];
 
 /** The badges behind these ids, without any this version doesn't know. */
