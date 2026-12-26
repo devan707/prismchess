@@ -369,7 +369,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   const hasReserves = Object.values(state.reserves.w).some((n) => n > 0) ||
                       Object.values(state.reserves.b).some((n) => n > 0);
 
-  useMusic();
+  useMusic(name, design);
   const underWay = state.history.length > 0 && !terminal;
   // A game against the computer isn't saved, so ask before any way out of it,
   // the phone's own back button included.
