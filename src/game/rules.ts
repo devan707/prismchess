@@ -1,6 +1,6 @@
-import type { Color, Design, GameState, Move } from "./types";
+import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
 import { emptyBoard, findRoyals } from "./board";
-import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom } from "./moves";
+import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
 import { isStandardChess } from "./standard";
 import { nobodyCanMate } from "./chess/material";
@@ -50,11 +50,36 @@ export function initialStateFromDesign(design: Design): GameState {
   return { ...state, seen: { [positionKey(state)]: 1 }, repeats: 1 };
 }
 
-export function applyMove(state: GameState, move: Move): GameState {
+/** Every piece that this move took, whichever way: a charge, a pair, a shot, in passing. */
+function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken[] {
+  if (!move.captured && !move.partnerCaptured && !move.juggTrampled?.length) return [];
+  const out: Taken[] = [];
+  state.board.forEach((row, r) =>
+    row.forEach((piece, c) => {
+      if (!piece) return;
+      const now = after[r][c];
+      const landed = (s: Square | undefined, took: Piece | null | undefined) =>
+        s?.r === r && s.c === c && took?.id === piece.id && took.color === piece.color;
+      // Gone, or another piece stands there. A Prism can turn a piece round, which takes nothing.
+      const gone = piece.color !== move.piece.color && now?.id !== piece.id;
+      if (gone || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
+        out.push({ square: { r, c }, piece });
+    }),
+  );
+  return out;
+}
+
+export function applyMove(state: GameState, played: Move): GameState {
+  const swapped = played.kind === "portalSwap" ? state.board[played.to.r]?.[played.to.c] : null;
+  const move = swapped ? { ...played, swappedWith: swapped } : played;
+  const after = applyMoveToState(state, move);
+  const turned = turnedBy(state, move, after.board);
   const next: GameState = {
-    ...applyMoveToState(state, move),
-    history: [...state.history, move],
+    ...after,
+    history: [...state.history, turned.length ? { ...move, turned } : move],
   };
+  // Both steps of a two-step piece are one turn.
+  next.taken = [...((state.pendingHand && state.taken) || []), ...takenBy(state, move, next.board)];
   if (state.standard) {
     next.quietPlies = move.captured || move.piece.id === "P" ? 0 : (state.quietPlies ?? 0) + 1;
   }

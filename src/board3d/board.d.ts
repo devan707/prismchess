@@ -28,7 +28,7 @@ export interface Board3D {
   skip(): void;
   /** Fetch every finer model, one after the other. */
   all(): Promise<unknown>;
-  show(what: { last?: Spot[]; targets?: Target[]; hand?: Spot | null; check?: Spot | null }): void;
+  show(what: { last?: Spot[]; taken?: Spot[]; targets?: Target[]; hand?: Spot | null; check?: Spot | null; quiet?: boolean }): void;
   /** What is under this point of the picture, from 0 to 1 across and down. */
   pick(x: number, y: number): { square: Spot | null; piece: Spot | null };
   readonly playing: string | null;

@@ -23,7 +23,10 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { askAfterSaving } from "@/components/designer/ShareAsk";
 import { ShareGame } from "@/components/designer/ShareGame";
+import { noteShared } from "@/game/library";
+import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, pieceLegend, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
 import { rememberMade } from "@/lib/make-draft";
@@ -215,8 +218,13 @@ function Sandbox() {
     setResumed(false);
     fresh("classic");
   };
+  // Back from signing in to share it.
+  useEffect(() => {
+    if (ready && shareNext()) void getAccountUser().then((user) => { if (user) setSharing(true); });
+  }, [ready]);
   const askShare = async () => {
     if (await getAccountUser()) return setSharing(true);
+    shareNext(true);
     toast.message("Sharing with everyone needs a free account. Your game waits here.");
     void leaveFor(() => navigate(signInTo("/sandbox?open=work")));
   };
@@ -407,6 +415,8 @@ function Sandbox() {
       name,
       description,
       tutorial: guide ? fitGuide(guide, design) : buildBaseTutorial({ name, description, design }),
+      savedId,
+      remixedFromId,
     });
     void leaveFor(() => navigate(startOf(id)));
   };
@@ -428,13 +438,14 @@ function Sandbox() {
       setGuide(tutorial);
       // The copy kept for a closed tab makes room for the real one.
       saveWork({ ...work, unsaved: false });
-      const game = keep.keepHere(words, design, { id: savedId, tutorial });
+      const game = keep.keepHere(words, design, { id: savedId, tutorial, sharedId: publishedGameId ?? undefined, remixedFromId });
       setSavedId(game.id);
       if (make) rememberMade(game.id, make);
       setSaveName(name);
       setDescription(desc);
       nowKept(name, desc);
       toast.success(`Saved "${name}"`);
+      if (await askAfterSaving({ ...words, design, tutorial, savedId: game.id, sharedId: publishedGameId ?? undefined })) void askShare();
     } catch (e) {
       saveWork(work);
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
@@ -451,6 +462,8 @@ function Sandbox() {
     try {
       const res = await keep.share({ name, description: desc }, design, guide, { gameId: publishedGameId, remixedFromId });
       setPublishedGameId(res.id);
+      if (savedId) noteShared(savedId, res.id);
+      noteAnswer({ name, design, savedId }, "done");
       if (make) rememberMade(res.id, make);
       setSaveName(name);
       setDescription(desc);
@@ -462,7 +475,7 @@ function Sandbox() {
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!publishedGameId && SHARED_COPY_GONE.test(why);
-      if (gone) setPublishedGameId(null);
+      if (gone) { setPublishedGameId(null); if (savedId) noteShared(savedId, undefined); }
       toast.error(gone ? GONE_LINE : why);
     } finally {
       setPublishing(false);

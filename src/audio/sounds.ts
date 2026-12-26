@@ -12,6 +12,9 @@ export const SOUNDS = {
   capture: { level: 0.55, instead: null },
   check: { level: 0.5, instead: null },
   checkmate: { level: 0.7, instead: null },
+  // Online: someone sat down, or is ready for you. Soft tones, no file.
+  joined: { level: 0.5, instead: null },
+  ready: { level: 0.5, instead: null },
   // When a shot leaves
   "launch-arrow": { level: 0.5, instead: null },
   "launch-boulder": { level: 0.6, instead: null },
@@ -20,12 +23,14 @@ export const SOUNDS = {
   "launch-ice": { level: 0.5, instead: null },
   "launch-magic": { level: 0.5, instead: null },
   "launch-dagger": { level: 0.45, instead: null },
+  "launch-snowball": { level: 0.45, instead: null },
   // When it lands
   "hit-arrow": { level: 0.6, instead: "capture" },
   "hit-stone": { level: 0.75, instead: "capture" },
   "hit-fire": { level: 0.65, instead: "capture" },
   "hit-magic": { level: 0.6, instead: "capture" },
   "hit-blade": { level: 0.6, instead: "capture" },
+  "hit-snowball": { level: 0.65, instead: "capture" },
   explosion: { level: 0.8, instead: "capture" },
   // Attacks with no shot
   lightning: { level: 0.75, instead: "capture" },
@@ -38,6 +43,7 @@ export const SOUNDS = {
   portal: { level: 0.55, instead: "move" },
   raise: { level: 0.55, instead: "move" },
   charge: { level: 0.7, instead: "move" },
+  jingle: { level: 0.4, instead: "move" },
 } as const satisfies Record<string, Spec>;
 
 export type SoundName = keyof typeof SOUNDS;

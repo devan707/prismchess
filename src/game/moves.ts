@@ -92,6 +92,14 @@ function emitFromSpec(
       let steps = 0;
       while (inB(r, c) && steps < max) {
         const t = board[r][c];
+        // On its way to the one square it can land on.
+        if (d.exact && steps + 1 < max) {
+          if (t) break;
+          r += d.dr;
+          c += d.dc;
+          steps++;
+          continue;
+        }
         // Before the barricade check: a Prism is immobile too, but nothing can take it.
         if (isFixture(t, registry)) break;
         if (isImmobileBarricade(t, registry)) {
@@ -248,6 +256,23 @@ export function promotionOptionsFor(state: Pick<GameState, "registry" | "startin
   return out;
 }
 
+/** Custom ranged capture (Archer-style): capture an enemy on a matching square
+ *  without relocating. The shot flies over anything in between. A pawn can have
+ *  one too, such as the Snowman's snowball. */
+function addShots(state: GameState, from: Square, piece: Piece, def: PieceDef, moves: Move[]): void {
+  if (!def.rangedCapture) return;
+  const { board, registry } = state;
+  for (const off of turnedToFace(def.rangedCapture.spec, def, piece.color, boardIsWide(board)).leaps ?? []) {
+    const to = { r: from.r + off.dr, c: from.c + off.dc };
+    if (!inBoardBounds(board, to)) continue;
+    const t = board[to.r][to.c];
+    if (!t || t.color === piece.color) continue;
+    if (isImmobileBarricade(t, registry) && !canDestroyBarricade(piece, registry)) continue;
+    if (isFixture(t, registry)) continue;
+    moves.push({ from, to, piece, captured: t, kind: "archerShoot" });
+  }
+}
+
 /** Pseudo-legal moves for the piece at `from`. */
 export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   const board = state.board;
@@ -339,6 +364,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         }
       }
     }
+    addShots(state, from, piece, def, moves);
     return moves;
   }
 
@@ -691,6 +717,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     // MELEE: 1 king-step capture of an adjacent enemy (archer moves to the square).
     // RANGED: diagonal-only shot at exactly range 2 or 3. Archer STAYS in place
     //   (kind "archerShoot"); arrows arc over any intervening pieces.
+    // Neither works on a barricade, from any side.
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         if (dr === 0 && dc === 0) continue;
@@ -701,7 +728,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
           moves.push({ from, to, piece, captured: null, kind: "normal" });
         } else if (
           t.color !== piece.color &&
-          !isBarricade(t, state.registry) &&
+          !isImmobileBarricade(t, state.registry) &&
           !isFixture(t, state.registry)
         ) {
           moves.push({ from, to, piece, captured: t, kind: "normal" });
@@ -733,7 +760,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         const t = board[to.r][to.c];
         if (!t) continue; // ranged is capture-only
         if (t.color === piece.color) continue;
-        if (isBarricade(t, state.registry)) continue;
+        if (isImmobileBarricade(t, state.registry)) continue;
         if (isFixture(t, state.registry)) continue;
         moves.push({ from, to, piece, captured: t, kind: "archerShoot" });
       }
@@ -871,22 +898,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     }
   }
 
-  // Custom ranged capture (Archer-style): capture an enemy on a matching
-  // square without relocating. Arrows fly over intervening pieces.
-  if (def.rangedCapture) {
-    for (const off of turnedToFace(def.rangedCapture.spec, def, piece.color, wide).leaps ?? []) {
-      const to = { r: from.r + off.dr, c: from.c + off.dc };
-      if (!inBoardBounds(board, to)) continue;
-      const t = board[to.r][to.c];
-      if (!t) continue;
-      if (t.color === piece.color) continue;
-      if (isImmobileBarricade(t, state.registry) && !canDestroyBarricade(piece, state.registry)) continue;
-      if (isFixture(t, state.registry)) continue;
-      moves.push({ from, to, piece, captured: t, kind: "archerShoot" });
-    }
-  }
-
-
+  addShots(state, from, piece, def, moves);
 
   // King's Hand combo step: a single 2-square king-line move that counts as
   // both of its required turn-steps. Only generated when no pending second
@@ -1294,7 +1306,7 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
 /**
  * Every square the piece at `from` threatens — i.e. every square it could
  * capture an enemy on if one were standing there. Used by the Board UI to
- * paint "attackable" squares orange (vs green move-only squares). For a
+ * paint "attackable" squares orange (vs blue move-only squares). For a
  * dragon this differs from its move pattern: flights to empty squares are
  * not attacks, but the strike pattern over empty squares still threatens.
  */
@@ -1302,13 +1314,13 @@ export function attackSquaresFrom(state: GameState, from: Square): Square[] {
   return threatsFrom(state, from).map((t) => t.square);
 }
 
-function threatsFrom(state: GameState, from: Square, emptyOnly = false): { square: Square; ranged: boolean }[] {
+function threatsFrom(state: GameState, from: Square, emptyOnly = false): { square: Square; ranged: boolean; melee: boolean }[] {
   const piece = state.board[from.r]?.[from.c];
   if (!piece) return [];
   const victimColor: Color = piece.color === "w" ? "b" : "w";
   const rows = state.board.length;
   const cols = state.board[0]?.length ?? 0;
-  const out: { square: Square; ranged: boolean }[] = [];
+  const out: { square: Square; ranged: boolean; melee: boolean }[] = [];
   // For the side to move, probe with the full legality filter so we don't
   // paint orange "threat" dots on squares the piece can't actually reach
   // (e.g. a pinned assassin / dragon / archer). For enemy inspection we
@@ -1336,7 +1348,7 @@ function threatsFrom(state: GameState, from: Square, emptyOnly = false): { squar
         if (m.kind === "juggShift" || m.kind === "juggExit") return false;
         return !useLegal || obeysRules(probeState, m);
       });
-      if (hits.length) out.push({ square: { r, c }, ranged: hits.some((m) => takes(m) && isRangedMove(m)) });
+      if (hits.length) out.push({ square: { r, c }, ranged: hits.some((m) => takes(m) && isRangedMove(m)), melee: hits.some((m) => takes(m) && !isRangedMove(m)) });
     }
   }
   return out;
@@ -1650,6 +1662,15 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
   return changed;
 }
 
+/** The pieces a Prism turned to the other side with this move, as they stand on `after`. */
+export function turnedBy(state: GameState, move: Move, after: Board): { square: Square; piece: Piece }[] {
+  if (!hasPrism(state)) return [];
+  const before = applyMoveToBoard(state.board, move);
+  return after.flatMap((row, r) =>
+    row.flatMap((piece, c) => (piece && before[r][c] && before[r][c]!.color !== piece.color ? [{ square: { r, c }, piece }] : [])),
+  );
+}
+
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
 export function secondStepLine(state: GameState): string | null {
   if (!state.pendingHand) return null;
@@ -1840,7 +1861,7 @@ function canRelocateTo(move: Move): boolean {
   return !attackOnlyMoveKinds.has(move.kind);
 }
 
-/** Rich target data for UI markers: green movement-only, orange melee attack,
+/** Rich target data for UI markers: blue movement-only, orange melee attack,
  * orange where a king may castle to (two squares over, or three past a Juggernaut),
  * red melee capture, pink target for a shot, red target with an enemy to hit,
  * purple ring round a piece a Portal can trade places with, and where a
@@ -1864,10 +1885,11 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     swap: 5,
     raise: 5,
   };
-  const put = (square: Square, kind: MoveTarget["kind"]) => {
+  const put = (square: Square, kind: MoveTarget["kind"], melee = false) => {
     const key = `${square.r},${square.c}`;
     const prev = targets.get(key);
-    if (!prev || rank[kind] > rank[prev.kind]) targets.set(key, { square, kind });
+    if (prev && rank[kind] <= rank[prev.kind]) return;
+    targets.set(key, kind === "ranged" && prev?.kind === "move" ? { square, kind, walks: melee ? "attack" : "move" } : { square, kind });
   };
 
   for (const m of moves) {
@@ -1885,7 +1907,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   }
 
   // Empty squares it could take on. Where a piece stands, the moves above have the answer.
-  for (const t of threatsFrom(state, from, true)) put(t.square, t.ranged ? "ranged" : "attack");
+  for (const t of threatsFrom(state, from, true)) put(t.square, t.ranged ? "ranged" : "attack", t.melee);
 
   return [...targets.values()];
 }

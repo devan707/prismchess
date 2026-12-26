@@ -44,6 +44,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-piece-tile: var(--piece-tile);
+  --color-heart: var(--heart);
   --color-ring-offset-background: var(--background);
   --color-board-light: var(--board-light);
   --color-board-dark: var(--board-dark);
@@ -55,6 +56,7 @@
   --color-board-magic: var(--board-magic);
   --color-board-check: var(--board-check);
   --color-board-last: var(--board-last);
+  --color-board-taken: var(--board-taken);
   --color-board-inspect: var(--board-inspect);
   --font-display: "Cinzel", ui-serif, Georgia, serif;
   --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -91,6 +93,8 @@
 
   /* Behind a piece shown off the board, so black and white both stand out. */
   --piece-tile: oklch(0.46 0.03 265);
+  /* A heart someone gave: the rose of the prism light. */
+  --heart: oklch(0.78 0.13 12);
 
   /* A hazy pastel light along the top edge of a panel. */
   --panel-light:
@@ -125,11 +129,14 @@
   --board-magic: rgb(168 85 247);
   --board-check: oklch(0.65 0.24 25 / 0.8);
   --board-last: oklch(0.87 0.1 95 / 0.5);
+  /* In place of the last move's color where a piece was just taken, on the board and in the name bar. */
+  --board-taken: oklch(0.63 0.23 25 / 0.62);
   --board-inspect: oklch(0.78 0.18 65 / 0.6);
 }
 
 :root.light {
   color-scheme: light;
+  --heart: oklch(0.56 0.19 12);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
   --card: oklch(0.985 0.005 90 / 0.85);
@@ -530,6 +537,31 @@
   40% { transform: scale(1.35); }
 }
 .bell-pop { animation: bell-pop 450ms ease-out; }
+
+/* A present opens once: the lid lifts, light comes out, then its badges rise.
+   .present-moves is only there while the player has animations on. */
+.present-light { opacity: 0; transform-origin: 50% 45%; }
+@keyframes present-lid {
+  30% { transform: translateY(3px); }
+  100% { transform: translate(14px, -34px) rotate(16deg); opacity: 0; }
+}
+@keyframes present-light {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1.25); opacity: 0.9; }
+}
+@keyframes present-pick {
+  from { transform: translateY(14px) scale(0.92); opacity: 0; }
+}
+.present-moves [data-open] {
+  & .present-lid { transform-origin: 85% 45%; animation: present-lid 650ms ease-in forwards; }
+  & .present-light { animation: present-light 700ms ease-out 100ms both; }
+}
+.present-moves .present-picks > * {
+  animation: present-pick 320ms ease-out backwards;
+  &:nth-child(2) { animation-delay: 70ms; }
+  &:nth-child(3) { animation-delay: 140ms; }
+}
 
 @keyframes piece-slide {
   from { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }

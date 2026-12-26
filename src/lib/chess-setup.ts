@@ -1,7 +1,11 @@
 /** What a player picks before a game, and how it reaches the board. */
 import type { Color, Difficulty } from "@/game/types";
 
-export type Opponent = "computer" | "friend" | "online";
+/** "same" is one or two people moving both sides on this device. */
+export type Opponent = "computer" | "same" | "friend" | "online";
+
+/** Someone on another device. */
+export const isElsewhere = (o: Opponent) => o === "friend" || o === "online";
 
 export interface ChessSetup {
   opponent: Opponent;
@@ -16,6 +20,8 @@ export interface ChessSetup {
   increment: number;
   /** The player chose this clock. Until they do, a variant follows its opponent. */
   timed?: boolean;
+  /** On one device: the side to move is always at the bottom. */
+  turnBoard?: boolean;
 }
 
 /** Normal chess and the variants remember their own choices. */
@@ -42,20 +48,28 @@ export function cleanSetup(v: unknown): ChessSetup {
   const oneOf = <T extends string>(x: unknown, all: readonly T[], or: T) => (all.includes(x as T) ? (x as T) : or);
   const minutes = o.minutes === null ? null : (whole(o.minutes, 1, MAX_MINUTES) ?? DEFAULT_SETUP.minutes);
   return {
-    opponent: oneOf(o.opponent, ["computer", "friend", "online"], DEFAULT_SETUP.opponent),
+    opponent: oneOf(o.opponent, ["computer", "same", "friend", "online"], DEFAULT_SETUP.opponent),
     level: oneOf(o.level, ["beginner", "easy", "medium", "hard", "expert", "master"], DEFAULT_SETUP.level),
     color: oneOf(o.color, ["w", "b", "random"], DEFAULT_SETUP.color),
     minutes,
     increment: minutes === null ? 0 : (whole(o.increment, 0, MAX_INCREMENT) ?? 0),
     ...(o.timed === true ? { timed: true } : {}),
+    ...(o.turnBoard === true ? { turnBoard: true } : {}),
   };
 }
 
 /** A variant starts without a clock against the computer and with one against a
- *  person, until the player picks a clock. Normal chess always starts with one. */
+ *  person, until the player picks a clock. Normal chess always starts with one,
+ *  except on one device, where a clock would take the take back away. */
 export function withUsualClock(s: ChessSetup, kind: Kind): ChessSetup {
-  if (kind === "chess" || s.timed) return s;
-  return { ...s, minutes: s.opponent === "computer" ? null : DEFAULT_SETUP.minutes, increment: 0 };
+  if (s.timed || (kind === "chess" && s.opponent !== "same")) return s;
+  return { ...s, minutes: isElsewhere(s.opponent) ? DEFAULT_SETUP.minutes : null, increment: 0 };
+}
+
+/** The same choices with someone else to play. Coming from one device, normal chess gets its clock back. */
+export function withOpponent(s: ChessSetup, opponent: Opponent, kind: Kind): ChessSetup {
+  const own = s.opponent === "same" && !s.timed ? { minutes: DEFAULT_SETUP.minutes, increment: DEFAULT_SETUP.increment } : {};
+  return withUsualClock({ ...s, ...own, opponent }, kind);
 }
 
 /** The player's last choices on this device. */

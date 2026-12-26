@@ -19,6 +19,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
+import { Route as LikedRouteImport } from './routes/liked'
 import { Route as LobbyRouteImport } from './routes/lobby'
 import { Route as MakeRouteImport } from './routes/make'
 import { Route as MoreRouteImport } from './routes/more'
@@ -29,6 +30,7 @@ import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
+import { Route as AuthenticatedBadgeRouteImport } from './routes/_authenticated/badge'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
@@ -56,6 +58,7 @@ import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedMessagesThreadIdRouteImport } from './routes/_authenticated/messages.$threadId'
 import { Route as AuthenticatedMultiplayerIndexRouteImport } from './routes/_authenticated/multiplayer.index'
 import { Route as AuthenticatedMultiplayerMatchIdRouteImport } from './routes/_authenticated/multiplayer.$matchId'
+import { Route as AuthenticatedOwnIdRouteImport } from './routes/_authenticated/own.$id'
 import { Route as AuthenticatedUUsernameRouteImport } from './routes/_authenticated/u.$username'
 import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.join.$token'
@@ -114,6 +117,11 @@ const HouseRulesRoute = HouseRulesRouteImport.update({
   path: '/house-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LikedRoute = LikedRouteImport.update({
+  id: '/liked',
+  path: '/liked',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LobbyRoute = LobbyRouteImport.update({
   id: '/lobby',
   path: '/lobby',
@@ -163,6 +171,11 @@ const VariantsRoute = VariantsRouteImport.update({
   id: '/variants',
   path: '/variants',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedBadgeRoute = AuthenticatedBadgeRouteImport.update({
+  id: '/badge',
+  path: '/badge',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFriendsRoute = AuthenticatedFriendsRouteImport.update({
   id: '/friends',
@@ -308,6 +321,11 @@ const AuthenticatedMultiplayerMatchIdRoute =
     path: '/$matchId',
     getParentRoute: () => AuthenticatedMultiplayerRoute,
   } as any)
+const AuthenticatedOwnIdRoute = AuthenticatedOwnIdRouteImport.update({
+  id: '/own/$id',
+  path: '/own/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUUsernameRoute = AuthenticatedUUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -361,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
@@ -371,6 +390,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/badge': typeof AuthenticatedBadgeRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/messages': typeof AuthenticatedMessagesRouteWithChildren
@@ -396,6 +416,7 @@ export interface FileRoutesByFullPath {
   '/history/$id': typeof AuthenticatedHistoryIdRoute
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/own/$id': typeof AuthenticatedOwnIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -417,6 +438,7 @@ export interface FileRoutesByTo {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
@@ -427,6 +449,7 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/badge': typeof AuthenticatedBadgeRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
@@ -450,6 +473,7 @@ export interface FileRoutesByTo {
   '/history/$id': typeof AuthenticatedHistoryIdRoute
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/own/$id': typeof AuthenticatedOwnIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -473,6 +497,7 @@ export interface FileRoutesById {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
@@ -483,6 +508,7 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/_authenticated/badge': typeof AuthenticatedBadgeRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteWithChildren
@@ -508,6 +534,7 @@ export interface FileRoutesById {
   '/_authenticated/history_/$id': typeof AuthenticatedHistoryIdRoute
   '/_authenticated/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/_authenticated/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/_authenticated/own/$id': typeof AuthenticatedOwnIdRoute
   '/_authenticated/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -531,6 +558,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
@@ -541,6 +569,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/badge'
     | '/friends'
     | '/history'
     | '/messages'
@@ -566,6 +595,7 @@ export interface FileRouteTypes {
     | '/history/$id'
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
+    | '/own/$id'
     | '/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -587,6 +617,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
@@ -597,6 +628,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/badge'
     | '/friends'
     | '/history'
     | '/onboarding'
@@ -620,6 +652,7 @@ export interface FileRouteTypes {
     | '/history/$id'
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
+    | '/own/$id'
     | '/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -642,6 +675,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
@@ -652,6 +686,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/_authenticated/badge'
     | '/_authenticated/friends'
     | '/_authenticated/history'
     | '/_authenticated/messages'
@@ -677,6 +712,7 @@ export interface FileRouteTypes {
     | '/_authenticated/history_/$id'
     | '/_authenticated/messages/$threadId'
     | '/_authenticated/multiplayer/$matchId'
+    | '/_authenticated/own/$id'
     | '/_authenticated/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -700,6 +736,7 @@ export interface RootRouteChildren {
   EmailRoute: typeof EmailRoute
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
+  LikedRoute: typeof LikedRoute
   LobbyRoute: typeof LobbyRoute
   MakeRoute: typeof MakeRoute
   MoreRoute: typeof MoreRoute
@@ -798,6 +835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HouseRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/liked': {
+      id: '/liked'
+      path: '/liked'
+      fullPath: '/liked'
+      preLoaderRoute: typeof LikedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lobby': {
       id: '/lobby'
       path: '/lobby'
@@ -867,6 +911,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/variants'
       preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/badge': {
+      id: '/_authenticated/badge'
+      path: '/badge'
+      fullPath: '/badge'
+      preLoaderRoute: typeof AuthenticatedBadgeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/friends': {
       id: '/_authenticated/friends'
@@ -1057,6 +1108,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMultiplayerMatchIdRouteImport
       parentRoute: typeof AuthenticatedMultiplayerRoute
     }
+    '/_authenticated/own/$id': {
+      id: '/_authenticated/own/$id'
+      path: '/own/$id'
+      fullPath: '/own/$id'
+      preLoaderRoute: typeof AuthenticatedOwnIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/u/$username': {
       id: '/_authenticated/u/$username'
       path: '/u/$username'
@@ -1148,6 +1206,7 @@ const AuthenticatedMultiplayerRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBadgeRoute: typeof AuthenticatedBadgeRoute
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRouteWithChildren
@@ -1164,10 +1223,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
   AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
+  AuthenticatedOwnIdRoute: typeof AuthenticatedOwnIdRoute
   AuthenticatedUUsernameRoute: typeof AuthenticatedUUsernameRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBadgeRoute: AuthenticatedBadgeRoute,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRouteWithChildren,
@@ -1184,6 +1245,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
   AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
+  AuthenticatedOwnIdRoute: AuthenticatedOwnIdRoute,
   AuthenticatedUUsernameRoute: AuthenticatedUUsernameRoute,
 }
 
@@ -1201,6 +1263,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailRoute: EmailRoute,
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
+  LikedRoute: LikedRoute,
   LobbyRoute: LobbyRoute,
   MakeRoute: MakeRoute,
   MoreRoute: MoreRoute,

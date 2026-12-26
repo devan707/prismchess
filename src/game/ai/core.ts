@@ -105,6 +105,8 @@ interface Pattern {
   leaps: Int16Array[];
   /** Per square: rays, each a list of squares in order. */
   rays: Int16Array[][];
+  /** Per square: like rays, for a move that has to go all the way. Only the last square counts. */
+  paths: Int16Array[][];
   move: boolean;
   capture: boolean;
   /** Only while nothing has ever moved from or to this square. */
@@ -273,7 +275,8 @@ export class Rules {
 
   private pattern(spec: MovementSpec, o: Partial<Pattern>): Pattern {
     const leaps: Int16Array[] = [],
-      rays: Int16Array[][] = [];
+      rays: Int16Array[][] = [],
+      paths: Int16Array[][] = [];
     const full = Math.max(this.rows, this.cols);
     for (let s = 0; s < this.N; s++) {
       leaps.push(
@@ -284,11 +287,29 @@ export class Rules {
       );
       rays.push(
         (spec.slides ?? [])
+          .filter((d) => !d.exact)
           .map((d) => this.ray(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full))
           .filter((x) => x.length > 0),
       );
+      paths.push(
+        (spec.slides ?? []).flatMap((d) => {
+          if (!d.exact) return [];
+          const path = this.ray(s, d.dr, d.dc, d.max!);
+          // Shorter when it leaves the board before it gets there.
+          return path.length === d.max ? [path] : [];
+        }),
+      );
     }
-    return { leaps, rays, move: true, capture: true, startOnly: false, isOption: false, ...o };
+    return {
+      leaps,
+      rays,
+      paths,
+      move: true,
+      capture: true,
+      startOnly: false,
+      isOption: false,
+      ...o,
+    };
   }
 
   private patternsFor(def: PieceDef, col: number): Pattern[] {
@@ -377,9 +398,12 @@ export class Rules {
     this.types.push(t);
     const generic = special === S_NONE && !t.immobile;
     if (generic) {
-      const white = this.patternsFor(def, 0),
-        shots = this.shotsFor(def, 0);
+      const white = this.patternsFor(def, 0);
       t.patterns = [white, def.facesForward ? this.patternsFor(def, 1) : white];
+    }
+    // A pawn can throw or shoot as well, such as the Snowman.
+    if (generic || special === S_PAWN || special === S_SHIFTER) {
+      const shots = this.shotsFor(def, 0);
       if (shots) t.shots = [shots, def.facesForward ? this.shotsFor(def, 1)! : shots];
     }
     t.multi = t.patterns[0].length > 1 && t.patterns[0][0].isOption;
@@ -446,6 +470,7 @@ export class Rules {
                   ],
             ))
               put(col, s, to, 1);
+            for (const to of t.shots?.[col][s] ?? []) put(col, s, to, 1);
           }
           break;
         case S_DRAGON:
@@ -483,7 +508,14 @@ export class Rules {
                 sides,
               );
               for (const d of spec.slides ?? [])
-                slide(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full, 0, sides);
+                slide(
+                  s,
+                  d.dr,
+                  d.dc,
+                  d.max && d.max > 0 ? d.max : full,
+                  d.exact ? d.max! - 1 : 0,
+                  sides,
+                );
             }
           };
           if (def.options && def.options.length > 0) {
@@ -1404,6 +1436,8 @@ export class Position {
               if (q === s) return true;
               if (bd[q]) break;
             }
+          for (const path of pt.paths[from])
+            if (path[path.length - 1] === s && this.clear(path)) return true;
         }
         if (T.hand)
           for (const [dr, dc] of KING8) {
@@ -1607,7 +1641,7 @@ export class Position {
         const fwd = (wide ? 1 : cols) * dir;
         const x = wide ? s % cols : (s / cols) | 0,
           nx = x + dir;
-        if (nx < 0 || nx >= len) return n;
+        if (nx < 0 || nx >= len) return this.genShots(s, T, us, out, n);
         const last = nx === (us === 0 ? len - 1 : 0);
         const f1 = s + fwd;
         if (!bd[f1]) {
@@ -1640,7 +1674,7 @@ export class Position {
               out[n++] = mk(s, to, K_EP);
           }
         }
-        return n;
+        return this.genShots(s, T, us, out, n);
       }
       case S_DRAGON: {
         if (!loud) for (let q = 0; q < R.N; q++) if (!bd[q]) out[n++] = mk(s, q, K_NORMAL);
@@ -1751,9 +1785,11 @@ export class Position {
         }
         return n;
       case S_ARCHER: {
+        // Too small to break a barricade, up close or with an arrow.
+        const hits = (q: number, t: number) => canTake(q, t) && !R.types[typeOf(t)].immobile;
         for (const q of R.adj8[s]) {
           const t = bd[q];
-          if (t ? canTake(q, t) : !loud) out[n++] = mk(s, q, K_NORMAL);
+          if (t ? hits(q, t) : !loud) out[n++] = mk(s, q, K_NORMAL);
         }
         if (!loud)
           for (const [dr, dc] of ORTH4) {
@@ -1763,7 +1799,7 @@ export class Position {
         for (const [dr, dc] of DIAG4)
           for (let k = 2; k <= 3; k++) {
             const q = this.shift(s, dr * k, dc * k);
-            if (q >= 0 && bd[q] && canTake(q, bd[q])) out[n++] = mk(s, q, K_SHOOT);
+            if (q >= 0 && bd[q] && hits(q, bd[q])) out[n++] = mk(s, q, K_SHOOT);
           }
         return n;
       }
@@ -1804,6 +1840,17 @@ export class Position {
   }
 
   /** Pieces described only by their pattern: all the normal ones, and player-made ones. */
+  private genShots(s: number, T: PieceType, us: number, out: Int32Array, n: number): number {
+    if (!T.shots) return n;
+    for (const q of T.shots[us][s]) {
+      const t = this.bd[q];
+      if (!t || !this.canTake(s, T, q, t, us)) continue;
+      if (!T.breaksBarricade && this.R.types[typeOf(t)].immobile) continue;
+      out[n++] = mk(s, q, K_SHOOT);
+    }
+    return n;
+  }
+
   private genPattern(
     s: number,
     T: PieceType,
@@ -1842,12 +1889,16 @@ export class Position {
           break;
         }
       }
-    }
-    if (T.shots)
-      for (const q of T.shots[us][s]) {
-        const t = bd[q];
-        if (t && this.canTake(s, T, q, t, us)) out[n++] = mk(s, q, K_SHOOT);
+      const paths = pt.paths[s];
+      for (let j = 0; j < paths.length; j++) {
+        const path = paths[j],
+          q = path[path.length - 1],
+          t = bd[q];
+        if ((t === 0 ? quiet : this.takes(pt, T, s, q, t, us, loud)) && this.clear(path))
+          n = this.add(out, n, start, multi, s | (q << 8));
       }
+    }
+    n = this.genShots(s, T, us, out, n);
     if (T.hand && this.pending < 0)
       for (let i = 0; i < 8; i++) {
         const a = this.shift(s, KING8[i][0], KING8[i][1]);
@@ -1860,6 +1911,11 @@ export class Position {
     if (T.isKing && !loud && us === this.stm && !this.kMoved[us])
       n = this.genCastles(s, us, out, n);
     return n;
+  }
+  /** Nothing stands on the squares before the last one. */
+  private clear(path: Int16Array): boolean {
+    for (let i = 0; i < path.length - 1; i++) if (this.bd[path[i]]) return false;
+    return true;
   }
   /** Overlapping patterns can reach the same square twice. */
   private add(out: Int32Array, n: number, start: number, multi: boolean, m: number): number {

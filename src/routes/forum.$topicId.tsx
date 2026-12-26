@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createReply, deletePost, editPost, getTopic, readTopic, toggleLike, type ForumTopicPage } from "@/lib/forum.functions";
+import { createReply, deletePost, editPost, getTopic, preview, readTopic, toggleLike, type ForumTopicPage } from "@/lib/forum.functions";
 import { adminDeleteForumReply, adminDeleteForumTopic } from "@/lib/admin.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AdminMenu } from "@/components/admin/AdminMenu";
@@ -12,16 +12,16 @@ import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronRight, Gamepad2, Pencil, Play, Trash2 } from "@/components/icons";
+import { Gamepad2, Pencil, Play, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
 import { markLinkRead } from "@/lib/notifications.functions";
 import { putOnBoard, startOf } from "@/lib/playable";
-import type { Design, PieceDef } from "@/game/types";
+import type { Design } from "@/game/types";
 import { PostBody } from "@/components/announcements/PostBody";
 import { HiddenNote } from "@/components/HiddenNote";
 import { ReportDialog } from "@/components/social/ReportDialog";
-import { PieceById } from "@/components/chess/PieceGlyph";
+import { SharedCard } from "@/components/social/SharedCard";
 
 export const Route = createFileRoute("/forum/$topicId")({
   // As on the list: only the first page someone opens comes with its topic.
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/forum/$topicId")({
     const topic = loaderData?.page?.topic;
     if (!topic) return { meta: [{ title: "Forum · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
     const title = `${topic.title} · Prism Chess`;
-    const description = topic.body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 160);
+    const description = preview(topic.body, 160);
     return {
       meta: [
         { title },
@@ -208,7 +208,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
         {editing === topic.id
           ? <EditBox body={topic.body} onSave={(t) => onEdit("topic", topic.id, t)} onCancel={() => setEditing(null)} />
           : <div className="mt-4 break-words"><PostBody body={topic.body} pictures={topic.pictures} /></div>}
-        {(topic.shared_design || (!canPost && topic.shared_design_name)) && (
+        {topic.shared ? <SharedCard card={topic.shared} /> : (topic.shared_design || (!canPost && topic.shared_design_name)) && (
           <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
             <span className="inline-flex min-w-0 items-center gap-2 text-sm">
               <Gamepad2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -223,7 +223,6 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
             )}
           </div>
         )}
-        {topic.shared_piece && <SharedPiece piece={topic.shared_piece} />}
         <HiddenNote hidden={topic.is_hidden} />
         {footer("topic", topic)}
       </article>
@@ -239,6 +238,7 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
               {editing === r.id
                 ? <EditBox body={r.body} onSave={(t) => onEdit("reply", r.id, t)} onCancel={() => setEditing(null)} />
                 : <div className="mt-3 break-words"><PostBody body={r.body} /></div>}
+              {r.shared && <SharedCard card={r.shared} />}
               <HiddenNote hidden={r.is_hidden} />
               {footer("reply", r)}
             </li>
@@ -270,28 +270,5 @@ function Topic({ topicId, first }: { topicId: string; first: TopicData | null })
         </div>
       )}
     </div>
-  );
-}
-
-function SharedPiece({ piece }: { piece: NonNullable<TopicData["topic"]["shared_piece"]> }) {
-  const base = (piece.def ?? {}) as unknown as PieceDef;
-  const def: PieceDef = { ...base, imageUrl: piece.image_url ?? base.imageUrl };
-  return (
-    <Link
-      to="/pieces/$slug"
-      params={{ slug: piece.slug }}
-      className="mt-4 flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 transition hover:bg-primary/10"
-    >
-      {piece.def && (
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-piece-tile">
-          <PieceById id={def.id} color="w" def={def} className="text-3xl" />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold">{piece.name}</div>
-        <div className="line-clamp-1 text-xs text-muted-foreground">{piece.description || "See this custom piece"}</div>
-      </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
   );
 }

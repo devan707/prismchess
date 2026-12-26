@@ -325,14 +325,18 @@ export const listMatchMessages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ matchId: UuidSchema }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
+    const { data: match } = await context.supabase
+      .from("matches").select("guest_id, started_at").eq("id", data.matchId).maybeSingle();
+    let list = context.supabase
       .from("match_chat_messages")
       .select("id, sender_id, body, created_at")
-      .eq("match_id", data.matchId)
-      .order("created_at", { ascending: true })
-      .limit(500);
+      .eq("match_id", data.matchId);
+    // Someone may have sat here before and backed out. What was said then isn't this player's.
+    if (match?.guest_id === context.userId && match.started_at) list = list.gte("created_at", match.started_at);
+    // The newest ones, when there are very many.
+    const { data: rows, error } = await list.order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    return (rows ?? []).reverse();
   });
 
 export const sendMatchMessage = createServerFn({ method: "POST" })
@@ -342,11 +346,28 @@ export const sendMatchMessage = createServerFn({ method: "POST" })
     body: z.string().trim().min(1).max(2000),
   }).parse(i))
   .handler(async ({ data, context }) => {
+    const { data: match } = await context.supabase
+      .from("matches").select("host_id, guest_id, status, design_name").eq("id", data.matchId).maybeSingle();
+    const other = match && (match.host_id === context.userId ? match.guest_id : match.host_id);
+    if (!other) throw new Error("There's nobody here to write to.");
+    // A block works here as it does in private messages, in both directions.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: block } = await supabaseAdmin
+      .from("blocks").select("blocker_id")
+      .or(`and(blocker_id.eq.${other},blocked_id.eq.${context.userId}),and(blocker_id.eq.${context.userId},blocked_id.eq.${other})`)
+      .limit(1);
+    if (block?.length) throw new Error("You and this player can't write to each other.");
     const { error, data: inserted } = await context.supabase
       .from("match_chat_messages")
       .insert({ match_id: data.matchId, sender_id: context.userId, body: data.body })
       .select("id, sender_id, body, created_at").single();
     if (error) throw new Error(error.message);
+    const { data: me } = await context.supabase.from("profiles").select("username, display_name").eq("id", context.userId).maybeSingle();
+    const { tellPlayer } = await import("./match-notices.server");
+    await tellPlayer(other, {
+      kind: "match_chat", matchId: data.matchId, title: `${me?.display_name || me?.username || "Your opponent"} wrote to you`,
+      body: data.body.length > 80 ? `${data.body.slice(0, 77)}…` : data.body,
+    });
     return inserted;
   });
 
@@ -508,24 +529,6 @@ export const unpublishGame = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const listPublishedGames = createServerFn({ method: "GET" })
-  .handler(async () => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await supa
-      .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at, author_id")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) throw new Error(error.message);
-    const rows = data ?? [];
-    const { publicProfiles } = await import("@/lib/public-profiles.server");
-    const byId = await publicProfiles(rows.map((r) => r.author_id));
-    return rows.map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
-  });
-
 /**
  * Discovery feed for the home page:
  * - newest: 10 most recently published games
@@ -538,7 +541,7 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
-    const cols = "id, slug, name, description, like_count, comment_count, created_at, author_id, design, cover_url";
+    const cols = "id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, design, cover_url";
     const [newestRes, popularRes, archiveRes, featuredRes] = await Promise.all([
       supa.from("published_games").select(cols).eq("is_hidden", false).order("created_at", { ascending: false }).limit(10),
       supa.from("published_games").select(cols).eq("is_hidden", false).order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(10),
@@ -572,6 +575,34 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
       popular: popular.map(decorate),
       archive: archive.map(decorate),
       featured: featuredPub.map(decorate),
+    };
+  });
+
+/** Everything one maker shared with everyone, for someone who can't open player pages. Only what
+ *  the cards show anyone already: a name they picked, their public games and their public pieces. */
+export const listByMaker = createServerFn({ method: "GET" })
+  .inputValidator((i: unknown) => z.object({ username: z.string().min(1).max(40) }).parse(i))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: found } = await db.from("profiles").select("id").eq("username", data.username).maybeSingle();
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    const maker = found && (await publicProfiles([found.id])).get(found.id);
+    if (!maker) return null;
+    const [games, pieces] = await Promise.all([
+      db.from("published_games").select("id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, design, cover_url")
+        .eq("author_id", maker.id).eq("is_hidden", false).order("created_at", { ascending: false }).limit(60),
+      db.from("custom_pieces").select("id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, movement_summary")
+        .eq("author_id", maker.id).eq("visibility", "public").eq("is_hidden", false).order("created_at", { ascending: false }).limit(60),
+    ]);
+    if (games.error || pieces.error) throw new Error("Couldn't load that.");
+    return {
+      maker,
+      // Their name is at the top already.
+      games: games.data.map(({ design, ...g }) => {
+        const d = design as { rows?: number; cols?: number } | null;
+        return { ...g, rows: d?.rows ?? null, cols: d?.cols ?? null, author: null };
+      }),
+      pieces: pieces.data.map((p) => ({ ...p, author: null })),
     };
   });
 
@@ -614,7 +645,7 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at, cover_url")
+      .select("id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, cover_url")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -658,7 +689,7 @@ export const listMyLikedGames = createServerFn({ method: "GET" })
     if (ids.length === 0) return [];
     const { data: games, error: gamesErr } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, created_at, author_id, is_hidden")
+      .select("id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, is_hidden, cover_url")
       .in("id", ids);
     if (gamesErr) throw new Error(gamesErr.message);
     const visible = (games ?? []).filter((g) => !g.is_hidden);
@@ -674,88 +705,6 @@ export const listMyLikedGames = createServerFn({ method: "GET" })
   });
 
 
-// ============ LIKES ============
-
-export const toggleLike = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ gameId: UuidSchema }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { data: existing } = await context.supabase
-      .from("game_likes").select("game_id").eq("game_id", data.gameId).eq("user_id", context.userId).maybeSingle();
-    if (existing) {
-      await context.supabase.from("game_likes").delete().eq("game_id", data.gameId).eq("user_id", context.userId);
-      return { liked: false };
-    }
-    const { error } = await context.supabase
-      .from("game_likes").insert({ game_id: data.gameId, user_id: context.userId });
-    if (error && error.code !== "23505") throw new Error(error.message);
-    if (!error) {
-      const { noticeLike } = await import("./made-notices.server");
-      await noticeLike("game", data.gameId, context.userId).catch((e) => console.warn("[likes] notice failed:", (e as Error).message));
-    }
-    return { liked: true };
-  });
-
-export const getMyLikeState = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ gameId: UuidSchema }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { data: row } = await context.supabase
-      .from("game_likes").select("game_id").eq("game_id", data.gameId).eq("user_id", context.userId).maybeSingle();
-    return { liked: !!row };
-  });
-
-// ============ COMMENTS ============
-
-export const listComments = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => z.object({ gameId: UuidSchema }).parse(i))
-  .handler(async ({ data }) => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data: rows, error } = await supa
-      .from("game_comments")
-      .select("id, parent_id, author_id, body, created_at, updated_at, is_hidden")
-      .eq("game_id", data.gameId)
-      .order("created_at", { ascending: true })
-      .limit(500);
-    if (error) throw new Error(error.message);
-    const { hiddenCommentsForMe } = await import("./hidden.server");
-    const all = [...(rows ?? []), ...(await hiddenCommentsForMe(data.gameId))].sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const { publicProfiles } = await import("@/lib/public-profiles.server");
-    const byId = await publicProfiles(all.map((r) => r.author_id));
-    return all.map((r) => ({ ...r, author: byId.get(r.author_id) ?? null }));
-  });
-
-export const addComment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({
-    gameId: UuidSchema,
-    parentId: UuidSchema.nullable().optional(),
-    body: z.string().trim().min(1).max(1000),
-  }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { error, data: inserted } = await context.supabase
-      .from("game_comments")
-      .insert({ game_id: data.gameId, parent_id: data.parentId ?? null, author_id: context.userId, body: data.body })
-      .select("id").single();
-    if (error) throw new Error(error.message);
-    const { noticeComment } = await import("./made-notices.server");
-    await noticeComment(data.gameId, context.userId).catch((e) => console.warn("[comments] notice failed:", (e as Error).message));
-    return inserted;
-  });
-
-export const deleteComment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ commentId: UuidSchema }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("game_comments").delete().eq("id", data.commentId).eq("author_id", context.userId);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
-
 // ============ REPORTS ============
 
 export const submitReport = createServerFn({ method: "POST" })
@@ -766,9 +715,15 @@ export const submitReport = createServerFn({ method: "POST" })
     reason: z.string().trim().min(1).max(500),
   }).parse(i))
   .handler(async ({ data, context }) => {
+    let reason = data.reason;
+    if (data.targetType === "match_message") {
+      // Staff can't open a game's chat, so the line goes with the report. Only one this player can read.
+      const { data: line } = await context.supabase.from("match_chat_messages").select("body").eq("id", data.targetId).maybeSingle();
+      if (line) reason = `${reason.slice(0, 280)}\nThe message: "${line.body.slice(0, 190)}"`;
+    }
     const { error } = await context.supabase
       .from("reports")
-      .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason: data.reason });
+      .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason });
     // Once is enough. A second one from the same player changes nothing.
     if (error?.code === "23505") return { ok: true };
     if (error) throw new Error(error.message);
@@ -781,7 +736,7 @@ export const submitReport = createServerFn({ method: "POST" })
       await notifyAdmins({
         kind: "report",
         title: `New report about a ${data.targetType.replace("_", " ")}`,
-        body: data.reason,
+        body: reason,
         link: "/admin/reports",
       });
     } catch (e) {

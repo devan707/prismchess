@@ -8,6 +8,7 @@
  * - moderator → content moderation only (hide/delete/feature/pin/lock)
  */
 import { createServerFn } from "@tanstack/react-start";
+import { pageOf } from "@/lib/post";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -292,7 +293,7 @@ export const adminListReports = createServerFn({ method: "GET" })
     const [topics, replies, comments, games, pieces] = await Promise.all([
       supabaseAdmin.from("forum_topics").select("id, title, body, is_hidden").in("id", ids("forum_topics")),
       supabaseAdmin.from("forum_replies").select("id, topic_id, body, is_hidden").in("id", ids("forum_replies")),
-      supabaseAdmin.from("game_comments").select("id, body, is_hidden, game:published_games(slug)").in("id", ids("game_comments")),
+      supabaseAdmin.from("game_comments").select("id, body, is_hidden, builtin_id, game:published_games(slug), piece:custom_pieces(slug)").in("id", ids("game_comments")),
       supabaseAdmin.from("published_games").select("id, slug, name, description, is_hidden").in("id", ids("published_games")),
       supabaseAdmin.from("custom_pieces").select("id, slug, name, description, is_hidden").in("id", ids("custom_pieces")),
     ]);
@@ -300,7 +301,11 @@ export const adminListReports = createServerFn({ method: "GET" })
     const put = (id: string, link: string, body: string, hidden: boolean) => posts.set(id, { link, body: body.slice(0, 500), hidden });
     for (const t of topics.data ?? []) put(t.id, `/forum/${t.id}`, `${t.title}\n${t.body}`, t.is_hidden);
     for (const r of replies.data ?? []) put(r.id, `/forum/${r.topic_id}`, r.body, r.is_hidden);
-    for (const c of comments.data ?? []) put(c.id, `/g/${(c.game as unknown as { slug: string } | null)?.slug ?? ""}`, c.body, c.is_hidden);
+    for (const c of comments.data ?? []) {
+      const [game, piece] = [c.game, c.piece] as unknown as ({ slug: string } | null)[];
+      const about = game ? { kind: "game" as const, slug: game.slug } : piece ? { kind: "piece" as const, slug: piece.slug } : { kind: "builtin" as const, slug: c.builtin_id ?? "" };
+      put(c.id, pageOf(about), c.body, c.is_hidden);
+    }
     for (const g of games.data ?? []) put(g.id, `/g/${g.slug}`, `${g.name}\n${g.description}`, g.is_hidden);
     for (const p of pieces.data ?? []) put(p.id, `/pieces/${p.slug}`, `${p.name}\n${p.description}`, p.is_hidden);
     // What still needs a look comes first.
@@ -496,7 +501,8 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("piece_ability_requests")
       .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by")
-      .order("status", { ascending: true })
+      // "pending" is last in the alphabet, so the ones still waiting are never cut off.
+      .order("status", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
@@ -507,6 +513,7 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     }>;
     const pieceIds = Array.from(new Set(rows.map((r) => r.piece_id).filter((id): id is string => !!id)));
     const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
+    // Read as the staff member, so a private piece comes back empty and stays private.
     const [{ data: pieces }, { data: profs }] = await Promise.all([
       pieceIds.length
         ? context.supabase.from("custom_pieces").select("id, name, slug").in("id", pieceIds)
@@ -529,11 +536,10 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z.object({
       requestId: z.string().uuid(),
-      // "pending" sends a reply and leaves the request open.
-      status: z.enum(["pending", "approved", "declined"]),
+      // The note goes to the player, whatever the status. Without one nobody is told.
+      // "pending" leaves the request open, or opens it again.
+      status: z.enum(["pending", "answered", "approved", "declined"]),
       adminNote: z.string().trim().max(1000).optional(),
-    }).refine((v) => v.status !== "pending" || !!v.adminNote, {
-      message: "Write a reply first.",
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -542,7 +548,8 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       .from("piece_ability_requests")
       .update({
         status: data.status,
-        admin_note: data.adminNote ?? null,
+        // Without a new reply, the last one stays on record.
+        ...(data.adminNote ? { admin_note: data.adminNote } : {}),
         reviewed_by: context.userId,
         reviewed_at: new Date().toISOString(),
       })

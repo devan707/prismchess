@@ -2,8 +2,10 @@ import type { Notification } from "@/lib/notifications.functions";
 
 /** Notices that someone did something with what you made or said. Words come
  *  before likes, because they wait for an answer. */
-const KINDS = ["game_comment", "forum_reply", "made_played", "made_liked"];
-export const wantsAnswer = (kind: string) => kind === "game_comment" || kind === "forum_reply";
+const KINDS = ["comment_reply", "game_comment", "forum_reply", "made_played", "made_liked"];
+export const wantsAnswer = (kind: string) => spotOf(kind) !== undefined;
+/** The part of the page a notice is about. */
+export const spotOf = (kind: string) => (kind === "game_comment" || kind === "comment_reply" ? "comments" : kind === "forum_reply" ? "replies" : undefined);
 
 const KEY = "pc:comeBackClosed";
 /** Closing the card closes it for everything that happened until then. The bell keeps the rest. */

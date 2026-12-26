@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
-import { ShootMark } from "@/components/chess/MoveMarks";
+import { FirstMoveMark, KeyMark, MARK_KEY, MoveMark, ShootMark } from "@/components/chess/MoveMarks";
+import { squareStyle, useLooks } from "@/looks/context";
+import { reachOf } from "./reach";
 
 interface Props {
   /** Preferred: pass the full def so legacy built-ins (movement/capture
@@ -13,15 +15,6 @@ interface Props {
   rangedSpec?: MovementSpec;
   size?: number; // grid dimension
 }
-
-type Marker =
-  | "move-capture"
-  | "move-only"
-  | "capture-only"
-  | "slide"
-  | "slide-move-only"
-  | "slide-capture-only"
-  | "ranged";
 
 /** Mini board that highlights every square the compiled piece can reach
  *  from a center cell. */
@@ -133,17 +126,6 @@ function specsForSpecial(def?: PieceDef): {
   }
 }
 
-/** What each dot means. Only the ones on the board are listed under it. */
-const LEGEND: [Marker, string][] = [
-  ["move-capture", "Moves or takes"],
-  ["move-only", "Only moves"],
-  ["capture-only", "Only takes"],
-  ["slide", "Slides"],
-  ["slide-move-only", "Slides, no taking"],
-  ["slide-capture-only", "Slides to take"],
-  ["ranged", "Shoots"],
-];
-
 /** Room for the longest shot, 10 squares, on both sides. */
 const LARGEST = 21;
 
@@ -170,149 +152,77 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
   }, [effOptions, legacyMovement, legacyCapture, effRanged, least]);
   const center = Math.floor(size / 2);
 
-  const { map, shots, conditional, error } = useMemo(() => {
-    const m = new Map<string, Marker>();
-    const shots = new Set<string>();
-    const cond = new Set<string>();
-    let firstError: string | undefined;
+  const { map, shots, slides, conditional, error } = useMemo(
+    () => reachOf({ options: effOptions, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size),
+    [effOptions, effRanged, legacyMovement, legacyCapture, size],
+  );
 
-    const put = (key: string, marker: Marker, isCond: boolean) => {
-      const prev = m.get(key);
-      if (!prev) m.set(key, marker);
-      else if (prev === "move-only" && marker === "capture-only") m.set(key, "move-capture");
-      else if (prev === "capture-only" && marker === "move-only") m.set(key, "move-capture");
-      else if (prev === "slide-move-only" && marker === "slide-capture-only") m.set(key, "slide");
-      else if (prev === "slide-capture-only" && marker === "slide-move-only") m.set(key, "slide");
-      else if (marker === "move-capture") m.set(key, "move-capture");
-      else if (marker === "slide") m.set(key, "slide");
-      // A square it can always reach isn't marked as first move only.
-      if (!isCond) cond.delete(key);
-      else if (!prev) cond.add(key);
-    };
-
-    // v2 options path
-    for (const opt of effOptions) {
-      const c = compileOption(opt);
-      if (c.error) { firstError ??= c.error; continue; }
-      const isCond = opt.condition !== "none";
-      const leapMarker: Marker =
-        opt.kind === "move-only" ? "move-only"
-        : opt.kind === "capture-only" ? "capture-only"
-        : "move-capture";
-      const slideMarker: Marker =
-        opt.kind === "move-only" ? "slide-move-only"
-        : opt.kind === "capture-only" ? "slide-capture-only"
-        : "slide";
-      for (const o of c.spec.leaps ?? []) {
-        const r = center + o.dr, cc = center + o.dc;
-        if (r < 0 || r >= size || cc < 0 || cc >= size) continue;
-        put(`${r},${cc}`, leapMarker, isCond);
-      }
-      for (const d of c.spec.slides ?? []) {
-        const max = d.max && d.max > 0 ? d.max : size;
-        let r = center + d.dr, cc = center + d.dc, n = 0;
-        while (r >= 0 && r < size && cc >= 0 && cc < size && n < max) {
-          put(`${r},${cc}`, slideMarker, isCond);
-          r += d.dr; cc += d.dc; n++;
-        }
-      }
-    }
-
-    // Legacy MovementSpec path (built-in pieces: rook, queen, knight, etc.)
-    const renderLegacySpec = (spec: MovementSpec, leapMarker: Marker, slideMarker: Marker) => {
-      for (const o of spec.leaps ?? []) {
-        const r = center + o.dr, cc = center + o.dc;
-        if (r < 0 || r >= size || cc < 0 || cc >= size) continue;
-        put(`${r},${cc}`, leapMarker, false);
-      }
-      for (const d of spec.slides ?? []) {
-        const max = d.max && d.max > 0 ? d.max : size;
-        let r = center + d.dr, cc = center + d.dc, n = 0;
-        while (r >= 0 && r < size && cc >= 0 && cc < size && n < max) {
-          put(`${r},${cc}`, slideMarker, false);
-          r += d.dr; cc += d.dc; n++;
-        }
-      }
-    };
-    if (legacyMovement && legacyCapture) {
-      // Distinct move-only + capture-only patterns (e.g. pawn).
-      renderLegacySpec(legacyMovement, "move-only", "slide-move-only");
-      renderLegacySpec(legacyCapture, "capture-only", "slide-capture-only");
-    } else if (legacyMovement) {
-      // Combined move + capture pattern (most pieces).
-      renderLegacySpec(legacyMovement, "move-capture", "slide");
-    }
-
-    // Ranged attacks
-    for (const o of effRanged?.leaps ?? []) {
-      const r = center + o.dr, cc = center + o.dc;
-      if (r < 0 || r >= size || cc < 0 || cc >= size) continue;
-      shots.add(`${r},${cc}`);
-    }
-    return { map: m, shots, conditional: cond, error: firstError };
-  }, [effOptions, effRanged, legacyMovement, legacyCapture, center, size]);
-
-  const used = new Set<Marker>([...map.values(), ...(shots.size ? ["ranged" as const] : [])]);
-  const round = "block aspect-square w-2 max-w-[70%] rounded-full";
-  const dot = (marker: Marker | undefined, isCond: boolean) => {
-    if (!marker) return null;
-    const ring = isCond ? "ring-2 ring-amber-400/70 ring-offset-1 ring-offset-transparent" : "";
-    switch (marker) {
-      case "move-capture":
-        return <span className={`${round} bg-emerald-500 ${ring}`} />;
-      case "move-only":
-        return <span className={`${round} border-2 border-emerald-500 bg-transparent ${ring}`} />;
-      case "capture-only":
-        return <span className={`${round} bg-red-500 ${ring}`} />;
-      case "slide":
-        return <span className={`${round} bg-sky-500 ${ring}`} />;
-      case "slide-move-only":
-        return <span className={`${round} border-2 border-sky-500 bg-transparent ${ring}`} />;
-      case "slide-capture-only":
-        return <span className={`${round} bg-red-500/80 border border-sky-500 ${ring}`} />;
-      case "ranged":
-        return <ShootMark className="h-3.5 w-3.5" />;
-    }
-  };
+  const { board: theme } = useLooks();
+  const used = new Set<string>([...map.values(), ...(shots.size ? ["shoot"] : [])]);
 
   return (
     <div className="space-y-1">
       <div
-        className="grid border border-border rounded-sm overflow-hidden w-full max-w-[220px] aspect-square"
+        className="relative grid border border-border rounded-md overflow-hidden w-full max-w-[220px] aspect-square"
         style={{
           gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
-        }}
+          "--square": `${220 / size}px`,
+        } as CSSProperties}
       >
         {Array.from({ length: size * size }).map((_, i) => {
           const r = Math.floor(i / size), c = i % size;
-          const isDark = (r + c) % 2 === 1;
           const isCenter = r === center && c === center;
           const key = `${r},${c}`;
           const kind = map.get(key);
-          const isCond = conditional.has(key);
+          const shot = shots.has(key);
           return (
             <div
               key={i}
-              className="relative flex items-center justify-center aspect-square text-stone-900"
-              style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
+              className="relative flex items-center justify-center aspect-square"
+              style={squareStyle(theme, (r + c) % 2 === 0)}
             >
-              {isCenter && <span className="absolute inset-0 m-auto h-2 w-2 max-w-[80%] rounded-full bg-stone-900" />}
-              {!isCenter && shots.has(key) && <ShootMark className="absolute inset-0 m-auto h-[70%] w-[70%]" />}
-              {!isCenter && (kind && shots.has(key) ? <span className="absolute bottom-0 right-0 flex w-[38%] rounded-full bg-background p-px [&>span]:w-full [&>span]:max-w-none">{dot(kind, isCond)}</span> : dot(kind, isCond))}
+              {isCenter ? (
+                <span className="absolute inset-0 z-[2] m-auto h-2 w-2 max-w-[80%] rounded-full bg-stone-900 ring-1 ring-white" />
+              ) : (
+                <>
+                  {shot && <ShootMark walks={kind === "capture" ? undefined : kind} className="absolute inset-0 z-[2] m-auto h-[70%] w-[70%]" />}
+                  {kind && (!shot || kind === "capture") && <MoveMark kind={kind} />}
+                  {kind && conditional.has(key) && <FirstMoveMark />}
+                </>
+              )}
             </div>
           );
         })}
+        {slides.length > 0 && (
+          <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="pointer-events-none absolute inset-0 z-[1] h-full w-full">
+            {slides.map(({ dr, dc, n, endless }) => {
+              // Off the edge where it goes on past the picture, else to the middle of its last square.
+              const far = endless ? n + 0.5 : n;
+              const at = (k: number) => ({ x: center + 0.5 + dc * k, y: center + 0.5 + dr * k });
+              const a = at(0), b = at(far);
+              return (
+                <g key={`${dr},${dc}`} strokeLinecap="round">
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.13} />
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(255 255 255 / 0.85)" strokeWidth={0.06} />
+                </g>
+              );
+            })}
+          </svg>
+        )}
       </div>
       {error ? (
         <p className="text-xs text-destructive">{error}</p>
       ) : (
         <ul className="flex max-w-[220px] flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
-          {LEGEND.filter(([marker]) => used.has(marker)).map(([marker, words]) => (
-            <li key={marker} className="inline-flex items-center gap-1.5">{dot(marker, false)} {words}</li>
+          {MARK_KEY.filter(([mark]) => used.has(mark)).map(([mark, words, picture]) => (
+            <li key={mark} className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}>{picture}</KeyMark>{words}</li>
           ))}
+          {slides.length > 0 && (
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><span className="absolute inset-x-0 top-1/2 block h-[3px] -translate-y-1/2 border-y border-black/50 bg-white" /></KeyMark>Slides</li>
+          )}
           {conditional.size > 0 && (
-            <li className="inline-flex items-center gap-1.5"><span className="block h-2 w-2 rounded-full ring-2 ring-amber-400/70" /> First move only</li>
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
           )}
         </ul>
       )}

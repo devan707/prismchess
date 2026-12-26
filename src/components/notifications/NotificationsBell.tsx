@@ -1,3 +1,4 @@
+import { spotOf } from "@/lib/come-back";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { useAnimations } from "@/fx/prefs";
+import { NOTICES_CHANGED } from "@/lib/match-notices";
 import {
   listMyNotifications,
   markNotificationRead,
@@ -58,7 +60,9 @@ export function NotificationsBell() {
   useEffect(() => {
     void load();
     const t = setInterval(() => { void load(); }, 60_000);
-    return () => clearInterval(t);
+    const now = () => void load();
+    window.addEventListener(NOTICES_CHANGED, now);
+    return () => { clearInterval(t); window.removeEventListener(NOTICES_CHANGED, now); };
   }, [load]);
 
   // Refresh when opened to catch immediate updates.
@@ -143,7 +147,7 @@ export function NotificationsBell() {
                       type="button"
                       onClick={() => {
                         void onItemClick(n);
-                        if (n.link) router.navigate({ to: n.link as never });
+                        if (n.link) router.navigate({ to: n.link as never, hash: spotOf(n.kind) });
                       }}
                       className="block w-full text-left hover:bg-accent/50 transition-colors"
                     >

@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import type { Color, GameState } from "@/game/types";
 import { lastMoves } from "./moveText";
 import { MovesSheet } from "./MovesSheet";
-import { PieceGlyph } from "./PieceGlyph";
+import { MovePictures } from "./MovePictures";
 
 const KEY = "play:last-moves";
 const listeners = new Set<() => void>();
@@ -61,15 +61,10 @@ export function LastMoves({ state, shown, names, onGo }: { state: GameState; sho
             <button
               type="button"
               aria-label={`Last moves: ${moves.map((m) => m.said).join(", then ")}. See all moves`}
-              className="flex h-full cursor-pointer items-center justify-center gap-4 rounded-md px-3 text-xs tabular-nums text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex h-full cursor-pointer items-center justify-center gap-4 rounded-md px-2 text-xs tabular-nums text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              {moves.map(({ move, where }, i) => (
-                <span key={shown.history.length + i} className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="flex h-6 w-6 rounded-sm bg-piece-tile p-px">
-                    <PieceGlyph piece={move.piece} def={shown.registry[move.piece.id]} className="h-full w-full" />
-                  </span>
-                  {where}
-                </span>
+              {moves.map((line, i) => (
+                <MovePictures key={shown.history.length + i} line={line} state={shown} short size="h-6 w-6" />
               ))}
             </button>
           }

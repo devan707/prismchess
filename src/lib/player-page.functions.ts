@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Design, PieceDef } from "@/game/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
+import { badgesByPlayer } from "@/lib/badges.functions";
 
 export type FavoriteKind = "piece" | "game";
 
@@ -16,6 +17,9 @@ export interface PlayerPagePiece {
   def: PieceDef;
   image_url: string | null;
   like_count: number;
+  comment_count: number;
+  play_count: number;
+  comments_off: boolean;
 }
 
 export interface PlayerPageGame {
@@ -24,8 +28,11 @@ export interface PlayerPageGame {
   name: string;
   description: string;
   design: BoardPicture;
+  cover_url: string | null;
   like_count: number;
   comment_count: number;
+  play_count: number;
+  comments_off: boolean;
 }
 
 export interface PlayerPageFavorite {
@@ -36,6 +43,8 @@ export interface PlayerPageFavorite {
   def: PieceDef | null;
   image_url: string | null;
   design: BoardPicture | null;
+  /** A game's own cover. */
+  cover_url?: string | null;
 }
 
 export interface PlayerPage {
@@ -58,6 +67,8 @@ export interface PlayerPage {
   pieces: PlayerPagePiece[];
   games: PlayerPageGame[];
   favorites: PlayerPageFavorite[];
+  /** Badge ids, oldest first. */
+  badges: string[];
 }
 
 export const getPlayerPage = createServerFn({ method: "POST" })
@@ -68,10 +79,18 @@ export const getPlayerPage = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const page = row as unknown as PlayerPage | null;
     if (!page) return null;
+    const [badges, games, pieces] = await Promise.all([
+      badgesByPlayer(context.supabase, [page.profile.id]),
+      context.supabase.from("published_games").select("id, cover_url, play_count, comments_off").in("id", [...page.games, ...page.favorites.filter((f) => f.kind === "game")].map((g) => g.id)),
+      context.supabase.from("custom_pieces").select("id, comment_count, play_count, comments_off").in("id", page.pieces.map((p) => p.id)),
+    ]);
+    const more = <T extends { id: string }>(rows: T[] | null, id: string) => rows?.find((r) => r.id === id);
     return {
       ...page,
-      games: page.games.map((g) => ({ ...g, design: boardPicture(g.design) })),
-      favorites: page.favorites.map((f) => ({ ...f, design: f.design && boardPicture(f.design) })),
+      badges: badges[page.profile.id] ?? [],
+      games: page.games.map((g) => ({ ...g, ...more(games.data, g.id), design: boardPicture(g.design) })),
+      pieces: page.pieces.map((p) => ({ ...p, ...more(pieces.data, p.id) })),
+      favorites: page.favorites.map((f) => ({ ...f, cover_url: more(games.data, f.id)?.cover_url ?? null, design: f.design && boardPicture(f.design) })),
     } as unknown as Json;
   });
 

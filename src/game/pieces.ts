@@ -64,6 +64,7 @@ export const PIECE_LINES: Record<PieceId, string[]> = {
     "It goes 1 square in any direction.",
     "It can also jump 2 squares forward, back or sideways, but it can't capture that way.",
     "Instead of moving, it can shoot an enemy 2 or 3 squares away diagonally. It stays where it is, and the arrow flies over other pieces.",
+    "It can't capture a Barricade.",
   ],
   D: [
     "It flies to any empty square on the board, but it can't capture that way.",
@@ -76,7 +77,7 @@ export const PIECE_LINES: Record<PieceId, string[]> = {
     "It goes on an empty square right in front of one of your own pieces.",
     "It never moves, and it blocks the way.",
     "It can be captured only from the side or from behind. A Knight or a Trebuchet can also do it from the front.",
-    "Pawns and Necromancers can't capture it.",
+    "Pawns, Archers and Necromancers can't capture it.",
     "A Portal can't move it.",
   ],
   T: [

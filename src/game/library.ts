@@ -103,6 +103,10 @@ export interface SavedGame {
   design: Design;
   tutorial?: GameTutorial;
   createdAt: number;
+  /** Its shared copy, once everyone can play it. */
+  sharedId?: string;
+  /** The game it was made from, for the credit when it's shared. */
+  remixedFromId?: string | null;
 }
 
 /** One-time back-compat: shift Prisms in Grand Menagerie from old h-file (c=7)
@@ -142,9 +146,11 @@ export function loadSavedGames(): SavedGame[] {
 export function saveSavedGame(
   name: string,
   design: Design,
-  opts: { description?: string; tutorial?: GameTutorial; /** Writes over this one. */ id?: string } = {},
+  opts: { description?: string; tutorial?: GameTutorial; /** Writes over this one. */ id?: string; sharedId?: string; remixedFromId?: string | null } = {},
 ): SavedGame {
-  const list = loadSavedGames().filter((g) => g.id !== opts.id);
+  const all = loadSavedGames();
+  const old = all.find((g) => g.id === opts.id);
+  const list = all.filter((g) => g !== old);
   const entry: SavedGame = {
     id: opts.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name: name.trim() || "Untitled game",
@@ -152,10 +158,18 @@ export function saveSavedGame(
     design,
     tutorial: opts.tutorial,
     createdAt: Date.now(),
+    sharedId: opts.sharedId ?? old?.sharedId,
+    remixedFromId: opts.remixedFromId ?? old?.remixedFromId,
   };
   list.unshift(entry);
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {}
   return entry;
+}
+
+/** This saved game has a shared copy now, or no longer. */
+export function noteShared(id: string, sharedId: string | undefined) {
+  const list = loadSavedGames().map((g) => (g.id === id ? { ...g, sharedId } : g));
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {}
 }
 
 export function deleteSavedGame(id: string) {

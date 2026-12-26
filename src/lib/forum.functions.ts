@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { badgesByPlayer } from "@/lib/badges.functions";
 import { UPDATES_CATEGORY } from "@/lib/updates";
+import type { SharedCard } from "@/lib/shared-cards.server";
 import type { Database } from "@/integrations/supabase/types";
 
 type Json = Database["public"]["Tables"]["forum_topics"]["Row"]["shared_design"];
@@ -13,6 +15,17 @@ export const TOPICS_PER_PAGE = 20;
 export const Title = z.string().trim().min(3).max(140);
 export const Body = z.string().trim().min(1).max(8000);
 const Id = z.string().uuid();
+/** A game or piece that goes with a post. */
+const Shared = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("game"), id: Id }),
+  z.object({ kind: z.literal("piece"), id: Id }),
+  z.object({ kind: z.literal("builtin"), id: z.string().regex(/^[a-z0-9-]{1,60}$/) }),
+]);
+const sharedColumn = (s?: z.infer<typeof Shared>) => (s ? { [`shared_${s.kind}_id`]: s.id } : {}) as { shared_game_id?: string };
+const oursByName = async () => {
+  const { BUILTIN_GAMES } = await import("@/game/library");
+  return (id?: string | null) => BUILTIN_GAMES.find((g) => g.id === id)?.name ?? null;
+};
 
 export interface ForumAuthor {
   /** Null for a visitor, who sees only the name. */
@@ -22,29 +35,21 @@ export interface ForumAuthor {
   name: string;
   avatar: string | null;
   avatar_url: string | null;
-}
-
-interface SharedPiece {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  /** Null for a visitor. The piece's own page draws it. */
-  def: Json;
-  image_url: string | null;
+  /** Badge ids, oldest first. Left out for a visitor. */
+  badges?: string[];
 }
 
 async function authorsOf(ctx: Ctx, ids: string[]): Promise<Record<string, ForumAuthor | undefined>> {
   const unique = Array.from(new Set(ids));
   if (!unique.length) return {};
-  const { data } = await ctx.supabase
-    .from("profiles")
-    .select("id, username, display_name, avatar, avatar_url")
-    .in("id", unique);
+  const [{ data }, badges] = await Promise.all([
+    ctx.supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", unique),
+    badgesByPlayer(ctx.supabase, unique),
+  ]);
   return Object.fromEntries(
     (data ?? []).map((p: any) => [
       p.id,
-      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url },
+      { id: p.id, username: p.username, name: p.display_name || p.username, avatar: p.avatar, avatar_url: p.avatar_url, badges: badges[p.id] },
     ]),
   );
 }
@@ -55,7 +60,9 @@ async function blockedBy(ctx: Ctx): Promise<Set<string>> {
   return new Set((data ?? []).map((b: any) => b.blocked_id as string));
 }
 
-const preview = (body: string) => body.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 240);
+/** The start of a post as one line of plain text, without the marks for bold and lists. */
+export const preview = (body: string, length = 240) =>
+  body.replaceAll("**", "").replace(/^\s*[-*] +/gm, "").replace(/\s+/g, " ").trim().slice(0, length);
 
 const ListInput = (input: unknown) =>
   z
@@ -70,7 +77,7 @@ export const listTopics = createServerFn({ method: "GET" })
     const from = (data.page ?? 0) * TOPICS_PER_PAGE;
     let q = context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, update_kind, shared_design, shared_design_name, shared_piece_id")
+      .select("id, title, body, author_id, reply_count, like_count, last_activity_at, created_at, is_featured, is_pinned, is_announcement, category, update_kind, shared_design, shared_design_name, shared_piece_id, shared_builtin_id, shared_game:published_games!forum_topics_shared_game_id_fkey(name, is_hidden)")
       .order("is_pinned", { ascending: false })
       .order("last_activity_at", { ascending: false })
       .order("id")
@@ -92,10 +99,12 @@ export const listTopics = createServerFn({ method: "GET" })
       .eq("target_type", "topic")
       .in("target_id", topics.map((t) => t.id));
     const liked = new Set((likes ?? []).map((l) => l.target_id));
+    const ours = await oursByName();
     return {
       more,
-      topics: topics.map(({ body, ...t }) => ({
+      topics: topics.map(({ body, shared_game, ...t }) => ({
         ...t,
+        shared_design_name: t.shared_design_name ?? (shared_game && !shared_game.is_hidden ? shared_game.name : ours(t.shared_builtin_id)),
         preview: preview(body),
         author: authors[t.author_id] ?? null,
         liked_by_me: liked.has(t.id),
@@ -109,26 +118,15 @@ export const getTopic = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: topic, error } = await context.supabase
       .from("forum_topics")
-      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, is_showcase")
+      .select("id, title, body, author_id, reply_count, like_count, created_at, edited_at, is_hidden, is_featured, is_pinned, category, update_kind, pictures, shared_design, shared_design_name, shared_piece_id, shared_game_id, shared_builtin_id, is_showcase")
       .eq("id", data.topicId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!topic) return null;
 
-    // Resolve the linked custom piece, if any.
-    let sharedPiece = null as SharedPiece | null;
-    if (topic.shared_piece_id) {
-      const { data: p } = await context.supabase
-        .from("custom_pieces")
-        .select("id, slug, name, description, def, image_url")
-        .eq("id", topic.shared_piece_id)
-        .maybeSingle();
-      if (p) sharedPiece = p as unknown as SharedPiece;
-    }
-
     const { data: all, error: rErr } = await context.supabase
       .from("forum_replies")
-      .select("id, body, author_id, like_count, created_at, edited_at, is_hidden")
+      .select("id, body, author_id, like_count, created_at, edited_at, is_hidden, shared_game_id, shared_piece_id, shared_builtin_id")
       .eq("topic_id", data.topicId)
       .order("created_at", { ascending: true })
       .limit(1000);
@@ -145,6 +143,8 @@ export const getTopic = createServerFn({ method: "GET" })
       .eq("user_id", context.userId);
     const liked = new Set((likes ?? []).map((l) => l.target_id));
 
+    const { sharedCards } = await import("./shared-cards.server");
+    const cardOf = await sharedCards([topic, ...replies]);
     return {
       me: authors[context.userId] ?? null,
       hidden: (all ?? []).length - replies.length,
@@ -152,9 +152,9 @@ export const getTopic = createServerFn({ method: "GET" })
         ...topic,
         author: authors[topic.author_id] ?? null,
         liked_by_me: liked.has(topic.id),
-        shared_piece: sharedPiece,
+        shared: cardOf(topic) as SharedCard | null,
       },
-      replies: replies.map((r) => ({ ...r, author: authors[r.author_id] ?? null, liked_by_me: liked.has(r.id) })),
+      replies: replies.map((r) => ({ ...r, author: authors[r.author_id] ?? null, liked_by_me: liked.has(r.id), shared: cardOf(r) as SharedCard | null })),
     };
   });
 
@@ -183,10 +183,12 @@ export const readTopics = createServerFn({ method: "GET" })
     });
     if (error) throw new Error(error.message);
     const rows = (raw ?? []) as any[];
+    const ours = await oursByName();
     return {
       more: rows.length > TOPICS_PER_PAGE,
       topics: rows.slice(0, TOPICS_PER_PAGE).map(({ body, author_name, ...t }) => ({
         ...t,
+        shared_design_name: t.shared_design_name ?? ours(t.shared_builtin_id),
         preview: preview(body),
         author: nameOnly(author_name),
         liked_by_me: false,
@@ -203,7 +205,10 @@ export const readTopic = createServerFn({ method: "GET" })
     const { data: raw, error } = await (await visitor()).rpc("public_forum_topic", { _id: data.topicId });
     if (error) throw new Error(error.message);
     if (!raw) return null;
-    const { replies, author_name, edited, shared_piece, ...topic } = raw as any;
+    const { replies, author_name, edited, shared_piece: _piece, ...topic } = raw as any;
+    void _piece;
+    const { sharedCards } = await import("./shared-cards.server");
+    const cardOf = await sharedCards([topic, ...replies]);
     const post = (p: any) => ({ author: nameOnly(p.author_name), author_id: null, edited_at: p.edited ? p.created_at : null, liked_by_me: false });
     return {
       me: null,
@@ -212,9 +217,9 @@ export const readTopic = createServerFn({ method: "GET" })
         ...topic,
         ...post({ author_name, edited, created_at: topic.created_at }),
         shared_design: null,
-        shared_piece: shared_piece && { id: shared_piece.slug, description: "", def: null, image_url: null, ...shared_piece },
+        shared: cardOf(topic),
       },
-      replies: replies.map((r: any) => ({ id: r.id, body: r.body, created_at: r.created_at, like_count: r.like_count, ...post(r) })),
+      replies: replies.map((r: any) => ({ id: r.id, body: r.body, created_at: r.created_at, like_count: r.like_count, ...post(r), shared: cardOf(r) })),
     };
   });
 
@@ -227,6 +232,7 @@ export const createTopic = createServerFn({ method: "POST" })
         body: Body,
         isFeatured: z.boolean().optional(),
         sharedDesign: z.object({ design: z.unknown(), name: z.string().min(1).max(80) }).optional(),
+        shared: Shared.optional(),
       })
       .parse(input),
   )
@@ -241,6 +247,8 @@ export const createTopic = createServerFn({ method: "POST" })
         is_featured: data.isFeatured ?? false,
         shared_design: (data.sharedDesign?.design ?? null) as Json,
         shared_design_name: data.sharedDesign?.name ?? null,
+        ...sharedColumn(data.shared),
+        is_showcase: data.shared?.kind === "piece",
       })
       .select("id")
       .single();
@@ -284,11 +292,11 @@ export const deletePost = createServerFn({ method: "POST" })
 
 export const createReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ topicId: Id, body: Body }).parse(input))
+  .inputValidator((input: unknown) => z.object({ topicId: Id, body: Body, shared: Shared.optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("forum_replies")
-      .insert({ topic_id: data.topicId, body: data.body, author_id: context.userId });
+      .insert({ topic_id: data.topicId, body: data.body, author_id: context.userId, ...sharedColumn(data.shared) });
     if (error) throw new Error(error.message);
     // The reply is saved. A failed notice must never fail it.
     try {
@@ -298,6 +306,27 @@ export const createReply = createServerFn({ method: "POST" })
       console.warn("[forum] reply notice failed:", (e as Error).message);
     }
     return { ok: true };
+  });
+
+/** Topics to put a game or piece into: the latest ones, or those whose title has these words.
+ *  News from the Prism Chess team isn't among them. */
+export const topicsToShareIn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ find: z.string().trim().max(80).optional() }).parse(input))
+  .handler(async ({ data, context }) => {
+    let q = context.supabase
+      .from("forum_topics")
+      .select("id, title, reply_count, last_activity_at, author_id")
+      .eq("is_announcement", false).eq("is_hidden", false).is("update_kind", null)
+      .or(`category.is.null,category.neq.${UPDATES_CATEGORY}`)
+      .order("last_activity_at", { ascending: false })
+      .limit(20);
+    // Every word, wherever it stands.
+    for (const word of (data.find ?? "").split(/\s+/).filter(Boolean).slice(0, 6)) q = q.ilike("title", `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    const blocked = await blockedBy(context);
+    return (rows ?? []).filter((t) => !blocked.has(t.author_id)).map(({ author_id: _by, ...t }) => t);
   });
 
 export const toggleLike = createServerFn({ method: "POST" })
