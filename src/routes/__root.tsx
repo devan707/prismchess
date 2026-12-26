@@ -23,11 +23,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { FONTS } from "../lib/fonts";
 import { THEME_SCRIPT } from "../lib/theme";
 import { OPENING_SCRIPT } from "../lib/opening";
 import { APP_STYLES_ID, LOADING_SCREEN_CSS, LoadingPreloads, LoadingScreen } from "../components/shell/LoadingScreen";
-
-const FONTS = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap";
 
 function NotFoundComponent() {
   return (
