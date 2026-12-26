@@ -82,6 +82,22 @@ function ReportsPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
+  const waiting = abilities.filter((r) => r.status === "pending");
+  const done = abilities.filter((r) => r.status !== "pending");
+  const requestRow = (r: AbilityReq) => (
+    <AbilityRow
+      key={r.id}
+      row={r}
+      onResolve={async (status, note) => {
+        try {
+          await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
+          toast.success(status !== "pending" ? `Marked ${status}` : note ? "Reply sent" : "Waiting again");
+          reload();
+        } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+      }}
+    />
+  );
+
   return (
     <AppShell
       title="Reports and messages"
@@ -153,29 +169,21 @@ function ReportsPage() {
 
       {tab === "abilities" && (
         <>
-          {!loading && abilities.length === 0 ? <EmptyState title="No requests" /> : null}
-          <ul className="space-y-2">
-            {abilities.map((r) => (
-              <AbilityRow
-                key={r.id}
-                row={r}
-                onResolve={async (status, note) => {
-                  try {
-                    await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
-                    toast.success(status === "pending" ? "Reply sent" : `Marked ${status}`);
-                    reload();
-                  } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                }}
-              />
-            ))}
-          </ul>
+          {!loading && waiting.length === 0 ? <EmptyState title={done.length ? "No requests waiting" : "No requests"} /> : null}
+          <ul className="space-y-2">{waiting.map(requestRow)}</ul>
+          {done.length > 0 && (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Answered and closed ({done.length})</summary>
+              <ul className="mt-2 space-y-2">{done.map(requestRow)}</ul>
+            </details>
+          )}
         </>
       )}
     </div></AppShell>
   );
 }
 
-function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "approved" | "declined", note: string) => void }) {
+function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "answered" | "approved" | "declined", note: string) => void }) {
   const [note, setNote] = useState("");
   const r = row as any;
   return (
@@ -187,7 +195,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             : row.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
             : "bg-muted text-muted-foreground"
           }`}>{row.status}</span>
-          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "(piece deleted)" : "Skin request")}</span>{" "}
+          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "Private piece" : "Skin request")}</span>{" "}
           {r.piece?.slug && (
             <Link to="/pieces/$slug" params={{ slug: r.piece.slug }} className="text-xs underline text-muted-foreground">
               view piece
@@ -211,17 +219,21 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
           {row.admin_note ? (
             <p className="text-xs text-muted-foreground">Last reply: {row.admin_note}</p>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={!note.trim()} onClick={() => onResolve("pending", note)}>Send reply</Button>
+            <Button size="sm" variant="outline" onClick={() => onResolve("answered", note)}>{note.trim() ? "Send and mark answered" : "Mark answered"}</Button>
             <Button size="sm" variant="outline" onClick={() => onResolve("approved", note)}>Approve</Button>
             <Button size="sm" variant="outline" onClick={() => onResolve("declined", note)}>Decline</Button>
           </div>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          Reviewed {row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : ""}
-          {row.admin_note ? ` · ${row.admin_note}` : ""}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 break-words text-xs text-muted-foreground">
+            Reviewed {row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : ""}
+            {row.admin_note ? ` · ${row.admin_note}` : ""}
+          </p>
+          <Button size="sm" variant="ghost" className="shrink-0" onClick={() => onResolve("pending", "")}>Open again</Button>
+        </div>
       )}
     </li>
   );
