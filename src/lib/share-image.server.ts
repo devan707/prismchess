@@ -251,14 +251,23 @@ async function pictureAt(p: Pack, src: string, kit: Kit): Promise<Art | null> {
   return png ? decodePng(png).catch(() => null) : null;
 }
 
-/** What one piece looks like, ready to draw. `token` puts it on the set's disc. */
-type Outfit = { art: Art; token?: SideFinish };
+/** What one piece looks like, ready to draw. `token` puts it on the set's disc.
+ *  `fromAbove` marks the game's own Juggernaut, drawn with its face at the bottom. */
+type Outfit = { art: Art; token?: SideFinish; fromAbove?: boolean };
+
+function halfTurn(art: Art): Art {
+  if (!("rgba" in art)) return art;
+  const { rgba } = art, out = new Uint8Array(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) out.set(rgba.subarray(i, i + 4), rgba.length - 4 - i);
+  return { ...art, rgba: out };
+}
 
 async function outfit(p: Pack, id: string, side: Color, def: PieceDef | undefined, va: VariantArt | null | undefined, kit: Kit): Promise<Outfit> {
   const d = kit.looks.drawing({ id, color: side }, def, va);
+  const fromAbove = def?.special === "juggernaut" && !va?.looks?.[id];
   if (d.kind !== "symbol") {
     const art = await pictureAt(p, d.src, kit);
-    if (art) return { art, token: d.kind === "shared" ? kit.looks.finish(va, side) : undefined };
+    if (art) return { art, token: d.kind === "shared" ? kit.looks.finish(va, side) : undefined, fromAbove };
     // A maker's picture that hasn't passed the check yet: the piece as it was before.
     if (va?.looks?.[id]) {
       const { [id]: _unchecked, ...looks } = va.looks;
@@ -269,7 +278,7 @@ async function outfit(p: Pack, id: string, side: Color, def: PieceDef | undefine
   const glyph = Array.from(def?.glyph ?? "").find((c) => c in p.index.piece || c in p.index.emoji) ?? "♟";
   if (plain && def?.special === "juggernaut") {
     const art = (await sprite(p, p.index.juggernaut))!;
-    return { art: { ...art, flipForWhite: true } as Art };
+    return { art: { ...art, flipForWhite: true } as Art, fromAbove };
   }
   if (plain && def?.special === "prism") return { art: prismArt() };
   const symbol: Art = glyph in p.index.piece
@@ -356,7 +365,8 @@ async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: numb
       && placements.some((q) => q.pieceId === pl.pieceId && q.color === pl.color && q.r === pl.r && q.c === pl.c + 1);
     if (wide) halves.add(`${pl.r},${pl.c + 1}`);
     const size = cell - inset * 2, left = ox + pl.c * cell + inset, top = oy + (rows - 1 - pl.r) * cell + inset;
-    if (wide && !o.token) cv.piece(o.art, left, top, size, pl.color, cell * 2 - inset * 2);
+    // White is at the bottom, so its Juggernauts turn to face up the board.
+    if (wide && !o.token) cv.piece(pl.color === "w" && o.fromAbove ? halfTurn(o.art) : o.art, left, top, size, pl.color, cell * 2 - inset * 2);
     else drawOutfit(cv, o, left, top, size, pl.color);
   }
 }

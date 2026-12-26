@@ -135,3 +135,37 @@ test("music switched off stays off", () => {
   player.check();
   expect(el.paused).toBe(false); // and comes back at once when switched on
 });
+
+test("another game brings its own music, which repeats, from the start", () => {
+  const own = ["menagerie"];
+  player.check();
+  el.run(40);
+  player.use(own);
+  expect([el.src, el.loop, el.paused]).toEqual(["menagerie", true, false]);
+  el.currentTime = 0; // a new file starts over
+  el.tell("error");
+  clock += 4000;
+  player.check();
+  expect([el.src, el.currentTime]).toEqual(["menagerie", 0]); // not at the old game's place
+  el.run(25);
+  player.use(own);
+  expect(el.currentTime).toBe(25); // the same game again goes on
+});
+
+test("music switched off stays off in another game too", () => {
+  player.check();
+  on = false;
+  player.check();
+  player.use(["menagerie"]);
+  player.check();
+  expect(el.paused).toBe(true);
+});
+
+test("a call in one game doesn't keep the next game quiet", () => {
+  player.check();
+  el.run(2);
+  el.pause(); // cut short: it would wait 15 seconds
+  player.use(["menagerie"]);
+  player.check();
+  expect(el.paused).toBe(false);
+});
