@@ -95,7 +95,6 @@ function PlayPage() {
           </div>
           <Try3D />
         </Section>
-        <Quests />
         {!noGames && <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />}
         <div id="signature" className="scroll-mt-16">
           <Section title="Signature games" more={all ? "Show fewer" : "See all"} onMore={() => setAll(!all)}>
@@ -115,6 +114,8 @@ function PlayPage() {
             </div>
           </Section>
         )}
+        {/* Its place isn't settled yet. It can go anywhere, this one line is all of it. */}
+        <Quests />
         <p className="px-1 text-sm text-muted-foreground">Tournaments are coming later.</p>
       </div>
     </AppShell>

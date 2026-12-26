@@ -1,16 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BadgePicture } from "@/components/badges/BadgePicture";
-import { GameCover } from "@/components/GameCover";
 import { Section } from "@/components/home/Section";
-import { Check, Play } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { ChevronRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { bringOldRaid, chestOf, LEVEL_NAMES, LEVELS, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
 import { myBadges } from "@/quests/keep";
 import { waitingWins } from "@/quests/wins";
 
-/** One player against the computer, with a chest to win on each level. */
+/** One player against the computer, with a chest to win on each level. Small on purpose while there's only one. */
 export function Quests() {
   const [badges, setBadges] = useState<string[]>([]);
   useEffect(() => {
@@ -19,7 +17,7 @@ export function Quests() {
     return () => { alive = false; };
   }, []);
   return (
-    <Section title="Quests">
+    <Section title="Chess Quests">
       <div className="grid gap-3 sm:grid-cols-2">
         {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
       </div>
@@ -37,33 +35,24 @@ function QuestCard({ quest, badges }: { quest: Quest; badges: string[] }) {
     setWaiting(waitingWins().filter((w) => w.quest === quest.id).map((w) => w.level));
   }, [quest.id]);
   const won = levelsWon(quest.id, badges);
-  const to = { to: "/quests/$id" as const, params: { id: quest.id } };
+  const got = LEVELS.filter((l) => won.includes(l) || waiting.includes(l));
   return (
-    <Card className="flex flex-col overflow-hidden transition hover:border-foreground/40">
-      <Link {...to} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <GameCover name={quest.name} id={quest.id} src={quest.cover} className="aspect-[1000/525]" corner="1 player" />
+    <Card className="overflow-hidden transition hover:border-foreground/40">
+      <Link to="/quests/$id" params={{ id: quest.id }} className="flex items-center gap-3 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <img src={quest.cover} alt="" loading="lazy" className="aspect-[4/3] w-24 shrink-0 rounded-sm object-cover" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{quest.name}</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">
+            {raid ? `Carry on: ${LEVEL_NAMES[raid.level]}, turn ${raid.turn}` : "1 player. A chest to win on each level."}
+          </span>
+          {got.length > 0 && (
+            <span className="mt-1.5 flex gap-1.5">
+              {got.map((l) => <BadgePicture key={l} badge={chestOf(quest.id, l)} className="h-6 w-6" />)}
+            </span>
+          )}
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
-      <div className="flex flex-1 flex-col gap-3 p-3">
-        <p className="text-sm text-muted-foreground">{quest.line}</p>
-        <ul aria-label="Chests to win" className="grid grid-cols-3 gap-2">
-          {LEVELS.map((l) => {
-            const got = won.includes(l) || waiting.includes(l);
-            const chest = chestOf(quest.id, l);
-            return (
-              <li key={l} className="flex flex-col items-center text-center">
-                <BadgePicture badge={chest} className={`h-14 w-14 ${got ? "" : "opacity-55 saturate-50"}`} />
-                <span className="mt-1 text-sm font-medium">{LEVEL_NAMES[l]}</span>
-                <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
-                  {got ? <><Check className="h-3.5 w-3.5" aria-hidden /> Won</> : chest.name}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <Button asChild className="mt-auto w-full">
-          <Link {...to}><Play /> {raid ? `Carry on: ${LEVEL_NAMES[raid.level]}, turn ${raid.turn}` : "Play"}</Link>
-        </Button>
-      </div>
     </Card>
   );
 }

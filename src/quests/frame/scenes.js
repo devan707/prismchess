@@ -37,19 +37,19 @@ function scene(html, cls, ms) {
 }
 const lines = (list, tag = "p") => list.map((l, i) => `<${tag} style="--i:${i}">${l}</${tag}>`).join("");
 const pic = (n, cls = "") => `<img src="${HOST.art["big-" + n]}" alt="" class="${cls}">`;
-const cast = `<div class="cast">${pic("lich", "boss")}${pic("chest", "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
-/** Stage 1. The title and the level first, since music needs a tap, then the mission. `pick` hears which level is chosen. */
+/** The treasure is the chest of the level: what you carry out is what you win. */
+const loot = () => `chest-${level}`;
+const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
+/** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
 async function missionScene(quest, levels, pick) {
-  const tiles = `<div class="picks" role="radiogroup" aria-label="Level">${levels.map(l => `<button role="radio" data-pick="${l.id}" aria-checked="${l.on}"><img src="${HOST.chests[l.id]}" alt=""><b>${l.name}</b><span>${l.won ? "Won" : l.prize}</span></button>`).join("")}</div>`;
-  const s = document.getElementById("scene"), choose = e => { const b = e.target.closest("[data-pick]"); if (!b) return; for (const x of s.querySelectorAll("[data-pick]")) x.setAttribute("aria-checked", x === b); pick(b.dataset.pick); };
-  s.addEventListener("click", choose);
-  await scene(`${cast}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${tiles}<button class="btn main" data-go="1">Enter the dungeon</button>`, "title", 0); s.removeEventListener("click", choose); hear("sparkle", .4);
-  return scene(`${cast}<div class="tale"><h3>Your mission</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
+  pick(await scene(`${cast("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4);
+  return scene(`${cast(loot())}<div class="tale"><h3>Your mission</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
 }
 /** Stage 2: the chest is lifted and the floor shakes. */
 function liftedScene(quest) {
   hear("sparkle"); setTimeout(() => hear("explosion", .4), still ? 0 : 900); if (!still) document.getElementById("app").classList.add("quake");
-  return scene(`<div class="beam">${pic("chest")}</div><h2>${quest.story.lifted[0]}</h2><p>${quest.story.lifted[1]}</p>`, "moment lifted", 3400).then(() => document.getElementById("app").classList.remove("quake"));
+  return scene(`<div class="beam">${pic(loot())}</div><h2>${quest.story.lifted[0]}</h2><p>${quest.story.lifted[1]}</p>`, "moment lifted", 3400).then(() => document.getElementById("app").classList.remove("quake"));
 }
 /** Stage 3: the dragon comes down. */
 function landedScene(quest) {
