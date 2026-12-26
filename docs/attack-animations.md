@@ -124,7 +124,7 @@ the number of frames `sheets.json` gives. To add one, draw it there, then add it
 to `FX` in `src/fx/catalog.ts` and to the choices. `gone` is when the captured
 piece disappears, in milliseconds.
 
-All the sheets together are about 1.2 MB, and the largest is 170 KB. A game loads
+All the sheets together are about 1.5 MB, and the largest is 170 KB. A game loads
 only the ones its pieces can use, once the page is idle, and a normal chess game
 loads none.
 
