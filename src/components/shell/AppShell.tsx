@@ -5,6 +5,7 @@ import wordmarkUrl from "@/assets/wordmark.webp";
 import { AccountPrompts } from "@/components/AccountPrompts";
 import { AdminBadge } from "@/components/admin/AdminBadge";
 import { Play } from "@/components/icons";
+import { LetterAfterFirstGame } from "@/components/intro/Intro";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 import { DeviceAnswerCard } from "@/components/support/DeviceAnswers";
 import { UserMenu } from "@/components/UserMenu";
@@ -70,6 +71,7 @@ export function AppShell({ children, title, back, intro, actions, width = "norma
         )}
       >
         {prompts && <AccountPrompts />}
+        {prompts && <LetterAfterFirstGame />}
         {prompts && <DeviceAnswerCard />}
         {title && !back && <h1 className={cn("title-page", intro ? "mb-1" : "mb-4")}>{title}</h1>}
         {intro && <p className="mb-4 px-1 text-sm text-muted-foreground">{intro}</p>}
