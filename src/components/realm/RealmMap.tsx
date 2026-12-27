@@ -49,7 +49,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
   // The first time, the story begins before the map shows at all. Until it's clear whether somebody
   // has been here before, there's only the dark. A notice about a comment leads straight to the map.
   const { hash } = useLocation();
-  const [opening, setOpening] = useState<"unsure" | "plays" | "over" | undefined>(realm.beginning && "unsure");
+  const [opening, setOpening] = useState<"unsure" | "plays" | "over" | undefined>(realm.beginning ? "unsure" : undefined);
   useLayoutEffect(() => {
     if (opening !== "unsure") return;
     if (taleSeen(realm.beginning!) || hash === "comments") setOpening(undefined);
