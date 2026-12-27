@@ -245,7 +245,7 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=3&to=/lobby", "1. The new cards", "On the Play tab, all the way down. Signed in as a made-up player, so you can like and comment."],
+  ["/players?as=1&to=/lobby", "1. The new cards", "On the Play tab, all the way down. Signed in as a made-up player, so you can like and comment."],
   ["/map?s=new", "2. A new player's map", "Nothing won yet. The Escape glows. Play it from here and come back."],
   ["/map?s=one", "3. After The Escape", "The path lights up, and Dungeon Raid is next."],
   ["/map?s=both", "4. After both quests", "Everything there is so far."],
