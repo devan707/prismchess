@@ -30,6 +30,9 @@ export const QUESTS: Quest[] = [
   },
 ];
 
+/** The forum topic where players say what the next quest should be. Without one, no link shows. */
+export const IDEAS_TOPIC = "";
+
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
 
 export const chestId = (quest: string, level: Level) => `${quest}-${level}`;

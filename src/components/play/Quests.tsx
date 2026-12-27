@@ -4,7 +4,7 @@ import { BadgePicture } from "@/components/badges/BadgePicture";
 import { Section } from "@/components/home/Section";
 import { ChevronRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
-import { bringOldRaid, chestOf, LEVEL_NAMES, LEVELS, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, IDEAS_TOPIC, LEVEL_NAMES, LEVELS, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
 import { myBadges } from "@/quests/keep";
 import { waitingWins } from "@/quests/wins";
 
@@ -17,7 +17,7 @@ export function Quests() {
     return () => { alive = false; };
   }, []);
   return (
-    <Section title="Chess Quests">
+    <Section title="Chess Quests" to={IDEAS_TOPIC && `/forum/${IDEAS_TOPIC}`} more="Suggest a quest">
       <div className="grid gap-3 sm:grid-cols-2">
         {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
       </div>
