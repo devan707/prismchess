@@ -4,7 +4,7 @@ import type { GameState, MoveTarget, Piece, PieceId, Square } from "@/game/types
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPose } from "./juggernautPose";
-import { PowerSign, PowerSwitch } from "./Power";
+import { PieceState, PowerSign, PowerSwitch } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
@@ -19,7 +19,7 @@ import { useMoveFx } from "@/fx/useMoveFx";
 /** Why nothing moves, said once at a time. */
 export const ONLY_LOOKING = "only-looking";
 
-/** A power has marks of its own: a piece it can take, and a square where it can put one. */
+/** A power has marks of its own: a piece it works on, and an empty square it can go to or fill. */
 type Marked = MoveTarget["kind"] | "power" | "bring";
 
 /** Says what to tap once a piece's power is picked. */
@@ -122,7 +122,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     && selectedPieceForInspect.color === state.turn && powerReady(selectedPieceForInspect, state.registry)
     ? state.registry[selectedPieceForInspect.id] : null;
   const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
-    () => (powerDef && selected ? powerMovesFrom(state, selected).map((m) => ({ square: m.to, kind: m.captured ? "power" : "bring" })) : []),
+    () => (powerDef && selected ? powerMovesFrom(state, selected).flatMap((m) =>
+      // Everything that a blast takes is marked, and any of those squares sets it off.
+      (m.blown ?? [{ square: m.to }]).map(({ square }) => ({ square, kind: m.captured || m.target || m.blown ? "power" as const : "bring" as const }))) : []),
     [powerDef, selected, state],
   );
   const togglePower = () => {
@@ -367,7 +369,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           if (ok) { setSelected(null); return; }
         }
       }
-      if (selected.r === sq.r && selected.c === sq.c) {
+      if (selected.r === sq.r && selected.c === sq.c && !(powerOn && targetKindBySquare.has(squareKey(sq)))) {
         setSelected(null);
         return;
       }
@@ -375,7 +377,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
       if (selectedPartner && selectedPartner.r === sq.r && selectedPartner.c === sq.c) {
         setSelected(sq); return;
       }
-      const ok = onMove(selected, sq, powerOn);
+      const around = powerOn && POWERS[powerDef!.power!.does].on === "around";
+      const ok = onMove(selected, around && targetKindBySquare.has(squareKey(sq)) ? selected : sq, powerOn);
       if (ok) { setSelected(null); return; }
       if (powerOn) { setPowerOn(false); toast.dismiss(POWER); return; }
       if (state.turn === humanColor && prismForbids(state, selected, sq)) {
@@ -426,8 +429,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           //   RED ring   = an enemy it can take now (or that a Juggernaut would trample).
           //   PINK target = a shot could land here. It turns red with an enemy to hit.
           //           With a dot in it, the piece can also walk there.
-          //   PURPLE ring = a piece the Portal can trade places with, or one a power can take.
-          //   PURPLE dot = an empty square where a power can bring in a piece.
+          //   PURPLE ring = a piece the Portal can trade places with, or one a power works on.
+          //   PURPLE dot = an empty square where a power can bring in a piece, or take this one.
           let markerKind: Marked | null = null;
           if (juggTrample) {
             markerKind = "capture";
@@ -535,6 +538,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
               {markerKind === "bring" && <MoveMark kind="bring" />}
               {piece && <PowerSign piece={piece} registry={state.registry} />}
+              {piece && <PieceState piece={piece} />}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />

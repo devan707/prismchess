@@ -8,7 +8,7 @@
  * search converts to centipawns by multiplying by 100.
  */
 import type { Color, GameState, PieceDef, PieceId } from "./types";
-import { powerPieces, type Power } from "./powers";
+import { POWERS, powerPieces, type Power, type PowerAction } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -39,7 +39,12 @@ export const ROYAL_OR_FIXTURE_IDS = new Set<PieceId>(["K", "G", "L", "Y"]);
 
 /** How much of a power's best use a piece gets out of its reach. What it brings lands beside it as well as anywhere. */
 const IN_REACH = { next: 0.35, near: 0.6, line: 0.7, anywhere: 1 };
-export const powerReach = (p: Power) => (p.does === "take" ? IN_REACH[p.reach] : p.reach === "next" ? 0.9 : 1);
+export const powerReach = (p: Power) =>
+  POWERS[p.does].on === "around" ? 1 : POWERS[p.does].brings ? (p.reach === "next" ? 0.9 : 1) : IN_REACH[p.reach];
+/** One good use, in points, of the powers whose use doesn't depend on what they hit. The others are
+ *  worth what they take or bring, and a turned piece counts for both sides. */
+export const POWER_WORTH: Partial<Record<PowerAction, number>> = { freeze: 2, teleport: 1.5, shield: 1.2, swap: 0.8, blast: 2 };
+export const TURNED = 1.8;
 /** How many good uses to count on. Once a game counts for half, because it waits for its moment. */
 export const powerUses = (every: number) => (every === 0 ? 0.5 : 0.4 + 3.9 / (every + 0.5));
 
@@ -47,8 +52,10 @@ export const powerUses = (every: number) => (every === 0 ? 0.5 : 0.4 + 3.9 / (ev
 export function powerPoints(def: PieceDef): number {
   const p = def.power;
   if (!p) return 0;
+  const flat = POWER_WORTH[p.does];
+  if (flat) return flat * powerReach(p) * powerUses(p.every);
   const named = powerPieces(def)?.map((id) => (id === def.id ? estimatePiecePoints({ ...def, power: undefined }) : (FIXED_PIECE_POINTS[id] ?? 3)));
-  return (named ? Math.max(0, ...named) : 7) * powerReach(p) * powerUses(p.every);
+  return (named ? Math.max(0, ...named) : 7) * (p.does === "turn" ? TURNED : 1) * powerReach(p) * powerUses(p.every);
 }
 
 /**
@@ -126,7 +133,7 @@ export function getPiecePoints(id: PieceId, def?: PieceDef): number {
 /**
  * Material differential from `color`'s perspective. Positive = `color` is
  * ahead. Royals + indestructible fixtures are excluded. A promotion counts for
- * what the pawn became, and a summoned piece for what it is, so in normal chess this is always the difference
+ * what the pawn became, a summoned piece for what it is and a turned one for both sides, so in normal chess this is always the difference
  * between the pieces on the board.
  */
 export function materialDiff(state: GameState, color: Color): number {
@@ -147,6 +154,11 @@ export function materialDiff(state: GameState, color: Color): number {
       const came = getPiecePoints(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
       if (m.piece.color === color) mine += came;
       else theirs += came;
+    }
+    if (m.kind === "powerTurn" && m.target) {
+      const both = 2 * getPiecePoints(m.target.id, state.registry[m.target.id]);
+      if (m.piece.color === color) mine += both;
+      else theirs += both;
     }
     if (!m.promotion) continue;
     const gain =

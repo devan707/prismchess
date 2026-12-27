@@ -1,12 +1,20 @@
 import type { Color, GameState, Move, Piece, PieceId } from "@/game/types";
 import { FILES } from "@/game/board";
-import { isPowerMove, POWERS, powerOfMove } from "@/game/powers";
+import { isPowerMove, POWERS, powerOfMove, type PowerAction } from "@/game/powers";
 
 const fileRank = (c: number, r: number) => `${FILES[c] ?? "?"}${r + 1}`;
 
 const stays = (m: Move) =>
-  !!m.from && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured;
+  !!m.from && !isPowerMove(m) && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured;
 const isShot = (m: Move) => m.kind === "dragonAttack" || m.kind === "archerShoot" || m.kind === "powerTake";
+/** What a power that takes nothing and brings nothing did, with the square it did it on. */
+const POWER_WORDS: Partial<Record<PowerAction, (to: string, piece: string) => string>> = {
+  freeze: (to, piece) => `freezes ${piece} on ${to}`,
+  turn: (to, piece) => `turns ${piece} on ${to} to its side`,
+  shield: (to, piece) => `shields ${piece} on ${to}`,
+  swap: (to, piece) => `trades places with ${piece} on ${to}`,
+  teleport: (to) => `teleports to ${to}`,
+};
 
 /** One move, ready to be drawn or said. */
 export interface MoveLine {
@@ -49,6 +57,15 @@ export function moveLine(state: GameState, m: Move): MoveLine {
     did = "swap";
     others = m.swappedWith ? [m.swappedWith] : [];
     what = `${from} trades places with ${m.swappedWith ? name(m.swappedWith.id) : "the piece"} on ${to}`;
+  } else if (m.blown) {
+    did = "power";
+    others = m.blown.slice(1).map((b) => b.piece);
+    what = `${from} blows itself up${others.length ? `, and ${list(others.map((p) => name(p.id)))} with it` : ""}`;
+  } else if (power && POWER_WORDS[power]) {
+    did = "power";
+    const itself = m.from?.r === m.to.r && m.from.c === m.to.c;
+    others = m.target && !itself ? [m.target] : [];
+    what = itself ? `${from} ${POWERS[power].verb}s itself` : `${from} ${POWER_WORDS[power](to, m.target ? name(m.target.id) : "")}`;
   } else if (raises) {
     did = "raise";
     others = m.resurrectPieceId ? [{ id: m.resurrectPieceId, color: mine, undead: !!m.resurrectOriginalOwner && m.resurrectOriginalOwner !== mine }] : [];

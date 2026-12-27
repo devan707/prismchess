@@ -61,10 +61,12 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
   const targets = useMemo<Target[]>(() => {
     if (!selected) return [];
     if (powerOn && power) {
-      const { brings } = POWERS[power.does];
+      const { on, self } = POWERS[power.does];
+      const around = on === "around";
+      const works = (occ: Occupant | undefined) => (around ? !!occ : on === "empty" ? !occ : occ === (on === "own" ? "ally" : "enemy"));
       return Array.from({ length: size * size }, (_, i) => ({ r: Math.floor(i / size), c: i % size }))
-        .filter(({ r, c }) => REACHES[power.reach].test(r - selfPos.r, c - selfPos.c) && board.get(`${r},${c}`) === (brings ? undefined : "enemy"))
-        .map((sq) => ({ ...sq, kind: brings ? "bring" : "power", conditional: false }));
+        .filter(({ r, c }) => (r === selfPos.r && c === selfPos.c ? self : REACHES[around ? "next" : power.reach].test(r - selfPos.r, c - selfPos.c) && works(board.get(`${r},${c}`))))
+        .map((sq) => ({ ...sq, kind: on === "empty" ? "bring" : "power", conditional: false }));
     }
     const out: Target[] = [];
     const seen = new Map<string, Target>();
@@ -150,12 +152,33 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
     const fireable = tgt && !(tgt.kind === "ranged" && occ !== "enemy");
     if (selected && fireable) {
       const next = new Map(board);
-      if (tgt!.kind === "power") {
-        next.delete(key);
-        pushLog(`Its power took the enemy at ${coord(r, c, size)}.`);
-      } else if (tgt!.kind === "bring") {
-        next.set(key, "ally");
-        pushLog(`Its power put a piece at ${coord(r, c, size)}.`);
+      if (powerOn && power) {
+        const at = coord(r, c, size);
+        const here = `${selfPos.r},${selfPos.c}`;
+        const moves = power.does === "swap" || power.does === "teleport";
+        if (moves) {
+          if (power.does === "swap") next.set(here, "ally");
+          else next.delete(here);
+          next.set(key, "self");
+          setSelfPos({ r, c });
+          setHasMoved(true);
+        } else if (power.does === "take") next.delete(key);
+        else if (power.does === "turn" || POWERS[power.does].brings) next.set(key, "ally");
+        else if (power.does === "blast") {
+          for (const t of targets) next.delete(`${t.r},${t.c}`);
+          next.set(here, "self");
+        }
+        pushLog({
+          take: `Its power took the enemy at ${at}.`,
+          freeze: `It froze the enemy at ${at} for two turns.`,
+          turn: `The enemy at ${at} is on your side now.`,
+          blast: `It blew up with ${targets.length - 1} around it. In a game it would be gone too.`,
+          shield: `${occ === "self" ? "It" : `The friend at ${at}`} is safe for two turns.`,
+          swap: `It traded places with the friend at ${at}.`,
+          teleport: `It teleported to ${at}.`,
+          return: `Its power put a piece at ${at}.`,
+          summon: `Its power put a piece at ${at}.`,
+        }[power.does]);
       } else if (tgt!.kind === "ranged") {
         next.delete(key);
         pushLog(`Ranged-captured enemy at ${coord(r, c, size)}.`);
@@ -276,7 +299,7 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
       )}
 
       <p className="text-xs text-muted-foreground leading-snug">
-        {selected && powerOn ? (targets.length ? (power && POWERS[power.does].brings ? "Tap a purple dot to put a piece there." : "Tap a piece with a purple ring to take it.") : "Put an enemy on the board first.")
+        {selected && powerOn ? (targets.length ? POWERS[power!.does].ask : `Put ${POWERS[power!.does].on === "own" ? "a friend" : "an enemy"} on the board first.`)
           : selected && !targets.length && hops ? "Put a piece in its way, so it has something to jump over."
           : selected ? "Tap a lit square to go there." : "Tap your piece to see where it can go."}
         {hasMoved && " Its first-move options come back when you reset."}

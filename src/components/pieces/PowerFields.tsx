@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "@/game/pieces";
-import { canBeBrought, EVERY_CHOICES, everyLabel, POWERS, REACHES, SELF, type Power, type PowerAction, type PowerReach } from "@/game/powers";
+import { canBeBrought, EVERY_CHOICES, everyLabel, picksPieces, picksReach, POWERS, REACHES, SELF, type Power, type PowerAction, type PowerReach } from "@/game/powers";
 import type { PieceId } from "@/game/types";
 
 /** Pieces to pick from: the normal ones, and the game's own special ones behind a button. */
@@ -42,50 +42,73 @@ function PieceChips({ label, value, onChange, self, any }: {
   );
 }
 
+/** The last choice in the list of powers: ask for one that isn't there. */
+const OTHER = "other";
+
 /** The step where a piece gets a power: one tick, and then a few choices that are already filled in. */
-export function PowerStep({ step, value, onChange }: { step: number; value: Power | undefined; onChange: (p: Power | undefined) => void }) {
+export function PowerStep({ step, value, onChange, asking, onAsking, children }: {
+  step: number;
+  value: Power | undefined;
+  onChange: (p: Power | undefined) => void;
+  /** They want one that isn't in the list, so `children` is there to ask for it. */
+  asking?: boolean;
+  onAsking?: (on: boolean) => void;
+  children?: ReactNode;
+}) {
   const set = (patch: Partial<Power>) => value && onChange({ ...value, ...patch });
   const start = (does: PowerAction) => onChange({ does, ...POWERS[does].starts });
   return (
     <section className="prism-panel rounded-lg border p-4 space-y-3">
       <h2 className="title-section">{step}. Power (optional)</h2>
       <p className="text-xs text-muted-foreground">
-        Something it does instead of moving, like taking a piece from anywhere or bringing one back.
+        Something it does instead of moving, like taking a piece from anywhere, freezing one or blowing itself up.
       </p>
       <label className="flex items-center gap-2 text-sm cursor-pointer">
-        <input type="checkbox" checked={!!value} onChange={(e) => (e.target.checked ? start("take") : onChange(undefined))} />
+        <input type="checkbox" checked={!!value || !!asking} onChange={(e) => { onAsking?.(false); if (e.target.checked) start("take"); else onChange(undefined); }} />
         This piece has a power
       </label>
-      {value && (
+      {(value || asking) && (
         <div className="space-y-3 text-sm">
           <div>
             <Label className="text-xs" htmlFor="power-does">What it does</Label>
-            <NativeSelect id="power-does" value={value.does} onChange={(e) => start(e.target.value as PowerAction)}>
+            <NativeSelect
+              id="power-does"
+              value={asking ? OTHER : value!.does}
+              onChange={(e) => {
+                const other = e.target.value === OTHER;
+                onAsking?.(other);
+                if (other) onChange(undefined);
+                else start(e.target.value as PowerAction);
+              }}
+            >
               {(Object.keys(POWERS) as PowerAction[]).map((a) => <option key={a} value={a}>{POWERS[a].label}</option>)}
+              {onAsking && <option value={OTHER}>Something else</option>}
             </NativeSelect>
           </div>
-          <PieceChips
+          {asking && children}
+          {value && POWERS[value.does].note && <p className="text-xs text-muted-foreground">{value.does === "shield" && "It can shield itself too. "}{POWERS[value.does].note}</p>}
+          {value && picksPieces(value.does) && <PieceChips
             key={value.does}
             label="Which pieces"
             any={value.does !== "summon"}
             self={value.does === "summon"}
             value={value.pieces ?? []}
             onChange={(pieces) => set({ pieces: pieces.length || value.does === "summon" ? pieces : undefined })}
-          />
-          <div className="grid sm:grid-cols-2 gap-2">
-            <div>
+          />}
+          {value && <div className="grid sm:grid-cols-2 gap-2">
+            {picksReach(value.does) && <div>
               <Label className="text-xs" htmlFor="power-reach">Where</Label>
               <NativeSelect id="power-reach" value={value.reach} onChange={(e) => set({ reach: e.target.value as PowerReach })}>
                 {(Object.keys(REACHES) as PowerReach[]).map((r) => <option key={r} value={r}>{REACHES[r].label}</option>)}
               </NativeSelect>
-            </div>
-            <div>
+            </div>}
+            {value.does !== "blast" && <div>
               <Label className="text-xs" htmlFor="power-every">How often</Label>
               <NativeSelect id="power-every" value={String(value.every)} onChange={(e) => set({ every: Number(e.target.value) })}>
                 {EVERY_CHOICES.map((n) => <option key={n} value={n}>{everyLabel(n)}</option>)}
               </NativeSelect>
-            </div>
-          </div>
+            </div>}
+          </div>}
         </div>
       )}
     </section>

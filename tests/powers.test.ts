@@ -156,6 +156,118 @@ describe("a hop that needs a piece to hop over, and a far side of its own", () =
   });
 });
 
+describe("freeze, turn, blow up, shield, swap places and teleport", () => {
+  const frozen: Power = { does: "freeze", reach: "anywhere", every: 1 };
+  const to = (s: GameState, from: Square) => powerMovesFrom(s, from).map((m) => `${m.to.r}${m.to.c}`).sort();
+  const near: Put[] = [["u:it", "w", 3, 3], ["R", "b", 4, 4], ["P", "w", 3, 4], ["N", "w", 2, 2], ["Y", "b", 2, 4], ["X", "b", 4, 3]];
+
+  test("a frozen piece can't move, take or give check for two of its turns, and then it can", () => {
+    // The Rook gives check from the side of the board until it freezes.
+    let s = game(withPower(frozen), [["u:it", "w", 2, 0], ["R", "b", 0, 7]]);
+    expect(gameStatus(s)).toEqual({ kind: "playing", check: true });
+    s = play(s, at(2, 0), at(0, 7), true);
+    expect([s.board[0][7]!.frozen, readyLine(s.board[0][7]!, s.registry.R)]).toEqual([2, "Frozen for 2 turns"]);
+    expect(legalMovesFrom(s, at(0, 7))).toEqual([]);
+    expect(gameStatus({ ...s, turn: "w" })).toEqual({ kind: "playing", check: false });
+    s = play(s, at(7, 4), at(7, 3));
+    expect(readyLine(s.board[0][7]!, s.registry.R)).toBe("Frozen for one more turn");
+    expect(to(s, at(2, 0))).toEqual([]); // not again while it lasts
+    s = play(s, at(0, 4), at(1, 4)); // off the Rook's line before it thaws
+    s = play(s, at(7, 3), at(7, 4));
+    expect(s.board[0][7]).toEqual({ id: "R", color: "b" });
+    expect(legalMovesFrom({ ...s, turn: "b" }, at(0, 7)).length).toBeGreaterThan(0);
+  });
+  test("a frozen Rook doesn't castle, and a frozen piece keeps its power for later", () => {
+    const s = game(piece({}), [["R", "w", 0, 7], ["R", "w", 0, 0]]);
+    s.board[0][7] = { ...s.board[0][7]!, frozen: 1 };
+    expect(legalMovesFrom(s, at(0, 4)).filter((m) => m.kind === "castle").map((m) => m.to)).toEqual([at(0, 2)]);
+    const f = game(withPower(frozen), [["u:it", "w", 3, 3], ["R", "b", 5, 0]]);
+    f.board[3][3] = { ...f.board[3][3]!, frozen: 2 };
+    expect(powerMovesFrom(f, at(3, 3))).toEqual([]);
+  });
+  test("a turned piece plays for the other side, without a power, and counts for both", () => {
+    const s = game(withPower({ does: "turn", reach: "next", every: 0 }), [...near, ["u:it", "b", 3, 2]]);
+    expect(to(s, at(3, 3))).toEqual(["44"]); // not its own kind, the Prism or the Barricade
+    const next = play(s, at(3, 3), at(4, 4), true);
+    expect(next.board[4][4]).toEqual({ id: "R", color: "w", raisedOnce: true });
+    expect([materialDiff(next, "w"), materialDiff(next, "b")]).toEqual([10, -10]);
+    // A pawn would be stuck on the far row.
+    expect(to(game(withPower({ does: "turn", reach: "next", every: 0 }), [["u:it", "w", 6, 1], ["P", "b", 6, 0], ["P", "b", 6, 2]]), at(6, 1))).toEqual(["60", "62"]);
+  });
+  test("a blast takes both sides around it and the piece itself, but no King, Prism or shield", () => {
+    const def = withPower({ does: "blast", reach: "next", every: 0 });
+    const s = game(def, near);
+    s.board[2][2] = { ...s.board[2][2]!, shield: 1 };
+    const [m] = powerMovesFrom(s, at(3, 3));
+    expect(m.blown!.map((b) => b.piece.id).sort()).toEqual(["P", "R", "X", "u:it"]);
+    const next = applyMove(s, m);
+    expect(next.board.flat().filter(Boolean).map((p) => p!.id).sort()).toEqual(["K", "K", "N", "Y"]);
+    expect([next.captured.w.map((p) => p.id).sort(), next.captured.b.map((p) => p.id).sort()]).toEqual([["R", "X"], ["P", "u:it"]]);
+    expect(next.taken!.length).toBe(4);
+    // Beside a king, and not when it would open a line to its own.
+    expect(powerMovesFrom(game(def, [["u:it", "w", 6, 4]]), at(6, 4))[0].blown!.length).toBe(1);
+    expect(powerMovesFrom(game(def, [["u:it", "w", 3, 4], ["R", "b", 5, 4]]), at(3, 4))).toEqual([]);
+  });
+  test("both halves of a pair go, wherever the other one is", () => {
+    const s = game(withPower({ does: "blast", reach: "next", every: 0 }), [["u:it", "w", 3, 1], ["V", "b", 4, 0], ["V", "b", 4, 7]]);
+    expect(powerMovesFrom(s, at(3, 1))[0].blown!.map((b) => `${b.square.r}${b.square.c}`)).toEqual(["31", "40", "47"]);
+  });
+  test("nothing takes a shielded piece for two of the other side's turns", () => {
+    const def = withPower({ does: "shield", reach: "next", every: 0 });
+    let s = game(def, [["u:it", "w", 3, 5], ["Q", "w", 3, 6], ["N", "b", 5, 5]]);
+    expect(to(s, at(3, 5))).toEqual(["35", "36"]); // itself as well
+    s = play(s, at(3, 5), at(3, 6), true);
+    const takes = () => legalMovesFrom({ ...s, turn: "b" }, at(5, 5)).some((m) => m.to.r === 3 && m.to.c === 6);
+    expect([takes(), readyLine(s.board[3][6]!, s.registry.Q)]).toEqual([false, "Shielded for 2 turns"]);
+    s = wait(s, 1);
+    expect([takes(), readyLine(s.board[3][6]!, s.registry.Q)]).toEqual([false, "Shielded for one more turn"]);
+    s = wait(s, 1);
+    expect([takes(), s.board[3][6]]).toEqual([true, { id: "Q", color: "w" }]);
+  });
+  test("a shield goes along when the piece moves", () => {
+    const s = game(withPower(frozen), [["R", "w", 3, 4], ["u:it", "w", 1, 0]]);
+    s.board[3][4] = { ...s.board[3][4]!, shield: 2 };
+    expect(play(s, at(3, 4), at(3, 7)).board[3][7]).toEqual({ id: "R", color: "w", shield: 1 });
+  });
+  test("two of its own trade places, and then its power waits where it now stands", () => {
+    const s = game(withPower({ does: "swap", reach: "anywhere", every: 3 }), [["u:it", "w", 3, 3], ["Q", "w", 5, 5], ["P", "b", 6, 6]]);
+    s.board[3][3] = { id: "u:it", color: "w" };
+    expect(to(s, at(3, 3))).toEqual(["55"]); // not the King
+    const next = play(s, at(3, 3), at(5, 5), true);
+    expect([next.board[3][3], next.board[5][5]]).toEqual([{ id: "Q", color: "w" }, { id: "u:it", color: "w", wait: 2 }]);
+  });
+  test("it teleports to any empty square, and takes nothing there", () => {
+    const s = game(withPower({ does: "teleport", reach: "anywhere", every: 0 }), [["u:it", "w", 3, 3], ["Q", "b", 5, 5]]);
+    expect(to(s, at(3, 3)).length).toBe(60);
+    const next = play(s, at(3, 3), at(6, 6), true);
+    expect([next.board[3][3], next.board[6][6]]).toEqual([null, { id: "u:it", color: "w", wait: -1 }]);
+  });
+  test("in words", () => {
+    const say = (does: Power["does"], reach: Power["reach"], more: Partial<Power> = {}) => movesInWords(withPower({ does, reach, every: 0, ...more }))![1];
+    expect([say("freeze", "near"), say("turn", "next"), say("turn", "next", { pieces: ["P"] }), say("blast", "next"), say("shield", "next"), say("swap", "anywhere"), say("teleport", "line")]).toEqual([
+      "Once a game, instead of moving, it can freeze any enemy piece up to 3 squares away.",
+      "Once a game, instead of moving, it can turn any enemy piece next to it to your side.",
+      "Once a game, instead of moving, it can turn a Pawn next to it to your side.",
+      "Once a game, instead of moving, it can blow itself up.",
+      "Once a game, instead of moving, it can shield itself or one of your pieces next to it.",
+      "Once a game, instead of moving, it can swap places with any of your pieces anywhere on the board.",
+      "Once a game, instead of moving, it can teleport to any empty square in a straight or diagonal line from it.",
+    ]);
+  });
+  test("online, a blast and a freeze play back the same", () => {
+    for (const [power, target] of [[{ does: "blast", reach: "next", every: 0 }, at(3, 3)], [frozen, at(4, 4)]] as [Power, Square][]) {
+      const d = design(withPower(power), near);
+      const start = initialStateFromDesign(d);
+      const m = powerMovesFrom(start, at(3, 3)).find((x) => x.to.r === target.r && x.to.c === target.c)!;
+      const sent = JSON.parse(JSON.stringify(m)) as Move;
+      const ruled = refereeMove(d, [], sent, "w");
+      expect(ruled.ok).toBe(true);
+      expect(positionKey(currentState(d, [sent]))).toBe(positionKey(applyMove(start, m)));
+      expect(refereeMove(d, [], { ...sent, to: at(0, 0) }, "w").ok).toBe(false);
+    }
+  });
+});
+
 test("powers in words, one sentence for each thing to know", () => {
   const say = (p: Power) => movesInWords(withPower(p))!.slice(1);
   expect(say({ does: "take", reach: "anywhere", every: 0 })).toEqual([

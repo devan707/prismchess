@@ -3,7 +3,7 @@
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
 import { isTrebuchet, promotionOptionsFor } from "./moves";
 import { buildRegistry, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
-import { knownPower, POWERS, REACHES, SELF } from "./powers";
+import { knownPower, picksPieces, picksReach, POWERS, REACHES, SELF } from "./powers";
 import type { Design, GameState, MovementSpec, Offset, PieceDef, PieceId } from "./types";
 import { canCastle, canCastleJuggernaut } from "./castling";
 
@@ -220,11 +220,11 @@ export function giftsInWords(def: PieceDef): string[] {
   const out: string[] = [];
   const p = knownPower(def.power);
   if (p) {
-    const { verb, any } = POWERS[p.does];
+    const { verb, any, after, note } = POWERS[p.does];
     const when = p.every === 0 ? "Once a game, instead of moving," : p.every === 1 ? "Instead of moving," : `Every ${p.every} turns, instead of moving,`;
-    out.push(`${when} it can ${verb} ${p.pieces?.length ? aPiece(p.pieces) : any} ${REACHES[p.reach].words}.`);
-    if (p.does === "take") out.push("A King is safe from that, and so is a piece with the same power.");
-    if (p.does === "return") out.push("Each piece comes back only once.");
+    const what = picksPieces(p.does) && p.pieces?.length ? aPiece(p.pieces) : any;
+    out.push(`${when} it can ${[verb, what, picksReach(p.does) && REACHES[p.reach].words, after].filter(Boolean).join(" ")}.`);
+    if (note) out.push(note);
     if (p.pieces?.includes(SELF)) out.push("The copy has no power of its own.");
   }
   if (def.promotes?.length) out.push(`When it gets to the far side, it turns into ${aPiece(def.promotes)}.`);
