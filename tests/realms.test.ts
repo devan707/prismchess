@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { BUILTIN_GAMES } from "@/game/library";
+import { oursOf } from "@/lib/ours";
+import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
 import { COLS, isOpen, lightOf, mapOf, onTheirOwn, questsIn, REALMS, waitsFor, closedBy, type Chapter } from "@/quests/realms";
 
@@ -91,4 +94,15 @@ test("Dungeon Raid stays open to everyone, with its own card", () => {
   expect(onTheirOwn(QUESTS).map((q) => q.id)).toContain("dungeon-raid");
   // A quest without a card of its own is on a map.
   for (const q of QUESTS) if (!onTheirOwn(QUESTS).includes(q)) expect(REALMS.some((r) => questsIn(r).includes(q))).toBe(true);
+});
+
+test("a realm can be liked and talked about like a quest, and leads to its map", () => {
+  const dir = "supabase/migrations";
+  const sql = readdirSync(dir).map((f) => readFileSync(`${dir}/${f}`, "utf8")).filter((s) => s.includes("INSERT INTO public.builtin_games")).join("\n");
+  for (const r of REALMS) {
+    expect(sql).toContain(`('${r.id}')`);
+    expect(oursOf(r.id)).toEqual({ id: r.id, name: r.name, description: r.line });
+    expect(pageOf(builtinPost(r))).toBe(`/realms/${r.id}`);
+    expect([...BUILTIN_GAMES, ...QUESTS].some((g) => g.id === r.id)).toBe(false); // one id, one thing
+  }
 });

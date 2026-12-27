@@ -1,11 +1,16 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import fogPicture from "@/assets/realms/fog.webp";
 import prismDark from "@/assets/realms/prism-dark.webp";
 import prismLit from "@/assets/realms/prism-lit.webp";
-import { Check, Lock } from "@/components/icons";
+import { Check, Lock, MessageSquare } from "@/components/icons";
 import { BackArrow } from "@/components/shell/PageBar";
+import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { HeartButton } from "@/components/social/SocialRow";
+import { Button } from "@/components/ui/button";
 import { useAnimations } from "@/fx/prefs";
+import { builtinPost, postKey, short } from "@/lib/post";
+import { openComments, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 import { useQuestProgress } from "@/quests/progress";
 import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
@@ -39,13 +44,16 @@ export function RealmMap({ realm }: { realm: Realm }) {
       <div className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
         {/* Stays at hand on a map longer than the screen. */}
         <div className="sticky top-0 z-30 h-0">
-          <div className="absolute left-1 top-[calc(0.375rem+env(safe-area-inset-top))] rounded-full [&_a]:rounded-full [&_a]:text-[#f3f5f8] [&_a]:drop-shadow-[0_1px_3px_#000]"><BackArrow to="/lobby" /></div>
+          <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
+            <BackArrow to="/lobby" />
+            <Talk realm={realm} />
+          </div>
         </div>
         {/* The sky lies behind the map, so the last quest can stand up into it. */}
         <header className="relative bg-[linear-gradient(#0c1113,#1f2640)] pt-[env(safe-area-inset-top)] text-center">
           <Stars />
-          <h1 className="relative z-20 pt-3 font-display text-[21px] font-bold leading-tight tracking-wide">
-            <span className="block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf]">Realm</span>
+          <h1 className="relative z-20 pt-[1.15rem] font-display text-[21px] font-bold leading-tight tracking-wide">
+            <span className="mb-2 block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf]">Realm</span>
             {realm.name}
           </h1>
           <Prism light={light} />
@@ -109,6 +117,25 @@ export function RealmMap({ realm }: { realm: Realm }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The heart, the comments and the share box, as on a quest's own page. */
+function Talk({ realm }: { realm: Realm }) {
+  const post = useMemo(() => builtinPost(realm), [realm]);
+  const { comments } = usePost(post);
+  // A notice about an answer leads here.
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === "comments") openComments(post); }, [hash, post]);
+  return (
+    <div data-social={postKey(post)} className="flex items-center">
+      <HeartButton post={post} />
+      <Button variant="ghost" size="icon" className="w-auto min-w-11 gap-1.5 px-1.5 text-sm tabular-nums" onClick={() => openComments(post)}
+        aria-label={`Comments on ${realm.name}${comments ? `, ${comments} so far` : ""}`}>
+        <MessageSquare aria-hidden /> {comments > 0 && short(comments)}
+      </Button>
+      <ShareGameButton name={realm.name} path={`/realms/${realm.id}`} image={realm.share} size="icon" variant="ghost" iconOnly />
     </div>
   );
 }

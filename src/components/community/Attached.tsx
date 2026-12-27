@@ -14,6 +14,7 @@ import { findPlayable, putOnBoard, startOf } from "@/lib/playable";
 import { pageOf, type Post } from "@/lib/post";
 import type { SharedCard } from "@/lib/shared-cards.server";
 import { questOf } from "@/quests/quests";
+import { realmOf } from "@/quests/realms";
 import { boardRoom, OnSight, Room } from "./OnSight";
 import { LiveBoard, type CountsAs } from "./LiveBoard";
 
@@ -71,8 +72,8 @@ export function GameInFeed({ post, cover, by, rows, cols }: { post: Post; cover?
       </Link>
       {by && <MakerLink maker={by} className="mx-3 -mb-1" />}
       <div className="flex gap-2 p-2">
-        {/* A quest fills the screen, so it can't be played inside a post. */}
-        {post.kind === "builtin" && questOf(post.id) ? <Button asChild className="flex-1"><Link {...page}><Play /> Play</Link></Button> : (
+        {/* A quest fills the screen, and so does a realm's map, so neither opens inside a post. */}
+        {post.kind === "builtin" && (questOf(post.id) ?? realmOf(post.id)) ? <Button asChild className="flex-1"><Link {...page}><Play /> {questOf(post.id) ? "Play" : "See the map"}</Link></Button> : (
           <>
             <Button className="flex-1" onClick={() => setOn(true)}><Play /> Play it here</Button>
             <Button asChild variant="outline"><Link {...page} aria-label={`See ${post.name}`}><Eye /> View</Link></Button>
