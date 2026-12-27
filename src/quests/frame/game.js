@@ -17,7 +17,9 @@ const THING = {
 };
 const drawnAs = k => k === "cell" || k === "lock" ? "gate" : k;
 const face = k => THING[drawnAs(k)] ? `<span class="thingpic">${THING[drawnAs(k)]}</span>` : k === "door" || k === "stone" ? "" : img(k);
-const wordsFor = p => WORDS[PIC[D.kindOf(p)]], nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
+/** What's written about a piece. The Crossbowman is another man on the levels where he paces at the gate. */
+const wordsOf = kind => { const w = WORDS[kind]; return kind === "bow" && w.beam && D.GUARDS.some(x => x.beam) ? { ...w, ...w.beam } : w; };
+const wordsFor = p => wordsOf(PIC[D.kindOf(p)]), nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
 const img = (n, cls = "") => `<img src="${HOST.art[n === "chest" ? `chest-${level}` : n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
 const calm = HOST.calm;
 let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, lesson = null, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
@@ -106,8 +108,8 @@ const sign = (V, i) => { const m = mood(V, i); return lost(V, i) ? `<svg class="
 const lantern = d => { const [y, x] = [[-1, 0], [0, 1], [1, 0], [0, -1]][d >> 1]; return `<svg class="lamp" style="left:${50 + x * 26 - y * 30}%;top:${54 + y * 22 + x * 26}%" viewBox="0 0 20 24"><path class="ring" d="M6 7a4 4.6 0 0 1 8 0"/><path class="iron" d="M5 7h10l1.4 2.6H3.6zM3.6 19h12.8v2.6H3.6z"/><path class="glass" d="M4.8 9.6h10.4V19H4.8z"/><path class="flame" d="M10 11c2 2.2 2.6 3.4 2.6 4.6a2.6 2.6 0 0 1-5.2 0C7.4 14.4 8 13.2 10 11z"/></svg>`; };
 /** The light his lantern throws: a triangle, cut off where he can't see. */
 function cone(V, i) {
-  const s = V.men[i * 6], lit = D.light(V, i, []); if (s < 0 || !lit.length) return ""; const d = D.facing(V, i), x = s % 11 + .5, y = (s / 11 | 0) + .5, far = Math.max(...lit.map(t => Math.max(Math.abs((t / 11 | 0) + .5 - y), Math.abs(t % 11 + .5 - x)))) + .5, up = after2(V, i) && FLOOR().raised, w = up ? far : (far - 1) * far / Math.max(1, far - .5);
-  return `<clipPath id="lit${i}">${lit.map(t => `<path d="M${t % 11} ${t / 11 | 0}h1v1h-1z"/>`).join("")}<path d="M${s % 11} ${s / 11 | 0}h1v1h-1z"/></clipPath><g clip-path="url(#lit${i})"><path class="${lost(V, i) ? "lost" : after2(V, i) ? "hot" : ""}" transform="translate(${x} ${y}) rotate(${(d >> 1) * 90})" d="M-.12-.1L${-w} ${-far}H${w}L.12-.1z"/></g>`;
+  const s = V.men[i * 6], lit = D.light(V, i, []), slim = D.GUARDS[i].beam; if (s < 0 || !lit.length) return ""; const d = D.facing(V, i), x = s % 11 + .5, y = (s / 11 | 0) + .5, far = Math.max(...lit.map(t => Math.max(Math.abs((t / 11 | 0) + .5 - y), Math.abs(t % 11 + .5 - x)))) + .5, up = after2(V, i) && FLOOR().raised, w = slim ? .3 : up ? far : (far - 1) * far / Math.max(1, far - .5);
+  return `<clipPath id="lit${i}">${lit.map(t => `<path d="M${t % 11} ${t / 11 | 0}h1v1h-1z"/>`).join("")}<path d="M${s % 11} ${s / 11 | 0}h1v1h-1z"/></clipPath><g clip-path="url(#lit${i})"><path class="${slim ? "slim " : ""}${lost(V, i) ? "lost" : after2(V, i) ? "hot" : ""}" transform="translate(${x} ${y}) rotate(${(d >> 1) * 90})" d="M-.12-.1L${-w} ${-far}H${w}L.12-.1z"/></g>${slim && mood(V, i) === D.CHASE && !lost(V, i) ? `<path class="aim" d="M${x} ${y + .5}V${(V.men[i * 6 + 5] / 11 | 0) + .3}"/>` : ""}`;
 }
 const after2 = (V, i) => mood(V, i) === D.NOTICED || mood(V, i) === D.CHASE;
 /** What the guards see now, and an arrow where each of them steps next. */
@@ -253,8 +255,8 @@ function newcomer(i, s) { const e = document.createElement("div"); e.className =
 /** What changed with the guards, in one line. */
 function heard(was, told, loud) {
   const now = D.GUARDS.map((_, i) => G.men[i * 6] < 0 ? -1 : lost(G, i) ? 9 : mood(G, i)), turned = m => now.some((x, i) => x === m && was[i] !== m);
-  if (!told) { const i = now.findIndex((x, i) => x === D.NOTICED && was[i] !== x); if (i >= 0) toast(G.men[i * 6 + 3] ? "A guard heard that" : "A guard saw you in his light"); else if (turned(9)) toast("You slipped out of his light"); else if (now.some((x, i) => x === D.CHASE && was[i] === 9)) toast("He found you again"); return ""; }
-  if (turned(D.CHASE)) return "He's after you! Get out of his light"; if (told.some(t => t[3] === 3)) return "A new guard came in by the gate";
+  if (!told) { const i = now.findIndex((x, i) => x === D.NOTICED && was[i] !== x); if (i >= 0) toast(D.GUARDS[i].beam ? "The Crossbowman sees you" : G.men[i * 6 + 3] ? "A guard heard that" : "A guard saw you in his light"); else if (turned(9)) toast("You slipped out of his light"); else if (now.some((x, i) => x === D.CHASE && was[i] === 9)) toast("He found you again"); return ""; }
+  const aims = now.findIndex((x, i) => x === D.CHASE && D.GUARDS[i].beam); if (aims >= 0) return "He's aiming! Get out of his line"; if (turned(D.CHASE)) return "He's after you! Get out of his light"; if (told.some(t => t[3] === 3)) return "A new guard came in by the gate";
   if (now.includes(9) && !now.includes(D.CHASE) && !now.includes(D.NOTICED)) { const i = now.indexOf(9); const loud = D.THINGS.some((t, j) => t.loud && D.has(G, j) && G.men[i * 6 + 5] === t.s); return looks(G, i) ? `He's looking around. ${looks(G, i)} more turn${looks(G, i) > 1 ? "s" : ""}` : loud ? "A guard is coming to your cell. Get out and hide" : "He can't see you. He's going to where he saw you last"; }
   if (turned(D.BACK) && !now.some((_, i) => now[i] >= 0 && after(i))) return "He gave up. He's going back to his round"; return "";
 }
@@ -354,7 +356,7 @@ function reach(kind) {
   return `<div class="how"><div class="mini">${h}</div><div class="key">${[...kinds].map(k => `<div><u class="${k}"></u>${say[k]}</div>`).join("")}</div></div>`;
 }
 function card(kind, fromGuide) {
-  const w = WORDS[kind]; sheet(`<div class="top">${face(kind)}<h2>${w.name}</h2></div>${reach(kind)}<ul>${w.lines.map(l => `<li>${l}</li>`).join("")}</ul><button class="btn main" data-do="${fromGuide ? "guide" : "close"}">${fromGuide ? "Back" : "Got it"}</button>`);
+  const w = wordsOf(kind); sheet(`<div class="top">${face(kind)}<h2>${w.name}</h2></div>${w.lines === WORDS[kind].lines ? reach(kind) : ""}<ul>${w.lines.map(l => `<li>${l}</li>`).join("")}</ul><button class="btn main" data-do="${fromGuide ? "guide" : "close"}">${fromGuide ? "Back" : "Got it"}</button>`);
 }
 function ending(won) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];

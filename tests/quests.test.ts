@@ -280,6 +280,33 @@ test("the Crossbowman shoots straight, two or three squares, and never through a
   expect(hits(2, 4, [3, 4])).toBe(false);
 });
 
+test("the Crossbowman at the gate paces, aims for a turn at whoever ends one in his line, and shoots if they stay", () => {
+  const post = { guards: [{ is: "x", walk: [[1, 4], [1, 6]], look: [4], beam: true }] };
+  const move = (g: any, from: [number, number], to: [number, number]) => { g.b[at(...to)] = g.b[at(...from)]; g.b[at(...from)] = 0; D.watch(g); g.turn = 1; };
+  const g = duel("x", [], [6, 4], post);
+  expect(new Set(D.light(g, 0))).toEqual(new Set([2, 3, 4, 5, 6].map((r) => at(r, 4)))); // up to the hero, not through him
+  D.watch(g); g.turn = 1; wait(g);
+  expect(guard(g)).toMatchObject({ on: at(1, 4), mood: D.CHASE });
+  expect(D.over(g)).toBe(0);
+  const out = D.clone(g); move(out, [6, 4], [6, 5]); wait(out);
+  expect(guard(out)).toMatchObject({ on: at(1, 4), mood: D.ROUND, faces: 4 });
+  out.turn = 1; wait(out);
+  expect(guard(out).on).toBe(at(1, 5));
+  move(g, [6, 4], [4, 4]); wait(g);
+  expect(D.over(g)).toBe(-1);
+  const far = duel("x", [], [6, 4], post); far.b[at(3, 4)] = D.SKE; // somebody in between
+  D.watch(far); expect(guard(far).mood).toBe(D.ROUND);
+  const back = duel("x", [], [7, 1], post); back.b[at(1, 4)] = 0; back.b[at(1, 6)] = D.BOW; back.men[0] = at(1, 6); back.men[2] = D.BACK; // he comes in for one who fell
+  for (let t = 0; t < 2; t++) { back.turn = 1; wait(back); expect(guard(back).faces).toBe(4); }
+  expect(guard(back)).toMatchObject({ on: at(1, 4), mood: D.ROUND });
+});
+
+test("the pacing Crossbowman is on Medium and Hard, and Easy keeps the one who stands watch", () => {
+  const beams = (level: string) => (D.start(escape, level), D.GUARDS.filter((w: any) => w.p === D.BOW).map((w: any) => !!w.beam));
+  expect(LEVELS.map(beams)).toEqual([[false], [true], [true, true]]);
+  expect(Object.keys(escape.words.bow.beam).sort()).toEqual(["hunt", "lines", "search", "short"]);
+});
+
 test("nobody leaves alone: the gate opens once the Warrior has his sword and the Archer is free, and one hero lost is the end", () => {
   const g = D.start(escape, "easy"), i = (is: string) => D.THINGS.findIndex((t: any) => t.is === is), cell = D.THINGS[i("cell")];
   g.b.fill(0); g.men.fill(-1); g.got = 1 << i("bar") | 1 << i("lock"); g.b[at(1, 4)] = D.WAR;

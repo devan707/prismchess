@@ -135,9 +135,10 @@ export const Dungeon = (() => {
       const at = i * 6, w = GUARDS[i]; let s = g.men[at]; if (s < 0) { relieve(g, i, told); continue; } const mode = g.men[at + 2];
       const go = (t, to) => { told?.push([i, s, t, 0]); const d = near[s].indexOf(t); g.men[at + 4] = d & 1 ? toward(s, to) : d; g.b[s] = 0; g.b[t] = w.p; g.men[at] = s = t; };
       /** One step closer to a square, or false. */
-      const step = to => { const R = w.p === BOW ? dist[to] : hops(to); let best = -1; for (let d = w.p === BOW ? 1 : 0; d < 8; d += 2) { const t = near[s][d]; if (t >= 0 && !g.b[t] && t !== DOOR && !closed(g, false, t) && R[t] < R[s] && (best < 0 || R[t] < R[best])) best = t; } if (best >= 0) go(best, to); return best >= 0; };
-      if (w.beam && (mode === NOTICED || mode === CHASE)) { // he aims for a turn, then shoots whoever is still in his beam. He never leaves his post
-        const h = spots(g, i); if (h < 0 || g.men[at + 3]) { g.men[at + 2] = ROUND; g.men[at + 4] = ahead4(i, g.men[at + 1]); } else if (mode === NOTICED) g.men[at + 2] = CHASE; else { told?.push([i, s, h, 2]); fall(g, h); } if (g.men[at + 2] !== ROUND) continue;
+      const step = to => { const slant = w.p === BOW && !w.beam, R = slant ? dist[to] : hops(to); let best = -1; for (let d = slant ? 1 : 0; d < 8; d += 2) { const t = near[s][d]; if (t >= 0 && !g.b[t] && t !== DOOR && !closed(g, false, t) && R[t] < R[s] && (best < 0 || R[t] < R[best])) best = t; } if (best >= 0) go(best, to); return best >= 0; };
+      if (w.beam && (mode === NOTICED || mode === CHASE)) { // he aims for a turn, then shoots whoever is still in his line. He never leaves his post
+        const h = spots(g, i); if (h < 0 || g.men[at + 3]) { g.men[at + 2] = s === w.walk[g.men[at + 1]] ? ROUND : BACK; g.men[at + 3] = 0; } else if (mode === NOTICED) g.men[at + 2] = CHASE; else { told?.push([i, s, h, 2]); fall(g, h); }
+        continue;
       }
       if (mode === NOTICED && !w.beam) { g.men[at + 2] = CHASE; if (now.quest.shout && !g.men[at + 3]) noise(g, g.men[at + 5]); continue; } // he shouts, that's his turn
       if (mode === CHASE && !w.beam && !g.men[at + 3]) { // he sees a hero
@@ -158,7 +159,7 @@ export const Dungeon = (() => {
       }
       if (mode === BACK) {
         const goal = w.walk[g.men[at + 1]]; if (s !== goal) step(goal);
-        if (s === goal) g.men[at + 2] = ROUND, g.men[at + 4] = ahead4(i, g.men[at + 1]); continue;
+        if (s === goal) g.men[at + 2] = ROUND; if (s === goal || w.beam) g.men[at + 4] = ahead4(i, g.men[at + 1]); continue;
       }
       const goal = w.walk[(g.men[at + 1] + 1) % w.walk.length];
       if (goal === s) g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; else if (!g.b[goal] && !closed(g, false, goal)) { go(goal, goal); g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; }
