@@ -11,6 +11,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { cn } from "@/lib/utils";
 import { BottomTabs, TopTabs } from "./BottomTabs";
 import { BackArrow, BAR, PageBar, SITE_BAR } from "./PageBar";
+import { ThemeSwitch } from "./ThemeChoice";
 
 /** `cards` is for pages of cards and games: a column on a phone, and wide on a computer.
  *  A page to read stays `normal`, so its lines don't get too long.
@@ -43,6 +44,8 @@ interface AppShellProps {
   width?: keyof typeof WIDTHS;
   /** The large Play button above the tabs. A computer has no tabs, so Home shows it in the page there. */
   showPlayCta?: boolean;
+  /** The dark and light switch in the top bar. Home has it; the full choice is on More and the profile. */
+  themeSwitch?: boolean;
   /** Asks a player to finish their account or about news. Only on the tab pages,
    *  unless told otherwise. */
   prompts?: boolean;
@@ -51,7 +54,7 @@ interface AppShellProps {
 
 /** The frame around every screen except a running game: a bar at the top, the
  *  page, and the five tabs. */
-export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, prompts = !back, className }: AppShellProps) {
+export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, themeSwitch = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
   // The editors fill the screen, so their name stays in the bar.
   const named = !!back && !!title && width !== "full";
@@ -67,6 +70,7 @@ export function AppShell({ children, title, back, intro, actions, width = "norma
             <Logo />
             <TopTabs />
             <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end">
+              {themeSwitch && <ThemeSwitch />}
               <NotificationsBell />
               <AdminBadge />
               <UserMenu />

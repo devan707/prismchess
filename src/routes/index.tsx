@@ -125,7 +125,7 @@ function Home() {
   const soon = <ComingSoon3D signedIn={account === "player"} />;
 
   return (
-    <AppShell showPlayCta width="cards">
+    <AppShell showPlayCta themeSwitch width="cards">
       <FirstVisitIntro />
       {here.back ? (
         <div className="space-y-6">
