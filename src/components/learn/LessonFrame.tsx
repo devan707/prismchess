@@ -3,7 +3,7 @@ import { BAR, BackArrow } from "@/components/shell/PageBar";
 import { Button } from "@/components/ui/button";
 
 /** One lesson on the whole screen: which one it is, what to do, and a way out that is always there. */
-export function LessonFrame({ title, at, of, skip = "Skip", onSkip, onBack, say, line, footer, children }: {
+export function LessonFrame({ title, at, of, skip = "Skip lessons", onSkip, onBack, say, line, footer, children }: {
   title: string;
   /** Which one this is, from 1. */
   at: number;

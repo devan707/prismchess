@@ -8,6 +8,7 @@ import { chooseMove } from "@/game/ai";
 import { requestMove as engineRequestMove, cancel as engineCancel, type AiSearchStats } from "@/game/ai/engine";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
 import { loadPlaybook, mergeCloudPlaybook, difficultyCloudScale, type Playbook } from "@/game/ai/playbook";
+import { learnedFor } from "@/game/ai/training";
 import { getVariantPlaybook, submitGameReport, type ReportedMove } from "@/lib/ai-learning.functions";
 import { loadCurrentMeta } from "@/game/design";
 import { recordCreationPlays } from "@/lib/player-email.functions";
@@ -266,7 +267,12 @@ export function useGame(opts: UseGameOptions) {
     // Off-thread AI: worker keeps UI responsive (spinner animates, Nudge works).
     // Snapshot this variant's playbook so the worker's evaluate() actually sees it.
     const variantId = typeof window !== "undefined" ? loadCurrentMeta()?.id : undefined;
-    const playbook = cloudPlaybook ?? loadPlaybook(variantId ?? undefined);
+    const training = variantId && !standard ? learnedFor(variantId, opts.design) : null;
+    const playbook = {
+      ...(cloudPlaybook ?? loadPlaybook(variantId ?? undefined)),
+      trained: training?.learned,
+      replies: training?.replies,
+    };
     const debug = isAiDebugEnabled();
     const stop = new AbortController();
     const started = Date.now();
