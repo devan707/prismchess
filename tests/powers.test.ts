@@ -7,6 +7,8 @@ import { buildRegistry } from "@/game/pieces";
 import { estimatePiecePoints, materialDiff } from "@/game/pieceValue";
 import { isPowerMove, readyLine, SELF, type Power } from "@/game/powers";
 import { applyMove, gameStatus, initialStateFromDesign, positionKey, replayMoves } from "@/game/rules";
+import { boardCode } from "@/game/ai/training";
+import { draftId } from "@/game/design";
 import type { Design, GameState, Move, PieceDef, PieceId, Square } from "@/game/types";
 import { currentState, refereeMove } from "@/lib/match-rules";
 
@@ -191,4 +193,10 @@ test("online, the referee allows a ready power, refuses a used one, and a saved 
   const s = currentState(d, history);
   expect(positionKey(s)).toBe(positionKey(replayMoves([summon, reply], start)));
   expect(legalMovesFrom(s, at(3, 3)).some(isPowerMove)).toBe(false);
+});
+
+test("the computer starts learning anew when a piece's power changes", () => {
+  const ids = (def: PieceDef) => { const d = design(def, [["u:it", "w", 0, 0]]); return [draftId(d), boardCode(d)]; };
+  const [plain, once, twice] = [ids(piece({})), ids(withPower({ does: "take", reach: "anywhere", every: 0 })), ids(withPower({ does: "take", reach: "anywhere", every: 2 }))];
+  for (const i of [0, 1]) expect(new Set([plain[i], once[i], twice[i]]).size).toBe(3);
 });
