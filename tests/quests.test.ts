@@ -113,9 +113,10 @@ test("a shared quest carries its own page and picture, and a win says which ches
 });
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
+  // The Escape has room for two lines.
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]).toContain(s.on);
-    for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
+    for (const on of [s.on].flat()) expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]).toContain(on);
+    for (const line of [s.say ?? "", s.then ?? ""]) { expect(line.length).toBeLessThan(q.id === "the-escape" ? 71 : 44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
   for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]) expect(game).toContain(`${on}: s =>`);
@@ -665,4 +666,15 @@ test("the gate's story names nobody the heroes haven't met, and leaves what they
   expect(JSON.stringify([gate.story, gate.words, gate.guide])).not.toMatch(/king's (own )?(men|son)|dark wizard/i);
   expect(JSON.stringify([gate.story, gate.words, gate.guide, gate.intro])).not.toMatch(/(his|her|their|own) chain|pull (yours|theirs)|one for (each|your)/i);
   expect(JSON.stringify([gate.story, gate.words, gate.guide, gate.intro, gate.menu, gate.tell])).not.toMatch(/lich|necromancer|—|–/i);
+});
+
+test("The Escape's first steps are five, and what comes by itself has no words of its own", () => {
+  const own = escape.intro.filter((s: any) => !s.more);
+  expect(own.length).toBe(5);
+  expect(own.every((s: any) => s.say && s.say.length <= 70)).toBe(true);
+  expect(escape.intro.every((s: any, i: number) => !s.more || (i > 0 && !s.say))).toBe(true);
+  // What the last step lights up is all there on the board.
+  for (const on of escape.intro.at(-1).on) expect(on === "door" || escape.things.some((t: any) => t.is === on)).toBe(true);
+  expect(escape.guide.some((l: string) => l.includes("can't attack without your sword"))).toBe(true);
+  expect(escape.guide.some((l: string) => l.includes("tapping him shows the whole round"))).toBe(true);
 });

@@ -126,6 +126,10 @@ const dazed = (V, s) => V.stun[s];
 const TOLD = `${HOST.save}:power`; let told = false; try { told = !!localStorage.getItem(TOLD); } catch {}
 const tellPower = () => { if (told || busy || lesson || step || G.turn) return ""; for (const s of D.cells) { const w = D.burst(G, s) && D.powerOf(G.b[s]); if (w) return `New: tap your ${nameOf(G.b[s])}. Its staff can stun ${enemies(D.lights(G, s).length)} for ${turnsOf(w.turns)}`; } return ""; };
 function knowPower() { if (told) return; told = true; try { localStorage.setItem(TOLD, "1"); } catch {} }
+/** Guards walk rounds, and a tap on one shows his. Said once in play, when it first helps: he has the bar and picks the moment to pry his door open. */
+const ROUNDS = `${SAVE}:rounds`; let toldRounds = HOST.won.length > 0; try { toldRounds ||= !!localStorage.getItem(ROUNDS); } catch {}
+const tellRounds = () => !toldRounds && !busy && !lesson && !step && !G.turn && !HUNT && ["bar", "lock"].every(is => D.THINGS.some((t, i) => t.is === is && D.has(G, i) === (is === "bar"))) ? "Tap a guard to see his round" : "";
+function knowRounds() { toldRounds = true; try { localStorage.setItem(ROUNDS, "1"); } catch {} }
 /** The button for the power of the hero you tapped, with what it would do from here. */
 function drawPower(s) {
   const mates = HUNT && !lesson && !step && !busy && !done() && G.turn === 0 && s >= 0 ? passes(s) : []; $("power").classList.toggle("pass", mates.length > 0);
@@ -289,7 +293,7 @@ function draw() {
   const other = p > 3 && RISE && D.was(V, me), pic = p ? picAt(V, me) : looking ?? FIRST, short = other ? w.turned.short : !p && RISE && pic === "door" ? D.held(V) ? toPull(V).length ? `Still to pull: ${toPull(V).map(nameOf).join(" and ")}. End a turn on a stone square.` : "All three chains are pulled." : w.short : RISE && p && p <= 3 && D.pulled(V, p) ? w.freed : p === D.WAR && (ESCAPE && !armed(V) || HUNT && !D.bears(V)) ? w.bare : !p && mended(V) && w.mended ? w.mended : !p && looking === "torch" && w.cold && D.wind(V) && !mended(V) ? w.cold : p === D.HOUND && D.hounds(V).find(x => x.s === me)?.low ? w.low : guardOn(V, me) >= 0 && lost(V, guardOn(V, me)) ? w.search : guardOn(V, me) >= 0 && after(guardOn(V, me)) ? w.hunt : w.short;
   $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${other ? "Turned " : p > 7 ? "Raised " : ""}${other ? nameOf(other) : w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : D.lamp(V, p) ? `1 square a turn. ${turnsOf(D.lamp(V, p))} of light.` : daze ? `Stunned for ${daze} more turn${daze === 1 ? "" : "s"}. You can still take it.` : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
   drawPower(me); $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
-  if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news === idle() && tellPower() || news;
+  if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news === idle() && (tellPower() || tellRounds()) || news;
 }
 let news = "";
 /** The story cards of this game: the ones it has had, the ones a turn brought that are still to come, and when the last one was. */
@@ -566,7 +570,7 @@ async function foes() {
 
 // ---- Taps ----
 $("floor").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b || busy) return; if (lesson) return learn(+(b.dataset.s ?? -1)); if (done()) return;
+  const b = e.target.closest("button"); if (!b || busy) return; if (lesson) return learn(+(b.dataset.s ?? -1)); if (done()) return; if (tellRounds()) knowRounds();
   if (b.dataset.gate !== undefined && !step) { sel = -1; looking = "door"; return draw(); }
   if (b.dataset.stone !== undefined && !step) { const near = nearest(e); if (near < 0) { sel = -1; looking = "stone"; return draw(); } return tap(near); }
   let s = +b.dataset.s; const M = marks(), V = shown(), can = M.has(s) && G.b[sel] <= 3 || V.b[s] && V.b[s] <= 3;
@@ -730,22 +734,22 @@ async function lessonTurn(to = -1) {
   for (const e of $("floor").querySelectorAll(".here")) e.remove();
   await show(m, m.from); D.play(G, n); draw(); await wait(to < 0 ? 60 : 320); if (HUNT) await chase(D.hunt(D.clone(G), [])); else if (RISE) await marched(D.march(D.clone(G), [])); else await patrol(D.rounds(D.clone(G), [])); D.play(G, D.moves(G)[0]); busy = false; draw();
 }
-async function rest() { const mine = lesson; for (let i = 0; i < 16 && lesson === mine && !mine.quit && D.GUARDS.some((_, i) => after(i)); i++) { await wait(260); if (lesson !== mine) return; await lessonTurn(); } if (lesson === mine && mine.quit) endLesson(); }
+async function rest() { const mine = lesson; for (let i = 0; i < 16 && lesson === mine && !mine.quit && D.GUARDS.some((_, i) => after(i)); i++) { await wait(260); if (lesson !== mine) return; await lessonTurn(); } if (lesson === mine && mine.quit) return endLesson(); if (lesson === mine && QUEST.intro[mine.at].more) { await wait(500); if (lesson === mine && QUEST.intro[mine.at].on === "rest") nextStep(); } }
 /** Lights up what the step is about and says it. */
 function drawLesson() {
-  const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0, turn = now.on === "go" || now.on === "rest";
+  const all = QUEST.intro.filter(x => !x.more), now = QUEST.intro[lesson.at], own = QUEST.intro.slice(0, lesson.at + 1).filter(x => !x.more), about = [now.on].flat(), shows = sel >= 0, turn = now.on === "go" || now.on === "rest";
   $("say").textContent = ""; $("men").classList.toggle("shows", shows);
-  for (const e of $("men").children) e.classList.toggle("dim", !(HUNT && e.classList.contains("nightfall")) && !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !turn && !(e.dataset.p ? IS[now.on === "light" ? "enemy" : now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing || now.on === "free" && e.classList.contains("bones") && !e.classList.contains("held")));
+  for (const e of $("men").children) e.classList.toggle("dim", !(HUNT && e.classList.contains("nightfall")) && !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !turn && !(e.dataset.p ? about.some(k => IS[k === "light" ? "enemy" : k](+e.dataset.p)) : now.on === "chest" && "loot" in e.dataset || about.includes(e.dataset.thing) || now.on === "free" && e.classList.contains("bones") && !e.classList.contains("held")));
   const shine = now.on === "light" || turn && !HUNT; $("floor").classList.toggle("shine", shine);
-  if (!now.then && now.on !== "light" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
-  const last = lesson.at === all.length - 1, go = shows || !now.then && now.on !== "go" && !(now.on === "rest" && (busy || D.GUARDS.some((_, i) => after(i))));
-  $("lesson").innerHTML = `<p role="status">${shows ? now.then : now.say}</p><div><span aria-label="Step ${lesson.at + 1} of ${all.length}">${all.map((_, i) => `<b${i <= lesson.at ? ` class="on"` : ""}></b>`).join("")}</span>
+  if (!now.then && now.on !== "light" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (about.some(k => IS[k](+b.dataset.s))) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
+  const last = lesson.at === QUEST.intro.length - 1, go = shows || !now.then && now.on !== "go" && !(now.on === "rest" && (now.more || busy || D.GUARDS.some((_, i) => after(i))));
+  $("lesson").innerHTML = `<p role="status">${shows ? now.then : own.at(-1).say}</p><div><span aria-label="Step ${own.length} of ${all.length}">${all.map((_, i) => `<b${i < own.length ? ` class="on"` : ""}></b>`).join("")}</span>
     <button data-learn="skip">Skip</button>${go ? `<button class="on" data-learn="next">${last ? "Start" : "Next"}</button>` : ""}</div>`;
 }
 $("lesson").onclick = e => { const b = e.target.closest("[data-learn]"); if (!b) return; if (b.dataset.learn !== "skip") return nextStep(); lesson.quit = true; endLesson(); }; // in the middle of a move, it ends right after
 /** A tap on the board during the intro. */
 async function learn(s) {
-  const now = QUEST.intro[lesson.at]; if (now.on === "rest") return; if (now.on === "go") { if (s !== target()) return; await lessonTurn(s); return nextStep(); } if (!now.then) return IS[now.on](s) && nextStep();
+  const now = QUEST.intro[lesson.at]; if (now.on === "rest") return; if (now.on === "go") { if (s !== target()) return; await lessonTurn(s); return nextStep(); } if (!now.then) return [now.on].flat().some(k => IS[k](s)) && nextStep();
   if (sel >= 0 && G.b[sel] <= 3 && marks().has(s)) { // they try the move: the hero goes there and comes back
     const from = sel, e = man(from); busy = true; e?.classList.add("up"); await slide(e, from, s, 220); hear("move"); await wait(450); await slide(e, s, from, 220); busy = false; return nextStep();
   }
