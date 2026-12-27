@@ -466,7 +466,7 @@ async function picturePosts() {
   await post(f("1"), "2", "Got the chest out alive", "Third try, on Medium. The Archer did most of the work.", 20, [raid, knight, banner]);
   await post(f("2"), "8", "The video that got me started", "Worth the ten minutes.\n\nhttps://www.youtube.com/watch?v=M7lc1UVf-VE", 50, []);
   await post(f("3"), "1", "My first raid", "Going back in on Hard tomorrow.", 90, [raid]);
-  await post(f("4"), "9", "Would you play chess in a cube?", "New board shapes are coming to Prism Chess. None of them is built yet, so I want to hear which one you would play first.\n\nhttps://www.youtube.com/shorts/DcyFu4-Jhqk\n\nThe cube in the video is one idea. It's made of 64 small cubes, light and dark in every direction.\n\nA hexagon, a round board and a sphere are also on my list. Or is there a shape I haven't thought of?", 5, []);
+  await post(f("4"), "9", "Would you play chess in a cube?", "New board shapes are coming to Prism Chess. None of them is built yet, so I want to hear which one you would play first.\n\nThe cube in the video is one idea. It's made of 64 small cubes, light and dark in every direction.\n\nA hexagon, a round board and a sphere are also on my list. Or is there a shape I haven't thought of?\n\nhttps://www.youtube.com/shorts/DcyFu4-Jhqk", 5, []);
   await add(madeUp("3"), null, knight, "pending");
 }
 await picturePosts().catch((e) => console.error("picture posts:", e.message));
