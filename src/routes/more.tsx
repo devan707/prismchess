@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { useAddToHomeScreen } from "@/components/home/AddToHomeScreen";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
 import { VersionLine } from "@/components/shell/VersionLine";
+import { TRAILER_URL } from "@/lib/about";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountName } from "@/hooks/useAccountName";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
-  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart, Trophy,
+  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart, Trophy, Play, ExternalLink,
 } from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
@@ -31,6 +32,8 @@ export const Route = createFileRoute("/more")({
 
 interface RowProps {
   to?: string;
+  /** An address outside the game. It opens in a new tab. */
+  href?: string;
   onClick?: () => void;
   icon: typeof UserIcon;
   label: string;
@@ -38,20 +41,21 @@ interface RowProps {
   destructive?: boolean;
 }
 
-function Row({ to, onClick, icon: Icon, label, hint, destructive }: RowProps) {
+function Row({ to, href, onClick, icon: Icon, label, hint, destructive }: RowProps) {
   const inner = (
     <div className={`flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-muted/50 transition ${destructive ? "text-destructive" : ""}`}>
       <div className={`h-9 w-9 rounded flex items-center justify-center ${destructive ? "bg-destructive/10" : "bg-secondary"}`}>
         <Icon className={`h-4 w-4 ${destructive ? "text-destructive" : "text-foreground"}`} />
       </div>
       <div className="flex-1 min-w-0">
-        <div className="font-medium text-sm">{label}</div>
+        <div className="font-medium text-sm">{label}{href && <span className="sr-only"> (opens in a new tab)</span>}</div>
         {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
       </div>
-      {!destructive && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      {!destructive && (href ? <ExternalLink className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />)}
     </div>
   );
   if (to) return <Link to={to as never}>{inner}</Link>;
+  if (href) return <a href={href} target="_blank" rel="noreferrer" className="block">{inner}</a>;
   return <button onClick={onClick} className="w-full cursor-pointer text-left">{inner}</button>;
 }
 
@@ -132,6 +136,7 @@ function More() {
             {homeScreen.way && <Row onClick={homeScreen.add} icon={Download} label="Add to your home screen" hint="Open Prism Chess like an app" />}
             <Row to="/profile" icon={Bell} label="Profile and notifications" hint="Picture, name, emails and alerts" />
             <Row to="/help" icon={LifeBuoy} label="Help & support" hint="Learn the games, or write to us" />
+            <Row href={TRAILER_URL} icon={Play} label="Watch the trailer" hint="On YouTube" />
             <Row to="/about" icon={Info} label="About" hint="Who makes it, and how to support it" />
             <Row
               onClick={async () => {
