@@ -228,7 +228,7 @@ export const DUNGEONS = [
     // go: a real turn, played on the Easy board, which is the same every time. The hero is tapped first, as in play. rest: turns go by until no guard is after you.
     // more: still the step before it, with the same words, and it goes on by itself.
     intro: [
-      { on: "go", at: [9, 1], say: "This is you, the Warrior. Tap him, then the glowing bar", knew: "You're the Warrior now. Tap the glowing bar" },
+      { on: "go", at: [9, 1], say: "This is you, the Warrior. Tap him, then the glowing bar", knew: "You're the Warrior. Tap the glowing bar" },
       { on: "light", say: "Guards only see what their lanterns light. Stay out of it" },
       { on: "go", at: [10, 2], say: "Pry your door open. A guard will hear it" },
       { on: "go", at: [9, 3], say: "Run to the next cell! You take 2 steps, he takes 1" },
