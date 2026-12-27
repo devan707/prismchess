@@ -1,6 +1,9 @@
 import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { cloneBoard, findRoyals, inBoardBounds } from "./board";
 import { compileOption } from "./customMovement";
+import {
+  canBeBrought, freshWait, isPowerMove, lostPieces, POWERS, powerPieces, powerReady, REACHES, safeFromPower, usedWait, withWait,
+} from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
   return { rows: board.length, cols: board[0]?.length ?? 0 };
@@ -48,6 +51,13 @@ function isFixture(p: Piece | null, registry: Record<PieceId, PieceDef>): boolea
   return !!p && registry[p.id]?.special === "prism";
 }
 
+/** Whether a piece stands between the two ends of a straight jump. */
+function passesPiece(board: Board, from: Square, o: Offset): boolean {
+  const n = Math.max(Math.abs(o.dr), Math.abs(o.dc));
+  for (let s = 1; s < n; s++) if (board[from.r + (o.dr * s) / n][from.c + (o.dc * s) / n]) return true;
+  return false;
+}
+
 function emitFromSpec(
   board: Board,
   registry: Record<PieceId, PieceDef>,
@@ -80,6 +90,7 @@ function emitFromSpec(
       const r = from.r + o.dr;
       const c = from.c + o.dc;
       if (!inB(r, c)) continue;
+      if (o.over && !passesPiece(board, from, o)) continue;
       const t = board[r][c];
       if (accept({ r, c }, t)) out.push({ r, c });
     }
@@ -254,6 +265,24 @@ export function promotionOptionsFor(state: Pick<GameState, "registry" | "startin
     }
   }
   return out;
+}
+
+/** What a player-made piece may turn into on the far side. Empty for one that stays what it is. */
+export function turnsInto(def: PieceDef | undefined, registry: Record<PieceId, PieceDef>): PieceId[] {
+  return (def?.promotes ?? []).filter((id) => id !== def!.id && canBeBrought(registry[id]));
+}
+
+/** What the piece in this move could turn into: its own list, or for a pawn the pieces in the game. */
+export function promotionOptionsOf(state: Pick<GameState, "registry" | "startingPieceIds">, id: PieceId): PieceId[] {
+  const own = turnsInto(state.registry[id], state.registry);
+  return own.length ? own : promotionOptionsFor(state);
+}
+
+/** The row, or on a wide board the column, on the opponent's side. */
+function onFarSide(board: Board, sq: Square, color: Color): boolean {
+  const { rows, cols } = rowsCols(board);
+  const wide = cols > rows;
+  return (wide ? sq.c : sq.r) === (color === "w" ? (wide ? cols : rows) - 1 : 0);
 }
 
 /** Custom ranged capture (Archer-style): capture an enemy on a matching square
@@ -850,6 +879,11 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
 
 
   const wide = boardIsWide(board);
+  const promos = turnsInto(def, state.registry);
+  const push = (to: Square, captured: Piece | null) => {
+    if (promos.length && onFarSide(board, to, piece.color)) for (const promotion of promos) moves.push({ from, to, piece, captured, promotion });
+    else moves.push({ from, to, piece, captured });
+  };
   if (def.options && def.options.length > 0) {
     const onStartingSquare = !state.history.some(
       (m) =>
@@ -871,7 +905,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         const sig = `${k}|${isCap ? "c" : "m"}`;
         if (seen.has(sig)) continue;
         seen.add(sig);
-        moves.push({ from, to: t, piece, captured: isCap ? occ : null });
+        push(t, isCap ? occ : null);
       }
     }
   } else if (def.movement || def.capture) {
@@ -879,9 +913,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     const captureSpec = def.capture ? turnedToFace(def.capture, def, piece.color, wide) : moveSpec;
     const moveTargets = emitFromSpec(board, state.registry, from, piece, moveSpec, "move");
     const captureTargets = emitFromSpec(board, state.registry, from, piece, captureSpec, "capture");
-    for (const t of moveTargets) {
-      moves.push({ from, to: t, piece, captured: null });
-    }
+    for (const t of moveTargets) push(t, null);
     for (const t of captureTargets) {
       const occ = board[t.r][t.c];
       if (!occ) continue;
@@ -889,11 +921,9 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       if (targetIsBarricade) {
         // Friendly fire on barricades is allowed for pieces that can break
         // them (not pawns, not archers). Front-arc immunity is enforced later.
-        if (canDestroyBarricade(piece, state.registry)) {
-          moves.push({ from, to: t, piece, captured: occ });
-        }
+        if (canDestroyBarricade(piece, state.registry)) push(t, occ);
       } else if (occ.color !== piece.color) {
-        moves.push({ from, to: t, piece, captured: occ });
+        push(t, occ);
       }
     }
   }
@@ -1146,7 +1176,12 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
     killMirrorTwin(b, move.to, move.captured);
     return b;
   }
-  if (move.kind === "archerShoot") {
+  if (move.kind === "powerReturn" || move.kind === "powerSummon") {
+    // The piece with the power stays where it is.
+    b[move.to.r][move.to.c] = { id: move.resurrectPieceId!, color: move.piece.color, raisedOnce: true };
+    return b;
+  }
+  if (move.kind === "archerShoot" || move.kind === "powerTake") {
     // Archer/Trebuchet stays in place; target enemy is removed (true ranged attack).
     b[move.to.r][move.to.c] = null;
     // Ranged kill on a juggernaut destroys its partner half too.
@@ -1415,9 +1450,53 @@ export function inCheck(state: GameState, color: Color): boolean {
   return royals.some((sq) => isSquareAttacked(state, sq, opp));
 }
 
+/** Take one piece off a list of captured ones: one that can come back, if there is one. */
+function dropLost(pool: Piece[], id: PieceId, color: Color, onlyFresh = false): boolean {
+  const is = (p: Piece) => p.id === id && p.color === color;
+  let at = pool.findIndex((p) => is(p) && !p.raisedOnce);
+  if (at < 0 && !onlyFresh) at = pool.findIndex(is);
+  if (at >= 0) pool.splice(at, 1);
+  return at >= 0;
+}
+
+/** Whether a piece in this game has a power, so that turns have to be counted. */
+const powered = new WeakMap<GameState["registry"], boolean>();
+function hasWaiting(state: GameState): boolean {
+  let on = powered.get(state.registry);
+  if (on === undefined) {
+    on = Object.values(state.registry).some((d) => d.power);
+    powered.set(state.registry, on);
+  }
+  return on;
+}
+
+/** A turn of the mover's is over: its pieces wait one turn less, and a used power starts waiting.
+ *  Mutates `board`, which is the position after the move and before the Prism. */
+function countTurn(state: GameState, move: Move, board: Board): void {
+  if (!endsTurn(state, move)) return;
+  board.forEach((row, r) =>
+    row.forEach((p, c) => {
+      if (p && p.color === state.turn && p.wait && p.wait > 0) board[r][c] = withWait(p, p.wait - 1);
+    }),
+  );
+  if (isPowerMove(move) && move.from) {
+    board[move.from.r][move.from.c] = withWait(move.piece, usedWait(state.registry[move.piece.id]));
+  } else if (move.kind === "drop" || move.promotion || move.shapeshiftTo) {
+    const p = board[move.to.r][move.to.c]!;
+    board[move.to.r][move.to.c] = withWait(p, freshWait(state.registry[p.id]));
+  }
+}
+
+/** The first step of a King's Hand, a Regent or a Lich King leaves the turn with the same player. */
+function endsTurn(state: GameState, move: Move): boolean {
+  const isHand = (move.piece.id === "H" || move.piece.id === "G" || move.piece.id === "L") && (move.kind === "normal" || move.kind === undefined);
+  return !isHand || !!state.pendingHand;
+}
+
 /** Apply a move to a full GameState (for "would this leave me in check" tests). */
 function applyMoveToState(state: GameState, move: Move): GameState {
   const board = applyMoveToBoard(state.board, move);
+  if (hasWaiting(state)) countTurn(state, move, board);
   const reserves = {
     w: { ...state.reserves.w },
     b: { ...state.reserves.b },
@@ -1426,7 +1505,7 @@ function applyMoveToState(state: GameState, move: Move): GameState {
     reserves[move.piece.color][move.dropPieceId] = Math.max(0, (reserves[move.piece.color][move.dropPieceId] ?? 0) - 1);
   }
   let captured = state.captured;
-  if (move.captured || move.partnerCaptured || move.kind === "resurrect" || move.kind === "necroRaise" || move.juggTrampled) {
+  if (move.captured || move.partnerCaptured || move.kind === "resurrect" || move.kind === "necroRaise" || move.kind === "powerReturn" || move.juggTrampled) {
     const w = [...state.captured.w];
     const b = [...state.captured.b];
     const targetPool = state.turn === "w" ? w : b;
@@ -1466,9 +1545,12 @@ function applyMoveToState(state: GameState, move: Move): GameState {
       const owner = move.resurrectOriginalOwner;
       if (owner) {
         const pool = owner === "w" ? b : w; // captor pool
-        const idx = pool.findIndex((p) => p.id === move.resurrectPieceId && p.color === owner);
-        if (idx >= 0) pool.splice(idx, 1);
+        dropLost(pool, move.resurrectPieceId, owner);
       }
+    }
+    if (move.kind === "powerReturn") {
+      const own = move.piece.color;
+      if (!dropLost(own === "w" ? b : w, move.resurrectPieceId!, own, true)) dropLost(own === "w" ? w : b, move.resurrectPieceId!, own, true);
     }
     captured = { w, b };
   }
@@ -1554,11 +1636,8 @@ function applyMoveToState(state: GameState, move: Move): GameState {
   // turn with the same player; the second (or a handPass) flips it. End-of-
   // turn effects (prism aura sweep, enPassant clearing) only run when the
   // turn actually flips.
-  const isHand = (move.piece.id === "H" || move.piece.id === "G" || move.piece.id === "L") && (move.kind === "normal" || move.kind === undefined);
-  const wasPending = !!state.pendingHand;
-  const isFirstHandMove = isHand && !wasPending;
-  const flipTurn = !isFirstHandMove;
-  const nextPendingHand = isFirstHandMove ? { r: move.to.r, c: move.to.c } : null;
+  const flipTurn = endsTurn(state, move);
+  const nextPendingHand = !flipTurn ? { r: move.to.r, c: move.to.c } : null;
   const next: GameState = {
     ...state,
     board,
@@ -1630,7 +1709,7 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
   // for KH in practice.
   if (move.from && move.kind !== "drop" && move.kind !== "portalSwap" &&
       move.kind !== "necroRaise" && move.kind !== "resurrect" &&
-      move.kind !== "handPass" &&
+      move.kind !== "handPass" && !isPowerMove(move) &&
       move.kind !== "juggShift" && move.kind !== "juggCharge" && move.kind !== "juggExit") {
     const dr = move.to.r - move.from.r;
     const dc = move.to.c - move.from.c;
@@ -1683,8 +1762,51 @@ export function mayStay(state: GameState): boolean {
   return !!state.pendingHand && legalMovesFrom(state, state.pendingHand).some((m) => m.kind === "handPass");
 }
 
+/** What the piece can do with its power right now. These are moves like any other, but they threaten
+ *  nothing: a power can't take a king, so it never gives check by itself. */
+export function powerMovesFrom(state: GameState, from: Square): Move[] {
+  const { board, registry, turn } = state;
+  const piece = board[from.r]?.[from.c];
+  if (!piece || piece.color !== turn || state.pendingHand || !powerReady(piece, registry)) return [];
+  const def = registry[piece.id];
+  const { does, reach } = def.power!;
+  const { kind, brings } = POWERS[does];
+  const named = powerPieces(def);
+  const ids = !brings ? [] : [...new Set(does === "return" ? lostPieces(state, turn).map((p) => p.id) : named)]
+    .filter((id) => canBeBrought(registry[id]) && (!named || named.includes(id)));
+  if (brings && !ids.length) return [];
+  const out: Move[] = [];
+  const prism = hasPrism(state);
+  board.forEach((row, r) =>
+    row.forEach((there, c) => {
+      if ((r === from.r && c === from.c) || !REACHES[reach].test(r - from.r, c - from.c)) return;
+      const to = { r, c };
+      if (!brings) {
+        if (!there || there.color === turn || safeFromPower(registry[there.id]) || isFixture(there, registry)) return;
+        if (named && !named.includes(there.id)) return;
+        const m: Move = { from, to, piece, captured: there, kind };
+        if (obeysRules(state, m)) out.push(m);
+        return;
+      }
+      if (there) return;
+      let safe: boolean | undefined;
+      for (const id of ids) {
+        // A pawn would be stuck there.
+        const walks = registry[id].special === "pawn" || registry[id].special === "shapeshifter" || turnsInto(registry[id], registry).length;
+        if (walks && onFarSide(board, to, turn)) continue;
+        const m: Move = { from, to, piece, captured: null, kind, resurrectPieceId: id };
+        // Which piece blocks a line makes no difference, unless a Prism turns it round.
+        if (safe === undefined || prism) safe = obeysRules(state, m);
+        if (safe) out.push(m);
+      }
+    }),
+  );
+  return out;
+}
+
 export function legalMovesFrom(state: GameState, from: Square): Move[] {
   const out = safeMovesFrom(state, from);
+  out.push(...powerMovesFrom(state, from));
   const ph = state.pendingHand;
   if (out.length === 0 && ph && ph.r === from.r && ph.c === from.c) {
     // A first step is only allowed when the turn can still end well, so this is just for games
@@ -1872,7 +1994,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   const onPendingHand = !!state.pendingHand && state.pendingHand.r === from.r && state.pendingHand.c === from.c;
   const useLegal = legal && piece.color === state.turn && (!state.pendingHand || onPendingHand);
   const moves = useLegal
-    ? legalMovesFrom(state, from)
+    ? legalMovesFrom(state, from).filter((m) => !isPowerMove(m))
     : pseudoMovesFrom(state, from).filter((m) => !armourStops(state, m));
   const targets = new Map<string, MoveTarget>();
   const rank: Record<MoveTarget["kind"], number> = {

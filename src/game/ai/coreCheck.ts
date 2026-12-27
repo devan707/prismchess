@@ -14,7 +14,8 @@ import { applyMove, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
 import type { MoveOption } from "../customMovement";
-import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf } from "./core";
+import { MAX_EVERY, POWERS, REACHES, SELF, isPowerMove, type PowerAction, type PowerReach } from "../powers";
+import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitOf } from "./core";
 
 let seed = Number(process.argv[3] ?? 1) | 0 || 1;
 const rnd = () => {
@@ -37,6 +38,12 @@ const exactly = (
     { direction: { kind: "absolute", dir }, distance, jumps: false, captures: true, exact: true },
   ],
   ...over,
+});
+const hop = (dir: "N" | "any-diag" | "any-orth", distance: number, more: Partial<MoveOption> = {}): MoveOption => ({
+  kind: "move-or-capture",
+  condition: "none",
+  steps: [{ direction: { kind: "absolute", dir }, distance, jumps: true, over: true, captures: true }],
+  ...more,
 });
 const BASE_PIECES: PieceDef[] = [
   {
@@ -145,6 +152,18 @@ const BASE_PIECES: PieceDef[] = [
       },
     ],
   },
+  // Hops only when there's a piece to hop over.
+  {
+    id: "u:hopper",
+    name: "Hopper",
+    glyph: "h",
+    options: [
+      hop("N", 2, { kind: "move-only" }),
+      hop("any-diag", 3),
+      hop("any-orth", 2, { kind: "capture-only", condition: "from-starting-square" }),
+      exactly("any-8", 1),
+    ],
+  },
   { id: "u:strider", name: "Strider", glyph: "s", options: [exactly("any-orth", 2)] },
   {
     id: "u:marcher",
@@ -218,7 +237,33 @@ const TEST_PIECES: PieceDef[] = [
   },
 ];
 
+/** Gives some of the pieces a power, and lets some turn into others on the far side. */
+function withPowers(pieces: PieceDef[]): PieceDef[] {
+  const some = (from: PieceId[]) => from.filter(() => rnd() < 0.3);
+  const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
+  return pieces.map((p) => {
+    if (p.special || rnd() < 0.5) return p;
+    const does = pick(Object.keys(POWERS) as PowerAction[]);
+    const named = [...some(any), ...(rnd() < 0.3 ? [SELF] : [])];
+    return {
+      ...p,
+      ...(rnd() < 0.75
+        ? {
+            power: {
+              does,
+              reach: pick(Object.keys(REACHES) as PowerReach[]),
+              every: pick([0, 0, 1, 2, 3, 5, MAX_EVERY]),
+              ...(does === "summon" || rnd() < 0.3 ? { pieces: named.length ? named : ["P"] } : {}),
+            },
+          }
+        : {}),
+      ...(rnd() < 0.4 ? { promotes: some(any) } : {}),
+    };
+  });
+}
+
 function randomDesign(): Design {
+  const customPieces = rnd() < 0.6 ? withPowers(TEST_PIECES) : TEST_PIECES;
   const rows = 3 + Math.floor(rnd() * 8),
     cols = 3 + Math.floor(rnd() * 8);
   const cells: Array<[number, number]> = [];
@@ -273,14 +318,14 @@ function randomDesign(): Design {
     reserves.w[pick(["N", "R", "P", "A"])] = 1;
     reserves.b.Q = 1;
   }
-  return { rows, cols, placements, reserves, customPieces: TEST_PIECES };
+  return { rows, cols, placements, reserves, customPieces };
 }
 
 function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : ""},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : waitOf(p.bd[s]) || ""},`;
   return out;
 }
 function snapshotState(s: GameState): string {
@@ -288,7 +333,7 @@ function snapshotState(s: GameState): string {
   let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
-      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : ""},`;
+      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : p.wait ? (p.wait < 0 ? 31 : p.wait) : ""},`;
     }),
   );
   return out;
@@ -296,7 +341,7 @@ function snapshotState(s: GameState): string {
 
 if (import.meta.main) {
   const until = Date.now() + Number(process.argv[2] ?? 20) * 1000;
-  const buf = new Int32Array(8192);
+  const buf = new Int32Array(1 << 17);
   let games = 0,
     positions = 0,
     applied = 0,
@@ -367,7 +412,7 @@ if (import.meta.main) {
           );
         p.unmake();
       }
-      const loud = legal.filter((m) => m.captured || m.kind === "necroRaise");
+      const loud = legal.filter((m) => m.captured || m.kind === "necroRaise" || isPowerMove(m));
       const m = loud.length && rnd() < 0.4 ? pick(loud) : pick(legal);
       const c = got.get(moveKeyOf(m, R));
       if (c === undefined) break;

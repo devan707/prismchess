@@ -17,6 +17,9 @@ export interface Piece {
   /** Has already been raised by a Necromancer once — cannot leave a corpse
    *  when it dies again (each piece instance is raisable only once). */
   raisedOnce?: boolean;
+  /** For a piece with a power: how many of its owner's turns until it's ready, or -1 once it's
+   *  used up for good. Left out while it's ready. See powers.ts. */
+  wait?: number;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -40,6 +43,11 @@ export interface Offset {
   dc: number;
 }
 
+export interface Leap extends Offset {
+  /** Only when a piece stands on one of the squares it passes. */
+  over?: true;
+}
+
 export interface SlideDir extends Offset {
   /** Max steps. Undefined / 0 = unlimited. */
   max?: number;
@@ -49,7 +57,7 @@ export interface SlideDir extends Offset {
 
 export interface MovementSpec {
   slides?: SlideDir[];
-  leaps?: Offset[];
+  leaps?: Leap[];
   /** Sliders that jump pieces in their path (very unusual). */
   slidersJump?: boolean;
 }
@@ -90,6 +98,10 @@ export interface PieceDef {
    *  White and Black alike. Pieces saved before version 1.2 don't have this and
    *  keep moving the way they always did, so older games don't change. */
   facesForward?: true;
+  /** Something it can do instead of moving, such as take any piece once a game. See powers.ts. */
+  power?: import("./powers").Power;
+  /** On the far side of the board it turns into one of these, like a pawn. */
+  promotes?: PieceId[];
   /** Special hand-coded behavior. */
   special?: "pawn" | "dragon" | "portal" | "necromancer" | "shapeshifter" | "juggernaut" | "assassin" | "wizard" | "prism" | "archer" | "shadowKnight" | "twinTower";
   /** Royal: loss of all royal pieces of a color = game over. */
@@ -116,7 +128,8 @@ export type MoveKind =
   | "dragonAttack" | "archerShoot" | "portalSwap" | "resurrect" | "necroRaise"
   | "juggShift" | "juggCharge" | "juggExit"
   | "castle" | "juggCastle" | "handPass" | "handDouble"
-  | "shadowLink" | "twinLink";
+  | "shadowLink" | "twinLink"
+  | "powerTake" | "powerReturn" | "powerSummon";
 
 export interface Move {
   /** Null only for drops. */
@@ -131,7 +144,7 @@ export interface Move {
   epCapture?: Square;
   /** Drop piece id (drops only). */
   dropPieceId?: PieceId;
-  /** Resurrect target piece id (necromancer). */
+  /** The piece that a Necromancer or a power puts on the board. */
   resurrectPieceId?: PieceId;
   /** Original owner of the corpse being raised (for necroRaise). If it
    *  differs from the necromancer's color the result is an undead piece. */
