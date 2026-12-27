@@ -418,7 +418,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/raid") {
       await sql`delete from public.game_ratings where user_id = ${madeUp("1")}`;
-      return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
+      return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,drawing:"     C     |    sLs    |   .#.#.   |  .s.n.s.  | .#.....#a |....###....| .s....... |  .#...#.  |   .....   |    AWZ    |     D     ",past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
     }
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
