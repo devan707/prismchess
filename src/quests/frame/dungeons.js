@@ -444,13 +444,10 @@ export const DUNGEONS = [
     },
     // The first steps, on the board called first above.
     intro: [
-      { on: "go", by: "W", at: [9, 3], say: "Tap the Warrior, then the torch to take it" },
-      { on: "lamp", say: "Its light keeps hounds off for 12 turns" },
-      { on: "hound", say: "A hound! Crouched, it's ready to jump" },
-      { on: "go", by: "W", at: [9, 2], say: "Step closer, and the light drives it back" },
+      { on: "go", by: "W", at: [9, 3], say: "Tap the Warrior, then the torch. Its number is the turns it has left" },
+      { on: "go", by: "W", at: [9, 2], say: "A hound, crouched to jump! Step closer, and your light drives it back" },
       { on: "go", by: "A", at: [7, 1], say: "Now your Archer. Shoot it, 3 squares away" },
-      { on: "shield", say: "This guard has your shield. Get beside him" },
-      { on: "bridge", say: "The way out. But the bridge is broken" },
+      { on: ["shield", "bridge"], say: "Get beside this guard for your shield. The bridge out is broken" },
     ],
     guide: [
       "You move one hero, or wait. Then every hound comes one square closer.",
@@ -614,14 +611,10 @@ export const DUNGEONS = [
     },
     // The first steps, on the board called first above. Its soldiers stay where they are.
     intro: [
-      { on: "go", by: "W", at: [4, 2], say: "Tap the Warrior, then the glowing soldier" },
-      { on: "bones", say: "He'll get up again, unless you stand on him" },
-      { on: "go", by: "A", at: [1, 6], say: "Now your Archer. Shoot this one from here" },
-      { on: "free", say: "Nobody's on him, so he's up in 5 turns" },
-      { on: "go", by: "A", at: [1, 4], say: "Get her to the gate, on a stone square" },
-      { on: "gate", say: "She pulled a chain, and it stays pulled" },
-      { on: "hero", say: "The other two have to pull one as well" },
-      { on: "hero", say: "If one falls before that, you've lost" },
+      { on: "go", by: "W", at: [4, 2], say: "Tap the Warrior, then the soldier. Standing on him keeps him down" },
+      { on: "go", by: "A", at: [1, 6], say: "Shoot this one with your Archer. Nobody's on him, so he's up in 5 turns" },
+      { on: "go", by: "A", at: [1, 4], say: "Get her to the gate. End your turn on a stone square to pull a chain" },
+      { on: ["gate", "hero"], say: "It stays pulled. The other two must pull one too, before anyone falls" },
     ],
     guide: [
       "You move one hero, or wait. Then one soldier moves. On Hard two of them move.",
