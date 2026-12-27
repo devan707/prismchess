@@ -189,6 +189,7 @@ export function seeMove(state: GameState, m: Move): number {
   if (!m.from) return 0;
   if (m.kind === "drop" || m.kind === "portalSwap" ||
       m.kind === "resurrect" || m.kind === "necroRaise" ||
+      m.kind === "powerReturn" || m.kind === "powerSummon" ||
       m.kind === "juggCharge" || m.kind === "juggExit" ||
       m.kind === "juggShift" || m.kind === "juggCastle" ||
       m.kind === "castle" || m.kind === "handPass") {
@@ -200,7 +201,7 @@ export function seeMove(state: GameState, m: Move): number {
   // archerShoot doesn't relocate the archer; the victim is removed but the
   // archer stays put. The shot is free because no friendly piece sits on the
   // target square afterward to be recaptured.
-  if (m.kind === "archerShoot") return victimVal;
+  if (m.kind === "archerShoot" || m.kind === "powerTake") return victimVal;
   // Build the post-move board (cheap shallow copy).
   const board = state.board.map((row) => row.slice());
   board[m.from.r][m.from.c] = null;

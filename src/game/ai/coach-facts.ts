@@ -8,6 +8,7 @@
 import { FILES } from "../board";
 import { describePiece } from "../describe-piece";
 import { pieceLines } from "../explain";
+import { POWERS, powerOfMove } from "../powers";
 import type { Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
 import type { LookBack, Moment } from "./look-back";
 
@@ -29,6 +30,8 @@ export function sayMove(m: Move, registry: Registry): string {
   if (m.kind === "portalSwap") return `${from} swaps with the piece on ${at(m.to)}`;
   if (m.kind === "resurrect" || m.kind === "necroRaise")
     return `${from} raises a ${name(m.resurrectPieceId)} on ${at(m.to)}`;
+  const power = powerOfMove(m);
+  if (power) return `${from} uses its power to ${POWERS[power].verb} a ${name(m.captured?.id ?? m.resurrectPieceId)} on ${at(m.to)}`;
   if (m.kind === "handPass") return `${who} stays on ${at(m.to)}`;
   const trampled = m.juggTrampled?.length
     ? `, trampling ${m.juggTrampled.map((p) => `the ${name(p.id)}`).join(" and ")}`
@@ -41,7 +44,7 @@ const outOf100 = (x: number) => Math.round(x * 100);
 /** How each piece in the game moves, for the coach. */
 export function piecesInWords(state: GameState): string {
   const ids = new Set(state.startingPieceIds ?? []);
-  for (const m of state.history) if (m.promotion) ids.add(m.promotion);
+  for (const m of state.history) for (const id of [m.promotion, m.resurrectPieceId]) if (id) ids.add(id);
   return [...ids]
     .map((id) => state.registry[id])
     .filter((d): d is PieceDef => !!d)

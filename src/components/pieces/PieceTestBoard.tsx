@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { MovementSpec, PieceDef } from "@/game/types";
@@ -6,7 +6,8 @@ import { PieceById } from "@/components/chess/PieceGlyph";
 import { Button } from "@/components/ui/button";
 import { FirstMoveMark, MoveMark, ShootMark } from "@/components/chess/MoveMarks";
 import { squareStyle, useLooks } from "@/looks/context";
-import { RotateCcw, Swords, Shield, Eraser } from "@/components/icons";
+import { POWERS, REACHES } from "@/game/powers";
+import { RotateCcw, Sparkles, Swords, Shield, Eraser } from "@/components/icons";
 
 type Occupant = "self" | "ally" | "enemy";
 type Tool = "enemy" | "ally" | "erase";
@@ -22,7 +23,7 @@ interface Target {
   r: number;
   c: number;
   /** As on the board: attack is an empty square where it could take as well. */
-  kind: "move" | "attack" | "capture" | "ranged";
+  kind: "move" | "attack" | "capture" | "ranged" | "power" | "bring";
   conditional: boolean;
   /** It can also shoot here. */
   shoots?: boolean;
@@ -49,11 +50,22 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
   const [hasMoved, setHasMoved] = useState(false);
   const [log, setLog] = useState<string[]>([]);
 
+  const power = def.power;
+  const [powerOn, setPowerOn] = useState(false);
+  useEffect(() => { if (!selected) setPowerOn(false); }, [selected]);
+  const hops = options.some((o) => o.steps.length === 1 && o.steps[0].jumps && o.steps[0].over);
+
   const inBounds = (r: number, c: number) => r >= 0 && r < size && c >= 0 && c < size;
 
   /** Compute legal destinations from current self position given current board. */
   const targets = useMemo<Target[]>(() => {
     if (!selected) return [];
+    if (powerOn && power) {
+      const { brings } = POWERS[power.does];
+      return Array.from({ length: size * size }, (_, i) => ({ r: Math.floor(i / size), c: i % size }))
+        .filter(({ r, c }) => REACHES[power.reach].test(r - selfPos.r, c - selfPos.c) && board.get(`${r},${c}`) === (brings ? undefined : "enemy"))
+        .map((sq) => ({ ...sq, kind: brings ? "bring" : "power", conditional: false }));
+    }
     const out: Target[] = [];
     const seen = new Map<string, Target>();
     const add = (t: Target) => {
@@ -81,6 +93,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
         const r = selfPos.r + o.dr, cc = selfPos.c + o.dc;
         if (!inBounds(r, cc)) continue;
         const occ = board.get(`${r},${cc}`);
+        const n = Math.max(Math.abs(o.dr), Math.abs(o.dc));
+        if (o.over && !Array.from({ length: n - 1 }, (_, k) => board.has(`${selfPos.r + (o.dr * (k + 1)) / n},${selfPos.c + (o.dc * (k + 1)) / n}`)).includes(true)) continue;
         if (occ === "self" || occ === "ally") continue;
         if (occ === "enemy") {
           if (kind === "move-only") continue;
@@ -122,7 +136,7 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
     }
 
     return out;
-  }, [selected, options, rangedSpec, selfPos, board, hasMoved, size]);
+  }, [selected, options, rangedSpec, selfPos, board, hasMoved, size, power, powerOn]);
 
   const pushLog = (msg: string) => setLog((l) => [msg, ...l].slice(0, 5));
 
@@ -136,7 +150,13 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
     const fireable = tgt && !(tgt.kind === "ranged" && occ !== "enemy");
     if (selected && fireable) {
       const next = new Map(board);
-      if (tgt!.kind === "ranged") {
+      if (tgt!.kind === "power") {
+        next.delete(key);
+        pushLog(`Its power took the enemy at ${coord(r, c, size)}.`);
+      } else if (tgt!.kind === "bring") {
+        next.set(key, "ally");
+        pushLog(`Its power put a piece at ${coord(r, c, size)}.`);
+      } else if (tgt!.kind === "ranged") {
         next.delete(key);
         pushLog(`Ranged-captured enemy at ${coord(r, c, size)}.`);
       } else {
@@ -227,9 +247,9 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
               style={squareStyle(theme, (r + c) % 2 === 0)}
             >
               {/* target highlight */}
-              {tgt && (tgt.kind === "ranged"
+              {tgt && (tgt.kind === "power" ? <MoveMark kind="swap" /> : tgt.kind === "bring" ? <MoveMark kind="bring" /> : tgt.kind === "ranged"
                 ? <ShootMark hit={occ === "enemy"} className="absolute z-[2] h-[58%] w-[58%]" />
-                : tgt.shoots && tgt.kind !== "capture"
+                : tgt.shoots && (tgt.kind === "move" || tgt.kind === "attack")
                 ? <ShootMark walks={tgt.kind} className="absolute z-[2] h-[66%] w-[66%]" />
                 : <MoveMark kind={tgt.kind} />)}
               {tgt?.conditional && tgt.kind !== "ranged" && <FirstMoveMark />}
@@ -249,8 +269,16 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
         })}
       </div>
 
+      {power && (
+        <button type="button" className="pick min-h-11 px-3 text-sm" aria-pressed={powerOn && selected} onClick={() => { setPowerOn(!(powerOn && selected)); setSelected(true); }}>
+          <Sparkles className="h-4 w-4" /> Try its power
+        </button>
+      )}
+
       <p className="text-xs text-muted-foreground leading-snug">
-        {selected ? "Tap a lit square to go there." : "Tap your piece to see where it can go."}
+        {selected && powerOn ? (targets.length ? (power && POWERS[power.does].brings ? "Tap a purple dot to put a piece there." : "Tap a piece with a purple ring to take it.") : "Put an enemy on the board first.")
+          : selected && !targets.length && hops ? "Put a piece in its way, so it has something to jump over."
+          : selected ? "Tap a lit square to go there." : "Tap your piece to see where it can go."}
         {hasMoved && " Its first-move options come back when you reset."}
       </p>
 
