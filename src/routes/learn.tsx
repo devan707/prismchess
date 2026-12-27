@@ -127,8 +127,8 @@ function NewMove({ piece, change, go, onSkip }: StepProps) {
   const next = <Button className={TAP} onClick={() => go(2)}>Next</Button>;
   if (mixing) {
     return (
-      <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say="Mix any moves you like." line="The dots show where it can go. Tap Next when you're happy." footer={next}>
-        <DoBoard board={board} own={own} look />
+      <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say="Mix any moves you like." line="The dots show where it can go. Then tap Next." footer={next}>
+        <DoBoard key="mix" board={board} own={own} look />
         <div className="px-1"><AlsoLike options={piece.options} onChange={(options) => change({ options })} /></div>
       </LessonFrame>
     );
