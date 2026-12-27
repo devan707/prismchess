@@ -21,7 +21,5 @@ export function isStandardChess(d: Design | null | undefined): boolean {
   if (!none(d.reserves?.w) || !none(d.reserves?.b)) return false;
   // Someone's own version of a normal piece would play by other rules.
   if (d.customPieces?.some((p) => /^[KQRBNP]$/.test(p.id))) return false;
-  // Test copy only: positions of normal pieces count too, to see one capture or ending at once.
-  if (d.placements.length < 32 && d.placements.every((p) => /^[KQRBNP]$/.test(p.pieceId))) return true;
   return spots(d.placements) === START;
 }
