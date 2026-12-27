@@ -133,7 +133,7 @@ function Home() {
           {/* Without news there is nothing in here on a phone, so it shouldn't leave a gap either. */}
           <div className="max-lg:has-[>:only-child]:hidden lg:flex lg:gap-3 lg:[&>:first-child:not(:last-child)]:flex-1">
             <WhatsNewCard />
-            <PlayButton className="w-80 only:w-auto only:flex-1" />
+            <PlayButton className="w-80 only:mx-auto only:w-[28rem]" />
           </div>
           {here.signedIn && !known
             // Holds the place, so nothing jumps under a thumb when the games arrive.
@@ -155,13 +155,13 @@ function Home() {
       ) : (
         <div className="space-y-6">
           {/* On a computer the words and the first steps stand beside the moving board. */}
-          <div className="space-y-2.5 lg:grid lg:grid-cols-[5fr_7fr] lg:grid-rows-[1fr_auto_1fr_auto] lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
-            <div className="space-y-1 px-1 text-center lg:self-end lg:space-y-3 lg:text-left">
+          <div className="space-y-2.5 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
+            <div className="space-y-1 px-1 text-center lg:space-y-3 lg:text-left">
               <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl lg:text-5xl">{SLOGAN}</h1>
               <p className="text-sm text-muted-foreground text-balance sm:text-base lg:text-lg">{SLOGAN_LINE}</p>
             </div>
             <PlayButton />
-            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1"><HeroBoard /></div>
+            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-center"><HeroBoard /></div>
             <div className="empty:hidden"><FirstPieceCard /></div>
             <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
           </div>
