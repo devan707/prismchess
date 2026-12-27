@@ -99,6 +99,7 @@ export const DUNGEONS = [
       on: "Back to the map", // the last level so far
     },
     // The short intro on the board, see lesson() in game.js. on: what lights up. say: before the tap.
+    // knew: said instead to somebody who learned to tap and walk in the practice yard (yard.js). He's chosen already, so it's one tap.
     // then: after a piece is tapped and its squares show. A step without it goes on with the tap.
     intro: [
       { on: "hero", say: "Tap a hero to see where it can move", then: "The blue dots are where it can go" },
@@ -227,7 +228,7 @@ export const DUNGEONS = [
     // go: a real turn, played on the Easy board, which is the same every time. The hero is tapped first, as in play. rest: turns go by until no guard is after you.
     // more: still the step before it, with the same words, and it goes on by itself.
     intro: [
-      { on: "go", at: [9, 1], say: "This is you, the Warrior. Tap him, then the glowing bar" },
+      { on: "go", at: [9, 1], say: "This is you, the Warrior. Tap him, then the glowing bar", knew: "You're the Warrior now. Tap the glowing bar" },
       { on: "light", say: "Guards only see what their lanterns light. Stay out of it" },
       { on: "go", at: [10, 2], say: "Pry your door open. A guard will hear it" },
       { on: "go", at: [9, 3], say: "Run to the next cell! You take 2 steps, he takes 1" },

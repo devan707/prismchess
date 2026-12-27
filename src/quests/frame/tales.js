@@ -156,6 +156,17 @@ export const TALES = {
       { pic: "long-5", at: 17.4, from: [540, 656, 1.03], to: [540, 622.8, 1.1], say: "The dark one stayed in the castle." },
       { pic: "long-5", at: 21, from: [540, 627.2, 1.0907], to: [540, 576, 1.1987], say: "The king trusted his brother to guard it." },
     ] },
+    // The first thing you play, between the film and the cards, see yard.js. Nothing here may hint at what comes: he is only a man at home.
+    yard: [
+      { tap: "king", say: "This is you, the king. Tap him" },
+      { go: [2, 2], say: "Tap the glowing square to move" },
+      { strike: "warrior", say: "Tap the Warrior to strike" },
+      { who: "princess", line: "He let you win, Father." },
+      { dusk: true },
+      { who: "warrior", line: "It's barely past noon." },
+      { tap: "king", say: "Go to your brother. Tap the king" },
+      { go: [1, 4], say: "Now tap the square beside your brother" },
+    ],
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "yard", lines: [[QUIET]] },

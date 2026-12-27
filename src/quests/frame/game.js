@@ -714,6 +714,8 @@ const OPENING = `${SAVE}:opening`, seenOpening = () => { try { return !!localSto
 async function watchOpening() { if (busy) return; const s = $("scene"); held = true; drawClock(); const was = SOUND.stage; music(0); await openingScene(QUEST); s.hidden = true; held = false; drawClock(); music(was || stage()); }
 const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
 const IS = { bones: s => D.bones(G).some(b => b.s === s), free: s => D.bones(G).some(b => b.s === s && !b.held), gate: s => step1(s), hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, bridge: s => { const m = FLOOR().map, r = s / WIDE | 0; return m[r][s % WIDE] === "=" && m[r + 1][s % WIDE] !== "="; }, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", shield: s => thingAt(G, s)?.is === "shield", torch: s => D.torch(G, s) >= 0, lamp: s => D.lamp(G, G.b[s]) > 0, hound: s => G.b[s] === D.HOUND, light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)), go: s => s === (sel >= 0 ? target() : mover()), rest: () => false };
+/** Played the practice yard at the beginning of the story, so tapping somebody and then a square is nothing new. */
+const learnedInYard = () => { try { return !!localStorage.getItem("pc:tale:yard"); } catch { return false; } };
 const target = () => { const [r, c] = QUEST.intro[lesson.at].at; return r * WIDE + c; };
 /** The move a step asks for, and the hero who makes it. As in play, he is tapped first and then the square. */
 const stepMove = () => { const by = QUEST.intro[lesson.at].by, to = target(), list = D.moves(G).filter(x => { const m = D.dec(x); return m.to === to && (m.kind === D.MOVE || m.kind === D.SHOOT) && (!by || G.b[m.from] === { W: 1, A: 2, Z: 3 }[by]); }); return by ? list.sort((a, b) => D.dec(a).mid - D.dec(b).mid)[0] : list[0]; };
@@ -721,7 +723,7 @@ const mover = () => D.dec(stepMove()).from;
 async function startLesson() {
   while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
   lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
-  if (QUEST.intro.some(x => x.at)) board = QUEST.levels?.first ? "first" : "easy"; G = D.start(QUEST, board ?? level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
+  if (QUEST.intro.some(x => x.at)) board = QUEST.levels?.first ? "first" : "easy"; G = D.start(QUEST, board ?? level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null; lesson.knew = !!QUEST.intro[0].knew && learnedInYard(); if (lesson.knew) sel = mover();
   $("app").classList.add("learning"); $("info").hidden = true; $("lesson").hidden = false; draw();
 }
 function endLesson() {
@@ -746,7 +748,7 @@ function drawLesson() {
   if (now.on === "go" && sel >= 0 && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (!IS.go(+b.dataset.s)) for (const u of b.querySelectorAll("u")) u.remove(); // only the square that's meant, so there's one thing to tap
   if (!now.then && now.on !== "light" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (about.some(k => IS[k](+b.dataset.s))) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
   const last = lesson.at === QUEST.intro.length - 1, go = shows || !now.then && now.on !== "go" && !(now.on === "rest" && (now.more || busy || D.GUARDS.some((_, i) => after(i))));
-  $("lesson").innerHTML = `<p role="status">${shows ? now.then : own.at(-1).say}</p><div><span aria-label="Step ${own.length} of ${all.length}">${all.map((_, i) => `<b${i < own.length ? ` class="on"` : ""}></b>`).join("")}</span>
+  $("lesson").innerHTML = `<p role="status">${shows ? now.then : lesson.knew && own.length === 1 ? own[0].knew : own.at(-1).say}</p><div><span aria-label="Step ${own.length} of ${all.length}">${all.map((_, i) => `<b${i < own.length ? ` class="on"` : ""}></b>`).join("")}</span>
     <button data-learn="skip">Skip</button>${go ? `<button class="on" data-learn="next">${last ? "Start" : "Next"}</button>` : ""}</div>`;
 }
 $("lesson").onclick = e => { const b = e.target.closest("[data-learn]"); if (!b) return; if (b.dataset.learn !== "skip") return nextStep(); lesson.quit = true; endLesson(); }; // in the middle of a move, it ends right after
