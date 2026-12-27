@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { toComeBackFor } from "../src/lib/come-back";
+import { lessonsWait, newFirstPiece } from "../src/lib/first-piece";
 import { reminderFits, startSteps, type Progress } from "../src/lib/get-started";
 import { whoseTurn } from "../src/lib/prompt-turn";
 
@@ -32,7 +33,8 @@ test("new terms still come up for someone who closed the picture intro before si
 const fresh: Progress = { ready: true, picture: false, games: 0, pieces: 0, posts: 0, closed: [] };
 
 test("the card ticks from what someone really did", () => {
-  expect(startSteps(fresh, false).filter((s) => s.done)).toEqual([]);
+  expect(startSteps(fresh, false, false).filter((s) => s.done)).toEqual([]);
+  expect(startSteps(fresh, false, true).filter((s) => s.done).map((s) => s.id)).toEqual(["piece"]);
   expect(startSteps({ ...fresh, picture: true, pieces: 2 }, true).filter((s) => s.done).map((s) => s.id)).toEqual(["picture", "game", "piece"]);
 });
 
@@ -57,4 +59,13 @@ test("words come before likes, and closed means everything until then", () => {
   expect(toComeBackFor(list)?.kind).toBe("game_comment");
   expect(toComeBackFor(list, "2026-12-24T10:00:00Z")?.kind).toBe("made_liked");
   expect(toComeBackFor(list, "2026-12-24T12:30:00Z")).toBeNull();
+});
+
+test("the lessons are offered until they're done or skipped, or someone has games of their own", () => {
+  const f = newFirstPiece();
+  expect(lessonsWait(null, false)).toBe(true);
+  expect(lessonsWait(null, true)).toBe(false);
+  expect(lessonsWait({ ...f, step: 2 }, true)).toBe(true);
+  expect(lessonsWait({ ...f, step: 4 }, false)).toBe(false);
+  expect(lessonsWait({ ...f, skipped: true }, false)).toBe(false);
 });

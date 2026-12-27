@@ -4,6 +4,7 @@ import { Check, ChevronRight, X } from "@/components/icons";
 import { PickSymbol } from "@/components/prompts/PickSymbol";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { lessonsWait } from "@/lib/first-piece";
 import { closeReminder, startSteps, type Progress, type StepId } from "@/lib/get-started";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 
@@ -16,7 +17,7 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 
 /** Four things that make someone part of the place. Each ticks itself. The card stays on top of
  *  Home, and goes for good once they're done or someone closes it. */
-export function GetStarted({ progress, loading, signedIn }: { progress: Progress | null; loading: boolean; signedIn: boolean }) {
+export function GetStarted({ progress, loading, signedIn, onShow }: { progress: Progress | null; loading: boolean; signedIn: boolean; onShow: (shown: boolean) => void }) {
   const [held, setHeld] = useState(false);
   useBeforePaint(() => setHeld(wasShown()), []);
   const [picked, setPicked] = useState(false);
@@ -30,6 +31,8 @@ export function GetStarted({ progress, loading, signedIn }: { progress: Progress
   // Deleting a piece later doesn't bring the card back.
   useEffect(() => { if (finished) void closeReminder("start"); }, [finished]);
   const show = !loading && !closed && !finished;
+  // Before paint, so the lessons' own card never flashes by.
+  useBeforePaint(() => onShow(show), [onShow, show]);
   // It doesn't wait for a turn itself. Taking part makes "add to home screen" wait for it.
   usePromptTurn("start", loading ? null : show);
   useEffect(() => {
@@ -60,10 +63,12 @@ export function GetStarted({ progress, loading, signedIn }: { progress: Progress
       </div>
       <ul className="divide-y border-t">
         {steps.map((s) => {
+          const lessons = s.id === "piece" && !s.done && lessonsWait();
           const words = (
             <>
               <Tick done={s.done} />
               <span className="min-w-0 flex-1">{s.label}</span>
+              {lessons && <span className="shrink-0 text-xs font-normal text-muted-foreground">3 short lessons</span>}
               {!s.done && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
             </>
           );
@@ -71,7 +76,7 @@ export function GetStarted({ progress, loading, signedIn }: { progress: Progress
             <li key={s.id}>
               {s.done ? <div className={`${row} text-muted-foreground`}>{words}</div>
                 : s.id === "picture" ? <button type="button" className={live} onClick={() => setPicking(true)}>{words}</button>
-                : <Link to={WHERE[s.id] as never} className={live}>{words}</Link>}
+                : <Link to={(lessons ? "/learn" : WHERE[s.id]) as never} className={live}>{words}</Link>}
             </li>
           );
         })}

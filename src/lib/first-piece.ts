@@ -1,5 +1,6 @@
 import { defaultRangedAttack, type MoveOption } from "@/game/customMovement";
 import type { LessonBoard } from "@/game/lessons";
+import { loadSavedGames } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { findTemplate, NORMAL_MOVES, swapPiece } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
@@ -45,6 +46,10 @@ export function loadFirstPiece(): FirstPiece | null {
 export function saveFirstPiece(f: FirstPiece) {
   try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* private mode: it lasts as long as the page */ }
 }
+
+/** Whether the lessons are still worth offering: not once someone made a piece there or skipped
+ *  them, or has games of their own already. */
+export const lessonsWait = (f = loadFirstPiece(), hasGames = loadSavedGames().length > 0) => (f ? f.step < 4 && !f.skipped : !hasGames);
 
 /** Out of the lessons and on to the piece builder. What they changed so far waits there,
  *  unless another new piece already does. */
