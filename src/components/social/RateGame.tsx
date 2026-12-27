@@ -89,7 +89,7 @@ export function RateGame({ post, rated, score, comments, maker, tapped, skip, on
         keepDraft(key, null);
         did("You commented");
         setCounts(post, { comments: (comments ?? 0) + 1 });
-        done(maker ? "Posted. We told its maker." : "Posted. Everyone can read it now.");
+        done(maker ? "Posted. Its maker can read it now." : "Posted. Everyone can read it now.");
       }
     } catch (err) { problem(err); }
     finally { setBusy(false); }

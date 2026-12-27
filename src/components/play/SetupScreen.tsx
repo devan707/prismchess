@@ -13,6 +13,7 @@ import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } fro
 import type { PlayableGame } from "@/lib/playable";
 import { AlreadyWaiting } from "./AlreadyWaiting";
 import { LooksRow } from "./LooksRow";
+import { OpponentCard } from "./OpponentCard";
 import { ColorPick, SpeedPick } from "./SpeedPick";
 import { Tiles } from "./Tiles";
 import { useStartGame } from "./useStartGame";
@@ -106,6 +107,7 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
           {kind === "chess" && <p aria-live="polite" className="px-1 text-sm text-muted-foreground">{chessLevel(level).hint}</p>}
         </div>
       )}
+      {kind === "variant" && !person && !same && <OpponentCard game={game} />}
       <SpeedPick value={setup} person={person} onChange={(t) => change({ ...t, timed: true })} />
       {!same && <ColorPick value={setup.color} onChange={(color) => change({ color })} />}
       <LooksRow design={game.design} />
