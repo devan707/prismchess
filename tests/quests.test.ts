@@ -308,9 +308,11 @@ test("the Crossbowman at the gate paces, aims for a turn at whoever ends one in 
   expect(guard(back)).toMatchObject({ on: at(1, 4), mood: D.ROUND });
 });
 
-test("the pacing Crossbowman is on Medium and Hard, and Easy keeps the one who stands watch", () => {
+test("the pacing Crossbowman is on every level: one on Easy, one at each end on Medium, two at the gate on Hard", () => {
   const beams = (level: string) => (D.start(escape, level), D.GUARDS.filter((w: any) => w.p === D.BOW).map((w: any) => !!w.beam));
-  expect(THREE.map(beams)).toEqual([[false], [true], [true, true]]);
+  expect(THREE.map(beams)).toEqual([[true], [true, true], [true, true]]);
+  const looks = (level: string) => (D.start(escape, level), D.GUARDS.filter((w: any) => w.beam).map((w: any) => w.look[0]));
+  expect(THREE.map(looks)).toEqual([[4], [4, 0], [4, 4]]);
   // They act before the other guards, so the screen can say when a guard stands in the way of a shot.
   for (const level of THREE) { D.start(escape, level); const order = D.GUARDS.map((w: any) => !!w.beam); expect(order).toEqual([...order].sort((a: boolean, b: boolean) => Number(b) - Number(a))); }
   expect(Object.keys(escape.words.bow.beam).sort()).toEqual(["hunt", "lines", "search", "short"]);
