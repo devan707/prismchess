@@ -53,6 +53,7 @@ export function initialStateFromDesign(design: Design): GameState {
 
 /** Every piece that this move took, whichever way: a charge, a pair, a shot, in passing. */
 function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken[] {
+  if (move.blown) return move.blown;
   if (!move.captured && !move.partnerCaptured && !move.juggTrampled?.length) return [];
   const out: Taken[] = [];
   state.board.forEach((row, r) =>
@@ -129,7 +130,7 @@ export function positionKey(s: GameState): string {
           );
           if (!touched) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}`;
       })
       .join(","),
   );
