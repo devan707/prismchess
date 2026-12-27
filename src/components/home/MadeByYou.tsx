@@ -65,7 +65,7 @@ export function MadeByYou({ pieces, games, drafts }: { pieces: MyPiece[]; games:
   ].sort((a, b) => b.at - a.at);
   return (
     <Section title="Made by you" to="/create" more="Manage">
-      <Row>
+      <Row wide="lg:grid-cols-7">
         {made.slice(0, 12).map((m) => m.card)}
         <Link to="/create" className={CARD}>
           <span className="flex aspect-square items-center justify-center bg-muted/40"><Plus className="h-10 w-10 text-muted-foreground" aria-hidden /></span>

@@ -18,7 +18,7 @@ export function Quests() {
   }, []);
   return (
     <Section title="Chess Quests">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
       </div>
     </Section>

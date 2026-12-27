@@ -45,26 +45,37 @@ interface PageBarProps {
   /** Up to three buttons at the right end. */
   children?: ReactNode;
   width?: string;
+  /** The site's logo and menu, for a computer. A running game goes without them. */
+  site?: { logo: ReactNode; menu: ReactNode };
+  /** On a computer the page shows its own name and arrow, so the bar leaves them out. */
+  named?: boolean;
 }
 
+/** On a computer: the logo or the page's name, the menu in the middle, and the buttons. */
+export const SITE_BAR = "lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-4";
+
 /** The bar at the top of every page that isn't one of the five tabs. */
-export function PageBar({ title, note, back, onBack, children, width = "max-w-3xl" }: PageBarProps) {
+export function PageBar({ title, note, back, onBack, children, width = "max-w-3xl", site, named }: PageBarProps) {
   // On a phone, a long name takes two smaller lines instead of being cut off.
   const long = typeof title === "string" && title.length > 22;
   return (
     <header className={BAR}>
-      <div className={`mx-auto flex h-14 items-center gap-1 pl-1 pr-2 sm:pr-3 ${width}`}>
-        <BackArrow to={back} onClick={onBack} />
-        <div className="min-w-0 flex-1">
-          <h1
-            title={typeof title === "string" ? title : undefined}
-            className={`font-display font-bold leading-tight ${long ? "line-clamp-2 text-sm [overflow-wrap:anywhere] sm:block sm:truncate sm:text-lg" : "truncate text-lg"}`}
-          >
-            {title}
-          </h1>
-          {note && <div className="truncate text-xs text-muted-foreground">{note}</div>}
+      <div className={`mx-auto flex h-14 items-center gap-1 pl-1 pr-2 sm:pr-3 ${width} ${site ? SITE_BAR : ""}`}>
+        {named && <div className="hidden min-w-0 lg:block">{site?.logo}</div>}
+        <div className={`contents ${named ? "lg:hidden" : site ? "lg:flex lg:min-w-0 lg:items-center lg:gap-1" : ""}`}>
+          <BackArrow to={back} onClick={onBack} />
+          <div className="min-w-0 flex-1">
+            <h1
+              title={typeof title === "string" ? title : undefined}
+              className={`font-display font-bold leading-tight ${long ? "line-clamp-2 text-sm [overflow-wrap:anywhere] sm:block sm:truncate sm:text-lg" : "truncate text-lg"}`}
+            >
+              {title}
+            </h1>
+            {note && <div className="truncate text-xs text-muted-foreground">{note}</div>}
+          </div>
         </div>
-        {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
+        {site?.menu}
+        {children && <div className="flex shrink-0 items-center gap-1 lg:justify-self-end">{children}</div>}
       </div>
     </header>
   );
