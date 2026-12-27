@@ -4,7 +4,9 @@
 .st *{box-sizing:border-box}
 .st-frame,.st-reel{position:relative;width:min(100vw,66.7dvh);aspect-ratio:2/3;overflow:hidden}
 .st-pics,.st-pics img,.st-reel img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover}
-.st-frame:after,.st-reel:after{content:"";position:absolute;inset:48% 0 0;background:linear-gradient(#0000,#000b 45%,#000e 78%);pointer-events:none}
+.st-frame:after,.st-reel:after{content:"";position:absolute;inset:48% 0 0;background:linear-gradient(#0000,#000b 45%,#000e 78%);pointer-events:none;transition:opacity .5s}
+/* Nothing to read, so nothing to darken. */
+.st-frame:not(:has(p,h2)):after{opacity:.35}
 .st-words{position:absolute;z-index:2;inset:auto 7% 6.5%;min-height:27%;display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
 .st-words b{font:700 15px/1.2 Cinzel,Georgia,serif;letter-spacing:.08em;color:#f0cf86;text-shadow:0 1px 3px #000}
 .st-words p{margin:0;font:600 clamp(19px,5.3vw,25px)/1.36 Inter,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 14px #000;text-wrap:balance}
