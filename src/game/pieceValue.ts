@@ -8,6 +8,7 @@
  * search converts to centipawns by multiplying by 100.
  */
 import type { Color, GameState, PieceDef, PieceId } from "./types";
+import { powerPieces, type Power } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -36,6 +37,20 @@ export const FIXED_PIECE_POINTS: Record<string, number> = {
 /** Pieces excluded from the material differential (royals + indestructible fixture). */
 export const ROYAL_OR_FIXTURE_IDS = new Set<PieceId>(["K", "G", "L", "Y"]);
 
+/** How much of a power's best use a piece gets out of its reach. What it brings lands beside it as well as anywhere. */
+const IN_REACH = { next: 0.35, near: 0.6, line: 0.7, anywhere: 1 };
+export const powerReach = (p: Power) => (p.does === "take" ? IN_REACH[p.reach] : p.reach === "next" ? 0.9 : 1);
+/** How many good uses to count on. Once a game counts for half, because it waits for its moment. */
+export const powerUses = (every: number) => (every === 0 ? 0.5 : 0.4 + 3.9 / (every + 0.5));
+
+/** What a power adds to a piece's worth. */
+export function powerPoints(def: PieceDef): number {
+  const p = def.power;
+  if (!p) return 0;
+  const named = powerPieces(def)?.map((id) => (id === def.id ? estimatePiecePoints({ ...def, power: undefined }) : (FIXED_PIECE_POINTS[id] ?? 3)));
+  return (named ? Math.max(0, ...named) : 7) * powerReach(p) * powerUses(p.every);
+}
+
 /**
  * Heuristic worth for a custom (user-defined) piece. Calibrated so a knight-
  * shaped def lands near 3 and a queen-shaped def near 9. Clamped 0.5..14,
@@ -63,6 +78,7 @@ export function estimatePiecePoints(def: PieceDef): number {
       const exact = s.exact && !s.jumps && opt.steps.length === 1;
       const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
       let optScore = dirCount * (s.distance === "unlimited" ? 1.1 : 0.35 * distScore);
+      if (s.over && s.jumps && opt.steps.length === 1) optScore *= 0.5;
       if (opt.kind === "capture-only") optScore *= 0.5;
       if (opt.kind === "move-only") optScore *= 0.85;
       if (opt.condition === "from-starting-square") optScore *= 0.25;
@@ -89,6 +105,8 @@ export function estimatePiecePoints(def: PieceDef): number {
     default: break;
   }
   if (def.rangedCapture) est += 1.5;
+  if (def.promotes?.length) est += 0.5;
+  est += powerPoints(def);
   if (est < 0.5) est = 0.5;
   if (est > 14) est = 14;
   return Math.round(est * 2) / 2;
@@ -108,7 +126,7 @@ export function getPiecePoints(id: PieceId, def?: PieceDef): number {
 /**
  * Material differential from `color`'s perspective. Positive = `color` is
  * ahead. Royals + indestructible fixtures are excluded. A promotion counts for
- * what the pawn became, so in normal chess this is always the difference
+ * what the pawn became, and a summoned piece for what it is, so in normal chess this is always the difference
  * between the pieces on the board.
  */
 export function materialDiff(state: GameState, color: Color): number {
@@ -125,6 +143,11 @@ export function materialDiff(state: GameState, color: Color): number {
     theirs += getPiecePoints(p.id, state.registry[p.id]);
   }
   for (const m of state.history) {
+    if (m.kind === "powerSummon" && m.resurrectPieceId) {
+      const came = getPiecePoints(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
+      if (m.piece.color === color) mine += came;
+      else theirs += came;
+    }
     if (!m.promotion) continue;
     const gain =
       getPiecePoints(m.promotion, state.registry[m.promotion]) -

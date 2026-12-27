@@ -6,7 +6,8 @@ import { RotateCcw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { requestMove } from "@/game/ai/engine";
 import { chooseMove } from "@/game/ai/index";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor, secondStepLine } from "@/game/moves";
+import { choiceTitle, isChoice, moveFor, type Choice } from "@/game/choose";
+import { allLegalMoves, moveTargetsFrom, secondStepLine } from "@/game/moves";
 import { applyMove, gameStatus, type GameStatus } from "@/game/rules";
 import type { Color, Design, GameState, Move, PieceId, Square } from "@/game/types";
 import { boardAt } from "@/lib/board-post";
@@ -52,7 +53,7 @@ function ending(status: GameStatus, me: Color, puzzle?: boolean): string {
 function Playing({ start, design, puzzle, countsAs }: { start: GameState; design: Design; puzzle?: boolean; countsAs?: CountsAs }) {
   const [state, setState] = useState(start);
   const [adding, setAdding] = useState<PieceId | null>(null);
-  const [promoting, setPromoting] = useState<{ from: Square; to: Square } | null>(null);
+  const [promoting, setPromoting] = useState<Choice | null>(null);
   const me = start.turn;
   const status = useMemo(() => gameStatus(state), [state]);
   const over = status.kind !== "playing";
@@ -88,14 +89,11 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
       recordCreationPlays({ data: { pieceDefIds, gameId: countsAs?.gameId ?? null, builtinId: countsAs?.builtinId ?? null } }).catch(() => {});
     }
   };
-  const move = (from: Square, to: Square, promotion?: PieceId) => {
-    if (!mine) return false;
-    const can = legalMovesFrom(state, from).filter((m) => m.to.r === to.r && m.to.c === to.c && m.kind !== "resurrect");
-    if (!can.length) return false;
-    if (!promotion && can.some((m) => m.promotion)) { setPromoting({ from, to }); return true; }
-    const chosen = promotion ? can.find((m) => m.promotion === promotion) : can[0];
-    if (!chosen) return false;
-    play(chosen);
+  const move = (from: Square, to: Square, power = false, pick?: PieceId) => {
+    const m = mine && moveFor(state, from, to, power, pick);
+    if (!m) return false;
+    if (isChoice(m)) setPromoting(m);
+    else play(m);
     return true;
   };
   const drops = useMemo(() => (mine && adding ? allLegalMoves(state).filter((m) => m.kind === "drop" && m.dropPieceId === adding) : []), [mine, adding, state]);
@@ -140,9 +138,10 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
         <PromotionDialog
           open
           color={me}
-          options={promotionOptionsFor(state).filter((id) => legalMovesFrom(state, promoting.from).some((m) => m.promotion === id && m.to.r === promoting.to.r && m.to.c === promoting.to.c))}
+          options={promoting.options}
+          title={choiceTitle(state, promoting)}
           registry={state.registry}
-          onChoose={(id) => move(promoting.from, promoting.to, id)}
+          onChoose={(id) => move(promoting.from, promoting.to, promoting.power, id)}
           onCancel={() => setPromoting(null)}
         />
       )}

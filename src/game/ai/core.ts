@@ -14,6 +14,8 @@
 import type { Color, GameState, Move, MoveKind, MovementSpec, PieceDef, PieceId } from "../types";
 import { compileOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
+import { canBeBrought, freshWait, pieceIdsFrom, powerPieces, POWERS, REACHES, usedWait } from "../powers";
+import { turnsInto } from "../moves";
 
 // ── Move encoding: from | to<<8 | kind<<16 | aux<<21 ────────────────────
 export const K_NORMAL = 0,
@@ -33,7 +35,10 @@ export const K_NORMAL = 0,
   K_SHADOW = 14,
   K_TWIN = 15,
   K_SHAPE = 16,
-  K_PROMO = 17;
+  K_PROMO = 17,
+  K_PTAKE = 18,
+  K_PRETURN = 19,
+  K_PSUMMON = 20;
 
 const KIND_NAME: (MoveKind | undefined)[] = [
   undefined,
@@ -54,6 +59,9 @@ const KIND_NAME: (MoveKind | undefined)[] = [
   "twinLink",
   undefined,
   undefined,
+  "powerTake",
+  "powerReturn",
+  "powerSummon",
 ];
 
 export const mvFrom = (m: number) => m & 255;
@@ -68,6 +76,11 @@ export const RAISED = 1024;
 export const colorOf = (code: number) => code & 1;
 export const typeOf = (code: number) => ((code & 1023) >> 1) - 1;
 const codeOf = (type: number, color: number) => ((type + 1) << 1) | color;
+/** Above RAISED: how long a piece with a power has to wait, as in `Piece.wait`. 0 is ready. */
+const WAIT = 11,
+  GONE = 31;
+export const waitOf = (code: number) => code >> WAIT;
+const waitBits = (wait: number) => (wait < 0 ? GONE : wait) << WAIT;
 
 // Special behaviours.
 const S_NONE = 0,
@@ -103,6 +116,8 @@ const FIXED_ID: Record<number, string> = { [S_JUGG]: "J", [S_SHADOW]: "E", [S_TW
 interface Pattern {
   /** Per square: leap targets. */
   leaps: Int16Array[];
+  /** Per square: jumps that need a piece to jump over, each the squares on the way and then the target. */
+  hops: Int16Array[][];
   /** Per square: rays, each a list of squares in order. */
   rays: Int16Array[][];
   /** Per square: like rays, for a move that has to go all the way. Only the last square counts. */
@@ -138,9 +153,25 @@ export interface PieceType {
   units: Array<[number, number]>;
   /** True when `hit` can't tell the whole story and `special` code must run. */
   slow: boolean;
+  /** What it turns into on the far side, for a player-made piece that does. */
+  turns: number[] | null;
+  power: PowerType | null;
   /** Its patterns may overlap. */
   multi: boolean;
   value: number;
+}
+
+/** A piece's power on the fast board. */
+export interface PowerType {
+  kind: number;
+  /** Squares in reach, per square. */
+  reach: Int16Array[];
+  /** By type: may it be taken, brought back or summoned with this power? */
+  ok: boolean[];
+  /** The types a summon can bring in. */
+  types: number[];
+  used: number;
+  fresh: number;
 }
 
 const KING8: Array<[number, number]> = [
@@ -198,11 +229,16 @@ export class Rules {
   readonly assassinHit: Array<Map<number, Int16Array>> = [];
   readonly adj8: Int16Array[] = [];
   readonly hasNecro: boolean;
+  readonly hasPower: boolean;
+  /** Whether lost pieces count for something: a power can bring them back. */
+  readonly hasReturn: boolean;
+  /** Whether a piece in this game ever has to wait for its power. */
+  readonly counts: boolean;
   // Zobrist: two independent 32-bit halves.
   readonly zA: Int32Array;
   readonly zB: Int32Array;
   readonly zCode: number;
-  static readonly MISC = 4096;
+  static readonly MISC = 4096 + 144 * 32 + 2 * 64 * 12;
   readonly mA: Int32Array;
   readonly mB: Int32Array;
 
@@ -220,9 +256,15 @@ export class Rules {
     for (const cp of state.corpses ?? []) used.add(cp.pieceId);
     const promoIds = promotionIds(state);
     for (const id of promoIds) used.add(id);
+    // What those can summon or turn into, and what that can.
+    for (const id of used) for (const more of pieceIdsFrom(state.registry[id])) if (state.registry[more]) used.add(more);
     for (const id of [...used].sort()) this.addType(id, state.registry[id]);
     for (const id of promoIds) this.promos.push(this.typeIndex.get(id)!);
     this.hasNecro = this.types.some((t) => t.special === S_NECRO);
+    for (const t of this.types) this.addPower(t);
+    this.hasPower = this.types.some((t) => t.power);
+    this.hasReturn = this.types.some((t) => t.power?.kind === K_PRETURN);
+    this.counts = this.types.some((t) => t.power && t.power.fresh + t.power.used !== 0);
     for (let s = 0; s < this.N; s++) this.adj8.push(this.offsets(s, KING8));
     if (this.types.some((t) => t.special === S_ASSASSIN)) this.buildAssassin();
     // Hash keys.
@@ -247,6 +289,44 @@ export class Rules {
       this.mA[i] = rnd();
       this.mB[i] = rnd();
     }
+  }
+
+  private addPower(t: PieceType): void {
+    const turns = turnsInto(t.def, Object.fromEntries(this.types.map((x) => [x.id, x.def])));
+    if (t.special === S_NONE && turns.length) t.turns = turns.map((id) => this.typeIndex.get(id)!);
+    const power = t.def.power;
+    if (!power) return;
+    const kind = KIND_NAME.indexOf(POWERS[power.does].kind);
+    const named = powerPieces(t.def);
+    const ok = this.types.map(
+      (x) =>
+        (!named || named.includes(x.id)) &&
+        (kind === K_PTAKE ? !x.royal && x.special !== S_PRISM && x.def.power?.does !== "take" : canBeBrought(x.def)),
+    );
+    const reach: Int16Array[] = [];
+    for (let s = 0; s < this.N; s++) {
+      const out: number[] = [];
+      for (let q = 0; q < this.N; q++) {
+        const dr = ((q / this.cols) | 0) - ((s / this.cols) | 0),
+          dc = (q % this.cols) - (s % this.cols);
+        if (q !== s && REACHES[power.reach].test(dr, dc)) out.push(q);
+      }
+      reach.push(Int16Array.from(out));
+    }
+    t.power = {
+      kind,
+      reach,
+      ok,
+      types: this.types.flatMap((_, i) => (ok[i] ? [i] : [])),
+      used: waitBits(usedWait(t.def)),
+      fresh: waitBits(freshWait(t.def)),
+    };
+  }
+
+  /** The row, or column on a wide board, on the far side for `col`. */
+  farSide(s: number, col: number): boolean {
+    const x = this.wide ? s % this.cols : (s / this.cols) | 0;
+    return x === (col === 0 ? (this.wide ? this.cols : this.rows) - 1 : 0);
   }
 
   offsets(s: number, list: Array<[number, number]>): Int16Array {
@@ -275,6 +355,7 @@ export class Rules {
 
   private pattern(spec: MovementSpec, o: Partial<Pattern>): Pattern {
     const leaps: Int16Array[] = [],
+      hops: Int16Array[][] = [],
       rays: Int16Array[][] = [],
       paths: Int16Array[][] = [];
     const full = Math.max(this.rows, this.cols);
@@ -282,8 +363,16 @@ export class Rules {
       leaps.push(
         this.offsets(
           s,
-          (spec.leaps ?? []).map((l) => [l.dr, l.dc]),
+          (spec.leaps ?? []).filter((l) => !l.over).map((l) => [l.dr, l.dc]),
         ),
+      );
+      hops.push(
+        (spec.leaps ?? []).flatMap((l) => {
+          if (!l.over) return [];
+          const n = Math.max(Math.abs(l.dr), Math.abs(l.dc));
+          const path = this.ray(s, l.dr / n, l.dc / n, n);
+          return path.length === n ? [path] : [];
+        }),
       );
       rays.push(
         (spec.slides ?? [])
@@ -302,6 +391,7 @@ export class Rules {
     }
     return {
       leaps,
+      hops,
       rays,
       paths,
       move: true,
@@ -391,8 +481,11 @@ export class Rules {
       hit: [new Uint8Array(N * N), new Uint8Array(N * N)],
       units: [],
       slow: false,
+      turns: null,
+      power: null,
       multi: false,
-      value: Math.round(getPiecePoints(id, def) * 100),
+      // The search weighs the power by itself, since it can be ready or used up.
+      value: Math.round(getPiecePoints(id, def.power ? { ...def, power: undefined } : def) * 100),
     };
     this.typeIndex.set(id, this.types.length);
     this.types.push(t);
@@ -504,9 +597,10 @@ export class Rules {
                 sides = col < 0 ? BOTH : [col];
               leap(
                 s,
-                (spec.leaps ?? []).map((l) => [l.dr, l.dc]),
+                (spec.leaps ?? []).filter((l) => !l.over).map((l) => [l.dr, l.dc]),
                 sides,
               );
+              if (spec.leaps?.some((l) => l.over)) t.slow = true;
               for (const d of spec.slides ?? [])
                 slide(
                   s,
@@ -622,6 +716,7 @@ export function coreSupports(state: GameState): boolean {
         if (state.registry[id]?.special === "prism") return false;
       }
     }
+  for (const id of ids) for (const more of pieceIdsFrom(state.registry[id])) if (state.registry[more]) ids.add(more);
   if (ids.size > 60) return false;
   for (const id of ids) {
     const d = state.registry[id];
@@ -630,6 +725,7 @@ export function coreSupports(state: GameState): boolean {
     const sp = d.special ? SPECIAL[d.special] : S_NONE;
     if (sp === undefined) return false;
     if (FIXED_ID[sp] && FIXED_ID[sp] !== id) return false;
+    if (d.power && (d.power.every >= GONE || d.special)) return false;
     if ((id === "H" || id === "G" || id === "L" || id === "K" || id === "X") && d.special)
       return false;
   }
@@ -660,6 +756,8 @@ export class Position {
   readonly corpse: Int32Array;
   /** Graveyard counts: pool[captor*zCode + code]. */
   readonly pool: Int16Array;
+  /** Pieces a side has lost that a power could bring back: lost[color*64 + type]. */
+  readonly lost = new Int16Array(128);
   /** Times a square was moved from or to (for "only from its starting square"). */
   readonly touched: Int32Array;
   kMoved = [0, 0];
@@ -707,6 +805,7 @@ export class Position {
     this.bd.fill(0);
     this.corpse.fill(0);
     this.pool.fill(0);
+    this.lost.fill(0);
     this.touched.fill(0);
     this.rFrom[0].fill(0);
     this.rFrom[1].fill(0);
@@ -735,7 +834,7 @@ export class Position {
         if (!p) continue;
         this.write(
           r * R.cols + c,
-          codeOf(R.typeIndex.get(p.id)!, p.color === "w" ? 0 : 1) | (p.raisedOnce ? RAISED : 0),
+          this.fresh(codeOf(R.typeIndex.get(p.id)!, p.color === "w" ? 0 : 1) | (p.raisedOnce ? RAISED : 0), p.wait ?? 0),
         );
       }
     for (const col of [0, 1]) {
@@ -746,7 +845,9 @@ export class Position {
       }
       for (const p of state.captured[col === 0 ? "w" : "b"] ?? []) {
         const t = R.typeIndex.get(p.id);
-        if (t !== undefined) this.pool[col * R.zCode + codeOf(t, p.color === "w" ? 0 : 1)]++;
+        if (t === undefined) continue;
+        this.pool[col * R.zCode + codeOf(t, p.color === "w" ? 0 : 1)]++;
+        if (R.hasReturn && !p.raisedOnce) this.addLost(p.color === "w" ? 0 : 1, t, 1);
       }
     }
     if (R.hasNecro)
@@ -810,6 +911,34 @@ export class Position {
     this.hB ^= this.R.mB[i];
   }
 
+  private xorWait(s: number, code: number): void {
+    this.xorMisc(4096 + s * 32 + (code >> WAIT));
+  }
+  private addLost(color: number, t: number, by: number): void {
+    // Pairs die two at a time and never come back, so there's nothing to count.
+    if (!canBeBrought(this.R.types[t].def)) return;
+    const i = color * 64 + t,
+      slot = 4096 + 144 * 32 + i * 12;
+    if (this.lost[i]) this.xorMisc(slot + Math.min(this.lost[i], 11));
+    this.lost[i] += by;
+    if (this.lost[i]) this.xorMisc(slot + Math.min(this.lost[i], 11));
+  }
+  /** A piece as it arrives. One that was brought in never has a power. */
+  private fresh(code: number, wait?: number): number {
+    const power = this.R.types[typeOf(code)].power;
+    if (!power) return code;
+    return code | (code & RAISED ? waitBits(-1) : wait === undefined ? power.fresh : waitBits(wait));
+  }
+  /** Only the wait changes, so lists and sums can stay as they are. */
+  private setWait(s: number, bits: number): void {
+    const old = this.bd[s];
+    this.push(10, s, old);
+    if (old >> WAIT) this.xorWait(s, old);
+    const code = (old & 2047) | bits;
+    this.bd[s] = code;
+    if (bits) this.xorWait(s, code);
+  }
+
   /** Raw board write that keeps lists, hash and sums in step. */
   private write(s: number, code: number): void {
     const R = this.R,
@@ -826,6 +955,7 @@ export class Position {
       this.at[last] = i;
       this.hA ^= R.zA[o * N + s];
       this.hB ^= R.zB[o * N + s];
+      if (old >> WAIT) this.xorWait(s, old);
       this.mat[c] -= this.value[o];
       this.psM[c] -= this.pstM[o * N + s];
       this.psE[c] -= this.pstE[o * N + s];
@@ -842,6 +972,7 @@ export class Position {
       this.list[c][this.count[c]++] = s;
       this.hA ^= R.zA[o * N + s];
       this.hB ^= R.zB[o * N + s];
+      if (code >> WAIT) this.xorWait(s, code);
       this.mat[c] += this.value[o];
       this.psM[c] += this.pstM[o * N + s];
       this.psE[c] += this.pstE[o * N + s];
@@ -880,6 +1011,10 @@ export class Position {
 
   /** Record that `code` died on `s`, taken by the side to move. */
   private bury(s: number, code: number, corpseToo: boolean): void {
+    if (this.R.hasReturn && !(code & RAISED)) {
+      this.push(11, code & 1, typeOf(code));
+      this.addLost(code & 1, typeOf(code), 1);
+    }
     if (!this.R.hasNecro) return;
     this.bump(4, this.stm * this.R.zCode + (code & 1023), this.pool);
     if (corpseToo && !(code & RAISED)) this.putCorpse(s, code & 1023);
@@ -922,7 +1057,7 @@ export class Position {
     const R = this.R,
       sp = R.types[typeOf(code)].special;
     const necro = R.hasNecro;
-    if (necro) this.bury(s, code, true);
+    if (necro || R.hasReturn) this.bury(s, code, true);
     if (sp === S_JUGG) {
       const p = this.partner(s, code & 1);
       if (p >= 0) {
@@ -985,8 +1120,17 @@ export class Position {
         this.set(to, 0);
         break;
       case K_SHOOT:
+      case K_PTAKE:
         this.takeVictim(to, bd[to], true);
         this.set(to, 0);
+        break;
+      case K_PRETURN:
+        this.push(12, us, aux);
+        this.addLost(us, aux, -1);
+        this.set(to, this.fresh(codeOf(aux, us) | RAISED));
+        break;
+      case K_PSUMMON:
+        this.set(to, this.fresh(codeOf(aux, us) | RAISED));
         break;
       case K_PORTAL: {
         const q = bd[to];
@@ -999,8 +1143,12 @@ export class Position {
         const i = ((cp & 1) ^ 1) * R.zCode + cp;
         this.push(6, i, 0);
         this.pool[i]--;
+        if (R.hasReturn && this.lost[(cp & 1) * 64 + typeOf(cp)] > 0) {
+          this.push(12, cp & 1, typeOf(cp));
+          this.addLost(cp & 1, typeOf(cp), -1);
+        }
         this.putCorpse(to, 0);
-        this.set(to, codeOf(typeOf(cp), us) | RAISED);
+        this.set(to, this.fresh(codeOf(typeOf(cp), us) | RAISED));
         break;
       }
       case K_CASTLE: {
@@ -1036,6 +1184,10 @@ export class Position {
         const q = bd[p] & 1023;
         const v1 = cap ? this.twinOf(to, cap) : -1,
           v2 = pCap ? this.twinOf(pTo, pCap) : -1;
+        if (R.hasReturn && !R.hasNecro) {
+          if (cap) this.bury(to, cap, true);
+          if (pCap) this.bury(pTo, pCap, true);
+        }
         if (R.hasNecro) {
           for (const [sq, code, tw] of [
             [to, cap, v1],
@@ -1069,6 +1221,12 @@ export class Position {
         const charge = kind === K_JCHARGE;
         const unit = charge ? (R.wide ? 1 : R.cols) * (us === 0 ? 1 : -1) : d;
         const steps = charge ? d / unit : 1;
+        if (R.hasReturn && !R.hasNecro)
+          for (const lane of [from, p])
+            for (let s = 1; s <= steps; s++) {
+              const q = lane + s * unit;
+              if (q !== from && q !== p && bd[q]) this.bury(q, bd[q], true);
+            }
         if (R.hasNecro) {
           let first = 0;
           for (let s = 1; s <= steps && !first; s++)
@@ -1225,12 +1383,30 @@ export class Position {
     this.xorMisc(this.miscEp());
     this.xorMisc(this.miscPending());
     this.flipped = false;
+    if (flip && this.R.counts) this.countTurn(kind, from, to, them ^ 1);
     if (this.auraList.length) this.prism(kind, from, to, flip);
     if (flip) {
       this.stm = them;
       this.xorMisc(1);
     }
     this.frames[this.fp++] = flip ? base : base | (1 << 30);
+  }
+
+  /** A turn of `us` is over: its pieces wait one turn less, and a used power starts waiting. */
+  private countTurn(kind: number, from: number, to: number, us: number): void {
+    const l = this.list[us],
+      bd = this.bd;
+    for (let i = this.count[us] - 1; i >= 0; i--) {
+      const w = bd[l[i]] >> WAIT;
+      if (w > 0 && w < GONE) this.setWait(l[i], (w - 1) << WAIT);
+    }
+    if (kind >= K_PTAKE) {
+      const used = this.R.types[typeOf(bd[from])].power!.used;
+      if (used) this.setWait(from, used);
+    } else if (kind === K_DROP || kind === K_PROMO || kind === K_SHAPE) {
+      const fresh = this.R.types[typeOf(bd[to])].power?.fresh;
+      if (fresh !== undefined && fresh !== bd[to] >> WAIT << WAIT) this.setWait(to, fresh);
+    }
   }
 
   private prism(kind: number, from: number, to: number, endOfTurn: boolean): void {
@@ -1242,6 +1418,7 @@ export class Position {
       kind !== K_PASS &&
       kind !== K_JSHIFT &&
       kind !== K_JCHARGE &&
+      kind < K_PTAKE &&
       !aura[from] &&
       !aura[to] &&
       this.crosses(from, to)
@@ -1318,6 +1495,15 @@ export class Position {
         case 9:
           this.hA = a;
           this.hB = b;
+          break;
+        case 10:
+          this.bd[a] = b;
+          break;
+        case 11:
+          if (canBeBrought(this.R.types[b].def)) this.lost[a * 64 + b]--;
+          break;
+        case 12:
+          if (canBeBrought(this.R.types[b].def)) this.lost[a * 64 + b]++;
           break;
       }
     }
@@ -1431,6 +1617,7 @@ export class Position {
         for (const pt of T.patterns[code & 1]) {
           if (!pt.capture || (pt.startOnly && this.touched[from])) continue;
           for (const q of pt.leaps[from]) if (q === s) return true;
+          for (const hop of pt.hops[from]) if (hop[hop.length - 1] === s && !this.clear(hop)) return true;
           for (const ray of pt.rays[from])
             for (const q of ray) {
               if (q === s) return true;
@@ -1557,7 +1744,8 @@ export class Position {
       kind === K_RAISE ||
       kind === K_PASS ||
       kind === K_CASTLE ||
-      kind === K_JCASTLE
+      kind === K_JCASTLE ||
+      kind >= K_PRETURN
     )
       return 0;
     if (kind === K_EP) return this.bd[this.epVictim(from, to)];
@@ -1592,7 +1780,43 @@ export class Position {
         code = this.bd[s];
       n = this.genPiece(s, code, R.types[typeOf(code)], out, n, onlyLoud);
     }
+    // Left out of the quick look at captures: `Brain` counts what a ready power is worth instead.
+    if (R.hasPower && !onlyLoud) n = this.genPowers(out, n);
     if (!onlyLoud) n = this.genDrops(out, n);
+    return n;
+  }
+
+  private genPowers(out: Int32Array, n: number): number {
+    const R = this.R,
+      us = this.stm,
+      bd = this.bd,
+      l = this.list[us];
+    for (let i = 0; i < this.count[us]; i++) {
+      const s = l[i],
+        T = R.types[typeOf(bd[s])],
+        power = T.power;
+      if (!power || bd[s] >> WAIT) continue;
+      const reach = power.reach[s];
+      if (power.kind === K_PTAKE) {
+        for (let j = 0; j < reach.length; j++) {
+          const q = reach[j],
+            t = bd[q];
+          if (t && power.ok[typeOf(t)] && !this.armoured(q, t, s, T) && (t & 1) !== us) out[n++] = mk(s, q, K_PTAKE);
+        }
+        continue;
+      }
+      for (const type of power.types) {
+        // A maker can allow more than anyone could look through.
+        if (n + reach.length > out.length) return n;
+        if (power.kind === K_PRETURN && this.lost[us * 64 + type] <= 0) continue;
+        const B = R.types[type];
+        const walks = B.special === S_PAWN || B.special === S_SHIFTER || !!B.turns;
+        for (let j = 0; j < reach.length; j++) {
+          const q = reach[j];
+          if (!bd[q] && !(walks && R.farSide(q, us))) out[n++] = mk(s, q, power.kind, type);
+        }
+      }
+    }
     return n;
   }
 
@@ -1867,11 +2091,21 @@ export class Position {
       const pt = pats[k];
       if ((pt.startOnly && this.touched[s]) || (loud && !pt.capture)) continue;
       const quiet = pt.move && !loud;
+      // Turning into something is worth a look, as it is for a pawn.
+      const far = loud && pt.move && T.turns !== null;
       const lp = pt.leaps[s];
       for (let i = 0; i < lp.length; i++) {
         const q = lp[i],
           t = bd[q];
-        if (t === 0 ? quiet : this.takes(pt, T, s, q, t, us, loud))
+        if (t === 0 ? quiet || (far && this.R.farSide(q, us)) : this.takes(pt, T, s, q, t, us, loud))
+          n = this.add(out, n, start, multi, s | (q << 8));
+      }
+      const hops = pt.hops[s];
+      for (let j = 0; j < hops.length; j++) {
+        const hop = hops[j],
+          q = hop[hop.length - 1],
+          t = bd[q];
+        if ((t === 0 ? quiet || (far && this.R.farSide(q, us)) : this.takes(pt, T, s, q, t, us, loud)) && !this.clear(hop))
           n = this.add(out, n, start, multi, s | (q << 8));
       }
       const rays = pt.rays[s];
@@ -1881,7 +2115,7 @@ export class Position {
           const q = ray[i],
             t = bd[q];
           if (t === 0) {
-            if (quiet) n = this.add(out, n, start, multi, s | (q << 8));
+            if (quiet || (far && this.R.farSide(q, us))) n = this.add(out, n, start, multi, s | (q << 8));
             continue;
           }
           if (this.takes(pt, T, s, q, t, us, loud))
@@ -1894,8 +2128,16 @@ export class Position {
         const path = paths[j],
           q = path[path.length - 1],
           t = bd[q];
-        if ((t === 0 ? quiet : this.takes(pt, T, s, q, t, us, loud)) && this.clear(path))
+        if ((t === 0 ? quiet || (far && this.R.farSide(q, us)) : this.takes(pt, T, s, q, t, us, loud)) && this.clear(path))
           n = this.add(out, n, start, multi, s | (q << 8));
+      }
+    }
+    if (T.turns) {
+      for (let i = start, end = n; i < end; i++) {
+        const to = (out[i] >> 8) & 255;
+        if (!this.R.farSide(to, us)) continue;
+        out[i] = mk(s, to, K_PROMO, T.turns[0]);
+        for (let j = 1; j < T.turns.length; j++) out[n++] = mk(s, to, K_PROMO, T.turns[j]);
       }
     }
     n = this.genShots(s, T, us, out, n);
@@ -2030,6 +2272,7 @@ export function matchMove(m: number, legal: Move[], R: Rules): Move | null {
     }
     if (x.promotion || x.shapeshiftTo) continue;
     const k = x.kind === "normal" ? undefined : x.kind;
+    if (kind >= K_PRETURN && x.resurrectPieceId !== R.types[aux].id) continue;
     if (k === KIND_NAME[kind]) return x;
   }
   return null;
@@ -2038,12 +2281,12 @@ export function matchMove(m: number, legal: Move[], R: Rules): Move | null {
 export function moveKeyOf(x: Move, R: Rules): string {
   const f = x.from ? x.from.r * R.cols + x.from.c : 0;
   const k = x.kind === "normal" ? "" : (x.kind ?? "");
-  return `${f}>${x.to.r * R.cols + x.to.c}:${k}:${x.promotion ?? ""}:${x.shapeshiftTo ? "S" : ""}:${x.dropPieceId ?? ""}`;
+  return `${f}>${x.to.r * R.cols + x.to.c}:${k}:${x.promotion ?? ""}:${x.shapeshiftTo ? "S" : ""}:${x.dropPieceId ?? (k.startsWith("power") ? x.resurrectPieceId : "") ?? ""}`;
 }
 export function coreKey(m: number, R: Rules): string {
   const kind = mvKind(m),
     aux = mvAux(m);
-  return `${mvFrom(m)}>${mvTo(m)}:${KIND_NAME[kind] ?? ""}:${kind === K_PROMO ? R.types[aux].id : ""}:${kind === K_SHAPE ? "S" : ""}:${kind === K_DROP ? R.types[aux].id : ""}`;
+  return `${mvFrom(m)}>${mvTo(m)}:${KIND_NAME[kind] ?? ""}:${kind === K_PROMO ? R.types[aux].id : ""}:${kind === K_SHAPE ? "S" : ""}:${kind === K_DROP || kind >= K_PRETURN ? R.types[aux].id : ""}`;
 }
 export function colorIndex(c: Color): number {
   return c === "w" ? 0 : 1;

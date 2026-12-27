@@ -1,7 +1,8 @@
 /** Says in words how a piece moves, worked out from its rules, for the few pieces that
  *  `pieceLines` in explain.ts has no exact words for. */
 import { compileOption } from "./customMovement";
-import type { MovementSpec, Offset, PieceDef } from "./types";
+import { giftsInWords } from "./explain";
+import type { Leap, MovementSpec, Offset, PieceDef } from "./types";
 
 const STRAIGHT = ["1,0", "0,1", "-1,0", "0,-1"];
 const DIAGONAL = ["1,1", "1,-1", "-1,1", "-1,-1"];
@@ -48,7 +49,8 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
       `slides ${max ? `${exact ? "exactly" : "up to"} ${max} squares` : "any distance"} ${list(ways)}, ${spec.slidersJump ? "jumping over pieces" : exact ? "only if nothing is in between" : "stopping at the first piece"}`,
     );
   }
-  const leaps = new Map((spec.leaps ?? []).map(turn).map((o) => [key(o), o]));
+  const hops = (spec.leaps ?? []).filter((o) => o.over).map(turn);
+  const leaps = new Map((spec.leaps ?? []).filter((o) => !o.over).map(turn).map((o): [string, Leap] => [key(o), o]));
   const singles: string[] = [];
   const wholes: string[] = [];
   while (leaps.size) {
@@ -80,6 +82,7 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
       leaps.delete(key(o));
     }
   }
+  if (hops.length) said.push(`hops ${hops.map((o) => way(o, faces)).join("; ")}, only when there's a piece in between to hop over`);
   if (wholes.length) said.push(`goes ${list(wholes)}, jumping over anything between`);
   if (singles.length)
     said.push(
@@ -119,6 +122,7 @@ export function describePiece(def: PieceDef): string {
     said.push(
       `It can also capture without moving, on squares it shoots at: ${describeSpec(def.rangedCapture.spec, faces)}.`,
     );
+  said.push(...giftsInWords(def));
   if (def.royal) said.push("It's royal: losing it loses the game.");
   return said.filter(Boolean).join(" ");
 }
