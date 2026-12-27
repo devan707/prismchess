@@ -113,13 +113,20 @@ test("a shared quest carries its own page and picture, and a win says which ches
 });
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
-  // The Escape has room for two lines.
+  // A step has room for two lines, except in Dungeon Raid.
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
     for (const on of [s.on].flat()) expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]).toContain(on);
-    for (const line of [s.say ?? "", s.then ?? ""]) { expect(line.length).toBeLessThan(q.id === "the-escape" ? 71 : 44); expect(line).not.toMatch(/dragon/i); }
+    for (const line of [s.say ?? "", s.then ?? ""]) { expect(line.length).toBeLessThan(q.id === "dungeon-raid" ? 44 : 72); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
   for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]) expect(game).toContain(`${on}: s =>`);
+});
+
+test("practice is four or five steps, and almost all of them are something to do", () => {
+  for (const [id, n] of [["the-escape", 5], ["the-road", 4], ["the-gate", 4], ["dungeon-raid", 4]] as const) {
+    const own = (DUNGEONS as any[]).find((d) => d.id === id).intro.filter((s: any) => !s.more); expect(own.length).toBe(n);
+    if (id !== "dungeon-raid") expect(own.slice(0, -1).filter((s: any) => s.on !== "go").length).toBeLessThan(2);
+  }
 });
 
 test("practice starts the way a turn does: tap the hero, then the square", () => {
