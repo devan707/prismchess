@@ -15,7 +15,7 @@ import { builtinPost, postKey, short } from "@/lib/post";
 import { like, openComments, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { bringOldRaid, chestOf, LEVELS, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, IDEAS_TOPIC, LEVELS, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -35,6 +35,8 @@ interface Said {
   /** Tapped the heart or Comment at the end of a raid. */
   like?: boolean;
   talk?: boolean;
+  /** Tapped "Suggest a quest" there. */
+  idea?: boolean;
 }
 
 /** The app's sliders, against where they usually stand. */
@@ -89,6 +91,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         sound: sound(),
         calm: !animationsOn(),
         won: levelsWon(quest.id, [...badges, ...waiting]),
+        ideas: !!IDEAS_TOPIC,
         chests: Object.fromEntries(LEVELS.map((l) => [l, chestOf(quest.id, l).picture])),
       });
       if (alive) setPage(html);
@@ -114,12 +117,13 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip, share, like: heart, talk } = e.data;
+      const { open, won, again, badge, sound: flip, share, like: heart, talk, idea } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (flip) toggleSound();
       if (share && LEVELS.includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
+      if (idea && IDEAS_TOPIC) void navigate({ to: "/forum/$topicId", params: { topicId: IDEAS_TOPIC } });
       if (badge) void navigate({ to: "/badge" });
       if (won && LEVELS.includes(won.level) && Array.isArray(won.moves)) {
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
