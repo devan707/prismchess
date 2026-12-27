@@ -15,7 +15,7 @@ export function DoBoard({ board, own = NONE, onDone, onOther }: {
   /** Pieces the player made. */
   own?: PieceDef[];
   onDone: () => void;
-  /** They tried another square. */
+  /** They tried another square that the piece can go to. */
   onOther?: () => void;
 }) {
   const start = useMemo(() => lessonState(board, own), [board, own]);
@@ -27,7 +27,7 @@ export function DoBoard({ board, own = NONE, onDone, onOther }: {
     const m = !after && same(from, board.from) && same(to, board.to) ? lessonMove(start, board) : null;
     if (!m) {
       setTries((n) => n + 1);
-      onOther?.();
+      if (!after && moveTargetsFrom(start, board.from).some((t) => t.kind !== "ranged" && same(t.square, to))) onOther?.();
       return false;
     }
     setAfter(applyMove(start, m));
