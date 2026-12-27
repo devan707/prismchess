@@ -32,7 +32,7 @@ import {
 import { PieceReachPreview } from "./PieceReachPreview";
 import { PieceTestBoard } from "./PieceTestBoard";
 import { HowItMoves } from "./HowItMoves";
-import { NORMAL_MOVES } from "@/game/templates";
+import { AlsoLike, MAX_OPTIONS } from "./AlsoLike";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
@@ -78,7 +78,6 @@ interface Props {
 }
 
 const MAX_STEPS = 4;
-const MAX_OPTIONS = 6;
 
 /** A way made of two or more steps goes a set distance and jumps over whatever is between. */
 const asPlayed = (o: MoveOption): MoveOption =>
@@ -1032,37 +1031,6 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
           </p>
         </div>
       )}
-    </div>
-  );
-}
-
-const LIKE = [["K", "King"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"]] as const;
-const sameMove = (a: MoveOption, b: MoveOption) => JSON.stringify([a.kind, a.condition, a.steps]) === JSON.stringify([b.kind, b.condition, b.steps]);
-
-/** The quick way to a new piece: add a normal piece's moves to it, or take them out. */
-function AlsoLike({ options, onChange }: { options: MoveOption[]; onChange: (next: MoveOption[]) => void }) {
-  return (
-    <div className="space-y-1.5">
-      <p className="text-sm font-semibold">Moves like a</p>
-      <div className="flex flex-wrap gap-2">
-        {LIKE.map(([id, name]) => {
-          const [its] = NORMAL_MOVES[id];
-          const on = options.some((o) => sameMove(o, its));
-          return (
-            <Button
-              key={id}
-              type="button"
-              className="min-h-11"
-              variant={on ? "default" : "outline"}
-              aria-pressed={on}
-              disabled={on ? options.length === 1 : options.length >= MAX_OPTIONS}
-              onClick={() => onChange(on ? options.filter((o) => !sameMove(o, its)) : [...options, structuredClone(its)])}
-            >
-              {name}
-            </Button>
-          );
-        })}
-      </div>
     </div>
   );
 }

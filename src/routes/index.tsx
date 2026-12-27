@@ -14,6 +14,7 @@ import { NewGames } from "@/components/home/NewGames";
 import { Row, Section } from "@/components/home/Section";
 import { YourGames } from "@/components/home/YourGames";
 import { Play } from "@/components/icons";
+import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
 import { FirstVisitIntro } from "@/components/intro/Intro";
 import { menuPicture } from "@/components/menuPicture";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
@@ -155,6 +156,7 @@ function Home() {
               <p className="text-sm text-muted-foreground text-balance sm:text-base">{SLOGAN_LINE}</p>
             </div>
             <HeroBoard />
+            <FirstPieceCard />
             <Doors />
           </div>
           {spotlight}
