@@ -86,7 +86,7 @@ export const DUNGEONS = [
     ],
     onAlarm: { piece: "a", at: [1, 5], after: 5 },
     clock: 4 * 60,
-    levels: { easy: { slack: 80 } },
+    levels: { easy: { slack: 80 }, hard: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } },
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
