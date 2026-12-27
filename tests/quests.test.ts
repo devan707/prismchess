@@ -108,7 +108,7 @@ test("a shared quest carries its own page and picture, and a win says which ches
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door", "sword", "cell"]).toContain(s.on);
+    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell"]).toContain(s.on);
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
@@ -162,6 +162,7 @@ test("nobody leaves alone: the gate opens once the Warrior has his sword and the
   const out = () => D.moves(g).find((m: number) => D.dec(m).to === D.DOOR);
   expect(out()).toBeUndefined();
   g.b[at(1, 4)] = 0; g.b[at(6, 6)] = D.WAR;
+  g.got |= 1 << D.THINGS.findIndex((t: any) => t.is === "key");
   D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(6, 7))!);
   expect(g.b[at(6, 8)]).toBe(D.ARC);
   g.turn = 0; g.b[at(6, 7)] = 0; g.b[at(1, 4)] = D.WAR;
@@ -185,15 +186,25 @@ test("bars and walls: a cell's only way in is straight across its door", () => {
   expect(next(7, 1)).not.toContain(at(6, 1));
 });
 
-test("quiet until the first guard falls: one walks his round, and all of them take whoever they can reach", () => {
+test("the Archer's cell stays locked until a hero has the key", () => {
   const g = go([[9, 1]]);
-  expect(D.over(g)).toBe(0);
-  expect(g.b[at(4, 3)]).toBe(0);
-  expect(g.b[at(4, 4)]).toBe(D.SKE);
-  for (const s of [at(1, 3), at(1, 6)]) expect(g.b[s]).toBe(D.SKE);
-  expect(g.b[at(1, 5)]).toBe(D.BOW);
-  expect(D.moves(g, true).length).toBe(0);
-  g.b[at(1, 3)] = 0; g.turn = 0;
+  g.b.fill(0); g.b[at(6, 6)] = D.WAR;
+  const free = () => D.moves(g).find((m: number) => D.dec(m).to === at(6, 7));
+  expect(free()).toBeUndefined();
+  g.b[at(6, 6)] = 0; g.b[at(9, 7)] = D.WAR;
+  D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(9, 8))!);
+  g.turn = 0; g.b[at(9, 8)] = 0; g.b[at(6, 6)] = D.WAR;
+  D.play(g, free()!);
+  expect(g.b[at(6, 8)]).toBe(D.ARC);
+});
+
+test("the guards come from the first turn, and the first who falls rings the alarm", () => {
+  const start = D.start(escape), g = go([[9, 1]]);
+  const guards = (x: any) => D.cells.filter((s: number) => x.b[s] > 3);
+  expect(guards(start).length).toBe(3);
+  expect(guards(g)).not.toEqual(guards(start));
+  expect(g.lifted).toBe(0);
+  g.b[guards(g)[0]] = 0; g.turn = 0;
   D.play(g, D.moves(g)[0]);
   expect(g.lifted).toBe(1);
   let turns = 0;

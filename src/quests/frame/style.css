@@ -152,7 +152,6 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .edge{position:absolute;z-index:2;pointer-events:none}
 .edge.flat{width:calc(100%/11);height:calc(100%/11*.17);translate:0 -50%;background:linear-gradient(#e8e6f5 0 14%,#aaa7c6 14% 45%,#75729a 45% 80%,#37344f 80%);box-shadow:0 2px 4px #0008}
 .edge.up{width:calc(100%/11*.15);height:calc(100%/11);translate:-50% 0;z-index:3;border-radius:2px;background:linear-gradient(90deg,#59646a,#e4eaee 45%,#6b777e);-webkit-mask:repeating-linear-gradient(#000 0 13%,#0000 13% 20%);mask:repeating-linear-gradient(#000 0 14%,#0000 14% 20%);filter:drop-shadow(0 0 1px #000)}
-.round-walk{position:absolute;inset:0;width:100%;height:100%;z-index:1}.round-walk polygon{stroke:#ffb08a;stroke-width:.07;stroke-dasharray:.16 .16;opacity:.75}.round-walk path{fill:#ffb08a;stroke:#1a1210;stroke-width:.03}
 #men .thing svg{position:absolute;inset:4%;width:92%;height:92%;filter:drop-shadow(0 1px 2px #000b)}#men .thing.cell:before,#men .thing:not(.loot):before{display:none}#men .thing{z-index:1}
 #men .captive{opacity:.92;z-index:1}#men .captive img{filter:brightness(.8) drop-shadow(0 1px 1.5px #000a)}
 .thingpic{display:grid;place-items:center;width:44px;height:44px;margin:0 auto}.thingpic svg{width:40px!important;height:40px}.sheet .top .thingpic{flex:none;width:52px;height:52px;margin:0}.who .thingpic{width:42px;height:42px;margin-bottom:4px}
