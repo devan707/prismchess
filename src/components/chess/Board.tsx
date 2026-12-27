@@ -45,12 +45,14 @@ interface BoardProps {
   allowEnemyInspect?: boolean;
   /** When false, hides the legal-move dots for your own selected piece. */
   showHints?: boolean;
+  /** The piece in hand when the board first shows, so a lesson can point at its moves. */
+  startWith?: Square;
 }
 
-export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore }: BoardProps) {
+export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore, startWith }: BoardProps) {
   const { board: theme, capture } = useLooks();
   const fx = useMoveFx(state, quiet, capture);
-  const [selected, setSelected] = useState<Square | null>(null);
+  const [selected, setSelected] = useState<Square | null>(startWith ?? null);
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
   // Set while the selected piece is only being looked at. It stays that way when the turn
   // comes, so a tap meant for looking is never a move.

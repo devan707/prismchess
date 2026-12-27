@@ -16,8 +16,10 @@ import { planMove, settled, soundsOf, type Cue } from "../src/fx/plan";
 import type { AttackFx } from "../src/fx/types";
 import { BUILTIN_GAMES } from "../src/game/library";
 import { allLegalMoves, legalMovesFrom } from "../src/game/moves";
-import { applyMove, initialStateFromDesign } from "../src/game/rules";
-import type { Color, GameState, PieceDef, Square } from "../src/game/types";
+import { applyMove, initialStateFromDesign, replayMoves } from "../src/game/rules";
+import { onlyUsedLooks } from "../src/game/templates";
+import type { Color, Design, GameState, PieceDef, Square } from "../src/game/types";
+import { cleanDesignArt, cleanPieceArt } from "../src/lib/art-url";
 
 type Put = [id: string, color: Color, r: number, c: number];
 const setup = (rows: number, cols: number, put: Put[], customPieces: PieceDef[] = []) =>
@@ -391,6 +393,74 @@ describe("the maker's pick for captured pieces", () => {
       expect(p.sounds.find((x) => x.exit)?.name).toBe(EXITS[id].sound!);
       expect(settled(p) - settled(take(board(), near))).toBeLessThan(350);
       expect(soundsFor(shooter({ exit: id }))).toContain(EXITS[id].sound!);
+    }
+  });
+});
+
+describe("a pick that was saved and opened again", () => {
+  const saved = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+  const put = (id: string, color: Color, r: number, c: number) => ({ pieceId: id, color, r, c });
+  const game = (art?: Design["art"], fx?: PieceDef["fx"]): Design => ({
+    rows: 8,
+    cols: 8,
+    placements: [
+      put("K", "w", 0, 7),
+      put("K", "b", 7, 7),
+      put("u:test", "w", 0, 0),
+      put("N", "b", 0, 3),
+      put("R", "b", 7, 0),
+      put("P", "w", 1, 0),
+    ],
+    reserves: { w: {}, b: {} },
+    customPieces: [shooter(fx)],
+    ...(art ? { art } : {}),
+  });
+  /** What saving, sharing and starting an online game do to it before it's stored. */
+  const stored = (d: Design) => saved(cleanDesignArt(onlyUsedLooks(saved(d))));
+  const looks = { R: { from: "library" as const, id: "castle" } };
+
+  test("a piece keeps its pick, and one from before has none", () => {
+    expect(saved(cleanPieceArt(shooter({ exit: "sink" }))).fx?.exit).toBe("sink");
+    expect(saved(cleanPieceArt(shooter())).fx).toBeUndefined();
+  });
+  test("a game keeps its pick, with or without other looks, and one from before is unchanged", () => {
+    expect(stored(game({ capture: "burn" })).art).toEqual({ capture: "burn" });
+    expect(
+      stored(game({ capture: "burn", looks: { N: { from: "library", id: "x" } } })).art?.capture,
+    ).toBe("burn");
+    // The only look belongs to a piece that left the game.
+    expect(stored(game({ capture: "burn", looks: { Q: looks.R } })).art).toEqual({
+      capture: "burn",
+    });
+    expect(stored(game())).toEqual(saved(game()));
+  });
+  test("online, both players see the same captures", () => {
+    for (const [art, fx, want] of [
+      [{ capture: "burn" }, { exit: "dissolve" }, ["dissolve", "burn"]],
+      [{ capture: "none" }, undefined, []],
+      [undefined, undefined, ["fall", "fall"]],
+    ] as [Design["art"], PieceDef["fx"], string[]][]) {
+      const design = stored(game(art, fx));
+      const start = initialStateFromDesign(design);
+      const one = legalMovesFrom(start, { r: 0, c: 0 }).find((m) => m.to.r === 0 && m.to.c === 3)!;
+      const mid = applyMove(start, one);
+      const two = legalMovesFrom(mid, { r: 7, c: 0 }).find((m) => m.to.r === 1 && m.to.c === 0)!;
+      // The mover plays it straight away. The other side gets the design and the moves as text.
+      const theirs = saved(design);
+      const moves = saved([one, two]);
+      const seen: string[] = [];
+      for (const n of [1, 2]) {
+        const mine = replayMoves([one, two].slice(0, n - 1), initialStateFromDesign(design));
+        const a = planMove(mine, applyMove(mine, [one, two][n - 1]), design.art?.capture)!;
+        const b = planMove(
+          replayMoves(moves.slice(0, n - 1), initialStateFromDesign(theirs)),
+          replayMoves(moves.slice(0, n), initialStateFromDesign(theirs)),
+          theirs.art?.capture,
+        )!;
+        expect(b).toEqual(a);
+        for (const c of b.cues) if (c.t === "exit") seen.push(c.how);
+      }
+      expect(seen).toEqual(want);
     }
   });
 });

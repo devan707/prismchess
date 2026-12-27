@@ -19,6 +19,8 @@ import { FullScreen } from "./FullScreen";
 interface Props {
   design: Design;
   slot: Slot;
+  /** Where it opens, when that isn't the list of changes. */
+  first?: "moves";
   /** This change took castling away. */
   noCastling: boolean;
   onClose: () => void;
@@ -29,8 +31,8 @@ interface Props {
 }
 
 /** Everything a player can change about one kind of piece in their game. */
-export function PieceSheet({ design, slot, noCastling, onClose, onLook, onSwap, onPutBack }: Props) {
-  const [step, setStep] = useState<"menu" | "look" | "swap" | "moves">("menu");
+export function PieceSheet({ design, slot, first, noCastling, onClose, onLook, onSwap, onPutBack }: Props) {
+  const [step, setStep] = useState<"menu" | "look" | "swap" | "moves">(first ?? "menu");
   const { id, def, each, was } = slot;
   const look = design.art?.looks?.[id];
   const old = was.map((d) => d.name).join(" and ");

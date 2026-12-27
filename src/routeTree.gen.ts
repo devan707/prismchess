@@ -19,6 +19,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
+import { Route as LearnRouteImport } from './routes/learn'
 import { Route as LikedRouteImport } from './routes/liked'
 import { Route as LobbyRouteImport } from './routes/lobby'
 import { Route as MakeRouteImport } from './routes/make'
@@ -70,6 +71,7 @@ import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './rout
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
+import { Route as ApiPublicVideoImgIdRouteImport } from './routes/api/public/video-img.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -118,6 +120,11 @@ const HelpRoute = HelpRouteImport.update({
 const HouseRulesRoute = HouseRulesRouteImport.update({
   id: '/house-rules',
   path: '/house-rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnRoute = LearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LikedRoute = LikedRouteImport.update({
@@ -386,6 +393,11 @@ const ApiPublicShareImgSplatRoute = ApiPublicShareImgSplatRouteImport.update({
   path: '/api/public/share-img/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVideoImgIdRoute = ApiPublicVideoImgIdRouteImport.update({
+  id: '/api/public/video-img/$id',
+  path: '/api/public/video-img/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -397,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/learn': typeof LearnRoute
   '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
@@ -448,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -459,6 +473,7 @@ export interface FileRoutesByTo {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/learn': typeof LearnRoute
   '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
@@ -508,6 +523,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -521,6 +537,7 @@ export interface FileRoutesById {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/learn': typeof LearnRoute
   '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
@@ -572,6 +589,7 @@ export interface FileRoutesById {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -585,6 +603,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/learn'
     | '/liked'
     | '/lobby'
     | '/make'
@@ -636,6 +655,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -647,6 +667,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/learn'
     | '/liked'
     | '/lobby'
     | '/make'
@@ -696,6 +717,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   id:
     | '__root__'
     | '/'
@@ -708,6 +730,7 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/learn'
     | '/liked'
     | '/lobby'
     | '/make'
@@ -759,6 +782,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -772,6 +796,7 @@ export interface RootRouteChildren {
   EmailRoute: typeof EmailRoute
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
+  LearnRoute: typeof LearnRoute
   LikedRoute: typeof LikedRoute
   LobbyRoute: typeof LobbyRoute
   MakeRoute: typeof MakeRoute
@@ -798,6 +823,7 @@ export interface RootRouteChildren {
   ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
   ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
+  ApiPublicVideoImgIdRoute: typeof ApiPublicVideoImgIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -870,6 +896,13 @@ declare module '@tanstack/react-router' {
       path: '/house-rules'
       fullPath: '/house-rules'
       preLoaderRoute: typeof HouseRulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn': {
+      id: '/learn'
+      path: '/learn'
+      fullPath: '/learn'
+      preLoaderRoute: typeof LearnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/liked': {
@@ -1229,6 +1262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicShareImgSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/video-img/$id': {
+      id: '/api/public/video-img/$id'
+      path: '/api/public/video-img/$id'
+      fullPath: '/api/public/video-img/$id'
+      preLoaderRoute: typeof ApiPublicVideoImgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1325,6 +1365,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailRoute: EmailRoute,
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
+  LearnRoute: LearnRoute,
   LikedRoute: LikedRoute,
   LobbyRoute: LobbyRoute,
   MakeRoute: MakeRoute,
@@ -1352,6 +1393,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
   ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,
+  ApiPublicVideoImgIdRoute: ApiPublicVideoImgIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

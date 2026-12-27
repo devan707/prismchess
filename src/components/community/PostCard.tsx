@@ -8,7 +8,9 @@ import type { TopicItem } from "@/lib/feed.functions";
 import { openShare } from "@/lib/social-store";
 import { when } from "@/lib/when";
 import { short } from "@/lib/post";
+import { videoIn } from "@/lib/post-media";
 import { BoardInPost, OwnGameInPost, SharedInPost } from "./Attached";
+import { PostPictures, PostVideoPlayer } from "./PostMedia";
 import { PostMenu } from "./PostMenu";
 import { Reactions } from "./Reactions";
 import type { ReactionCode } from "@/lib/reactions";
@@ -65,6 +67,7 @@ export function PostCard({ post: p, onTap, joinTo, onBlocked, staff, isStaff }: 
   const open = { to: "/forum/$topicId" as const, params: { topicId: p.id } };
   // An older post came back because someone answered.
   const back = p.answered_at && Date.parse(p.answered_at) - Date.parse(p.created_at) > 6 * 3_600_000;
+  const { video, words } = videoIn(p.body);
   return (
     <article className="prism-panel rounded-xl border">
       <div className="flex items-start gap-1 pl-3 pr-1 pt-2.5">
@@ -75,9 +78,11 @@ export function PostCard({ post: p, onTap, joinTo, onBlocked, staff, isStaff }: 
       <div className="px-3 pt-2">
         <TopicLabels kind={null} featured={p.featured} />
         <h3 className="title-card break-words text-base"><Link {...open} className="hover:underline">{p.title}</Link></h3>
-        {p.body && <div className="mt-1 break-words text-foreground/85"><PostBody body={p.cut ? `${p.body.replace(/\s+\S*$/, "")}…` : p.body} /></div>}
+        {words && <div className="mt-1 break-words text-foreground/85"><PostBody body={p.cut ? `${words.replace(/\s+\S*$/, "")}…` : words} /></div>}
         {p.cut && <Link {...open} className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2">Read the rest</Link>}
       </div>
+      {video && <div className="mt-3 px-3"><PostVideoPlayer video={video} /></div>}
+      {p.pictures.length > 0 && <div className="mt-3 px-3"><PostPictures pictures={p.pictures} /></div>}
       {(p.board || p.shared || p.own_board) && <div className="mt-3 px-3"><WithPost topicId={p.id} card={p.shared} board={p.board} own={p.own_board} joinTo={joinTo} /></div>}
       {back && <Link {...open} hash="replies" className="mx-3 mt-1 inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground">New reply {when(p.answered_at!)}</Link>}
       <PostFoot post={p} title={p.title} replies={p.replies} onTap={onTap} joinTo={joinTo} />

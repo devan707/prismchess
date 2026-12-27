@@ -1,4 +1,4 @@
-import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
@@ -59,8 +59,11 @@ import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { GameLesson } from "@/components/learn/GameLesson";
+import { lessonFor } from "@/game/lessons";
+import { loadFirstPiece } from "@/lib/first-piece";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
-import { hasSeenTutorial } from "@/lib/tutorial-state";
+import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Gift, Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
@@ -111,6 +114,17 @@ function PlayRoute() {
   const tutorial: GameTutorial = meta.tutorial
     ? { slides: meta.tutorial.slides as GameTutorial["slides"] }
     : buildBaseTutorial({ name: meta.name, description: meta.description ?? "", design });
+
+  // A game with a lesson starts with that. The guide waits behind its button.
+  const lessons = lessonFor(meta.id);
+  if (tutorialOpen && lessons) {
+    return (
+      <VariantLooks art={design.art}>
+        <GameLesson id={meta.id} name={meta.name} design={design} guide={tutorial} lessons={lessons}
+          onStart={() => { markTutorialSeen(meta.id); setTutorialOpen(false); }} />
+      </VariantLooks>
+    );
+  }
 
   return (
     <VariantLooks art={design.art}>
@@ -385,7 +399,9 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
       next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
-  const handleQuit = () => navigate({ to: "/lobby" });
+  // The piece from the first lessons: what they made comes after the game.
+  const [fromLessons] = useState(() => { const f = loadFirstPiece(); return f?.step === 4 && !!f.savedId && f.savedId === loadCurrentMeta()?.savedId; });
+  const handleQuit = () => navigate({ to: fromLessons ? "/learn" : "/lobby" });
   const handleNewGame = async () => {
     if (underWay && !(await ask({ title: "Start a new game?", line: "This one ends here.", yes: "New game", no: "Keep playing" }))) return;
     onNewGame();
@@ -517,7 +533,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 </div>
               )}
               {started && <AfterGame post={played} />}
-              {started && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
+              {fromLessons && !present && <Button asChild variant="secondary" className="w-full"><Link to="/learn">See what you made</Link></Button>}
+              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
