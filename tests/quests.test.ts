@@ -116,3 +116,52 @@ test("the intro's steps point at things on the board, in one short line each, an
   const game = readFileSync("src/quests/frame/game.js", "utf8");
   for (const on of ["hero", "enemy", "chest", "door"]) expect(game).toContain(`${on}: s =>`);
 });
+
+// ---- Powers: the Wizard's burst of light ----
+const at = (row: number, col: number) => row * 11 + col;
+/** A small open room with a Wizard at the bottom, for a power on its own. */
+const room = (map: string[], power: object = {}) => ({ id: `room-${Math.random()}`, name: "", map, powers: { Z: { name: "", call: "", range: 4, turns: 2, recharge: 3, first: 0, ...power } } });
+
+test("the burst stuns every enemy in view and in range, stone blocks it, pieces don't", () => {
+  const g = Dungeon.start(room(["..s....", ".......", "..n....", ".s#....", "..Z...s", "C.....D"]));
+  const z = at(4, 2);
+  expect(Dungeon.lights(g, z).sort((a, b) => a - b)).toEqual([at(3, 1), at(4, 6)]); // the two behind the stone stay in the dark
+  const open = Dungeon.start(room(["..s....", ".......", "..n....", "..s....", "..Z....", "C.....D"]));
+  expect(Dungeon.lights(open, z)).toHaveLength(3); // one behind the other
+  expect(Dungeon.lights(Dungeon.start(room(["..s....", ".......", ".......", ".......", ".......", "C.Z...D"])), at(5, 2))).toEqual([]); // five away
+});
+
+test("a stunned enemy misses as many turns as the quest says, guards nothing and can be taken", () => {
+  const g = Dungeon.start(room(["..s....", ".......", ".......", ".......", "..Z....", "C..W..D"]));
+  const m = Dungeon.burst(g, at(4, 2));
+  expect(Dungeon.moves(g)).toContain(m);
+  Dungeon.play(g, m);
+  expect(g.stun[at(0, 2)]).toBe(2);
+  for (const still of [1, 0]) {
+    expect(Dungeon.moves(g)).toHaveLength(1); // nothing but letting the turn go by
+    Dungeon.play(g, Dungeon.moves(g)[0]);
+    expect(g.stun[at(0, 2)]).toBe(still);
+    expect(Dungeon.burst(g, at(4, 2))).toBe(0); // recharging
+    g.turn = 1;
+  }
+  expect(Dungeon.moves(g).length).toBeGreaterThan(1);
+});
+
+test("the burst comes back after its recharge, not with the chest in hand, and never at nobody", () => {
+  const g = Dungeon.start(room(["..s....", ".......", ".......", ".......", "..Z....", "C..W..D"]));
+  Dungeon.play(g, Dungeon.burst(g, at(4, 2)));
+  const waits: number[] = [];
+  for (let i = 0; i < 4; i++) { Dungeon.play(g, Dungeon.moves(g)[0]); waits.push(g.rest[3]); g.turn = 1; }
+  expect(waits).toEqual([3, 2, 1, 0]);
+  const full = Dungeon.start(room(["..s....", ".......", ".......", ".......", "..Z....", "C..W..D"]));
+  full.chest = at(4, 2);
+  expect(Dungeon.burst(full, at(4, 2))).toBe(0);
+  expect(Dungeon.burst(Dungeon.start(room(["Z......", "C.....D"])), 0)).toBe(0);
+});
+
+test("a raid from before the burst still counts, and a burst can't be made up", () => {
+  expect((raid as any).powers.Z).toBeTruthy();
+  for (const level of LEVELS) expect(Dungeon.check(raid, raids[level], level)).toBe(true);
+  const burst = at(9, 6) | at(9, 6) << 7 | 127 << 14 | 2 << 21;
+  expect(Dungeon.check(raid, [burst, ...raids.easy.slice(1)], "easy")).toBe(false);
+});

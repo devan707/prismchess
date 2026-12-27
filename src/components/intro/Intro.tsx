@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { MoveDiagram } from "@/components/chess/MoveDiagram";
 import { SampleBoard } from "@/components/looks/SampleBoard";
@@ -11,8 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { markWelcomed } from "@/lib/announcements.functions";
+import { loadFirstPiece } from "@/lib/first-piece";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
-import { hasPlayedBefore, hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
+import { useSocial } from "@/lib/social-store";
+import { finishedFirstGame } from "@/lib/recent-games";
+import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { SETS } from "@/looks/catalog";
 import { VariantLooks } from "@/looks/context";
 
@@ -105,6 +110,8 @@ export function WelcomeLetter() {
 /** The letter, and the way into the first lessons. Closing it in any way counts as seen. */
 export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  // Their first game may be the one the lessons end with.
+  const made = loadFirstPiece()?.step === 4;
   const close = () => {
     markTutorialSeen(INTRO_ID);
     onClose();
@@ -119,7 +126,7 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
         </DialogHeader>
         <WelcomeLetter />
         <div className="grid grid-cols-3 gap-2">
-          <Button className="col-span-3 h-12 text-base font-bold" onClick={() => { close(); void navigate({ to: "/learn" }); }}>Make your first piece</Button>
+          <Button className="col-span-3 h-12 text-base font-bold" onClick={() => { close(); void navigate({ to: "/learn" }); }}>{made ? "See what you made" : "Make your first piece"}</Button>
           <Button variant="outline" className="col-span-2 min-h-11" onClick={() => { close(); void navigate({ to: "/forum" }); }}>Visit the forum</Button>
           <Button variant="ghost" className="min-h-11" onClick={close}>Skip</Button>
         </div>
@@ -128,12 +135,46 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
   );
 }
 
-/** Opens the intro once, for someone who has never played on this device. */
-export function FirstVisitIntro() {
+/** The letter waits for someone's first finished game here, and comes up on the next page with
+ *  the tabs, never over a board. Before a first game, Home shows what this is and the lessons. */
+export const letterDue = () => finishedFirstGame() && !hasSeenTutorial(INTRO_ID);
+
+/** Opens the letter once, for visitors and accounts alike. */
+export function LetterAfterFirstGame() {
   const [open, setOpen] = useState<boolean | null>(null);
-  useEffect(() => setOpen(!hasSeenTutorial(INTRO_ID) && !hasPlayedBefore()), []);
-  const show = usePromptTurn("intro", open);
-  return show ? <IntroDialog open onClose={() => { promptClosed("intro"); setOpen(false); }} /> : null;
+  const account = useRef(false);
+  useEffect(() => {
+    if (!letterDue()) return setOpen(false);
+    let alive = true;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session && !data.session.user.is_anonymous) {
+        account.current = true;
+        const { data: profile } = await supabase.rpc("get_my_profile");
+        // Read it before, on another device.
+        if (profile?.welcomed_at) {
+          markTutorialSeen(INTRO_ID);
+          return false;
+        }
+      }
+      return true;
+    })().catch(() => false).then((due) => { if (alive) setOpen(due); });
+    return () => { alive = false; };
+  }, []);
+  // Back from signing in to keep a rating: that comes first, and then the letter.
+  const { rating } = useSocial();
+  const show = usePromptTurn("intro", rating && open ? null : open);
+  if (!show) return null;
+  return (
+    <IntroDialog
+      open
+      onClose={() => {
+        promptClosed("intro");
+        setOpen(false);
+        if (account.current) void markWelcomed({}).catch(() => { /* seen on this device all the same */ });
+      }}
+    />
+  );
 }
 
 export const hasSeenIntro = () => hasSeenTutorial(INTRO_ID);

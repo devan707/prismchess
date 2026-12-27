@@ -7,6 +7,7 @@ import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
 import {
   captureFx,
+  captureSound,
   chosenExit,
   EXITS,
   FX,
@@ -125,12 +126,14 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   /** The maker's pick, or the usual way for this attack. */
   const pickOr = (usual: Exit | undefined) =>
     !chosen ? usual : chosen === "none" ? undefined : chosen;
+  /** The maker's own sound for a capture, whatever the attack. */
+  const thud = lost.length ? captureSound(def) : undefined;
   let leaving: Exit | undefined;
 
   if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
-    if (attack(plan, pick, from, to, lost, how)) leaving = how;
+    if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
   } else if (move.kind === "portalSwap") {
     swap(plan, prev, from, to);
   } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
@@ -148,7 +151,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     );
   } else {
     const pick = move.captured || move.partnerCaptured ? captureFx(def) : "none";
-    const lands = attack(plan, pick, from, to, lost, pickOr(FX[pick].exit), true);
+    const lands = attack(plan, pick, from, to, lost, pickOr(FX[pick].exit), thud, true);
     const ms = slideMs(from, to);
     // With no attack to show, a captured piece stands there until it is reached.
     // Normal chess stays plain, and so does a piece whose maker chose no animation.
@@ -174,18 +177,19 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
       plan.sounds.push({ name: "sparkle", delay: 0 });
     }
     const own = moveSound(def);
-    if (!plan.sounds.length && own) {
-      if (move.captured) plan.sounds.push({ name: "capture", delay: sets + touch(ms) });
-      plan.sounds.push({ name: own, delay: sets });
-    } else if (!plan.sounds.length) {
+    if (!plan.sounds.length) {
       const takes = !!(move.captured || move.partnerCaptured);
-      plan.sounds.push({ name: takes ? "capture" : "move", delay: sets + touch(ms) });
+      const down = sets + touch(ms);
+      if (takes) plan.sounds.push({ name: thud ?? "capture", delay: down });
+      // One sound as it touches down: the capture, or its own.
+      if (own && !own.lands) plan.sounds.push({ name: own.sound, delay: sets });
+      else if (!takes) plan.sounds.push({ name: own?.sound ?? "move", delay: down });
     }
   }
 
   const gone = plan.cues.find((c) => c.t === "exit");
   const heard = leaving && EXITS[leaving].sound;
-  if (gone && heard)
+  if (gone && heard && !thud)
     plan.sounds.push({ name: heard, delay: gone.delay + (EXITS[leaving!].lands ?? 0), exit: true });
 
   plan.sounds.sort((a, b) => a.delay - b.delay);
@@ -243,6 +247,8 @@ function attack(
   to: Square,
   lost: Lost[],
   exit: Exit | undefined,
+  /** Heard in place of the attack's own landing. */
+  thud: SoundName | undefined,
   movesIn = false,
 ): number {
   const { shot, hit, beam, leap } = FX[id];
@@ -269,14 +275,14 @@ function attack(
   }
   if (beam) {
     plan.cues.push({ t: "beam", sheet: beam.sheet, from, to, delay: 0, ms: SHEETS[beam.sheet].ms });
-    plan.sounds.push({ name: beam.sound, delay: 0 });
+    plan.sounds.push({ name: thud ?? beam.sound, delay: 0 });
     clock = beam.gone;
   }
   if (hit) {
     // The jaws open while the piece is in the air, and shut as it lands.
     if (leap) clock = 100;
     plan.cues.push(sprite(hit.sheet, to, clock));
-    plan.sounds.push({ name: hit.sound, delay: clock + (hit.heard ?? 0) });
+    plan.sounds.push({ name: thud ?? hit.sound, delay: clock + (hit.heard ?? 0) });
     clock += hit.gone;
   }
   if (clock) leave(plan, lost, exit, from, clock, movesIn);

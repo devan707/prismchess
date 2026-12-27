@@ -18,6 +18,10 @@ interface State {
   ours: Record<string, Counts> | null;
   /** What lies over the page. */
   sheet: Post | null;
+  /** The comment they opened it to answer. */
+  answering: { id: string; name: string } | null;
+  /** A game to rate over the page, for where there is no end box: a quest, and after signing in. */
+  rating: { post: Post; prisms: number } | null;
   sharing: Sharing | null;
   /** A game they made, on its way to everyone. */
   mine: MyGame | null;
@@ -35,7 +39,7 @@ export interface Sharing {
   fresh?: boolean;
 }
 
-const START: State = { viewer: null, likes: new Set(), counts: new Map(), ours: null, sheet: null, sharing: null, mine: null, join: null };
+const START: State = { viewer: null, likes: new Set(), counts: new Map(), ours: null, sheet: null, answering: null, rating: null, sharing: null, mine: null, join: null };
 let state = START;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -104,8 +108,13 @@ export function usePost(post: Pick<Post, "kind" | "id">, given?: Counts): Counts
 }
 
 // ── What people do ──────────────────────────────────────────────────────────
-export const openComments = (post: Post) => set({ sheet: post });
-export const closeComments = () => set({ sheet: null });
+export const openComments = (post: Post, answering: State["answering"] = null) => set({ sheet: post, answering });
+export const closeComments = () => set({ sheet: null, answering: null });
+/** Over the page, with the rating they tapped. */
+export async function openRating(post: Post, prisms: number) {
+  if (await canAct("rate", post, prisms)) set({ rating: { post, prisms } });
+}
+export const closeRating = () => set({ rating: null });
 export const openShareMine = (mine: MyGame) => set({ mine });
 export const closeShareMine = () => set({ mine: null });
 export function openShare(sharing: Sharing) {
@@ -121,11 +130,11 @@ export const closeShare = () => set({ sharing: null });
 export const closeJoin = () => set({ join: null });
 
 /** True when they can go ahead. Otherwise asks them to sign in first. */
-export async function canAct(act: Unfinished["act"], post: Post): Promise<boolean> {
+export async function canAct(act: Unfinished["act"], post: Post, prisms?: number): Promise<boolean> {
   if (!state.viewer || state.viewer === "setup") { finding = state.viewer ? null : finding; await findOut(); }
   if (state.viewer === "player") return true;
   if (!state.viewer) toast.error("Couldn't reach the game. Check your connection and try again.");
-  else set({ join: { act, post } });
+  else set({ join: { act, post, prisms } });
   return false;
 }
 

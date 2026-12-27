@@ -46,7 +46,7 @@ export function NewGames({ newest, popular }: { newest: SharedGame[] | null; pop
           <Button asChild variant="outline"><Link to="/create">Make a game</Link></Button>
         </div>
       ) : (
-        <Row key={showing}>
+        <Row key={showing} wide="lg:grid-cols-6">
           <Lead game={lead} popular={showing === "popular"} />
           {rest.map((g) => <Small key={g.id} game={g} />)}
           <Link to="/discover" search={{ show: "games" }} className={`${CARD} ${TALL} ${FOCUS} w-24 items-center justify-center gap-1 text-sm font-medium text-primary`}>
@@ -62,7 +62,7 @@ const page = (g: SharedGame) => ({ to: "/g/$slug" as const, params: { slug: g.sl
 
 function Lead({ game: g, popular }: { game: SharedGame; popular: boolean }) {
   return (
-    <div className={`${CARD} ${TALL} prism-edge w-60`}>
+    <div className={`${CARD} ${TALL} prism-edge w-60 lg:col-span-2`}>
       <Link {...page(g)} className={`flex min-h-0 flex-1 flex-col ${FOCUS}`}>
         <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="flex-1"
           corner={!popular && isFresh(g.created_at) ? "New" : undefined} />
