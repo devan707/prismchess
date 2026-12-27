@@ -70,6 +70,7 @@ export function fmtMove(
   if (m.kind === "drop" && m.dropPieceId) extra += `[drop ${nameOf(m.dropPieceId)}]`;
   if (m.kind === "resurrect" && m.resurrectPieceId) extra += `[resurrect ${nameOf(m.resurrectPieceId)}]`;
   if (m.kind === "necroRaise" && m.resurrectPieceId) extra += `[necro-raise ${nameOf(m.resurrectPieceId)}]`;
+  if (m.kind?.startsWith("power")) extra += `[power${m.resurrectPieceId ? ` ${nameOf(m.resurrectPieceId)}` : ""}]`;
   if (m.kind === "juggCharge") extra += "[charge]";
   if (m.kind === "juggShift") extra += "[shift]";
   if (m.juggTrampled?.length) extra += `[trample ${m.juggTrampled.map((t) => nameOf(t.id)).join(",")}]`;

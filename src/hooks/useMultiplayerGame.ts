@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor } from "@/game/moves";
+import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { isChoice, moveFor, type Choice } from "@/game/choose";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
 import { heardServerTime, serverNow } from "@/lib/server-clock";
@@ -55,7 +56,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   const [match, setMatch] = useState<MatchSnapshot>(opts.initialMatch);
   const [moves, setMoves] = useState<Move[]>(opts.initialMoves);
   const [events, setEvents] = useState<MatchEvent[]>(opts.initialEvents ?? []);
-  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<Choice | null>(null);
   const [selectedDrop, setSelectedDrop] = useState<PieceId | null>(null);
   const submitFn = useServerFn(submitMove);
   const fetchMatch = useServerFn(getMatch);
@@ -325,24 +326,16 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   );
 
   const tryMove = useCallback(
-    (from: Square, to: Square, promotion?: PieceId) => {
+    (from: Square, to: Square, power = false, pick?: PieceId) => {
       if (!amPlayer || terminal || match.status !== "active") return false;
       if (match.turn !== myColor) return false;
-      const legal = legalMovesFrom(state, from);
-      const candidates = legal.filter(
-        (m) => m.to.r === to.r && m.to.c === to.c && m.kind !== "resurrect",
-      );
-      if (candidates.length === 0) return false;
-      const promos = candidates.filter((m) => m.promotion);
-      if (promos.length > 0 && !promotion) {
-        setPendingPromotion({ from, to });
+      const move = moveFor(state, from, to, power, pick);
+      if (!move) return false;
+      if (isChoice(move)) {
+        setPendingPromotion(move);
         return true;
       }
-      const chosen = promotion
-        ? candidates.find((m) => m.promotion === promotion)
-        : candidates[0];
-      if (!chosen) return false;
-      playMoveOptimistic(chosen);
+      playMoveOptimistic(move);
       setPendingPromotion(null);
       return true;
     },
@@ -382,10 +375,6 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     [state, match.turn, myColor],
   );
 
-  const { registry, startingPieceIds } = state;
-  // The same list the rules use, so every piece on offer is a legal choice.
-  const promotionOptions = useMemo(() => promotionOptionsFor({ registry, startingPieceIds }), [registry, startingPieceIds]);
-
   return {
     catchUp,
     cutOff,
@@ -416,11 +405,10 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     sendRematchOffer,
     respondToRematch,
     pendingPromotion,
-    promotionOptions,
     cancelPromotion: () => setPendingPromotion(null),
     confirmPromotion: (piece: PieceId) => {
       if (!pendingPromotion) return;
-      tryMove(pendingPromotion.from, pendingPromotion.to, piece);
+      tryMove(pendingPromotion.from, pendingPromotion.to, pendingPromotion.power, piece);
     },
   };
 }

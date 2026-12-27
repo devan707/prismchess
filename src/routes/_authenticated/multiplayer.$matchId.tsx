@@ -14,6 +14,7 @@ import { EndTool, type Way } from "@/components/chess/EndTool";
 import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
+import { choiceTitle } from "@/game/choose";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
@@ -226,7 +227,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const {
     match, state, status, terminal, myColor, amPlayer, letGo, events, catchUp, cutOff,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
-    pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
+    pendingPromotion, confirmPromotion, cancelPromotion,
     incomingDrawOffer, myPendingDrawOffer, drawDeclined, sendDrawOffer, respondToDraw,
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
@@ -646,7 +647,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             humanColor={amPlayer ? myColor : "w"}
             flipped={flipped}
             legalFor={legalFor}
-            onMove={(f, t) => tryMove(f, t)}
+            onMove={tryMove}
             dropPiece={selectedDrop}
             dropTargets={selectedDrop ? legalDropSquares(selectedDrop) : []}
             onDrop={(id, to) => tryDrop(id, to)}
@@ -774,7 +775,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       {pendingPromotion && (
         <PromotionDialog
           open
-          options={promotionOptions}
+          options={pendingPromotion.options}
+          title={choiceTitle(state, pendingPromotion)}
           registry={state.registry}
           color={myColor}
           onChoose={(p) => { confirmPromotion(p); cancelPromotion(); }}
