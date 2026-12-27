@@ -111,12 +111,20 @@ export async function noticeRating(
     for (const id of tell) sendPushBackground(id, { title, body: about.name, url: `${about.link}#notes`, tag: `notes:${about.link}` });
     return;
   }
-  if (r.prisms < 4 || !r.first || !about.maker || about.maker === playerId) return;
+  if (!about.maker || about.maker === playerId) return;
+  const says = async (n: number) => `${await nameOf(playerId)} gave your game ${n} prisms`;
+  if (!r.first) {
+    // They changed their mind: a notice nobody read yet says what isn't so anymore.
+    if (r.prisms < 4) await db.from("notifications").delete().eq("user_id", about.maker).eq("kind", "made_rated").eq("link", about.link)
+      .is("read_at", null).in("title", [await says(4), await says(5)]);
+    return;
+  }
+  if (r.prisms < 4) return;
   // One at a time: the next one waits until this one is read.
   const { data: waiting } = await db.from("notifications").select("id").eq("user_id", about.maker).eq("kind", "made_rated").eq("link", about.link).is("read_at", null).limit(1);
   if (waiting?.length) return;
   const { error } = await db.from("notifications").insert({
-    user_id: about.maker, kind: "made_rated", title: `${await nameOf(playerId)} gave your game ${r.prisms} prisms`, body: about.name, link: about.link,
+    user_id: about.maker, kind: "made_rated", title: await says(r.prisms), body: about.name, link: about.link,
   });
   if (error) throw new Error(error.message);
 }
