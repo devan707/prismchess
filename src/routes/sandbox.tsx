@@ -574,7 +574,7 @@ function Sandbox() {
               design={design}
               registry={registry}
               onWrite={writeAt}
-              onCut={cutting ? (sq, gone) => cut([sq], gone) : undefined}
+              onCut={cutting ? cut : undefined}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
                 if (sq) setTab("rules");
