@@ -1,5 +1,7 @@
 import type { PieceFx } from "@/fx/types";
 import type { MoveOption, RangedAttack } from "@/game/customMovement";
+import type { Power } from "@/game/powers";
+import type { PieceId } from "@/game/types";
 import type { PieceStart } from "@/lib/piece-start";
 import type { PieceLook } from "@/looks/types";
 
@@ -12,6 +14,9 @@ export interface PieceFields {
   iconMode: "library" | "upload";
   options: MoveOption[];
   ranged: RangedAttack;
+  power?: Power;
+  /** What it turns into at the far end. */
+  promotes?: PieceId[];
   overrideEnabled: boolean;
   overridePts: number;
   fx?: PieceFx;

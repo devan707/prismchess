@@ -5,6 +5,7 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
+import { isPowerMove } from "@/game/powers";
 import {
   captureFx,
   captureSound,
@@ -130,13 +131,18 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   const thud = lost.length ? captureSound(def) : undefined;
   let leaving: Exit | undefined;
 
-  if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
+  if (move.kind === "powerTake") {
+    // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
+    const pick = def?.fx?.shot ? shotFx(def) : "lightning";
+    const how = pickOr(FX[pick].exit);
+    if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
+  } else if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
     if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
   } else if (move.kind === "portalSwap") {
     swap(plan, prev, from, to);
-  } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
+  } else if (move.kind === "necroRaise" || move.kind === "resurrect" || isPowerMove(move)) {
     plan.sounds.push({ name: "raise", delay: 0 });
     plan.cues.push(sprite("raise", to));
     plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };

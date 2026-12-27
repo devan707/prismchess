@@ -83,7 +83,8 @@ describe("what the builder says it can't do is true", () => {
   });
   test("only those three have a limit to tell", () => {
     expect(Object.keys(START_LIMITS).sort()).toEqual(["K", "P", "R"]);
-    expect(START_LIMITS.P).toContain("won't turn into a Queen");
+    expect(START_LIMITS.P).toContain("no en passant");
+    expect(startFields("P").promotes).toEqual(["Q", "R", "B", "N"]);
   });
 });
 

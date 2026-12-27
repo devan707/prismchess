@@ -23,7 +23,7 @@ export function MovePictures({ line, state, short, size }: { line: MoveLine; sta
   const mark =
     did === "take" ? <MoveMark kind="capture" />
     : did === "shoot" ? <ShootMark className="h-full w-full" />
-    : did === "swap" ? <MoveMark kind="swap" />
+    : did === "swap" || did === "power" ? <MoveMark kind="swap" />
     : null;
   // Moved as in e2-e4. For the rest, the mark and the other piece stand between the two squares.
   const plain = did === "go" || did === "put";
