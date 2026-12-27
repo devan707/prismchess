@@ -21,7 +21,14 @@ export interface MapPicture {
 
 /** A quest, or a stretch of the story that isn't told yet, which lies in fog. */
 export type Chapter =
-  | { quest: string; picture: MapPicture; /** Its square from the left, 0 to 7. Without one, quests take turns left and right. */ col?: number }
+  | {
+      quest: string;
+      picture: MapPicture;
+      /** Its square from the left, 0 to 7. Without one, quests take turns left and right. */
+      col?: number;
+      /** Anyone can play it, whatever they've won. The others open one by one, each on a win in the one before. */
+      free?: true;
+    }
   | { open: true };
 
 export interface Realm {
@@ -49,7 +56,8 @@ export const REALMS: Realm[] = [
     story: [
       { quest: "the-escape", picture: { src: theEscape, wide: 3.6, tall: 578 / 612, foot: 0.965 } },
       { open: true },
-      { quest: "dungeon-raid", picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
+      // Free for now: it came out first, and the quests that lead to it aren't made yet.
+      { quest: "dungeon-raid", free: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
     ],
   },
 ];
@@ -60,6 +68,31 @@ export const realmOf = (id: string): Realm | undefined => REALMS.find((r) => r.i
 export const questsIn = (realm: Pick<Realm, "story">): Quest[] => told(realm.story).flatMap((c) => ("quest" in c ? questOf(c.quest)! : []));
 export const isOpen = (realm: Pick<Realm, "story">): boolean => realm.story.some((c) => "open" in c);
 const told = (story: Chapter[]) => story.filter((c) => "open" in c || !!questOf(c.quest));
+
+/** The quest to win before this one opens, on any level, or nothing if it's open. A free quest never
+ *  holds up the next one, and what somebody has won or begun never closes on them again. */
+export function waitsFor(realm: Pick<Realm, "story">, quest: string, won: readonly string[], begun: readonly string[] = []): Quest | undefined {
+  if (won.includes(quest) || begun.includes(quest)) return;
+  const quests = told(realm.story).filter((c) => "quest" in c);
+  const at = quests.findIndex((c) => c.quest === quest);
+  if (at < 0 || quests[at].free) return;
+  const before = quests.slice(0, at).filter((c) => !c.free).at(-1)?.quest;
+  return before && !won.includes(before) ? questOf(before) : undefined;
+}
+
+/** The same for a quest's own page. A quest in several realms is open once one of them opens it. */
+export function closedBy(quest: string, won: readonly string[], begun: readonly string[] = []): { realm: Realm; first: Quest } | undefined {
+  const all = REALMS.filter((r) => questsIn(r).some((q) => q.id === quest)).map((realm) => ({ realm, first: waitsFor(realm, quest, won, begun) }));
+  const shut = all.find((x) => x.first);
+  return shut && all.every((x) => x.first) ? { realm: shut.realm, first: shut.first! } : undefined;
+}
+
+/** The quests with a card of their own on the Play page: the free ones, and any that's in no realm. The rest are on their map. */
+export const onTheirOwn = (quests: readonly Quest[]): Quest[] =>
+  quests.filter((q) => {
+    const places = REALMS.flatMap((r) => r.story.filter((c) => "quest" in c)).filter((c) => c.quest === q.id);
+    return !places.length || places.some((c) => c.free);
+  });
 
 export const COLS = 8;
 /** How tall a square looks for its width, seen from the map's height. */
