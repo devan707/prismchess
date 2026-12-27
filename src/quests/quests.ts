@@ -1,5 +1,6 @@
 import cover from "@/assets/quests/dungeon-raid.webp";
 import escapeCover from "@/assets/quests/the-escape.webp";
+import roadCover from "@/assets/quests/the-road.webp";
 import { badgeOf, type Badge } from "@/lib/badges";
 import type { Sharing } from "@/lib/social-store";
 
@@ -33,6 +34,14 @@ export const QUESTS: Quest[] = [
     cover: escapeCover,
     prize: "key",
     share: "/covers/the-escape.jpg",
+  },
+  {
+    id: "the-road",
+    name: "The Road",
+    line: "The hounds are on your trail. Hold out, and get everyone across the river.",
+    cover: roadCover,
+    prize: "shield",
+    share: "/covers/the-road.jpg",
   },
   {
     id: "dungeon-raid",

@@ -205,3 +205,23 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #scene.opening .film p{position:absolute;inset:auto 6% 7%;z-index:1;max-width:none;margin:0 auto;font:700 clamp(20px,6vw,30px)/1.3 Cinzel,Georgia,serif;color:#f6e8c8;text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0;animation:none}
 #scene.opening h2{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;opacity:0;font-size:clamp(36px,11vw,58px)}
 #scene.opening [data-skip]{position:absolute;right:14px;top:14px;z-index:3;width:auto;min-width:84px;margin:0;background:#0009;color:#fff}
+
+/* ---- On the road: outdoors, 9 squares wide. land.js draws the ground, so the squares themselves are clear ---- */
+.road{background:radial-gradient(90% 50% at 50% 0,#17404d,#0000),linear-gradient(#0c1d26,#070f10) fixed}
+.road #board{width:min(100cqw - 12px,(100cqh - 12px)*9/11);aspect-ratio:9/11;box-shadow:0 0 0 5px #24483d,0 0 0 6.5px #06100e,0 10px 30px #000a}
+.road #floor,.road #men{inset:0 auto 0 0;width:122.222%}
+.road .sq{background:none!important}.land{stroke:none;stroke-width:1}.land{position:absolute;left:0;top:0;width:81.8182%;height:100%;pointer-events:none}.land .span{opacity:0;transition:opacity .9s}.land .ruin{transition:opacity .9s}.mended .land .span{opacity:1}.mended .land .ruin{opacity:0}
+.road .was,.road .hit{background:#fff6c82e}.road #info,.road #lesson{background:#0d1b1dd9}.road button.corner{background:#0f2022}
+.mended .bank{box-shadow:inset 0 0 0 2px #ffe39a,0 0 16px 4px #ffcf6688;border-radius:4px}
+.reds{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.reds.over{z-index:3}.reds .tint{fill:#d5281f;opacity:.4;stroke:none}.reds path{stroke:#ff5a45;stroke-width:.095;filter:drop-shadow(0 0 .03px #1a0504) drop-shadow(0 0 .02px #1a0504)}.reds .thin{stroke-width:.05;stroke-dasharray:.16 .12}.reds .tip{fill:#ff5a45;stroke:#1a0504;stroke-width:.03}
+.road #men .foe:not(.dazed)[data-p]:before{content:"";position:absolute;inset:-16%;z-index:-1;border-radius:50%;background:radial-gradient(#ff4d3d99,#ff2a1a00 68%)}
+#men .huge{z-index:4}#men .huge>img{inset:-36% -26% -4%;width:152%;height:140%}#men .left>img{transform:scaleX(-1)}
+#men .runs{z-index:5}#men .comes{animation:in .3s both}
+#men .fallen>img{transition:transform .3s cubic-bezier(.4,0,1,.6),filter .3s;transform:rotate(82deg) translate(6%,4%);filter:brightness(.6)!important}#men .fallen:after,#men .fallen .arcs{display:none}
+#men .shut{z-index:1}#men .shut svg{inset:18% 0 auto auto;width:100%;height:70%}#men .shut.left svg{transform:rotate(-90deg) translate(0,-38%)}#men .shut.right svg{transform:rotate(90deg) translate(0,-38%)}#men .shut.low svg{transform:translate(0,42%)}
+#men .ping:before{content:"";position:absolute;inset:-20%;border-radius:50%;border:3px solid #ffe39a;animation:pinged .5s ease-out both}@keyframes pinged{from{scale:.5;opacity:1}to{scale:1.5;opacity:0}}
+#board:after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;background:#02060a;opacity:0;transition:opacity .5s}.dark #board:after{opacity:.82}.flash #board:after{background:#f4fbff;opacity:.35;transition:opacity .12s}
+#scene .wizard{background:radial-gradient(#dff4ffcc,#8ecbff55 40%,#0000 68%)}
+.learning #men .thing.shield:not(.dim),.learning #men .thing.fence:not(.dim){z-index:4}
+@media (max-height:480px) and (orientation:landscape){.road .cast.cells{display:none}}
+.road #bar:has(#wait){grid-template-columns:.6fr .9fr 1.35fr .9fr}

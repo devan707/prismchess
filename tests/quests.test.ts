@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { Dungeon } from "../src/quests/frame/engine.js";
 import escaped from "./fixtures/won-escapes.json";
+import roaded from "./fixtures/won-roads.json";
 import lit from "./fixtures/burst-raid.json";
 import won from "./fixtures/won-raids.json";
 
@@ -112,11 +113,11 @@ test("a shared quest carries its own page and picture, and a win says which ches
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest"]).toContain(s.on);
+    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest", "red", "shield", "fence", "bridge"]).toContain(s.on);
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
-  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light"]) expect(game).toContain(`${on}: s =>`);
+  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "red", "shield", "fence", "bridge"]) expect(game).toContain(`${on}: s =>`);
 });
 
 // ── The Escape: everybody has to get out ────────────────────────────────────
@@ -401,4 +402,113 @@ test("a raid from before the burst still counts, and a burst can't be made up", 
   expect(Dungeon.check(raid, lit.moves, lit.level)).toBe(true);
   const burst = at(9, 6) | at(9, 6) << 7 | 127 << 14 | 2 << 21;
   expect(Dungeon.check(raid, [burst, ...raids.easy.slice(1)], "easy")).toBe(false);
+});
+
+// ── The Road: a pack that shows where it runs, and a first fall that isn't the end ────────
+const road = DUNGEONS.find((d) => d.id === "the-road")! as any;
+const roads = roaded as Record<Level, number[]>;
+const THREE_ROADS = levelsOf("the-road");
+const heroOn = (g: any, p: number): number => D.cells.find((s: number) => g.b[s] === p) ?? -1;
+/** Easy's road with only the hounds a test puts down. */
+const quietRoad = (hunt: object = {}) => ({ ...road, levels: undefined, guards: [], hunt: { ...road.hunt, waves: [[900, []]], big: 900, ...hunt } });
+/** Puts a hero or an enemy down, before the first move. */
+function stand(g: any, p: number, s: number) { if (p <= 3) { const was = heroOn(g, p); if (was >= 0) g.b[was] = 0; } g.b[s] = p; }
+const goes = (g: any, from: number, t: number) => { const m = D.moves(g).find((x: number) => D.dec(x).from === from && D.dec(x).to === t); expect(m).toBeDefined(); return D.play(g, m); };
+const enemies = (g: any) => { const told = D.hunt(D.clone(g), []); D.play(g, D.moves(g)[0]); return told; };
+const pass = (g: any) => { D.play(g, D.moves(g).at(-1)); return enemies(g); };
+
+test("the server accepts a road that was really won, on each level, and no other", () => {
+  for (const level of THREE_ROADS) {
+    expect(Dungeon.check(road, roads[level], level)).toBe(true);
+    expect(Dungeon.check(road, roads[level].slice(0, -1), level)).toBe(false);
+    expect(Dungeon.check(road, roads[level].slice(2), level)).toBe(false);
+    for (const other of THREE_ROADS) if (other !== level) expect(Dungeon.check(road, roads[level], other)).toBe(false);
+  }
+});
+
+test("everybody and every way in stands on open ground, and every level is another road", () => {
+  const maps = THREE_ROADS.map((level) => {
+    const g = D.start(road, level), q = D.FLOOR, h = q.hunt, open = (p: [number, number]) => D.isOpen(at(...p)) && q.map[p[0]][p[1]] !== "=";
+    for (const p of [...h.waves.flatMap((w: any) => w[1]), ...h.gates, ...h.bigAt, ...h.backAt, ...q.guards.flatMap((x: any) => x.walk), ...q.things.flatMap((t: any) => t.blocks ?? [])]) expect(open(p)).toBe(true);
+    expect(g.b[D.DOOR]).toBe(D.BOW);
+    for (const t of q.things) expect(road.words[t.is].lines.length).toBeGreaterThan(0);
+    // The gate shuts out only ways the hounds really use.
+    for (const b of q.things.flatMap((t: any) => t.blocks ?? [])) expect(h.gates.map(String)).toContain(String(b));
+    return q.map.join();
+  });
+  expect(new Set(maps).size).toBe(3);
+});
+
+test("the first fall always comes, it isn't the end, and nobody gets across before it", () => {
+  for (const level of THREE_ROADS) {
+    const g = D.start(road, level); let turns = 0;
+    while (D.act(g) < 2 && ++turns < 40) { expect(D.over(g)).toBe(0); pass(g); }
+    expect(D.act(g)).toBe(2); expect(D.over(g)).toBe(0);
+    for (const p of [D.WAR, D.ARC, D.WIZ]) expect(heroOn(g, p)).toBeGreaterThan(-1);
+    expect(D.cells.filter((s: number) => g.b[s] === D.HUGE)).toEqual([]);
+    const hounds = D.hounds(g); expect(hounds.length).toBeLessThanOrEqual(D.FLOOR.hunt.stay);
+    for (const s of hounds) expect(g.stun[s]).toBe(D.FLOOR.hunt.burst);
+  }
+  const g = D.start(quietRoad()); stand(g, D.WAR, at(4, 2));
+  expect(D.moves(g).some((m: number) => D.dec(m).to === at(3, 2))).toBe(false);
+});
+
+test("a hound runs the line it showed: step off it and it misses, stay and it takes you", () => {
+  const Q = quietRoad({ waves: [[1, [[8, 0]]], [900, []]] });
+  const g = D.start(Q); goes(g, at(10, 5), at(8, 4)); expect(enemies(g)).toContainEqual(["come", at(8, 0), D.HOUND]);
+  expect(D.path(g, 0)).toEqual([at(8, 1), at(8, 2), at(8, 3), at(8, 4)]);
+  expect([...D.threats(g)]).toEqual([at(8, 4)]);
+  const stays = D.clone(g); expect(pass(stays).map((x: any) => x[0])).toEqual(["run", "light"]); expect(D.act(stays)).toBe(2);
+  goes(g, at(8, 4), at(7, 5)); expect(enemies(g)).toEqual([["run", at(8, 0), at(8, 4), "", at(8, 4)]]);
+  goes(g, at(7, 5), at(8, 4)); expect(D.tale(g)).toMatchObject({ act: 1, n: 0, took: 1 });
+});
+
+test("the shield has to be fetched, stops a hound from the front and stuns it, and not the huge one", () => {
+  for (const [p, d, holds] of [[D.HOUND, 6, true], [D.HOUND, 2, false], [D.HUGE, 6, false]] as const) {
+    for (const has of [true, false]) {
+      const g = D.start(quietRoad({ waves: [[1, [[8, 0]]], [900, []]] })); goes(g, at(10, 5), at(8, 4)); enemies(g);
+      expect(D.bears(g)).toBe(false); if (has) g.got = 1; g.face = d; g.b[at(8, 0)] = p;
+      pass(g); expect(D.act(g)).toBe(has && holds ? 1 : 2);
+      if (has && holds) expect(g.stun[at(8, 3)]).toBe(2);
+    }
+  }
+});
+
+test("nobody takes the huge hound until light has stunned it", () => {
+  const g = D.start(quietRoad()); stand(g, D.WAR, at(8, 4)); g.b[at(8, 5)] = D.HUGE;
+  const can = () => D.moves(g).some((m: number) => D.dec(m).from === at(8, 4) && D.dec(m).to === at(8, 5));
+  expect(can()).toBe(false); g.stun[at(8, 5)] = 1; expect(can()).toBe(true);
+});
+
+test("a shut gate keeps out the hounds from that side, and those are gone for good", () => {
+  const Q = quietRoad({ waves: [[1, [[8, 8], [8, 0]]], [900, []]] }), g = D.start(Q); g.got = 2;
+  expect(pass(g)).toEqual([["kept", at(8, 8)], ["come", at(8, 0), D.HOUND]]);
+});
+
+test("after the light: a hound less for each one taken, the bridge is whole, the Wizard goes last, and a second fall ends it", () => {
+  const Q = quietRoad({ waves: [[1, [[8, 0]]], [900, []]] }), g = D.start(Q); g.tale[3] = 5; // five taken so far
+  goes(g, at(10, 5), at(8, 4)); enemies(g); pass(g);
+  expect(D.tale(g)).toMatchObject({ act: 2, left: road.hunt.total - 5 - 1, n: 1 });
+  const z = D.clone(g); z.b.fill(0); z.b[at(1, 2)] = D.WIZ; z.b[at(4, 4)] = D.ARC; z.out = 1 << D.WAR; z.turn = 0;
+  expect(D.moves(z).some((m: number) => D.dec(m).from === at(1, 2) && D.dec(m).to === D.DOOR)).toBe(false);
+  z.b[at(4, 4)] = 0; z.out |= 1 << D.ARC; D.play(z, D.moves(z).find((m: number) => D.dec(m).to === D.DOOR)); expect(D.over(z)).toBe(1);
+  const lost = D.clone(g); lost.b[heroOn(lost, D.ARC)] = 0; expect(D.over(lost)).toBe(-1);
+});
+
+test("the Crossbowman shoots down the bridge at the first one in his way, and only the shield stops him", () => {
+  for (const shield of [true, false]) {
+    const g = D.start(quietRoad()); g.tale[0] = 2; g.tale[2] = 0; g.b[at(6, 6)] = D.WIZ; stand(g, D.WAR, at(3, 2)); stand(g, D.ARC, at(4, 2)); g.face = 0; if (shield) g.got = 1;
+    const told = pass(g); expect(told[0]).toEqual(["bolt", D.DOOR, at(3, 2), shield ? "blocked" : "took"]); expect(D.over(g)).toBe(shield ? 0 : -1);
+  }
+});
+
+test("nobody walks on water, and an arrow flies over it", () => {
+  const Q = { ...quietRoad(), map: road.map.map((l: string, r: number) => (r === 6 ? "KS..T~~.." : l)) }, g = D.start(Q);
+  expect(D.isOpen(at(6, 6))).toBe(false); stand(g, D.ARC, at(7, 5)); g.b[at(5, 7)] = D.HOUND;
+  expect(D.moves(g).some((m: number) => D.dec(m).kind === D.SHOOT && D.dec(m).to === at(5, 7))).toBe(true);
+});
+
+test("the first steps on the road play out the way they say", () => {
+  const g = D.start(road, "first"); goes(g, at(10, 5), at(8, 4)); enemies(g); expect(D.path(g, 0).at(-1)).toBe(at(8, 4));
+  goes(g, at(8, 4), at(7, 5)); enemies(g); expect(D.act(g)).toBe(1); goes(g, at(7, 5), at(8, 4)); expect(D.tale(g).took).toBe(1);
 });

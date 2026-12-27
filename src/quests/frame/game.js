@@ -1,11 +1,13 @@
 // The screen: the board, taps, the enemies' turns, and the cards that explain things.
 const D = Dungeon, $ = id => document.getElementById(id), QUEST = DUNGEONS.find(q => q.id === HOST.quest), CELL = 100 / 11;
-const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra", "bow"];
+const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra", "bow", "hound", "huge"];
 // ESCAPE: everybody has to get out, there is no chest (see goal in dungeons.js). RUN: what one game of this quest is called.
 const ESCAPE = QUEST.goal === "everyone", RUN = ESCAPE ? "escape" : "raid", FIRST = ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words);
 const GUEST = QUEST.onLift, ARMS = QUEST.things?.findIndex(t => t.arms) ?? -1, armed = g => ARMS < 0 || D.has(g, ARMS);
 // PATROL: guards on rounds, who all move at once (see guards in dungeons.js). FLOOR(): the quest as this level has it.
 const PATROL = !!QUEST.guards, FLOOR = () => D.drawn(QUEST, board ?? level);
+// HUNT: a pack that comes after you (see hunt in dungeons.js). It's outdoors, so land.js draws the ground.
+const HUNT = !!QUEST.hunt, mended = V => HUNT && D.act(V) > 1, bears = V => QUEST.shield !== false && D.bears(V), SAY = QUEST.story;
 let board = null; // the first steps can be on another level's board
 /** The thing on square s that nobody has picked up yet, or null. */
 const thingAt = (g, s) => ESCAPE ? D.THINGS.find((t, i) => t.s === s && !D.has(g, i)) ?? null : null;
@@ -13,9 +15,13 @@ const THING = {
   bar: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)"><rect x="17" y="3" width="6" height="34" rx="2.6" fill="#b9c4cb" stroke="#14121f" stroke-width="1.6"/><path d="M19 6v28" stroke="#fff" stroke-width="1.4"/></g></svg>`,
   key: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)" fill="#cfd8de" stroke="#14121f" stroke-width="1.5" stroke-linejoin="round"><path fill-rule="evenodd" d="M20 1.6a8 8 0 0 1 2.6 15.6V36h-9.4v-4.4h4.2v-3h-3.4v-4.2h3.4v-7.2A8 8 0 0 1 20 1.6zm0 4.6a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></g></svg>`,
   sword: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)" stroke="#14121f" stroke-width="1.4"><path d="M16.8 25V6.5L20 2l3.2 4.5V25z" fill="#eef3f6"/><path d="M20 5v19" stroke="#aab6bf"/><rect x="11.5" y="24.5" width="17" height="4" rx="1.6" fill="#eebb55"/><rect x="18" y="28.5" width="4" height="6.5" fill="#7a4a22"/><circle cx="20" cy="36.4" r="2.5" fill="#eebb55"/></g></svg>`,
+  shield: `<svg viewBox="0 0 40 40"><path d="M20 3.5c5 2.6 9 3.3 14 3.3 1.2 13.6-3.5 24-14 30.2C9.5 30.8 4.8 20.4 6 6.8c5 0 9-.7 14-3.3z" fill="#dfe8ee" stroke="#3a2708" stroke-width="5"/><path d="M20 3.5c5 2.6 9 3.3 14 3.3 1.2 13.6-3.5 24-14 30.2C9.5 30.8 4.8 20.4 6 6.8c5 0 9-.7 14-3.3z" stroke="#eebb55" stroke-width="2.8"/><path d="M20 7v26M9 15.5h22" stroke="#eebb55" stroke-width="2.8"/><circle cx="20" cy="15.5" r="3.2" fill="#eebb55" stroke="#5a3a08"/></svg>`,
+  fence: `<svg viewBox="0 0 40 40"><g fill="#a87a48" stroke="#24160a" stroke-width="1.3"><rect x="3" y="6" width="6" height="30" rx="1"/><g transform="rotate(-24 9 34)"><rect x="9" y="12" width="28" height="5" rx="1"/><rect x="9" y="26" width="28" height="5" rx="1"/><path d="M12 29 34 14" stroke="#24160a" stroke-width="5.5"/><path d="M12 29 34 14" stroke="#a87a48" stroke-width="3.2"/><rect x="32.5" y="9" width="5" height="25" rx="1"/></g></g></svg>`,
+  bridge: `<svg viewBox="0 0 40 40"><path d="M0 12h40v18H0z" fill="#14507a"/><path d="M3 16q4-3 8 0M26 27q4-3 8 0M2 26q3-2 6 0" stroke="#a9d4f0" stroke-width="1.2"/><g fill="#b98a55" stroke="#2a1a0c"><path d="M12 1h16v5H12zM12 6h16v5H12zM12 34h16v5H12zM12 29h16v5H12zM14 24h10v5H14z"/></g></svg>`,
+  shut: `<svg viewBox="0 0 40 40"><g fill="#a87a48" stroke="#24160a" stroke-width="1.3">${[1, 12, 23, 34].map(x => `<path d="M${x} 38V8l2.5-4 2.5 4v30z"/>`).join("")}<rect y="13" width="40" height="5"/><rect y="27" width="40" height="5"/></g></svg>`,
   gate: `<svg viewBox="0 0 40 40"><g stroke="#0a0a14" stroke-width="1" fill="#aab4bd">${[3, 12.3, 21.6, 31].map(x => `<rect x="${x}" y="0" width="5.6" height="40" rx="1"/>`).join("")}<rect x="0" y="4" width="40" height="5"/><rect x="0" y="31" width="40" height="5"/></g><rect x="11.5" y="12" width="17" height="16" rx="2.4" fill="#eebb55" stroke="#2a1a04" stroke-width="1.4"/><circle cx="20" cy="18" r="2.6" fill="#2a1a04"/><path d="M20 18v6" stroke="#2a1a04" stroke-width="2.6"/></svg>`,
 };
-const drawnAs = k => k === "cell" || k === "lock" ? "gate" : k;
+const drawnAs = k => k === "cell" || k === "lock" ? "gate" : k === "door" && HUNT ? "bridge" : k;
 const face = k => THING[drawnAs(k)] ? `<span class="thingpic">${THING[drawnAs(k)]}</span>` : k === "door" || k === "stone" ? "" : img(k);
 /** What's written about a piece. The Crossbowman is another man on the levels where he paces at the gate. */
 const wordsOf = kind => { const w = WORDS[kind]; return kind === "bow" && w.beam && D.GUARDS.some(x => x.beam) ? { ...w, ...w.beam } : w; };
@@ -46,7 +52,7 @@ let beat = performance.now(); setInterval(() => {
   step = null; sel = -1; $("say").textContent = "Time's up"; draw(); hear("checkmate"); const mine = ++run; setTimeout(() => { if (mine === run && done()) ending(-1); }, 700);
 }, 100);
 // ---- Keeping the game: the moves so far are the whole game ----
-const SAVE = HOST.save, drawing = () => { const q = FLOOR(); return q.map.join("|") + (ESCAPE ? JSON.stringify([q.things, q.rooms, q.guards, q.sight, q.quits, q.relief, q.reach, q.raised, q.trails, q.pace]) : ""); };
+const SAVE = HOST.save, drawing = () => { const q = FLOOR(); return q.map.join("|") + (ESCAPE ? JSON.stringify([q.things, q.rooms, q.guards, q.sight, q.quits, q.relief, q.reach, q.raised, q.trails, q.pace, ...(q.hunt ? [q.hunt, q.powers] : [])]) : ""); };
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, drawing: drawing(), past, level, used, left: Number.isFinite(left) ? left : null, over: !!done() })); } catch {} };
 function saved() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch {} return s; }
 /** Play a list of moves from the start, stopping at any that isn't allowed. */
@@ -60,8 +66,19 @@ const at = s => ({ left: s % 11 * CELL + "%", top: (s / 11 | 0) * CELL + "%" });
 const isStone = (r, c) => FLOOR().map[r]?.[c] === "#", onMap = (r, c) => (FLOOR().map[r]?.[c] ?? " ") !== " ";
 const inRoom = (r, c) => !!FLOOR().rooms?.some(q => r >= q.from[0] && r <= q.to[0] && c >= q.from[1] && c <= q.to[1]);
 let floorOf = null;
+/** The road from where the heroes start to the bridge, square by square. */
+function roadOn(map) {
+  const from = D.cells.filter(s => "WA".includes(map[s / 11 | 0][s % 11])).at(0), to = D.near[D.cells.filter(s => map[s / 11 | 0][s % 11] === "=").at(-1)][4], way = [from];
+  while (way.at(-1) !== to) { const s = way.at(-1), n = [...D.near[s]].filter(t => t >= 0).sort((a, b) => D.dist[to][a] - D.dist[to][b])[0]; if (way.length > 30) break; way.push(n); }
+  return way.map(s => [s / 11 | 0, s % 11]);
+}
 function drawFloor() {
   if (floorOf === FLOOR()) return; floorOf = FLOOR(); let h = "";
+  if (HUNT) {
+    const q = FLOOR(); h = LAND.draw(q.map, roadOn(q.map), q.hunt.gates);
+    for (let s = 0; s < 121; s++) { const k = q.map[s / 11 | 0]?.[s % 11] ?? " "; h += D.isOpen(s) ? `<button class="sq${s === D.DOOR ? " bank" : ""}" data-s="${s}"></button>` : "TRK".includes(k) ? `<button class="sq" data-stone aria-label="${k === "T" ? "Tree" : k === "R" ? "Rock" : "Wagon"}"></button>` : "<div></div>"; }
+    return void ($("floor").innerHTML = h);
+  }
   for (let r = 0; r < 11; r++) for (let c = 0; c < 11; c++) {
     const s = r * 11 + c, k = `--k:${20 + (r * 7 + c * 13) % 5 * 15}%`;
     if (D.isOpen(s)) { h += `<button class="sq ${s === D.DOOR ? "door" : (r + c) % 2 ? "light" : "dark"}${s === D.HOME ? " home" : ""}${inRoom(r, c) ? " cell" : ""}" data-s="${s}"></button>`; continue; }
@@ -122,7 +139,7 @@ function marks() {
   if (step) { for (const m of step.next) put(D.dec(m), kindOfMark(V, D.dec(m), step.mid)); return out; }
   const list = []; D.movesFrom(G, sel, list);
   for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0) continue; put(m, kindOfMark(G, m, sel)); }
-  if (mine && p === D.WAR) for (const [s, n] of twoSteps(list)) { const m = D.dec(n), k = kindOfMark(G, m, sel); out.set(s, `${k === "m" ? "f" : k}${QUEST.shield !== false && G.chest !== sel ? ` faces" style="--d:${m.dir * 45}deg` : ""}`); }
+  if (mine && p === D.WAR) for (const [s, n] of twoSteps(list)) { const m = D.dec(n), k = kindOfMark(G, m, sel); out.set(s, `${k === "m" ? "f" : k}${bears(G) && G.chest !== sel ? ` faces" style="--d:${m.dir * 45}deg` : ""}`); }
   return out;
 }
 /** The squares the Warrior reaches with both his steps in one tap, each with the move that takes him there. Never through somebody: taking someone on the first step stays his own choice, one step at a time. */
@@ -133,7 +150,7 @@ function twoSteps(list) {
 }
 /** Which way round is best when more than one gets there: where fewest enemies can take him, then with his shield to the nearest one, then the straightest. */
 function costOf(n, m) {
-  const bend = Math.abs(D.near[m.from].indexOf(m.mid) - m.dir), turn = Math.min(bend, 8 - bend); if (PATROL) return turn + (D.GUARDS.some((_, i) => D.light(G, i, []).includes(m.mid)) ? 10 : 0);
+  const bend = Math.abs(D.near[m.from].indexOf(m.mid) - m.dir), turn = Math.min(bend, 8 - bend); if (HUNT) { const g = D.play(D.clone(G), n); return turn + (D.threats(g).has(m.to) ? 100 : 0) + (D.GUARDS.some((_, i) => D.light(G, i, []).includes(m.mid)) ? 10 : 0); } if (PATROL) return turn + (D.GUARDS.some((_, i) => D.light(G, i, []).includes(m.mid)) ? 10 : 0);
   const g = D.play(D.clone(G), n), foe = D.cells.filter(s => g.b[s] > 3).sort((a, b) => D.dist[a][m.to] - D.dist[b][m.to])[0]; let off = 0;
   if (foe >= 0) { const a = Math.atan2(foe % 11 - m.to % 11, (m.to / 11 | 0) - (foe / 11 | 0)) * 4 / Math.PI - m.dir, x = (a % 8 + 8) % 8; off = Math.min(x, 8 - x); }
   return D.moves(g, true).filter(x => D.dec(x).to === m.to).length * 100 + off * 10 + turn;
@@ -176,9 +193,18 @@ function watched(V) {
 const arrow = ([a, b]) => { const y = (b / 11 | 0) - (a / 11 | 0), x = b % 11 - a % 11, cx = a % 11 + .5 + x * .8, cy = (a / 11 | 0) + .5 + y * .8; return `<path transform="translate(${cx} ${cy}) rotate(${Math.atan2(y, x) * 180 / Math.PI})" d="M-.1-.2.18 0-.1.2z"/>`; };
 /** A guard's whole round, closed into a loop if he walks one. */
 const roundOf = i => { const w = D.GUARDS[i].walk; return w.length > 1 ? [...w, w[0]] : null; };
+/** Where every hound runs next, in red, and once the bridge is whole the line of the Crossbowman's arrow. It's drawn from the position on the board, so it's always what will happen if you wait. */
+function redLines(V) {
+  let squares = "", lines = ""; const mid = s => [s % 11 + .5, (s / 11 | 0) + .5], tint = s => { squares += `M${s % 11} ${s / 11 | 0}h1v1h-1z`; };
+  const line = (from, to, start, thin) => { const [x, y] = mid(from), [a, b] = mid(to), l = Math.hypot(a - x, b - y), ux = (a - x) / l, uy = (b - y) / l, end = V.b[to] ? .46 : .2, ex = a - ux * end, ey = b - uy * end; lines += `<path class="${thin ? "thin" : ""}" d="M${x + ux * start} ${y + uy * start}L${ex - ux * .2} ${ey - uy * .2}"/><path class="tip" transform="translate(${ex} ${ey}) rotate(${Math.atan2(uy, ux) * 180 / Math.PI})" d="M.04 0-.3-.19-.22 0-.3.19z"/>`; };
+  D.hounds(V).forEach((s, i) => { const way = D.path(V, i); if (!way.length) return; way.forEach(tint); line(s, way.at(-1), V.b[s] === D.HUGE ? .62 : .4); });
+  if (mended(V)) { const way = D.bolt(V); way.forEach(tint); if (way.length && V.b[way.at(-1)] <= 3 && V.b[way.at(-1)]) line(D.DOOR, way.at(-1), .4, true); }
+  return squares ? `<svg class="reds" viewBox="0 0 11 11"><path class="tint" d="${squares}"/></svg><svg class="reds over" viewBox="0 0 11 11">${lines}</svg>` : "";
+}
 /** Every square where an enemy (or only the one you tapped) could take a hero on its next turn. Under an enemy: it could take back. */
 function risky(only = -1) {
   const V = shown(), out = new Set();
+  if (HUNT) { D.hounds(V).forEach((s, i) => { if (only < 0 || s === only) for (const t of D.path(V, i)) out.add(t); }); if (mended(V) && (only < 0 || only === D.DOOR)) for (const t of D.bolt(V)) out.add(t); return out; }
   if (PATROL) { // put a hero on every square, and let the guards have their turn
     const who = step ? step.mid : sel, me = who >= 0 && V.b[who] && V.b[who] <= 3 ? who : D.cells.find(s => V.b[s] === D.WAR || V.b[s] === D.ARC), p = V.b[me], one = guardOn(V, only);
     if (D.GUARDS.every((_, i) => V.men[i * 6] < 0 || mood(V, i) !== D.CHASE || lost(V, i))) return out;
@@ -206,28 +232,40 @@ function draw() {
     const t = thingAt(V, s); if (t) h += `<div class="loot thing ${t.is}" data-thing="${t.is}" ${pos}>${THING[drawnAs(t.is)]}</div>`;
     if (ESCAPE) for (const [i, q] of D.THINGS.entries()) if (!D.has(V, i)) { if (q.cell === s) h += `<div class="captive" data-thing="cell" ${pos}>${img(PIC[{ W: 1, A: 2, Z: 3 }[q.frees]])}</div>`; else if (q.opens && !t && FLOOR().map[s / 11 | 0][s % 11] === q.opens) h += `<div class="thing" ${pos}>${THING.gate}</div>`; }
     if (!p && V.chest === s) h += `<div class="loot" data-loot ${pos}>${img("chest")}</div>`;
-    if (!p) continue;
-    const w = guardOn(V, s), shield = (p === D.WAR || p === D.UWAR) && held !== s && QUEST.shield !== false ? shieldArc(p === D.WAR ? V.face : V.uface, p === D.WAR ? undefined : "#57d58a") : w >= 0 && FLOOR().shields?.includes("s") && p === D.SKE ? shieldArc(D.facing(V, w), "#c3cbe6") : "", own = D.powerOf(p), daze = dazed(V, s);
-    h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${daze ? " dazed" : ""}${aim.has(s) ? " aim" : ""}${held === s ? " holds" : ""}${s === me ? " up" : ""}" ${pos}>${img(PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}${w >= 0 ? lantern(D.facing(V, w)) + sign(V, w) : ""}${own ? staff(Math.min(V.rest[p], own.recharge), `gem${s}`) : ""}${daze ? `<b class="daze">${daze}</b>` : ""}</div>`;
+    if (HUNT) for (const [i, q] of D.THINGS.entries()) if (q.blocks && D.has(V, i) && q.blocks.some(([r, c]) => r * 11 + c === s)) h += `<div class="thing shut ${s % 11 === 0 ? "left" : (s / 11 | 0) === FLOOR().map.length - 1 ? "low" : "right"}" ${pos}>${THING.shut}</div>`;
+    if (!p) continue; const hound = p === D.HOUND || p === D.HUGE, way = hound && !V.stun[s] ? D.path(V, D.hounds(V).indexOf(s)).at(-1) ?? s : s, side = p === D.HOUND && (way / 11 | 0) === (s / 11 | 0) ? Math.sign(way - s) : 0;
+    const w = guardOn(V, s), shield = (p === D.WAR || p === D.UWAR) && held !== s && bears(V) ? shieldArc(p === D.WAR ? V.face : V.uface, p === D.WAR ? undefined : "#57d58a") : w >= 0 && FLOOR().shields?.includes("s") && p === D.SKE ? shieldArc(D.facing(V, w), "#c3cbe6") : "", own = D.powerOf(p), daze = dazed(V, s);
+    h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${daze ? " dazed" : ""}${aim.has(s) ? " aim" : ""}${held === s ? " holds" : ""}${s === me ? " up" : ""}${hound ? p === D.HUGE ? " huge" : side ? side < 0 ? " left" : "" : "" : ""}" ${pos}>${img(side ? "hound-side" : PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}${w >= 0 ? lantern(D.facing(V, w)) + sign(V, w) : ""}${own ? staff(Math.min(V.rest[p], own.recharge), `gem${s}`) : ""}${daze ? `<b class="daze">${daze}</b>` : ""}</div>`;
   }
   const walk = !step && guardOn(V, sel) >= 0 ? roundOf(guardOn(V, sel)) : null; if (W.next.length && !busy) h += `<svg class="next" viewBox="0 0 11 11">${W.next.map(arrow).join("")}</svg>`;
   if ((path || walk) && !busy) h = `<svg class="path" viewBox="0 0 11 11"><polyline points="${(walk ?? path).map(s => `${s % 11 + .5},${(s / 11 | 0) + .5}`).join(" ")}"/></svg>` + h;
   if (PATROL && !won) { const seek = [...new Set(D.GUARDS.flatMap((_, i) => V.men[i * 6] >= 0 && lost(V, i) && V.men[i * 6] !== V.men[i * 6 + 5] ? [V.men[i * 6 + 5]] : []))]; // where they saw you last
     h = `<svg class="cones${$("men").querySelector(".cones.away") ? " back" : ""}" viewBox="0 0 11 11"><defs><radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffd263" stop-opacity=".68"/><stop offset="1" stop-color="#ffb63e" stop-opacity=".38"/></radialGradient><radialGradient id="glowline"><stop offset="0" stop-color="#fffbe6" stop-opacity=".95"/><stop offset=".3" stop-color="#ffeeb0" stop-opacity=".7"/><stop offset="1" stop-color="#ffe08a" stop-opacity=".45"/></radialGradient></defs>${D.GUARDS.map((_, i) => cone(V, i)).join("")}${seek.map(s => `<circle class="seek" cx="${s % 11 + .5}" cy="${(s / 11 | 0) + .5}" r=".34"/>`).join("")}</svg>` + h; }
+  if (HUNT) { $("board").classList.toggle("mended", mended(V)); if (!won && !busy) h = redLines(V) + h; }
   $("men").innerHTML = h;
-  drawClock(); $("foes").textContent = D.cells.filter(s => V.b[s] > 3).length;
+  drawClock(); $("foes").textContent = HUNT ? mended(V) ? D.tale(V).left + D.tale(V).n : D.tale(V).took : D.cells.filter(s => V.b[s] > 3).length; if (HUNT) $("foes").nextElementSibling.textContent = mended(V) ? "hounds left" : "taken";
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", !BACKS[level] && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? FIRST], carrying = p && held === me, daze = p ? dazed(V, me) : 0;
-  const pic = p ? PIC[p] : looking ?? FIRST, short = ESCAPE && p === D.WAR && !armed(V) ? w.bare : guardOn(V, me) >= 0 && lost(V, guardOn(V, me)) ? w.search : guardOn(V, me) >= 0 && after(guardOn(V, me)) ? w.hunt : w.short;
+  const pic = p ? PIC[p] : looking ?? FIRST, short = p === D.WAR && (ESCAPE && !armed(V) || HUNT && !D.bears(V)) ? w.bare : !p && mended(V) && w.mended ? w.mended : guardOn(V, me) >= 0 && lost(V, guardOn(V, me)) ? w.search : guardOn(V, me) >= 0 && after(guardOn(V, me)) ? w.hunt : w.short;
   $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : daze ? `Stunned for ${daze} more turn${daze === 1 ? "" : "s"}. You can still take it.` : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
   drawPower(me); $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news === idle() && tellPower() || news;
 }
 let news = "";
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
-const stage = () => done() ? 0 : PATROL ? D.GUARDS.some((_, i) => G.men[i * 6] >= 0 && after(i)) ? 2 : 1 : !G.lifted ? 1 : G.lifted <= GUEST.after ? 2 : 3;
+const stage = () => done() ? 0 : HUNT ? mended(G) ? 3 : D.hounds(G).length ? 2 : 1 : PATROL ? D.GUARDS.some((_, i) => G.men[i * 6] >= 0 && after(i)) ? 2 : 1 : !G.lifted ? 1 : G.lifted <= GUEST.after ? 2 : 3;
+/** The same on the run from a pack. */
+function idleHunt() {
+  const T = D.tale(G), hit = [...D.threats(G)].map(s => nameOf(G.b[s])), name = hit.length > 1 ? hit.slice(0, -1).join(", ") + " and " + hit.at(-1) : hit[0];
+  if (hit.length) return hit.some(s => D.hounds(G).some((_, i) => D.path(G, i).at(-1) === s)) ? `A hound is about to get your ${name}` : `Your ${name} ${hit.length > 1 ? "are" : "is"} in danger`;
+  if (mended(G)) { const here = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => G.b[s]); return here.length === 1 ? "Now bring the Wizard across" : G.b[D.DOOR] === D.BOW ? "Across the bridge! The shield first, the Wizard last" : "The Crossbowman is gone. Get across!"; }
+  if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}The hounds are coming. Your shield first, or the gate?`;
+  const has = is => D.THINGS.some((t, i) => t.is === is && D.has(G, i)); if (D.cells.some(s => G.b[s] === D.HUGE)) return "The huge hound! You can't take it";
+  return !has("shield") && !has("fence") ? "Your shield, or the gate?" : has("shield") && has("fence") ? "Take every hound you can. Each one is one less later" : has("shield") ? "You have your shield. Now hold out" : "The gate is shut. Now hold out";
+}
 /** The same for a quest where everybody has to get out. */
 function idleEscape() {
+  if (HUNT) return idleHunt();
   const T = D.THINGS, got = f => T.every((t, i) => !t[f] || D.has(G, i)), has = is => T.every((t, i) => t.is !== is || D.has(G, i)), clock = !past.length && CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : "";
   if (G.out) return `Your ${G.out >> D.WAR & 1 ? "Warrior" : "Archer"} is out. Now get the ${G.out >> D.WAR & 1 ? "Archer" : "Warrior"} to the gate`;
   const key = has("key");
@@ -253,7 +291,7 @@ async function show(m, from, slow) {
   if (m.kind === D.WAIT) return; const p = G.b[m.from], ms = slow ? 260 : 190, el = man(from); el?.classList.add("up");
   if (m.kind === D.SHOOT) {
     const fire = p === D.DRA; hear(fire ? "fire-breath" : "launch-arrow"); const f = document.createElement("div"); f.className = fire ? "ball" : "fly"; if (!fire) f.innerHTML = `<svg viewBox="0 0 24 24" style="rotate:${m.dir * 45}deg"><path d="M12 22V3M8 7l4-5 4 5M9 22l3-3 3 3" stroke-width="2.4"/></svg>`; Object.assign(f.style, at(m.from)); $("men").append(f);
-    await slide(f, m.from, m.to, 300); f.remove(); drop(m.to); hear(fire ? "hit-fire" : "capture"); return wait(200);
+    await slide(f, m.from, m.to, 300); f.remove(); if (m.spares) return; drop(m.to); hear(fire ? "hit-fire" : "capture"); return wait(200);
   }
   if (m.kind === D.BURST) return burstShow(m.from); if (m.kind === D.LIFT) { hear("raise"); return wait(380); }
   if (from === m.to) return; // the Warrior stays after one step
@@ -273,27 +311,29 @@ function tell(m, g) {
   if (had === m.from && m.to === D.HOME) return "The chest is back where it started"; return lost ? `The ${who} ${m.kind === D.SHOOT ? p === D.DRA ? "burned" : "shot" : "took"} your ${lost}` : "";
 }
 async function commit(n) {
-  const m = D.dec(n), from = step ? step.mid : m.from, slow = G.turn === 1; busy = true; const line = tell(m, G), back = D.cells.map(s => G.turn && G.rest[G.b[s]] === 1 && D.powerOf(G.b[s]) ? s : -1).find(s => s >= 0), mineBefore = D.carrier(G), hits = [];
+  const mine = run, m = D.dec(n), from = step ? step.mid : m.from, slow = G.turn === 1; busy = true; const line = tell(m, G), back = D.cells.map(s => G.turn && G.rest[G.b[s]] === 1 && D.powerOf(G.b[s]) ? s : -1).find(s => s >= 0), mineBefore = D.carrier(G), hits = [];
   if (step?.hit) hits.push(step.mid);
   if (m.mid >= 0 && D.kindOf(G.b[m.from]) !== D.ASS && G.b[m.mid]) hits.push(m.mid); if (m.kind !== D.LIFT && m.to !== m.from && G.b[m.to]) hits.push(m.to);
   sel = -1; const was = step; step = null; for (const u of $("floor").querySelectorAll("u,.sel,.risk")) u.remove();
   if (m.kind === D.BURST) $("say").textContent = line;
-  const before = stage(), hadGot = G.got, moods = PATROL ? D.GUARDS.map((_, i) => lost(G, i) ? 9 : mood(G, i)) : [], told = PATROL && slow ? D.rounds(D.clone(G), []) : null, walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await (told ? patrol(told) : show(m, from, slow)); D.play(G, n); past.push(n); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
+  const before = stage(), hadGot = G.got, moods = PATROL ? D.GUARDS.map((_, i) => lost(G, i) ? 9 : mood(G, i)) : [], pack = HUNT && slow ? D.hunt(D.clone(G), []) : null, told = pack ? pack.find(x => x[0] === "guards")?.[1] ?? [] : PATROL && slow ? D.rounds(D.clone(G), []) : null, walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await (pack ? chase(pack) : told ? patrol(told) : show(m, from, slow)); if (mine !== run) return; /* the level was started again meanwhile */ D.play(G, n); past.push(n); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
   for (const s of new Set(hits)) { trail = trail.filter(t => t[0] !== s); trail.push([s, "hit"]); }
   if (told) for (const t of told) if (t[3] === 1 || t[3] === 2) trail.push([t[2], "hit"]);
+  if (pack) { trail = []; for (const x of pack) if (x[0] === "run") { trail.push([x[1], "was"]); if (x[3] === "took") trail.push([x[4], "hit"]); } }
   const c = D.carrier(G); if (c >= 0 && c !== mineBefore && mineBefore !== m.from) hear("sparkle");
   const ready = back !== undefined && D.powerOf(G.b[back]) && !G.rest[G.b[back]] ? `Your ${nameOf(G.b[back])}'s staff is ready again` : ""; if (ready) hear("sparkle", .3);
-  news = line || ready || (PATROL ? heard(moods, told, hits.length > 0 && m.kind === D.MOVE || D.THINGS.some((t, j) => t.loud && D.has(G, j) && !(hadGot >> j & 1))) : "") || idle(); keep(); const now = stage();
+  news = line || ready || (pack ? barks(pack) : "") || (PATROL && !(HUNT && (done() || pack?.some(x => x[0] === "light"))) ? heard(moods, told, hits.length > 0 && m.kind === D.MOVE || D.THINGS.some((t, j) => t.loud && D.has(G, j) && !(hadGot >> j & 1))) : "") || idle(); keep(); const now = stage();
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
-    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); await armedScene(QUEST); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
+    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); await armedScene(QUEST); } else if (t) { hear("sparkle"); toast(t.got ? t.got : t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
   }
   if (!PATROL && now === 2 && before === 1 || !PATROL && now === 3 && before < 3) { // a new stage of the story
     draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === D.DRA); if (now === 3 && guest) guest.style.visibility = "hidden";
     await wait(250); if (now === 2) await liftedScene(QUEST); else { await landedScene(QUEST); if (guest) { guest.style.visibility = ""; guest.classList.add("lands"); hear("capture"); await wait(550); } }
   }
+  const lit = pack?.find(x => x[0] === "light"); if (lit) await lightCame(lit);
   busy = false; draw();
-  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? ESCAPE ? "You're both out!" : "You're out!" : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); return ending(end, told?.some(t => t[3] === 2)); }
+  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? SAY.out ?? (ESCAPE ? "You're both out!" : "You're out!") : SAY.caught ? SAY.caught : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); return ending(end, pack ? pack.find(x => x[3] === "took")?.[0] ?? "guard" : told?.some(t => t[3] === 2)); }
   if (G.turn === 1) foes(); else { const all = D.moves(G); if (all.length === 1 && D.dec(all[0]).kind === D.WAIT) commit(all[0]); }
 }
 
@@ -307,6 +347,38 @@ async function patrol(told) {
     if (kind === 2) await show({ kind: D.SHOOT, from, to, dir: D.near[from].findIndex((_, d) => { for (let t = D.near[from][d]; t >= 0; t = D.near[t][d]) if (t === to) return true; return false; }) }, from); else { el?.classList.add("up"); await slide(el, from, to, 230); drop(to); hear("capture"); }
   } }));
   if (steps) hear("move", .3);
+}
+/** The pack's turn: every hound runs its line, one just after the other, and the first one that reaches a hero stops the show. */
+async function chase(told) {
+  $("men").querySelectorAll(".reds,.next").forEach(e => e.remove()); let going = [];
+  const run = async (from, to, more) => { const el = man(from); if (!el || from === to) return; el.removeAttribute("data-p"); el.classList.add("up", "runs"); const n = Math.max(Math.abs((from / 11 | 0) - (to / 11 | 0)), Math.abs(from % 11 - to % 11)); await slide(el, from, to, 130 + n * 55); el.dataset.p = to; if (!more) el.classList.remove("runs"); };
+  /** Up against whoever is in the way, and back. */
+  const leap = async (s, t) => { const el = man(s); if (!el?.animate || calm) return; const x = (t % 11 - s % 11) * 62, y = ((t / 11 | 0) - (s / 11 | 0)) * 62; await el.animate([{ translate: "0 0" }, { translate: `${x}% ${y}%` }], { duration: 110, easing: "ease-in" }).finished.catch(() => {}); el.animate([{ translate: `${x}% ${y}%` }, { translate: "0 0" }], { duration: 190, easing: "ease-out" }); };
+  for (const [kind, from, to, what, at] of told) {
+    if (kind === "run" && !what) { going.push(run(from, to)); hear("move", .22); await wait(70); continue; }
+    if (kind === "come") { await Promise.all(going); going = []; newcomer2(from, to); await wait(60); continue; }
+    if (kind === "kept") { await Promise.all(going); going = []; if (!chase.told) { chase.told = true; toast("A hound turned back at your gate"); } continue; }
+    await Promise.all(going); going = []; if (kind === "light") return;
+    if (kind === "guards") { await patrol(from); continue; }
+    if (kind === "bolt") await show({ kind: D.SHOOT, from, to, dir: 4, spares: true }, from);
+    else { await run(from, to, true); await leap(to, at); }
+    const t = kind === "bolt" ? to : at; if (what === "blocked") { hear("move", .9); hear("capture", .3); ping(t); await wait(260); } else { hear("capture"); if (told.some(x => x[0] === "light")) { man(t)?.classList.add("fallen"); await wait(650); } else drop(t); }
+  }
+  await Promise.all(going);
+}
+/** The shield rings. */
+function ping(s) { const e = document.createElement("div"); e.className = "ping"; Object.assign(e.style, at(s)); $("men").append(e); setTimeout(() => e.remove(), 500); }
+function newcomer2(s, p) { const e = document.createElement("div"); e.className = `foe comes${p === D.HUGE ? " huge" : ""}`; e.dataset.p = s; e.innerHTML = img(PIC[p]); Object.assign(e.style, at(s)); $("men").append(e); hear(p === D.HUGE ? "raise" : "move", p === D.HUGE ? .7 : .2); }
+/** What the pack just did, in one line. */
+function barks(told) {
+  const huge = told.some(x => x[0] === "come" && x[2] === D.HUGE); if (huge) return "A huge hound! Nobody can take it";
+  if (told.some(x => x[3] === "blocked" && x[0] === "bolt")) return "The shield stopped the arrow";
+  if (told.some(x => x[3] === "blocked")) return "It ran into the shield. It's stunned for 2 turns"; return "";
+}
+/** The first hero is down, and then the light comes: dark for a moment, the burst, the story, and everybody is up again. */
+async function lightCame([, fell, wiz]) {
+  $("toast")?.classList.remove("on"); $("say").textContent = ""; $("app").classList.add("dark"); music(0); await wait(700); const e = document.createElement("div"); e.className = "hero comes"; e.dataset.p = wiz; e.innerHTML = img("wiz"); Object.assign(e.style, at(wiz)); $("men").append(e); await wait(420);
+  $("app").classList.remove("dark"); $("app").classList.add("flash"); await burstShow(wiz); draw(); $("app").classList.remove("flash"); await wait(250); await lightScene(QUEST); toast(SAY.up ?? `Your ${nameOf(G.b[fell])} is back on his feet`);
 }
 /** Somebody comes in by the gate to take over a round. */
 function newcomer(i, s) { const e = document.createElement("div"); e.className = "foe"; e.innerHTML = img(PIC[D.GUARDS[i].p]); Object.assign(e.style, at(s)); $("men").append(e); return e; }
@@ -347,6 +419,8 @@ function nearest(e) {
 let refused = -1; function whyNot(s) {
   const V = shown(), from = step ? step.mid : sel, steps = step ? 1 : 2; if (sel < 0 || G.b[sel] !== D.WAR || !(V.b[s] > 3) || Math.max(Math.abs(s % 11 - from % 11), Math.abs((s / 11 | 0) - (from / 11 | 0))) > steps || marks().has(s)) return "";
   const sword = ESCAPE ? D.THINGS.findIndex(t => t.arms) : -1; if (sword >= 0 && !D.has(G, sword)) return "He can't attack until he has his sword";
+  if (HUNT && V.b[s] === D.HUGE && !V.stun[s]) return "Nobody can take the huge hound. Only light stops it";
+  if (HUNT && s === D.DOOR && !mended(V)) return "The bridge is broken";
   if (D.dist[from][s] > steps) return "He's too many steps away. There's a wall between you";
   if (guardOn(V, s) >= 0 ? QUEST.shields?.includes(V.b[s] === D.BOW ? "x" : "s") : D.kindOf(V.b[s]) === D.WAR) return "His shield stops you from here. Get beside him or behind him";
   return "You can't reach him from here this turn";
@@ -362,7 +436,7 @@ function tap(s) {
     if (!go) return commit(twoSteps(list).get(s)); const next = G.b[sel] === D.WAR ? list.filter(x => D.dec(x).mid === s) : []; if (!next.length) return commit(go); return firstStep(go, next, s);
   }
   looking = null; const p = G.b[s]; if (p && D.burst(G, s) && sel !== s) knowPower();
-  if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR ? "door" : thingAt(G, s)?.is ?? (ESCAPE && D.closed(G, true, s) ? D.THINGS.find((t, i) => t.cell === s && !D.has(G, i)) ? "cell" : "bar" : null); }
+  if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR || HUNT && D.isOpen(s) && (s / 11 | 0) < 4 ? "door" : thingAt(G, s)?.is ?? (ESCAPE && D.closed(G, true, s) ? D.THINGS.find((t, i) => t.cell === s && !D.has(G, i)) ? "cell" : "bar" : null); }
   draw();
 }
 async function firstStep(go, next, mid) {
@@ -417,7 +491,7 @@ function guide() {
 }
 /** A small open floor that shows where a piece goes and what it can take, worked out by the rules themselves. */
 function reach(kind) {
-  const p = PIC.indexOf(kind); if (p < 1) return ""; const open = { map: Array(7).fill(".......") }, mid = 3 * 11 + 3, foe = p <= 3 ? D.SKE : D.ARC, kinds = new Set(); let h = "";
+  const p = PIC.indexOf(kind); if (p < 1 || p >= D.HOUND || HUNT && p === D.BOW) return ""; const open = { map: Array(7).fill(".......") }, mid = 3 * 11 + 3, foe = p <= 3 ? D.SKE : D.ARC, kinds = new Set(); let h = "";
   D.load(open); const blank = () => { const g = D.start(open); g.b[mid] = p; g.face = 0; g.turn = p <= 3 ? 0 : 1; return g; };
   const walk = new Set(), hit = new Map(), a = []; D.movesFrom(blank(), mid, a); a.forEach(n => walk.add(D.dec(n).to));
   for (const s of D.cells) if (s !== mid) { const g = blank(); g.b[s] = foe; const b = []; D.movesFrom(g, mid, b); for (const n of b) { const m = D.dec(n); if (m.to === s) hit.set(s, m.kind === D.SHOOT ? "s" : "c"); } }
@@ -432,10 +506,10 @@ function card(kind, fromGuide) {
 }
 function ending(won, shot) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = HOST.levels[HOST.levels.indexOf(level) + 1], fell = G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", lost = ESCAPE ? `${shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
-  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
-    : `${img(ESCAPE ? shot ? PIC[D.BOW] : "ske" : "chest")}<h2>${late ? "Time's up" : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
-  $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="word"><span>What did you think?</span><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
+  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", lost = ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "run" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
+  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${SAY.wonHead ? SAY.wonHead : ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
+    : `${img(HUNT ? shot === "bolt" ? "bow" : shot === "guard" ? "ske" : "hound" : ESCAPE ? shot ? PIC[D.BOW] : "ske" : "chest")}<h2>${late ? "Time's up" : SAY.lostHead ? SAY.lostHead : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
+  $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="rate" role="group" aria-label="Rate ${QUEST.name}"><span>What did you think?</span>${prisms()}</div><div class="word"><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
 }
 /** One to five prisms. A tap opens the app's own box, which asks the rest. */
 const LIGHT = ["#f3b0a8", "#edd39a", "#a9dfb4", "#93cdf0", "#cdb4f0"], prisms = () => LIGHT.map((c, i) => `<button data-rate="${i + 1}" style="--c:${c}" aria-label="${i + 1} out of 5"><svg viewBox="0 0 24 24"><path d="M11 3 2.6 18.4 14.4 21.2Z"/><path d="M11 3 14.4 21.2 21.4 16.4Z"/></svg></button>`).join("");
@@ -472,12 +546,12 @@ const OPENING = `${SAVE}:opening`, seenOpening = () => { try { return !!localSto
 /** The painted opening once more, over the board. */
 async function watchOpening() { if (busy) return; const s = $("scene"); held = true; drawClock(); const was = SOUND.stage; music(0); await openingScene(QUEST); s.hidden = true; held = false; drawClock(); music(was || stage()); }
 const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
-const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)), go: s => s === target(), rest: () => false };
+const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, bridge: s => FLOOR().map[s / 11 | 0]?.[s % 11] === "=" && D.near[s][0] >= 0 && D.near[D.near[s][0]][0] === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", shield: s => thingAt(G, s)?.is === "shield", fence: s => thingAt(G, s)?.is === "fence", red: s => D.hounds(G).some((_, i) => D.path(G, i).includes(s)), light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)), go: s => s === target(), rest: () => false };
 const target = () => { const [r, c] = QUEST.intro[lesson.at].at; return r * 11 + c; };
 async function startLesson() {
   while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
   lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
-  if (QUEST.intro.some(x => x.at)) board = "easy"; G = D.start(QUEST, board ?? level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
+  if (QUEST.intro.some(x => x.at)) board = QUEST.levels?.first ? "first" : "easy"; G = D.start(QUEST, board ?? level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
   $("app").classList.add("learning"); $("info").hidden = true; $("lesson").hidden = false; draw();
 }
 function endLesson() {
@@ -488,18 +562,19 @@ function endLesson() {
 function nextStep() { if (busy) return; sel = -1; if (lesson.quit || ++lesson.at >= QUEST.intro.length) return endLesson(); trail = []; draw(); if (QUEST.intro[lesson.at].on === "rest") rest(); }
 /** One real turn of the lesson: the hero goes to `to`, or stays, and then the guards have theirs. */
 async function lessonTurn(to = -1) {
-  const n = D.moves(G).find(x => { const m = D.dec(x); return to < 0 ? m.kind === D.WAIT : m.to === to && m.kind === D.MOVE; }), m = D.dec(n); busy = true;
+  const by = QUEST.intro[lesson.at].by, list = D.moves(G).filter(x => !by || to < 0 || G.b[D.dec(x).from] === { W: 1, A: 2, Z: 3 }[by]); if (by) list.sort((a, b) => D.dec(a).mid - D.dec(b).mid);
+  const n = list.find(x => { const m = D.dec(x); return to < 0 ? m.kind === D.WAIT : m.to === to && m.kind === D.MOVE; }), m = D.dec(n); busy = true;
   for (const e of $("floor").querySelectorAll(".here")) e.remove();
-  await show(m, m.from); D.play(G, n); draw(); await wait(to < 0 ? 60 : 320); const told = D.rounds(D.clone(G), []); await patrol(told); D.play(G, D.moves(G)[0]); busy = false; draw();
+  await show(m, m.from); D.play(G, n); draw(); await wait(to < 0 ? 60 : 320); if (HUNT) await chase(D.hunt(D.clone(G), [])); else await patrol(D.rounds(D.clone(G), [])); D.play(G, D.moves(G)[0]); busy = false; draw();
 }
 async function rest() { const mine = lesson; for (let i = 0; i < 16 && lesson === mine && !mine.quit && D.GUARDS.some((_, i) => after(i)); i++) { await wait(260); if (lesson !== mine) return; await lessonTurn(); } if (lesson === mine && mine.quit) endLesson(); }
 /** Lights up what the step is about and says it. */
 function drawLesson() {
   const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0, turn = now.on === "go" || now.on === "rest";
   $("say").textContent = ""; $("men").classList.toggle("shows", shows);
-  for (const e of $("men").children) e.classList.toggle("dim", !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !turn && !(e.dataset.p ? IS[now.on === "light" ? "enemy" : now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
-  const shine = now.on === "light" || turn; $("floor").classList.toggle("shine", shine);
-  if (!now.then && now.on !== "light" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
+  for (const e of $("men").children) e.classList.toggle("dim", !(HUNT && (e.classList.contains("reds") || e.classList.contains("foe") && now.on === "red" && !(+e.dataset.p === D.DOOR || guardOn(G, +e.dataset.p) >= 0))) && !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !turn && !(e.dataset.p ? IS[now.on === "light" ? "enemy" : now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
+  const shine = now.on === "light" || turn && !HUNT; $("floor").classList.toggle("shine", shine);
+  if (!now.then && now.on !== "light" && now.on !== "red" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
   const last = lesson.at === all.length - 1, go = shows || !now.then && now.on !== "go" && !(now.on === "rest" && (busy || D.GUARDS.some((_, i) => after(i))));
   $("lesson").innerHTML = `<p role="status">${shows ? now.then : now.say}</p><div><span aria-label="Step ${lesson.at + 1} of ${all.length}">${all.map((_, i) => `<b${i <= lesson.at ? ` class="on"` : ""}></b>`).join("")}</span>
     <button data-learn="skip">Skip</button>${go ? `<button class="on" data-learn="next">${last ? "Start" : "Next"}</button>` : ""}</div>`;
@@ -529,9 +604,9 @@ addEventListener("message", e => {
 
 // ---- Begin ----
 for (const src of Object.values(HOST.chests)) new Image().src = src; // so the prize is there even if the connection goes
-if (QUEST.look) document.body.classList.add(QUEST.look);
+if (QUEST.look) document.body.classList.add(...QUEST.look.split(" "));
 if (ESCAPE) { const bar = document.createElement("div"); bar.id = "bar"; bar.append(...["turns", "danger", "back", "foes"].map(id => $(id).closest(".corner"))); $("fit").after(bar);
-  if (PATROL) { const w = document.createElement("button"); w.id = "wait"; w.className = "corner"; w.innerHTML = `<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span>`; w.onclick = pause; $("foes").closest(".corner").hidden = true; $("back").before(w); } } // the board fills its corners here
+  if (PATROL) { const w = document.createElement("button"); w.id = "wait"; w.className = "corner"; w.innerHTML = `<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span>`; w.onclick = pause; $("foes").closest(".corner").hidden = !HUNT; $("danger").hidden = HUNT; $("back").before(w); } } // the board fills its corners here
 document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro
 { const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : "easy"; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing() && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();

@@ -6,12 +6,14 @@ export const Dungeon = (() => {
   const DR = [-1, -1, 0, 1, 1, 1, 0, -1], DC = [0, 1, 1, 1, 0, -1, -1, -1]; // up, then clockwise
   const WIDE = 11, N = 121; let HOME = 0, DOOR = 0; // the chest's own square, and the way out
   // Heroes 1 to 3. Enemies 4 to 13. 8, 9 and 10 are heroes raised by the Necromancer, 11 and 12 raised enemies.
-  const WAR = 1, ARC = 2, WIZ = 3, SKE = 4, NEC = 5, ASS = 6, LICH = 7, UWAR = 8, UARC = 9, UWIZ = 10, USKE = 11, UASS = 12, DRA = 13, BOW = 14; // BOW: the Crossbowman
+  const WAR = 1, ARC = 2, WIZ = 3, SKE = 4, NEC = 5, ASS = 6, LICH = 7, UWAR = 8, UARC = 9, UWIZ = 10, USKE = 11, UASS = 12, DRA = 13, BOW = 14, HOUND = 15, HUGE = 16; // BOW: the Crossbowman
   const kindOf = p => p < 8 ? p : p < 11 ? p - 7 : p === USKE ? SKE : p >= DRA ? p : ASS;
-  const RAISE = [0, UWAR, UARC, UWIZ, USKE, 0, UASS, 0, 0, 0, 0, 0, 0, 0, 0]; // what a fallen piece comes back as
+  const RAISE = [0, UWAR, UARC, UWIZ, USKE, 0, UASS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; // what a fallen piece comes back as
   const MOVE = 0, SHOOT = 1, LIFT = 2, WAIT = 3, BURST = 4; // WAIT: a side with nothing to move lets its turn go by. BURST: a hero's power, written down as a LIFT that stays on its own square
 
-  const LETTER = { W: WAR, A: ARC, Z: WIZ, s: SKE, n: NEC, a: ASS, L: LICH, G: DRA, x: BOW };
+  const LETTER = { W: WAR, A: ARC, Z: WIZ, s: SKE, n: NEC, a: ASS, L: LICH, G: DRA, x: BOW, h: HOUND, H: HUGE };
+  // What blocks everybody: stone, a tree, a rock, a wagon. Water stops walking, but arrows and light go over it.
+  const SOLID = " #TRK", WATER = "~";
   // doorShut: enemies can't stand in the doorway. fly: how far the Dragon goes.
   // slip: the Assassin's strike may pass a square next to a hero he isn't striking. Devan tried true and took it back (Dec 25).
   // bolt: how far the Crossbowman shoots.
@@ -32,17 +34,20 @@ export const Dungeon = (() => {
   const has = (g, i) => (g.got >> i & 1) === 1;
   // The powers of this quest's heroes (see `powers` in dungeons.js), what each square has in view, and whether the enemies know about them.
   let power = [], view = [], blind = false;
+  // air: where arrows and light can go. fly: near, with the water in it.
+  let air, fly = [];
   /** Read a quest's drawing: the walls, the walking distances, the door, the chest and who stands where. */
   function load(quest) {
-    open = new Uint8Array(N); cells = []; near = []; HOME = DOOR = -1; const men = [], spots = {};
+    open = new Uint8Array(N); air = new Uint8Array(N); cells = []; near = []; HOME = DOOR = -1; const men = [], spots = {};
     quest.map.forEach((line, r) => [...line].forEach((ch, c) => {
-      if (ch === " " || ch === "#") return; const s = r * WIDE + c; open[s] = 1; cells.push(s);
+      if (SOLID.includes(ch)) return; const s = r * WIDE + c; air[s] = 1; if (ch === WATER) return; open[s] = 1; cells.push(s);
       if (ch === "D") DOOR = s; else if (ch === "C") HOME = s; else if (LETTER[ch]) men.push([s, LETTER[ch]]); (spots[ch] ??= []).push(s);
     }));
     for (let s = 0; s < N; s++) {
       near.push(new Int8Array(8).fill(-1)); if (!open[s]) continue;
       for (let d = 0; d < 8; d++) { const r = (s / WIDE | 0) + DR[d], c = s % WIDE + DC[d]; if (r >= 0 && r < WIDE && c >= 0 && c < WIDE && open[r * WIDE + c]) near[s][d] = r * WIDE + c; }
     }
+    fly = near; if (cells.length < air.reduce((a, b) => a + b, 0)) fly = near.map((_, s) => Int8Array.from(DR, (y, d) => { const r = (s / WIDE | 0) + y, c = s % WIDE + DC[d]; return air[s] && r >= 0 && r < WIDE && c >= 0 && c < WIDE && air[r * WIDE + c] ? r * WIDE + c : -1; }));
     // A room has bars all around: the only way through is straight across its door square.
     for (const { from, to, door } of quest.rooms ?? []) {
       const inside = s => (s / WIDE | 0) >= from[0] && (s / WIDE | 0) <= to[0] && s % WIDE >= from[1] && s % WIDE <= to[1], way = door[0] * WIDE + door[1];
@@ -60,7 +65,7 @@ export const Dungeon = (() => {
     THINGS = (quest.things ?? []).map(t => ({ ...t, s: spots[t.on][0], cell: t.frees ? spots[t.cell][0] : -1 })); ARMS = THINGS.findIndex(t => t.arms);
     for (const [, p] of men) if (p <= 3) CREW |= 1 << p;
     ALL = CREW; NEED = 0; THINGS.forEach((t, i) => { THING[t.s] = i; if (!t.extra) NEED |= 1 << i; for (const s of spots[t.opens] ?? []) SHUT[s] = i; if (t.frees) { SHUT[t.cell] = i; FREES |= 1 << i; ALL |= 1 << LETTER[t.frees]; } });
-    plan(); post(quest.guards ?? []);
+    scent(quest, spots); plan(); post(quest.guards ?? []);
   }
   /** How far every square is that a light on s reaches in a straight line, any way at all. Stone stops it, pieces don't. 99: out of view. */
   function sight(s) {
@@ -69,7 +74,7 @@ export const Dungeon = (() => {
       const dr = (t / WIDE | 0) - r, dc = t % WIDE - c; let clear = true;
       for (let i = 1; i < 40 && clear; i++) { // 40 looks along the line. One that only brushes the edge of a square goes past
         const y = r + dr * i / 40, x = c + dc * i / 40, a = Math.round(y), b = Math.round(x);
-        if (Math.abs(y - a) <= .46 && Math.abs(x - b) <= .46 && !open[a * WIDE + b]) clear = false;
+        if (Math.abs(y - a) <= .46 && Math.abs(x - b) <= .46 && !air[a * WIDE + b]) clear = false;
       }
       if (clear) far[t] = Math.max(Math.abs(dr), Math.abs(dc));
     }
@@ -113,7 +118,7 @@ export const Dungeon = (() => {
   }
   /** The squares guard i sees now: a triangle in front of him, 1 square wide, then 3, then 5. After somebody he holds his lantern up, and it starts 3 wide. Walls, bars and people block it. */
   function light(g, i, out = []) {
-    const at = i * 6, s = g.men[at]; if (s < 0) return out; const q = now.quest, d = g.men[at + 4], up = g.men[at + 2] === NOTICED || g.men[at + 2] === CHASE, l = (d + 7) % 8, r = (d + 1) % 8;
+    const at = i * 6, s = g.men[at]; if (s < 0 || g.stun[s]) return out; const q = now.quest, d = g.men[at + 4], up = g.men[at + 2] === NOTICED || g.men[at + 2] === CHASE, l = (d + 7) % 8, r = (d + 1) % 8;
     const add = (t, u) => { if (u < 0 || out.includes(u, from) || SHUT[u] >= 0 && !has(g, SHUT[u])) return; out.push(u); if (!g.b[u]) t.push(u); }, from = out.length;
     if (GUARDS[i].beam) { for (let t = near[s][d]; t >= 0; t = near[t][d]) { const n = out.length; add([], t); if (out.length === n || g.b[t]) break; } return out; }
     let row = []; add(row, near[s][d]); if (up && q.raised) for (const e of [l, r]) add(row, near[s][e]);
@@ -124,7 +129,7 @@ export const Dungeon = (() => {
   const toward = (s, t) => { const r = (t / WIDE | 0) - (s / WIDE | 0), c = t % WIDE - s % WIDE; return Math.abs(r) >= Math.abs(c) ? r < 0 ? 0 : 4 : c > 0 ? 2 : 6; };
   /** Does the guard on t have his shield in the way of something that comes in direction d? */
   function guarded(g, t, d) {
-    if (!GUARDS.length || !now.quest.shields?.includes(g.b[t] === BOW ? "x" : "s")) return false;
+    if (!GUARDS.length || g.stun[t] || !now.quest.shields?.includes(g.b[t] === BOW ? "x" : "s")) return false;
     for (let i = 0; i < GUARDS.length; i++) if (g.men[i * 6] === t) { const x = (d + 4 - g.men[i * 6 + 4] + 8) % 8; return x <= 1 || x === 7; }
     return false;
   }
@@ -148,7 +153,7 @@ export const Dungeon = (() => {
   /** The guards' whole turn, played on g. Says what each of them did, for the screen: [guard, from, to, 0 step 1 took 2 shot]. */
   function rounds(g, told = null) {
     for (let i = 0; i < GUARDS.length; i++) {
-      const at = i * 6, w = GUARDS[i]; let s = g.men[at]; if (s < 0) { relieve(g, i, told); continue; } const mode = g.men[at + 2];
+      const at = i * 6, w = GUARDS[i]; let s = g.men[at]; if (s < 0) { relieve(g, i, told); continue; } if (HUNT && calm(g, s)) continue; const mode = g.men[at + 2];
       const go = (t, to) => { told?.push([i, s, t, 0]); const d = near[s].indexOf(t); g.men[at + 4] = d & 1 ? toward(s, to) : d; g.b[s] = 0; g.b[t] = w.p; g.men[at] = s = t; };
       /** One step closer to a square, or false. */
       const step = to => { const slant = w.p === BOW && !w.beam, R = slant ? dist[to] : hops(to); let best = -1; for (let d = slant ? 1 : 0; d < 8; d += 2) { const t = near[s][d]; if (t >= 0 && !g.b[t] && t !== DOOR && !closed(g, false, t) && R[t] < R[s] && (best < 0 || R[t] < R[best])) best = t; } if (best >= 0) go(best, to); return best >= 0; };
@@ -159,7 +164,7 @@ export const Dungeon = (() => {
       if (mode === NOTICED && !w.beam) { g.men[at + 2] = CHASE; if (now.quest.shout && !g.men[at + 3]) noise(g, g.men[at + 5]); continue; } // he shouts, that's his turn
       if (mode === CHASE && !w.beam && !g.men[at + 3]) { // he sees a hero
         const h = g.men[at + 5], R = reach(w.p, h), can = () => R[s] === 0 && g.b[h] && g.b[h] <= 3 && (w.p !== BOW || clear(g, s, h));
-        const strike = () => { told?.push([i, s, h, w.p === BOW ? 2 : 1]); fall(g, h); if (w.p !== BOW) { g.b[s] = 0; g.b[h] = w.p; g.men[at] = s = h; } };
+        const strike = () => { told?.push([i, s, h, w.p === BOW ? 2 : 1]); if (HUNT) { down(g, h, told); return; } fall(g, h); if (w.p !== BOW) { g.b[s] = 0; g.b[h] = w.p; g.men[at] = s = h; } };
         if (can()) { strike(); continue; }
         let took = false; for (let k = w.p === BOW ? 1 : now.quest.pace ?? 1; k > 0 && !took; k--) {
           let best = -1; for (let d = w.p === BOW ? 1 : 0; d < 8; d += 2) { const t = near[s][d]; if (t < 0 || g.b[t] || t === DOOR || closed(g, false, t)) continue; if (R[t] < R[s] && (best < 0 || R[t] < R[best])) best = t; }
@@ -191,16 +196,118 @@ export const Dungeon = (() => {
   /** Nobody between the Crossbowman and who he aims at? */
   function clear(g, s, h) { for (let d = 0; d < 8; d += 2) for (let t = near[s][d], i = 1; t >= 0 && i <= RULES.bolt; t = near[t][d], i++) { if (t === h) return true; if (g.b[t]) break; } return false; }
 
+  // ---- The hunt (see hunt in dungeons.js) ----
+  // Hounds have no choices either. Each one shows where it runs next: a straight line towards the nearest hero, and after your
+  // move it runs exactly that line and takes whoever is on it. Three numbers a hound in g.pack: its square, the way it runs and
+  // where it means to stop (-1: nowhere). g.tale counts the rest: the act (1 until the first hero falls, then 2), the hounds on
+  // the board, how many are still to come, how many you took, your turns, the turn of the light, huge hounds so far, the gate whose
+  // turn it is, and who fell first.
+  const PACK = 40, ACT = 0, N_ = 1, LEFT = 2, TOOK = 3, TURN = 4, LIGHT = 5, BIG = 6, GATE = 7, FELL = 8;
+  let HUNT = null, RUINS, LAST = 0, SHIELD = -1, BLOCKS = [], RUNS = [], calmed = null;
+  const spot = ([r, c]) => r * WIDE + c;
+  function scent(quest, spots) {
+    HUNT = quest.hunt ?? null; RUNS = [[], [], [], []]; RUINS = new Uint8Array(N); LAST = 0; SHIELD = THINGS.findIndex(t => t.gives === "shield"); BLOCKS = THINGS.flatMap((t, i) => t.blocks ? [[i, t.blocks.map(spot)]] : []); if (!HUNT) return;
+    for (const s of spots["="] ?? []) RUINS[s] = 1; LAST = LETTER[HUNT.last] ?? 0; ALL |= 1 << LETTER[HUNT.joins]; if (HUNT.bolt) now.men.push([DOOR, BOW]);
+  }
+  /** Has the Warrior got his shield? Only a quest where he has to find it says no. */
+  const bears = g => SHIELD < 0 || has(g, SHIELD);
+  /** Whoever goes last can't leave while somebody else is still here. */
+  const waits = (g, p, t) => p === LAST && t === DOOR && cells.some(s => g.b[s] && g.b[s] <= 3 && g.b[s] !== p);
+  const calm = (g, s) => calmed?.has(s) || g.stun[s] > 0;
+  /** Can a hound run over t? Never onto the far bank, and over the bridge only once it's whole. */
+  const ground = (g, t) => t >= 0 && t !== DOOR && !(RUINS[t] && g.tale[ACT] < 2);
+  /** RUNS[..][h][s]: how many straight runs from s to h. */
+  function runs(g, h, big) {
+    const all = RUNS[(g.tale[ACT] - 1) * 2 + big]; if (all[h]) return all[h]; const D = new Uint8Array(N).fill(99), q = [h], far = HUNT.run ?? 99; D[h] = 0;
+    for (let i = 0; i < q.length; i++) for (let d = 0; d < 8; d += 2 - big) for (let t = near[q[i]][d], k = 1; k <= far && ground(g, t); t = near[t][d], k++) if (D[t] === 99) { D[t] = D[q[i]] + 1; q.push(t); }
+    return all[h] = D;
+  }
+  const off = (a, b) => Math.abs((a / WIDE | 0) - (b / WIDE | 0)) + Math.abs(a % WIDE - b % WIDE);
+  /** Where hound i runs next: the square nearest its prey that one straight run gets to. */
+  function aim(g, i) {
+    const at = i * 3, s = g.pack[at], big = g.b[s] === HUGE ? 1 : 0; g.pack[at + 2] = -1; if (g.stun[s]) return; let prey = -1, least = 1e9;
+    for (let p = 1; p <= 3; p++) for (const h of cells) if (g.b[h] === p) { const v = runs(g, h, big)[s] * 100 + off(h, s); if (v < least) { least = v; prey = h; } }
+    if (prey < 0) return; const R = runs(g, prey, big), far = HUNT.run ?? 99; let best = 1e9, dir = 0, end = -1;
+    for (let d = 0; d < 8; d += 2 - big) for (let t = near[s][d], k = 1; k <= far && ground(g, t) && g.b[t] <= 3; t = near[t][d], k++) { const v = R[t] * 1000 + off(prey, t) * 10 + k; if (v < best) { best = v; dir = d; end = t; } if (g.b[t]) break; }
+    if (end >= 0 && R[end] <= R[s]) { g.pack[at + 1] = dir; g.pack[at + 2] = end; }
+  }
+  /** The squares hound i runs over next, up to the hero in its way. */
+  function path(g, i) {
+    const at = i * 3, s = g.pack[at], end = g.pack[at + 2], d = g.pack[at + 1], out = []; if (end < 0 || g.stun[s]) return out;
+    for (let t = near[s][d]; ground(g, t) && g.b[t] <= 3; t = near[t][d]) { out.push(t); if (g.b[t] || t === end) break; }
+    return out;
+  }
+  /** The squares the Crossbowman on the far bank shoots down, up to the first one in his way. */
+  function bolt(g) {
+    const out = []; if (!HUNT?.bolt || g.b[DOOR] !== BOW || g.stun[DOOR]) return out;
+    for (let t = near[DOOR][4]; t >= 0 && out.length < HUNT.bolt; t = near[t][4]) { out.push(t); if (g.b[t]) break; }
+    return out;
+  }
+  const hits = (g, t, d, big) => t >= 0 && g.b[t] && g.b[t] <= 3 && (big || !shielded(g, t, (d + 4) % 8));
+  /** The squares of the heroes who are taken if they stay where they are. */
+  function threats(g) {
+    const out = new Set(), b = bolt(g).at(-1) ?? -1; if (hits(g, b, 4, false)) out.add(b);
+    for (let i = 0; i < g.tale[N_]; i++) { const t = path(g, i).at(-1) ?? -1; if (hits(g, t, g.pack[i * 3 + 1], g.b[g.pack[i * 3]] === HUGE)) out.add(t); }
+    for (const [i, , h, k] of rounds(clone(g), [])) if (k === 1 || k === 2) out.add(h);
+    return out;
+  }
+  /** Takes the hounds that fell out of the list. */
+  function thin(g) {
+    let n = 0; for (let i = 0; i < g.tale[N_]; i++) { const s = g.pack[i * 3]; if (g.b[s] === HOUND || g.b[s] === HUGE) { g.pack.copyWithin(n * 3, i * 3, i * 3 + 3); n++; } else g.tale[TOOK]++; }
+    g.tale[N_] = n;
+  }
+  function comes(g, s, p, told) { g.b[s] = p; g.stun[s] = 0; g.pack.set([s, 0, -1], g.tale[N_]++ * 3); told?.push(["come", s, p]); }
+  const blocked = (g, s) => BLOCKS.some(([i, list]) => has(g, i) && list.includes(s));
+  /** One of the pack comes in on s, if there's room. A way in that you blocked costs them that hound. */
+  function put(g, s, told) {
+    if (g.tale[LEFT] <= 0 || g.b[s] || g.tale[N_] >= PACK) return false; g.tale[LEFT]--; if (blocked(g, s)) { told?.push(["kept", s]); return true; }
+    comes(g, s, HOUND, told); return true;
+  }
+  /** A hero goes down. The first time, that's when the light comes: he gets back up, the Wizard steps out beside him, and the pack scatters. */
+  function down(g, h, told) {
+    const T = g.tale, q = HUNT; if (T[ACT] > 1) { g.b[h] = 0; return; }
+    T[ACT] = 2; T[FELL] = g.b[h]; T[LIGHT] = T[TURN]; let best = -1, least = 1e9;
+    for (const s of cells) if (!g.b[s] && !RUINS[s] && s !== DOOR && THING[s] < 0) { const v = Math.max(Math.abs((s / WIDE | 0) - (h / WIDE | 0)), Math.abs(s % WIDE - h % WIDE)) * 10 + dDoor[s]; if (v < least) { least = v; best = s; } }
+    const w = LETTER[q.joins]; g.b[best] = w; g.rest[w] = q.ready ?? 0;
+    const pack = []; for (let i = 0; i < T[N_]; i++) pack.push(g.pack[i * 3]); const far = s => Math.max(Math.abs((s / WIDE | 0) - (best / WIDE | 0)), Math.abs(s % WIDE - best % WIDE)); pack.sort((a, b) => far(a) - far(b));
+    const stay = pack.filter(s => g.b[s] === HOUND).slice(0, q.stay), gone = pack.filter(s => !stay.includes(s)); for (const s of gone) g.b[s] = g.stun[s] = 0;
+    stay.forEach((s, i) => { g.pack.set([s, 0, -1], i * 3); g.stun[s] = q.burst; }); T[N_] = stay.length; GUARDS.forEach((_, i) => { const s = g.men[i * 6]; if (s >= 0) { g.stun[s] = q.burst; g.men[i * 6 + 2] = BACK; g.men[i * 6 + 3] = 0; } });
+    T[LEFT] = Math.max(0, Math.max(q.least, q.total - T[TOOK]) - stay.length); T[BIG] = 0; told?.push(["light", h, best, stay, gone]);
+  }
+  /** The enemies' whole turn, played on g. Says what happened, in order, for the screen:
+   *  bolt and run [from, to, "" or "took" or "blocked"], light [who fell, the Wizard, who stays, who runs off], guards [their steps, see rounds], come [square, piece], kept [square]. */
+  function hunt(g, told = null) {
+    const T = g.tale, q = HUNT, act = T[ACT], same = () => T[ACT] === act && !(act > 1 && over(g));
+    calmed = new Set(cells.filter(s => g.stun[s])); for (const s of calmed) g.stun[s]--; // whoever is stunned misses this turn
+    if (!calmed.has(DOOR)) { const t = bolt(g).at(-1) ?? -1; if (t >= 0 && g.b[t] && g.b[t] <= 3) { const hit = hits(g, t, 4, false); told?.push(["bolt", DOOR, t, hit ? "took" : "blocked"]); if (hit) down(g, t, told); } }
+    for (let i = 0; i < T[N_] && same(); i++) {
+      const at = i * 3, s = g.pack[at]; if (calmed.has(s)) continue; const way = path(g, i), t = way.at(-1) ?? -1; if (t < 0) continue; const big = g.b[s] === HUGE, d = g.pack[at + 1], who = g.b[t], end = who ? way.at(-2) ?? s : t, hit = hits(g, t, d, big);
+      if (end !== s) { g.b[end] = g.b[s]; g.b[s] = 0; g.pack[at] = end; } told?.push([ "run", s, end, who ? hit ? "took" : "blocked" : "", t]);
+      if (hit) down(g, t, told); else if (who) { g.stun[end] = q.daze; calmed.add(end); }
+    }
+    if (same() && GUARDS.length) { const list = []; rounds(g, list); const lit = list.findIndex(x => x[0] === "light"); if (list.length) told?.push(["guards", lit < 0 ? list : list.slice(0, lit)]); if (lit >= 0) told?.push(list[lit]); }
+    if (same()) {
+      const n = T[TURN], back = n - T[LIGHT];
+      if (act < 2) {
+        const now = q.waves.find(x => x[0] === n), [end, all] = q.waves.at(-1); if (now) for (const x of now[1]) put(g, spot(x), told);
+        if (n > end && (n - end) % q.again === 0) for (let i = 0, k = 0; i < all.length && k < q.more; i++) if (put(g, spot(all[T[GATE]++ % all.length]), told)) k++;
+      } else if (back % q.every === 0) for (let i = 0; i < q.gates.length; i++) if (put(g, spot(q.gates[++T[GATE] % q.gates.length]), told)) break;
+      const huge = act < 2 ? n >= q.big + 6 * T[BIG] && T[BIG] < q.bigs : q.back && !T[BIG] && back >= q.back;
+      if (huge) for (const x of act < 2 ? q.bigAt : q.backAt) { const s = spot(x); if (!g.b[s] && !blocked(g, s) && T[N_] < PACK) { comes(g, s, HUGE, told); T[BIG]++; break; } }
+    }
+    for (let i = 0; i < T[N_]; i++) aim(g, i); calmed = null; return told;
+  }
+
   // stun: how many of its next turns each enemy misses. rest: turns until each hero (by kind) can use its power again.
-  const fresh = () => ({ b: new Uint8Array(N), dead: new Uint8Array(N), stun: new Uint8Array(N), rest: new Uint8Array(4), chest: 0, face: 0, uface: 4, turn: 0, lifted: 0, got: 0, out: 0, men: new Int8Array(MOST * 6).fill(-1) });
+  const fresh = () => ({ b: new Uint8Array(N), dead: new Uint8Array(N), stun: new Uint8Array(N), rest: new Uint8Array(4), chest: 0, face: 0, uface: 4, turn: 0, lifted: 0, got: 0, out: 0, men: new Int8Array(MOST * 6).fill(-1), pack: new Int8Array(HUNT ? PACK * 3 : 0), tale: new Int16Array(HUNT ? 9 : 0) });
   /** A level can have its own drawing, guards and rooms: see levels in dungeons.js. */
   const whole = new WeakMap(), drawn = (quest, level) => { const own = quest.levels?.[level]; if (!own) return quest; if (!whole.has(own)) whole.set(own, { ...quest, ...own }); return whole.get(own); };
   function start(quest, level) {
     const q = drawn(quest, level); if (now?.quest !== q) load(q);
     const g = fresh(); g.chest = HOME; for (const [s, p] of now.men) g.b[s] = p; power.forEach((w, p) => { g.rest[p] = w.first; });
-    GUARDS.forEach((w, i) => { g.b[w.walk[0]] = w.p; g.men.set([w.walk[0], 0, ROUND, 0, 0, 0], i * 6); g.men[i * 6 + 4] = ahead4(i, 0); }); return g;
+    GUARDS.forEach((w, i) => { g.b[w.walk[0]] = w.p; g.men.set([w.walk[0], 0, ROUND, 0, 0, 0], i * 6); g.men[i * 6 + 4] = ahead4(i, 0); }); if (HUNT) { g.tale[ACT] = 1; g.tale[LEFT] = 999; } return g;
   }
-  function copyTo(a, z) { z.b.set(a.b); z.dead.set(a.dead); z.stun.set(a.stun); z.rest.set(a.rest); z.chest = a.chest; z.face = a.face; z.uface = a.uface; z.turn = a.turn; z.lifted = a.lifted; z.got = a.got; z.out = a.out; if (GUARDS.length) z.men.set(a.men); return z; }
+  function copyTo(a, z) { z.b.set(a.b); z.dead.set(a.dead); z.stun.set(a.stun); z.rest.set(a.rest); z.chest = a.chest; z.face = a.face; z.uface = a.uface; z.turn = a.turn; z.lifted = a.lifted; z.got = a.got; z.out = a.out; if (GUARDS.length) z.men.set(a.men); if (HUNT) { z.pack.set(a.pack); z.tale.set(a.tale); } return z; }
   const clone = g => copyTo(g, fresh());
   /** Would piece p, on the chest's square s, be carrying it? Not an enemy on the chest's own square, and never the Dragon. */
   const holds = (p, s) => p > 0 && (p <= 3 || p !== DRA && s !== HOME);
@@ -209,7 +316,7 @@ export const Dungeon = (() => {
 
   /** Does the Warrior's shield stop something that comes at him from direction d (0 to 7)? */
   function shielded(g, t, d) {
-    const p = g.b[t]; if (p !== WAR && p !== UWAR || now.quest.shield === false) return false;
+    const p = g.b[t]; if (p !== WAR && p !== UWAR || now.quest.shield === false || !bears(g)) return false;
     if (g.chest === t && holds(p, t)) return false; // his hands are full
     const f = p === WAR ? g.face : g.uface, x = (d - f + 8) % 8; return x <= 1 || x === 7;
   }
@@ -222,7 +329,7 @@ export const Dungeon = (() => {
 
   /** Is square t closed? A locked door, the cell behind it, the way out while somebody is still locked in, and to enemies whatever no hero has picked up yet. */
   function closed(g, hero, t) {
-    if (SHUT[t] >= 0 && !has(g, SHUT[t])) return true; if (!hero) return THING[t] >= 0 && !has(g, THING[t]);
+    if (HUNT && RUINS[t] && g.tale[ACT] < 2 || SHUT[t] >= 0 && !has(g, SHUT[t])) return true; if (!hero) return THING[t] >= 0 && !has(g, THING[t]);
     return t === DOOR && (g.got & NEED) !== NEED;
   }
   /** Picking something up, freeing somebody and going out each end the turn. */
@@ -235,6 +342,7 @@ export const Dungeon = (() => {
     if (!hero) { if (t === DOOR && RULES.doorShut) return 0; if (!p) return t === HOME && g.chest === HOME ? 0 : 1; }
     if (!p) return 1;
     if ((p <= 3) === hero) return 0;
+    if (p === HUGE && !g.stun[t]) return 0; // nobody can take it until light has stopped it
     return shielded(g, t, (d + 4) % 8) || hero && guarded(g, t, d) ? 0 : 2;
   }
   const seen = new Uint8Array(N); let stamp = 0; const mark = new Uint32Array(N);
@@ -264,20 +372,22 @@ export const Dungeon = (() => {
     } else if (k === ARC) {
       for (let d = 0; d < 8; d++) {
         const x = land(g, hero, n[d], d); if (x === 2 || x && !capsOnly) out.push(enc(s, n[d], 127, MOVE, d));
-        if (n[d] < 0) continue;
-        const t = near[n[d]][d]; if (t < 0) continue;
+        const a = d & 1 ? fly[s][d] : n[d]; if (a < 0) continue; // an arrow goes over water, he doesn't
+        const t = d & 1 ? fly[a][d] : near[a][d]; if (t < 0) continue;
         if (d & 1) {
           if (g.b[t] && land(g, hero, t, d) === 2) out.push(enc(s, t, 127, SHOOT, d));
-          const u = near[t][d]; if (u >= 0 && g.b[u] && land(g, hero, u, d) === 2) out.push(enc(s, u, 127, SHOOT, d));
+          const u = fly[t][d]; if (u >= 0 && g.b[u] && land(g, hero, u, d) === 2) out.push(enc(s, u, 127, SHOOT, d));
         } else if (!capsOnly && land(g, hero, t, d) === 1) out.push(enc(s, t, 127, MOVE, d));
       }
     } else if (k === WIZ) {
       for (let d = 0; d < 8; d++) for (let t = s; ;) {
         t = near[t][d]; if (t < 0) break;
         if (!(d & 1)) { t = near[t][d]; if (t < 0) break; }
-        const x = land(g, hero, t, d); if (x === 2 || x && !capsOnly) out.push(enc(s, t, 127, MOVE, d));
+        const x = land(g, hero, t, d); if ((x === 2 || x && !capsOnly) && !waits(g, p, t)) out.push(enc(s, t, 127, MOVE, d));
         if (x !== 1) break;
       }
+      // The bridge is his own light, so on it he can also go one square at a time.
+      if (HUNT) for (let d = 0; d < 8; d += 2) { const t = n[d]; if (t < 0 || !RUINS[t] && t !== DOOR || waits(g, p, t)) continue; const x = land(g, hero, t, d); if (x === 2 || x && !capsOnly) out.push(enc(s, t, 127, MOVE, d)); }
     } else if (k === DRA) {
       if (!capsOnly) for (const t of cells) if (!g.b[t] && t !== g.chest && t !== DOOR && Math.max(Math.abs((t / WIDE | 0) - (s / WIDE | 0)), Math.abs(t % WIDE - s % WIDE)) <= RULES.fly) out.push(enc(s, t, 127, MOVE, 0)); // it flies over everything
       for (let d = 0; d < 8; d++) {
@@ -327,10 +437,11 @@ export const Dungeon = (() => {
   const burst = (g, s) => !blind && g.b[s] && g.b[s] <= 3 && power[g.b[s]] && !g.rest[g.b[s]] && g.chest !== s && lights(g, s).length ? enc(s, s, 127, LIFT, 0) : 0;
   function moves(g, capsOnly) {
     const out = [], hero = g.turn === 0;
+    if (HUNT && !hero) return [ALLWALK];
     if (GUARDS.length && !hero) { if (!capsOnly || GUARDS.some((_, i) => g.men[i * 6] >= 0 && g.men[i * 6 + 2] === CHASE)) out.push(ALLWALK); return out; }
     for (const s of cells) { const p = g.b[s]; if (p && (p <= 3) === hero) movesFrom(g, s, out, capsOnly); }
     if (hero && !capsOnly && power.length) for (const s of cells) { const m = burst(g, s); if (m) out.push(m); }
-    if ((!out.length || GUARDS.length) && !capsOnly) out.push(ALLWALK);
+    if ((!out.length || GUARDS.length || HUNT) && !capsOnly) out.push(ALLWALK);
     return out;
   }
   const fall = (g, t) => { const p = g.b[t]; if (p) { g.dead[t] = RAISE[p]; g.b[t] = g.stun[t] = 0; } };
@@ -344,7 +455,7 @@ export const Dungeon = (() => {
   function play(g, m) {
     const f = m & 127, t = m >> 7 & 127, mid = m >> 14 & 127, k = m >> 21 & 3, d = m >> 23 & 7, p = g.b[f];
     const took = GUARDS.length && g.turn === 0 && k === MOVE && (g.b[t] > 3 || mid !== 127 && g.b[mid] > 3); // a sword fight is loud, an arrow isn't
-    if (k === WAIT) { if (GUARDS.length && g.turn) rounds(g); }
+    if (k === WAIT) { if (g.turn) HUNT ? hunt(g) : GUARDS.length && rounds(g); }
     else if (isBurst(m)) { const w = power[p]; for (const s of lights(g, f)) g.stun[s] = w.turns; g.rest[p] = w.recharge + 1; } // the turn it's used on doesn't count
     else if (k === SHOOT) fall(g, t);
     else if (k === LIFT) { g.b[t] = g.dead[t]; g.dead[t] = 0; if (g.b[t] === UWAR) g.uface = 4; }
@@ -361,6 +472,7 @@ export const Dungeon = (() => {
         if (t === DOOR) { g.out |= 1 << p; g.b[t] = 0; }
       }
       if (GUARDS.length && g.turn === 0) { watch(g); if (took) noise(g, t); }
+      if (HUNT) { if (g.turn) for (let p = 1; p <= 3; p++) { if (g.rest[p]) g.rest[p]--; } else { g.tale[TURN]++; thin(g); } }
       g.turn ^= 1; return g;
     }
     // lifted: 0 until a hero has the chest, then it counts the enemies' turns until the guest of honour turns up.
@@ -382,7 +494,7 @@ export const Dungeon = (() => {
   /** 1 the heroes won, -1 they lost, 0 still going. */
   function over(g) {
     if (ESCAPE) { // nobody is left behind: one hero lost and it's over
-      if (g.out === ALL) return 1; let here = g.out, crew = CREW; for (const s of cells) if (g.b[s] && g.b[s] <= 3) here |= 1 << g.b[s];
+      if (g.out === ALL) return 1; if (HUNT) { let on = g.out; for (const s of cells) if (g.b[s] && g.b[s] <= 3) on |= 1 << g.b[s]; return g.tale[ACT] < 2 || on === ALL ? 0 : -1; } let here = g.out, crew = CREW; for (const s of cells) if (g.b[s] && g.b[s] <= 3) here |= 1 << g.b[s];
       for (let i = 0; i < THINGS.length; i++) if (THINGS[i].frees && has(g, i)) crew |= 1 << LETTER[THINGS[i].frees];
       return (here & crew) === crew ? 0 : -1;
     }
@@ -392,16 +504,17 @@ export const Dungeon = (() => {
   }
 
   // ---- The computer ----
-  const Z = []; { let x = 2463534242; const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x >>> 0; }; for (let i = 0; i < N * 30; i++) Z.push([rnd() >>> 1, rnd() >>> 1]); }
+  const Z = []; { let x = 2463534242; const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x >>> 0; }; for (let i = 0; i < N * 32; i++) Z.push([rnd() >>> 1, rnd() >>> 1]); }
   let h1 = 0, h2 = 0;
   function hash(g) {
     h1 = (g.turn ? 12345 : 0) ^ g.lifted * 777777 ^ g.got * 1234567 ^ g.out * 7654321; h2 = g.turn ? 54321 : 0; let z;
-    for (const s of cells) { const p = g.b[s], q = g.dead[s]; if (p) { z = Z[s * 30 + (p === BOW ? 28 : p)]; h1 ^= z[0]; h2 ^= z[1]; } if (q) { z = Z[s * 30 + 12 + q]; h1 ^= z[0]; h2 ^= z[1]; } }
+    for (const s of cells) { const p = g.b[s], q = g.dead[s]; if (p) { z = Z[s * 30 + (p >= BOW ? p + 14 : p)]; h1 ^= z[0]; h2 ^= z[1]; } if (q) { z = Z[s * 30 + 12 + q]; h1 ^= z[0]; h2 ^= z[1]; } }
     if (power.length) { for (const s of cells) if (g.stun[s]) { z = Z[s * 30 + 28]; h1 = Math.imul(h1 ^ z[0], g.stun[s] * 2 + 1); h2 ^= z[1] >>> g.stun[s]; } for (let p = 1; p <= 3; p++) { h1 ^= g.rest[p] * 7919 * p; h2 ^= g.rest[p] * 104729 * p; } }
+    if (HUNT) for (const list of [g.pack, g.tale]) for (const x of list) { h1 = Math.imul(h1 ^ x + 7, 16777619); h2 = Math.imul(h2 ^ x + 3, 1566083941); }
     if (GUARDS.length) for (let i = 0; i < GUARDS.length * 6; i++) { h1 = Math.imul(h1 ^ g.men[i] + 7, 16777619); h2 = Math.imul(h2 ^ g.men[i] + 3, 1566083941); }
     z = Z[Math.max(0, g.chest) * 30]; h1 ^= z[0]; h2 ^= z[1]; z = Z[g.face * 30 + 26]; h1 ^= z[0]; h2 ^= z[1]; z = Z[g.uface * 30 + 27]; h1 ^= z[0]; h2 ^= z[1];
   }
-  const WORTH = [0, 320, 300, 300, -55, -170, -170, -260, -200, -230, -230, -45, -150, -330, -150];
+  const WORTH = [0, 320, 300, 300, -55, -170, -170, -260, -200, -230, -230, -45, -150, -330, -150, -60, -200];
   // How each side weighs a position. hunt: closing in on heroes, but only within `wake` squares. guard: keeping up to
   // `keep` pieces by the treasure. lich: the Lich King stays near it. ahead: getting between the carrier and the door. pack: with fewer heroes than this left, everyone hunts.
   // sneak: how the enemies think about their Assassin. dear: worth this much more, near and far: per square closer or
@@ -561,19 +674,19 @@ export const Dungeon = (() => {
     const g = start(quest, level), avoid = new Map(); if (!LEVELS[level]) return false;
     for (let i = 0; i < list.length; i++) {
       if (over(g) || !moves(g).includes(list[i])) return false;
-      if (i % 2 && !GUARDS.length && i >= from && i < to && !might(g, list[i], LEVELS[level], avoid)) return false;
+      if (i % 2 && !GUARDS.length && !HUNT && i >= from && i < to && !might(g, list[i], LEVELS[level], avoid)) return false;
       play(g, list[i]); const k = key(g); avoid.set(k, (avoid.get(k) || 0) + 1);
     }
     return over(g) === 1;
   }
   /** The enemies' answer to a game given as the list of moves so far. */
   function answer(quest, list, level) {
-    const g = start(quest, level), avoid = new Map(); if (GUARDS.length) return ALLWALK;
+    const g = start(quest, level), avoid = new Map(); if (GUARDS.length || HUNT) return ALLWALK;
     for (const m of list) { play(g, m); const k = key(g); avoid.set(k, (avoid.get(k) || 0) + 1); }
     return plot(g, LEVELS[level], avoid)?.move ?? null;
   }
   const key = g => { hash(g); return h1 + "," + h2; };
-  return { DR, DC, WIDE, N, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, MOVE, SHOOT, LIFT, WAIT, BURST, kindOf,
+  return { DR, DC, WIDE, N, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, HOUND, HUGE, MOVE, SHOOT, LIFT, WAIT, BURST, kindOf,
     load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
-    get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], sees: (s, t) => view[s]?.[t] ?? 99 };
+    get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], hunt, path, bolt, threats, bears, get HUNT() { return HUNT; }, act: g => HUNT ? g.tale[ACT] : 0, tale: g => HUNT ? { act: g.tale[ACT], n: g.tale[N_], left: g.tale[LEFT], took: g.tale[TOOK], turn: g.tale[TURN], light: g.tale[LIGHT], fell: g.tale[FELL] } : null, hounds: g => HUNT ? Array.from({ length: g.tale[N_] }, (_, i) => g.pack[i * 3]) : [], sees: (s, t) => view[s]?.[t] ?? 99 };
 })();

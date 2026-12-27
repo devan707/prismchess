@@ -1,6 +1,7 @@
 import dungeons from "./dungeons.js?raw";
 import engine from "./engine.js?raw";
 import game from "./game.js?raw";
+import land from "./land.js?raw";
 import scenes from "./scenes.js?raw";
 import style from "./style.css?raw";
 import words from "./words.js?raw";
@@ -47,7 +48,7 @@ export function questPage(host: QuestHost): string {
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
   const css = style.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
-  const code = [front, engine, dungeons, words, scenes, game].map(script).join("\n");
+  const code = [front, engine, dungeons, words, land, scenes, game].map(script).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
