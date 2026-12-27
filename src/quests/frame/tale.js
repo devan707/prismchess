@@ -9,13 +9,14 @@ const ONWARD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 
 /** The paintings some cards need, so they can be fetched ahead. */
 export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[PAINTED[c.pic].file]).filter(Boolean))];
 
-/** Plays the cards one line at a time, a tap for each. Resolves when they're over or skipped. */
-export function tellTale(root, cards, { art, calm = false, hear = () => {} }) {
+/** Plays the cards one line at a time, a tap for each. Resolves when they're over or skipped.
+ *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. */
+export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0 }) {
   return new Promise((done) => {
     const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
     root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words" aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div><button class="st-skip">Skip</button></div>`;
     const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), next = box.querySelector(".st-next");
-    let at = -1, since = 0, timer = 0, over = false, shown = null;
+    let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
     const ahead = paintings(cards, art).map((src) => { const p = new Image(); p.src = src; return p; });
     const end = () => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(); };
     const paint = (name) => {
@@ -42,6 +43,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {} }) {
     function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(); } else if (e.key === "ArrowRight") go(); }
     document.addEventListener("keydown", key, true);
     box.onclick = (e) => (e.target.closest(".st-skip") ? end() : go());
+    steer?.(() => { if (at < 1) return false; at -= 2; step(); return true; });
     step(); next.focus({ preventScroll: true });
   });
 }

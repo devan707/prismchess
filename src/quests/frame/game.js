@@ -299,12 +299,10 @@ const lostOnes = () => ["warrior", "princess", "wizard"].filter((_, i) => !(G.ou
 /** Cards are never two turns in a row, so this is false right after some. */
 const breath = () => past.length - lastCard >= 4;
 async function story(id, everybody) {
-  heardOf.add(id); due = due.filter(x => x !== id); const cards = cardsFor(TALE?.[id], everybody ? [] : lostOnes()); keep();
+  heardOf.add(id); due = due.filter(x => x !== id); const cards = [...(id === "won" && TALE?.behind && !heardOf.has("fell") ? cardsFor(TALE.behind) : []), ...cardsFor(TALE?.[id], everybody ? [] : lostOnes())]; keep();
   if (cards.length) { lastCard = past.length; await cardScene(cards); }
 }
 const wants = id => { if (TALE?.[id] && !heardOf.has(id) && !due.includes(id)) due.push(id); };
-/** The Lich King has moved, or one of you is near him. */
-const meetsKing = () => { const L = D.cells.find(s => G.b[s] === D.LICH), row = QUEST.map.findIndex(r => r.includes("L")), home = row * WIDE + (QUEST.map[row]?.indexOf("L") ?? 0); return L !== undefined && (L !== home || D.cells.some(s => G.b[s] && G.b[s] <= 3 && D.dist[L][s] <= 4)); };
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
 /** The first torch is nearly out. */
 const dying = V => [1, 2, 3].some(p => D.lamp(V, p) > 0 && D.lamp(V, p) <= 4);
@@ -448,7 +446,7 @@ async function commit(n) {
   const lit = pack?.find(x => x[0] === "light"); if (lit) await lightCame(lit);
   if (dead?.some(x => x[0] === "up" && !x[2])) wants("risen");
   if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= (D.tale(G).turn - D.tale(G).light >= 4 ? 5 : 3))) { draw(); look(D.KEEP); ping(D.KEEP); await wait(900); wants("shield"); }
-  if (TALE?.king && !G.turn && meetsKing()) wants("king");
+  if (TALE?.fell && !D.cells.some(s => G.b[s] === D.LICH)) wants("fell");
   if (due.length && !G.turn && !lesson && !D.over(G) && breath()) { // the turn is over, and what brought the card is on the board
     const id = due[0]; draw(); await wait(id === "late" ? 300 : 650); if (mine !== run) return; await story(id); if (mine !== run) return;
     if (id === "late") toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);

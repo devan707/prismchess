@@ -536,7 +536,7 @@ export const DUNGEONS = [
       mission: ["The king rode to this mountain, and he never came back.", "Soldiers stand in front of the gate. They're dead, and they won't stay down.", "The gate hangs on three chains, one for each of you. Pull all three, and you're in."],
       out: "The gate is open!", caught: "The gate stays shut",
       wonHead: "The gate is open", lostHead: "The gate stays shut",
-      won: "The king is somewhere down there.",
+      won: "The way into the mountain is open.",
       late: "There were too many of them, and none of them got tired.",
       lost: "It takes all three of you to open it.",
     },
