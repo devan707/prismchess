@@ -13,6 +13,7 @@ import { DEFAULT_PREFS, loadDefaultPrefs, saveDefaultPrefs, type PlayPrefs } fro
 import type { PlayableGame } from "@/lib/playable";
 import { AlreadyWaiting } from "./AlreadyWaiting";
 import { LooksRow } from "./LooksRow";
+import { OpponentCard } from "./OpponentCard";
 import { ColorPick, SpeedPick } from "./SpeedPick";
 import { Tiles } from "./Tiles";
 import { useStartGame } from "./useStartGame";
@@ -35,6 +36,8 @@ const START_LABEL: Record<Opponent, string> = {
   friend: "Get the invite link",
   online: "Find a game",
 };
+
+const HALF = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5";
 
 /** Everything to choose before a game, on one page. The same for every game. */
 export function SetupScreen({ game }: { game: PlayableGame }) {
@@ -62,65 +65,72 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
   const level = kind === "chess" ? setup.level : variantLevel(prefs.difficulty);
 
   return (
-    <div className="space-y-5">
-      <AlreadyWaiting game={game} />
-      <Tiles
-        title="Who do you play?"
-        value={setup.opponent}
-        onChange={(opponent) => put(withOpponent(setup, opponent, kind))}
-        columns={2}
-        options={OPPONENTS.map(({ icon: Icon, ...o }) => ({ ...o, icon: <Icon aria-hidden className="h-6 w-6" /> }))}
-      />
-      {same && (
-        <div className="space-y-3">
-          <p className="px-1 text-sm text-muted-foreground">
-            Pass it back and forth with someone, or move both sides yourself to try things out.
-          </p>
-          <div className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">
-            <div className="min-w-0">
-              <Label htmlFor="turn-board" className="text-sm">Turn the board after each move</Label>
-              <p className="text-xs text-muted-foreground">The side to move is always at the bottom.</p>
+    // On a computer the choices are on the left, and how it looks and Play stay in view beside them.
+    // On a phone both halves are `contents`, one column, so Play can stick to the tabs all the way down.
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-x-8">
+      <div className={HALF}>
+        <AlreadyWaiting game={game} />
+        <Tiles
+          title="Who do you play?"
+          value={setup.opponent}
+          onChange={(opponent) => put(withOpponent(setup, opponent, kind))}
+          columns={2}
+          options={OPPONENTS.map(({ icon: Icon, ...o }) => ({ ...o, icon: <Icon aria-hidden className="h-6 w-6" /> }))}
+        />
+        {same && (
+          <div className="space-y-3">
+            <p className="px-1 text-sm text-muted-foreground">
+              Pass it back and forth with someone, or move both sides yourself to try things out.
+            </p>
+            <div className="flex min-h-14 items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">
+              <div className="min-w-0">
+                <Label htmlFor="turn-board" className="text-sm">Turn the board after each move</Label>
+                <p className="text-xs text-muted-foreground">The side to move is always at the bottom.</p>
+              </div>
+              <Switch id="turn-board" checked={!!setup.turnBoard} onCheckedChange={(turnBoard) => change({ turnBoard })} />
             </div>
-            <Switch id="turn-board" checked={!!setup.turnBoard} onCheckedChange={(turnBoard) => change({ turnBoard })} />
           </div>
+        )}
+        {setup.opponent === "online" && (
+          <div className="space-y-3">
+            <p className="px-1 text-sm text-muted-foreground">
+              If nobody is waiting, your game goes in the public lobby so someone can join.
+            </p>
+            {/* It comes ticked, so it sits where they see it before the button. */}
+            {shareBox}
+          </div>
+        )}
+        {setup.opponent === "computer" && (
+          <div className="space-y-2">
+            <Tiles
+              title="How strong?"
+              value={level}
+              onChange={(v) => (kind === "chess" ? change({ level: v }) : changePrefs({ ...prefs, difficulty: v }))}
+              options={LEVELS[kind]}
+              columns={3}
+            />
+            {kind === "chess" && <p aria-live="polite" className="px-1 text-sm text-muted-foreground">{chessLevel(level).hint}</p>}
+          </div>
+        )}
+        {kind === "variant" && !person && !same && <OpponentCard game={game} />}
+        <SpeedPick value={setup} person={person} onChange={(t) => change({ ...t, timed: true })} />
+        {!same && <ColorPick value={setup.color} onChange={(color) => change({ color })} />}
+      </div>
+      <div className={`${HALF} lg:sticky lg:top-18`}>
+        <LooksRow design={game.design} />
+        {kind === "variant" && !person && (
+          <section className="space-y-2">
+            <h2 className="title-section">Help on the board</h2>
+            <HelpSwitches value={prefs} onChange={changePrefs} />
+          </section>
+        )}
+        {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
+        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:static">
+          <Button onClick={() => start({ ...setup, level })} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
+            {!person && <Play aria-hidden />}
+            {busy ? "One moment…" : START_LABEL[setup.opponent]}
+          </Button>
         </div>
-      )}
-      {setup.opponent === "online" && (
-        <div className="space-y-3">
-          <p className="px-1 text-sm text-muted-foreground">
-            If nobody is waiting, your game goes in the public lobby so someone can join.
-          </p>
-          {/* It comes ticked, so it sits where they see it before the button. */}
-          {shareBox}
-        </div>
-      )}
-      {setup.opponent === "computer" && (
-        <div className="space-y-2">
-          <Tiles
-            title="How strong?"
-            value={level}
-            onChange={(v) => (kind === "chess" ? change({ level: v }) : changePrefs({ ...prefs, difficulty: v }))}
-            options={LEVELS[kind]}
-            columns={3}
-          />
-          {kind === "chess" && <p aria-live="polite" className="px-1 text-sm text-muted-foreground">{chessLevel(level).hint}</p>}
-        </div>
-      )}
-      <SpeedPick value={setup} person={person} onChange={(t) => change({ ...t, timed: true })} />
-      {!same && <ColorPick value={setup.color} onChange={(color) => change({ color })} />}
-      <LooksRow design={game.design} />
-      {kind === "variant" && !person && (
-        <section className="space-y-2">
-          <h2 className="title-section">Help on the board</h2>
-          <HelpSwitches value={prefs} onChange={changePrefs} />
-        </section>
-      )}
-      {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4">
-        <Button onClick={() => start({ ...setup, level })} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
-          {!person && <Play aria-hidden />}
-          {busy ? "One moment…" : START_LABEL[setup.opponent]}
-        </Button>
       </div>
 
       <Dialog open={!!invite} onOpenChange={(open) => !open && closeInvite()}>
