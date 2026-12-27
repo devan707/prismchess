@@ -41,7 +41,7 @@ const WORKER = `${script(engine)}
 self.onmessage = e => self.postMessage({ id: e.data.id, move: Dungeon.answer(e.data.quest, e.data.moves, e.data.level) });`;
 
 export function questPage(host: QuestHost): string {
-  const all = { ...host, art, sfx, music: ["", ...[1, 2, 3].map((n) => music[`suspense-${n}`])], engine: WORKER };
+  const all = { ...host, art, sfx, music: ["", ...[1, 2, 3].map((n) => music[`suspense-${n}`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
   const css = style.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);

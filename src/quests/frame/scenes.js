@@ -42,12 +42,38 @@ const loot = () => `chest-${level}`;
 const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
 /** A painted portrait, for a quest that has them (see faces in dungeons.js). */
 const portrait = n => `<img class="face" src="${HOST.art["face-" + n]}" alt="">`;
+/** The painted opening of a quest that has one (see opening in dungeons.js): four pictures the camera drifts over, a line for each, then the title.
+ * Skip is there from the start. It ends by itself, and waits while the page is out of sight. */
+let film = null; // the opening that's playing, so the app's sound switch reaches it
+const SHOTS = quest => quest.opening.shots.map(s => HOST.art["open-" + s.pic]);
+async function openingScene(quest) {
+  const o = quest.opening, s = document.getElementById("scene"), ends = i => o.shots[i + 1]?.at ?? o.title; if (still || !s.animate) return;
+  s.innerHTML = `<div class="film">${SHOTS(quest).map(src => `<img src="${src}" alt="">`).join("")}<i></i>${o.shots.map(q => `<p>${q.say}</p>`).join("")}<h2>${quest.name}</h2></div><button class="btn" data-skip>Skip</button>`; s.className = "opening"; s.hidden = false;
+  const pics = [...s.querySelectorAll("img")], says = [...s.querySelectorAll(".film p")]; let over = false, done, tape = null, all = []; const ended = new Promise(r => done = r);
+  const end = () => { if (over) return; over = true; tape?.pause(); film = null; document.removeEventListener("visibilitychange", look); done(); }, look = () => { for (const a of all) document.hidden ? a.pause() : a.play(); document.hidden ? tape?.pause() : tape?.play()?.catch(() => {}); };
+  s.onclick = e => { if (e.target.closest("[data-skip]")) end(); };
+  await Promise.race([Promise.all(pics.slice(0, 2).map(p => p.decode().catch(() => {}))), new Promise(r => setTimeout(r, 2500)), ended]);
+  if (!over) {
+    const run = (el, frames, from, to, how = {}) => all.push(el.animate(frames, { delay: from * 1000, duration: (to - from) * 1000, fill: "both", ...how }));
+    const view = ([x, y, z]) => { const cap = v => Math.max(-.5 + .5 / z, Math.min(.5 - .5 / z, v)); return `scale(${z}) translate(${cap(.5 - x / 1080) * 100}%,${cap(.5 - y / 1350) * 100}%)`; };
+    o.shots.forEach((q, i) => {
+      run(pics[i], [{ transform: view(q.from) }, { transform: view(q.to) }], q.at, ends(i) + (i < o.shots.length - 1 ? .55 : o.end - o.title)); run(pics[i], [{ opacity: 0 }, { opacity: 1 }], q.at, q.at + (i ? .55 : .7));
+      run(says[i], [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .88 }, { opacity: 0 }], q.at + .45, ends(i) - .05);
+    });
+    run(s.querySelector(".film i"), [{ opacity: 0 }, { opacity: 1 }], o.title - .15, o.title + .2); run(s.querySelector("h2"), [{ opacity: 0 }, { opacity: 1 }], o.title - .15, o.title + .2);
+    run(s.querySelector(".film"), [{ opacity: 1 }, { opacity: 0 }], o.end - .5, o.end, { fill: "forwards" }); all.at(-1).onfinish = end;
+    tape = new Audio(HOST.music[4]); film = () => { tape.volume = Math.min(1, .8 * Math.max(HOST.sound.music, HOST.sound.effects)); }; film(); tape.play()?.catch(() => {}); // a phone that wants a tap first leaves it silent
+    document.addEventListener("visibilitychange", look); await ended;
+  }
+  s.onclick = null; for (const a of all) a.cancel(); s.innerHTML = "";
+}
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
-async function missionScene(quest, levels, pick) {
+async function missionScene(quest, levels, pick, fresh) {
+  if (fresh) for (const src of SHOTS(quest)) new Image().src = src;
   const cells = quest.goal === "everyone", people = c => cells ? `<div class="cast cells">${pic("cells")}</div>` : cast(c);
   for (const n of Object.values(quest.faces ?? {})) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
-  pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4);
+  pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); }
   return scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
 }
 /** Stage 2: the chest is lifted and the floor shakes. */

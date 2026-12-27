@@ -177,6 +177,13 @@ export const DUNGEONS = [
       late: "The gate is locked for the night.",
       lost: "They put you both back in your cells.",
     },
+    // The painted opening, once for every player, and again from How to play. at: seconds. from, to: where the camera looks on the 1080x1350 picture, and how close.
+    opening: { title: 14.6, end: 17.2, shots: [
+      { pic: "1-castle", at: 0, from: [540, 675, 1.02], to: [543, 560, 1.17], say: "The Lich King took the castle in the night." },
+      { pic: "2-capture", at: 3.7, from: [540, 640, 1.2], to: [540, 690, 1.03], say: "You are the Warrior who stood in his way." },
+      { pic: "3-cell", at: 7.4, from: [520, 700, 1.02], to: [560, 650, 1.19], say: "At dawn, you join his army of the dead." },
+      { pic: "4-loose-bar", at: 11.1, from: [560, 690, 1.03], to: [600, 640, 1.2], say: "But one bar is loose." },
+    ] },
     intro: [
       { on: "hero", say: "This is you. Tap the Warrior", then: "Take the loose bar, then pry your door open" },
       { on: "light", say: "It's dark here, so each guard has a lantern" },
