@@ -35,6 +35,8 @@ export const PAINTED = {
   "king-alone": { file: "tale-raid-father", from: [270, 480, 1.7], to: [270, 430, 1.86] },
   // The Lich King's face was a mask. It came off.
   fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [480, 560, 1.16] },
+  // First what fell off him: the skull was a mask.
+  mask: { file: "tale-raid-fall", from: [437, 975, 1.9], to: [437, 915, 1.72] },
   "fallen-alone": { file: "tale-raid-fall-alone", from: [540, 675, 1.02], to: [480, 560, 1.16] },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
@@ -96,7 +98,7 @@ export const TALES = {
         "princess warrior": [{ pic: "fallen-alone", lines: [["wizard", "Your Majesty?"], ...DYING] }],
         princess: [{ pic: "fallen-alone", lines: [["warrior", "My king?"], ...DYING] }],
       },
-      cards: [{ pic: "fallen", lines: [["princess", "Father?"], ...DYING] }],
+      cards: [{ pic: "mask", lines: [[QUIET]] }, { pic: "fallen", lines: [["princess", "Father?"], ...DYING] }],
     },
     // He's still standing when they reach the way out. Comes right before the cards of his fall, then the ending.
     behind: {
