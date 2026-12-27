@@ -33,7 +33,11 @@ export function PieceState({ piece }: { piece: Piece }) {
       className={cn("pointer-events-none absolute inset-[3%] z-[14]", piece.frozen ? "rounded-[18%]" : "rounded-full")}
       style={
         piece.frozen
-          ? { background: "linear-gradient(135deg, rgb(214 240 255 / 0.62), rgb(120 190 240 / 0.42) 55%, rgb(214 240 255 / 0.6))", boxShadow: "inset 0 0 0 2px rgb(225 245 255 / 0.9)" }
+          ? {
+              // Thick at the edges and thin in the middle, so the piece's own color still shows.
+              background: "linear-gradient(125deg, transparent 30%, rgb(255 255 255 / 0.4) 38%, transparent 46%), radial-gradient(circle, rgb(150 215 255 / 0.12) 35%, rgb(130 205 250 / 0.72) 85%)",
+              boxShadow: "inset 0 0 0 2px rgb(225 245 255 / 0.95), inset 0 0 8px rgb(90 180 240 / 0.9)",
+            }
           : { background: "radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.5), rgb(170 215 255 / 0.12) 45%, rgb(190 150 255 / 0.32))", boxShadow: "inset 0 0 0 2px rgb(235 225 255 / 0.95), 0 0 6px rgb(190 160 255 / 0.8)" }
       }
     >
