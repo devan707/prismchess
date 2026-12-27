@@ -4,6 +4,7 @@ import { loadCurrentMeta } from "@/game/design";
 // sides here, isn't kept when someone leaves it, so Home offers to play it again, not to carry on.
 const KEY = "pc:recentGames";
 const FINISHED_KEY = "pc:finishedGame";
+const LETTER_KEY = "pc:letterDue";
 const KEEP = 12;
 
 /** `id` is the one a started game carries: builtin:…, saved:… or published:… */
@@ -40,7 +41,16 @@ export function forgetGame(id: string) {
 
 /** Someone reached the end of a game here, against anyone. */
 export function noteFinished() {
-  try { localStorage.setItem(FINISHED_KEY, "1"); } catch { /* private mode */ }
+  try {
+    // The welcome letter comes after someone's first game. A player who had finished one
+    // before the letter waited for that isn't new, so it doesn't come up for them.
+    if (!hasFinishedGame()) localStorage.setItem(LETTER_KEY, "1");
+    localStorage.setItem(FINISHED_KEY, "1");
+  } catch { /* private mode */ }
+}
+/** The first game here was finished since the letter started waiting for one. */
+export function finishedFirstGame(): boolean {
+  try { return localStorage.getItem(LETTER_KEY) === "1"; } catch { return false; }
 }
 export function hasFinishedGame(): boolean {
   try { return localStorage.getItem(FINISHED_KEY) === "1"; } catch { return false; }

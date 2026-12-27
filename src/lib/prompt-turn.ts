@@ -4,7 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
  *  Only the first one that has something to say is shown.
  *
  *  - setup: finish the account
- *  - terms, notify, intro, announcement, news: boxes over the page
+ *  - terms, notify, intro, announcement, news: boxes over the page. Intro is the
+ *    welcome letter, after a first game
  *  - answer: staff answered a message sent from this device without an account
  *  - moment: the one that fits what they just did (a first game, a first post)
  *  - comeback: someone played, liked or answered

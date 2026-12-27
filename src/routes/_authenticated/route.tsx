@@ -34,7 +34,7 @@ function SignedInLayout() {
   return (
     <>
       <Outlet />
-      {!isGuestUser(user) && <AnnouncementGate />}
+      {!isGuestUser(user) && <AnnouncementGate joined={user.created_at} />}
     </>
   );
 }

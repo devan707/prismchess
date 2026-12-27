@@ -7,7 +7,7 @@ import { ComeBack } from "@/components/home/ComeBack";
 import { Doors } from "@/components/home/Doors";
 import { Forum } from "@/components/home/Forum";
 import { GetStarted } from "@/components/home/GetStarted";
-import { HeroBoard } from "@/components/home/HeroBoard";
+import { HeroClip } from "@/components/home/HeroClip";
 import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
 import { NewGames } from "@/components/home/NewGames";
@@ -15,7 +15,6 @@ import { Row, Section } from "@/components/home/Section";
 import { YourGames } from "@/components/home/YourGames";
 import { Play } from "@/components/icons";
 import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
-import { FirstVisitIntro } from "@/components/intro/Intro";
 import { menuPicture } from "@/components/menuPicture";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { AppShell } from "@/components/shell/AppShell";
@@ -126,7 +125,6 @@ function Home() {
 
   return (
     <AppShell showPlayCta>
-      <FirstVisitIntro />
       {here.back ? (
         <div className="space-y-6">
           <h1 className="sr-only">Prism Chess</h1>
@@ -135,6 +133,8 @@ function Home() {
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
+          {/* An account with nothing in it yet is a newcomer too. */}
+          {known && matches.length + here.recent.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0 && <FirstPieceCard />}
           {spotlight}
           {players}
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
@@ -155,7 +155,7 @@ function Home() {
               <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
               <p className="text-sm text-muted-foreground text-balance sm:text-base">{SLOGAN_LINE}</p>
             </div>
-            <HeroBoard />
+            <HeroClip />
             <FirstPieceCard />
             <Doors />
           </div>
