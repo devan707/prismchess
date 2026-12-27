@@ -411,24 +411,31 @@ async function patrol(told) {
   } }));
   if (steps) hear("move", .3);
 }
+/** The hounds are quiet hunters: one sound at a time, some turns apart, and never quite the same twice. Turns since any of them made a sound, and since this one did. */
+const PITCH = [1, .87, 1.1, .94]; let lastDog = {}, dogs = 0;
+function dog(name, vol, rest = 0, kind = name, own = 0) {
+  const now = past.length >> 1, ago = k => now - (lastDog[k] ?? -99);
+  if (ago("any") < rest || ago(kind) < own) return; lastDog.any = lastDog[kind] = now; hear(name, vol, PITCH[dogs++ % PITCH.length]);
+}
+const howl = () => dog("hound-howl", .5, 0, "pack");
 /** The pack's turn: torches burn down, then every hound takes its step at once, and one that jumps at a hero stops the show. */
 async function chase(told) {
-  let going = []; const falls = told.some(x => x[0] === "eyes" || x[0] === "wind"), quiet = async () => { await Promise.all(going); going = []; };
+  if (past.length < 3) lastDog = {}; let going = []; const falls = told.some(x => x[0] === "eyes" || x[0] === "wind"), quiet = async () => { await Promise.all(going); going = []; };
   for (const [kind, from, to, what] of told) {
     if (kind === "out") { const e = man(D.cells.find(s => G.b[s] === from)); e?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-out", .6); if (!falls) continue; }
     if (kind === "wind") { $("up").hidden = $("down").hidden = true; $("say").textContent = "The wind blew out every torch"; hear("torch-out", .8); $("men").querySelectorAll("[data-thing=torch] .fire,[data-thing=torch] .fire+path").forEach(x => x.remove()); }
     if (kind === "wind" || kind === "out" && falls) { music(0); const n = $("men").querySelector(".nightfall"); n?.classList.add("black"); n?.querySelector(".dusk")?.removeAttribute("mask"); await wait(kind === "wind" ? 1100 : 500); continue; }
     if (kind === "walk") { const el = $("men").querySelector(".shape"); if (el) going.push(slide(el, from, to, 420)); else if (from < 0) $("men").querySelector(".nightfall")?.insertAdjacentHTML("afterend", shape(to)); continue; }
-    if (kind === "eyes") { await quiet(); const e = document.createElement("div"); e.className = "foe comes low"; e.dataset.p = from; e.innerHTML = img("hound") + EYES; Object.assign(e.style, at(from)); $("men").append(e); hear("hound-growl", .5); await wait(230); continue; }
-    if (kind === "creep") { if (what) hear("hound-yelp", .3); else if (!going.length) hear("move", .22); const el = man(from); if (el) { el.removeAttribute("data-p"); el.classList.remove("low"); el.querySelector(".eyes")?.remove(); going.push(slide(el, from, to, what ? 200 : 260).then(() => { el.dataset.p = to; })); } continue; }
+    if (kind === "eyes") { await quiet(); const e = document.createElement("div"); e.className = "foe comes low"; e.dataset.p = from; e.innerHTML = img("hound") + EYES; Object.assign(e.style, at(from)); $("men").append(e); if (told.find(x => x[0] === "eyes")[1] === from) dog("hound-growl", .4); await wait(230); continue; }
+    if (kind === "creep") { const el = man(from); if (el) { el.removeAttribute("data-p"); el.classList.remove("low"); el.querySelector(".eyes")?.remove(); going.push(slide(el, from, to, what ? 200 : 260).then(() => { el.dataset.p = to; })); } continue; }
     await quiet();
     if (kind === "gone") { drop(from); continue; }
-    if (kind === "come") { const e = document.createElement("div"); e.className = "foe comes"; e.dataset.p = from; e.innerHTML = img("hound-side"); Object.assign(e.style, at(from)); $("men").append(e); hear(D.hounds(G).length ? "hound-bark" : "hound-howl", D.hounds(G).length ? .22 : .6); await wait(60); continue; }
-    if (kind === "crouch") { man(from)?.classList.add("low"); hear("hound-growl", .5); continue; }
+    if (kind === "come") { const e = document.createElement("div"); e.className = "foe comes"; e.dataset.p = from; e.innerHTML = img("hound-side"); Object.assign(e.style, at(from)); $("men").append(e); lastDog.pack == null ? howl() : dog("hound-bark", .3, 4, "pack", 20); await wait(60); continue; }
+    if (kind === "crouch") { man(from)?.classList.add("low"); if (!told.some(x => x[0] === "leap")) lastDog.pack == null ? howl() : dog("hound-growl", .42, 8); continue; }
     if (kind === "light") return; if (kind === "turn") { hear("move", .4); continue; }
     if (kind === "bolt") await show({ kind: D.SHOOT, from, to, dir: 4, spares: true }, from);
-    else { look(to); if (kind === "leap") hear("hound-snarl", .7); const el = man(from); if (el?.animate && !calm) { const x = (to % WIDE - from % WIDE) * 78, y = ((to / WIDE | 0) - (from / WIDE | 0)) * 78; el.classList.add("up"); if (what === "saved") { await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x * .55}% ${y * .55 - 34}%`, scale: 1.25 }], { duration: 300, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}); return; } await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x / 2}% ${y / 2 - 30}%`, scale: 1.2 }, { translate: `${x}% ${y}%`, scale: 1 }], { duration: 260, easing: "ease-in" }).finished.catch(() => {}); el.animate([{ translate: `${x}% ${y}%` }, { translate: "0 0" }], { duration: 220, easing: "ease-out" }); } }
-    if (what === "blocked") { hear("move", .9); hear("capture", .3); if (kind === "leap") hear("hound-yelp", .5); ping(to); await wait(260); } else { hear("capture"); drop(to); }
+    else { look(to); if (kind === "leap") dog("hound-snarl", .65); const el = man(from); if (el?.animate && !calm) { const x = (to % WIDE - from % WIDE) * 78, y = ((to / WIDE | 0) - (from / WIDE | 0)) * 78; el.classList.add("up"); if (what === "saved") { await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x * .55}% ${y * .55 - 34}%`, scale: 1.25 }], { duration: 300, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}); return; } await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x / 2}% ${y / 2 - 30}%`, scale: 1.2 }, { translate: `${x}% ${y}%`, scale: 1 }], { duration: 260, easing: "ease-in" }).finished.catch(() => {}); el.animate([{ translate: `${x}% ${y}%` }, { translate: "0 0" }], { duration: 220, easing: "ease-out" }); } }
+    if (what === "blocked") { hear("move", .9); hear("capture", .3); ping(to); await wait(260); } else { hear("capture"); drop(to); }
   }
   await quiet();
 }
@@ -439,16 +446,22 @@ function barks(told) {
   const shield = told.find(x => x[3] === "blocked"); if (shield) return shield[0] === "bolt" ? "The shield stopped the arrow" : "It jumped into the shield. It's stunned for 2 turns"; if (D.threats(G).size) return "";
   const out = told.find(x => x[0] === "out"); if (out) return `Your ${nameOf(out[1])}'s torch burned out`; return told.some(x => x[0] === "creep" && x[3]) ? "The hound backed away from the light" : "";
 }
-/** A hound is in the air, and it goes black. Then the Wizard's light: some hounds are stunned, the rest run, and the torches burn again one after the other. */
+/** A pause that stays when motion is turned down: this light is worth waiting for. */
+const hold = ms => new Promise(r => setTimeout(r, ms));
+/** The light at the top of his staff: a point in the dark that grows, gathers itself, and then bursts over everything. */
+const spark = (x, y, ms) => `<defs><radialGradient id="dawn"><stop offset="0" stop-color="#fff"/><stop offset=".1" stop-color="#eef8ff" stop-opacity=".95"/><stop offset=".32" stop-color="#a9d6ff" stop-opacity=".42"/><stop offset="1" stop-color="#5a9cff" stop-opacity="0"/></radialGradient></defs><g class="spark" style="--x:${x}px;--y:${y}px;--ms:${ms}ms"><circle class="halo" cx="${x}" cy="${y}" r="3.2" fill="url(#dawn)"/><path d="M${x - 1.5} ${y}L${x} ${y - .035}L${x + 1.5} ${y}L${x} ${y + .035}ZM${x} ${y - 1.5}L${x + .035} ${y}L${x} ${y + 1.5}L${x - .035} ${y}Z"/><circle class="point" cx="${x}" cy="${y}" r=".1"/></g>`;
+/** A hound is in the air, and it goes black and silent. A light appears and grows, and flashes: some hounds are stunned, the rest run, and the torches burn again one after the other. */
 async function lightCame([, held, wiz, stay, gone]) {
   $("toast")?.classList.remove("on"); $("say").textContent = ""; music(0); look(((held / WIDE | 0) + (wiz / WIDE | 0) >> 1) * WIDE + held % WIDE); const app = $("app"), mid = s => [s % WIDE + .5, (s / WIDE | 0) + .5];
   const night = document.createElementNS("http://www.w3.org/2000/svg", "svg"); night.setAttribute("viewBox", VIEW()); night.setAttribute("class", "blackout"); night.innerHTML = `<rect x="-1" y="-1" width="${WIDE + 2}" height="${ROWS() + 2}"/>`;
-  app.classList.add("board-dark"); $("men").append(night); await wait(1500); $("men").querySelector(".shape")?.remove();
+  app.classList.add("board-dark"); $("men").append(night); let again = calm; try { again ||= !!localStorage.getItem(`${SAVE}:met`); } catch {} const ms = again ? 1300 : 2000, x = wiz % WIDE + .86, y = (wiz / WIDE | 0) + .24;
+  await hold(again ? 550 : 900); night.insertAdjacentHTML("beforeend", spark(x, y, ms)); hear("light-rise", .5, again ? 1.5 : 1); await hold(ms); $("men").querySelector(".shape")?.remove();
+  const bloom = document.createElementNS("http://www.w3.org/2000/svg", "svg"); bloom.setAttribute("viewBox", VIEW()); bloom.setAttribute("class", "bloom"); bloom.innerHTML = `<circle cx="${x}" cy="${y}" r="16" style="--x:${x}px;--y:${y}px"/>`; $("men").append(bloom); if (!calm) await wait(130);
   const e = document.createElement("div"); e.className = "hero comes"; e.dataset.p = wiz; e.innerHTML = img("wiz"); Object.assign(e.style, at(wiz)); $("men").append(e);
   for (const s of [...stay, ...gone]) for (const a of man(s)?.getAnimations() ?? []) a.cancel();
-  app.classList.remove("board-dark"); app.classList.add("flash"); night.classList.add("over"); hear("lightning", .6); hear("hound-yelp", .6);
+  app.classList.remove("board-dark"); app.classList.add("flash"); night.classList.add("over"); hear("lightning", .6); dog("hound-yelp", .5);
   for (const s of gone) { const el = man(s), [x, y] = mid(s), [a, b] = mid(held), l = Math.hypot(x - a, y - b) || 1; el?.classList.remove("low"); el?.querySelector(".eyes")?.remove(); if (el?.animate && !calm) el.animate([{ translate: "0 0", opacity: 1 }, { translate: `${(x - a) / l * 420}% ${(y - b) / l * 420}%`, opacity: 0 }], { duration: 800, easing: "ease-in", fill: "forwards" }); }
-  await burstShow(wiz); night.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); await lightScene(QUEST); toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
+  if (!calm) await wait(330); await burstShow(wiz); night.remove(); bloom.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); await lightScene(QUEST); toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
   try { localStorage.setItem(`${SAVE}:met`, "1"); } catch {}
 }
 /** Somebody comes in by the gate to take over a round. */

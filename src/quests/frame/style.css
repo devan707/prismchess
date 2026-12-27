@@ -231,7 +231,12 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #power.pass{background:linear-gradient(#ffd98a,#f0a03c);color:#1b1206;border-color:#ffe7b0}
 #board:after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;background:#02060a;opacity:0;transition:opacity .5s}.dark #board:after{opacity:.82}.flash #board:after{background:#f4fbff;opacity:.35;transition:opacity .12s}
 /* The first torch is out: black, and their eyes */
-.blackout{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;stroke:none;overflow:visible;animation:dusk .45s both}.blackout rect{fill:#010305;opacity:.985}.board-dark .edge-of{display:none}.blackout g{opacity:0;animation:dusk .25s both}.blackout path{fill:#ff3b26;filter:drop-shadow(0 0 .12px #ff3b26)}.blackout.over{opacity:0;transition:opacity .18s}@keyframes dusk{from{opacity:0}to{opacity:1}}
+.blackout{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;stroke:none;overflow:visible;animation:dusk .45s both}.blackout rect{fill:#010305}.board-dark .edge-of{display:none}.blackout.over{opacity:0;animation:none}.calm .blackout.over{transition:opacity .5s}@keyframes dusk{from{opacity:0}to{opacity:1}}
+.spark *{transform-origin:var(--x) var(--y)}.spark .halo{animation:dawn var(--ms) ease-in both}.spark .point{fill:#fff;animation:point var(--ms) ease-out both}.spark path{fill:#f4fbff;animation:glint var(--ms) ease-in both}
+@keyframes dawn{0%{transform:scale(0);opacity:0}30%{transform:scale(.12);opacity:.75}42%{transform:scale(.1);opacity:.6}85%{transform:scale(1);opacity:1}100%{transform:scale(.42);opacity:1}}@keyframes point{0%{transform:scale(0)}22%{transform:scale(.55)}34%{transform:scale(.4)}85%{transform:scale(1.7)}100%{transform:scale(2.4)}}@keyframes glint{0%,38%{transform:scale(0);opacity:0}85%{transform:scale(1);opacity:.9}100%{transform:scale(.35);opacity:1}}
+.bloom{position:absolute;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;stroke:none;overflow:hidden}.bloom circle{fill:#f7fcff;transform-origin:var(--x) var(--y);animation:bloom .95s both}@keyframes bloom{0%{transform:scale(.02);opacity:1;animation-timing-function:ease-in}14%{transform:scale(1);opacity:1}30%{opacity:.96;animation-timing-function:ease-out}100%{transform:scale(1);opacity:0}}
+.flash .nightfall .tint{opacity:0;transition:opacity .2s}
+.calm .spark *{animation:dusk .8s both}.calm .spark .halo{transform:scale(.6)}.calm .bloom{display:none}
 #men .found{animation:found .5s cubic-bezier(.3,1.6,.6,1) both}@keyframes found{from{opacity:0;scale:.2}}
 #scene .wizard{background:radial-gradient(#dff4ffcc,#8ecbff55 40%,#0000 68%)}
 .learning #men .thing.shield:not(.dim),.learning #men .thing.torch:not(.dim){z-index:4}

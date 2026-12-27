@@ -2,7 +2,7 @@
 // The app's sound switch and sliders decide. HOST.sound: effects and music, 0 to 1 and beyond, where 1 is how loud they were made.
 const SOUND = { stage: 0, open: false, get on() { return HOST.sound.effects > 0 || HOST.sound.music > 0; } };
 const clips = {};
-function hear(name, vol = .55) { const v = Math.min(1, vol * HOST.sound.effects); if (!v) return; try { const a = clips[name] ??= new Audio(HOST.sfx[name]); a.currentTime = 0; a.volume = v; a.play()?.catch(() => {}); } catch {} }
+function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.sound.effects); if (!v) return; try { const a = clips[name] ??= new Audio(HOST.sfx[name]); a.currentTime = 0; a.volume = v; a.preservesPitch = false; a.playbackRate = rate; a.play()?.catch(() => {}); } catch {} }
 
 // ---- Music: one loop for each stage. Each file has a quarter second extra at both ends,
 // so the loop joins up without a gap.
