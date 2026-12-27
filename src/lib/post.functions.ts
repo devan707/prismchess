@@ -60,8 +60,8 @@ export const builtinCounts = createServerFn({ method: "GET" }).handler(async ():
 async function postRow(which: Which, me: { id: string; staff: boolean } | null) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   if (which.kind === "builtin") {
-    const { BUILTIN_GAMES } = await import("@/game/library");
-    const ours = BUILTIN_GAMES.find((g) => g.id === which.id);
+    const { oursOf } = await import("@/lib/ours");
+    const ours = oursOf(which.id);
     const { data: g } = await db.from("builtin_games").select("like_count, comment_count, play_count").eq("id", which.id).maybeSingle();
     return ours && g ? { ...g, author_id: null, slug: ours.id, name: ours.name, comments_off: false, is_hidden: false, cover_url: null } : null;
   }
