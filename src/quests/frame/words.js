@@ -2,7 +2,7 @@
 const WORDS = {
   war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", lines: [
     "It takes up to 2 steps each turn, 1 square at a time in any direction. It can capture on either step.",
-    "After the first step, tap it again to stay there.",
+    "Tap a square 2 steps away to go there at once. Or go 1 step, then choose the second, or tap it again to stay there.",
     "The gold arc is its shield. It points the way the Warrior last stepped, and stays there until its next turn.",
     "Nothing can take the Warrior from the 3 sides the shield covers: straight ahead and both front corners. That goes for arrows and spells too.",
     "To turn around on the spot, step out and back.",
