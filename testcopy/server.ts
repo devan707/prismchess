@@ -245,12 +245,13 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=out&to=/start?game=builtin:house-of-mirrors-8", "New: House of Mirrors' lesson", "Tap Play. The lesson opens instead of the guide."],
+  ["/players?as=out&to=/start?game=builtin:grand-menagerie-12", "New: Grand Menagerie's lesson", "Tap Play. Four pieces, each with one guided move and a mini round of your own."],
   ["/players?as=out&to=/", "1. A first visit", "Your letter, then Home, as someone new sees them. The letter's first button goes to the lessons."],
   ["/players?as=out&to=/learn", "2. Make your first piece", "The three lessons from the start. Finish the game or go back from it to see what's kept."],
   ["/players?as=out&to=/start?game=builtin:menagerie-8", "3. Menagerie's lesson", "Tap Start. The lesson opens instead of the guide."],
-  ["/players?as=out&to=/create", "4. The Create page", "Where many new people land. The lessons are at the top."],
-  ["/help", "5. Help", "Where the lessons can be done again."],
+  ["/players?as=out&to=/start?game=builtin:house-of-mirrors-8", "4. House of Mirrors' lesson", "Tap Play. It's live already, without mini rounds."],
+  ["/players?as=out&to=/create", "5. The Create page", "Where many new people land. The lessons are at the top."],
+  ["/help", "6. Help", "Where the lessons can be done again."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
