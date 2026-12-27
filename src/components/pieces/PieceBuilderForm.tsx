@@ -33,10 +33,12 @@ import { PieceReachPreview } from "./PieceReachPreview";
 import { PieceTestBoard } from "./PieceTestBoard";
 import { HowItMoves } from "./HowItMoves";
 import { AlsoLike, MAX_OPTIONS } from "./AlsoLike";
+import { StartFrom } from "./StartFrom";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
+import { PieceSounds } from "@/components/fx/PieceSounds";
 import type { PieceFx } from "@/fx/types";
 import { estimatePiecePoints } from "@/game/pieceValue";
 import { did } from "@/lib/levels";
@@ -52,6 +54,7 @@ import { toast } from "sonner";
 import { ask } from "@/components/ui/ask";
 import { getAccountUser } from "@/lib/guest";
 import { dropPieceDraft, loadPieceDraft, pictureToText, savePieceDraft, textToPicture, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
+import { ownLook, ownMoves, startFields, startName, type PieceStart } from "@/lib/piece-start";
 import { signInTo } from "@/lib/redirect-after-auth";
 
 export interface PieceBuilderInitial {
@@ -146,7 +149,7 @@ function summarizeOption(opt: MoveOption): string {
 
 const EMPTY: PieceFields = {
   name: "", description: "", emoji: "", iconMode: "library", options: [defaultOption()], ranged: defaultRangedAttack(),
-  overrideEnabled: false, overridePts: 3, abilityRequest: "",
+  overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "",
 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
@@ -201,6 +204,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     overridePts: initDef?.pointsOverride ?? 3,
     fx: initDef?.fx,
     abilityRequest: "",
+    start: seed ? undefined : "",
   }));
   const start = draft ?? opened;
   const [name, setName] = useState(start.name);
@@ -225,6 +229,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [overridePts, setOverridePts] = useState<number>(start.overridePts);
   const [fx, setFx] = useState<PieceFx | undefined>(start.fx);
   const [abilityRequest, setAbilityRequest] = useState(start.abilityRequest);
+  const [madeFrom, setMadeFrom] = useState<PieceStart | undefined>(start.start);
   const [saving, setSaving] = useState(false);
   const save = useServerFn(savePiece);
   const update = useServerFn(updatePiece);
@@ -251,7 +256,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [resumed, setResumed] = useState(!!draft);
   const clean = useRef(snapshot(opened, false));
   const changed = useRef(false);
-  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, overrideEnabled, overridePts, fx, abilityRequest };
+  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, overrideEnabled, overridePts, fx, abilityRequest, start: madeFrom };
   const now = snapshot(fields, !!art);
   const [artText, setArtText] = useState<string | undefined>(draft?.picture);
   useEffect(() => {
@@ -371,6 +376,24 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const addOption = () => setOptions((arr) => [...arr, defaultOption()]);
   const removeOption = (idx: number) => setOptions((arr) => arr.filter((_, i) => i !== idx));
 
+  /** Fills in the moves and look of a normal piece. What the player made stays, unless they say so. */
+  const startFrom = async (next: PieceStart) => {
+    if (ownMoves(chosen) && !(await ask({
+      title: next ? `Start from the ${startName(next)}?` : "Start from blank?",
+      line: "The moves you set go away. Everything else you made stays.",
+      yes: "Replace my moves",
+      danger: true,
+    }))) return;
+    const filled = startFields(next);
+    setOptions(filled.options);
+    if (!ownLook({ look, emoji, iconMode }, madeFrom, !!picture)) {
+      setLook(filled.look);
+      setEmoji(filled.emoji);
+      setIconMode("library");
+    }
+    setMadeFrom(next);
+  };
+
   /** The piece as it goes into a game, without a picture that still has to be uploaded. */
   const finished = (): PieceDef | null => {
     const def = buildPieceDef({
@@ -475,6 +498,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         setOverridePts(EMPTY.overridePts);
         setAbilityRequest(EMPTY.abilityRequest);
         setFx(undefined);
+        setMadeFrom(EMPTY.start);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save the piece.");
@@ -517,6 +541,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             <Button size="sm" variant="ghost" className="min-h-11" onClick={() => void onStartOver()}>Start over</Button>
           </div>
         )}
+        {!seed && !onUse && <StartFrom value={madeFrom} onPick={(s) => void startFrom(s)} />}
+
         {/* Identity */}
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">1. Name</h2>
@@ -593,7 +619,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">{onUse ? 2 : 3}. How it moves</h2>
           <p className="text-xs text-muted-foreground">
-            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture."}
+            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has four: one square forward, two on its first move, and a capture to each side."}
           </p>
           {onUse ? (
             <>
@@ -726,10 +752,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         </section>
 
         {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
+        {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}
 
         {/* Special request (ability or general) */}
         {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">6. Ask for something new (optional)</h2>
+          <h2 className="title-section">7. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
             A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
           </p>

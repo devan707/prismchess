@@ -160,6 +160,18 @@ function play(name: SoundName, delay = 0) {
   keep(source, at);
 }
 
+let last = 0;
+/** Plays a sound someone has just picked. Waits for its file, so nothing else stands in for it. */
+async function hear(name: SoundName) {
+  const mine = ++last;
+  if (!soundPrefs().effects.on) return;
+  if (!buffers.has(name)) {
+    asked.add(name);
+    await fetchSound(name);
+  }
+  if (mine === last) play(name);
+}
+
 /** Calls off sounds that haven't started: the move was undone. */
 function cancel() {
   const now = audio()?.currentTime ?? 0;
@@ -167,4 +179,4 @@ function cancel() {
   lastAt.clear();
 }
 
-export const sfx = { load, play, cancel };
+export const sfx = { load, play, hear, cancel };

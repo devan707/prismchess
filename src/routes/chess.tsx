@@ -29,12 +29,13 @@ function ChessPage() {
     <AppShell
       title="Chess"
       back="/lobby"
+      width="cards"
       intro={<>The game you know. Want different pieces? <Link to="/make" search={{ template: STANDARD_ID }} className="font-medium text-primary underline">Make your own chess</Link></>}
     >
       <SetupScreen game={game} />
       <SocialRow post={POST} className="-mx-1 mt-6 border-y py-0.5"
         onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })} />
-      <div className="mt-6"><CommentsSection post={POST} /></div>
+      <div className="mt-6 lg:max-w-3xl"><CommentsSection post={POST} /></div>
     </AppShell>
   );
 }

@@ -39,7 +39,7 @@ function StartPage() {
 
   if (id === STANDARD_GAME) return <Navigate to="/chess" replace />;
   return (
-    <AppShell title="Start a game" back="/lobby">
+    <AppShell title="Start a game" back="/lobby" width="cards">
       {game ? (
         <>
           <Head game={game} />
@@ -62,12 +62,12 @@ function StartPage() {
 
 function Head({ game }: { game: PlayableGame }) {
   return (
-    <div className="mb-5 space-y-2">
+    <div className="mb-5 space-y-2 lg:mb-6 lg:flex lg:items-center lg:gap-5 lg:space-y-0">
       <GameCover
-        as="h2" name={game.name} id={game.id} src={game.cover} className="aspect-[5/2] w-full rounded-xl border"
+        as="h2" name={game.name} id={game.id} src={game.cover} className="aspect-[5/2] w-full rounded-xl border lg:w-96 lg:shrink-0"
         corner={`${game.design.rows}×${game.design.cols}`}
       />
-      <div className="px-1 text-sm text-muted-foreground">
+      <div className="px-1 text-sm text-muted-foreground lg:max-w-2xl lg:text-base">
         {game.by && <p>by {game.by}</p>}
         {game.description && <p className="line-clamp-3">{game.description}</p>}
         {game.page && (

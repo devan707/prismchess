@@ -87,9 +87,9 @@ function SharedGamePage() {
   const post = gamePost(game);
 
   return (
-    <AppShell title={game.name} back="/discover">
-      <div className="space-y-6">
-        <Card className="p-4">
+    <AppShell title={game.name} back="/discover" width="cards">
+      <div className="space-y-6 beside-board">
+        <Card className="contents-of p-4 lg:contents">
           {game.is_hidden && <div className="mb-3"><HiddenNote hidden /></div>}
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="text-xs text-muted-foreground space-y-0.5">
@@ -127,8 +127,8 @@ function SharedGamePage() {
           <p className="text-sm whitespace-pre-wrap break-words">{game.description}</p>
 
           {game.design ? (
-            <div className="mt-4">
-              <GamePreview design={game.design as unknown as Design} />
+            <div className="the-board mt-4 lg:prism-panel lg:rounded-xl lg:border lg:p-4">
+              <GamePreview design={game.design as unknown as Design} large />
             </div>
           ) : null}
 
@@ -188,7 +188,7 @@ function SharedGamePage() {
           </div>
           <SocialRow post={post} given={countsOf(game)} off={game.comments_off} image={game.cover_url ?? undefined}
             onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })}
-            className="-mx-2.5 -mb-3 mt-3 border-t pt-1" />
+            className="-mx-2.5 -mb-3 mt-3 border-t pt-1 lg:mx-0 lg:mb-6 lg:border-b lg:pb-1" />
         </Card>
 
         {meId === game.author_id && <CoverEditor gameId={game.id} gameName={game.name} />}

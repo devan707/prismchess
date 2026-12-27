@@ -58,10 +58,11 @@ function ForumPage() {
     <AppShell
       title="Forum"
       back="/discover"
+      width="cards"
       intro="Talk strategy, share games and ask questions."
       actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New post</Link></Button>}
     >
-      <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2">
+      <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2 lg:max-w-2xl">
         {SECTIONS.map(({ value, label }) => (
           <Link
             key={value}
@@ -153,9 +154,10 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
   );
 
   return (
-    <div className="space-y-4">
+    // On a computer the pinned ones stand to the right of the newest.
+    <div className={`space-y-4 ${pinned.length ? "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8 lg:space-y-0" : ""}`}>
       {pinned.length > 0 && (
-        <section aria-labelledby="pinned" className="space-y-2">
+        <section aria-labelledby="pinned" className="space-y-2 lg:order-1">
           <h2 id="pinned" className="title-section">Start here</h2>
           <ul className="prism-panel divide-y rounded-xl border">
             {pinned.map((t) => (

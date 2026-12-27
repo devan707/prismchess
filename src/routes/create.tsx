@@ -152,7 +152,7 @@ function Create() {
   };
 
   return (
-    <AppShell title="Create">
+    <AppShell title="Create" width="cards">
       <div className="space-y-6">
         <FirstPieceCard from="create" />
         <Templates />

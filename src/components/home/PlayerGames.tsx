@@ -32,7 +32,7 @@ export function PlayerGames({ newest, popular, pick }: {
               <button type="button" className="pick" aria-pressed={showing === "popular"} onClick={() => setShowing("popular")}>Popular</button>
             </div>
           )}
-          <Row key={showing}>
+          <Row key={showing} wide="lg:grid-cols-4 lg:[&>*:nth-child(n+9)]:hidden">
             {games.map((g) => <GameCard key={g.id} game={g} pick={pick} className="w-64 shrink-0 snap-start" />)}
           </Row>
         </>
