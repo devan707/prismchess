@@ -246,7 +246,7 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=a&to=/", "New: Get started on top of Home", "A new player with nothing done yet. Do a step, or close the card with the X."],
+  ["/players?as=a&to=/", "New: Get started on top of Home", "A new player with nothing done yet. Make your first piece opens the 3 lessons, and gets its check mark after them."],
   ["/players?as=b&to=/", "New: the same, with a comment waiting", "Get started stays on top. The comment has its own line further down."],
   [`/players?as=5&to=${END}`, "1. Rate a game", "One move from the end. Take the Queen to g7, then tap the prisms. Try five, then try one."],
   [`/players?as=fresh&to=${END}`, "2. A new player's first game", "Queen to g7. Rating comes first, then a symbol to pick. Your letter opens when they leave."],
