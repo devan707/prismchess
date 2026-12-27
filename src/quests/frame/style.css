@@ -223,6 +223,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #board:after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;background:#02060a;opacity:0;transition:opacity .5s}.dark #board:after{opacity:.82}.flash #board:after{background:#f4fbff;opacity:.35;transition:opacity .12s}
 #scene .wizard{background:radial-gradient(#dff4ffcc,#8ecbff55 40%,#0000 68%)}
 .learning #men .thing.shield:not(.dim),.learning #men .thing.fence:not(.dim){z-index:4}
+.road:has(#toast.on) #say{opacity:0}
 @media (max-height:620px){.road #scene.mission .cast.cells{width:21dvh}.road #scene.mission .tale{margin:14px 0 8px}}
 @media (max-height:480px) and (orientation:landscape){.road .cast.cells{display:none}.road #scene.mission .tale{margin:0 0 4px}.road #bar{align-items:end}}
 .road #bar:has(#wait){grid-template-columns:.6fr .9fr 1.35fr .9fr}
