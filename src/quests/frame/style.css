@@ -161,6 +161,9 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .night #toast{bottom:176px}
 .night #info,.night #lesson{background:#16152bd9}.night button.corner{background:#16152b}
 .cast.cells img{inset:0;width:100%;height:100%}#scene.title .cast.cells{width:min(74vw,320px,33dvh)}#scene.mission .cast.cells{width:min(62vw,280px,32dvh)}
+/* Painted portraits in the story: the face stays in view, the bottom fades into the dark */
+.face{display:block;flex:0 1 auto;min-height:0;width:min(100vw,480px);aspect-ratio:4/5;max-height:54dvh;object-fit:cover;object-position:50% 0;-webkit-mask:linear-gradient(#000 72%,#0000);mask:linear-gradient(#000 72%,#0000);animation:in 1s both}
+#scene.mission:has(.face){justify-content:flex-start;padding-top:0;background:#07080f}#scene.mission .face~.tale{margin-top:-14px;position:relative}#scene.painted{background:#05060cf2}#scene.painted .face{max-height:62dvh;margin-bottom:-26px}#scene.painted h2,#scene.painted p{position:relative}
 /* Guards on rounds: what they see, where they go next, and who's after you */
 .night .was{background:#8fd3ff3d}
 .lit{background:radial-gradient(circle,#ffe58a8c,#ffc83d66);box-shadow:inset 0 0 0 1px #ffe58a8c}
@@ -168,4 +171,4 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #men .mark{position:absolute;z-index:5;top:-20%;right:-16%;width:52%;height:52%;overflow:visible;color:#1b1407;stroke-width:3}#men .mark circle{fill:#ffd452;stroke:#14121f;stroke-width:1.6}#men .mark.hot{color:#fff}#men .mark.hot circle{fill:#ff4b3a}
 #bar .corner[hidden]{display:none}#bar:has(#wait){grid-template-columns:.7fr 1fr 1fr 1fr}#bar:has(#wait) button.corner{gap:6px;padding:0 4px}#wait svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-height:640px){#bar{padding-top:9px}#bar .corner{min-height:46px}}
-@media (max-height:480px) and (orientation:landscape){#bar{grid-column:1;grid-template-columns:repeat(4,1fr)}#scene.title .cast.cells,#scene.mission .cast.cells{display:none}}
+@media (max-height:480px) and (orientation:landscape){#bar{grid-column:1;grid-template-columns:repeat(4,1fr)}#scene.title .cast.cells,#scene.mission .cast.cells{display:none}#scene.mission .face{display:none}#scene.painted .face{max-height:58dvh;width:auto}}

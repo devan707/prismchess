@@ -20,6 +20,7 @@
 //   relief   after how many turns a new guard comes in for one who fell. shields: the letters of those who can't be taken from the front.
 //   loud     on a thing: it makes a noise, and the nearest guard comes. A sword fight does too. An arrow doesn't.
 //   levels   a level's own drawing and guards, in place of the ones above.
+//   faces    the painted portraits for the story: when it opens, once he has his sword, once somebody is free (img/face-*.webp).
 //   shield   false: the Warrior doesn't have his shield here.
 const cells = (left, right, rows) => rows.flatMap((r) => [
   { from: [r, left], to: [r + 1, left + 1], door: [r + 1, left + 1] },
@@ -149,6 +150,7 @@ export const DUNGEONS = [
       { on: "k", is: "cell", frees: "A", cell: "c" },
     ],
     clock: 6 * 60,
+    faces: { mission: "captive", armed: "sword", freed: "archer" },
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     // What it says under each level, and in the menu.
     tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards. 6 minute clock, no take backs." },
@@ -161,6 +163,7 @@ export const DUNGEONS = [
       aim: "Get your sword. Free the Archer. Get out.",
       heading: "Your quest",
       mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose. You can pry the door open with it, but a guard will hear.", "Get your sword, free the Archer, and get both of you out of the gate. Try not to be seen."],
+      armed: ["You have your sword", "Now you can attack. Come at the guards from the side."],
       freed: ["The Archer is free", "His arrows make no noise. Now get your sword, and get out together."],
       freedLast: ["The Archer is free", "You have your sword. Now get out together."],
       won: "The Lich King is already on the road, with the treasure and your shield.",

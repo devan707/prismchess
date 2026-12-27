@@ -213,7 +213,7 @@ async function commit(n) {
   news = line || (PATROL ? heard(moods, told, hits.length > 0 && m.kind === D.MOVE || D.THINGS.some((t, j) => t.loud && D.has(G, j) && !(hadGot >> j & 1))) : "") || idle(); keep(); const now = stage();
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
-    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
+    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); await armedScene(QUEST); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
   }
   if (!PATROL && now === 2 && before === 1 || !PATROL && now === 3 && before < 3) { // a new stage of the story
     draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === D.DRA); if (now === 3 && guest) guest.style.visibility = "hidden";

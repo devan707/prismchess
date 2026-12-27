@@ -289,6 +289,7 @@ test("bars and walls: a cell's only way in is straight across its door", () => {
 
 test("the escape says nothing about later quests, and everything on the map has its words", () => {
   expect(`${JSON.stringify(escape)} ${QUESTS.find((q) => q.id === "the-escape")!.line}`).not.toMatch(/assassin|dragon/i);
+  for (const f of Object.values(escape.faces)) expect(existsSync(`src/quests/frame/img/face-${f}.webp`)).toBe(true);
   for (const t of escape.things) expect(escape.words[t.is].lines.length).toBeGreaterThan(0);
   for (const level of LEVELS) { expect(escape.tell[level]).toContain(`${D.start(escape, level) && D.GUARDS.length} guards`); expect(escape.menu[level]).toContain(`${D.GUARDS.length} guards`); }
 });
