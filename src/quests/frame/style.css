@@ -166,10 +166,15 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #scene.mission:has(.face){justify-content:flex-start;padding-top:0;background:#07080f}#scene.mission .face~.tale{margin-top:-14px;position:relative}#scene.painted{background:#05060cf2}#scene.painted .face{max-height:62dvh;margin-bottom:-26px}#scene.painted h2,#scene.painted p{position:relative}
 /* Guards on rounds: what they see, where they go next, and who's after you */
 .night .was{background:#8fd3ff3d}
-.lit{background:radial-gradient(circle,#ffe58a8c,#ffc83d66);box-shadow:inset 0 0 0 1px #ffe58a8c}
-.shine .lit{background:#ffe07acc;animation:glow 1.6s ease-in-out infinite}
+.night .sq.light{background-image:linear-gradient(#080719a8,#080719a8),url(img/night-light.webp)}.night .sq.dark{background-image:linear-gradient(#080719a8,#080719a8),url(img/night-dark.webp)}
+.night .sq.light.cell{background-image:linear-gradient(#060413c4,#060413c4),url(img/night-light.webp)}.night .sq.dark.cell{background-image:linear-gradient(#060413c4,#060413c4),url(img/night-dark.webp)}
+.night .sq.light.lamplit{background-image:linear-gradient(#e0a03c66,#e0a03c66),url(img/night-light.webp)}.night .sq.dark.lamplit{background-image:linear-gradient(#c98a2c66,#c98a2c66),url(img/night-dark.webp)}
+.lit{box-shadow:inset 0 0 0 1px #ffd97a73}.cones{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.cones g path{fill:url(#glow);opacity:.8}.cones g .hot{opacity:1}
+.cones .seek{fill:none;stroke:#bcd8ff;stroke-width:.05;stroke-dasharray:.14 .1}
+#men .lamp{position:absolute;z-index:4;width:34%;height:41%;translate:-50% -50%;overflow:visible;filter:drop-shadow(0 0 5px #ffc545)}.lamp .iron{fill:#3a2a14;stroke:#14100a;stroke-width:.8}.lamp .ring{fill:none;stroke:#14100a;stroke-width:1.8}.lamp .fire{fill:#ffe9a0;stroke:#14100a;stroke-width:.8}
+.shine .lit{background:#ffe07a80;animation:glow 1.6s ease-in-out infinite}
 .next{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}.next path{fill:#fff;stroke:#14121f;stroke-width:.05;stroke-linejoin:round}
-#men .mark{position:absolute;z-index:5;top:-20%;right:-16%;width:52%;height:52%;overflow:visible;color:#1b1407;stroke-width:3}#men .mark circle{fill:#ffd452;stroke:#14121f;stroke-width:1.6}#men .mark.hot{color:#fff}#men .mark.hot circle{fill:#ff4b3a}
+#men .mark{position:absolute;z-index:5;top:-20%;right:-16%;width:52%;height:52%;overflow:visible;color:#1b1407;stroke-width:3}#men .mark circle{fill:#ffd452;stroke:#14121f;stroke-width:1.6}#men .mark text{font:800 13.5px system-ui,sans-serif;text-anchor:middle;fill:currentColor;stroke:none}#men .mark.lost circle{fill:#cfe2ff}#men .mark.hot{color:#fff}#men .mark.hot circle{fill:#ff4b3a}
 #bar .corner[hidden]{display:none}#bar:has(#wait){grid-template-columns:.7fr 1fr 1fr 1fr}#bar:has(#wait) button.corner{gap:6px;padding:0 4px}#wait svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-height:640px){#bar{padding-top:9px}#bar .corner{min-height:46px}}
 @media (max-height:480px) and (orientation:landscape){#bar{grid-column:1;grid-template-columns:repeat(4,1fr)}#scene.title .cast.cells,#scene.mission .cast.cells{display:none}#scene.mission .face{display:none}#scene.painted .face{max-height:58dvh;width:auto}}
