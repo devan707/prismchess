@@ -310,6 +310,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   }, [name, emoji, look, iconMode, picture, optionError, compiledRanged, power, promotes]);
 
   const previewDef: PieceDef = {
+    facesForward: true,
     id,
     fx,
     name: name || "New piece",
@@ -767,7 +768,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           )}
         </section>
 
-        <PowerStep step={onUse ? 4 : 5} value={power} onChange={setPower} piece={previewDef} />
+        <PowerStep step={onUse ? 4 : 5} value={power} onChange={setPower} />
 
         {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
         {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}

@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { Sparkles } from "@/components/icons";
 import { hasPower, POWERS } from "@/game/powers";
 import type { GameState, Piece } from "@/game/types";
@@ -22,18 +21,19 @@ export function PowerSign({ piece, registry }: { piece: Piece; registry: GameSta
   );
 }
 
-/** By the piece in hand: shows what its power can do, and goes back to its moves. */
-export function PowerSwitch({ def, on, onToggle, style }: { def: GameState["registry"][string]; on: boolean; onToggle: () => void; style?: CSSProperties }) {
+/** Under the board while a piece with a power is in hand: shows what the power can do, and goes
+ *  back to the piece's moves. It has one place, so it never covers a square. */
+export function PowerSwitch({ def, on, onToggle }: { def: GameState["registry"][string]; on: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        "absolute z-30 flex h-9 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold shadow-lg ring-2 focus-visible:outline-none focus-visible:ring-ring",
+        "absolute left-1/2 top-full z-30 flex h-10 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold shadow-lg ring-2 focus-visible:outline-none focus-visible:ring-ring",
         on ? "bg-popover text-popover-foreground ring-[var(--color-board-magic)]" : "text-white ring-black/40",
       )}
-      style={{ ...(on ? {} : { background: PURPLE }), ...style }}
+      style={on ? undefined : { background: PURPLE }}
     >
       {on ? "Back to moves" : <><Sparkles className="h-4 w-4" /> {POWERS[def.power!.does].button}</>}
     </button>

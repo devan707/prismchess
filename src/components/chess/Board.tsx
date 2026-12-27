@@ -614,15 +614,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   return (
     <div className="relative w-full board-width">
       {grid}
-      {powerDef && selected && (
-        <PowerSwitch
-          def={powerDef}
-          on={powerOn}
-          onToggle={togglePower}
-          // Under the piece, away from where most pieces go. In the front row that is below the board.
-          style={{ left: `clamp(4.5rem, ${((dispC(selected.c) + 0.5) / cols) * 100}%, calc(100% - 4.5rem))`, top: `calc(${((dispR(selected.r) + 1) / rows) * 100}% - 2px)` }}
-        />
-      )}
+      {powerDef && <PowerSwitch def={powerDef} on={powerOn} onToggle={togglePower} />}
       <FxLayer runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} onDone={fx.done} />
     </div>
   );

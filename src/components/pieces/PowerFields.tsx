@@ -4,7 +4,7 @@ import { NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "@/game/pieces";
 import { canBeBrought, EVERY_CHOICES, everyLabel, POWERS, REACHES, SELF, type Power, type PowerAction, type PowerReach } from "@/game/powers";
-import type { PieceDef, PieceId } from "@/game/types";
+import type { PieceId } from "@/game/types";
 
 /** Pieces to pick from: the normal ones, and the game's own special ones behind a button. */
 const NORMAL: PieceId[] = ["P", "N", "B", "R", "Q"];
@@ -15,27 +15,27 @@ function PieceChips({ label, value, onChange, self, any }: {
   value: PieceId[];
   onChange: (next: PieceId[]) => void;
   /** The piece being made, where a copy of itself is one of the choices. */
-  self?: PieceDef;
+  self?: boolean;
   /** Picking none of them means every piece. */
   any?: boolean;
 }) {
+  const toggle = (id: PieceId) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
   const [more, setMore] = useState(value.some((id) => REST.includes(id)));
-  const shown = [...NORMAL, ...(self ? [SELF] : []), ...(more ? REST : [])];
+  const shown = [...NORMAL, ...(more ? REST : [])];
   return (
     <div>
       <Label className="text-xs">{label}</Label>
       <div role="group" aria-label={label} className="mt-1 flex flex-wrap gap-2">
         {any && <button type="button" className="pick min-h-11 px-3 text-sm" aria-pressed={!value.length} onClick={() => onChange([])}>Any</button>}
         {shown.map((id) => {
-          const def = id === SELF ? self! : PIECE_LIBRARY[id];
-          const name = id === SELF ? "Itself" : def.name;
-          const on = value.includes(id);
+          const def = PIECE_LIBRARY[id];
           return (
-            <button key={id} type="button" className="pick h-11 w-11 p-1" aria-pressed={on} aria-label={name} title={name} onClick={() => onChange(on ? value.filter((v) => v !== id) : [...value, id])}>
+            <button key={id} type="button" className="pick h-11 w-11 p-1" aria-pressed={value.includes(id)} aria-label={def.name} title={def.name} onClick={() => toggle(id)}>
               <PieceById id={def.id} color="w" def={def} className="text-[1.7rem]" />
             </button>
           );
         })}
+        {self && <button type="button" className="pick min-h-11 px-3 text-sm" aria-pressed={value.includes(SELF)} onClick={() => toggle(SELF)}>Itself</button>}
         {!more && <button type="button" className="pick min-h-11 px-3 text-sm" onClick={() => setMore(true)}>More</button>}
       </div>
     </div>
@@ -43,7 +43,7 @@ function PieceChips({ label, value, onChange, self, any }: {
 }
 
 /** The step where a piece gets a power: one tick, and then a few choices that are already filled in. */
-export function PowerStep({ step, value, onChange, piece }: { step: number; value: Power | undefined; onChange: (p: Power | undefined) => void; piece: PieceDef }) {
+export function PowerStep({ step, value, onChange }: { step: number; value: Power | undefined; onChange: (p: Power | undefined) => void }) {
   const set = (patch: Partial<Power>) => value && onChange({ ...value, ...patch });
   const start = (does: PowerAction) => onChange({ does, ...POWERS[does].starts });
   return (
@@ -68,7 +68,7 @@ export function PowerStep({ step, value, onChange, piece }: { step: number; valu
             key={value.does}
             label="Which pieces"
             any={value.does !== "summon"}
-            self={value.does === "summon" ? piece : undefined}
+            self={value.does === "summon"}
             value={value.pieces ?? []}
             onChange={(pieces) => set({ pieces: pieces.length || value.does === "summon" ? pieces : undefined })}
           />

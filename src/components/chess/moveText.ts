@@ -15,7 +15,7 @@ export interface MoveLine {
   from: string;
   to: string;
   /** What it did there. All but `go` and `put` have a mark of their own on the board. */
-  did: "go" | "put" | "take" | "shoot" | "swap" | "raise";
+  did: "go" | "put" | "take" | "shoot" | "swap" | "raise" | "power";
   /** The pieces it did it to. */
   others: Piece[];
   /** What a pawn became. */
@@ -43,7 +43,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   let others = taken;
   let what = from ? `${from} to ${to}` : `put on ${to}`;
   if (isShot(m)) {
-    did = "shoot";
+    did = isPowerMove(m) ? "power" : "shoot";
     what = `${from} ${isPowerMove(m) ? "uses its power to take" : "shoots"} ${taken.length ? list(taken.map((p) => name(p.id))) : "at"} on ${to}`;
   } else if (m.kind === "portalSwap") {
     did = "swap";
