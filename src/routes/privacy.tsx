@@ -151,8 +151,8 @@ function PrivacyPage() {
             only the picture, not your name or anything about your account.
           </li>
           <li>
-            <strong>Videos:</strong> a post can hold a YouTube video. Nothing goes to YouTube
-            until you press play. Then YouTube&rsquo;s own privacy policy applies to the video.
+            <strong>Videos:</strong> a post can hold a YouTube video, and Home can play our
+            trailer from YouTube. Nothing goes to YouTube until you press play. Then YouTube&rsquo;s own privacy policy applies to the video.
           </li>
           <li>
             <strong>Email delivery:</strong> the email provider used to send emails about your
