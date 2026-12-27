@@ -37,6 +37,10 @@ interface ActionInfo {
   verb: string;
   /** What it does when it names no pieces. */
   any: string;
+  /** Said after where it reaches. */
+  after?: string;
+  /** What else a player should know, on the piece's card. */
+  note?: string;
   /** What the board is waiting for once the power is picked, and what it says with nowhere to go. */
   ask: string;
   none: string;
@@ -58,6 +62,7 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     short: "Takes",
     verb: "take",
     any: "any piece",
+    note: "A King is safe from that, and so is a piece with the same power.",
     ask: "Tap a piece to take it.",
     none: "There's nothing in reach to take right now.",
     on: "enemy",
@@ -71,6 +76,7 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     short: "Freezes",
     verb: "freeze",
     any: "any enemy piece",
+    note: "A frozen piece can't move, take, give check or use a power for two turns. A King can't be frozen.",
     ask: "Tap a piece to freeze it for two turns.",
     none: "There's nothing in reach to freeze right now.",
     on: "enemy",
@@ -84,6 +90,8 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     short: "Turns pieces",
     verb: "turn",
     any: "any enemy piece",
+    after: "to your side",
+    note: "A King is safe from that, and so is a piece with the same power. A turned piece has no power of its own.",
     ask: "Tap a piece to turn it to your side.",
     none: "There's nothing in reach to turn right now.",
     on: "enemy",
@@ -95,9 +103,10 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     label: "Blow itself up",
     button: "Blow up",
     short: "Blows up",
-    verb: "blow up",
-    any: "itself",
-    ask: "Tap a marked square to blow it up, with everything in the rings.",
+    verb: "blow itself up",
+    any: "",
+    note: "Every piece next to it goes too, yours as well. A King always survives, and so does a piece with a shield.",
+    ask: "Everything in a ring goes. Tap a ring to blow it up.",
     none: "It can't blow up right now, because your king would be in check.",
     on: "around",
     brings: false,
@@ -111,6 +120,7 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     short: "Shields",
     verb: "shield",
     any: "itself or one of your pieces",
+    note: "For two turns, nothing can take a shielded piece, freeze it, turn it or blow it up.",
     ask: "Tap a piece to shield it for two turns.",
     none: "There's nothing in reach to shield right now.",
     on: "own",
@@ -151,6 +161,7 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     short: "Brings back",
     verb: "bring back",
     any: "any piece you've lost",
+    note: "Each piece comes back only once.",
     ask: "Tap a square to bring a piece back.",
     none: "There's no lost piece to bring back here right now.",
     on: "empty",
