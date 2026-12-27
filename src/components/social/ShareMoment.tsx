@@ -26,7 +26,9 @@ export interface Shown {
 
 /** The moment again, and one question. Yes asks for a few words and posts it. `onDone` gets the
  *  post's id, or null when they'd rather not. */
-export function ShareMoment({ it, own, game, result, onDone }: {
+export function ShareMoment({ titleId, it, own, game, result, onDone }: {
+  /** For a box that is named by its heading. */
+  titleId?: string;
   it: Shown;
   /** A game that isn't shared: posting shows it to other players. */
   own: boolean;
@@ -66,7 +68,7 @@ export function ShareMoment({ it, own, game, result, onDone }: {
     return (
       <form onSubmit={post} className="space-y-3 text-left">
         <div className="text-center">
-          <h2 className="font-display text-xl font-bold">Share this moment</h2>
+          <h2 id={titleId} className="font-display text-xl font-bold">Share this moment</h2>
           <p className="text-sm text-muted-foreground">{line}</p>
         </div>
         <Textarea
@@ -89,7 +91,7 @@ export function ShareMoment({ it, own, game, result, onDone }: {
     <div className="space-y-3 text-center">
       <div>
         {result && <p className="text-sm text-muted-foreground">{result}</p>}
-        <h2 className="font-display text-2xl font-bold">That was awesome!</h2>
+        <h2 id={titleId} className="font-display text-2xl font-bold">That was awesome!</h2>
         <p className="text-sm [overflow-wrap:anywhere]">{line}</p>
       </div>
       {/* As wide as it can be with the question still on the screen. */}

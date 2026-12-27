@@ -319,7 +319,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
 
   // An awesome moment is cheered as it happens, and comes first in the end box, for someone who
   // can post it. A game with both sides here isn't kept, so there's nothing to share.
-  const { cheer, best } = useMoments(state, design, humanColor, !both);
+  const { cheer, hush, best } = useMoments(state, design, humanColor, !both);
   const viewer = useViewer();
   const [moment, setMoment] = useState<Shown | null>(null);
   const [momentPost, setMomentPost] = useState<{ topicId: string; title: string } | null>(null);
@@ -503,7 +503,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={far} selectedDrop={both && state.turn === far ? selectedDrop : null} onSelectDrop={setSelectedDrop} disabled={!both || viewingPast || terminal || state.turn !== far} />}
         </PlayerStrip>
-        <div className="game-board" style={boardShape(state)}>
+        <div className="game-board" style={boardShape(state)} onPointerDown={cheer ? hush : undefined}>
           <Cheer moment={cheer} state={state} top={(bottom === "w") !== flipped ? "b" : "w"} />
           <GameBoard
             standard={standard}
@@ -559,9 +559,9 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
           <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner && (both || winner === humanColor) ? "prism-edge" : ""}`}>
             {/* On a short screen this part scrolls, and the buttons below stay in reach. */}
             {moment ? (
-              <div id="game-over" className="min-h-0 touch-pan-y overflow-y-auto overscroll-contain p-4" onTouchMove={(e) => e.stopPropagation()}>
+              <div className="min-h-0 touch-pan-y overflow-y-auto overscroll-contain p-4" onTouchMove={(e) => e.stopPropagation()}>
                 <ShareMoment
-                  it={moment} own={!played} result={`${statusLabel} ${endReason}`.trim()}
+                  titleId="game-over" it={moment} own={!played} result={`${statusLabel} ${endReason}`.trim()}
                   game={() => savedGame.current.then((id) => (id ? { source: "solo" as const, id } : null))}
                   onDone={(id) => { setMomentPost(id ? { topicId: id, title: momentTitle(moment.moment.why, moment.pieces, played?.name ?? null) } : null); setMoment(null); }}
                 />
