@@ -480,14 +480,6 @@ function Sandbox() {
       setPublishedGameId(res.id);
       copyLessons(draftId(design), `published:${res.id}`);
       copyTraining(draftId(design), `published:${res.id}`);
-      // What was trained here goes along with a new game. For a game that's already out, the
-      // maker decides that under Practice.
-      const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
-      if (trained?.learned) {
-        await ship({ data: { gameId: res.id, opponent: { ...trained } } }).catch(() => {
-          toast.message("The game is shared, but its trained opponent didn't go along. You can add it under Practice.");
-        });
-      }
       if (savedId) noteShared(savedId, res.id);
       noteAnswer({ name, design, savedId }, "done");
       if (make) rememberMade(res.id, make);
@@ -498,6 +490,14 @@ function Sandbox() {
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
+      // What was trained here goes along with a new game. For a game that's already out, the
+      // maker decides that under Practice.
+      const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
+      if (trained?.learned) {
+        await ship({ data: { gameId: res.id, opponent: { ...trained } } }).catch(() => {
+          toast.message("The game is shared, but its trained opponent didn't go along. You can add it under Practice.");
+        });
+      }
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!publishedGameId && SHARED_COPY_GONE.test(why);
