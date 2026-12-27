@@ -1,11 +1,12 @@
 import { SPEAKERS } from "./tales.js";
 
 // The castle's practice yard: a small board to play on in the middle of the story, with the taps and marks of the levels.
-// Nothing can be lost here. The steps, with every word, stand in tales.js. night: it starts dark, for when the story comes back here.
+// Nothing can be lost here. The steps, with every word, stand in tales.js. You play whoever they have you tap, so it can be the king when the
+// story comes back here. night: it starts dark, for the same day. at: where everybody stands then.
 
 const WIDE = 5, LONG = 6, U = 40, SKY = 46, HIGH = SKY + LONG * U;
 /** Where everybody stands, by row and column. Row 0 is the castle wall, and the king's brother stands in its open arch. */
-export const YARD = { king: [4, 2], warrior: [1, 2], princess: [5, 0], hawk: [4, 0], brother: [0, 4] };
+export const YARD = { warrior: [4, 2], king: [1, 2], princess: [5, 0], hawk: [4, 0], brother: [0, 4] };
 const TARGET = [5, 4], LOOKS = { king: "king", warrior: "war-sword", princess: "princess", hawk: "hawk", brother: "brother" };
 
 /** The same dice every time, so the ground is always the same. */
@@ -50,13 +51,16 @@ const SPARK = `<svg viewBox="0 0 40 40" aria-hidden="true">${Array.from({ length
 
 /** Plays the yard's steps. Resolves when they're over, and says whether they were skipped.
  *  art: a picture's address by its name. hear(name, loudness): plays a sound and may give back its Audio. calm: nothing moves by itself. */
-export function playYard(root, steps, { art, calm = false, hear = () => {}, night = false }) {
+export function playYard(root, steps, { art, calm = false, hear = () => {}, night = false, at: stand = YARD }) {
   return new Promise((done) => {
     root.innerHTML = `<div class="yd${calm ? " yd-calm" : ""}${night ? " yd-night" : ""}" role="dialog" aria-modal="true" aria-label="The practice yard"><i class="yd-sky"></i><i class="yd-late"></i><div class="yd-all"><div class="yd-board">${ground()}<div class="yd-men"></div><i class="yd-dark" style="clip-path:${OUTLINE}"></i>${LAMP}<div class="yd-marks"></div></div><div class="yd-words" aria-live="polite"></div></div><button class="st-skip">Skip</button></div>`;
     const box = root.firstChild, board = box.querySelector(".yd-board"), men = box.querySelector(".yd-men"), marks = box.querySelector(".yd-marks"), words = box.querySelector(".yd-words");
-    const spot = ([r, c]) => ({ left: `${c * 100 / WIDE}%`, top: `${(SKY + r * U) * 100 / HIGH}%` }), at = structuredClone(YARD), who = {};
+    const spot = ([r, c]) => ({ left: `${c * 100 / WIDE}%`, top: `${(SKY + r * U) * 100 / HIGH}%` }), at = structuredClone(stand), who = {};
     for (const n in LOOKS) { const e = document.createElement("div"); e.className = `yd-man yd-${n}`; e.innerHTML = `<img src="${art[`big-${LOOKS[n]}`]}" alt="">`; Object.assign(e.style, spot(at[n])); who[n] = e; men.append(e); }
-    let over = false, answer = null, birds = null, quiet = night;
+    let over = false, answer = null, birds = null, quiet = night, you = null;
+    /** The one you play, who glows. */
+    const play = (n) => { if (you === n) return; who[you]?.classList.remove("yd-you"); who[you = n].classList.add("yd-you"); };
+    const first = steps.find((s) => s.tap); if (first) play(first.tap);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const move = (e, frames, ms, how = {}) => (calm || !e.animate ? Promise.resolve() : e.animate(frames, { duration: ms, easing: "ease-in-out", ...how }).finished.catch(() => {}));
     // the birds, until it gets dark. A phone may want a tap before it plays anything.
@@ -93,22 +97,22 @@ export function playYard(root, steps, { art, calm = false, hear = () => {}, nigh
       box.onclick = (ev) => { sing(); if (ev.target.closest(".st-skip")) return end(true); if (Date.now() - since > 600) answer?.(); };
     });
     const idle = () => { box.onclick = (e) => { sing(); if (e.target.closest(".st-skip")) end(true); }; };
-    /** The king walks square by square, as heroes do. */
-    const walk = async (to) => {
-      const e = who.king, [r, c] = at.king, n = Math.max(Math.abs(to[0] - r), Math.abs(to[1] - c));
+    /** Somebody walks square by square, as heroes do. */
+    const walk = async (n1, to) => {
+      const e = who[n1], [r, c] = at[n1], n = Math.max(Math.abs(to[0] - r), Math.abs(to[1] - c));
       for (let i = 1; i <= n && !over; i++) { const from = spot([r + (to[0] - r) * (i - 1) / n, c + (to[1] - c) * (i - 1) / n]), next = spot([r + (to[0] - r) * i / n, c + (to[1] - c) * i / n]); Object.assign(e.style, next); hear("step-stone", .4); await move(e, [{ ...from, translate: "0" }, { translate: "0 -9%" }, { ...next, translate: "0" }], 300); }
-      at.king = to;
+      at[n1] = to;
     };
     const spark = (r, c) => { const s = document.createElement("div"); s.className = "yd-man yd-spark"; s.innerHTML = SPARK; Object.assign(s.style, spot([r, c])); men.append(s); void move(s, [{ scale: .3, opacity: 1 }, { scale: 1.25, opacity: 1, offset: .4 }, { scale: 1.5, opacity: 0 }], 300).then(() => s.remove()); if (calm) setTimeout(() => s.remove(), 300); };
     const shake = (px, ms) => move(board, [{ translate: "0" }, { translate: `${-px}px ${px * .6}px` }, { translate: `${px}px ${-px * .6}px` }, { translate: `${-px * .5}px ${-px * .3}px` }, { translate: "0" }], ms);
-    /** Two blows. The Warrior parries the first and goes down on one knee under the second, and the king pulls him up again. */
-    const spar = async () => {
-      const k = who.king.firstChild, w = who.warrior.firstChild, [r, c] = at.warrior; who.king.classList.add("yd-up");
+    /** Two blows. The other one parries the first and goes down on one knee under the second, and you help him up again. */
+    const spar = async (other) => {
+      const me = who[you], k = me.firstChild, w = who[other].firstChild, [r, c] = at[other]; me.classList.add("yd-up");
       const lunge = (e, y, turn, ms) => move(e, [{ translate: "0", rotate: "0deg" }, { translate: `0 ${-y * .25}%`, rotate: `${-turn * .5}deg`, offset: .3 }, { translate: `0 ${y}%`, rotate: `${turn}deg`, offset: .62 }, { translate: "0", rotate: "0deg" }], ms);
       void lunge(k, -30, 9, 420); void lunge(w, 14, 7, 420); await wait(230); if (over) return; hear("clash-soft", .6); spark(r + .52, c + .05); void shake(2, 160); await wait(300); if (over) return;
       void lunge(k, -52, -14, 520); await wait(300); if (over) return; hear("clash", .8); spark(r + .45, c - .1); void shake(5, 300);
       w.classList.add("yd-knee"); await wait(150); if (over) return; hear("hit-stone", .28); await wait(1050); if (over) return;
-      void move(k, [{ translate: "0" }, { translate: "0 -26%", offset: .4 }, { translate: "0" }], 700); await wait(260); w.classList.remove("yd-knee"); hear("step-stone", .4); await wait(420); who.king.classList.remove("yd-up");
+      void move(k, [{ translate: "0" }, { translate: "0 -26%", offset: .4 }, { translate: "0" }], 700); await wait(260); w.classList.remove("yd-knee"); hear("step-stone", .4); await wait(420); me.classList.remove("yd-up");
     };
     /** The light goes, hours too early. First the birds stop, then the dark comes over the yard, and for a moment nobody says a thing. */
     const dusk = async () => { words.innerHTML = ""; hush(500); await wait(calm ? 200 : 700); if (over) return; hear("dusk", .6); box.classList.add("yd-night"); await wait(calm ? 1500 : 3500); };
@@ -118,9 +122,10 @@ export function playYard(root, steps, { art, calm = false, hear = () => {}, nigh
       await Promise.race([Promise.all([...men.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))), wait(2500)]); if (over) return; box.classList.add("yd-in"); await wait(calm ? 0 : 500);
       for (const s of steps) {
         if (over) return;
-        if (s.tap) { await ask(at[s.tap], s.say, "", SPEAKERS[s.tap]); if (over) return; hear("move", .3); who[s.tap].classList.add("yd-sel"); }
-        else if (s.go) { await ask(s.go, s.say, "dot", "The glowing square"); if (over) return; idle(); words.innerHTML = ""; await walk(s.go); if (steps[steps.indexOf(s) + 1]?.strike === undefined) who.king.classList.remove("yd-sel"); }
-        else if (s.strike) { await ask(at[s.strike], s.say, "ring", SPEAKERS[s.strike]); if (over) return; idle(); words.innerHTML = ""; who.king.classList.remove("yd-sel"); await spar(); }
+        if (s.tap) { await ask(at[s.tap], s.say, "", SPEAKERS[s.tap]); if (over) return; hear("move", .3); play(s.tap); who[you].classList.add("yd-sel"); }
+        else if (s.go) { await ask(s.go, s.say, "dot", "The glowing square"); if (over) return; idle(); words.innerHTML = ""; await walk(you, s.go); if (steps[steps.indexOf(s) + 1]?.strike === undefined) who[you].classList.remove("yd-sel"); }
+        else if (s.strike) { await ask(at[s.strike], s.say, "ring", SPEAKERS[s.strike]); if (over) return; idle(); words.innerHTML = ""; who[you].classList.remove("yd-sel"); await spar(s.strike); }
+        else if (s.walks) { idle(); words.innerHTML = ""; await wait(calm ? 0 : 350); await walk(s.walks, s.to); await wait(calm ? 900 : 350); }
         else if (s.line) await speak(s.who, s.line);
         else if (s.dusk) { idle(); await dusk(); }
       }
