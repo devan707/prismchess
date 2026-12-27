@@ -4,6 +4,7 @@ import { movesInWords, rulesInWords } from "@/game/explain";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { buildBaseTutorial, fitGuide, specialPieces, type GameTutorial } from "@/game/tutorials";
 import type { Design, PieceDef } from "@/game/types";
+import { did } from "@/lib/levels";
 import { useSendPictures } from "@/lib/own-pictures";
 import { publishGame } from "@/lib/social.functions";
 import { generateGameTutorial } from "@/lib/tutorial.functions";
@@ -55,9 +56,9 @@ export function useKeepGame() {
   };
 
   /** `id` is the saved game to write over. Without one it's a new game. */
-  const keepHere = (words: Words, design: Design, opts: { id?: string; tutorial?: GameTutorial } = {}) => {
+  const keepHere = (words: Words, design: Design, opts: { id?: string; tutorial?: GameTutorial; sharedId?: string; remixedFromId?: string | null } = {}) => {
     const tutorial = opts.tutorial ?? buildBaseTutorial({ ...words, design });
-    const game = saveSavedGame(words.name, design, { description: words.description, tutorial, id: opts.id });
+    const game = saveSavedGame(words.name, design, { ...opts, description: words.description, tutorial });
     if (!loadSavedGames().some((g) => g.id === game.id && g.createdAt === game.createdAt)) {
       throw new Error("There's no room left on this device. Delete a game you saved, or use fewer pictures of your own.");
     }
@@ -67,7 +68,7 @@ export function useKeepGame() {
   const share = async (words: Words, design: Design, guide: GameTutorial, ids: { gameId?: string | null; remixedFromId?: string | null } = {}) => {
     const tutorial = fitGuide(guide, design);
     const sent = await sendPictures(design);
-    return publish({
+    const shared = await publish({
       data: {
         ...words,
         gameId: ids.gameId ?? null,
@@ -77,6 +78,8 @@ export function useKeepGame() {
         remixedFromId: ids.gameId ? null : (ids.remixedFromId ?? null),
       },
     });
+    did("You shared a game");
+    return shared;
   };
 
   return { tutorialFor, keepHere, share };

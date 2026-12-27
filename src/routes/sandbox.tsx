@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BoardSizePicker } from "@/components/designer/BoardSizePicker";
 import { PresetPicker } from "@/components/designer/PresetPicker";
 import { PiecePalette } from "@/components/designer/PiecePalette";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
+import { MirrorNote, mirrorExplained, noteMirrorExplained } from "@/components/designer/MirrorNote";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,6 @@ import {
   buildUserPresetPlacements,
   deleteUserPreset,
   extractPresetFromDesign,
-  juggPartnerCandidates,
   loadUserPresets,
   PRESETS,
   saveCurrentMeta,
@@ -23,11 +23,21 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { askAfterSaving } from "@/components/designer/ShareAsk";
 import { ShareGame } from "@/components/designer/ShareGame";
+import { noteShared } from "@/game/library";
+import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, pieceLegend, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
-import { loadWork, saveWork } from "@/lib/sandbox-work";
+import { rememberMade } from "@/lib/make-draft";
+import { loadWork, saveWork, unfinishedWork, type SandboxWork } from "@/lib/sandbox-work";
+import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
+import { getAccountUser } from "@/lib/guest";
+import { signInTo } from "@/lib/redirect-after-auth";
+import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
+import { list } from "@/game/explain";
+import { undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
@@ -43,6 +53,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
 
 type Tab = "rules" | "looks" | "save";
+
+/** What counts as the maker's work. The guide is written for them. */
+const snapshot = (name: string, description: string, design: Design) => JSON.stringify([name, description, design]);
 
 export const Route = createFileRoute("/sandbox")({
   validateSearch: (search: Record<string, unknown>): { edit?: string; duplicate?: string; remix?: string; open?: "work" | "blank" } => ({
@@ -66,6 +79,8 @@ function Sandbox() {
   const [design, setDesign] = useState<Design>(() => buildDefaultDesign(8, 8, "classic"));
   const [paletteColor, setPaletteColor] = useState<Color>("w");
   const [mirror, setMirror] = useState(true);
+  // What mirroring did since its note came up. Empty: no note.
+  const [mirrored, setMirrored] = useState<MirroredStep[]>([]);
   const [tab, setTab] = useState<Tab>("rules");
   const [audience, setAudience] = useState<Audience>("everyone");
   const [saveName, setSaveName] = useState("");
@@ -93,74 +108,126 @@ function Sandbox() {
 
   // ?open=work  → what was open here a moment ago, a saved game, or a game from /make.
   // ?open=blank → an empty board.
+  // ?edit=<gameId>    → owner edit: updates the same listing on Publish.
+  // ?duplicate=<gameId> → owner duplicate: hydrate then save as NEW.
+  // ?remix=<slug>     → public remix: hydrate from any published variant
+  //                     (yours or someone else's) and save as a NEW listing.
+  // Nothing     → the game they hadn't finished, or standard chess.
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const w = search.open === "work" ? loadWork() : null;
-    if (w) {
-      setDesign(w.design);
-      setSaveName(w.name);
-      setDescription(w.description);
-      setSavedId(w.savedId);
-      setPublishedGameId(w.publishedId ?? null);
-      setRemixedFromId(w.remixedFromId ?? null);
-      setMake(w.make);
-      setGuide(w.guide);
-    } else if (search.open === "blank") setDesign(buildDefaultDesign(8, 8, "empty"));
+  const [resumed, setResumed] = useState(false);
+  // The game as it was opened or last saved, to know whether anything changed since.
+  const clean = useRef(snapshot("", "", design));
+  const [keptCount, setKeptCount] = useState(0);
+
+  const open = (w: SandboxWork) => {
+    setDesign(w.design);
+    setMirrored([]);
+    setSaveName(w.name);
+    setDescription(w.description);
+    setSavedId(w.savedId);
+    setPublishedGameId(w.publishedId ?? null);
+    setRemixedFromId(w.remixedFromId ?? null);
+    setMake(w.make);
+    setGuide(w.guide);
+    clean.current = w.unsaved ? "" : snapshot(w.name, w.description, w.design);
     setReady(true);
-  }, [search.open]);
-  const work = { name: saveName, description, design, guide, savedId, publishedId: publishedGameId, remixedFromId, make };
+  };
+  const resume = (w: SandboxWork) => { open(w); setResumed(true); };
+  const fresh = (preset: "classic" | "empty") => open({ name: "", description: "", design: buildDefaultDesign(8, 8, preset) });
+
   useEffect(() => {
-    if (ready) saveWork({ name: saveName, description, design, guide, savedId, publishedId: publishedGameId, remixedFromId, make });
-  }, [ready, saveName, description, design, guide, savedId, publishedGameId, remixedFromId, make]);
+    const { edit, duplicate, remix } = search;
+    // The address changes to "work" once something is open, so a reload finds it. It's all here already.
+    if (ready && search.open === "work") return;
+    let cancelled = false;
+    (async () => {
+      const left = unfinishedWork();
+      if (search.open === "work") {
+        const w = loadWork();
+        return w ? open(w) : fresh("classic");
+      }
+      if (!search.open && !edit && !duplicate && !remix) return left ? resume(left) : fresh("classic");
+      if (left && edit && left.publishedId === edit) return resume(left);
+      await null; // The page has to be drawn before it can ask.
+      if (left && !(await mayReplaceWork())) return cancelled ? undefined : resume(left);
+      if (cancelled) return;
+      if (search.open === "blank") return fresh("empty");
+      try {
+        let row: { id: string; name: string; description: string; design: unknown; tutorial?: unknown } | null = null;
+        if (remix) {
+          const res = await fetchPublicGame({ data: { slug: remix } });
+          if (res?.game) row = { id: res.game.id, name: res.game.name, description: res.game.description, design: res.game.design, tutorial: res.game.tutorial };
+        } else {
+          const mine = await fetchMyGame({ data: { gameId: (edit ?? duplicate)! } });
+          if (mine) row = mine as unknown as typeof row;
+        }
+        if (cancelled) return;
+        if (!row) return left ? resume(left) : fresh("classic");
+        const copy = !edit;
+        open({
+          name: copy ? `${row.name} (remix)` : row.name,
+          description: row.description,
+          design: row.design as unknown as Design,
+          guide: (row.tutorial as GameTutorial | null) ?? undefined,
+          publishedId: copy ? null : row.id,
+          // Record the original-author link so credit survives republish.
+          remixedFromId: copy ? row.id : null,
+        });
+        toast.info(
+          remix
+            ? `Remixing "${row.name}". Change what you like, then share it as your own.`
+            : duplicate
+              ? `A copy of "${row.name}". Give it a new name before you share it.`
+              : `Editing "${row.name}". Sharing updates the game players see.`,
+        );
+      } catch (e) {
+        if (cancelled) return;
+        toast.error(e instanceof Error ? e.message : "Couldn't load that game");
+        if (left) resume(left);
+        else fresh("classic");
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.open, search.edit, search.duplicate, search.remix, fetchMyGame, fetchPublicGame]);
+
+  const work: SandboxWork = {
+    name: saveName, description, design, guide, savedId, publishedId: publishedGameId, remixedFromId, make,
+    unsaved: snapshot(saveName, description, design) !== clean.current,
+  };
+  useEffect(() => {
+    if (!ready) return;
+    saveWork(work);
+    if (search.open !== "work" && work.unsaved) void navigate({ to: "/sandbox", search: { open: "work" }, replace: true, resetScroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, saveName, description, design, guide, savedId, publishedGameId, remixedFromId, make, keptCount]);
+  /** Saved or shared as it stands. */
+  const nowKept = (name: string, words: string) => {
+    clean.current = snapshot(name, words, design);
+    setResumed(false);
+    setKeptCount((n) => n + 1);
+  };
   /** Leaves for another page. Coming back finds the board as it was. */
   const leaveFor = async (go: () => unknown) => {
     saveWork(work);
     await navigate({ to: "/sandbox", search: { open: "work" }, replace: true });
     go();
   };
-
-  // ?edit=<gameId>    → owner edit: updates the same listing on Publish.
-  // ?duplicate=<gameId> → owner duplicate: hydrate then save as NEW.
-  // ?remix=<slug>     → public remix: hydrate from any published variant
-  //                     (yours or someone else's) and save as a NEW listing.
+  const startFresh = async () => {
+    if (!(await ask({ title: `Leave ${saveName.trim() || "this game"} for good?`, line: savedId || publishedGameId ? "The changes you haven't saved go away. The copy you saved or shared stays." : "It isn't saved anywhere else.", yes: "Start fresh", no: "Keep it", danger: true }))) return;
+    setResumed(false);
+    fresh("classic");
+  };
+  // Back from signing in to share it.
   useEffect(() => {
-    const sourceId = search.edit ?? search.duplicate;
-    const remixSlug = search.remix;
-    if (!sourceId && !remixSlug) return;
-    const isDuplicate = !!search.duplicate;
-    const isRemix = !!remixSlug;
-    let cancelled = false;
-    (async () => {
-      try {
-        let row: { id: string; name: string; description: string; design: unknown; tutorial?: unknown } | null = null;
-        if (remixSlug) {
-          const res = await fetchPublicGame({ data: { slug: remixSlug } });
-          if (res?.game) row = { id: res.game.id, name: res.game.name, description: res.game.description, design: res.game.design, tutorial: res.game.tutorial };
-        } else if (sourceId) {
-          const mine = await fetchMyGame({ data: { gameId: sourceId } });
-          if (mine) row = mine as unknown as typeof row;
-        }
-        if (cancelled || !row) return;
-        setDesign(row.design as unknown as Design);
-        setSaveName((isDuplicate || isRemix) ? `${row.name} (remix)` : row.name);
-        setDescription(row.description);
-        setGuide((row.tutorial as GameTutorial | null) ?? undefined);
-        setPublishedGameId((isDuplicate || isRemix) ? null : row.id);
-        // Record the original-author link so credit survives republish.
-        setRemixedFromId((isDuplicate || isRemix) ? row.id : null);
-        toast.info(
-          isRemix
-            ? `Remixing "${row.name}". Change what you like, then share it as your own.`
-            : isDuplicate
-              ? `A copy of "${row.name}". Give it a new name before you share it.`
-              : `Editing "${row.name}". Sharing updates the game players see.`,
-        );
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Couldn't load that game");
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [search.edit, search.duplicate, search.remix, fetchMyGame, fetchPublicGame]);
+    if (ready && shareNext()) void getAccountUser().then((user) => { if (user) setSharing(true); });
+  }, [ready]);
+  const askShare = async () => {
+    if (await getAccountUser()) return setSharing(true);
+    shareNext(true);
+    toast.message("Sharing with everyone needs a free account. Your game waits here.");
+    void leaveFor(() => navigate(signInTo("/sandbox?open=work")));
+  };
 
 
   const registry = useMemo(() => buildRegistry(design.customPieces), [design.customPieces]);
@@ -181,6 +248,7 @@ function Sandbox() {
 
   const setSize = (rows: number, cols: number) => {
     setDesign((d) => ({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }));
+    setMirrored([]);
     setSelectedSquare(null);
   };
 
@@ -191,6 +259,7 @@ function Sandbox() {
   });
 
   const applyPreset = (id: string) => {
+    setMirrored([]);
     if (id.startsWith("user:")) {
       const uid = id.slice(5);
       const preset = userPresets.find((p) => p.id === uid);
@@ -260,56 +329,25 @@ function Sandbox() {
     });
   };
 
-  /** Write a piece (or empty) at a square, honoring mirror. Juggernauts auto-place their partner. */
+  /** Every way to place, move or clear a piece ends here. */
   const writeAt = (sq: Square, pieceId: PieceId | null, color: Color) => {
-    const { rows, cols } = design;
-    const wide = cols > rows;
-    const mirrorOf = (s: Square): Square =>
-      wide ? { r: s.r, c: cols - 1 - s.c } : { r: rows - 1 - s.r, c: s.c };
+    const done = writeSquare(design.placements, design.rows, design.cols, sq, pieceId, color, mirror);
+    if (!done) return void toast.error("No adjacent square available to pair the Juggernaut.");
+    setPlacements(done.placements);
+    const step = done.mirrored;
+    if (step && !mirrorExplained()) setMirrored((steps) => [...steps, step]);
+  };
 
-    // Cells we want to clear before writing (so re-clicks toggle cleanly).
-    const cellsToClear: Square[] = [sq];
-    if (mirror) cellsToClear.push(mirrorOf(sq));
-
-    let next: Placement[] = design.placements.filter(
-      (p) => !cellsToClear.some((s) => s.r === p.r && s.c === p.c),
-    );
-
-    if (pieceId === "J") {
-      // Place primary pair
-      for (const o of juggPartnerCandidates(rows, cols)) {
-        const pr = sq.r + o.dr, pc = sq.c + o.dc;
-        if (pr < 0 || pr >= rows || pc < 0 || pc >= cols) continue;
-        if (next.some((p) => p.r === pr && p.c === pc)) continue;
-        next = next.filter((p) => !(p.r === sq.r && p.c === sq.c));
-        next.push({ r: sq.r, c: sq.c, pieceId: "J", color });
-        next.push({ r: pr, c: pc, pieceId: "J", color });
-        if (mirror) {
-          const mSq = mirrorOf(sq);
-          const mPartner = mirrorOf({ r: pr, c: pc });
-          const mColor: Color = color === "w" ? "b" : "w";
-          // Clear any existing pieces on mirror cells
-          next = next.filter((p) =>
-            !(p.r === mSq.r && p.c === mSq.c) && !(p.r === mPartner.r && p.c === mPartner.c),
-          );
-          next.push({ r: mSq.r, c: mSq.c, pieceId: "J", color: mColor });
-          next.push({ r: mPartner.r, c: mPartner.c, pieceId: "J", color: mColor });
-        }
-        setPlacements(next);
-        return;
-      }
-      toast.error("No adjacent square available to pair the Juggernaut.");
-      return;
-    }
-
-    if (pieceId) {
-      next.push({ r: sq.r, c: sq.c, pieceId, color });
-      if (mirror) {
-        const mSq = mirrorOf(sq);
-        next.push({ r: mSq.r, c: mSq.c, pieceId, color: color === "w" ? "b" : "w" });
-      }
-    }
-    setPlacements(next);
+  /** Turning it off by hand only stops new copies. The note's button also takes back the ones it's about. */
+  const changeMirror = (on: boolean) => {
+    setMirror(on);
+    setMirrored([]);
+    noteMirrorExplained();
+  };
+  const turnMirrorOff = () => {
+    setPlacements(undoMirrored(design.placements, mirrored));
+    changeMirror(false);
+    toast.message("Black no longer mirrors White. You can turn it back on under Rules.");
   };
 
   /** Click-to-edit orchestration */
@@ -377,6 +415,8 @@ function Sandbox() {
       name,
       description,
       tutorial: guide ? fitGuide(guide, design) : buildBaseTutorial({ name, description, design }),
+      savedId,
+      remixedFromId,
     });
     void leaveFor(() => navigate(startOf(id)));
   };
@@ -396,11 +436,18 @@ function Sandbox() {
       const words = { name, description: desc };
       const tutorial = guide ? fitGuide(guide, design) : await keep.tutorialFor(words, design);
       setGuide(tutorial);
-      const game = keep.keepHere(words, design, { id: savedId, tutorial });
+      // The copy kept for a closed tab makes room for the real one.
+      saveWork({ ...work, unsaved: false });
+      const game = keep.keepHere(words, design, { id: savedId, tutorial, sharedId: publishedGameId ?? undefined, remixedFromId });
       setSavedId(game.id);
+      if (make) rememberMade(game.id, make);
       setSaveName(name);
+      setDescription(desc);
+      nowKept(name, desc);
       toast.success(`Saved "${name}"`);
+      if (await askAfterSaving({ ...words, design, tutorial, savedId: game.id, sharedId: publishedGameId ?? undefined })) void askShare();
     } catch (e) {
+      saveWork(work);
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     } finally {
       setSaving(false);
@@ -415,7 +462,12 @@ function Sandbox() {
     try {
       const res = await keep.share({ name, description: desc }, design, guide, { gameId: publishedGameId, remixedFromId });
       setPublishedGameId(res.id);
+      if (savedId) noteShared(savedId, res.id);
+      noteAnswer({ name, design, savedId }, "done");
+      if (make) rememberMade(res.id, make);
       setSaveName(name);
+      setDescription(desc);
+      nowKept(name, desc);
       setSharing(false);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
@@ -423,7 +475,7 @@ function Sandbox() {
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!publishedGameId && SHARED_COPY_GONE.test(why);
-      if (gone) setPublishedGameId(null);
+      if (gone) { setPublishedGameId(null); if (savedId) noteShared(savedId, undefined); }
       toast.error(gone ? GONE_LINE : why);
     } finally {
       setPublishing(false);
@@ -448,7 +500,7 @@ function Sandbox() {
               <Button onClick={handleSave} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title="Save on this device. Only you can play it.">
                 <Save /> {saving ? "Saving…" : "Save"}
               </Button>
-              <Button onClick={() => setSharing(true)} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title={publishedGameId ? "Update the shared game" : "Share with everyone"}>
+              <Button onClick={() => void askShare()} variant="outline" className="h-11 px-3" disabled={!!validationError || saving || publishing} title={publishedGameId ? "Update the shared game" : "Share with everyone"}>
                 <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update" : "Share"}
               </Button>
             </div>
@@ -457,8 +509,7 @@ function Sandbox() {
             <DesignerBoard
               design={design}
               registry={registry}
-              onChange={setPlacements}
-              mirror={mirror}
+              onWrite={writeAt}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
                 if (sq) setTab("rules");
@@ -468,6 +519,12 @@ function Sandbox() {
           }
           note={
             <>
+              {resumed && (
+                <div role="status" className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">You left this one without saving it.</span>
+                  <Button size="sm" variant="ghost" className="min-h-11" onClick={() => void startFresh()}>Start fresh</Button>
+                </div>
+              )}
               {selectedSquare && (
                 <div className="flex items-center gap-2 text-xs">
                   <span className="text-muted-foreground">
@@ -477,6 +534,7 @@ function Sandbox() {
                   <Button size="sm" variant="ghost" onClick={() => setSelectedSquare(null)}>Cancel</Button>
                 </div>
               )}
+              <MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} />
               {validationError && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
@@ -498,7 +556,7 @@ function Sandbox() {
                   {design.rows}×{design.cols}, {design.placements.length} pieces
                 </span>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <Checkbox checked={mirror} onCheckedChange={(v) => setMirror(v === true)} />
+                  <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
                   Black mirrors White
                 </label>
               </div>
@@ -579,7 +637,7 @@ function Sandbox() {
                   <div className="prism-panel space-y-2 rounded-xl border p-3">
                     <h3 className="title-card">Our special pieces</h3>
                     <p className="text-xs text-muted-foreground">
-                      King's Hand, Archer, Dragon, Barricade, Portal, Necromancer, Shapeshifter Pawn, Juggernaut, Assassin, Wizard and Prism.
+                      {list(BUILTIN_CUSTOM_IDS.map((id) => PIECE_LIBRARY[id].name), "and")}.
                     </p>
                   </div>
                 </aside>
@@ -623,7 +681,7 @@ function Sandbox() {
                 <Button onClick={handleSave} variant="outline" disabled={!!validationError || saving || publishing}>
                   <Save /> {saving ? "Saving…" : "Save on this device"}
                 </Button>
-                <Button onClick={() => setSharing(true)} variant="outline" disabled={!!validationError || saving || publishing}>
+                <Button onClick={() => void askShare()} variant="outline" disabled={!!validationError || saving || publishing}>
                   <Share2 /> {publishing ? "One moment…" : publishedGameId ? "Update the shared game" : "Share with everyone"}
                 </Button>
               </div>

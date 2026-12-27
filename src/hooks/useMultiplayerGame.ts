@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor } from "@/game/moves";
 import type { Color, Design, GameState, Move, MoveTarget, PieceId, Square } from "@/game/types";
 import { getMatch, submitMove, markFinished, offerDraw, respondDraw, offerRematch, respondRematch } from "@/lib/multiplayer.functions";
+import { heardServerTime, serverNow } from "@/lib/server-clock";
 import { toast } from "sonner";
 
 export interface MatchEvent {
@@ -33,7 +34,13 @@ export interface MatchSnapshot {
   ready_w: boolean;
   ready_b: boolean;
   visibility?: string;
+  /** While open: when it goes away. While waiting for Ready: when the time for that is up. */
+  expires_at?: string | null;
 }
+
+/** This player joined a game that never started, and is still looking at what they were told.
+ *  The host may put it back up meanwhile, and then the seat isn't theirs any more. */
+const stays = (prev: MatchSnapshot, me: string) => prev.status === "aborted" && prev.guest_id === me;
 
 export interface UseMultiplayerGameOpts {
   matchId: string;
@@ -64,6 +71,10 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     : meId === match.guest_id ? (match.host_color === "w" ? "b" : "w")
     : match.host_color; // spectator fallback (shouldn't happen)
   const amPlayer = meId === match.host_id || meId === match.guest_id;
+  /** They had the seat, and are out of it now. */
+  const wasGuest = useRef(false);
+  if (meId === match.guest_id) wasGuest.current = true;
+  const letGo = !amPlayer && wasGuest.current;
 
   const state = useMemo<GameState>(() => {
     return replayMoves(moves, initialStateFromDesign(match.design));
@@ -96,22 +107,29 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   const [cutOff, setCutOff] = useState(false);
   const catchUp = useCallback(async () => {
     try {
+      const asked = Date.now();
       const fresh = await fetchMatch({ data: { matchId } });
+      heardServerTime(fresh.now, asked);
       setCutOff(false);
       const serverMoves = (fresh.moves ?? []).map((m) => m.move as unknown as Move);
       // A move went through while this was on its way: this copy is out of date.
       if (serverMoves.length < movesPlayed.current) return;
       setMoves((prev) => (serverMoves.length > prev.length ? serverMoves : prev));
-      setMatch((prev) => ({ ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
+      setMatch((prev) => (stays(prev, meId) ? prev : { ...prev, ...(fresh.match as unknown as Partial<MatchSnapshot>), design: prev.design }));
       setEvents((prev) => {
         const known = new Set(prev.map((e) => e.id));
         const added = ((fresh.events ?? []) as unknown as MatchEvent[]).filter((e) => !known.has(e.id));
         return added.length ? [...prev, ...added] : prev;
       });
-    } catch {
+    } catch (e) {
+      // Not this player's game any more: the other one didn't wait for them.
+      if (e instanceof Error && e.message === "Match not found." && navigator.onLine) {
+        setMatch((prev) => (prev.guest_id === meId && !stays(prev, meId) ? { ...prev, guest_id: null, status: "open" } : prev));
+        return;
+      }
       setCutOff(true); // the next try catches up
     }
-  }, [fetchMatch, matchId]);
+  }, [fetchMatch, matchId, meId]);
   const waitingOnThem = match.status === "open" || match.status === "ready_check" || (match.status === "active" && match.turn !== myColor);
   useEffect(() => {
     const onShow = () => { if (document.visibilityState === "visible") void catchUp(); };
@@ -139,7 +157,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
         { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` },
         (payload) => {
           const next = payload.new as Record<string, unknown>;
-          setMatch((prev) => ({ ...prev, ...next, design: prev.design } as MatchSnapshot));
+          setMatch((prev) => (stays(prev, meId) ? prev : { ...prev, ...next, design: prev.design } as MatchSnapshot));
         },
       )
       .on(
@@ -196,6 +214,18 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
   const incomingDrawOffer = pendingDrawOffer && pendingDrawOffer.actor_id !== meId ? pendingDrawOffer : null;
   const myPendingDrawOffer = pendingDrawOffer && pendingDrawOffer.actor_id === meId ? pendingDrawOffer : null;
+
+  /** The other player said no, and nobody has moved since. */
+  const drawDeclined = useMemo(() => {
+    if (match.status !== "active") return false;
+    let ply = 0;
+    let no = false;
+    for (const e of events) {
+      if (e.kind === "draw_offer") { ply = (e.payload as { ply?: number } | null)?.ply ?? 0; no = false; }
+      else if (e.kind === "draw_decline") no = !!e.actor_id && e.actor_id !== meId;
+    }
+    return no && moves.length <= ply;
+  }, [events, match.status, meId, moves.length]);
 
   const sendDrawOffer = useCallback(async () => {
     try {
@@ -296,7 +326,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 
   const tryMove = useCallback(
     (from: Square, to: Square, promotion?: PieceId) => {
-      if (!amPlayer || terminal) return false;
+      if (!amPlayer || terminal || match.status !== "active") return false;
       if (match.turn !== myColor) return false;
       const legal = legalMovesFrom(state, from);
       const candidates = legal.filter(
@@ -316,12 +346,12 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       setPendingPromotion(null);
       return true;
     },
-    [amPlayer, terminal, match.turn, myColor, state, playMoveOptimistic],
+    [amPlayer, terminal, match.status, match.turn, myColor, state, playMoveOptimistic],
   );
 
   const tryDrop = useCallback(
     (pieceId: PieceId, to: Square) => {
-      if (!amPlayer || terminal) return false;
+      if (!amPlayer || terminal || match.status !== "active") return false;
       if (match.turn !== myColor) return false;
       const legal = allLegalMoves(state).filter(
         (m) => m.kind === "drop" && m.dropPieceId === pieceId && m.to.r === to.r && m.to.c === to.c,
@@ -331,7 +361,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
       setSelectedDrop(null);
       return true;
     },
-    [amPlayer, terminal, match.turn, myColor, state, playMoveOptimistic],
+    [amPlayer, terminal, match.status, match.turn, myColor, state, playMoveOptimistic],
   );
 
   const legalFor = useCallback(
@@ -352,33 +382,9 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     [state, match.turn, myColor],
   );
 
-  const promotionOptions = useMemo<PieceId[]>(() => {
-    const starting = state.startingPieceIds && state.startingPieceIds.length > 0
-      ? new Set(state.startingPieceIds)
-      : null;
-    const out: PieceId[] = [];
-    for (const id of Object.keys(state.registry)) {
-      const def = state.registry[id];
-      if (!def) continue;
-      if (def.special === "pawn" || def.special === "shapeshifter") continue;
-      if (def.royal) continue;
-      if (def.immobile) continue;
-      if (def.special === "juggernaut") continue;
-      if (def.special === "portal") continue;
-      if (starting) {
-        if (!starting.has(id)) continue;
-      } else if (!def.canBePromoted) continue;
-      out.push(id);
-    }
-    const order = ["Q", "R", "B", "N"];
-    out.sort((a, b) => {
-      const ai = order.indexOf(a); const bi = order.indexOf(b);
-      if (ai === -1 && bi === -1) return a.localeCompare(b);
-      if (ai === -1) return 1; if (bi === -1) return -1;
-      return ai - bi;
-    });
-    return out;
-  }, [state.registry, state.startingPieceIds]);
+  const { registry, startingPieceIds } = state;
+  // The same list the rules use, so every piece on offer is a legal choice.
+  const promotionOptions = useMemo(() => promotionOptionsFor({ registry, startingPieceIds }), [registry, startingPieceIds]);
 
   return {
     catchUp,
@@ -390,6 +396,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     terminal,
     myColor,
     amPlayer,
+    letGo,
     tryMove,
     tryDrop,
     legalFor,
@@ -399,6 +406,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
     events,
     incomingDrawOffer,
     myPendingDrawOffer,
+    drawDeclined,
     sendDrawOffer,
     respondToDraw,
     incomingRematchOffer: rematchState.incoming,
@@ -418,12 +426,13 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
 }
 
 /** Live remaining time for a side, given the server snapshot. */
-export function liveTimeRemaining(match: MatchSnapshot, color: Color, now = Date.now()): number {
+export function liveTimeRemaining(match: MatchSnapshot, color: Color, now = serverNow()): number {
   const stored = color === "w" ? match.white_time_ms : match.black_time_ms;
   if (match.status !== "active") return stored;
   if (match.turn !== color) return stored;
   if (!match.last_clock_update_at) return stored;
-  const elapsed = now - new Date(match.last_clock_update_at).getTime();
+  // During the countdown to the first move, the clock hasn't started yet.
+  const elapsed = Math.max(0, now - new Date(match.last_clock_update_at).getTime());
   return Math.max(0, stored - elapsed);
 }
 

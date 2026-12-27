@@ -1,4 +1,5 @@
 import "@/lib/install"; // listens for the browser's install offer, which comes early
+import { cameToReset, RESET_PATH } from "@/lib/password-reset"; // reads the address before the sign-in service clears it
 import { PAGE_DESCRIPTION, PAGE_TITLE, SLOGAN_LINE } from "@/lib/slogan";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -11,18 +12,22 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
+import { MatchNotices } from "@/components/multiplayer/MatchNotices";
 import { AppShell } from "@/components/shell/AppShell";
+import { SocialHost } from "@/components/social/SocialHost";
 import { AskHost } from "@/components/ui/ask";
+import { LevelNews } from "@/components/levels/LevelNews";
+import { KeepWaitingBadge } from "@/components/badges/KeepWaitingBadge";
 import { TermsGate } from "@/components/TermsGate";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { FONTS } from "../lib/fonts";
 import { THEME_SCRIPT } from "../lib/theme";
-import { LOADING_SCREEN_CSS, LoadingScreen } from "../components/shell/LoadingScreen";
-
-const FONTS = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap";
+import { OPENING_SCRIPT } from "../lib/opening";
+import { APP_STYLES_ID, LOADING_SCREEN_CSS, LoadingPreloads, LoadingScreen } from "../components/shell/LoadingScreen";
 
 function NotFoundComponent() {
   return (
@@ -96,11 +101,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "icon", href: "/favicon.ico?v=3", type: "image/x-icon" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=3" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=4" },
       { rel: "manifest", href: "/manifest.webmanifest?v=3" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: appCss },
     ],
     scripts: [
       // Added by script so a slow font server can't hold back the first screen.
@@ -122,10 +126,15 @@ function RootShell({ children }: { children: ReactNode }) {
         <noscript>
           <style dangerouslySetInnerHTML={{ __html: "#pc-loading{display:none}" }} />
         </noscript>
+        <LoadingPreloads />
         <HeadContent />
       </head>
       <body>
         <LoadingScreen />
+        <script dangerouslySetInnerHTML={{ __html: OPENING_SCRIPT }} />
+        {/* Here and not in <head>, where the browser would draw nothing at all until
+            it arrived. What comes after it waits for it, so nothing shows unstyled. */}
+        <link id={APP_STYLES_ID} rel="stylesheet" href={appCss} />
         {children}
         <Scripts />
       </body>
@@ -147,6 +156,11 @@ function RootComponent() {
         if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
       });
       unsub = () => sub.subscription.unsubscribe();
+      // A reset link can open the home page instead, when the sign-in service
+      // doesn't know the page it was meant for.
+      if (cameToReset && window.location.pathname !== RESET_PATH) {
+        void supabase.auth.getSession().then(() => router.navigate({ to: RESET_PATH, replace: true }));
+      }
     });
     return () => { unsub?.(); };
   }, [router, queryClient]);
@@ -156,9 +170,13 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <TermsGate />
+      <KeepWaitingBadge />
       {/* Without this, no "Link copied", "Saved" or error message ever shows. */}
       <Toaster position="top-center" />
+      <SocialHost />
       <AskHost />
+      <MatchNotices />
+      <LevelNews />
     </QueryClientProvider>
   );
 }

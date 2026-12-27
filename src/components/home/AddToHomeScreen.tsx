@@ -8,8 +8,11 @@ import { askToInstall, closeInstallCard, installCardClosed, useInstallWay, type 
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 import { hasFinishedGame } from "@/lib/recent-games";
 
+export const IPHONE_STEPS = ["Tap the Share button, the square with an arrow. If you don't see it, tap the three dots first.", "Scroll down and tap Add to Home Screen.", "Tap Add."];
+export const IPHONE_NOTE = "Sign in again the first time you open it there.";
+
 const STEPS: Record<Exclude<InstallWay, "ask">, string[]> = {
-  iphone: ["Tap the Share button, the square with an arrow. If you don't see it, tap the three dots first.", "Scroll down and tap Add to Home Screen.", "Tap Add."],
+  iphone: IPHONE_STEPS,
   android: ["Tap the three dots at the top of your browser.", "Tap Add to Home screen.", "Tap Install or Add."],
 };
 
@@ -32,7 +35,7 @@ export function useAddToHomeScreen() {
         <ol className="list-decimal space-y-2 pl-5 text-sm">
           {STEPS[way === "iphone" ? "iphone" : "android"].map((s) => <li key={s}>{s}</li>)}
         </ol>
-        {way === "iphone" && <p className="text-sm text-muted-foreground">Sign in again the first time you open it there.</p>}
+        {way === "iphone" && <p className="text-sm text-muted-foreground">{IPHONE_NOTE}</p>}
         <Button onClick={() => setSteps(false)}>Got it</Button>
       </DialogContent>
     </Dialog>

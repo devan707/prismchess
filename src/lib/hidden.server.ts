@@ -42,12 +42,12 @@ export async function hiddenForMe<T extends "published_games" | "custom_pieces">
   return data as unknown as import("@/integrations/supabase/types").Database["public"]["Tables"][T]["Row"] | null;
 }
 
-/** A player's own hidden comments on a game, or all of them for staff. */
-export async function hiddenCommentsForMe(gameId: string) {
+/** A player's own hidden comments on a game or piece, or all of them for staff. */
+export async function hiddenCommentsForMe(column: "game_id" | "piece_id" | "builtin_id", id: string) {
   const me = await whoAmI();
   if (!me) return [];
   let q = (await admin()).from("game_comments")
-    .select("id, parent_id, author_id, body, created_at, updated_at, is_hidden").eq("game_id", gameId).eq("is_hidden", true);
+    .select("id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count").eq(column, id).eq("is_hidden", true);
   if (!me.staff) q = q.eq("author_id", me.id);
   return (await q).data ?? [];
 }

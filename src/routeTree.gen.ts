@@ -19,20 +19,26 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
+import { Route as LearnRouteImport } from './routes/learn'
+import { Route as LikedRouteImport } from './routes/liked'
 import { Route as LobbyRouteImport } from './routes/lobby'
 import { Route as MakeRouteImport } from './routes/make'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
+import { Route as AuthenticatedBadgeRouteImport } from './routes/_authenticated/badge'
+import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedMultiplayerRouteImport } from './routes/_authenticated/multiplayer'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedPointsRouteImport } from './routes/_authenticated/points'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as ForumIndexRouteImport } from './routes/forum.index'
 import { Route as ForumTopicIdRouteImport } from './routes/forum.$topicId'
@@ -40,6 +46,7 @@ import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as PiecesIndexRouteImport } from './routes/pieces.index'
 import { Route as PiecesSlugRouteImport } from './routes/pieces.$slug'
 import { Route as PiecesNewRouteImport } from './routes/pieces.new'
+import { Route as QuestsIdRouteImport } from './routes/quests.$id'
 import { Route as VIdRouteImport } from './routes/v.$id'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin.announcements'
 import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
@@ -55,6 +62,7 @@ import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedMessagesThreadIdRouteImport } from './routes/_authenticated/messages.$threadId'
 import { Route as AuthenticatedMultiplayerIndexRouteImport } from './routes/_authenticated/multiplayer.index'
 import { Route as AuthenticatedMultiplayerMatchIdRouteImport } from './routes/_authenticated/multiplayer.$matchId'
+import { Route as AuthenticatedOwnIdRouteImport } from './routes/_authenticated/own.$id'
 import { Route as AuthenticatedUUsernameRouteImport } from './routes/_authenticated/u.$username'
 import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.join.$token'
@@ -63,6 +71,7 @@ import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './rout
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
+import { Route as ApiPublicVideoImgIdRouteImport } from './routes/api/public/video-img.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -113,6 +122,16 @@ const HouseRulesRoute = HouseRulesRouteImport.update({
   path: '/house-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LearnRoute = LearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LikedRoute = LikedRouteImport.update({
+  id: '/liked',
+  path: '/liked',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LobbyRoute = LobbyRouteImport.update({
   id: '/lobby',
   path: '/lobby',
@@ -138,6 +157,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SandboxRoute = SandboxRouteImport.update({
   id: '/sandbox',
   path: '/sandbox',
@@ -157,6 +181,16 @@ const VariantsRoute = VariantsRouteImport.update({
   id: '/variants',
   path: '/variants',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedBadgeRoute = AuthenticatedBadgeRouteImport.update({
+  id: '/badge',
+  path: '/badge',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBadgesRoute = AuthenticatedBadgesRouteImport.update({
+  id: '/badges',
+  path: '/badges',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFriendsRoute = AuthenticatedFriendsRouteImport.update({
   id: '/friends',
@@ -182,6 +216,11 @@ const AuthenticatedMultiplayerRoute =
 const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPointsRoute = AuthenticatedPointsRouteImport.update({
+  id: '/points',
+  path: '/points',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -217,6 +256,11 @@ const PiecesSlugRoute = PiecesSlugRouteImport.update({
 const PiecesNewRoute = PiecesNewRouteImport.update({
   id: '/pieces/new',
   path: '/pieces/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuestsIdRoute = QuestsIdRouteImport.update({
+  id: '/quests/$id',
+  path: '/quests/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VIdRoute = VIdRouteImport.update({
@@ -302,6 +346,11 @@ const AuthenticatedMultiplayerMatchIdRoute =
     path: '/$matchId',
     getParentRoute: () => AuthenticatedMultiplayerRoute,
   } as any)
+const AuthenticatedOwnIdRoute = AuthenticatedOwnIdRouteImport.update({
+  id: '/own/$id',
+  path: '/own/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUUsernameRoute = AuthenticatedUUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -344,6 +393,11 @@ const ApiPublicShareImgSplatRoute = ApiPublicShareImgSplatRouteImport.update({
   path: '/api/public/share-img/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVideoImgIdRoute = ApiPublicVideoImgIdRouteImport.update({
+  id: '/api/public/video-img/$id',
+  path: '/api/public/video-img/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -355,25 +409,32 @@ export interface FileRoutesByFullPath {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/learn': typeof LearnRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sandbox': typeof SandboxRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/badge': typeof AuthenticatedBadgeRoute
+  '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/messages': typeof AuthenticatedMessagesRouteWithChildren
   '/multiplayer': typeof AuthenticatedMultiplayerRouteWithChildren
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/points': typeof AuthenticatedPointsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
+  '/quests/$id': typeof QuestsIdRoute
   '/v/$id': typeof VIdRoute
   '/forum/': typeof ForumIndexRoute
   '/pieces/': typeof PiecesIndexRoute
@@ -389,6 +450,7 @@ export interface FileRoutesByFullPath {
   '/history/$id': typeof AuthenticatedHistoryIdRoute
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/own/$id': typeof AuthenticatedOwnIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -399,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -410,23 +473,30 @@ export interface FileRoutesByTo {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/learn': typeof LearnRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sandbox': typeof SandboxRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/badge': typeof AuthenticatedBadgeRoute
+  '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/points': typeof AuthenticatedPointsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
+  '/quests/$id': typeof QuestsIdRoute
   '/v/$id': typeof VIdRoute
   '/forum': typeof ForumIndexRoute
   '/pieces': typeof PiecesIndexRoute
@@ -442,6 +512,7 @@ export interface FileRoutesByTo {
   '/history/$id': typeof AuthenticatedHistoryIdRoute
   '/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/own/$id': typeof AuthenticatedOwnIdRoute
   '/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -452,6 +523,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -465,25 +537,32 @@ export interface FileRoutesById {
   '/email': typeof EmailRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
+  '/learn': typeof LearnRoute
+  '/liked': typeof LikedRoute
   '/lobby': typeof LobbyRoute
   '/make': typeof MakeRoute
   '/more': typeof MoreRoute
   '/play': typeof PlayRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sandbox': typeof SandboxRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/_authenticated/badge': typeof AuthenticatedBadgeRoute
+  '/_authenticated/badges': typeof AuthenticatedBadgesRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRouteWithChildren
   '/_authenticated/multiplayer': typeof AuthenticatedMultiplayerRouteWithChildren
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
+  '/_authenticated/points': typeof AuthenticatedPointsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/forum/$topicId': typeof ForumTopicIdRoute
   '/g/$slug': typeof GSlugRoute
   '/pieces/$slug': typeof PiecesSlugRoute
   '/pieces/new': typeof PiecesNewRoute
+  '/quests/$id': typeof QuestsIdRoute
   '/v/$id': typeof VIdRoute
   '/forum/': typeof ForumIndexRoute
   '/pieces/': typeof PiecesIndexRoute
@@ -499,6 +578,7 @@ export interface FileRoutesById {
   '/_authenticated/history_/$id': typeof AuthenticatedHistoryIdRoute
   '/_authenticated/messages/$threadId': typeof AuthenticatedMessagesThreadIdRoute
   '/_authenticated/multiplayer/$matchId': typeof AuthenticatedMultiplayerMatchIdRoute
+  '/_authenticated/own/$id': typeof AuthenticatedOwnIdRoute
   '/_authenticated/u/$username': typeof AuthenticatedUUsernameRoute
   '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/multiplayer/join/$token': typeof MultiplayerJoinTokenRoute
@@ -509,6 +589,7 @@ export interface FileRoutesById {
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
+  '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -522,25 +603,32 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/learn'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
     | '/play'
     | '/privacy'
+    | '/reset-password'
     | '/sandbox'
     | '/start'
     | '/terms'
     | '/variants'
+    | '/badge'
+    | '/badges'
     | '/friends'
     | '/history'
     | '/messages'
     | '/multiplayer'
     | '/onboarding'
+    | '/points'
     | '/profile'
     | '/forum/$topicId'
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
+    | '/quests/$id'
     | '/v/$id'
     | '/forum/'
     | '/pieces/'
@@ -556,6 +644,7 @@ export interface FileRouteTypes {
     | '/history/$id'
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
+    | '/own/$id'
     | '/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -566,6 +655,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -577,23 +667,30 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/learn'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
     | '/play'
     | '/privacy'
+    | '/reset-password'
     | '/sandbox'
     | '/start'
     | '/terms'
     | '/variants'
+    | '/badge'
+    | '/badges'
     | '/friends'
     | '/history'
     | '/onboarding'
+    | '/points'
     | '/profile'
     | '/forum/$topicId'
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
+    | '/quests/$id'
     | '/v/$id'
     | '/forum'
     | '/pieces'
@@ -609,6 +706,7 @@ export interface FileRouteTypes {
     | '/history/$id'
     | '/messages/$threadId'
     | '/multiplayer/$matchId'
+    | '/own/$id'
     | '/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -619,6 +717,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   id:
     | '__root__'
     | '/'
@@ -631,25 +730,32 @@ export interface FileRouteTypes {
     | '/email'
     | '/help'
     | '/house-rules'
+    | '/learn'
+    | '/liked'
     | '/lobby'
     | '/make'
     | '/more'
     | '/play'
     | '/privacy'
+    | '/reset-password'
     | '/sandbox'
     | '/start'
     | '/terms'
     | '/variants'
+    | '/_authenticated/badge'
+    | '/_authenticated/badges'
     | '/_authenticated/friends'
     | '/_authenticated/history'
     | '/_authenticated/messages'
     | '/_authenticated/multiplayer'
     | '/_authenticated/onboarding'
+    | '/_authenticated/points'
     | '/_authenticated/profile'
     | '/forum/$topicId'
     | '/g/$slug'
     | '/pieces/$slug'
     | '/pieces/new'
+    | '/quests/$id'
     | '/v/$id'
     | '/forum/'
     | '/pieces/'
@@ -665,6 +771,7 @@ export interface FileRouteTypes {
     | '/_authenticated/history_/$id'
     | '/_authenticated/messages/$threadId'
     | '/_authenticated/multiplayer/$matchId'
+    | '/_authenticated/own/$id'
     | '/_authenticated/u/$username'
     | '/api/public/unsubscribe'
     | '/multiplayer/join/$token'
@@ -675,6 +782,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
+    | '/api/public/video-img/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -688,11 +796,14 @@ export interface RootRouteChildren {
   EmailRoute: typeof EmailRoute
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
+  LearnRoute: typeof LearnRoute
+  LikedRoute: typeof LikedRoute
   LobbyRoute: typeof LobbyRoute
   MakeRoute: typeof MakeRoute
   MoreRoute: typeof MoreRoute
   PlayRoute: typeof PlayRoute
   PrivacyRoute: typeof PrivacyRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SandboxRoute: typeof SandboxRoute
   StartRoute: typeof StartRoute
   TermsRoute: typeof TermsRoute
@@ -701,6 +812,7 @@ export interface RootRouteChildren {
   GSlugRoute: typeof GSlugRoute
   PiecesSlugRoute: typeof PiecesSlugRoute
   PiecesNewRoute: typeof PiecesNewRoute
+  QuestsIdRoute: typeof QuestsIdRoute
   VIdRoute: typeof VIdRoute
   ForumIndexRoute: typeof ForumIndexRoute
   PiecesIndexRoute: typeof PiecesIndexRoute
@@ -711,6 +823,7 @@ export interface RootRouteChildren {
   ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
   ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
+  ApiPublicVideoImgIdRoute: typeof ApiPublicVideoImgIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -785,6 +898,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HouseRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/learn': {
+      id: '/learn'
+      path: '/learn'
+      fullPath: '/learn'
+      preLoaderRoute: typeof LearnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/liked': {
+      id: '/liked'
+      path: '/liked'
+      fullPath: '/liked'
+      preLoaderRoute: typeof LikedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lobby': {
       id: '/lobby'
       path: '/lobby'
@@ -820,6 +947,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sandbox': {
       id: '/sandbox'
       path: '/sandbox'
@@ -847,6 +981,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/variants'
       preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/badge': {
+      id: '/_authenticated/badge'
+      path: '/badge'
+      fullPath: '/badge'
+      preLoaderRoute: typeof AuthenticatedBadgeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/badges': {
+      id: '/_authenticated/badges'
+      path: '/badges'
+      fullPath: '/badges'
+      preLoaderRoute: typeof AuthenticatedBadgesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/friends': {
       id: '/_authenticated/friends'
@@ -881,6 +1029,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/points': {
+      id: '/_authenticated/points'
+      path: '/points'
+      fullPath: '/points'
+      preLoaderRoute: typeof AuthenticatedPointsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -930,6 +1085,13 @@ declare module '@tanstack/react-router' {
       path: '/pieces/new'
       fullPath: '/pieces/new'
       preLoaderRoute: typeof PiecesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quests/$id': {
+      id: '/quests/$id'
+      path: '/quests/$id'
+      fullPath: '/quests/$id'
+      preLoaderRoute: typeof QuestsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v/$id': {
@@ -1037,6 +1199,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMultiplayerMatchIdRouteImport
       parentRoute: typeof AuthenticatedMultiplayerRoute
     }
+    '/_authenticated/own/$id': {
+      id: '/_authenticated/own/$id'
+      path: '/own/$id'
+      fullPath: '/own/$id'
+      preLoaderRoute: typeof AuthenticatedOwnIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/u/$username': {
       id: '/_authenticated/u/$username'
       path: '/u/$username'
@@ -1093,6 +1262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicShareImgSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/video-img/$id': {
+      id: '/api/public/video-img/$id'
+      path: '/api/public/video-img/$id'
+      fullPath: '/api/public/video-img/$id'
+      preLoaderRoute: typeof ApiPublicVideoImgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1128,11 +1304,14 @@ const AuthenticatedMultiplayerRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBadgeRoute: typeof AuthenticatedBadgeRoute
+  AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRouteWithChildren
   AuthenticatedMultiplayerRoute: typeof AuthenticatedMultiplayerRouteWithChildren
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
+  AuthenticatedPointsRoute: typeof AuthenticatedPointsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
   AuthenticatedAdminArtRoute: typeof AuthenticatedAdminArtRoute
@@ -1144,15 +1323,19 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
   AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
+  AuthenticatedOwnIdRoute: typeof AuthenticatedOwnIdRoute
   AuthenticatedUUsernameRoute: typeof AuthenticatedUUsernameRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBadgeRoute: AuthenticatedBadgeRoute,
+  AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRouteWithChildren,
   AuthenticatedMultiplayerRoute: AuthenticatedMultiplayerRouteWithChildren,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
+  AuthenticatedPointsRoute: AuthenticatedPointsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
   AuthenticatedAdminArtRoute: AuthenticatedAdminArtRoute,
@@ -1164,6 +1347,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
   AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,
+  AuthenticatedOwnIdRoute: AuthenticatedOwnIdRoute,
   AuthenticatedUUsernameRoute: AuthenticatedUUsernameRoute,
 }
 
@@ -1181,11 +1365,14 @@ const rootRouteChildren: RootRouteChildren = {
   EmailRoute: EmailRoute,
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
+  LearnRoute: LearnRoute,
+  LikedRoute: LikedRoute,
   LobbyRoute: LobbyRoute,
   MakeRoute: MakeRoute,
   MoreRoute: MoreRoute,
   PlayRoute: PlayRoute,
   PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SandboxRoute: SandboxRoute,
   StartRoute: StartRoute,
   TermsRoute: TermsRoute,
@@ -1194,6 +1381,7 @@ const rootRouteChildren: RootRouteChildren = {
   GSlugRoute: GSlugRoute,
   PiecesSlugRoute: PiecesSlugRoute,
   PiecesNewRoute: PiecesNewRoute,
+  QuestsIdRoute: QuestsIdRoute,
   VIdRoute: VIdRoute,
   ForumIndexRoute: ForumIndexRoute,
   PiecesIndexRoute: PiecesIndexRoute,
@@ -1205,6 +1393,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
   ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,
+  ApiPublicVideoImgIdRoute: ApiPublicVideoImgIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

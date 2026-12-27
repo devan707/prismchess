@@ -31,6 +31,9 @@ export interface EngineAnswer {
   best: string | null;
   /** Best first. One for each line asked for, fewer when there are fewer moves. */
   lines: EngineLine[];
+  /** What it thought along the way: looks[3] is its ranking when it had looked 3 deep.
+   *  Only when asked for. */
+  looks?: EngineLine[][];
 }
 
 export interface EngineQuestion {
@@ -41,6 +44,8 @@ export interface EngineQuestion {
   ms?: number;
   /** How many moves to rank. */
   lines?: number;
+  /** Also keep what it thought at every depth before the last. */
+  looks?: boolean;
   /** Rating to play at, 1320 to 3190. Leave out for full strength. */
   elo?: number;
 }
@@ -122,6 +127,7 @@ export class Stockfish {
       await ready;
 
       const lines = new Map<number, EngineLine>();
+      const looks: Map<string, EngineLine>[] = [];
       let best: string | null = null;
       const done = this.until(
         (l) => l.startsWith("bestmove"),
@@ -130,6 +136,7 @@ export class Stockfish {
           if (info) {
             const { rank, ...line } = info;
             lines.set(rank, line);
+            if (q.looks) (looks[line.depth] ??= new Map()).set(line.move, line);
           } else if (l.startsWith("bestmove")) {
             const m = l.split(/\s+/)[1];
             best = m && m !== "(none)" ? m : null;
@@ -152,7 +159,11 @@ export class Stockfish {
         signal?.removeEventListener("abort", stop);
       }
       if (signal?.aborted) throw new Error("cancelled");
-      return { best, lines: [...lines.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l) };
+      return {
+        best,
+        lines: [...lines.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l),
+        ...(q.looks && { looks: looks.map((l) => [...l.values()]) }),
+      };
     });
   }
 

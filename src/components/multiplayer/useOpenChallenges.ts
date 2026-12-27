@@ -7,14 +7,15 @@ import { cancelChallenge, joinMatch, listOpenChallenges, peekOpenChallenges } fr
 
 /** One game in the public lobby. */
 export interface Challenge {
-  /** Null for a visitor, who has to sign in before joining. */
-  id: string | null;
+  id: string;
   game: string;
   time: string;
   /** The color whoever joins gets. */
   color: "w" | "b";
   who: string | null;
   mine: boolean;
+  /** Which game it is, when it still is one of ours or a shared one. */
+  picture: { builtin: string | null; cover: string | null };
 }
 
 /** Sits down at someone's open game, or sends a visitor to sign in first. */
@@ -23,8 +24,8 @@ export function useJoin() {
   const accept = useServerFn(joinMatch);
   const [busy, setBusy] = useState<string | null>(null);
   /** True when there's nothing more to do here. */
-  const join = async (id: string | null): Promise<boolean> => {
-    if (!id || !(await getAccountUser())) {
+  const join = async (id: string): Promise<boolean> => {
+    if (!(await getAccountUser())) {
       toast.message("Joining a game needs a free account.");
       navigate({ to: "/auth", search: { redirect: window.location.pathname + window.location.search } as never });
       return true;
@@ -67,11 +68,11 @@ export function useOpenChallenges() {
     try {
       const rows: Challenge[] = player
         ? (await list()).map((r) => ({
-            id: r.id, game: r.design_name, time: r.time_control, mine: r.is_mine,
+            id: r.id, game: r.design_name, time: r.time_control, mine: r.is_mine, picture: r.picture,
             who: r.host?.display_name || r.host?.username || null, color: r.host_color === "w" ? "b" : "w",
           }))
         : (await peek()).map((r) => ({
-            id: null, game: r.design_name, time: r.time_control, mine: false, who: null, color: r.host_color === "w" ? "b" : "w",
+            id: r.id, game: r.design_name, time: r.time_control, mine: false, picture: r.picture, who: null, color: r.host_color === "w" ? "b" : "w",
           }));
       setOpen(rows);
     } catch {
@@ -88,10 +89,15 @@ export function useOpenChallenges() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", look); };
   }, [player, refresh]);
 
-  const join = async (c: Challenge) => { if (!(await sitDown(c.id))) await refresh(); };
+  /** True when they're on their way to the board, or to sign in. */
+  const join = async (c: Challenge): Promise<boolean> => {
+    const done = await sitDown(c.id);
+    if (!done) await refresh();
+    return done;
+  };
   const cancel = async (c: Challenge) => {
     try {
-      await cancelGame({ data: { matchId: c.id! } });
+      await cancelGame({ data: { matchId: c.id } });
       toast.success("Game canceled");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't cancel it. Try again.");

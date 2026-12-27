@@ -31,3 +31,21 @@ into the game. Please keep it that way:
 - If you replace the engine, replace the source archive with the matching version and
   update `public/engine/README.txt`.
 - If you change the engine, publish your changed source too.
+
+## Opening names from Lichess (CC0, public domain)
+
+- **What:** 3,865 named openings, packed into `src/game/chess/openings.ts` (about 12 KB
+  zipped). The computer's lower levels open from it, and the review calls these moves
+  "Book".
+- **License:** CC0, so nothing is asked in return. Source:
+  https://github.com/lichess-org/chess-openings
+- **To refresh it:** `bun scripts/opening-book.ts <folder with a.tsv to e.tsv>`.
+
+## Instrument recordings from Versilian Studios (CC0, public domain)
+
+- **What:** the music of the signature games, in `src/assets/music/signature`, was
+  written for Prism Chess and is played with recorded notes from two libraries:
+  VSCO 2 Community Edition and the Versilian Community Sample Library. The recordings
+  themselves aren't in this repository.
+- **License:** CC0, so nothing is asked in return. Sources:
+  https://github.com/sgossner/VSCO-2-CE and https://github.com/sgossner/VCSL

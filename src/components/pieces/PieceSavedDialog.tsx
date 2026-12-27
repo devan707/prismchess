@@ -37,7 +37,7 @@ export function PieceSavedDialog({ prompt, onDone }: { prompt: PieceSavedPrompt 
         ) : (
           <DialogFooter className="gap-2 sm:gap-2 flex-col-reverse sm:flex-row">
             <Button variant="outline" onClick={onDone}>Later</Button>
-            <Button onClick={() => navigate({ to: "/onboarding", search: { redirect: "/sandbox" } as never })}>
+            <Button onClick={() => navigate({ to: "/onboarding", search: { redirect: "/sandbox?open=work" } as never })}>
               Finish my account
             </Button>
           </DialogFooter>

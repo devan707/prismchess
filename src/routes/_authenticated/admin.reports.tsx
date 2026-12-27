@@ -9,7 +9,8 @@ import {
   adminListAbilityRequests,
   adminResolveAbilityRequest,
 } from "@/lib/admin.functions";
-import { SUPPORT_TOPICS, adminListSupportMessages, adminSetSupportStatus } from "@/lib/support.functions";
+import { SupportTicket, type SupportMessage } from "@/components/admin/SupportTicket";
+import { adminListSupportMessages } from "@/lib/support.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -28,8 +29,6 @@ export const Route = createFileRoute("/_authenticated/admin/reports")({
 type Report = Awaited<ReturnType<typeof adminListReports>>[number];
 type AbilityReq = Awaited<ReturnType<typeof adminListAbilityRequests>>[number];
 
-type SupportMessage = Awaited<ReturnType<typeof adminListSupportMessages>>[number];
-
 type Tab = "reports" | "abilities" | "support";
 
 function ReportsPage() {
@@ -40,7 +39,6 @@ function ReportsPage() {
   const listAbilities = useServerFn(adminListAbilityRequests);
   const resolveAbility = useServerFn(adminResolveAbilityRequest);
   const listSupport = useServerFn(adminListSupportMessages);
-  const setSupportStatus = useServerFn(adminSetSupportStatus);
   const [support, setSupport] = useState<SupportMessage[]>([]);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const { tab: initialTab } = Route.useSearch();
@@ -83,6 +81,22 @@ function ReportsPage() {
       reload();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
+
+  const waiting = abilities.filter((r) => r.status === "pending");
+  const done = abilities.filter((r) => r.status !== "pending");
+  const requestRow = (r: AbilityReq) => (
+    <AbilityRow
+      key={r.id}
+      row={r}
+      onResolve={async (status, note) => {
+        try {
+          await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
+          toast.success(status !== "pending" ? `Marked ${status}` : note ? "Reply sent" : "Waiting again");
+          reload();
+        } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+      }}
+    />
+  );
 
   return (
     <AppShell
@@ -148,61 +162,28 @@ function ReportsPage() {
         <>
           {!loading && support.length === 0 ? <EmptyState title="No support messages" /> : null}
           <ul className="space-y-2">
-            {support.map((m) => (
-              <li key={m.id} className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{SUPPORT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic}</span>
-                  <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
-                </div>
-                <p className="whitespace-pre-wrap break-words">{m.message}</p>
-                <p className="text-xs text-muted-foreground">
-                  {m.username ? <Link to="/u/$username" params={{ username: m.username }} className="underline">@{m.username}</Link> : "Not signed in"}
-                  {" · "}
-                  {m.reply_email ? <a href={`mailto:${m.reply_email}`} className="underline">{m.reply_email}</a> : "No email left"}
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    try {
-                      await setSupportStatus({ data: { id: m.id, status: m.status === "open" ? "closed" : "open" } });
-                      reload();
-                    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                  }}
-                >
-                  {m.status === "open" ? "Mark as done" : "Reopen"}
-                </Button>
-              </li>
-            ))}
+            {support.map((m) => <SupportTicket key={m.id} message={m} onChange={reload} />)}
           </ul>
         </>
       )}
 
       {tab === "abilities" && (
         <>
-          {!loading && abilities.length === 0 ? <EmptyState title="No requests" /> : null}
-          <ul className="space-y-2">
-            {abilities.map((r) => (
-              <AbilityRow
-                key={r.id}
-                row={r}
-                onResolve={async (status, note) => {
-                  try {
-                    await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
-                    toast.success(status === "pending" ? "Reply sent" : `Marked ${status}`);
-                    reload();
-                  } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-                }}
-              />
-            ))}
-          </ul>
+          {!loading && waiting.length === 0 ? <EmptyState title={done.length ? "No requests waiting" : "No requests"} /> : null}
+          <ul className="space-y-2">{waiting.map(requestRow)}</ul>
+          {done.length > 0 && (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Answered and closed ({done.length})</summary>
+              <ul className="mt-2 space-y-2">{done.map(requestRow)}</ul>
+            </details>
+          )}
         </>
       )}
     </div></AppShell>
   );
 }
 
-function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "approved" | "declined", note: string) => void }) {
+function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "pending" | "answered" | "approved" | "declined", note: string) => void }) {
   const [note, setNote] = useState("");
   const r = row as any;
   return (
@@ -214,7 +195,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             : row.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
             : "bg-muted text-muted-foreground"
           }`}>{row.status}</span>
-          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "(piece deleted)" : "Skin request")}</span>{" "}
+          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "Private piece" : "Skin request")}</span>{" "}
           {r.piece?.slug && (
             <Link to="/pieces/$slug" params={{ slug: r.piece.slug }} className="text-xs underline text-muted-foreground">
               view piece
@@ -238,17 +219,21 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
           {row.admin_note ? (
             <p className="text-xs text-muted-foreground">Last reply: {row.admin_note}</p>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={!note.trim()} onClick={() => onResolve("pending", note)}>Send reply</Button>
+            <Button size="sm" variant="outline" onClick={() => onResolve("answered", note)}>{note.trim() ? "Send and mark answered" : "Mark answered"}</Button>
             <Button size="sm" variant="outline" onClick={() => onResolve("approved", note)}>Approve</Button>
             <Button size="sm" variant="outline" onClick={() => onResolve("declined", note)}>Decline</Button>
           </div>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          Reviewed {row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : ""}
-          {row.admin_note ? ` · ${row.admin_note}` : ""}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 break-words text-xs text-muted-foreground">
+            Reviewed {row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : ""}
+            {row.admin_note ? ` · ${row.admin_note}` : ""}
+          </p>
+          <Button size="sm" variant="ghost" className="shrink-0" onClick={() => onResolve("pending", "")}>Open again</Button>
+        </div>
       )}
     </li>
   );

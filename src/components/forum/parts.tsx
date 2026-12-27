@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
+import { NameBadges } from "@/components/badges/BadgePicture";
+import { LevelTag } from "@/components/levels/LevelTag";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,13 +30,15 @@ export function Byline({ author, at, edited }: { author: ForumAuthor | null; at:
     <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
       <Avatar author={author} />
       <div className="min-w-0">
-        {author?.username ? (
-          <Link to="/u/$username" params={{ username: author.username }} className="block truncate text-sm font-medium text-foreground hover:underline">
-            {author.name}
-          </Link>
-        ) : (
-          <span className="block text-sm truncate font-medium text-foreground">{author?.name ?? "Former player"}</span>
-        )}
+        <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+          {author?.username ? (
+            <Link to="/u/$username" params={{ username: author.username }} className="truncate hover:underline">{author.name}</Link>
+          ) : (
+            <span className="truncate">{author?.name ?? "Former player"}</span>
+          )}
+          <LevelTag level={author?.level} />
+          <NameBadges ids={author?.badges} />
+        </div>
         <time dateTime={at} title={new Date(at).toLocaleString()}>{when(at)}</time>
         {edited && " · edited"}
       </div>

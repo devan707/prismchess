@@ -1,5 +1,5 @@
 import type { Design, PieceDef, PieceId } from "./types";
-import { aBoard, movesInWords, rulesInWords } from "./explain";
+import { aBoard, pieceLines, rulesInWords, startingIds } from "./explain";
 import { PIECE_LIBRARY, STANDARD_PIECE_IDS } from "./pieces";
 
 export interface TutorialSlide {
@@ -18,12 +18,13 @@ export interface GameTutorial {
 
 const defIn = (d: Design, id: PieceId): PieceDef | undefined => d.customPieces.find((p) => p.id === id) ?? PIECE_LIBRARY[id];
 
-/** Every piece in the game that isn't one of the normal six. */
+/** Every piece in the game that isn't one of the normal six, those that wait beside the board too. */
 export const specialPieces = (d: Design): PieceDef[] =>
-  [...new Set(d.placements.map((p) => p.pieceId))].filter((id) => !STANDARD_PIECE_IDS.includes(id)).flatMap((id) => defIn(d, id) ?? []);
+  startingIds(d).filter((id) => !STANDARD_PIECE_IDS.includes(id)).flatMap((id) => defIn(d, id) ?? []);
 
 
-const pieceSlide = (def: PieceDef): TutorialSlide => ({ title: def.name, body: def.description, pieceId: def.id });
+/** Our own pieces need no words here: their lines are added when it's shown. */
+const pieceSlide = (def: PieceDef): TutorialSlide => ({ title: def.name, body: PIECE_LIBRARY[def.id] ? undefined : def.description, pieceId: def.id });
 
 /** The guide the game writes by itself: a start for the maker, and what players get
  *  when nobody writes one. */
@@ -74,11 +75,14 @@ const OLD_WIN = /^Capture the enemy King to win\. If the player to move/;
 
 /** What a player reads: the guide, with how each piece moves and a page of rules. */
 export function shownSlides(guide: GameTutorial, design: Design): ShownSlide[] {
+  const byHand = guide.generatedBy === "maker" || guide.generatedBy === "ai";
   const slides: ShownSlide[] = fitGuide(guide, design).slides
     .filter((s) => !(s.body && OLD_WIN.test(s.body)))
     .map((s) => {
-      const facts = s.pieceId ? movesInWords(defIn(design, s.pieceId)) : null;
-      return facts ? { ...s, facts } : s;
+      const facts = s.pieceId ? pieceLines(defIn(design, s.pieceId)) : null;
+      if (!facts) return s;
+      // A guide that nobody wrote holds our own old text about our own pieces. The lines say it better.
+      return s.pieceId && PIECE_LIBRARY[s.pieceId] && !byHand ? { ...s, body: undefined, facts } : { ...s, facts };
     });
   const rules: ShownSlide = { title: "The rules", facts: rulesInWords(design) };
   // Before the tips, which are the last page.

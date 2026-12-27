@@ -3,15 +3,21 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
+import { askAfterSaving } from "@/components/designer/ShareAsk";
 import { ShareGame } from "@/components/designer/ShareGame";
+import { noteShared } from "@/game/library";
+import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
+import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
+import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { AppShell } from "@/components/shell/AppShell";
-import { ShareDialog } from "@/components/social/ShareDialog";
+import { gamePost } from "@/lib/post";
+import { openShare } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -26,16 +32,21 @@ import {
 import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
-import { dropDraft, loadDraft, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { dropDraft, loadDraft, rememberMade, saveDraft, type MakeDraft } from "@/lib/make-draft";
 import { startOf } from "@/lib/playable";
+import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { saveWork } from "@/lib/sandbox-work";
-import { shareImagePath } from "@/lib/share";
 import { DEFAULT_SET, findBoard, findSet } from "@/looks/catalog";
 import { useLooks, VariantLooks } from "@/looks/context";
 import type { PieceLook, VariantArt } from "@/looks/types";
 
 export const Route = createFileRoute("/make")({
-  validateSearch: (search: Record<string, unknown>) => ({ template: typeof search.template === "string" ? search.template : STANDARD_ID }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    template: typeof search.template === "string" ? search.template : STANDARD_ID,
+    // Opens with this piece in hand, at its list of changes or right at its moves.
+    ...(typeof search.piece === "string" ? { piece: search.piece } : {}),
+    ...(search.step === "moves" ? { step: "moves" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Make your own game · Prism Chess" },
@@ -46,14 +57,14 @@ export const Route = createFileRoute("/make")({
 });
 
 function MakePage() {
-  const { template: id } = Route.useSearch();
+  const { template: id, piece, step } = Route.useSearch();
   const [start, setStart] = useState<{ template: Template; draft: MakeDraft } | "gone" | null>(null);
   useEffect(() => {
     const template = findTemplate(id, loadUserPresets());
     setStart(template ? { template, draft: loadDraft(id) ?? { name: "", design: template.build() } } : "gone");
   }, [id]);
 
-  if (start && start !== "gone") return <Make key={start.template.id} {...start} />;
+  if (start && start !== "gone") return <Make key={start.template.id} {...start} piece={piece} step={step} />;
   return (
     <AppShell title="Make your own game" back="/create">
       {start === "gone" ? (
@@ -68,15 +79,14 @@ function MakePage() {
 }
 
 /** Standard chess, or any other template, changed one kind of piece at a time. */
-function Make({ template, draft: first }: { template: Template; draft: MakeDraft }) {
+function Make({ template, draft: first, piece, step }: { template: Template; draft: MakeDraft; piece?: PieceId; step?: "moves" }) {
   const navigate = useNavigate();
   const base = useMemo(() => template.build(), [template]);
   const [draft, setDraft] = useState(first);
   // Writing the guide takes a moment, and what happened meanwhile has to stay.
   const latest = useRef(first);
-  const [open, setOpen] = useState<PieceId | null>(null);
+  const [open, setOpen] = useState<PieceId | null>(piece ?? null);
   const [sharing, setSharing] = useState(false);
-  const [shared, setShared] = useState<{ slug: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const keep = useKeepGame();
 
@@ -123,20 +133,27 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     const id = `draft:make:${template.id}`;
     const d = finished();
     saveDesign(d);
-    saveCurrentMeta({ id, ...words, tutorial: guideFor(d) });
+    saveCurrentMeta({ id, ...words, tutorial: guideFor(d), savedId: draft.savedId });
     navigate(startOf(id));
   };
-  const save = () => {
+  const save = async () => {
     try {
-      const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()) });
+      const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()), sharedId: draft.sharedId });
       change({ savedId: g.id, kept: true });
+      rememberMade(g.id, template.id);
       toast.success(`Saved ${name}. It's under Create.`);
+      if (await askAfterSaving({ ...words, design: finished(), savedId: g.id, sharedId: draft.sharedId })) void askShare();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     }
   };
+  // Back from signing in to share it.
+  useEffect(() => {
+    if (shareNext()) void getAccountUser().then((user) => { if (user) setSharing(true); });
+  }, []);
   const askShare = async () => {
     if (await getAccountUser()) return setSharing(true);
+    shareNext(true);
     toast.message("Sharing with everyone needs a free account. Your game waits here.");
     navigate({ to: "/auth", search: { redirect: window.location.pathname + window.location.search } as never });
   };
@@ -145,18 +162,22 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
     try {
       const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId });
       change({ sharedId: res.id, kept: true });
+      if (draft.savedId) noteShared(draft.savedId, res.id);
+      noteAnswer({ name, design: finished(), savedId: draft.savedId }, "done");
+      rememberMade(res.id, template.id);
       setSharing(false);
-      setShared({ slug: res.slug, name });
+      openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!draft.sharedId && SHARED_COPY_GONE.test(why);
-      if (gone) change({ sharedId: undefined });
+      if (gone) { change({ sharedId: undefined }); if (draft.savedId) noteShared(draft.savedId, undefined); }
       toast.error(gone ? GONE_LINE : why);
     } finally {
       setBusy(false);
     }
   };
-  const fullEditor = () => {
+  const fullEditor = async () => {
+    if (!(await mayReplaceWork())) return;
     saveWork({ name: draft.name, description: about, design, guide: draft.guide, savedId: draft.savedId, publishedId: draft.sharedId, make: template.id });
     navigate({ to: "/sandbox", search: { open: "work" } });
   };
@@ -181,8 +202,6 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
               still
               design={design}
               registry={registry}
-              onChange={() => {}}
-              mirror={false}
               selectedSquare={null}
               onSelectSquare={(sq) => setOpen(design.placements.find((p) => p.r === sq?.r && p.c === sq?.c)?.pieceId ?? null)}
             />
@@ -206,13 +225,13 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
             <section className="space-y-2">
               <h2 className="title-section">Keep it</h2>
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" onClick={save} disabled={!!problem}><Save /> Save</Button>
+                <Button variant="outline" onClick={() => void save()} disabled={!!problem}><Save /> Save</Button>
                 <Button variant="outline" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
-                <Button variant="ghost" onClick={fullEditor}><Hammer /> Full editor</Button>
+                <Button variant="ghost" onClick={() => void fullEditor()}><Hammer /> Full editor</Button>
                 <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>
               </div>
               <p className="px-1 text-sm text-muted-foreground">
-                Save keeps it on this device. Share puts it in Discover for everyone. The full editor changes single squares and the size of the board.
+                Save keeps it on this device. Share puts it in Community for everyone. The full editor changes single squares and the size of the board.
               </p>
             </section>
 
@@ -225,6 +244,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
         {slot && (
           <PieceSheet
             key={slot.id}
+            first={slot.id === piece ? step : undefined}
             design={design}
             slot={slot}
             noCastling={noCastling && (slot.def.royal === true || slot.was.some((d) => d.id === "R" || d.id === "K"))}
@@ -249,16 +269,6 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
           busy={busy}
           onShare={() => void share()}
         />
-        {shared && (
-          <ShareDialog
-            open
-            onOpenChange={() => setShared(null)}
-            name={shared.name}
-            path={`/g/${shared.slug}`}
-            text={`Play ${shared.name} on Prism Chess`}
-            image={shareImagePath("g", shared.slug)}
-          />
-        )}
       </AppShell>
     </VariantLooks>
   );
@@ -289,6 +299,9 @@ function Looks({ art, onArt }: { art: VariantArt; onArt: (art: VariantArt) => vo
       </Fold>
       <Fold name="Board" now={findBoard(art.board)?.name ?? board.name}>
         <BoardPicker value={art.board ?? board.id} onChange={(id) => onArt({ ...art, board: id ?? undefined })} />
+      </Fold>
+      <Fold name="Captures" now={exitName(art.capture)}>
+        <CaptureStylePicker value={art.capture} onChange={(capture) => onArt({ ...art, capture })} />
       </Fold>
     </section>
   );

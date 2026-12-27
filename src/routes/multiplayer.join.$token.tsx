@@ -77,7 +77,7 @@ function JoinPage() {
       // Came back from sign-in, or already sitting in this game: go straight in.
       let pending: string | null = null;
       try { pending = sessionStorage.getItem(PENDING_KEY); } catch { /* private mode */ }
-      if (m && ((pending === token && !isGuestUser(data.user)) || m.state === "taken")) {
+      if (m && ((pending === token && !isGuestUser(data.user)) || m.state !== "open")) {
         join({ data: { token } })
           .then((res) => {
             try { sessionStorage.removeItem(PENDING_KEY); } catch { /* private mode */ }

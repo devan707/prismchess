@@ -1,11 +1,13 @@
 import { loadCurrentMeta, loadDesign, saveCurrentMeta, saveDesign } from "@/game/design";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, tutorialForSaved } from "@/game/library";
-import { STANDARD_ID } from "@/game/standard";
+import { designKey } from "@/game/design-key";
+import { isStandardChess, STANDARD_ID } from "@/game/standard";
 import type { GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import { menuPicture } from "@/components/menuPicture";
 import type { ChessSetup } from "@/lib/chess-setup";
 import { getPublishedGame } from "@/lib/social.functions";
+import { questOf } from "@/quests/quests";
 
 /** A game someone can start, wherever it came from. */
 export interface PlayableGame {
@@ -16,16 +18,23 @@ export interface PlayableGame {
   design: Design;
   tutorial?: GameTutorial;
   cover?: string | null;
+  /** For a game they made: its copy on this device, and the game it came from. */
+  savedId?: string;
+  remixedFromId?: string | null;
   /** Its own page, with the story and the comments. */
   page?: string;
   by?: string | null;
+  /** The game it was made from, for a remix. */
+  remixOf?: { name: string; by: string | null } | null;
 }
 
 export const STANDARD_GAME = `builtin:${STANDARD_ID}`;
 
-/** Where to choose who to play, how fast and which color. Spread it into a Link or navigate. */
+/** Where to choose who to play, how fast and which color. A quest has its own start.
+ *  Spread it into a Link or navigate. */
 export function startOf(id: string) {
-  return (id === STANDARD_GAME ? { to: "/chess" } : { to: "/start", search: { game: id } }) as { to: "/start"; search: { game: string } };
+  const quest = id.startsWith("builtin:") && questOf(id.slice(8));
+  return (quest ? { to: `/quests/${quest.id}` } : id === STANDARD_GAME ? { to: "/chess" } : { to: "/start", search: { game: id } }) as { to: "/start"; search: { game: string } };
 }
 
 /** Finds a game by its id. A shared one answers to its link name too. Null when it's gone. */
@@ -40,12 +49,12 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
   }
   if (kind === "saved") {
     const g = loadSavedGames().find((x) => x.id === rest);
-    return g ? { id, name: g.name, description: g.description, design: g.design, tutorial: tutorialForSaved(g) } : null;
+    return g ? { id, name: g.name, description: g.description, design: g.design, tutorial: tutorialForSaved(g), savedId: g.id, remixedFromId: g.remixedFromId } : null;
   }
   if (kind === "published") {
     const res = await getPublishedGame({ data: { slug: rest } });
     if (!res) return null;
-    const { game, author } = res;
+    const { game, author, remixedFrom: from } = res;
     return {
       id: `published:${game.id}`,
       name: game.name,
@@ -55,19 +64,30 @@ export async function findPlayable(id: string): Promise<PlayableGame | null> {
       cover: game.cover_url,
       page: `/g/${game.slug}`,
       by: author ? (author.display_name ?? author.username) : null,
+      remixOf: from && { name: from.name, by: from.author ? (from.author.display_name ?? from.author.username) : null },
     };
   }
   // A board from the sandbox or the forum, put there by whoever sent the player here.
   const meta = loadCurrentMeta();
   const design = loadDesign();
   return meta?.id === id && design
-    ? { id, name: meta.name, description: meta.description, design, tutorial: meta.tutorial as GameTutorial | undefined }
+    ? { id, name: meta.name, description: meta.description, design, tutorial: meta.tutorial as GameTutorial | undefined, savedId: meta.savedId, remixedFromId: meta.remixedFromId }
     : null;
 }
 
 /** Puts a game on the board. `setup` is what the player chose; without it the
  *  board sends them to choose first. */
-export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial">, setup?: ChessSetup) {
+export function putOnBoard(g: Pick<PlayableGame, "id" | "name" | "description" | "design" | "tutorial" | "savedId" | "remixedFromId">, setup?: ChessSetup) {
   saveDesign(g.design);
-  saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup });
+  saveCurrentMeta({ id: g.id, name: g.name, description: g.description, tutorial: g.tutorial, setup, savedId: g.savedId, remixedFromId: g.remixedFromId });
+}
+
+/** The same game against the computer, from its setup screen. One of ours comes with its guide. */
+export function playVersusComputer(g: { id: string; name: string; design: Design }) {
+  if (isStandardChess(g.design)) return startOf(STANDARD_GAME);
+  const key = designKey(g.design);
+  const ours = BUILTIN_GAMES.find((x) => x.name === g.name && designKey(x.build()) === key);
+  if (ours) return startOf(`builtin:${ours.id}`);
+  putOnBoard(g);
+  return startOf(g.id);
 }

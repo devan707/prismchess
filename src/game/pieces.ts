@@ -16,6 +16,133 @@ const KNIGHT_OFFSETS: Offset[] = [
 // (no capture). Melee = 1 king-step capture. Ranged = diagonal-only shot at
 // range 2 or 3 (jumps over intervening pieces, archer stays in place).
 
+/** A king that takes two steps: the Regent and the Lich King. */
+const ROYAL_STEPS = [
+  "It's the king of its side. If it's trapped, the game is over.",
+  "It takes up to 2 steps each turn, 1 square at a time in any direction.",
+  "It can capture on either step.",
+  "After the first step, you can tap it again to stay there.",
+  "Neither step may put it in check.",
+];
+
+/** What each of our own pieces does, one idea on a line, in the words that players' pieces get
+ *  (see explain.ts). */
+export const PIECE_LINES: Record<PieceId, string[]> = {
+  K: [
+    "It goes 1 square in any direction.",
+    "It can't step onto an attacked square.",
+    "If it's trapped, the game is over.",
+  ],
+  Q: [
+    "It goes any distance in any direction.",
+    "Other pieces block its way.",
+  ],
+  R: [
+    "It goes any distance in a straight line.",
+    "Other pieces block its way.",
+  ],
+  B: [
+    "It goes any distance diagonally.",
+    "Other pieces block its way.",
+  ],
+  N: [
+    "It jumps in an L: 2 squares straight, then 1 to the side.",
+    "It jumps over anything in between.",
+  ],
+  P: [
+    "It goes 1 square straight forward, or up to 2 from the square it starts on.",
+    "It captures 1 square diagonally forward.",
+    "At the far end it turns into another piece.",
+  ],
+  H: [
+    "It takes up to 2 steps each turn, 1 square at a time in any direction.",
+    "It can capture on either step.",
+    "After the first step, you can tap it again to stay there.",
+    "It isn't a king. It can step onto attacked squares, and losing it doesn't end the game.",
+  ],
+  A: [
+    "It goes 1 square in any direction.",
+    "It can also jump 2 squares forward, back or sideways, but it can't capture that way.",
+    "Instead of moving, it can shoot an enemy 2 or 3 squares away diagonally. It stays where it is, and the arrow flies over other pieces.",
+    "It can't capture a Barricade.",
+  ],
+  D: [
+    "It flies to any empty square on the board, but it can't capture that way.",
+    "It can capture an enemy 1 square away in any direction.",
+    "Instead of moving, it can breathe fire on an enemy exactly 2 squares away in any direction. It stays where it is.",
+    "A piece in between blocks the fire.",
+  ],
+  X: [
+    "It waits beside the board. Putting it down is your turn.",
+    "It goes on an empty square right in front of one of your own pieces.",
+    "It never moves, and it blocks the way.",
+    "It can be captured only from the side or from behind. A Knight or a Trebuchet can also do it from the front.",
+    "Pawns, Archers and Necromancers can't capture it.",
+    "A Portal can't move it.",
+  ],
+  T: [
+    "It doesn't move or capture, but it can be captured.",
+    "On your turn, it can trade places with one of your own pieces, anywhere on the board.",
+    "That can be your king, as long as he doesn't land in check.",
+    "It can't move a Juggernaut or a Barricade.",
+  ],
+  M: [
+    "It goes 1 square diagonally.",
+    "Instead of moving, it can bring back a piece that was captured right next to it. Tap the ghost on that square.",
+    "Your own pieces come back as they were. Enemy pieces come back on your side, with a green glow.",
+    "Only the last piece captured on a square can come back, and only once.",
+    "Juggernauts, Barricades and Portals can't come back.",
+  ],
+  S: [
+    "It moves and captures like a Pawn.",
+    "Each time it captures a piece, it turns into that piece for good.",
+    "If it reaches the far end without capturing, it turns into another piece, like a Pawn.",
+  ],
+  J: [
+    "It fills 2 squares side by side.",
+    "It goes 1 square sideways, or charges up to 5 squares straight forward.",
+    "It captures every enemy in its way.",
+    "Your own pieces stop it. So do enemy Juggernauts, Barricades and the Prism.",
+    "It can't be captured from the front, except by a Knight or a Trebuchet.",
+    "Capture either half from the side or from behind, and the whole piece is gone.",
+  ],
+  Z: [
+    "It takes 3 steps each turn, each to a square next to the last.",
+    "The first 2 squares must be empty. It can capture only on the third.",
+    "It can't go in one straight line, turn back sharply or use a square twice.",
+    "It always ends at least 2 squares from where it started.",
+  ],
+  W: [
+    "It goes any distance diagonally.",
+    "It also goes any distance in a straight line, but it lands only on squares of its own color.",
+    "It jumps over the other color. Pieces on its own color block its way.",
+    "It never leaves the color it started on.",
+  ],
+  Y: [
+    "It's part of the board. It never moves, can't be captured and blocks the way.",
+    "A piece that passes through one of the 8 squares around it changes sides.",
+    "So does every piece still on them at the end of each turn. Move a piece you won away on your next turn.",
+    "You can't make a move that leaves your king in check once pieces have changed sides.",
+    "Kings, Juggernauts, Portals, Wizards and Necromancers don't change.",
+  ],
+  E: [
+    "It jumps in an L like a Knight, together with its twin.",
+    "The twin makes the same jump as in a mirror, left to right.",
+    "Either or both can capture.",
+    "If one of them can't make its jump, neither can.",
+    "If one is captured, both are gone.",
+  ],
+  V: [
+    "It goes any distance in a straight line, together with its twin.",
+    "The twin makes the same move as in a mirror, left to right.",
+    "Other pieces block the way of both.",
+    "Either or both can capture.",
+    "If one is captured, both are gone.",
+  ],
+  G: ROYAL_STEPS,
+  L: ROYAL_STEPS,
+};
+
 export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
   K: {
     id: "K",
@@ -23,7 +150,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     glyph: "♚",
     royal: true,
     movement: { leaps: KING_OFFSETS },
-    description: "Moves one square in any direction. Lose it and the game ends.",
+    description: PIECE_LINES.K.join(" "),
   },
   Q: {
     id: "Q",
@@ -31,7 +158,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     glyph: "♛",
     movement: { slides: QUEEN_DIRS },
     canBePromoted: true,
-    description: "Slides any number of squares in any straight line.",
+    description: PIECE_LINES.Q.join(" "),
   },
   R: {
     id: "R",
@@ -39,7 +166,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     glyph: "♜",
     movement: { slides: ROOK_DIRS },
     canBePromoted: true,
-    description: "Slides along ranks and files.",
+    description: PIECE_LINES.R.join(" "),
   },
   B: {
     id: "B",
@@ -47,7 +174,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     glyph: "♝",
     movement: { slides: BISHOP_DIRS },
     canBePromoted: true,
-    description: "Slides diagonally.",
+    description: PIECE_LINES.B.join(" "),
   },
   N: {
     id: "N",
@@ -55,14 +182,14 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     glyph: "♞",
     movement: { leaps: KNIGHT_OFFSETS },
     canBePromoted: true,
-    description: "Leaps in an L-shape; jumps other pieces.",
+    description: PIECE_LINES.N.join(" "),
   },
   P: {
     id: "P",
     name: "Pawn",
     glyph: "♟",
     special: "pawn",
-    description: "Forward one (or two from its start row). Captures diagonally. Promotes on the far rank.",
+    description: PIECE_LINES.P.join(" "),
   },
   H: {
     id: "H",
@@ -71,7 +198,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     movement: { leaps: KING_OFFSETS },
     builtinCustom: true,
-    description: "The king's right hand. Takes TWO king-steps per turn (one square in any direction, like a king). The second step is mandatory — it may return to its original square. Not royal: capturing it doesn't end the game, and it can step into attacked squares.",
+    description: PIECE_LINES.H.join(" "),
   },
   G: {
     id: "G",
@@ -81,7 +208,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     royal: true,
     movement: { leaps: KING_OFFSETS },
     builtinCustom: true,
-    description: "Royal heir who rules in two motions. Moves exactly like a King's Hand — TWO king-steps per turn, the second mandatory (may return to its starting square) — but is fully royal: it can be put in check and checkmating it wins the game. By the end of the turn it must not be in check.",
+    description: PIECE_LINES.G.join(" "),
   },
   L: {
     id: "L",
@@ -91,7 +218,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     royal: true,
     movement: { leaps: KING_OFFSETS },
     builtinCustom: true,
-    description: "Undead sovereign of the Dark Kingdom. Mechanically identical to the Regent: takes TWO king-steps per turn, the second mandatory (may return to its starting square), is fully royal, and must not end the turn in check. Lose it and the game ends.",
+    description: PIECE_LINES.L.join(" "),
   },
 
   A: {
@@ -101,7 +228,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "archer",
     builtinCustom: true,
-    description: "Fragile ranged specialist. MOVES exactly one square in any of the 8 directions to an empty square. DASH: may instead leap exactly 2 squares orthogonally (↑ ↓ ← →) to an empty square, jumping over any intervening pieces — movement only, not an attack. Available every turn. MELEE: may capture any adjacent enemy (any of the 8 directions), moving onto the captured square — a dagger strike at close quarters. RANGED: instead of moving, fires an arrow exactly 2 or 3 squares along a diagonal (↖ ↗ ↙ ↘). Arrows arc over every intervening piece (friend or foe) — only the target square matters. The Archer stays in place when firing. Cannot perform ranged attacks orthogonally or against adjacent squares.",
+    description: PIECE_LINES.A.join(" "),
   },
   D: {
     id: "D",
@@ -110,7 +237,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "dragon",
     builtinCustom: true,
-    description: "Flight: move to any unoccupied square on the board, ignoring all intervening pieces (non-capturing). Melee strike: capture an adjacent enemy (1 square orthogonally or diagonally) by moving onto its square — no flame. Breath attack: ranged capture of an enemy exactly 2 squares away orthogonally or diagonally; the dragon stays in place and breathes fire. Distance-2 strikes are blocked by an intervening piece. Knight-style jumps are NOT allowed.",
+    description: PIECE_LINES.D.join(" "),
   },
   X: {
     id: "X",
@@ -120,7 +247,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     immobile: true,
     defaultReserve: 2,
     builtinCustom: true,
-    description: "Off-board reserve. Drop it on an empty square that sits directly in front of one of your own pieces (one step forward from that piece's perspective) — it never moves. Blocks movement and gives check coverage. Immune to capture from its front arc; only captured from the sides or rear. Too heavy to be teleported by a Portal.",
+    description: PIECE_LINES.X.join(" "),
   },
   T: {
     id: "T",
@@ -129,7 +256,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "portal",
     builtinCustom: true,
-    description: "Cannot move, capture, or give check — but can be captured. Instead of moving, swap places with any one of your own pieces anywhere on the board (uses your full turn). You may swap with the King, but not into check. Juggernauts are too massive to teleport.",
+    description: PIECE_LINES.T.join(" "),
   },
   M: {
     id: "M",
@@ -141,7 +268,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     ] },
     special: "necromancer",
     builtinCustom: true,
-    description: "Fragile support piece. Moves exactly 1 square diagonally onto an empty square — cannot attack or capture anything. When killed, every piece leaves a corpse on its death square. Select your Necromancer to enter Spirit View (translucent ghosts appear on each corpse square). To resurrect: have your Necromancer adjacent to a corpse, then click that corpse — the piece returns to life on its death square (the Necromancer stays put). Friendly corpses return as their original piece. Enemy corpses return as Undead under your control (same abilities, green glow). Juggernauts and Barricades cannot be resurrected.",
+    description: PIECE_LINES.M.join(" "),
   },
   S: {
     id: "S",
@@ -150,7 +277,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "shapeshifter",
     builtinCustom: true,
-    description: "Moves and captures exactly like a pawn. Whenever it captures, it permanently transforms into the piece it captured.",
+    description: PIECE_LINES.S.join(" "),
   },
   J: {
     id: "J",
@@ -159,7 +286,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "juggernaut",
     builtinCustom: true,
-    description: "A massive 2-square armored titan that occupies a pair of side-by-side squares. Each turn it may SHIFT exactly one square sideways (capturing any enemy on the destination cell) OR CHARGE 1–5 squares straight forward along an unobstructed lane, trampling every enemy in either of the two columns in its path and stopping the instant it would hit a friendly piece or barricade. Once it reaches the far edge of the board, it stays there until captured. Immune to capture from its front arc; captured normally from the sides or rear — losing either half destroys the whole Juggernaut.",
+    description: PIECE_LINES.J.join(" "),
   },
   Z: {
     id: "Z",
@@ -168,7 +295,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "assassin",
     builtinCustom: true,
-    description: "Stealth infiltrator. Each turn it performs a 3-step infiltration: exactly 3 king-steps where the first 2 landings must be empty (no jumping), capture is only allowed on the 3rd step, no square may be revisited, the 3 steps cannot all go the same direction (no straight line of 3), and each consecutive turn between steps must be ≤ 90°. It CANNOT move or capture onto adjacent squares — the final landing must be at least 2 squares away from where it started. So N → NE → NW (a zig-zag onto the same file) is legal; N → SE (a 135° turn) is not.",
+    description: PIECE_LINES.Z.join(" "),
   },
   W: {
     id: "W",
@@ -177,7 +304,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "wizard",
     builtinCustom: true,
-    description: "Arcane mage. Slides any distance diagonally like a bishop, AND slides orthogonally any distance — but the orthogonal step only lands on squares of its own color, jumping over opposite-colored squares (and any pieces on them). Permanently bound to the color of the square it's placed on.",
+    description: PIECE_LINES.W.join(" "),
   },
   Y: {
     id: "Y",
@@ -187,7 +314,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     immobile: true,
     special: "prism",
     builtinCustom: true,
-    description: "Indestructible single-square rainbow board fixture. Cannot move, cannot be captured, and blocks movement like a wall. Any non-royal piece that passes through any of the 8 squares adjacent to the Prism (the rainbow 'aura') is instantly flipped to the opposite color. At the end of EVERY turn, every non-royal piece still standing in the aura is flipped again — so to keep a converted enemy piece you must walk it out of the aura on your next turn. Kings are immune.",
+    description: PIECE_LINES.Y.join(" "),
   },
   E: {
     id: "E",
@@ -196,7 +323,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "shadowKnight",
     builtinCustom: true,
-    description: "Linked through the Prism to its twin. Moves and captures like a Knight (L-shape, jumps pieces). Each side's two Shadow Knights are bound: whenever one moves, the OTHER must mirror that movement across the center — same offset, negated — as a single action. If either Shadow Knight cannot complete its mirrored move (off-board, friendly, blocker), the whole move is illegal. Either or both may capture on the same linked move. If a Shadow Knight's partner has been captured, the survivor cannot move.",
+    description: PIECE_LINES.E.join(" "),
   },
   V: {
     id: "V",
@@ -205,7 +332,7 @@ export const PIECE_LIBRARY: Record<PieceId, PieceDef> = {
     emoji: true,
     special: "twinTower",
     builtinCustom: true,
-    description: "Linked through magical symmetry to its twin. Moves and captures like a Rook (any number of squares orthogonally; cannot jump). Each side's two Twin Towers are bound: whenever one moves, the OTHER must perform the EXACT same movement (same direction and distance) as a single action. Both paths must be clear, neither destination may hold a friendly piece. Either or both may capture on the same linked move. If a Twin Tower's partner has been captured, the survivor cannot move.",
+    description: PIECE_LINES.V.join(" "),
   },
 };
 

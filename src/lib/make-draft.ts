@@ -56,3 +56,21 @@ export function openDrafts(): Record<string, string> {
   } catch { /* private mode */ }
   return out;
 }
+
+const MADE = "made-from";
+
+/** Remembers which template page a saved or shared game was made on, so Edit opens it there again. */
+export function rememberMade(gameId: string, template: string) {
+  try {
+    const all = JSON.parse(localStorage.getItem(MADE) ?? "{}") as Record<string, string>;
+    localStorage.setItem(MADE, JSON.stringify({ ...all, [gameId]: template }));
+  } catch { /* private mode, or full: it opens in the full editor */ }
+}
+
+export function madeFrom(gameId: string): string | null {
+  try {
+    return (JSON.parse(localStorage.getItem(MADE) ?? "{}") as Record<string, string>)[gameId] ?? null;
+  } catch {
+    return null;
+  }
+}

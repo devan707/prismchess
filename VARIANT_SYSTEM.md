@@ -66,7 +66,7 @@ interface PieceDef {
 
 ```ts
 interface MovementSpec {
-  slides?: SlideDir[];   // { dr, dc, max? } — ride along a vector
+  slides?: SlideDir[];   // { dr, dc, max?, exact? } — ride along a vector; `exact`: only the last of `max` squares, with a clear way there
   leaps?:  Offset[];     // { dr, dc } — knight-style jumps
   slidersJump?: boolean; // sliders ignore blockers (rare)
 }
@@ -79,6 +79,7 @@ If `capture` is unset, `movement` is used for both quiet moves and captures.
 A small DSL in `src/game/customMovement.ts` lets the piece builder express
 conditional behavior: "this option is a leap of (1,2) that only captures",
 "this option is a slide along (1,0) up to 3 squares that can't capture",
+"this option goes exactly 2 squares, only when nothing is in the way" (`exact` on a step),
 etc. When `options` is present it takes precedence over `movement`/`capture`
 in the generic engine path.
 
