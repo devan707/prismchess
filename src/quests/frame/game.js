@@ -258,10 +258,14 @@ function ending(won) {
   const next = HOST.levels[HOST.levels.indexOf(level) + 1];
   sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${NAME[level]}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
     : `${img("chest")}<h2>${late ? "Time's up" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
-  $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="word"><span>What did you think?</span><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
+  $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="rate" role="group" aria-label="Rate ${QUEST.name}"><span>What did you think?</span>${prisms()}</div><div class="word"><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
 }
+/** One to five prisms. A tap opens the app's own box, which asks the rest. */
+const LIGHT = ["#f3b0a8", "#edd39a", "#a9dfb4", "#93cdf0", "#cdb4f0"], prisms = () => LIGHT.map((c, i) => `<button data-rate="${i + 1}" style="--c:${c}" aria-label="${i + 1} out of 5"><svg viewBox="0 0 24 24"><path d="M11 3 2.6 18.4 14.4 21.2Z"/><path d="M11 3 14.4 21.2 21.4 16.4Z"/></svg></button>`).join("");
+$("over").addEventListener("click", e => { const b = e.target.closest("[data-rate]"); if (b) send({ rate: +b.dataset.rate }); });
+let rated = 0; function showRated() { for (const b of $("over").querySelectorAll("[data-rate]")) b.classList.toggle("lit", +b.dataset.rate <= rated); }
 /** The heart at the end of a raid, as the app has it. */
-let liked = false; function showHeart() { $("over").querySelector("[data-do=like]")?.setAttribute("aria-pressed", liked); }
+let liked = false; function showHeart() { $("over").querySelector("[data-do=like]")?.setAttribute("aria-pressed", liked); showRated(); }
 // ---- The prize. The app keeps it, after the server has gone over the raid; this only shows how that's going. ----
 let prize = null;
 function won() { prize = { state: "saving" }; send({ won: { level, moves: past } }); }
@@ -328,6 +332,7 @@ addEventListener("message", e => {
   if (e.source !== parent) return; const m = e.data ?? {};
   if (m.sound) { HOST.sound = m.sound; music(SOUND.stage, true); if ($("over").querySelector("[data-do=sound]")) menu(); }
   if ("liked" in m) { liked = m.liked; showHeart(); }
+  if (m.rated) { rated = m.rated; showRated(); }
   if ("hold" in m) { held = m.hold; drawClock(); }
   if (m.prize) { prize = m.prize; showPrize(); }
   if (m.close && !$("over").querySelector(".end")) close();

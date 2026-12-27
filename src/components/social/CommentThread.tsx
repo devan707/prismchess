@@ -31,7 +31,7 @@ const REPLIES = 2;
 
 /** Everything said about a game or piece, and the box to say something. In the sheet over a
  *  feed the box stays at the bottom, by the thumb; on a page it's above the comments. */
-export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) {
+export function CommentThread({ post, sheet, answering }: { post: Post; sheet?: boolean; answering?: { id: string; name: string } | null }) {
   const viewer = useViewer();
   const [page, setPage] = useState<CommentsPage | null | undefined>();
   const [failed, setFailed] = useState(false);
@@ -75,8 +75,11 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
   useEffect(() => {
     const kept = draftFor(key);
     setText(kept?.text ?? "");
-    setReplyTo(kept?.replyTo ?? null);
-  }, [key]);
+    setReplyTo(answering ?? kept?.replyTo ?? null);
+  }, [key, answering]);
+  // Opened to answer someone: the box is ready as soon as it's there.
+  const ready = !!page;
+  useEffect(() => { if (answering && ready) box.current?.focus(); }, [answering, ready]);
   const write = (t: string, to = replyTo) => { setText(t); setReplyTo(to); keepDraft(key, { text: t, replyTo: to }); };
   const answer = (c: Comment) => { write(text, { id: c.id, name: nameOf(c) }); requestAnimationFrame(() => box.current?.focus()); };
 

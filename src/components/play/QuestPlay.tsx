@@ -12,7 +12,7 @@ import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
 import { builtinPost, postKey, short } from "@/lib/post";
-import { like, openComments, openShare, usePost, useSocial } from "@/lib/social-store";
+import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
 import { bringOldRaid, chestOf, levelsOf, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
@@ -35,6 +35,8 @@ interface Said {
   /** Tapped the heart or Comment at the end of a raid. */
   like?: boolean;
   talk?: boolean;
+  /** Tapped this many prisms there. */
+  rate?: number;
 }
 
 /** The app's sliders, against where they usually stand. */
@@ -59,13 +61,15 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   useStillPage(true);
   // What lies over the quest: the share box, the comments, or the ask to sign in. Its clock waits.
   const social = useSocial();
-  const over = !!(social.sharing || social.sheet || social.join);
+  const over = !!(social.sharing || social.sheet || social.join || social.rating);
   useEffect(() => tell({ hold: over }), [over]);
   const post = useMemo(() => builtinPost(quest), [quest]);
   const { liked, ...counts } = usePost(post);
   const latest = useRef(counts);
   latest.current = counts;
   useEffect(() => tell({ liked }), [liked]);
+  const tapped = social.rating?.prisms;
+  useEffect(() => { if (tapped) tell({ rated: tapped }); }, [tapped]);
   // A notice about an answer leads here.
   const { hash } = useLocation();
   useEffect(() => { if (hash === "comments") openComments(post); }, [hash, post]);
@@ -115,12 +119,13 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip, share, like: heart, talk } = e.data;
+      const { open, won, again, badge, sound: flip, share, like: heart, talk, rate } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (flip) toggleSound();
       if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
+      if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
       if (badge) void navigate({ to: "/badge" });
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
