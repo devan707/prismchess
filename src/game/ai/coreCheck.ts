@@ -15,7 +15,7 @@ import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
 import type { MoveOption } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, isPowerMove, type PowerAction, type PowerReach } from "../powers";
-import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitOf } from "./core";
+import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitOf, frozenOf, shieldOf } from "./core";
 
 let seed = Number(process.argv[3] ?? 1) | 0 || 1;
 const rnd = () => {
@@ -325,7 +325,7 @@ function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : waitOf(p.bd[s]) || ""},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : waitOf(p.bd[s]) || ""}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
   return out;
 }
 function snapshotState(s: GameState): string {
@@ -333,7 +333,7 @@ function snapshotState(s: GameState): string {
   let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
-      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : p.wait ? (p.wait < 0 ? 31 : p.wait) : ""},`;
+      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : p.wait ? (p.wait < 0 ? 31 : p.wait) : ""}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
     }),
   );
   return out;
@@ -346,6 +346,7 @@ if (import.meta.main) {
     positions = 0,
     applied = 0,
     bad = 0;
+  const used: Record<string, number> = {};
   const fail = (what: string, s: GameState, detail: string) => {
     if (bad++ < 6)
       console.log(
@@ -402,6 +403,7 @@ if (import.meta.main) {
           c = got.get(moveKeyOf(m, R));
         if (c === undefined) continue;
         applied++;
+        if (isPowerMove(m)) used[m.kind!] = (used[m.kind!] ?? 0) + 1;
         const next = applyMoveToState(s, m);
         p.make(c);
         if (snapshot(p, R) !== snapshotState(next))
@@ -429,5 +431,6 @@ if (import.meta.main) {
   console.log(
     `${games} games, ${positions} positions, ${applied} moves compared, ${bad} differences`,
   );
+  console.log(`Powers among them: ${JSON.stringify(used)}`);
   process.exit(bad ? 1 : 0);
 }

@@ -1156,6 +1156,9 @@ function killMirrorTwin(b: Board, sq: Square, captured: Piece | null | undefined
   if (part) b[part.r][part.c] = null;
 }
 
+/** A shield stays on a piece that turns into another one. */
+const shieldOf = (p: Piece | null) => (p?.shield ? { shield: p.shield } : {});
+
 export function applyMoveToBoard(board: Board, move: Move): Board {
   const b = cloneBoard(board);
   if (move.kind === "handPass") {
@@ -1221,10 +1224,11 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
     return b;
   }
   if (move.kind === "castle" && move.from && move.rookFrom && move.rookTo) {
+    const shield = shieldOf(b[move.rookFrom.r][move.rookFrom.c]);
     b[move.from.r][move.from.c] = null;
     b[move.rookFrom.r][move.rookFrom.c] = null;
     b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color };
-    b[move.rookTo.r][move.rookTo.c] = { id: "R", color: move.piece.color };
+    b[move.rookTo.r][move.rookTo.c] = { id: "R", color: move.piece.color, ...shield };
     return b;
   }
   if (move.kind === "juggCastle" && move.from && move.juggFrom && move.juggTo) {
@@ -1236,7 +1240,7 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
   }
   if (move.kind === "portalSwap" && move.from) {
     const friendly = b[move.to.r][move.to.c];
-    b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color };
+    b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color, ...shieldOf(move.piece) };
     b[move.from.r][move.from.c] = friendly;
     return b;
   }
@@ -1328,9 +1332,9 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
   }
   let piece: Piece = move.piece;
   if (move.shapeshiftTo) {
-    piece = { id: move.shapeshiftTo, color: move.piece.color };
+    piece = { id: move.shapeshiftTo, color: move.piece.color, ...shieldOf(move.piece) };
   } else if (move.promotion) {
-    piece = { id: move.promotion, color: move.piece.color };
+    piece = { id: move.promotion, color: move.piece.color, ...shieldOf(move.piece) };
   }
   b[move.to.r][move.to.c] = piece;
   if (move.kind === "ep" && move.epCapture) {
@@ -1452,6 +1456,8 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
           if (m.kind === "resurrect" || m.kind === "necroRaise") continue;
           if (m.kind === "juggExit") continue;
           if (m.kind === "castle" || m.kind === "juggCastle") continue;
+          // A shield where the other half would land stops them both.
+          if (m.captured?.shield || m.partnerCaptured?.shield) continue;
           if (hasAura && prismStops(state, m, aura)) continue;
           return true;
         }
