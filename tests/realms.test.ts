@@ -5,7 +5,7 @@ import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
 import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, taleAfter, type Chapter } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
@@ -168,4 +168,19 @@ test("nothing tells who the Lich King is before he falls", () => {
   const before = JSON.stringify([TALES.beginning, TALES["the-escape"], TALES["the-road"], TALES.campfire, TALES["the-gate"], raid.start, dungeon.told]);
   expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"still|"mask|raid-f/);
   expect(JSON.stringify(raid.start.map((c) => c.lines))).not.toMatch(/king|father|majesty|brother|\bman\b/i);
+});
+
+test("a realm's story counts as begun from its own quests, not from one that can be played without it", () => {
+  const realm = REALMS.find((r) => r.id === "dark-prism")!;
+  expect(TALES[realm.beginning!]).toBeDefined();
+  expect(storyBegun(realm, [])).toBe(false);
+  expect(storyBegun(realm, ["dungeon-raid"], ["dungeon-raid"])).toBe(false);
+  expect(storyBegun(realm, ["the-escape"])).toBe(true);
+  expect(storyBegun(realm, [], ["the-escape"])).toBe(true);
+});
+
+test("a story that came up isn't told again in the same visit, even where the browser keeps nothing", () => {
+  expect(taleSeen("made-up")).toBe(false);
+  rememberSeen("made-up");
+  expect(taleSeen("made-up")).toBe(true);
 });

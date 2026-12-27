@@ -248,7 +248,7 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
   ["/story", "Watch the whole story", "Every video and card in order, with a short line for each level in between. Nothing to play."],
-  ["/dark?won=0", "Start from the beginning", "The map as a new player sees it. Everything you did here is forgotten."],
+  ["/dark?won=0", "Start from the beginning", "As a new player gets it: how it began, then the map. Everything you did here is forgotten."],
   ["/realms/dark-prism", "Carry on", "The map with what you've won so far on this phone."],
   ["/dark?won=0&q=the-escape", "1. The Escape", "Straight into the first level."],
   ["/dark?won=1&q=the-road", "2. The Road", "As if you had won The Escape."],
