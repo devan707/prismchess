@@ -55,7 +55,7 @@ function Row({ to, href, onClick, icon: Icon, label, hint, destructive }: RowPro
     </div>
   );
   if (to) return <Link to={to as never}>{inner}</Link>;
-  if (href) return <a href={href} target="_blank" rel="noreferrer" className="block">{inner}</a>;
+  if (href) return <a href={href} target="_blank" rel="noreferrer">{inner}</a>;
   return <button onClick={onClick} className="w-full cursor-pointer text-left">{inner}</button>;
 }
 
