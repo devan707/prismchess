@@ -36,23 +36,24 @@ export const PAINTED = {
   "king-alone": { file: "tale-raid-father", from: [270, 480, 1.7], to: [270, 430, 1.86] },
   crowned: { file: "tale-raid-father", from: [270, 400, 1.7], to: [270, 340, 1.95] },
   // The Lich King's face was a mask. It came off.
-  fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [480, 560, 1.16] },
+  fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [490, 540, 1.2] },
+  still: { file: "tale-raid-fall-still", from: [490, 540, 1.2], to: [480, 500, 1.32] },
   // First what fell off him: the skull was a mask.
-  mask: { file: "tale-raid-fall", from: [437, 975, 1.9], to: [437, 915, 1.72] },
-  "fallen-alone": { file: "tale-raid-fall-alone", from: [540, 675, 1.02], to: [480, 560, 1.16] },
+  mask: { file: "tale-raid-fall", from: [330, 990, 1.85], to: [440, 1000, 2.05] },
+  // Without the princess. The two differ only in his eyes, so the first ends close to him and the second stays there.
+  "fallen-alone": { file: "tale-raid-fall-alone", from: [480, 675, 1.06], to: [400, 470, 1.7] },
+  "still-alone": { file: "tale-raid-fall-still-alone", from: [400, 470, 1.7], to: [400, 455, 1.8] },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
   study: { file: "tale-begin-2-brothers-room" },
-  // The courtyard, one pair at a time, so it's clear who is spoken to. Closer
-  // views of one painting until begin-3a-queen, 3b-princess, 3c-warrior and 3d-ride land.
-  "yard-queen": { file: "tale-begin-3-courtyard", from: [290, 400, 1.6], to: [270, 360, 1.76] },
-  "yard-princess": { file: "tale-begin-3-courtyard", from: [560, 400, 1.6], to: [600, 370, 1.72] },
-  "yard-warrior": { file: "tale-begin-3-courtyard", from: [820, 390, 1.6], to: [850, 350, 1.76] },
-  "yard-ride": { file: "tale-begin-3-courtyard", from: [400, 330, 1.9], to: [390, 290, 2.1] },
-  // Stand in for begin-5a-hawk and begin-5b-hawk, which are still being painted.
-  "hawk-near": { file: "tale-begin-4-raven", from: [660, 600, 1.18], to: [700, 560, 1.34] },
-  "hawk-flies": { file: "tale-begin-4-raven", from: [420, 520, 1.3], to: [400, 420, 1.45] },
+  // The courtyard, one pair at a time, so it's clear who is spoken to.
+  "yard-queen": { file: "tale-begin-3a-queen", from: [530, 620, 1.04], to: [520, 540, 1.14] },
+  "yard-princess": { file: "tale-begin-3b-princess", from: [580, 620, 1.06], to: [640, 520, 1.18] },
+  "yard-warrior": { file: "tale-begin-3c-warrior", from: [500, 620, 1.04], to: [540, 520, 1.14] },
+  "yard-ride": { file: "tale-begin-3d-ride", from: [560, 640, 1.03], to: [570, 520, 1.14] },
+  "hawk-near": { file: "tale-begin-5a-hawk", from: [560, 675, 1.02], to: [600, 690, 1.12] },
+  "hawk-flies": { file: "tale-begin-5b-hawk", from: [580, 640, 1.03], to: [600, 560, 1.14] },
   ride: { file: "tale-begin-4-raven", from: [420, 620, 1.04], to: [660, 600, 1.18] },
   "long-1": { file: "tale-begin-video-1-prisms" },
   "long-2": { file: "tale-begin-video-2-day-and-night" },
@@ -64,7 +65,8 @@ export const PAINTED = {
   "the-wizard": { file: "face-wizard" },
 };
 
-const DYING = [["king", "My brother planned it all. I was never meant to come home."], ["king", "He left me here to guard the one thing that can stop him. Take it to him."], [QUIET]];
+const MASK = { pic: "mask", lines: [[QUIET]] };
+const DYING = [["king", "My brother planned it all. I was never meant to come home."], ["king", "He left me here to guard the one thing that can stop him. Take it to him."]];
 const LAST_STAND = [[SCENE, "The Lich King comes after you."], [SCENE, "The light from the chest falls on him, and he goes down."]];
 
 export const TALES = {
@@ -107,10 +109,10 @@ export const TALES = {
     // in this quest may say that he could get back up: they leave him for dead, and so should the player.
     fell: {
       without: {
-        "princess warrior": [{ pic: "fallen-alone", lines: [["wizard", "Your Majesty?"], ...DYING] }],
-        princess: [{ pic: "fallen-alone", lines: [["warrior", "My king?"], ...DYING] }],
+        "princess warrior": [MASK, { pic: "fallen-alone", lines: [["wizard", "Your Majesty?"], ...DYING] }, { pic: "still-alone", lines: [[QUIET]] }],
+        princess: [MASK, { pic: "fallen-alone", lines: [["warrior", "My king?"], ...DYING] }, { pic: "still-alone", lines: [[QUIET]] }],
       },
-      cards: [{ pic: "mask", lines: [[QUIET]] }, { pic: "fallen", lines: [["princess", "Father?"], ...DYING] }],
+      cards: [MASK, { pic: "fallen", lines: [["princess", "Father?"], ...DYING] }, { pic: "still", lines: [[QUIET]] }],
     },
     // He's still standing when they reach the way out. Comes right before the cards of his fall, then the ending.
     behind: {
