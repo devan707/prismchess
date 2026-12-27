@@ -52,6 +52,10 @@ export const SOUNDS = {
   raise: { level: 0.55, instead: "move" },
   charge: { level: 0.7, instead: "move" },
   jingle: { level: 0.4, instead: "move" },
+  "step-stone": { level: 0.45, instead: "move" },
+  hop: { level: 0.35, instead: "move" },
+  gallop: { level: 0.4, instead: "move" },
+  wings: { level: 0.35, instead: "move" },
 } as const satisfies Record<string, Spec>;
 
 export type SoundName = keyof typeof SOUNDS;
