@@ -104,8 +104,8 @@ export const DUNGEONS = [
       { on: "hero", say: "This is you. Tap the Warrior", then: "Go to the loose bar. It opens your lock" },
       { on: "sword", say: "Your sword. Without it, you can't attack" },
       { on: "key", say: "The key to the Archer's cell" },
-      { on: "cell", say: "The Archer. Bring the key to this door to free him" },
-      { on: "enemy", say: "The guards come for you. Tap one to see where he can take you", then: "Don't end your turn on a red square" },
+      { on: "cell", say: "Bring it here to free the Archer" },
+      { on: "enemy", say: "The guards hunt you. Tap one to see how", then: "Don't end your turn on a red square" },
       { on: "door", say: "Get both of you out of this gate" },
     ],
     guide: [
