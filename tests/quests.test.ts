@@ -636,8 +636,15 @@ test("the Warrior's shield stops a strike from the front, and it's over when a h
 
 test("each hero pulls one chain, it stays pulled, and the third one opens the gate", () => {
   const g = D.start(field()); put(g, D.ARC, sq(1, 3)); expect(D.isOpen(D.DOOR)).toBe(true); expect(D.moves(g).some((m: number) => D.dec(m).to === D.DOOR)).toBe(false);
-  expect(rests(g)).toEqual([["pull", sq(1, 3), D.ARC]]); expect(rests(g)).toEqual([]); does(g, sq(1, 3), sq(2, 3)); expect(theirs(g)).toEqual([]); expect([D.held(g), D.pulled(g, D.ARC), D.pulled(g, D.WAR), D.over(g)]).toEqual([1, true, false, 0]);
-  put(g, D.WAR, sq(1, 4)); rests(g); expect([D.held(g), D.over(g)]).toEqual([2, 0]); g.b[sq(2, 3)] = 0; expect(D.over(g)).toBe(0); put(g, D.WIZ, sq(1, 5)); expect(rests(g)).toContainEqual(["pull", sq(1, 5), D.WIZ]); expect(D.over(g)).toBe(1);
+  expect(rests(g)).toEqual([["pull", sq(1, 3), D.ARC, 0]]); expect(rests(g)).toEqual([]); does(g, sq(1, 3), sq(2, 3)); expect(theirs(g)).toEqual([]); expect([D.held(g), D.pulled(g, D.ARC), D.pulled(g, D.WAR), D.over(g)]).toEqual([1, true, false, 0]);
+  put(g, D.WAR, sq(1, 4)); rests(g); expect([D.held(g), D.over(g)]).toEqual([2, 0]); g.b[sq(2, 3)] = 0; expect(D.over(g)).toBe(0); put(g, D.WIZ, sq(1, 5)); expect(rests(g)).toContainEqual(["pull", sq(1, 5), D.WIZ, 2]); expect(D.over(g)).toBe(1);
+});
+
+test("any hero can pull any chain: the one above, or the nearest that still hangs", () => {
+  for (const [a, b, c] of [[D.WAR, D.ARC, D.WIZ], [D.WIZ, D.WAR, D.ARC], [D.ARC, D.WIZ, D.WAR]]) for (const [col, want] of [[3, [0, 1, 2]], [4, [1, 0, 2]], [5, [2, 1, 0]]] as const) {
+    const g = D.start(field()); for (const p of [a, b, c]) { expect(D.chain(g, p)).toBe(-1); put(g, p, sq(1, col)); rests(g); g.b[sq(1, col)] = 0; }
+    expect([a, b, c].map((p) => D.chain(g, p))).toEqual([...want]); expect(D.over(g)).toBe(1);
+  }
 });
 
 test("a hero who is taken in front of the gate hasn't pulled", () => {
@@ -656,5 +663,6 @@ test("the first steps at the gate play out the way they say", () => {
 
 test("the gate's story names nobody the heroes haven't met, and leaves what they find out there to its cards", () => {
   expect(JSON.stringify([gate.story, gate.words, gate.guide])).not.toMatch(/king's (own )?(men|son)|dark wizard/i);
+  expect(JSON.stringify([gate.story, gate.words, gate.guide, gate.intro])).not.toMatch(/(his|her|their|own) chain|pull (yours|theirs)|one for (each|your)/i);
   expect(JSON.stringify([gate.story, gate.words, gate.guide, gate.intro, gate.menu, gate.tell])).not.toMatch(/lich|necromancer|—|–/i);
 });

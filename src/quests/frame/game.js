@@ -90,7 +90,7 @@ function roadOn(map) {
 function drawFloor() {
   if (floorOf === FLOOR()) return; floorOf = FLOOR(); let h = "";
   if (QUEST.wide) {
-    const q = FLOOR(); h = RISE ? LAND.field(q.map, ["war-sword", "arc", "wiz"].map(n => HOST.art[n])) : LAND.draw(q.map, roadOn(q.map)); $("board").style.setProperty("--rows", ROWS()); $("board").style.setProperty("--wide", WIDE);
+    const q = FLOOR(); h = RISE ? LAND.field(q.map) : LAND.draw(q.map, roadOn(q.map)); $("board").style.setProperty("--rows", ROWS()); $("board").style.setProperty("--wide", WIDE);
     for (let s = 0; s < WIDE * ROWS(); s++) { const k = q.map[s / WIDE | 0]?.[s % WIDE] ?? " "; h += D.isOpen(s) ? `<button class="sq${s === D.DOOR ? " bank" : ""}" data-s="${s}"></button>` : k === "#" ? s < WIDE && Math.abs(s - D.DOOR) === 1 ? `<button class="sq" data-gate aria-label="The gate"></button>` : `<button class="sq" data-stone aria-label="${s < WIDE ? "Cliff" : "Rock"}"></button>` : "TRK".includes(k) ? `<button class="sq" data-stone aria-label="${k === "T" ? "Tree" : k === "R" ? "Rock" : "Wagon"}"></button>` : "<div></div>"; }
     return void ($("floor").innerHTML = h);
   }
@@ -306,10 +306,10 @@ const wants = id => { if (TALE?.[id] && !heardOf.has(id) && !due.includes(id)) d
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
 /** The first torch is nearly out. */
 const dying = V => [1, 2, 3].some(p => D.lamp(V, p) > 0 && D.lamp(V, p) <= 4);
-/** The heroes whose chain isn't pulled yet, and what's left to do in a few words. */
-const toPull = V => [D.WAR, D.ARC, D.WIZ].filter(p => !D.pulled(V, p)), needs = V => { const l = toPull(V); return l.length === 1 ? `Only your ${nameOf(l[0])}'s chain is left` : `${l.length} chains to go`; };
+/** The heroes who still have to pull a chain, and what's left to do in a few words. */
+const toPull = V => [D.WAR, D.ARC, D.WIZ].filter(p => !D.pulled(V, p)), needs = V => { const l = toPull(V); return l.length === 1 ? `Only your ${nameOf(l[0])} still has to pull` : `${l.length} chains to go`; };
 /** The Archer is the king's daughter. */
-const them = p => p === D.ARC ? "her" : "him", they = p => p === D.ARC ? "She" : "He", whose = p => p === D.ARC ? "her" : "his";
+const them = p => p === D.ARC ? "her" : "him", they = p => p === D.ARC ? "She" : "He";
 /** Who lies on s, for somebody who can't see the board. */
 const bonesAt = (V, s) => { const b = D.bones(V).filter(x => x.s === s); return b.length ? `, bones, ${b[0].held ? "held down" : `up in ${turnsOf(b[0].n)}`}` : ""; };
 /** The bones on s with their number. It turns blue while a hero stands on them, and red when he's up after your next move. More than one can lie there: the next to get up counts. */
@@ -317,13 +317,15 @@ function fallen(V, s) {
   const all = D.bones(V).filter(x => x.s === s), b = all.reduce((a, x) => x.n < a.n ? x : a), mine = all.find(x => x.who);
   return `<div class="bones${b.held ? " held" : b.n <= 1 && !V.b[s] ? " soon" : ""}${mine ? " mine" : ""}${V.b[s] ? " under" : ""}" data-thing="bones" data-n="${b.n}" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%">${mine && !V.b[s] ? img(PIC[mine.who], "soul") : ""}${THING.bones}<b>${b.n || 1}</b></div>`;
 }
-/** How far the bars are up, and whose chains are pulled. */
-function opened(V) { $("board").style.setProperty("--open", D.held(V) / 3); for (const e of $("floor").querySelectorAll(".chain")) e.classList.toggle("on", D.pulled(V, +e.dataset.p)); }
+/** How far the bars are up, and who pulled which chain. */
+function opened(V) { $("board").style.setProperty("--open", D.held(V) / 3); $("floor").querySelectorAll(".chain").forEach((e, i) => hang(e, [D.WAR, D.ARC, D.WIZ].find(p => D.chain(V, p) === i))); }
+/** A chain that hero p pulled, or one that still hangs there. */
+function hang(e, p) { e.classList.toggle("on", !!p); if (p) e.querySelector("image").setAttribute("href", HOST.art[["war-sword", "arc", "wiz"][p - 1]]); }
 /** The first line of a turn at the gate: danger, then what counts. */
 function idleGate() {
   const hit = [...D.threats(G)].sort((a, b) => D.pulled(G, G.b[a]) - D.pulled(G, G.b[b])), p = hit.length ? G.b[hit[0]] : 0, soon = D.bones(G).filter(b => !G.b[b.s] && b.n <= 1);
-  if (p) return D.pulled(G, p) ? `They can take your ${nameOf(p)}, but ${whose(p)} chain is pulled` : `They can take your ${nameOf(p)}! Move ${them(p)}, or stop them`;
-  if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}Each hero has a chain to pull at the gate`;
+  if (p) return D.pulled(G, p) ? `They can take your ${nameOf(p)}, but ${they(p).toLowerCase()}'s pulled a chain` : `They can take your ${nameOf(p)}! Move ${them(p)}, or stop them`;
+  if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}Each hero has to pull a chain at the gate`;
   if (soon.length) return soon[0].who ? `Your ${nameOf(soon[0].who)} gets up against you after this move` : soon.length > 1 ? `${soon.length} of them get up after this move` : "One of them gets up after this move";
   return D.held(G) ? needs(G) : "Get your heroes to the gate, one by one";
 }
@@ -465,14 +467,14 @@ async function marched(told) {
     if (kind === "up") {
       const old = [...$("men").querySelectorAll(".bones")].find(e => e.style.left === at(a).left && e.style.top === at(a).top), e = document.createElement("div"); e.className = "foe rises"; e.dataset.p = a; e.innerHTML = img(TURNED[b] || "ske"); Object.assign(e.style, at(a)); old?.classList.add("gone"); $("men").append(e); hear("raise", b ? .7 : .4); await wait(b ? 700 : 420);
     }
-    if (kind === "pull") { for (const e of $("floor").querySelectorAll(`.chain[data-p="${b}"]`)) e.classList.add("on"); $("board").style.setProperty("--open", $("floor").querySelectorAll(".chain.on").length / 3); man(a)?.classList.add("freed"); hear("explosion", .22); hear("sparkle", .4); if (!calm) $("app").classList.add("creaks"); await wait(620); $("app").classList.remove("creaks"); }
+    if (kind === "pull") { hang($("floor").querySelectorAll(".chain")[who], b); $("board").style.setProperty("--open", $("floor").querySelectorAll(".chain.on").length / 3); man(a)?.classList.add("freed"); hear("explosion", .22); hear("sparkle", .4); if (!calm) $("app").classList.add("creaks"); await wait(620); $("app").classList.remove("creaks"); }
   }
 }
 /** What the soldiers just did, in one line. Danger comes first, and idle says that. */
 function groans(told) {
   const took = told.find(x => x[0] === "take"); if (took) return `They took your ${nameOf(took[3])}! In ${FLOOR().rise.down} turns ${they(took[3]).toLowerCase()} gets up against you`;
   const mine = told.find(x => x[0] === "up" && x[2]); if (mine) return `Your ${nameOf(mine[2])} got up. ${they(mine[2])}'s one of them now`; if (D.threats(G).size) return "";
-  const pull = told.find(x => x[0] === "pull"); if (pull) return `Your ${nameOf(pull[2])} pulled ${whose(pull[2])} chain. ${needs(G)}`;
+  const pull = told.find(x => x[0] === "pull"); if (pull) return `Your ${nameOf(pull[2])} pulled a chain. ${needs(G)}`;
   const n = told.filter(x => x[0] === "up").length; return n > 1 ? `${n} of them got up again` : n ? "One of them got up again" : "";
 }
 /** The guards take their steps all at once, then whoever reaches a hero takes him. */
@@ -666,7 +668,7 @@ function card(kind, fromGuide) {
 function ending(won, shot, where = -1) {
   const short = fell => { const [n, who] = [...D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => [D.dist[D.NEXT]?.[s] ?? 0, nameOf(G.b[s])]), ...where >= 0 ? [[D.dist[D.NEXT]?.[where] ?? 0, fell]] : []].sort((a, b) => b[0] - a[0])[0] ?? [0, ""]; return n > 1 && D.torch(G, D.NEXT) + D.blown(G, D.NEXT) >= 0 ? `Your ${who} was still ${n} squares from the next torch.` : ""; }; // how far they got
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), stands = RISE && [D.WAR, D.ARC, D.WIZ].every(p => D.cells.some(s => G.b[s] === p)), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", shut = RISE ? toPull(G).find(p => !D.cells.some(s => G.b[s] === p)) : 0, lost = RISE ? `They took your ${nameOf(shut || D.ARC)} on turn ${t}, before ${they(shut).toLowerCase()} could pull ${whose(shut)} chain. ${SAY.lost}` : ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
+  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", shut = RISE ? toPull(G).find(p => !D.cells.some(s => G.b[s] === p)) : 0, lost = RISE ? `They took your ${nameOf(shut || D.ARC)} on turn ${t}, before ${they(shut).toLowerCase()} could pull a chain. ${SAY.lost}` : ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
   sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${SAY.wonHead ? SAY.wonHead : ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${stands ? "All three of you made it." : ESCAPE && !RISE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div>${TALE ? `<button class="btn main" data-do="on">Go on with the story</button>` : ""}<button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
     : `${img(HUNT ? shot === "bolt" ? "bow" : shot === "guard" ? "ske" : "hound" : ESCAPE ? shot ? PIC[D.BOW] : "ske" : "chest")}<h2>${late ? "Time's up" : SAY.lostHead ? SAY.lostHead : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
   $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="rate" role="group" aria-label="Rate ${QUEST.name}"><span>What did you think?</span>${prisms()}</div><div class="word"><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
