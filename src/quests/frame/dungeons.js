@@ -16,7 +16,10 @@
 //   guards   who walks here. is: his letter. walk: his round, from corner to corner. look: which way he looks at each stop
 //            (0 up, 2 right, 4 down, 6 left), for one who stands watch. Every guard takes his next step on every enemy turn,
 //            so nothing is left to chance and a level is a puzzle.
-//   sight    how many squares a guard sees ahead. quits: after how many turns without seeing anybody he gives up, 0 is never.
+//   sight    how many squares ahead a guard's lantern shines. It's all he sees. reach: the same once he's after somebody.
+//   raised   once he's after somebody he holds his lantern up, and the light starts 3 squares wide.
+//   pace     how many squares he runs a turn towards somebody he sees. trails: he sees where you slip to when you leave his light.
+//   quits    how many turns he looks around where he saw you last before he gives up, 0 is never.
 //   relief   after how many turns a new guard comes in for one who fell. shields: the letters of those who can't be taken from the front.
 //   loud     on a thing: it makes a noise, and the nearest guard comes. A sword fight does too. An arrow doesn't.
 //   levels   a level's own drawing and guards, in place of the ones above.
@@ -90,7 +93,7 @@ export const DUNGEONS = [
       { is: "s", walk: [[5, 3], [5, 6]] },
     ],
     levels: {
-      easy: { sight: 2 },
+      easy: { sight: 2, reach: 3 },
       normal: {
         map: [
           " ###D####  ",
@@ -138,6 +141,10 @@ export const DUNGEONS = [
       },
     },
     sight: 3,
+    reach: 4,
+    raised: true,
+    trails: true,
+    pace: 2,
     quits: 2,
     relief: 8,
     shields: ["s"],
@@ -162,7 +169,7 @@ export const DUNGEONS = [
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
       heading: "Your quest",
-      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose. You can pry the door open with it, but a guard will hear.", "Get your sword, free the Archer, and get both of you out of the gate. Try not to be seen."],
+      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Archer, and get both of you out of the gate."],
       armed: ["You have your sword", "Now you can attack. Come at the guards from the side."],
       freed: ["The Archer is free", "His arrows make no noise. Now get your sword, and get out together."],
       freedLast: ["The Archer is free", "You have your sword. Now get out together."],
@@ -172,8 +179,9 @@ export const DUNGEONS = [
     },
     intro: [
       { on: "hero", say: "This is you. Tap the Warrior", then: "Take the loose bar, then pry your door open" },
+      { on: "light", say: "It's dark here, so each guard has a lantern" },
+      { on: "light", say: "He only sees what it lights. Stay out of it" },
       { on: "enemy", say: "Tap a guard to see his round", then: "He walks it over and over, a step a turn" },
-      { on: "light", say: "End a turn in the light, and he sees you" },
       { on: "sword", say: "Your sword. Without it, you can't attack" },
       { on: "key", say: "The key to the Archer's cell" },
       { on: "cell", say: "Bring it here to free the Archer" },
@@ -183,8 +191,8 @@ export const DUNGEONS = [
       "You move one hero, or wait. Then every guard takes one step. Get both heroes out of the gate to win. If either one is taken, it's over.",
       "Take the loose bar and pry your door open. The noise brings the nearest guard, so pick your moment.",
       "Each guard walks the same round over and over. The arrow shows his next step, and tapping him shows the whole round.",
-      "The light is what he sees. End your turn in it and he comes after you. Walls, bars and cells hide you.",
-      "A guard who's after you gives up once he hasn't seen you for 2 turns. Slip into a cell he isn't looking into.",
+      "It's dark, and each guard carries a lantern. He sees only what it lights up. End your turn in his light and he comes after you. Walls and bars block it.",
+      "A red ! means he sees you. Get out of his light and it turns into a ?. He walks to where you slipped away, looks around for 2 turns, and gives up.",
       "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
       "A guard who falls is replaced through the gate 8 turns later.",
       "Your sword and the Archer: you choose which comes first. The gate opens once you have both.",
@@ -202,14 +210,14 @@ export const DUNGEONS = [
         "He can also jump 2 squares forward, back or sideways, but he can't capture that way.",
         "Instead of moving, he can shoot a guard 2 or 3 squares away diagonally. He stays where he is, and nobody hears it.",
         "The arrow flies over other pieces, but walls, bars and a shield held his way stop it."] },
-      ske: { name: "Skeleton guard", short: "Walks his round. The light is what he sees.", hunt: "He's after you. Steps 1 square, then takes 1 square diagonally.", lines: [
-        "He walks the same round over and over, one step a turn. The light shows what he sees.",
-        "Once he's after you, he steps 1 square straight towards you each turn, and takes you if you're 1 square away diagonally.",
+      ske: { name: "Skeleton guard", short: "Walks his round. He sees only what his lantern lights up.", hunt: "He sees you. He runs at you, then takes 1 square diagonally.", search: "He lost you. He goes to where you slipped away, looks around and gives up.", lines: [
+        "He walks the same round over and over, one step a turn. He sees only what his lantern lights up.",
+        "Once he sees you, he holds his lantern up and runs at you: up to 2 squares a turn. He takes you if you're 1 square away diagonally.",
         "His shield covers his front. Take him from the side or from behind.",
-        "He gives up when he hasn't seen you for 2 turns, and goes back to his round."] },
-      bow: { name: "Crossbowman", short: "Stands watch. The light is what he sees.", hunt: "He's after you. Shoots straight, 2 or 3 squares away.", lines: [
-        "He stands watch, and the light shows what he sees.",
-        "Once he's after you, he shoots the first hero in a straight line from him, 2 or 3 squares away, or steps 1 square diagonally.",
+        "Get out of his light and he walks to where you slipped away. He turns his lantern around there for 2 turns, then goes back to his round."] },
+      bow: { name: "Crossbowman", short: "Stands watch. He sees only what his lantern lights up.", hunt: "He sees you. Shoots straight, 2 or 3 squares away.", search: "He lost you. He looks around where you slipped away and gives up.", lines: [
+        "He stands watch, and sees only what his lantern lights up.",
+        "Once he sees you, he shoots the first hero in a straight line from him, 2 or 3 squares away, or steps 1 square diagonally.",
         "He can't hit a hero right next to him, and he has no shield, so rushing him works.",
         "Walls, bars and anyone standing in between stop his bolts."] },
       door: { name: "The gate", short: "Get both heroes out here to win. It opens once you have your sword and the Archer.", lines: [

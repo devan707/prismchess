@@ -141,7 +141,7 @@ function duel(is: "s" | "x", walk: [number, number][], warrior: [number, number]
   g.got = 1;
   return g;
 }
-const guard = (g: any, i = 0) => ({ on: g.men[i * 5], mood: g.men[i * 5 + 2], faces: g.men[i * 5 + 4] });
+const guard = (g: any, i = 0) => ({ on: g.men[i * 6], mood: g.men[i * 6 + 2], search: g.men[i * 6 + 3], faces: g.men[i * 6 + 4], last: g.men[i * 6 + 5] });
 
 test("the server accepts an escape that was really won, and no other", () => {
   for (const level of LEVELS) {
@@ -181,9 +181,12 @@ test("every level is a board of its own, and no guard ever stands in another's w
   }
 });
 
-test("a guard sees one square ahead, then three wide, and nothing through bars", () => {
-  const g = duel("s", [[1, 4], [4, 4]], [6, 1]);
-  expect(new Set(D.light(g, 0))).toEqual(new Set([at(2, 4), at(3, 3), at(3, 4), at(3, 5), at(4, 3), at(4, 4), at(4, 5)]));
+test("a lantern lights a triangle ahead, wider once he's after somebody, and nothing through bars", () => {
+  const g = duel("s", [[1, 4], [4, 4]], [6, 1], { raised: true, reach: 2 });
+  const rows = (...list: [number, number, number][]) => new Set(list.flatMap(([r, a, b]) => Array.from({ length: b - a + 1 }, (_, i) => at(r, a + i))));
+  expect(new Set(D.light(g, 0))).toEqual(rows([2, 4, 4], [3, 3, 5], [4, 2, 6]));
+  g.men[2] = D.CHASE;
+  expect(new Set(D.light(g, 0))).toEqual(rows([2, 3, 5], [3, 2, 6]));
   for (const level of LEVELS) {
     const h = D.start(escape, level);
     for (let t = 0; t < 24; t++) {
@@ -202,17 +205,23 @@ test("ending a turn in the light is what gives a hero away, crossing it isn't", 
   expect(guard(D.play(D.clone(g), cross)).mood).toBe(D.ROUND);
 });
 
-test("he shouts first, then he comes, and he gives up once he hasn't seen anybody for two turns", () => {
-  const g = go([[9, 1], [10, 2]]);
-  const i = D.GUARDS.findIndex((_: unknown, k: number) => guard(g, k).mood === D.CHASE), stood = guard(g, i).on;
-  expect(i).toBeGreaterThan(-1);
-  g.b[at(10, 2)] = 0; g.b[at(9, 1)] = D.WAR; g.turn = 1; wait(g);
-  expect(guard(g, i).on).not.toBe(stood);
-  let turns = 0;
-  const h = go([[9, 1], [10, 2]]);
-  h.b[at(10, 2)] = 0; h.b[at(1, 1)] = D.WAR; h.men[i * 5] = at(9, 4); h.b[stood] = 0; h.b[at(9, 4)] = D.SKE;
-  while (guard(h, i).mood === D.CHASE && turns < 9) { h.turn = 1; wait(h); turns++; }
-  expect(turns).toBe(escape.quits);
+test("he sees only by his light, also in a chase: out of it he goes to where he lost you, looks around for two turns and gives up", () => {
+  const g = duel("s", [[1, 4], [4, 4]], [3, 4], { raised: true, reach: 3, pace: 1 });
+  D.watch(g);
+  expect(guard(g)).toMatchObject({ mood: D.NOTICED, search: 0, last: at(3, 4) });
+  g.turn = 1; wait(g); // he shouts, that's his turn
+  expect(guard(g)).toMatchObject({ mood: D.CHASE, on: at(1, 4) });
+  g.b[at(3, 4)] = 0; g.b[at(1, 8)] = D.WAR; // beside him, out of his light
+  D.watch(g);
+  expect(guard(g)).toMatchObject({ mood: D.CHASE, search: 1, last: at(3, 4) });
+  const seen: number[] = [];
+  for (let t = 0; t < 9 && guard(g).mood === D.CHASE; t++) { g.turn = 1; wait(g); seen.push(guard(g).on); }
+  expect(seen).toEqual([at(2, 4), ...Array(1 + escape.quits + 1).fill(at(3, 4))].slice(0, 2 + escape.quits));
+  expect(guard(g).mood).toBe(D.BACK);
+  const near = duel("s", [[1, 4], [4, 4]], [3, 4], { trails: true }); // he sees where you slip to
+  D.watch(near); near.men[2] = D.CHASE; near.b[at(3, 4)] = 0; near.b[at(3, 6)] = 0; near.b[at(5, 4)] = D.WAR;
+  D.watch(near);
+  expect(guard(near).last).toBe(at(5, 4));
 });
 
 test("a shield stops the Warrior and the Archer from the front, never from the side or behind", () => {
@@ -248,7 +257,7 @@ test("without his sword the Warrior takes nobody", () => {
 
 test("the Crossbowman shoots straight, two or three squares, and never through anybody", () => {
   const hits = (r: number, c: number, between?: [number, number]) => {
-    const g = duel("x", [[4, 4]], [r, c]); g.men[2] = D.CHASE; g.turn = 1;
+    const g = duel("x", [[4, 4]], [r, c]); g.men[2] = D.CHASE; g.men[5] = at(r, c); g.turn = 1;
     if (between) g.b[at(...between)] = D.SKE;
     return D.over(D.play(g, D.moves(g)[0])) < 0;
   };
