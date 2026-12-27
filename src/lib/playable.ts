@@ -7,6 +7,7 @@ import type { Design } from "@/game/types";
 import { menuPicture } from "@/components/menuPicture";
 import type { ChessSetup } from "@/lib/chess-setup";
 import { getPublishedGame } from "@/lib/social.functions";
+import { questOf } from "@/quests/quests";
 
 /** A game someone can start, wherever it came from. */
 export interface PlayableGame {
@@ -29,9 +30,11 @@ export interface PlayableGame {
 
 export const STANDARD_GAME = `builtin:${STANDARD_ID}`;
 
-/** Where to choose who to play, how fast and which color. Spread it into a Link or navigate. */
+/** Where to choose who to play, how fast and which color. A quest has its own start.
+ *  Spread it into a Link or navigate. */
 export function startOf(id: string) {
-  return (id === STANDARD_GAME ? { to: "/chess" } : { to: "/start", search: { game: id } }) as { to: "/start"; search: { game: string } };
+  const quest = id.startsWith("builtin:") && questOf(id.slice(8));
+  return (quest ? { to: `/quests/${quest.id}` } : id === STANDARD_GAME ? { to: "/chess" } : { to: "/start", search: { game: id } }) as { to: "/start"; search: { game: string } };
 }
 
 /** Finds a game by its id. A shared one answers to its link name too. Null when it's gone. */

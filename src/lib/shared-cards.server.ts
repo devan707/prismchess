@@ -2,7 +2,7 @@
 // ids into cards, as they are now: nothing for one that was hidden or deleted since.
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
-import { BUILTIN_GAMES } from "@/game/library";
+import { oursOf } from "@/lib/ours";
 import { builtinPost, gamePost, piecePost, type Post } from "@/lib/post";
 import { publicProfiles, type PublicProfile } from "@/lib/public-profiles.server";
 
@@ -29,7 +29,7 @@ export async function sharedCards(posts: SharedIds[]): Promise<(p: SharedIds) =>
   for (const g of games.data ?? []) cards.set(g.id, { post: gamePost(g), line: g.description, by: by.get(g.author_id) ?? null, cover: g.cover_url, piece: null });
   for (const p of pieces.data ?? []) cards.set(p.id, { post: piecePost(p), line: p.description, by: by.get(p.author_id ?? "") ?? null, cover: null, piece: { def: p.def, image_url: p.image_url } });
   return (p) => {
-    const ours = p.shared_builtin_id && BUILTIN_GAMES.find((g) => g.id === p.shared_builtin_id);
+    const ours = oursOf(p.shared_builtin_id);
     if (ours) return { post: builtinPost(ours), line: ours.description, by: null, cover: null, piece: null };
     return cards.get(p.shared_game_id ?? p.shared_piece_id ?? "") ?? null;
   };

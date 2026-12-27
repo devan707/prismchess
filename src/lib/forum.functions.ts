@@ -27,8 +27,8 @@ const Shared = z.discriminatedUnion("kind", [
 ]);
 const sharedColumn = (s?: z.infer<typeof Shared>) => (s ? { [`shared_${s.kind}_id`]: s.id } : {}) as { shared_game_id?: string };
 const oursByName = async () => {
-  const { BUILTIN_GAMES } = await import("@/game/library");
-  return (id?: string | null) => BUILTIN_GAMES.find((g) => g.id === id)?.name ?? null;
+  const { oursOf } = await import("@/lib/ours");
+  return (id?: string | null) => oursOf(id)?.name ?? null;
 };
 
 export interface ForumAuthor {

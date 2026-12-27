@@ -16,8 +16,8 @@ const COLUMN = { game: "game_id", piece: "piece_id", builtin: "builtin_id" } as 
 /** What a comment is about. Null when nobody else can see it. */
 async function commentedOn({ kind, id }: Pick<Post, "kind" | "id">) {
   if (kind === "builtin") {
-    const { BUILTIN_GAMES } = await import("@/game/library");
-    const ours = BUILTIN_GAMES.find((g) => g.id === id);
+    const { oursOf } = await import("@/lib/ours");
+    const ours = oursOf(id);
     return ours ? { maker: null, name: ours.name, link: pageOf({ kind, slug: id }) } : null;
   }
   const { data: made } = kind === "game"
