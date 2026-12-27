@@ -61,5 +61,7 @@ export function useMoments(state: GameState, design: Design, me: Color, on: bool
       return found.get(ply)!;
     });
   }, [me, on]);
-  return { cheer, best };
+  /** They went on playing, so it makes way. */
+  const hush = useCallback(() => setCheer(null), []);
+  return { cheer, hush, best };
 }
