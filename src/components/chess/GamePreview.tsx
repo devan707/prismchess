@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
 import { aBoard } from "@/game/explain";
@@ -15,6 +15,8 @@ interface Props {
   design: Design;
   /** Limit the rendered board's max width (px). */
   maxBoardPx?: number;
+  /** On a game's own page, where a computer has room for a board as tall as the window. */
+  large?: boolean;
 }
 
 /**
@@ -31,7 +33,7 @@ export function GamePreview(props: Props) {
   );
 }
 
-function Preview({ design, maxBoardPx = 320 }: Props) {
+function Preview({ design, maxBoardPx = 320, large }: Props) {
   const { board: theme } = useLooks();
   const registry = useMemo(
     () => buildRegistry(design.customPieces ?? []),
@@ -74,8 +76,8 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
   return (
     <div className="space-y-3">
       <div
-        className="mx-auto rounded-md overflow-hidden border bg-card shadow-sm"
-        style={{ maxWidth: maxBoardPx }}
+        className={`mx-auto max-w-(--most) overflow-hidden rounded-md border bg-card shadow-sm ${large ? "lg:max-w-[calc((100dvh-20rem)*var(--shape))]" : ""}`}
+        style={{ "--most": `${maxBoardPx}px`, "--shape": cols / rows } as CSSProperties}
       >
         <div
           className="grid w-full"
@@ -110,7 +112,7 @@ function Preview({ design, maxBoardPx = 320 }: Props) {
                         id={cell.pieceId}
                         color={cell.color}
                         def={registry[cell.pieceId]}
-                        className="w-full h-full text-[min(4.5vw,1.4rem)] leading-none"
+                        className={`w-full h-full text-[min(4.5vw,1.4rem)] leading-none ${large ? "lg:text-[2rem]" : ""}`}
                       />
                     </div>
                   )}
