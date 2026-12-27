@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Heart, MessageSquare, Play, Share2 } from "@/components/icons";
+import { ScoreMark } from "@/components/social/Prisms";
 import { pageOf, postKey, short, type Counts, type Post } from "@/lib/post";
 import { like, openComments, openShare, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
@@ -10,8 +11,8 @@ const TIGHT = "min-w-8 gap-1 px-[3px] text-xs [&_svg]:h-4 [&_svg]:w-4";
 const QUIET = "text-muted-foreground hover:text-foreground";
 
 /** Under every game and piece, as under a post: a heart, the comments, how often it was
- *  played, and share. A number shows once there is one. */
-export function SocialRow({ post, given, off, tight, share = true, onComments, image, className, children }: {
+ *  played, what players gave it, and share. A number shows once there is one. */
+export function SocialRow({ post, given, off, tight, narrow = tight, share = true, onComments, image, className, children }: {
   post: Post;
   /** The numbers the page already knows. Our own games look theirs up. */
   given?: Counts;
@@ -19,6 +20,8 @@ export function SocialRow({ post, given, off, tight, share = true, onComments, i
   off?: boolean;
   /** For a narrow card: closer together. */
   tight?: boolean;
+  /** No room for a fifth thing, so the score stands above the others. A tight one always is. */
+  narrow?: boolean;
   share?: boolean;
   /** On its own page, the comments are right there. */
   onComments?: () => void;
@@ -27,9 +30,10 @@ export function SocialRow({ post, given, off, tight, share = true, onComments, i
   className?: string;
   children?: ReactNode;
 }) {
-  const { comments, plays } = usePost(post, given);
+  const { comments, plays, score } = usePost(post, given);
   return (
-    <div data-social={postKey(post)} className={cn("flex items-center justify-between pb-1", tight ? "px-1" : "px-1.5", className)}>
+    <div data-social={postKey(post)} className={cn("flex items-center justify-between pb-1", narrow && "flex-wrap", tight ? "px-1" : "px-1.5", className)}>
+      {narrow && <ScoreMark score={score} className="basis-full px-1.5 pt-1.5 text-xs" />}
       <HeartButton post={post} given={given} className={tight ? TIGHT : undefined} />
       {!off && (
         <button
@@ -47,6 +51,7 @@ export function SocialRow({ post, given, off, tight, share = true, onComments, i
           <span className="sr-only">{plays === 1 ? "play" : "plays"}</span>
         </span>
       )}
+      {!narrow && <ScoreMark score={score} className="h-11 px-1" />}
       {children}
       {share && (
         <button
@@ -78,5 +83,5 @@ export function HeartButton({ post, given, className }: { post: Post; given?: Co
 }
 
 /** The numbers a list row carries, as the card wants them. */
-export const countsOf = (r: { like_count: number; comment_count: number; play_count: number }): Counts =>
-  ({ likes: r.like_count, comments: r.comment_count, plays: r.play_count });
+export const countsOf = (r: { like_count: number; comment_count: number; play_count: number; rating_count?: number; rating_sum?: number }): Counts =>
+  ({ likes: r.like_count, comments: r.comment_count, plays: r.play_count, score: { count: r.rating_count ?? 0, sum: r.rating_sum ?? 0 } });
