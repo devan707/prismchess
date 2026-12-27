@@ -37,6 +37,8 @@ const toSpot = (s: Square): Spot => ({ f: s.c, r: s.r });
 const toSquare = (s: Spot): Square => ({ r: s.r, c: s.f });
 const sameMen = (a: Man[], b: Man[]) => JSON.stringify(a) === JSON.stringify(b);
 const lastOf = (s: GameState) => s.history[s.history.length - 1];
+/** How the player looks at the board. */
+const HOME = { above: false, turned: false, closer: false };
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Is `now` one move after `then`? A take-back, a new game or a jump through the
@@ -119,7 +121,7 @@ export default function Board3D({
   const [viewed, setViewed] = useState<Piece | null>(null);
   const looksOnly = !!disabled && explore !== undefined;
   const [closeup, setCloseup] = useState(false);
-  const [look, setLook] = useState({ above: false, turned: false });
+  const [look, setLook] = useState(HOME);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   useEffect(() => setBar(document.getElementById(tools)), [tools]);
   const animations = useAnimations();
@@ -185,7 +187,7 @@ export default function Board3D({
   const fromWhite = (bottom === "w") !== flipped;
   useEffect(() => {
     engine?.front(fromWhite ? 0 : Math.PI);
-    setLook({ above: false, turned: false });
+    setLook(HOME);
   }, [engine, fromWhite]);
 
   // The finer models are only for captures and endings, so they come once the board is up.
@@ -405,44 +407,120 @@ export default function Board3D({
     setViewed(null);
   };
 
-  // ---------- fingers: a tap plays, a drag only turns the camera
+  // ---------- fingers: a tap plays, a drag turns the camera, two fingers bring it closer
   const drag = useRef<{ id: number; x: number; y: number; view: [number, number]; far: boolean }>(
     null,
   );
-  const looked = () => engine && setLook({ above: engine.above, turned: engine.turned });
+  // Every finger on the board, two at most.
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const looked = useCallback(() => {
+    if (!engine) return;
+    const { above, turned, closer } = engine;
+    setLook((was) =>
+      was.above === above && was.turned === turned && was.closer === closer
+        ? was
+        : { above, turned, closer },
+    );
+  }, [engine]);
+  /** Where the two fingers are: the middle between them, and how far apart. */
+  const pair = () => {
+    const [a, b] = [...fingers.current.values()];
+    const apart = Math.max(24, Math.hypot(a.x - b.x, a.y - b.y));
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart };
+  };
   const down = (e: React.PointerEvent) => {
-    if (!engine || drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, view: engine.view, far: false };
+    if (!engine || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const on = fingers.current;
+    if (on.size === 2) return;
+    on.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
+    // From the second finger on it's no tap and no turn, until both are gone.
+    drag.current =
+      on.size === 1
+        ? { id: e.pointerId, x: e.clientX, y: e.clientY, view: engine.view, far: false }
+        : null;
   };
   const move = (e: React.PointerEvent) => {
+    const at = fingers.current.get(e.pointerId);
+    if (!engine || !at) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    if (fingers.current.size === 2) {
+      const from = pair();
+      at.x = e.clientX;
+      at.y = e.clientY;
+      if (engine.closeup) return;
+      const to = pair();
+      const across = (x: number) => (x - box.left) / box.width;
+      const high = (y: number) => (y - box.top) / box.height;
+      engine.pinch(to.apart / from.apart, across(from.x), high(from.y), across(to.x), high(to.y));
+      return;
+    }
+    at.x = e.clientX;
+    at.y = e.clientY;
     const d = drag.current;
-    if (!engine || !d || d.id !== e.pointerId) return;
+    if (!d) return;
     const x = e.clientX - d.x;
     const y = e.clientY - d.y;
     if (!d.far && Math.hypot(x, y) < 9) return;
     d.far = true;
     if (engine.closeup) return;
-    const box = e.currentTarget.getBoundingClientRect();
     engine.turn(d.view[0] - (x / box.width) * 3.2, d.view[1] + (y / box.height) * 1.5, true);
   };
   const up = (e: React.PointerEvent) => {
+    if (!fingers.current.delete(e.pointerId)) return;
     const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    if (d.far) looked();
+    if (!d || d.far) looked();
     else if (e.type === "pointerup") tap(e.clientX, e.clientY);
   };
+
+  // A wheel does the same, and so do two fingers on a laptop's trackpad.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!engine || !el) return;
+    const closer = (by: number, e: MouseEvent) => {
+      if (engine.closeup) return;
+      const box = el.getBoundingClientRect();
+      engine.pinch(by, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+      looked();
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault(); // the page stays where it is
+      // A browser reports a trackpad pinch as small turns of the wheel with Ctrl held.
+      const turns = e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? 0.01 : 0.0018);
+      closer(Math.exp(-Math.max(-0.3, Math.min(0.3, turns))), e);
+    };
+    // Safari on a Mac has events of its own for it. On an iPhone they come on top of the fingers.
+    let size = 1;
+    const pinch = (e: Event) => {
+      e.preventDefault();
+      const { scale } = e as unknown as { scale: number };
+      if (e.type === "gesturechange" && !fingers.current.size)
+        closer(scale / size, e as MouseEvent);
+      size = scale;
+    };
+    const quiet = { passive: false };
+    el.addEventListener("wheel", wheel, quiet);
+    el.addEventListener("gesturestart", pinch, quiet);
+    el.addEventListener("gesturechange", pinch, quiet);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("gesturestart", pinch);
+      el.removeEventListener("gesturechange", pinch);
+    };
+  }, [engine, looked]);
 
   const above = () => {
     if (!engine) return;
     const [turn] = engine.view;
+    engine.whole();
     if (look.above) engine.straighten();
     else engine.turn(turn, engine.top, true);
     looked();
   };
   const straighten = () => {
-    engine?.straighten();
+    if (look.closer) engine?.whole();
+    else engine?.straighten();
     looked();
   };
 
@@ -469,13 +547,13 @@ export default function Board3D({
           Setting up the 3D board…
         </p>
       )}
-      {engine && !closeup && look.turned && !look.above && (
+      {engine && !closeup && (look.closer || (look.turned && !look.above)) && (
         <Button
           variant="outline"
           className="absolute left-2 top-2 h-11 border-white/15 bg-black/45 px-3 text-xs text-white backdrop-blur hover:bg-black/70 hover:text-white"
           onClick={straighten}
         >
-          Straighten
+          {look.closer ? "Whole board" : "Straighten"}
         </Button>
       )}
       {bar &&
