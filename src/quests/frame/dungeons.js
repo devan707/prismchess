@@ -410,7 +410,7 @@ export const DUNGEONS = [
       "You move one hero, or wait. Then every hound runs.",
       "Red shows exactly where each hound runs next: one straight line. Step off it, and the hound runs past. Then you can take it.",
       "You choose what to do first. The shield is on the wagon, and only the Warrior can carry it. Shutting the gate keeps out every hound from that side.",
-      "A guard with a lantern walks past the wagon. Stay out of his light.",
+      "A guard with a lantern walks past the wagon. Stay out of his light. A sword fight is loud, so he comes to look.",
       "You can't take the huge hound, and the shield doesn't stop it. When a hero is caught for the first time, the Wizard comes. Every hound you took before that is one less after it.",
       "The Wizard's light gets your hero back on his feet and mends the bridge. From then on, if anyone is caught, it's over.",
       "Get all three across. A Crossbowman shoots down the bridge at the first one in his way. The Warrior's shield stops him, so let the Warrior go first.",
@@ -432,7 +432,7 @@ export const DUNGEONS = [
         "He goes any distance diagonally. In a straight line he lands only on every second square, and jumps over the ones in between.",
         "On his bridge he can also go 1 square at a time.",
         "The bridge is his light, so he has to cross last."] },
-      ske: { name: "Skeleton guard", short: "Walks past the wagon. He sees only what his lantern lights up.", hunt: "He sees you. He takes you from 1 square away, diagonally.", search: "He can't see you. He goes to where he saw you last, looks around and gives up.", lines: [
+      ske: { name: "Skeleton guard", short: "Walks past the wagon. He sees only what his lantern lights up.", hunt: "He sees you. He takes you from 1 square away, diagonally.", search: "He can't see you. He goes to where he saw or heard you last, looks around and gives up.", lines: [
         "He walks up and down beside the wagon, one step a turn. He sees only what his lantern lights up.",
         "Once he sees you he comes after you, 1 square a turn. He takes you if you're 1 square away diagonally.",
         "His shield covers his front. Take him from the side or from behind."] },
