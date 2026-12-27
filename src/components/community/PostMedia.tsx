@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "@/components/icons";
+import { YouTubeFrame } from "@/components/YouTubeFrame";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { postPictures, type PostPicture, type PostVideo } from "@/lib/post-media";
@@ -52,18 +53,7 @@ function Viewer({ pics, at, onGo, onClose }: { pics: PostPicture[]; at: number; 
 export function PostVideoPlayer({ video }: { video: PostVideo }) {
   const [on, setOn] = useState(false);
   const shape = video.tall ? "mx-auto aspect-[9/16] max-h-[32rem]" : "aspect-video w-full";
-  if (on) {
-    return (
-      <iframe
-        title="Video from YouTube"
-        src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&playsinline=1&rel=0`}
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-        className={`${shape} block rounded-xl border bg-black`}
-      />
-    );
-  }
+  if (on) return <YouTubeFrame id={video.id} title="Video from YouTube" className={shape} />;
   return (
     <button type="button" onClick={() => setOn(true)} aria-label="Play the video from YouTube" className={`${shape} relative block overflow-hidden rounded-xl border bg-black text-white`}>
       <img src={`/api/public/video-img/${video.id}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} className="h-full w-full object-cover opacity-85" />
