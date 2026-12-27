@@ -9,7 +9,7 @@ import { useEffect, useSyncExternalStore } from "react";
  *  - answer: staff answered a message sent from this device without an account
  *  - moment: the one that fits what they just did (a first game, a first post)
  *  - comeback: someone played, liked or answered
- *  - start: the "Get started" card
+ *  - start: the "Get started" card. It's on top of Home either way; its turn only makes install wait
  *  - install: put the game on the home screen */
 export const PROMPT_ORDER = ["setup", "terms", "intro", "notify", "announcement", "news", "answer", "moment", "comeback", "start", "install"] as const;
 export type Prompt = (typeof PROMPT_ORDER)[number];

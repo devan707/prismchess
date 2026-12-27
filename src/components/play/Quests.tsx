@@ -2,10 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BadgePicture } from "@/components/badges/BadgePicture";
 import { Section } from "@/components/home/Section";
-import { ChevronRight } from "@/components/icons";
+import { ChevronRight, Play } from "@/components/icons";
+import { ScoreMark } from "@/components/social/Prisms";
 import { Card } from "@/components/ui/card";
 import { bringOldRaid, chestOf, LEVEL_NAMES, levelsOf, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
 import { myBadges } from "@/quests/keep";
+import { builtinPost, short } from "@/lib/post";
+import { scoreOf } from "@/lib/rating";
+import { usePost } from "@/lib/social-store";
 import { waitingWins } from "@/quests/wins";
 
 /** One player against the computer, with a chest to win on each level. Small on purpose while there's only one. */
@@ -34,6 +38,7 @@ function QuestCard({ quest, badges }: { quest: Quest; badges: string[] }) {
     setRaid(underway(quest.id));
     setWaiting(waitingWins().filter((w) => w.quest === quest.id).map((w) => w.level));
   }, [quest.id]);
+  const { plays, score } = usePost(builtinPost(quest));
   const won = levelsWon(quest.id, badges);
   const got = levelsOf(quest.id).filter((l) => won.includes(l) || waiting.includes(l));
   return (
@@ -48,6 +53,12 @@ function QuestCard({ quest, badges }: { quest: Quest; badges: string[] }) {
           {got.length > 0 && (
             <span className="mt-1.5 flex gap-1.5">
               {got.map((l) => <BadgePicture key={l} badge={chestOf(quest.id, l)} className="h-6 w-6" />)}
+            </span>
+          )}
+          {(plays > 0 || (score && scoreOf(score))) && (
+            <span className="mt-1.5 flex items-center gap-3 text-sm tabular-nums text-muted-foreground">
+              {plays > 0 && <span className="inline-flex items-center gap-1"><Play className="h-3.5 w-3.5" aria-hidden /> {short(plays)}<span className="sr-only">{plays === 1 ? "play" : "plays"}</span></span>}
+              <ScoreMark score={score} />
             </span>
           )}
         </span>

@@ -71,7 +71,7 @@ function Lead({ game: g, popular }: { game: SharedGame; popular: boolean }) {
         <Under game={g} />
         <Button asChild variant="secondary" className="shrink-0"><Link {...startOf(`published:${g.slug}`)} aria-label={`Play ${g.name}`}><Play /> Play</Link></Button>
       </div>
-      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />
+      <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} narrow />
     </div>
   );
 }

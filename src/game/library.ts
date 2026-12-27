@@ -109,19 +109,14 @@ export interface SavedGame {
   remixedFromId?: string | null;
 }
 
-/** One-time back-compat: shift Prisms in Grand Menagerie from old h-file (c=7)
- *  to the corrected f-file (c=5). Applies to any 12×12 design with a Prism. */
+/** One-time back-compat: Grand Menagerie's Prisms used to stand one file off (c=7 instead of 5).
+ *  Only that very board is put right. On anyone's own 12×12 board a Prism can stand there. */
 function migratePrismPlacement(d: Design): Design {
-  if (d.rows !== 12 || d.cols !== 12) return d;
-  let changed = false;
-  const next = d.placements.map((p) => {
-    if (p.pieceId === "Y" && p.c === 7) {
-      changed = true;
-      return { ...p, c: 5 };
-    }
-    return p;
-  });
-  return changed ? { ...d, placements: next } : d;
+  if (d.rows !== 12 || d.cols !== 12 || !d.placements.some((p) => p.pieceId === "Y" && p.c === 7)) return d;
+  const placements = d.placements.map((p) => (p.pieceId === "Y" && p.c === 7 ? { ...p, c: 5 } : p));
+  const spots = (x: Design["placements"]) => x.map((p) => `${p.r},${p.c}${p.pieceId}${p.color}`).sort().join();
+  const ours = BUILTIN_GAMES.find((g) => g.id === "grand-menagerie-12")!.build();
+  return spots(placements) === spots(ours.placements) ? { ...d, placements } : d;
 }
 
 export function loadSavedGames(): SavedGame[] {

@@ -52,9 +52,9 @@ export const mySocial = createServerFn({ method: "GET" })
 
 /** What players did with our own games, by id. */
 export const builtinCounts = createServerFn({ method: "GET" }).handler(async (): Promise<Record<string, Counts>> => {
-  const { data, error } = await (await visitor()).from("builtin_games").select("id, like_count, comment_count, play_count");
+  const { data, error } = await (await visitor()).from("builtin_games").select("id, like_count, comment_count, play_count, rating_count, rating_sum");
   if (error) throw new Error(error.message);
-  return Object.fromEntries((data ?? []).map((g) => [g.id, { likes: g.like_count, comments: g.comment_count, plays: g.play_count }]));
+  return Object.fromEntries((data ?? []).map((g) => [g.id, { likes: g.like_count, comments: g.comment_count, plays: g.play_count, score: { count: g.rating_count, sum: g.rating_sum } }]));
 });
 
 /** The post itself, for whoever is asking. A hidden one only for its maker and staff. Null when it's gone. */
@@ -179,8 +179,8 @@ export const gameOver = createServerFn({ method: "POST" })
     };
   });
 
-/** Whether they played it: here, online, or on this connection before they signed in. A quest
- *  keeps no count, so there it's taken on trust. */
+/** Whether they played it: here, online, or on this connection before they signed in. A quest is
+ *  taken on trust: raids weren't counted at first. */
 async function played(which: Which, name: string, me: string): Promise<boolean> {
   const { questOf } = await import("@/quests/quests");
   if (which.kind === "builtin" && questOf(which.id)) return true;

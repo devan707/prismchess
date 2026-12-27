@@ -1,5 +1,5 @@
 import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
-import { cloneBoard, findRoyals, inBoardBounds } from "./board";
+import { cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart } from "./board";
 import { compileOption } from "./customMovement";
 import {
   canBeBrought, freshWait, FROZEN_FOR, isPowerMove, lostPieces, POWERS, powerPieces, powerReady, REACHES, SHIELDED_FOR, turnOlder,
@@ -69,7 +69,7 @@ function emitFromSpec(
 ): Square[] {
   const out: Square[] = [];
   const { rows, cols } = rowsCols(board);
-  const inB = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols;
+  const inB = (r: number, c: number) => board[r]?.[c] !== undefined;
 
   const accept = (target: Square, occ: Piece | null) => {
     if (isFixture(occ, registry)) return false;
@@ -273,13 +273,6 @@ export function turnsInto(def: PieceDef | undefined, registry: Record<PieceId, P
   return (def?.promotes ?? []).filter((id) => id !== def!.id && canBeBrought(registry[id]));
 }
 
-/** The row, or on a wide board the column, on the opponent's side. */
-function onFarSide(board: Board, sq: Square, color: Color): boolean {
-  const { rows, cols } = rowsCols(board);
-  const wide = cols > rows;
-  return (wide ? sq.c : sq.r) === (color === "w" ? (wide ? cols : rows) - 1 : 0);
-}
-
 /** Custom ranged capture (Archer-style): capture an enemy on a matching square
  *  without relocating. The shot flies over anything in between. A pawn can have
  *  one too, such as the Snowman's snowball. */
@@ -312,12 +305,9 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   if (def.special === "pawn" || def.special === "shapeshifter") {
     const isShifter = def.special === "shapeshifter";
     const wide = boardIsWide(board);
-    const { rows, cols } = rowsCols(board);
     const dir = pawnDir(piece.color);
-    const promoLine = wide ? (piece.color === "w" ? cols - 1 : 0) : (piece.color === "w" ? rows - 1 : 0);
-    const startLine = wide ? (piece.color === "w" ? 1 : cols - 2) : (piece.color === "w" ? 1 : rows - 2);
-    const onPromoLine = (sq: Square) => (wide ? sq.c : sq.r) === promoLine;
-    const onStartLine = (sq: Square) => (wide ? sq.c : sq.r) === startLine;
+    const onPromoLine = (sq: Square) => onFarSide(board, sq, piece.color);
+    const onStartLine = (sq: Square) => onPawnStart(board, sq, piece.color);
     const pushPawn = (to: Square, captured: Piece | null, extra: Partial<Move> = {}) => {
       // Shapeshifter: capturing transforms into the captured piece (no promotion).
       // A non-capturing push to the promotion line promotes like a normal pawn.
@@ -399,7 +389,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (r === from.r && c === from.c) continue;
-        if (board[r][c]) continue;
+        if (board[r][c] !== null) continue;
         moves.push({ from, to: { r, c }, piece, captured: null, kind: "normal" });
       }
     }
@@ -516,10 +506,9 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   if (def.special === "juggernaut") {
     const partner = findJuggPartner(board, from, piece.color, state.registry);
     if (!partner) return moves; // orphan J can't act
-    const { rows, cols } = rowsCols(board);
     const wide = boardIsWide(board);
     const dir = piece.color === "w" ? 1 : -1;
-    const inB = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols;
+    const inB = (r: number, c: number) => board[r]?.[c] !== undefined;
     const isSelfCell = (r: number, c: number) =>
       (r === from.r && c === from.c) || (r === partner.r && c === partner.c);
 
@@ -608,8 +597,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     //     on the 8-direction compass (so N→NE, N→E are fine; N→SE is not).
     //   • The Assassin CANNOT move or capture on adjacent squares; the
     //     final landing must be at least 2 squares (Chebyshev) from start.
-    const { rows, cols } = rowsCols(board);
-    const inB = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols;
+    const inB = (r: number, c: number) => board[r]?.[c] !== undefined;
     // Compass order (clockwise from N) — adjacent indices are 45° apart.
     const DIRS_8: Offset[] = [
       { dr: -1, dc:  0 }, // 0: N
@@ -690,8 +678,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     // Rook-like along its own color (steps of 2 to skip opposite-color
     // squares), PLUS bishop-like diagonals (every diagonal square is the
     // same color, so a normal 1-step slide stays on its color).
-    const { rows, cols } = rowsCols(board);
-    const inB = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols;
+    const inB = (r: number, c: number) => board[r]?.[c] !== undefined;
     // Orthogonal — step by 2, jumping over opposite-color squares/pieces.
     const orthoDirs: Offset[] = [
       { dr: 1, dc: 0 }, { dr: -1, dc: 0 }, { dr: 0, dc: 1 }, { dr: 0, dc: -1 },
@@ -812,6 +799,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     ): { ok: boolean; capturedEnemy: boolean } => {
       if (!inBoardBounds(board, to)) return { ok: false, capturedEnemy: false };
       const pTo: Square = { r: to.r, c: mirrorCol(to.c) };
+      if (!inBoardBounds(board, pTo)) return { ok: false, capturedEnemy: false };
       // Squares vacated by either twin are empty for occupancy checks.
       const isVacated = (r: number, c: number) =>
         (r === from.r && c === from.c) ||
@@ -938,8 +926,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         const midR = from.r + dr, midC = from.c + dc;
         const toR = from.r + 2 * dr, toC = from.c + 2 * dc;
         if (!inBoardBounds(board, { r: toR, c: toC })) continue;
-        const mid = board[midR][midC];
-        if (mid) continue; // path must be unobstructed
+        if (board[midR][midC] !== null) continue; // path must be unobstructed
         const t = board[toR][toC];
         if (t && (t.color === piece.color || isBarricade(t, state.registry) || isFixture(t, state.registry))) continue;
         moves.push({ from, to: { r: toR, c: toC }, piece, captured: t ?? null, kind: "handDouble" });
@@ -965,7 +952,6 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
   const out: Move[] = [];
   const board = state.board;
   const wide = boardIsWide(board);
-  const { rows, cols } = rowsCols(board);
   const opp: Color = king.color === "w" ? "b" : "w";
 
   // Has the king ever moved?
@@ -997,7 +983,7 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
     let r = from.r + o.dr;
     let c = from.c + o.dc;
     let rookSq: Square | null = null;
-    while (r >= 0 && r < rows && c >= 0 && c < cols) {
+    while (board[r]?.[c] !== undefined) {
       const t = board[r][c];
       if (t) {
         if (t.color === king.color && t.id === "R" && !t.frozen) rookSq = { r, c };
@@ -1044,7 +1030,7 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
     let r = from.r + o.dr;
     let c = from.c + o.dc;
     let juggInner: Square | null = null;
-    while (r >= 0 && r < rows && c >= 0 && c < cols) {
+    while (board[r]?.[c] !== undefined) {
       const t = board[r][c];
       if (t) {
         if (t.color === king.color && state.registry[t.id]?.special === "juggernaut") {
@@ -1113,7 +1099,7 @@ export function dropMoves(state: GameState, color: Color): Move[] {
     const dir = pawnDir(color);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        if (state.board[r][c]) continue;
+        if (state.board[r][c] !== null) continue;
         if (barricadeOnly) {
           const br = r - dir;
           if (br < 0 || br >= rows) continue;
@@ -1388,7 +1374,7 @@ function threatsFrom(state: GameState, from: Square, emptyOnly = false): { squar
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (r === from.r && c === from.c) continue;
-      if (emptyOnly && state.board[r][c]) continue;
+      if (state.board[r][c] === undefined || (emptyOnly && state.board[r][c])) continue;
       const probeBoard = state.board.map((row, ri) =>
         ri === r
           ? row.map((cell, ci) => (ci === c ? ({ id: "P", color: victimColor } as Piece) : cell))
@@ -1703,8 +1689,8 @@ function prismAuraCells(board: Board, registry: Record<PieceId, PieceDef>): Set<
         for (let dc = -1; dc <= 1; dc++) {
           if (dr === 0 && dc === 0) continue;
           const nr = r + dr, nc = c + dc;
-          if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-          const o = board[nr][nc];
+          const o = board[nr]?.[nc];
+          if (o === undefined) continue;
           if (o && registry[o.id]?.special === "prism") continue;
           aura.add(`${nr},${nc}`);
         }
@@ -1856,7 +1842,7 @@ export function powerMovesFrom(state: GameState, from: Square): Move[] {
         if (obeysRules(state, m)) out.push(m);
         return;
       }
-      if (there) return;
+      if (there !== null) return;
       if (!brings) {
         const m: Move = { from, to, piece, captured: null, kind };
         if (!stuck(piece.id, to) && obeysRules(state, m)) out.push(m);

@@ -7,11 +7,11 @@ import { juggernautPose } from "./juggernautPose";
 import { PieceState, PowerSign, PowerSwitch } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
-import { findRoyals } from "@/game/board";
+import { FILES, findRoyals } from "@/game/board";
 import { lookAt } from "@/game/look";
 import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids } from "@/game/moves";
 import { powerReady, POWERS } from "@/game/powers";
-import { squareStyle, useLooks } from "@/looks/context";
+import { gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
 import { useMoveFx } from "@/fx/useMoveFx";
@@ -291,6 +291,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const nr = r + dr, nc = c + dc;
           if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
           const o = state.board[nr][nc];
+          if (o === undefined) continue; // cut out of the board
           if (o && state.registry[o.id]?.special === "prism") continue;
           prismAura.add(`${nr},${nc}`);
         }
@@ -397,11 +398,17 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   };
 
+  // A square that was cut out of the board isn't there at all: nothing to see, nothing to tap.
+  const real = (r: number, c: number) => state.board[r]?.[c] !== undefined;
+  const shaped = state.board.some((row) => row.includes(undefined as never));
+  // The edge a color sits at, where the letters and numbers go: on the first square that's there.
+  const nearest = (list: number[], at: number, there: (i: number) => boolean) => (bottom === "w" ? list : list.slice().reverse()).find(there) === at;
+
   // Aspect ratio: cols / rows
   const grid = (
     <div
       data-looking={looking || undefined}
-      className="relative isolate grid w-full rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border data-[looking]:[&>div>svg]:opacity-60"
+      className={`relative isolate grid w-full overflow-hidden data-[looking]:[&>div>svg]:opacity-60 ${shaped ? "rounded-lg" : "rounded-2xl shadow-2xl ring-1 ring-border"}`}
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -412,6 +419,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     >
       {displayRows.map((r) =>
         displayCols.map((c) => {
+          if (!real(r, c)) return <div key={`${r}-${c}`} aria-hidden style={gapStyle(real(turned ? r - 1 : r + 1, c))} />;
           const sq: Square = { r, c };
           const piece = state.board[r][c];
           const def = piece ? state.registry[piece.id] : undefined;
@@ -449,9 +457,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const isLast = last && (last.from && last.from.r === r && last.from.c === c) || (last && last.to.r === r && last.to.c === c);
           const isCheck = checkSquares.some((k) => k.r === r && k.c === c);
 
-          const showFile = (bottom === "w" ? r === 0 : r === rows - 1);
-          const showRank = (bottom === "w" ? c === 0 : c === cols - 1);
-          const fileLabel = "abcdefghijkl"[c];
+          const showFile = nearest(rowIndices, r, (i) => real(i, c));
+          const showRank = nearest(colIndices, c, (i) => real(r, i));
+          const fileLabel = FILES[c];
           const rankLabel = String(r + 1);
 
           return (

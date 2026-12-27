@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { BUILTIN_GAMES } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
+import { countsOf } from "@/components/social/SocialRow";
 import { spotOf, toComeBackFor, wantsAnswer } from "@/lib/come-back";
 import { askAfter, canRate, scoreOf, WHY } from "@/lib/rating";
 import { QUESTS } from "@/quests/quests";
@@ -40,4 +41,16 @@ test("a private note leads to the notes, and nobody is asked to answer it", () =
   expect(wantsAnswer("game_comment")).toBe(true);
   const n = (kind: string, at: string) => ({ id: kind, kind, title: "", body: "", link: "/g/x", read_at: null, created_at: at }) as never;
   expect(toComeBackFor([n("made_rated", "2027-01-02"), n("game_comment", "2027-01-01")])?.kind).toBe("game_comment");
+});
+
+test("every list of shared games brings the score its cards show", () => {
+  for (const file of ["social", "feed", "player-page"]) {
+    const cards = readFileSync(`src/lib/${file}.functions.ts`, "utf8").split("\n").filter((l) => l.includes("play_count") && l.includes("cover_url") && l.includes('"id, '));
+    expect(cards.length).toBeGreaterThan(0);
+    for (const line of cards) expect(line).toContain("rating_count, rating_sum");
+  }
+  const row = { like_count: 1, comment_count: 2, play_count: 3 };
+  expect(countsOf({ ...row, rating_count: 6, rating_sum: 27 })).toEqual({ likes: 1, comments: 2, plays: 3, score: { count: 6, sum: 27 } });
+  // A piece isn't rated, so its card never shows a score.
+  expect(scoreOf(countsOf(row).score!)).toBeNull();
 });
