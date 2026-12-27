@@ -7,3 +7,6 @@ export const SUPPORT_URL = "https://buy.stripe.com/aFa14p0s424Jf17f0lbo401";
 
 /** The developer's own website. */
 export const MAKER_URL = "https://devanhemmings.com";
+
+/** The trailer, on the Prism Chess App channel. A new video gets a new address. */
+export const TRAILER_URL = "https://www.youtube.com/watch?v=kHOWy5LOKOY";
