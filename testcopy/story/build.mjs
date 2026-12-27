@@ -8,7 +8,7 @@ const F=process.env.FONTS??'/mnt/project-files/prism-chess-1.3/quests/the-escape
 const quest=(id,when)=>{const q=D[id];return [{kind:'level',id,name:q.name,aim:q.story.aim,cover:id},...(q.opening?[{kind:'film',film:{...q.opening,shots:q.opening.shots.map(s=>({...s}))},name:q.name,tape:'opening'}]:[]),...(TALES[id].start?[{kind:'cards',tale:[id,'start']}]:[]),{kind:'mission',name:q.name,heading:q.story.heading??'Your mission',lines:q.story.mission,steps:(q.intro??[]).filter(x=>x.say).map(x=>x.say)},...when]};
 const play=(text,face,title)=>({kind:'play',text,face,title});
 const PARTS=[
- {name:'The beginning',scenes:[{kind:'film',film:TALES.beginning.film,name:'Dark Prism',tape:'beginning'},{kind:'cards',tale:['beginning']}]},
+ {name:'The beginning',scenes:[{kind:'film',film:TALES.beginning.film,name:'Dark Prism',tape:'beginning'},{kind:'yard',who:Object.fromEntries(TALES.beginning.yard.filter(x=>x.line).map(x=>[x.who,x.line]))},{kind:'cards',tale:['beginning']}]},
  {name:'The Escape',scenes:quest('the-escape',[play('You pry your cell open, slip past the guards and unlock the princess\'s cell.'),{kind:'cards',tale:['the-escape','freed']},play(D['the-escape'].story.armed[1],'face-sword',D['the-escape'].story.armed[0]),play('You both make it out of the castle gate.'),{kind:'cards',tale:['the-escape','won']}])},
  {name:'The Road',scenes:quest('the-road',[play('The wind blows out every torch, and the hounds get one of you. Then a burst of light drives them off.'),{kind:'cards',tale:['the-road','late']},play('Your Warrior gets close to the guard who carries his shield.'),{kind:'cards',tale:['the-road','shield']},play('All three of you make it over the bridge.'),{kind:'cards',tale:['the-road','won']}])},
  {name:'The campfire',scenes:[play('A stop on the map between The Road and The Gate. There\'s nothing to play here.',null,'The campfire'),{kind:'cards',tale:['campfire']}]},
@@ -26,6 +26,7 @@ const ELSE=[
 ];
 const names=new Set(['open-1-castle','open-2-capture','open-3-cell','open-4-loose-bar','face-captive','face-sword']);for(const p of Object.values(PAINTED))names.add(p.file);
 const art=Object.fromEntries([...names].map(n=>[n,b64(R+`img/${n}.webp`,'image/webp')]));
+art.yard=b64(new URL('./yard.webp',import.meta.url).pathname,'image/webp');
 const cover=Object.fromEntries(['the-escape','the-road','the-gate','dungeon-raid'].map(n=>[n,b64(R+`../../assets/quests/${n}.webp`,'image/webp')]));
 const tape={opening:b64(R+'music/opening.mp3','audio/mpeg'),beginning:b64(R+'music/beginning.mp3','audio/mpeg')},sound=Object.fromEntries(['hound-howl','memory'].map(n=>[n,b64(R+`sfx/${n}.mp3`,'audio/mpeg')]));
 const strip=c=>c.replace(/^import .*$/gm,'').replace(/^export /gm,'');

@@ -9,9 +9,9 @@
 .yd-board{position:relative;isolation:isolate;flex:none;width:min(100vw - 14px,460px,(100dvh - 210px)*200/286);aspect-ratio:200/286}
 .yd-land,.yd-lamp{position:absolute;inset:0;width:100%;height:100%;display:block;max-width:none}
 .yd-land{border-radius:0 0 4px 4px;overflow:hidden;filter:drop-shadow(0 8px 18px #0007)}
-.yd-men,.yd-marks{position:absolute;inset:0;pointer-events:none}
+.yd-men,.yd-marks{position:absolute;inset:0;z-index:2;pointer-events:none}.yd-marks{z-index:3}
 .yd-man,.yd-here{position:absolute;width:var(--c);aspect-ratio:1}
-.yd-man img{position:absolute;inset:1%;width:98%;height:98%;max-width:none;object-fit:contain;transform-origin:50% 92%;filter:drop-shadow(0 2px 2px #0008);transition:rotate .16s ease-out,translate .16s ease-out,scale .16s}
+.yd-man img{position:absolute;inset:1%;width:98%;height:98%;max-width:none;object-fit:contain;transform-origin:50% 92%;filter:drop-shadow(0 2px 2px #0008);transition:rotate .16s ease-out,translate .16s ease-out,scale .16s,filter 2.4s ease-in}
 .yd-man svg{position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible}
 .yd-hawk img{inset:14% 10% 0;width:80%;height:86%}.yd-brother img{inset:-1% 6% 5%;width:88%;height:96%}
 .yd-arrow svg{inset:26%;width:48%;height:48%}.yd-up{z-index:3}.yd-spark{z-index:5}.yd-warrior,.yd-king{z-index:2}.yd-speaks{z-index:4}
@@ -21,10 +21,11 @@
 .yd-king img{filter:drop-shadow(0 0 2px rgb(96 205 255)) drop-shadow(0 2px 2px #0008)}
 .yd-sel:before{content:"";position:absolute;inset:0;z-index:-1;box-shadow:inset 0 0 0 2.5px #fff;background:#ffe9a680}
 @keyframes yd-breathe{50%{opacity:.45}}
-/* The dark that comes too early. It lies over the ground and everybody on it, and the lamp in the arch shows through. */
-.yd-dark{position:absolute;inset:0;border-radius:0 0 4px 4px;background:linear-gradient(#26305e,#2f3a6b 45%,#28305a);mix-blend-mode:multiply;opacity:0;transition:opacity 2.4s ease-in}
-.yd-lamp{opacity:0;transition:opacity 1.6s 1.3s;pointer-events:none;mix-blend-mode:screen}
+/* The dark that comes too early. It lies over the ground, a lamp shows in the arch, and everybody turns cold and dim, the king least. */
+.yd-dark{z-index:1;position:absolute;inset:0;border-radius:0 0 4px 4px;background:linear-gradient(#3b4778,#46538a 45%,#39447a);mix-blend-mode:multiply;opacity:0;transition:opacity 2.4s ease-in}
+.yd-lamp{z-index:1;opacity:0;transition:opacity 1.6s 1.3s;pointer-events:none;mix-blend-mode:screen}
 .yd-night .yd-late,.yd-night .yd-dark,.yd-night .yd-lamp{opacity:1}.yd-night.yd-out .yd-late{opacity:0}
+.yd-night .yd-man img{filter:drop-shadow(0 2px 2px #0008) brightness(.68) saturate(.7) sepia(.25) hue-rotate(185deg)}.yd-night .yd-king img{filter:drop-shadow(0 0 2px rgb(96 205 255)) brightness(.9)}.yd-night .yd-brother img{filter:drop-shadow(0 2px 2px #0008) brightness(.95) sepia(.35)}.yd-night .yd-arrow{opacity:.6;transition:opacity 2.4s}
 /* What to tap: one thing at a time. */
 .yd-here{pointer-events:auto;padding:0;border:0;background:none;cursor:pointer;border-radius:50%;outline:none}
 .yd-here:before{content:"";position:absolute;inset:-4%;border-radius:50%;box-shadow:0 0 0 3px #ffe39a,0 0 0 4.5px #0007,0 0 24px 10px #ffcf66bb;animation:yd-glow 1.6s ease-in-out infinite}

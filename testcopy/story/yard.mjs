@@ -12,4 +12,6 @@ ${strip(rd('tales.js'))}
 ${strip(rd('yard.js'))}
 const r=document.getElementById('r'),hear=(n,v=.5)=>{const a=new Audio(sound[n]);a.volume=v;a.play().catch(()=>{});return a};
 const go=async()=>{let taps=0;const t=Date.now(),tap=e=>{if(e.target.closest('.yd-here'))taps++};r.addEventListener('click',tap,true);const skipped=await playYard(r,TALES.beginning.yard,{art,hear,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});r.removeEventListener('click',tap,true);
-r.innerHTML='<div class="end"><p>'+(skipped?'Skipped.':taps+' taps, '+Math.round((Date.now()-t)/1000)+' seconds. Next comes the window.')+'</p><button>Once more</button><a href="/try">Back to the list</a></div>';r.querySelector('button').onclick=go};go()}</script></body></html>`);
+r.innerHTML='<div class="end"><p>'+(skipped?'Skipped.':taps+' taps, '+Math.round((Date.now()-t)/1000)+' seconds. Next comes the window.')+'</p><button>Once more</button><a href="/try">Back to the list</a></div>';r.querySelector('button').onclick=go};
+// #knee and #joke hold one moment still, to look at it
+if(/knee|joke/.test(location.hash)){playYard(r,[{tap:'princess',say:'He let you win, Father.'}],{art});setTimeout(()=>{r.querySelector('.yd-warrior').style.top;r.querySelector('.yd-king').style.top=(46+80)*100/286+'%';if(location.hash==='#knee')r.querySelector('.yd-warrior img').classList.add('yd-knee');r.querySelector('.yd-here').remove()},900)}else go()}</script></body></html>`);
