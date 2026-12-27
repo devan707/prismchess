@@ -7,7 +7,7 @@
  */
 import { FILES } from "../board";
 import { describePiece } from "../describe-piece";
-import { pieceLines } from "../explain";
+import { list, pieceLines } from "../explain";
 import { POWERS, powerOfMove } from "../powers";
 import type { Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
 import type { LookBack, Moment } from "./look-back";
@@ -33,8 +33,7 @@ export function sayMove(m: Move, registry: Registry): string {
   const power = powerOfMove(m);
   if (power === "blast") {
     const lost = m.blown!.slice(1).map((b) => `the ${sideName(b.piece.color)} ${name(b.piece.id)}`);
-    const last = lost.pop();
-    return `${from} blows itself up${last ? `, taking ${lost.length ? `${lost.join(", ")} and ` : ""}${last} along` : ""}`;
+    return `${from} blows itself up${lost.length ? `, taking ${list(lost, "and")} along` : ""}`;
   }
   if (power === "teleport") return `${from} teleports to ${at(m.to)}`;
   if (power) return `${from} uses its power to ${POWERS[power].verb} a ${name((m.captured ?? m.target)?.id ?? m.resurrectPieceId)} on ${at(m.to)}`;
