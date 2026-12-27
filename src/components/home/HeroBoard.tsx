@@ -28,7 +28,7 @@ const left = (c: number) => `${(c / 7) * 100}%`;
 const top = (r: number) => `${(r / 3) * 100}%`;
 
 /** A few moves that play by themselves, to show what the game is. It stands in
- *  for the finished clip. With animations off it's a still picture. */
+ *  where HeroClip can't play. With animations off it's a still picture. */
 export function HeroBoard() {
   const moving = useAnimations();
   const [move, setMove] = useState(0);

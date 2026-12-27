@@ -267,18 +267,24 @@ export type Database = {
           id: string
           like_count: number
           play_count: number
+          rating_count: number
+          rating_sum: number
         }
         Insert: {
           comment_count?: number
           id: string
           like_count?: number
           play_count?: number
+          rating_count?: number
+          rating_sum?: number
         }
         Update: {
           comment_count?: number
           id?: string
           like_count?: number
           play_count?: number
+          rating_count?: number
+          rating_sum?: number
         }
         Relationships: []
       }
@@ -779,6 +785,42 @@ export type Database = {
           },
         ]
       }
+      game_ratings: {
+        Row: {
+          builtin_id: string | null
+          created_at: string
+          game_id: string | null
+          id: string
+          note: string
+          prisms: number
+          updated_at: string
+          user_id: string
+          why: string | null
+        }
+        Insert: {
+          builtin_id?: string | null
+          created_at?: string
+          game_id?: string | null
+          id?: string
+          note?: string
+          prisms: number
+          updated_at?: string
+          user_id: string
+          why?: string | null
+        }
+        Update: {
+          builtin_id?: string | null
+          created_at?: string
+          game_id?: string | null
+          id?: string
+          note?: string
+          prisms?: number
+          updated_at?: string
+          user_id?: string
+          why?: string | null
+        }
+        Relationships: []
+      }
       game_opponents: {
         Row: {
           game_id: string
@@ -1241,6 +1283,8 @@ export type Database = {
           like_count: number
           name: string
           play_count: number
+          rating_count: number
+          rating_sum: number
           remixed_from_id: string | null
           slug: string
           tutorial: Json | null
@@ -1260,6 +1304,8 @@ export type Database = {
           like_count?: number
           name: string
           play_count?: number
+          rating_count?: number
+          rating_sum?: number
           remixed_from_id?: string | null
           slug: string
           tutorial?: Json | null
@@ -1279,6 +1325,8 @@ export type Database = {
           like_count?: number
           name?: string
           play_count?: number
+          rating_count?: number
+          rating_sum?: number
           remixed_from_id?: string | null
           slug?: string
           tutorial?: Json | null
