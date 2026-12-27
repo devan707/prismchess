@@ -39,7 +39,7 @@ const lines = (list, tag = "p") => list.map((l, i) => `<${tag} style="--i:${i}">
 const pic = (n, cls = "") => `<img src="${HOST.art["big-" + n]}" alt="" class="${cls}">`;
 /** The treasure is the chest of the level: what you carry out is what you win. */
 const loot = () => `chest-${level}`;
-const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
+const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war-sword", "hero2")}${pic("wiz", "hero3")}</div>`;
 /** A painted portrait, for a quest that has them (see faces in dungeons.js). */
 const portrait = n => `<img class="face" src="${HOST.art["face-" + n]}" alt="">`;
 /** The painted opening of a quest that has one (see opening in dungeons.js): four pictures the camera drifts over, a line for each, then the title.

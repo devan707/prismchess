@@ -20,7 +20,9 @@ const face = k => THING[drawnAs(k)] ? `<span class="thingpic">${THING[drawnAs(k)
 /** What's written about a piece. The Crossbowman is another man on the levels where he paces at the gate. */
 const wordsOf = kind => { const w = WORDS[kind]; return kind === "bow" && w.beam && D.GUARDS.some(x => x.beam) ? { ...w, ...w.beam } : w; };
 const wordsFor = p => wordsOf(PIC[D.kindOf(p)]), nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
-const img = (n, cls = "") => `<img src="${HOST.art[n === "chest" ? `chest-${level}` : n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
+/** The Warrior's piece carries a sword as soon as he has one. */
+const artOf = n => n === "chest" ? `chest-${level}` : n === "war" && (ARMS < 0 || (G && armed(shown()))) ? "war-sword" : n;
+const img = (n, cls = "") => `<img src="${HOST.art[artOf(n)]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
 const calm = HOST.calm;
 let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, lesson = null, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
 
