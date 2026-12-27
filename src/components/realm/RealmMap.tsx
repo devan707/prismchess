@@ -78,7 +78,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
                   <Link key={s.quest} to="/quests/$id" params={{ id: s.quest }} tabIndex={-1} aria-hidden
                     className="absolute z-[3] -translate-x-1/2 whitespace-nowrap pb-2 pt-1 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10]"
                     style={{ left: w((s.col + 0.5) * U), top: `calc(100% - ${w(s.row * RH)})` }}>
-                    <span className="block font-display text-lg font-bold leading-tight">{questOf(s.quest)!.name}</span>
+                    <span className="block font-display text-[clamp(14px,4.4cqw,18px)] font-bold leading-tight">{questOf(s.quest)!.name}</span>
                     {best && <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-tight text-[#dfe5ec]"><Check className="h-4 w-4 text-[#a9dfc0]" /> Won on {LEVEL_NAMES[best]}</span>}
                   </Link>
                 );
@@ -90,7 +90,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
       <div className="pointer-events-none sticky bottom-0 z-20 -mt-24 bg-[linear-gradient(transparent,rgb(12_17_19/0.92)_55%,#0c1113)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10">
         <div className="mx-auto flex h-13 max-w-[448px] items-center justify-center">
           {next ? (
-            <Link to="/quests/$id" params={{ id: next }} className="prism-main pointer-events-auto flex h-full w-full items-center justify-center rounded-sm px-3 font-display text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <Link to="/quests/$id" params={{ id: next }} className="prism-main on-dark pointer-events-auto flex h-full w-full items-center justify-center rounded-sm px-3 font-display text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
               {progress?.begun.includes(next) ? "Carry on" : "Play"} {questOf(next)!.name}
             </Link>
           ) : progress && (
