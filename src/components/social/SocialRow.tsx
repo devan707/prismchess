@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Heart, MessageSquare, Play, Share2 } from "@/components/icons";
 import { ScoreMark } from "@/components/social/Prisms";
 import { pageOf, postKey, short, type Counts, type Post } from "@/lib/post";
+import { scoreOf } from "@/lib/rating";
 import { like, openComments, openShare, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,7 @@ export function SocialRow({ post, given, off, tight, narrow = tight, share = tru
   off?: boolean;
   /** For a narrow card: closer together. */
   tight?: boolean;
-  /** No room for a fifth thing, so the score stands above the others. A tight one always is. */
+  /** No room for a fifth thing, so the score and the plays stand above the others. A tight one always is. */
   narrow?: boolean;
   share?: boolean;
   /** On its own page, the comments are right there. */
@@ -31,9 +32,16 @@ export function SocialRow({ post, given, off, tight, narrow = tight, share = tru
   children?: ReactNode;
 }) {
   const { comments, plays, score } = usePost(post, given);
+  const above = narrow && !!score && !!scoreOf(score);
+  const played = plays > 0 && (
+    <span className={cn("inline-flex h-11 items-center gap-1 px-1 text-sm tabular-nums text-muted-foreground", tight && "gap-0.5 px-0 text-xs", above && "h-auto px-0 text-xs")}>
+      <Play className={tight ? "h-3 w-3" : "h-3.5 w-3.5"} aria-hidden /> {short(plays)}
+      <span className="sr-only">{plays === 1 ? "play" : "plays"}</span>
+    </span>
+  );
   return (
-    <div data-social={postKey(post)} className={cn("flex items-center justify-between pb-1", narrow && "flex-wrap", tight ? "px-1" : "px-1.5", className)}>
-      {narrow && <ScoreMark score={score} className="basis-full px-1.5 pt-1.5 text-xs" />}
+    <div data-social={postKey(post)} className={cn("flex items-center justify-between pb-1", above && "flex-wrap", tight ? "px-1" : "px-1.5", className)}>
+      {above && <div className="flex basis-full items-center justify-between px-1.5 pt-1.5"><ScoreMark score={score} className="text-xs" />{played}</div>}
       <HeartButton post={post} given={given} className={tight ? TIGHT : undefined} />
       {!off && (
         <button
@@ -45,12 +53,7 @@ export function SocialRow({ post, given, off, tight, narrow = tight, share = tru
           <MessageSquare className="h-[1.125rem] w-[1.125rem]" aria-hidden /> {comments > 0 && short(comments)}
         </button>
       )}
-      {plays > 0 && (
-        <span className={cn("inline-flex h-11 items-center gap-1 px-1 text-sm tabular-nums text-muted-foreground", tight && "gap-0.5 px-0 text-xs")}>
-          <Play className={tight ? "h-3 w-3" : "h-3.5 w-3.5"} aria-hidden /> {short(plays)}
-          <span className="sr-only">{plays === 1 ? "play" : "plays"}</span>
-        </span>
-      )}
+      {!above && played}
       {!narrow && <ScoreMark score={score} className="h-11 px-1" />}
       {children}
       {share && (
