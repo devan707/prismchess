@@ -1,3 +1,4 @@
+import { knownPower } from "./powers";
 import type { Offset, PieceDef, PieceId, SlideDir } from "./types";
 
 const ROOK_DIRS: SlideDir[] = [
@@ -344,6 +345,6 @@ export const ALL_BUILTIN_IDS: PieceId[] = [...STANDARD_PIECE_IDS, ...BUILTIN_CUS
 export function buildRegistry(custom: PieceDef[] = []): Record<PieceId, PieceDef> {
   const reg: Record<PieceId, PieceDef> = {};
   for (const id of ALL_BUILTIN_IDS) reg[id] = PIECE_LIBRARY[id];
-  for (const p of custom) reg[p.id] = p;
+  for (const p of custom) reg[p.id] = p.power && !knownPower(p.power) ? { ...p, power: undefined } : p;
   return reg;
 }

@@ -64,6 +64,7 @@ export function boardCode(design: Design): string {
     p.royal,
     p.facesForward,
     p.immobile,
+    ...(p.power || p.promotes ? [p.power, p.promotes] : []),
   ]);
   const text = JSON.stringify(
     [

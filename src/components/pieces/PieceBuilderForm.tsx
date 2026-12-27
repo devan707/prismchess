@@ -30,13 +30,15 @@ import {
   type StepDirRel,
 } from "@/game/customMovement";
 import { PieceReachPreview } from "./PieceReachPreview";
+import { FarSide, giftError, PowerStep } from "./PowerFields";
 import { PieceTestBoard } from "./PieceTestBoard";
 import { HowItMoves } from "./HowItMoves";
 import { AlsoLike, MAX_OPTIONS } from "./AlsoLike";
 import { StartFrom } from "./StartFrom";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
-import type { PieceDef } from "@/game/types";
+import type { Power } from "@/game/powers";
+import type { PieceDef, PieceId } from "@/game/types";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
 import { PieceSounds } from "@/components/fx/PieceSounds";
 import type { PieceFx } from "@/fx/types";
@@ -84,7 +86,7 @@ const MAX_STEPS = 4;
 
 /** A way made of two or more steps goes a set distance and jumps over whatever is between. */
 const asPlayed = (o: MoveOption): MoveOption =>
-  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, exact: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
+  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, exact: undefined, over: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
 
 function buildPieceDef(opts: {
   id: string;
@@ -93,6 +95,8 @@ function buildPieceDef(opts: {
   emoji: string;
   options: MoveOption[];
   ranged: RangedAttack;
+  power?: Power;
+  promotes?: PieceId[];
   pointsOverride?: number;
 }): PieceDef | { error: string } {
   if (!opts.options.length) return { error: "Add at least one way to move." };
@@ -115,6 +119,8 @@ function buildPieceDef(opts: {
   if (opts.ranged.enabled && (ranged.spec.leaps?.length ?? 0) > 0) {
     def.rangedCapture = { spec: ranged.spec, timing: opts.ranged.timing };
   }
+  if (opts.power) def.power = opts.power;
+  if (opts.promotes?.length) def.promotes = opts.promotes;
   if (opts.pointsOverride != null) def.pointsOverride = opts.pointsOverride;
   // Persist the editable source for the ranged attack so re-editing later
   // can restore the exact direction/range bands. Ignored by the engine.
@@ -153,7 +159,7 @@ const EMPTY: PieceFields = {
 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
-  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.options, f.ranged, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
+  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.options, f.ranged, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture, f.power, f.promotes]);
 
 /** The form, filled in with what was left unsaved the last time. */
 export function PieceBuilderForm(props: Props) {
@@ -200,6 +206,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       : initDef?.rangedCapture
         ? { ...defaultRangedAttack(), enabled: true, timing: initDef.rangedCapture.timing }
         : defaultRangedAttack(),
+    power: initDef?.power,
+    promotes: initDef?.promotes,
     overrideEnabled: initDef?.pointsOverride != null,
     overridePts: initDef?.pointsOverride ?? 3,
     fx: initDef?.fx,
@@ -225,6 +233,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [chosen, setOptions] = useState<MoveOption[]>(start.options);
   const options = useMemo(() => chosen.map(asPlayed), [chosen]);
   const [ranged, setRanged] = useState<RangedAttack>(start.ranged);
+  const [power, setPower] = useState<Power | undefined>(start.power);
+  const [promotes, setPromotes] = useState<PieceId[] | undefined>(start.promotes);
   const [overrideEnabled, setOverrideEnabled] = useState(start.overrideEnabled);
   const [overridePts, setOverridePts] = useState<number>(start.overridePts);
   const [fx, setFx] = useState<PieceFx | undefined>(start.fx);
@@ -256,7 +266,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [resumed, setResumed] = useState(!!draft);
   const clean = useRef(snapshot(opened, false));
   const changed = useRef(false);
-  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, overrideEnabled, overridePts, fx, abilityRequest, start: madeFrom };
+  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, power, promotes, overrideEnabled, overridePts, fx, abilityRequest, start: madeFrom };
   const now = snapshot(fields, !!art);
   const [artText, setArtText] = useState<string | undefined>(draft?.picture);
   useEffect(() => {
@@ -296,10 +306,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     if (iconMode === "upload" && !picture) return "Add your picture, or pick a look from the library.";
     if (optionError) return optionError;
     if (compiledRanged.error) return compiledRanged.error;
-    return null;
-  }, [name, emoji, look, iconMode, picture, optionError, compiledRanged]);
+    return giftError(power, promotes);
+  }, [name, emoji, look, iconMode, picture, optionError, compiledRanged, power, promotes]);
 
   const previewDef: PieceDef = {
+    facesForward: true,
     id,
     fx,
     name: name || "New piece",
@@ -312,6 +323,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     rangedCapture: ranged.enabled && (compiledRanged.spec.leaps?.length ?? 0) > 0
       ? { spec: compiledRanged.spec, timing: ranged.timing }
       : undefined,
+    ...(power ? { power } : {}),
+    ...(promotes?.length ? { promotes } : {}),
   };
 
   const estimatedPts = useMemo(() => estimatePiecePoints(previewDef), [previewDef]);
@@ -386,6 +399,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     }))) return;
     const filled = startFields(next);
     setOptions(filled.options);
+    setPromotes(filled.promotes);
     if (!ownLook({ look, emoji, iconMode }, madeFrom, !!picture)) {
       setLook(filled.look);
       setEmoji(filled.emoji);
@@ -397,7 +411,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   /** The piece as it goes into a game, without a picture that still has to be uploaded. */
   const finished = (): PieceDef | null => {
     const def = buildPieceDef({
-      id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged,
+      id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged, power, promotes,
       pointsOverride: overrideEnabled ? overridePts : undefined,
     });
     if ("error" in def) { toast.error(def.error); return null; }
@@ -494,6 +508,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         setIconMode(EMPTY.iconMode); setLook(undefined); setArt(null); setKept(null);
         setOptions(EMPTY.options);
         setRanged(EMPTY.ranged);
+        setPower(undefined);
+        setPromotes(undefined);
         setOverrideEnabled(EMPTY.overrideEnabled);
         setOverridePts(EMPTY.overridePts);
         setAbilityRequest(EMPTY.abilityRequest);
@@ -631,6 +647,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
               </details>
             </>
           ) : ways}
+          <FarSide value={promotes} onChange={setPromotes} />
         </section>
 
         {/* Ranged attack */}
@@ -751,19 +768,21 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           )}
         </section>
 
+        <PowerStep step={onUse ? 4 : 5} value={power} onChange={setPower} />
+
         {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
         {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}
 
         {/* Special request (ability or general) */}
         {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">7. Ask for something new (optional)</h2>
+          <h2 className="title-section">8. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
             A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
           </p>
           <Textarea
             value={abilityRequest}
             onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))}
-            placeholder="Once per game, it brings back a pawn next to it."
+            placeholder="It can freeze a piece next to it for a turn."
             maxLength={800}
             rows={3}
           />
@@ -1023,7 +1042,7 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             onChange={(e) => {
               const v = e.target.value;
               const distance = v === "unlimited" ? "unlimited" : Number(v);
-              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined });
+              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined, over: undefined });
             }}
           >
             <option value="1">1 square</option>
@@ -1037,7 +1056,7 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             <input
               type="checkbox"
               checked={step.jumps}
-              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined })}
+              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined, over: undefined })}
             />
             Jumps over pieces
           </label>
@@ -1057,6 +1076,16 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop after ${step.distance === 2 ? "1 square" : "1 or 2 squares"}.`}
           </p>
         </div>
+      )}
+      {!several && step.jumps && (step.distance === 2 || step.distance === 3) && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={!!step.over}
+            onChange={(e) => onChange({ over: e.target.checked || undefined })}
+          />
+          Only when there's a piece to jump over
+        </label>
       )}
     </div>
   );
