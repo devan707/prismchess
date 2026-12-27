@@ -34,7 +34,8 @@ export function LessonFrame({ title, at, of, skip = "Skip", onSkip, onBack, say,
         </div>
       </header>
       <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-3 pb-6 pt-4">
-        <div role="status" className="space-y-1 px-1">
+        {/* Room for three lines, so the board stays put when the words change. */}
+        <div role="status" className="min-h-[4.75rem] space-y-1 px-1">
           <p className="text-xl font-semibold leading-snug text-balance">{say}</p>
           <p className="text-[0.95rem] leading-snug text-muted-foreground">{line}</p>
         </div>
