@@ -45,7 +45,7 @@ export function questPage(host: QuestHost): string {
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
   const css = style.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
-  const code = [front, engine, dungeons, words, scenes, game].map(script).join("\n").replace("let v = 0, n = 0, far = 0, next = -1;", "let v = 0, n = 0, far = 0, next = -1; if (w.first >= 0 && !has(g, 0)) v -= 1500; if (w.first >= 0 && has(g, 0) && !has(g, w.first)) { const q = cells.find(s => g.b[s] === WAR) ?? -1; if (q >= 0) v -= 150 + (w.via >= 0 && !has(g, w.via) ? dist[THINGS[w.via].s][q] + dist[THINGS[w.first].s][THINGS[w.via].s] + 1 : dist[THINGS[w.first].s][q]) * 45; }") + AUTO;
+  const code = [front, engine, dungeons, words, scenes, game].map(script).join("\n").replace("let v = 0, n = 0, far = 0;", "let v = 0, n = 0, far = 0; if (w.first >= 0 && !has(g, 0)) v -= 1500; if (w.first >= 0 && has(g, 0) && !has(g, w.first)) { const q = cells.find(s => g.b[s] === WAR) ?? -1; if (q >= 0) v -= 150 + (w.via >= 0 && !has(g, w.via) ? dist[THINGS[w.via].s][q] + dist[THINGS[w.first].s][THINGS[w.via].s] + 1 : dist[THINGS[w.first].s][q]) * 45; }") + AUTO;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
