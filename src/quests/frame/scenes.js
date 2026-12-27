@@ -57,10 +57,11 @@ function landedScene(quest) {
   hear("lightning", .6); setTimeout(() => { hear("explosion", .7); hear("fire-breath", .7); if (!still) document.getElementById("app").classList.add("quake"); }, still ? 0 : 820);
   return scene(`<div class="fire"></div><div class="dive">${pic("dra")}</div><h2>${quest.story.landed[0]}</h2><p>${quest.story.landed[1]}</p>`, "moment landed", 4200).then(() => document.getElementById("app").classList.remove("quake"));
 }
-/** Somebody was let out of a cell. */
-function freedScene(quest, who) {
+/** Somebody was let out of a cell. `last`: that was all there was to do, so on to the gate. */
+function freedScene(quest, who, last) {
+  const [head, line] = last ? quest.story.freedLast : quest.story.freed;
   hear("sparkle");
-  return scene(`<div class="beam">${pic(who)}</div><h2>${quest.story.freed[0]}</h2><p>${quest.story.freed[1]}</p>`, "moment lifted", 2800);
+  return scene(`<div class="beam">${pic(who)}</div><h2>${head}</h2><p>${line}</p>`, "moment lifted", 2800);
 }
 /** The first guard fell, and somebody rings the bell. */
 const BELL = `<svg class="bell" viewBox="0 0 100 100"><path d="M50 8a7 7 0 0 1 7 7v3c15 3 23 16 23 32 0 18 4 24 11 31H9c7-7 11-13 11-31 0-16 8-29 23-32v-3a7 7 0 0 1 7-7z" fill="#e9a93c" stroke="#3a2205" stroke-width="3"/><path d="M34 32c-5 8-6 17-6 28" stroke="#ffe7ae" stroke-width="4"/><path d="M40 84a10 10 0 0 0 20 0z" fill="#a96a17" stroke="#3a2205" stroke-width="3"/></svg>`;

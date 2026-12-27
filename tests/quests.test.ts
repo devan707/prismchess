@@ -156,7 +156,7 @@ test("without his sword the Warrior takes nobody, with it he does", () => {
   expect(takes()).toBe(true);
 });
 
-test("nobody leaves alone: the gate opens once the Archer is free, and one hero lost is the end", () => {
+test("nobody leaves alone: the gate opens once the Warrior has his sword and the Archer is free, and one hero lost is the end", () => {
   const g = go([[9, 1]]);
   g.b.fill(0); g.b[at(1, 4)] = D.WAR;
   const out = () => D.moves(g).find((m: number) => D.dec(m).to === D.DOOR);
@@ -165,6 +165,8 @@ test("nobody leaves alone: the gate opens once the Archer is free, and one hero 
   D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(6, 7))!);
   expect(g.b[at(6, 8)]).toBe(D.ARC);
   g.turn = 0; g.b[at(6, 7)] = 0; g.b[at(1, 4)] = D.WAR;
+  expect(out()).toBeUndefined();
+  g.got |= 1 << D.THINGS.findIndex((t: any) => t.arms);
   D.play(g, out()!);
   expect(D.over(g)).toBe(0);
   const lost = D.clone(g); lost.b[at(6, 8)] = 0;

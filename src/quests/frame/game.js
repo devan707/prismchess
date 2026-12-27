@@ -137,11 +137,12 @@ const stage = () => done() ? 0 : !G.lifted ? 1 : G.lifted <= GUEST.after ? 2 : 3
 /** The same for a quest where everybody has to get out. */
 function idleEscape() {
   const T = D.THINGS, got = f => T.every((t, i) => !t[f] || D.has(G, i)), clock = !past.length && CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : "";
-  if (G.out) return `Your ${G.out & 2 ? "Archer" : "Warrior"} is out. Now get the ${G.out & 2 ? "Warrior" : "Archer"} to the gate`;
+  if (G.out) return `Your ${G.out >> D.WAR & 1 ? "Warrior" : "Archer"} is out. Now get the ${G.out >> D.WAR & 1 ? "Archer" : "Warrior"} to the gate`;
   if (!got("opens")) return `${clock}Pick up the loose bar to open your lock`;
   if (!got("frees")) return got("arms") ? "Now free the Archer. Step on his door" : "Get your sword or free the Archer. You choose";
+  if (!got("arms")) return "Now get your sword. The gate won't open without it";
   if (G.lifted) return stage() === 2 ? "Something is coming. Get to the gate!" : "Stay close, and get to the gate!";
-  return got("arms") ? "Get both of you out of the gate" : "Get both of you out, or get your sword first";
+  return "Get both of you out of the gate";
 }
 const idle = () => { if (ESCAPE) return idleEscape(); const c = D.carrier(G), wyrm = D.cells.some(s => G.b[s] === D.DRA); if (c >= 0) return G.b[c] <= 3 ? `Your ${nameOf(G.b[c])} has the chest. ${stage() === 2 ? "Something is coming" : wyrm ? "Get past the dragon!" : "Back to the door!"}` : `The ${nameOf(G.b[c])} is carrying the chest back`; return G.chest !== D.HOME ? "The chest is on the floor. Get it first!" : past.length ? "Your turn" : CLOCK[level] ? `You have ${CLOCK[level] / 60} minutes. Get the chest and bring it back` : "Get the chest and bring it back to the door"; };
 
@@ -188,7 +189,7 @@ async function commit(n) {
   news = line || idle(); keep(); const now = stage();
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
-    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]]); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : "The lock is open"); }
+    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : "The lock is open"); }
   }
   if (now === 2 && before === 1 || now === 3 && before < 3) { // a new stage of the story
     draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === (ESCAPE ? D.ASS : D.DRA)); if (now === 3 && guest) guest.style.visibility = "hidden";
@@ -296,7 +297,7 @@ function card(kind, fromGuide) {
 }
 function ending(won) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = { easy: "normal", normal: "hard" }[level], lost = ESCAPE ? `Your ${G.out & 2 || D.cells.some(s => G.b[s] === D.ARC) ? "Warrior" : "Archer"} was taken on turn ${t}. ${QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
+  const next = { easy: "normal", normal: "hard" }[level], lost = ESCAPE ? `Your ${G.out >> D.ARC & 1 || D.cells.some(s => G.b[s] === D.ARC) ? "Warrior" : "Archer"} was taken on turn ${t}. ${QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
   sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
     : `${img(ESCAPE ? "ske" : "chest")}<h2>${late ? "Time's up" : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
   $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="word"><span>What did you think?</span><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
