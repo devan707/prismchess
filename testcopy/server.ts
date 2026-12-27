@@ -245,12 +245,9 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/discover", "1. The Community feed", "You're Test Player. Posts, new games and pieces, comments, and someone to play."],
-  ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f101", "2. A post with a puzzle", "Find the winning move, react, and answer a reply."],
-  ["/players?as=1&to=/forum/new", "3. Write a post", "New: add up to four pictures, or paste a YouTube link. The feed has samples of both."],
-  ["/players?as=2&to=/discover", "4. The same feed as someone else", "You're Mossy Rook, who made some of what's in it."],
-  ["/players?as=out&to=/discover", "5. Without an account", "Read everything and play the boards. Posting and reacting ask you to sign in."],
-  ["/quiet", "6. A quiet day", "Nobody has posted, so the game of the day comes first."],
+  ["/players?as=1&to=/", "1. Home, as a player", "The new boards card is low on the page, just above 3D chess. The question is in the Forum list too."],
+  ["/players?as=out&to=/", "2. Home, as a visitor", "The same card, in the same place."],
+  ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f204", "3. The question in the forum", "Where the card's button goes. The video plays inside it."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use. <a href="/quiet?back=1">End the quiet day</a></p>`);
 async function startAt(u: URL): Promise<Response> {
@@ -469,6 +466,7 @@ async function picturePosts() {
   await post(f("1"), "2", "Got the chest out alive", "Third try, on Medium. The Archer did most of the work.", 20, [raid, knight, banner]);
   await post(f("2"), "8", "The video that got me started", "Worth the ten minutes.\n\nhttps://www.youtube.com/watch?v=M7lc1UVf-VE", 50, []);
   await post(f("3"), "1", "My first raid", "Going back in on Hard tomorrow.", 90, [raid]);
+  await post(f("4"), "9", "Would you play chess in a cube?", "New board shapes are coming to Prism Chess. None of them is built yet, so I want to hear which one you would play first.\n\nhttps://www.youtube.com/shorts/DcyFu4-Jhqk\n\nThe cube in the video is one idea. It's made of 64 small cubes, light and dark in every direction.\n\nA hexagon, a round board and a sphere are also on my list. Or is there a shape I haven't thought of?", 5, []);
   await add(madeUp("3"), null, knight, "pending");
 }
 await picturePosts().catch((e) => console.error("picture posts:", e.message));
