@@ -59,6 +59,13 @@ export function usePromptTurn(id: Prompt, want: Wants): boolean {
   return useSyncExternalStore(subscribe, () => now === id, () => false) && want === true;
 }
 
+/** A whole first game lies between a box closed before it and the next one, so that one doesn't
+ *  have to wait for another visit. */
+export function boxMayAskAgain() {
+  try { sessionStorage.removeItem(BOX_KEY); } catch { /* storage blocked */ }
+  decide();
+}
+
 /** Call when a player closes or answers one. */
 export function promptClosed(id: Prompt) {
   if (BOXES.includes(id)) {

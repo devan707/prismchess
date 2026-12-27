@@ -11,7 +11,7 @@ const store = {
 };
 beforeEach(() => {
   kept.clear();
-  Object.assign(globalThis, { localStorage: store, window: globalThis.window ?? globalThis });
+  Object.assign(globalThis, { localStorage: store, sessionStorage: store, window: globalThis.window ?? globalThis });
 });
 
 test("the letter waits for a first finished game", () => {
@@ -21,6 +21,15 @@ test("the letter waits for a first finished game", () => {
   expect(finishedFirstGame()).toBe(false);
   noteFinished();
   expect(finishedFirstGame()).toBe(true);
+});
+
+test("a box closed before that game doesn't hold the letter back", () => {
+  store.setItem("pc:boxClosed", "1");
+  noteFinished();
+  expect(store.getItem("pc:boxClosed")).toBeNull();
+  store.setItem("pc:boxClosed", "1"); // closed after it
+  noteFinished();
+  expect(store.getItem("pc:boxClosed")).toBe("1");
 });
 
 test("someone who had finished games before this isn't greeted as new", () => {
