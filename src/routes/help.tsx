@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BookOpen, Play } from "@/components/icons";
+import { BookOpen, Crown, Play } from "@/components/icons";
+import { lessonFor } from "@/game/lessons";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -83,7 +84,7 @@ function HelpPage() {
                   <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
                 )}
                 {step.id === "invent" && (
-                  <Button asChild variant="outline"><Link to="/pieces/new">Make a piece</Link></Button>
+                  <Button asChild variant="outline"><Link to="/learn" search={{ again: true }}>Learn in 3 lessons</Link></Button>
                 )}
               </li>
             ))}
@@ -97,7 +98,7 @@ function HelpPage() {
               Prism Chess lets you play chess variants: the built-in games, and ones you make yourself.
             </p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
+              <li>The first time you open a game, it shows you its pieces and rules.</li>
               <li>Tap any piece during a game to see where it can go and what it does. Moves, looks and sound are under <strong>Options</strong>.</li>
               <li>Tap <strong>Create</strong> to make your own game. Start from standard chess, change a piece or two, name it and play.</li>
               <li>You can replay any tutorial here at any time.</li>
@@ -156,6 +157,9 @@ function HelpPage() {
                   <Button variant="outline" onClick={() => viewBuiltin(g)}>
                     <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                   </Button>
+                  {lessonFor(`builtin:${g.id}`) && (
+                    <Button asChild variant="outline"><Link to="/learn" search={{ game: g.id }}><Crown className="mr-1 h-4 w-4" /> Lesson</Link></Button>
+                  )}
                   <Button asChild><Link {...startOf(`builtin:${g.id}`)}>
                     <Play className="mr-1 h-4 w-4" /> Play
                   </Link></Button>
