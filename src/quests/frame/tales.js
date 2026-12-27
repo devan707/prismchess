@@ -47,15 +47,15 @@ export const PAINTED = {
   // Back from his look back, as close as before it.
   "fallen-after": { file: "tale-raid-fall", from: [490, 540, 1.2], to: [488, 528, 1.25] },
   "fallen-alone-after": { file: "tale-raid-fall-alone", from: [400, 470, 1.7], to: [400, 462, 1.75] },
-  // At the mountain's gate, with his brother. TODO: these three are stand-ins until look-gate-1, -2 and -3 are painted.
-  "at-the-gate": { file: "tale-begin-video-4-gate", from: [540, 690, 1.06], to: [540, 600, 1.2] },
-  "in-the-dark": { file: "tale-raid-father", from: [270, 480, 1.7], to: [270, 430, 1.86] },
-  "made-to-guard": { file: "tale-begin-video-5-trust", from: [540, 600, 1.2], to: [540, 540, 1.34] },
+  // At the mountain's gate, with his brother.
+  "at-the-gate": { file: "tale-look-gate-1", to: [600, 600, 1.14] },
+  "in-the-dark": { file: "tale-look-gate-2", to: [551, 600, 1.12] },
+  "made-to-guard": { file: "tale-look-gate-3", from: [545, 700, 1.05], to: [550, 690, 1.18] },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
-  // TODO: gets the princess in the doorway, under the same name.
-  study: { file: "tale-begin-2-brothers-room" },
+  // The princess hears it from the doorway: it's her who remembers this.
+  study: { file: "tale-look-room" },
   // The courtyard, one pair at a time, so it's clear who is spoken to.
   "yard-queen": { file: "tale-begin-3a-queen", from: [530, 620, 1.04], to: [520, 540, 1.14] },
   "yard-princess": { file: "tale-begin-3b-princess", from: [580, 620, 1.06], to: [640, 520, 1.18] },
