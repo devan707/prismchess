@@ -42,7 +42,11 @@ export const PAINTED = {
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
   study: { file: "tale-begin-2-brothers-room" },
-  courtyard: { file: "tale-begin-3-courtyard" },
+  // The courtyard, one pair at a time, so it's clear who is spoken to. Closer
+  // views of one painting until begin-3a-queen, 3b-princess and 3c-warrior land.
+  "yard-queen": { file: "tale-begin-3-courtyard", from: [290, 400, 1.6], to: [270, 360, 1.76] },
+  "yard-princess": { file: "tale-begin-3-courtyard", from: [560, 400, 1.6], to: [600, 370, 1.72] },
+  "yard-warrior": { file: "tale-begin-3-courtyard", from: [820, 390, 1.6], to: [850, 350, 1.76] },
   // Stands in for begin-5-hawk, which is still being painted.
   hawk: { file: "tale-begin-4-raven", from: [660, 600, 1.18], to: [700, 560, 1.34] },
   ride: { file: "tale-begin-4-raven", from: [420, 620, 1.04], to: [660, 600, 1.18] },
@@ -122,7 +126,9 @@ export const TALES = {
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },
       { pic: "study", lines: [["king", "Then I'll bring it back. Send for the Wizard, brother."], ["brother", "My raven leaves tonight."]] },
-      { pic: "courtyard", lines: [["queen", "Come home before dark."], ["king", "Daughter, stay by your mother."], ["king", "Warrior, keep them both safe."]] },
+      { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
+      { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },
+      { pic: "yard-warrior", lines: [["king", "Warrior, keep them both safe."], ["warrior", "With my life, my king."]] },
       { pic: "ride", lines: [[QUIET]] },
       { pic: "hawk", lines: [["princess", "His raven never left."], ["princess", "Find the Wizard."]] },
     ],
