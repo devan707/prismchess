@@ -59,6 +59,7 @@ export const PAINTED = {
   "long-2": { file: "tale-begin-video-2-day-and-night" },
   "long-3": { file: "tale-begin-video-3-dragon" },
   "long-4": { file: "tale-begin-video-4-gate" },
+  "long-5": { file: "tale-begin-2-brothers-room" },
   // On their own, for when somebody in the painting has fallen.
   "the-princess": { file: "face-princess" },
   "the-warrior": { file: "face-armed" },
@@ -127,19 +128,22 @@ export const TALES = {
   // On the map, with no play. The first is there for whoever wants it, the second lies between The Road and The Gate.
   beginning: {
     name: "How it began",
-    film: { title: 17.4, end: 20, shots: [
+    film: { title: 24.8, end: 27.4, shots: [
       { pic: "long-1", at: 0, from: [540, 640, 1.02], to: [540, 520, 1.16], say: "One prism gave light. The other took it." },
       { pic: "long-2", at: 4.4, from: [500, 620, 1.14], to: [580, 640, 1.02], say: "Together, they made day and night." },
       { pic: "long-3", at: 8.8, from: [580, 700, 1.03], to: [560, 470, 1.2], say: "Then a dragon stole the light." },
       { pic: "long-4", at: 13.2, from: [540, 690, 1.02], to: [540, 560, 1.2], say: "Many went to bring it back. None returned." },
+      // One picture for two lines: the second goes on where the first is when it leaves, at the same pace.
+      { pic: "long-5", at: 17.4, from: [600, 660, 1.2], to: [600, 635, 1.283], say: "The dark one stayed in the castle." },
+      { pic: "long-5", at: 21, from: [600, 638.3, 1.272], to: [600, 599.8, 1.4], say: "The king trusted his brother to guard it." },
     ] },
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },
-      { pic: "study", lines: [["king", "Then I'll bring it back. Send for the Wizard, brother."], ["brother", "My raven leaves tonight."]] },
+      { pic: "study", lines: [["king", "You've kept the Dark Prism safe for years, brother."], ["king", "Now I'll bring back the light. The light needs a wizard too. Send for him."], ["brother", "My raven leaves tonight."]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
       { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },
       { pic: "yard-warrior", lines: [["king", "Warrior, keep them both safe."], ["warrior", "With my life, my king."]] },
-      { pic: "yard-ride", lines: [["king", "Ride with me, brother. We have a dragon to kill."]] },
+      { pic: "yard-ride", lines: [["king", "Ride with me, brother. We have a dragon to kill."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "ride", lines: [[QUIET]] },
       { pic: "hawk-near", lines: [["princess", "His raven never left."]] },
       { pic: "hawk-flies", lines: [["princess", "Fly, my hawk. Find the Wizard."]] },
@@ -151,7 +155,7 @@ export const TALES = {
       { pic: "prisms", lines: [["wizard", "One prism gives light. The other takes it."], ["wizard", "Together, they made day and night."]] },
       { pic: "dragon", lines: [["wizard", "Then a dragon stole the light."], ["princess", "My father rode out to bring it back."]] },
       { pic: "fire", lines: [["princess", "My uncle was supposed to send his raven for you."], ["wizard", "No raven came."], ["princess", "It never left its cage. So I sent my hawk."]] },
-      { pic: "close", lines: [["wizard", "Nights only grow this long when someone uses the Dark Prism."], ["princess", "My uncle keeps it."]] },
+      { pic: "close", lines: [["wizard", "Nights only grow this long when someone uses the Dark Prism."], ["wizard", "It doesn't only take daylight."], ["wizard", "It takes the light out of people, and then they serve whoever holds it."], ["princess", "My uncle keeps it."]] },
       { pic: "wall", lines: [["warrior", "I was on the wall that night. I saw who led the dead."], ["princess", "Don't."], ["warrior", "It was your uncle."]] },
       { pic: "embers", lines: [["princess", "He rode out beside my father."], ["warrior", "And came back without him."]] },
       { pic: "mountain", lines: [["princess", "Then we go where they went."]] },
