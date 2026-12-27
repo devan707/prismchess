@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
 import { ask, askText } from "@/components/ui/ask";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
@@ -703,6 +704,22 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
           )}
         </PlayerStrip>
 
+        {/* Over the page, like the end of a game against the computer: how it ended is further down. */}
+        {moment && (
+          <Dialog open onOpenChange={(open) => { if (!open) setMoment(null); }}>
+            <DialogContent aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()} className="max-w-sm p-4 sm:p-4">
+              <DialogTitle className="sr-only">An awesome moment</DialogTitle>
+              <ShareMoment
+                it={moment} own={moment.own} result={banner} game={async () => ({ source: "multiplayer", id: matchId })}
+                onDone={(id) => {
+                  if (id) { setMomentPost({ topicId: id, title: momentTitle(moment.moment.why, moment.pieces, null) }); toast.success("Your moment is in the feed."); }
+                  setMoment(null);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+
         {match.status === "finished" && (
           <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
             {amPlayer && <ResultPicture outcome={match.result === "draw" ? "draw" : match.result === myColor ? "win" : "loss"} />}
@@ -763,14 +780,6 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
             </div>
             {/* A guest is asked about an account below, and one thing at a time. */}
-            {moment && (
-              <div className="border-t pt-3">
-                <ShareMoment
-                  it={moment} own={moment.own} game={async () => ({ source: "multiplayer", id: matchId })}
-                  onDone={(id) => { setMomentPost(id ? { topicId: id, title: momentTitle(moment.moment.why, moment.pieces, null) } : null); setMoment(null); }}
-                />
-              </div>
-            )}
             {momentPost && <MomentShared {...momentPost} />}
             {amPlayer && !playingAsGuest && moment === null && state.history.length > 0 && <AfterGame matchId={matchId} skip={!present && !aboutGame && !!firstGame.progress} onDone={() => setAboutGame(true)} />}
             {amPlayer && !playingAsGuest && moment === null && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
