@@ -91,7 +91,21 @@ function marks() {
   if (step) { for (const m of step.next) put(D.dec(m), kindOfMark(V, D.dec(m), step.mid)); return out; }
   const list = []; D.movesFrom(G, sel, list);
   for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0) continue; put(m, kindOfMark(G, m, sel)); }
+  if (mine && p === D.WAR) for (const [s, n] of twoSteps(list)) { const m = D.dec(n), k = kindOfMark(G, m, sel); out.set(s, `${k === "m" ? "f" : k}${QUEST.shield !== false && G.chest !== sel ? ` faces" style="--d:${m.dir * 45}deg` : ""}`); }
   return out;
+}
+/** The squares the Warrior reaches with both his steps in one tap, each with the move that takes him there. Never through somebody: taking someone on the first step stays his own choice, one step at a time. */
+function twoSteps(list) {
+  const near = new Set(), best = new Map(); for (const n of list) { const m = D.dec(n); if (m.mid < 0) near.add(m.to); }
+  for (const n of list) { const m = D.dec(n); if (m.mid < 0 || G.b[m.mid] || m.to === m.from || near.has(m.to)) continue; const cost = costOf(n, m), b = best.get(m.to); if (!b || cost < b[0]) best.set(m.to, [cost, n]); }
+  return new Map([...best].map(([s, [, n]]) => [s, n]));
+}
+/** Which way round is best when more than one gets there: where fewest enemies can take him, then with his shield to the nearest one, then the straightest. */
+function costOf(n, m) {
+  const bend = Math.abs(D.near[m.from].indexOf(m.mid) - m.dir), turn = Math.min(bend, 8 - bend); if (PATROL) return turn + (D.GUARDS.some((_, i) => D.light(G, i, []).includes(m.mid)) ? 10 : 0);
+  const g = D.play(D.clone(G), n), foe = D.cells.filter(s => g.b[s] > 3).sort((a, b) => D.dist[a][m.to] - D.dist[b][m.to])[0]; let off = 0;
+  if (foe >= 0) { const a = Math.atan2(foe % 11 - m.to % 11, (m.to / 11 | 0) - (foe / 11 | 0)) * 4 / Math.PI - m.dir, x = (a % 8 + 8) % 8; off = Math.min(x, 8 - x); }
+  return D.moves(g, true).filter(x => D.dec(x).to === m.to).length * 100 + off * 10 + turn;
 }
 function kindOfMark(V, m, from) {
   if (m.kind === D.SHOOT) return "s"; if (m.kind === D.LIFT) return "r";
@@ -104,12 +118,19 @@ const mood = (V, i) => V.men[i * 6 + 2], lost = (V, i) => mood(V, i) === D.CHASE
 const looks = (V, i) => V.men[i * 6 + 3] > 1 || V.men[i * 6] === V.men[i * 6 + 5] ? FLOOR().quits + 1 - V.men[i * 6 + 3] : 0;
 /** Over a guard: ! yellow while he shouts, ! red while he sees you, ? once he's lost you, and then how many turns he still looks. */
 const sign = (V, i) => { const m = mood(V, i); return lost(V, i) ? `<svg class="mark lost" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.8"/><text x="10" y="14.7">${looks(V, i) || "?"}</text></svg>` : m === D.NOTICED || m === D.CHASE ? `<svg class="mark${m === D.CHASE ? " hot" : ""}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.8"/><path d="M10 5v6M10 14.6v.1"/></svg>` : ""; };
-/** The lantern in his hand, held out the way he looks, on his right side. */
-const lantern = d => { const [y, x] = [[-1, 0], [0, 1], [1, 0], [0, -1]][d >> 1]; return `<svg class="lamp" style="left:${50 + x * 26 - y * 30}%;top:${54 + y * 22 + x * 26}%" viewBox="0 0 20 24"><path class="ring" d="M6 7a4 4.6 0 0 1 8 0"/><path class="iron" d="M5 7h10l1.4 2.6H3.6zM3.6 19h12.8v2.6H3.6z"/><path class="glass" d="M4.8 9.6h10.4V19H4.8z"/><path class="flame" d="M10 11c2 2.2 2.6 3.4 2.6 4.6a2.6 2.6 0 0 1-5.2 0C7.4 14.4 8 13.2 10 11z"/></svg>`; };
-/** The light his lantern throws: a triangle, cut off where he can't see. */
+/** Where his lantern hangs, measured from the middle of his square: straight in front of him, so the light comes out of it evenly. */
+const lampAt = d => { const [y, x] = [[-1, 0], [0, 1], [1, 0], [0, -1]][d >> 1]; return [x * .38, .03 + y * .37]; };
+const lampStyle = d => { const [x, y] = lampAt(d); return `left:${50 + x * 100}%;top:${50 + y * 100}%`; };
+const lantern = d => `<svg class="lamp" style="${lampStyle(d)}" viewBox="0 0 20 24"><path class="ring" d="M6 7a4 4.6 0 0 1 8 0"/><path class="iron" d="M5 7h10l1.4 2.6H3.6zM3.6 19h12.8v2.6H3.6z"/><path class="glass" d="M4.8 9.6h10.4V19H4.8z"/><path class="flame" d="M10 11c2 2.2 2.6 3.4 2.6 4.6a2.6 2.6 0 0 1-5.2 0C7.4 14.4 8 13.2 10 11z"/></svg>`;
+/** The light of his lantern: one clean triangle, or a long thin one for the pacing Crossbowman. It covers the middle of every square he sees and of no other. Only walls, bars and whoever stands in the way cut it off. */
 function cone(V, i) {
-  const s = V.men[i * 6], lit = D.light(V, i, []), slim = D.GUARDS[i].beam; if (s < 0 || !lit.length) return ""; const d = D.facing(V, i), x = s % 11 + .5, y = (s / 11 | 0) + .5, far = Math.max(...lit.map(t => Math.max(Math.abs((t / 11 | 0) + .5 - y), Math.abs(t % 11 + .5 - x)))) + .5, up = after2(V, i) && FLOOR().raised, w = slim ? .3 : up ? far : (far - 1) * far / Math.max(1, far - .5);
-  return `<clipPath id="lit${i}">${lit.map(t => `<path d="M${t % 11} ${t / 11 | 0}h1v1h-1z"/>`).join("")}<path d="M${s % 11} ${s / 11 | 0}h1v1h-1z"/></clipPath><g clip-path="url(#lit${i})"><path class="${slim ? "slim " : ""}${lost(V, i) ? "lost" : after2(V, i) ? "hot" : ""}" transform="translate(${x} ${y}) rotate(${(d >> 1) * 90})" d="M-.12-.1L${-w} ${-far}H${w}L.12-.1z"/></g>${slim && mood(V, i) === D.CHASE && !lost(V, i) ? `<path class="aim" d="M${x} ${y + .5}V${((clear(V, i) ? V.men[i * 6 + 5] : Math.max(...lit)) / 11 | 0) + .3}"/>` : ""}`;
+  const s = V.men[i * 6], lit = D.light(V, i, []), slim = D.GUARDS[i].beam; if (s < 0 || !lit.length) return "";
+  const d = D.facing(V, i), [fy, fx] = [[-1, 0], [0, 1], [1, 0], [0, -1]][d >> 1], x = s % 11 + .5, y = (s / 11 | 0) + .5, [lx, ly] = lampAt(d), X = x + lx, Y = y + ly, f0 = lx * fx + ly * fy;
+  const ahead = t => ((t / 11 | 0) + .5 - y) * fy + (t % 11 + .5 - x) * fx, aside = t => Math.abs(((t / 11 | 0) + .5 - y) * fx + (t % 11 + .5 - x) * fy), up = after2(V, i) && FLOOR().raised, far = Math.max(...lit.map(ahead)) + .5;
+  const wide = slim ? .43 : (far - f0) * (up ? 1.42 : .77), at = (f, w) => `${(x + fx * f - fy * w).toFixed(2)} ${(y + fy * f + fx * w).toFixed(2)}`;
+  // where the triangle may show: what he sees, and the edges it touches beside that. Not behind a wall, bars or somebody's back.
+  const seen = new Set([s, ...lit]), room = new Set(seen); for (const l of seen) for (const e of [(d + 2) % 8, (d + 6) % 8]) { const t = D.near[l][e]; if (t >= 0 && !D.closed(V, false, t) && (seen.has(t) || !(ahead(t) > 0 && aside(t) <= ahead(t) - (up ? 0 : 1)))) room.add(t); }
+  return `<radialGradient id="glow${i}" href="#${slim ? "glowline" : "glow"}" gradientUnits="userSpaceOnUse" cx="${X}" cy="${Y}" r="${far + .3}"/><clipPath id="lit${i}"><path d="${[...room].map(t => `M${t % 11} ${t / 11 | 0}h1v1h-1z`).join("")}"/></clipPath><g clip-path="url(#lit${i})" class="${lost(V, i) ? "lost" : after2(V, i) ? "hot" : ""}"><path fill="url(#glow${i})" d="M${at(f0, -.05)}L${at(far, -wide)}L${at(far, wide)}L${at(f0, .05)}z"/></g>${slim && mood(V, i) === D.CHASE && !lost(V, i) ? `<path class="aim" d="M${x} ${y + .5}V${((clear(V, i) ? V.men[i * 6 + 5] : Math.max(...lit)) / 11 | 0) + .3}"/>` : ""}`;
 }
 /** Nobody stands between the Crossbowman and the square he aims at. He acts before the other guards, so somebody in his way now is still there when he'd shoot. */
 const clear = (V, i) => D.light(V, i, []).includes(V.men[i * 6 + 5]);
@@ -121,7 +142,7 @@ function watched(V) {
   const told = []; D.rounds(D.clone(V), told); for (const [i, from, to, kind] of told) if (!kind && (mood(V, i) !== D.CHASE || lost(V, i))) next.push([from, to]);
   return { lit, next };
 }
-const arrow = ([a, b]) => { const y = (b / 11 | 0) - (a / 11 | 0), x = b % 11 - a % 11, cx = a % 11 + .5 + x * .62, cy = (a / 11 | 0) + .5 + y * .62; return `<path transform="translate(${cx} ${cy}) rotate(${Math.atan2(y, x) * 180 / Math.PI})" d="M-.1-.2.18 0-.1.2z"/>`; };
+const arrow = ([a, b]) => { const y = (b / 11 | 0) - (a / 11 | 0), x = b % 11 - a % 11, cx = a % 11 + .5 + x * .8, cy = (a / 11 | 0) + .5 + y * .8; return `<path transform="translate(${cx} ${cy}) rotate(${Math.atan2(y, x) * 180 / Math.PI})" d="M-.1-.2.18 0-.1.2z"/>`; };
 /** A guard's whole round, closed into a loop if he walks one. */
 const roundOf = i => { const w = D.GUARDS[i].walk; return w.length > 1 ? [...w, w[0]] : null; };
 /** Every square where an enemy (or only the one you tapped) could take a hero on its next turn. Under an enemy: it could take back. */
@@ -160,7 +181,7 @@ function draw() {
   const walk = !step && guardOn(V, sel) >= 0 ? roundOf(guardOn(V, sel)) : null; if (W.next.length && !busy) h += `<svg class="next" viewBox="0 0 11 11">${W.next.map(arrow).join("")}</svg>`;
   if ((path || walk) && !busy) h = `<svg class="path" viewBox="0 0 11 11"><polyline points="${(walk ?? path).map(s => `${s % 11 + .5},${(s / 11 | 0) + .5}`).join(" ")}"/></svg>` + h;
   if (PATROL && !won) { const seek = [...new Set(D.GUARDS.flatMap((_, i) => V.men[i * 6] >= 0 && lost(V, i) && V.men[i * 6] !== V.men[i * 6 + 5] ? [V.men[i * 6 + 5]] : []))]; // where they saw you last
-    h = `<svg class="cones" viewBox="0 0 11 11"><defs><radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="5"><stop offset="0" stop-color="#fff0b8" stop-opacity=".98"/><stop offset=".4" stop-color="#ffd263" stop-opacity=".72"/><stop offset="1" stop-color="#ffae2e" stop-opacity=".3"/></radialGradient></defs>${D.GUARDS.map((_, i) => cone(V, i)).join("")}${seek.map(s => `<circle class="seek" cx="${s % 11 + .5}" cy="${(s / 11 | 0) + .5}" r=".34"/>`).join("")}</svg>` + h; }
+    h = `<svg class="cones${$("men").querySelector(".cones.away") ? " back" : ""}" viewBox="0 0 11 11"><defs><radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffd263" stop-opacity=".68"/><stop offset="1" stop-color="#ffb63e" stop-opacity=".38"/></radialGradient><radialGradient id="glowline"><stop offset="0" stop-color="#fffbe6" stop-opacity=".95"/><stop offset=".3" stop-color="#ffeeb0" stop-opacity=".7"/><stop offset="1" stop-color="#ffe08a" stop-opacity=".45"/></radialGradient></defs>${D.GUARDS.map((_, i) => cone(V, i)).join("")}${seek.map(s => `<circle class="seek" cx="${s % 11 + .5}" cy="${(s / 11 | 0) + .5}" r=".34"/>`).join("")}</svg>` + h; }
   $("men").innerHTML = h;
   drawClock(); $("foes").textContent = D.cells.filter(s => V.b[s] > 3).length;
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
@@ -244,10 +265,10 @@ async function commit(n) {
 // ---- The enemies' turn ----
 /** The guards take their steps all at once, then whoever reaches a hero takes him. */
 async function patrol(told) {
-  const els = new Map(); let steps = false; $("men").querySelector(".next")?.remove();
+  const els = new Map(); let steps = false; $("men").querySelector(".next")?.remove(); $("men").querySelector(".cones")?.classList.add("away");
   for (const [i, from, to, kind] of told) if (!els.has(i)) els.set(i, kind === 3 ? newcomer(i, from) : man(from));
   await Promise.all([...els].map(async ([i, el]) => { for (const [j, from, to, kind] of told) if (j === i) {
-    if (kind === 0 || kind === 3) { steps = true; await slide(el, from, to, 230); continue; }
+    if (kind === 0 || kind === 3) { steps = true; const l = el?.querySelector(".lamp"), d = D.near[from].indexOf(to); if (l && d >= 0 && !(d & 1) && !D.GUARDS[i].beam) l.style.cssText = lampStyle(d); await slide(el, from, to, 230); continue; }
     if (kind === 2) await show({ kind: D.SHOOT, from, to, dir: D.near[from].findIndex((_, d) => { for (let t = D.near[from][d]; t >= 0; t = D.near[t][d]) if (t === to) return true; return false; }) }, from); else { el?.classList.add("up"); await slide(el, from, to, 230); drop(to); hear("capture"); }
   } }));
   if (steps) hear("move", .3);
@@ -294,7 +315,7 @@ function tap(s) {
   }
   const M = marks(); if (sel >= 0 && M.has(s) && G.b[sel] <= 3) {
     const list = []; D.movesFrom(G, sel, list); const go = list.filter(x => { const m = D.dec(x); return m.to === s && (G.b[sel] !== D.WAR || m.mid < 0); })[0];
-    const next = G.b[sel] === D.WAR ? list.filter(x => D.dec(x).mid === s) : []; if (!next.length) return commit(go); return firstStep(go, next, s);
+    if (!go) return commit(twoSteps(list).get(s)); const next = G.b[sel] === D.WAR ? list.filter(x => D.dec(x).mid === s) : []; if (!next.length) return commit(go); return firstStep(go, next, s);
   }
   looking = null; const p = G.b[s];
   if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR ? "door" : thingAt(G, s)?.is ?? (ESCAPE && D.closed(G, true, s) ? D.THINGS.find((t, i) => t.cell === s && !D.has(G, i)) ? "cell" : "bar" : null); }

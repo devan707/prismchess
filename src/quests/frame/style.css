@@ -38,6 +38,8 @@ h1{flex:1;font-size:21px;white-space:nowrap}
 .sel{box-shadow:inset 0 0 0 2px #fff;background:#ffe9a65c}
 .sq u{position:absolute;z-index:4;border-radius:50%;pointer-events:none}
 .m{inset:32%;background:var(--move);box-shadow:0 0 0 1.5px #0a1114aa}
+/* both steps in one tap: a smaller dot, and where he carries his shield, which way it will point */
+.f{inset:39%;background:var(--move);opacity:.85;box-shadow:0 0 0 1.5px #0a1114aa}.faces:after{content:"";position:absolute;inset:-75%;border-radius:50%;border:2px solid #0000;border-top-color:var(--move);rotate:var(--d)}.faces:not(.f):after{inset:6%;border-width:3px}
 .c,.s,.g,.r{inset:3%;border:3px solid var(--take);box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009}
 .s{border-color:var(--shoot);border-width:2.5px}.s:after{content:"";position:absolute;inset:38%;border-radius:50%;background:var(--shoot)}
 .g{border-color:var(--gold)}.r{border-color:var(--raise)}
@@ -168,9 +170,9 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .night .was{background:#8fd3ff3d}
 .night .sq.light{background-image:linear-gradient(#080719a8,#080719a8),url(img/night-light.webp)}.night .sq.dark{background-image:linear-gradient(#080719a8,#080719a8),url(img/night-dark.webp)}
 .night .sq.light.cell{background-image:linear-gradient(#060413c4,#060413c4),url(img/night-light.webp)}.night .sq.dark.cell{background-image:linear-gradient(#060413c4,#060413c4),url(img/night-dark.webp)}
-.night .sq.light.lamplit{background-image:linear-gradient(#0b0a1c8c,#4a350e59),url(img/night-light.webp)}.night .sq.dark.lamplit{background-image:linear-gradient(#0b0a1c8c,#4a350e59),url(img/night-dark.webp)}
-.lit{box-shadow:inset 0 0 0 1px #ffd97a8c}.cones{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.cones g path{fill:url(#glow);stroke:none}.cones g .hot{opacity:1}
-.cones .aim{fill:none;stroke:#ff5a4a;stroke-width:.07;stroke-dasharray:.2 .13;stroke-linecap:round}.cones g .slim{opacity:.95}
+.night .sq.light.lamplit{background-image:linear-gradient(#0b0a1c94,#2a203a66),url(img/night-light.webp)}.night .sq.dark.lamplit{background-image:linear-gradient(#0b0a1c94,#2a203a66),url(img/night-dark.webp)}
+.lit{box-shadow:inset 0 0 0 1px #ffd97a33}.cones{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.cones.away{opacity:0;transition:opacity .12s}.cones.back{animation:in .25s both}
+.cones .aim{fill:none;stroke:#ff5a4a;stroke-width:.07;stroke-dasharray:.2 .13;stroke-linecap:round}
 .cones .seek{fill:none;stroke:#bcd8ff;stroke-width:.05;stroke-dasharray:.14 .1}
 #men .lamp{position:absolute;z-index:4;width:40%;height:48%;translate:-50% -50%;overflow:visible;filter:drop-shadow(0 0 5px #ffc545)}.lamp .iron{fill:#d79a3c;stroke:#14100a;stroke-width:1.2}.lamp .ring{fill:none;stroke:#d79a3c;stroke-width:1.8}.lamp .glass{fill:#ffe9a0;stroke:#14100a;stroke-width:1.2}.lamp .flame{fill:#ff8a1f;stroke:none}
 .shine .lit{background:#ffe07a80;animation:glow 1.6s ease-in-out infinite}

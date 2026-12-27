@@ -215,7 +215,7 @@ export const DUNGEONS = [
       war: { name: "Warrior", short: "Up to 2 steps a turn, and can attack on both. No shield yet.", bare: "Up to 2 steps a turn. No sword yet, so he can't attack.", lines: [
         "He takes up to 2 steps each turn, 1 square at a time in any direction.",
         "Without his sword he can't attack. Once he has it, he can take a guard on either step, from the side or from behind.",
-        "After the first step, tap him again to stay there.",
+        "Tap a square 2 steps away to go there at once. Or go 1 step, then choose the second, or tap him again to stay there.",
         "His shield is gone, so he can be taken from any side."] },
       arc: { name: "Archer", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
         "He goes 1 square in any direction, and can capture that way.",
