@@ -189,14 +189,21 @@ $("floor").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || busy) return; if (lesson) return learn(+(b.dataset.s ?? -1)); if (done()) return;
   if (b.dataset.stone !== undefined && !step) { const near = nearest(e); if (near < 0) { sel = -1; looking = "stone"; return draw(); } return tap(near); }
   let s = +b.dataset.s; const M = marks(), V = shown(), can = M.has(s) && G.b[sel] <= 3 || V.b[s] && V.b[s] <= 3;
-  if (!can) { const n = nearest(e); if (n >= 0) s = n; } tap(s);
+  if (!can && !(V.b[s] > 3)) { const n = nearest(e); if (n >= 0) s = n; } tap(s); // a tap on an enemy is about him, never about the square beside him
 });
 /** Squares are small on a phone, so a tap just outside a lit square still counts. */
 function nearest(e) {
   if (sel < 0 || G.b[sel] > 3 || !e.clientX) return -1; const box = $("floor").getBoundingClientRect(), u = box.width / 11, x = (e.clientX - box.left) / u - .5, y = (e.clientY - box.top) / u - .5;
   let best = -1, far = .72; for (const t of marks().keys()) { const d = Math.hypot(t % 11 - x, (t / 11 | 0) - y); if (d < far) { far = d; best = t; } } return best;
 }
+/** Why the Warrior can't take the enemy on s, when he looks close enough, or "". */
+let refused = -1; function whyNot(s) {
+  const V = shown(), from = step ? step.mid : sel; if (sel < 0 || G.b[sel] !== D.WAR || !(V.b[s] > 3) || D.dist[from][s] > (step ? 1 : 2) || marks().has(s)) return "";
+  if (D.kindOf(V.b[s]) === D.WAR) return "His shield stops you from here. Get beside him or behind him";
+  return "You can't reach him from here this turn";
+}
 function tap(s) {
+  const why = refused === s && !step ? "" : whyNot(s); refused = why ? s : -1; if (why) return toast(why); // tapping him again shows who he is
   if (step) {
     if (s === step.mid) return commit(step.stay);
     const n = step.next.find(x => D.dec(x).to === s); return n === undefined ? toast("Make the second step, or tap the Warrior to stay") : commit(n);
