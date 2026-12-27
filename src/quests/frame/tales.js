@@ -10,7 +10,8 @@ export const SPEAKERS = { princess: "Princess", warrior: "Warrior", wizard: "Wiz
 
 /** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350). */
 export const PAINTED = {
-  freed: { file: "tale-escape-princess-freed" },
+  // Close, because there's a sword at the bottom of it and the Warrior may not have found his yet.
+  freed: { file: "tale-escape-princess-freed", from: [540, 480, 1.3], to: [540, 460, 1.4] },
   out: { file: "tale-escape-end-1" },
   run: { file: "tale-escape-end-2-hound", from: [540, 600, 1.02], to: [620, 520, 1.14] },
   road: { file: "tale-road-start" },
