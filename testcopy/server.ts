@@ -246,11 +246,11 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
-  ["/try?g=editor", "1. Make a board with your own shape", "Choose a size, then press Cut out squares and tap the board. Press Play when you like it."],
-  ["/try?g=shaped", "2. Start from a shape that's already cut", "The same page, with a lake in the middle."],
-  ["/try?g=lake", "3. Play Lake Crossing", "Against the computer. Sliding pieces stop at the water, Dragons fly over it."],
-  ["/try?g=hour", "4. Play Hourglass", "Normal chess pieces on a board that gets narrow in the middle."],
-  ["/try?g=bigger", "5. Play on 16 by 16", "The largest size. The squares are small on a phone, so see if you can still tap them."],
+  ["/players?as=1&to=/try?g=editor", "1. Make a board with your own shape", "Choose a size, then press Cut out squares and tap the board. Press Play when you like it."],
+  ["/players?as=1&to=/try?g=shaped", "2. Start from a shape that's already cut", "The same page, with a lake in the middle."],
+  ["/players?as=1&to=/try?g=lake", "3. Play Lake Crossing", "Against the computer. Sliding pieces stop at the water, Dragons fly over it."],
+  ["/players?as=1&to=/try?g=hour", "4. Play Hourglass", "Normal chess pieces on a board that gets narrow in the middle."],
+  ["/players?as=1&to=/try?g=bigger", "5. Play on 16 by 16", "The largest size. The squares are small on a phone, so see if you can still tap them."],
   ["/start?m=go&g=lake&two=1", "6. Online, both players side by side", "For a computer."],
 ];
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
