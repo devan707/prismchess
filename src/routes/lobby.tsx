@@ -82,32 +82,35 @@ function PlayPage() {
   ]), [discovery]);
 
   return (
-    <AppShell title="Play">
+    <AppShell title="Play" width="cards">
       <div className="space-y-6">
         <YourGames matches={resume} recent={recent} signedIn={player} />
-        <OpenChallenges lobby={lobby} />
-        <Section title="Classic Chess">
-          <div className="grid grid-cols-2 gap-3">
-            <Link to="/chess" className={CHOICE}>
-              <Choice name="2D" line="The game you know, at your speed." src={menuPicture("classic-wide")} />
-            </Link>
-            <Soon3D signedIn={player} />
-          </div>
-          <Try3D />
-        </Section>
+        {/* Side by side on a computer. */}
+        <div className="space-y-6 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
+          <OpenChallenges lobby={lobby} />
+          <Section title="Classic Chess">
+            <div className="grid grid-cols-2 gap-3">
+              <Link to="/chess" className={CHOICE}>
+                <Choice name="2D" line="The game you know, at your speed." src={menuPicture("classic-wide")} />
+              </Link>
+              <Soon3D signedIn={player} />
+            </div>
+            <Try3D />
+          </Section>
+        </div>
         {!noGames && <PlayerGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} pick />}
         <div id="signature" className="scroll-mt-16">
-          <Section title="Signature games" more={all ? "Show fewer" : "See all"} onMore={() => setAll(!all)}>
+          <Section title="Signature games" more={all ? "Show fewer" : "See all"} onMore={() => setAll(!all)} moreOnPhone>
             {all ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{signature.map(({ key, ...g }) => <GameTile key={key} {...g} />)}</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{signature.map(({ key, ...g }) => <GameTile key={key} {...g} />)}</div>
             ) : (
-              <Row>{signature.map(({ key, ...g }) => <div key={key} className="w-44 shrink-0 snap-start sm:w-52"><GameTile {...g} /></div>)}</Row>
+              <Row wide="lg:grid-cols-5">{signature.map(({ key, ...g }) => <div key={key} className="w-44 shrink-0 snap-start sm:w-52"><GameTile {...g} /></div>)}</Row>
             )}
           </Section>
         </div>
         {saved.length > 0 && (
           <Section title="Your saved games" to="/create" more="Edit">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {saved.map((g) => (
                 <GameTile key={g.id} id={`saved:${g.id}`} name={g.name} rows={g.design.rows} cols={g.design.cols} line={g.description} />
               ))}

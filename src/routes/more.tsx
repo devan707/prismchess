@@ -73,8 +73,8 @@ function More() {
   };
 
   return (
-    <AppShell title="More">
-      <div className="space-y-6">
+    <AppShell title="More" width="cards">
+      <div className="space-y-6 lg:columns-2 lg:gap-8 lg:*:break-inside-avoid">
         {name ? (
           <Link to="/profile" className="block">
             <Card className="p-4 flex items-center gap-3 transition hover:border-foreground/40">

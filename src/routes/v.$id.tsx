@@ -48,8 +48,8 @@ function VariantPage() {
 
   const post = builtinPost(game);
   return (
-    <AppShell title={game.name} back="/lobby">
-      <div className="space-y-4">
+    <AppShell title={game.name} back="/lobby" width="cards">
+      <div className="space-y-4 beside-board">
         <p className="px-1 text-sm">{game.description}</p>
         <div className="flex flex-wrap gap-2">
           <Button asChild className="flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
@@ -58,7 +58,7 @@ function VariantPage() {
         </div>
         <SocialRow post={post} className="-mx-1 border-y py-0.5"
           onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })} />
-        <Card className="p-4"><GamePreview design={design} /></Card>
+        <Card className="the-board p-4"><GamePreview design={design} large /></Card>
         <CommentsSection post={post} />
         <Button asChild variant="ghost" className="w-full"><Link to="/forum"><MessagesSquare /> Talk about it in the forum</Link></Button>
       </div>
