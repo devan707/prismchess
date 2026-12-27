@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { Dungeon } from "../src/quests/frame/engine.js";
+import lit from "./fixtures/burst-raid.json";
 import won from "./fixtures/won-raids.json";
 
 const kept = new Map<string, string>();
@@ -162,6 +163,8 @@ test("the burst comes back after its recharge, not with the chest in hand, and n
 test("a raid from before the burst still counts, and a burst can't be made up", () => {
   expect((raid as any).powers.Z).toBeTruthy();
   for (const level of LEVELS) expect(Dungeon.check(raid, raids[level], level)).toBe(true);
+  expect(lit.moves.filter((m) => (m & 127) === (m >> 7 & 127) && (m >> 21 & 3) === 2).length).toBeGreaterThan(1); // won with the burst
+  expect(Dungeon.check(raid, lit.moves, lit.level)).toBe(true);
   const burst = at(9, 6) | at(9, 6) << 7 | 127 << 14 | 2 << 21;
   expect(Dungeon.check(raid, [burst, ...raids.easy.slice(1)], "easy")).toBe(false);
 });
