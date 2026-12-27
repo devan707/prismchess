@@ -46,3 +46,8 @@ export function squareStyle(theme: BoardTheme, light: boolean): CSSProperties {
     ...(picture ? { backgroundImage: `url("${picture}")`, backgroundSize: "100% 100%" } : null),
   };
 }
+
+/** A square that was cut out: the page shows through. Below another square, that one's edge shows. */
+export function gapStyle(under: boolean): CSSProperties {
+  return under ? { background: "linear-gradient(to bottom, oklch(0 0 0 / 0.55), oklch(0 0 0 / 0.25) 14%, transparent 14%)" } : {};
+}

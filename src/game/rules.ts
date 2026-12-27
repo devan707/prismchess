@@ -1,8 +1,9 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
-import { emptyBoard, findRoyals } from "./board";
+import { findRoyals, inBoardBounds } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
 import { freshWait, lostPieces, withWait } from "./powers";
+import { bareBoard } from "./squares";
 import { isStandardChess } from "./standard";
 import { nobodyCanMate } from "./chess/material";
 
@@ -17,10 +18,10 @@ export type GameStatus =
 
 export function initialStateFromDesign(design: Design): GameState {
   const registry = buildRegistry(design.customPieces);
-  const board = emptyBoard(design.rows, design.cols);
+  const board = bareBoard(design);
   const startingSet = new Set<string>();
   for (const pl of design.placements) {
-    if (pl.r < 0 || pl.r >= design.rows || pl.c < 0 || pl.c >= design.cols) continue;
+    if (!inBoardBounds(board, pl)) continue;
     if (!registry[pl.pieceId]) continue;
     board[pl.r][pl.c] = withWait({ id: pl.pieceId, color: pl.color }, freshWait(registry[pl.pieceId]));
     startingSet.add(pl.pieceId);
@@ -249,4 +250,15 @@ export function gameStatus(state: GameState): GameStatus {
   const draw = drawReason(state);
   if (draw) return { kind: "draw", reason: draw };
   return { kind: "playing", check };
+}
+
+/** Why a board can't be played as it stands, although every piece is allowed: somebody is stuck
+ *  from the start. That happens easily on a board with squares cut out. */
+export function startProblem(design: Design): string | null {
+  const start = initialStateFromDesign(design);
+  const moves = allLegalMoves(start);
+  if (!moves.length) return inCheck(start, "w") ? "White is in checkmate before the first move." : "White has no move to start with. Give its pieces some room.";
+  // One first move that the other side can answer is enough.
+  if (moves.some((m) => gameStatus(applyMove(start, m)).kind !== "stalemate")) return null;
+  return "Black can't move after White's first move. Give its pieces some room.";
 }

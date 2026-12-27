@@ -121,9 +121,9 @@ export function plainReview(look: LookBack, state: GameState, human: Color): str
   return out.join("\n\n");
 }
 
-const SQUARE = /\b([a-l](?:1[0-2]|[1-9]))\b/g;
+const SQUARE = /\b([a-p](?:1[0-6]|[1-9]))\b/g;
 const JOURNEY =
-  /\b([a-l](?:1[0-2]|[1-9]))\b\s*(?:→|->|-|to|x|takes)\s*(?:the\s+\w+\s+on\s+)?\b([a-l](?:1[0-2]|[1-9]))\b/gi;
+  /\b([a-p](?:1[0-6]|[1-9]))\b\s*(?:→|->|-|to|x|takes)\s*(?:the\s+\w+\s+on\s+)?\b([a-p](?:1[0-6]|[1-9]))\b/gi;
 /** Claims nothing here can prove. */
 const TOO_SURE =
   /\b(balanced|unbeatable|perfect(?:ly)? play|solved|guarantee[ds]?|always wins?|always loses?|forced (?:win|loss|mate|checkmate))\b/i;

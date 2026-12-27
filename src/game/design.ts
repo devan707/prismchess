@@ -1,6 +1,8 @@
 import type { ChessSetup } from "@/lib/chess-setup";
 import type { Design, PieceDef, PieceId, Placement, Reserves } from "./types";
 import { PIECE_LIBRARY } from "./pieces";
+import { onFarSide } from "./board";
+import { bareBoard } from "./squares";
 
 const STORAGE_KEY = "designer:current";
 const CUSTOM_PIECES_KEY = "designer:customPieces";
@@ -274,21 +276,7 @@ export function loadDesign(): Design | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const d = JSON.parse(raw) as Design;
-    // Back-compat: fix stale prism coords from old saves.
-    if (d.rows === 12 && d.cols === 12) {
-      let changed = false;
-      const next = d.placements.map((p) => {
-        if (p.pieceId === "Y" && p.c === 7) { changed = true; return { ...p, c: 5 }; }
-        return p;
-      });
-      if (changed) {
-        const fixed = { ...d, placements: next };
-        try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(fixed)); } catch {}
-        return fixed;
-      }
-    }
-    return d;
+    return JSON.parse(raw) as Design;
   } catch { return null; }
 }
 
@@ -340,7 +328,7 @@ export function draftId(design: Design): string {
     .filter((d) => used.has(d.id))
     .sort((x, y) => (x.id < y.id ? -1 : 1))
     .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted, ...(d.power || d.promotes ? [d.power, d.promotes] : [])]);
-  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules]))}`;
+  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : [])]))}`;
 }
 
 /** What unsaved boards were remembered by before: many different games shared one. */
@@ -419,13 +407,11 @@ export function validateDesign(d: Design, registry: Record<PieceId, PieceDef>): 
   }
   if (royals.w !== 1) return "White must have exactly one royal piece (King).";
   if (royals.b !== 1) return "Black must have exactly one royal piece (King).";
+  const bare = bareBoard(d);
   for (const p of d.placements) {
     const def = registry[p.pieceId];
     if (def?.special === "pawn" || def?.special === "shapeshifter") {
-      const wide = d.cols > d.rows;
-      const promoLine = p.color === "w" ? (wide ? d.cols - 1 : d.rows - 1) : 0;
-      const coord = wide ? p.c : p.r;
-      if (coord === promoLine) return "A pawn cannot start on its promotion line.";
+      if (onFarSide(bare, p, p.color)) return d.squares?.length ? "A pawn can't start on the last square ahead of it." : "A pawn cannot start on its promotion line.";
     }
   }
   const offsets = juggPartnerCandidates(d.rows, d.cols);

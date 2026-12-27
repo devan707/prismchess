@@ -1,9 +1,11 @@
 import type { Board, Color, GameState, Piece, Square } from "./types";
 
-export function emptyBoard(rows: number, cols: number): Board {
-  return Array.from({ length: rows }, () =>
+export function emptyBoard(rows: number, cols: number, gone: Square[] = []): Board {
+  const board = Array.from({ length: rows }, () =>
     Array.from({ length: cols }, () => null as Piece | null),
   );
+  for (const { r, c } of gone) if (board[r]?.[c] === null) board[r][c] = undefined as unknown as null;
+  return board;
 }
 
 export function cloneBoard(b: Board): Board {
@@ -26,14 +28,38 @@ export function inBounds(rows: number, cols: number, s: Square): boolean {
 }
 
 export function inBoardBounds(board: Board, s: Square): boolean {
-  return inBounds(board.length, board[0]?.length ?? 0, s);
+  return board[s.r]?.[s.c] !== undefined;
+}
+
+/** The last square ahead of it, where a pawn turns into another piece. On a full board that's the
+ *  far row, or on a wide one the far column. */
+export function onFarSide(board: Board, sq: Square, color: Color): boolean {
+  const d = color === "w" ? 1 : -1;
+  if (board[0].length > board.length) {
+    for (let c = sq.c + d; c >= 0 && c < board[0].length; c += d) if (board[sq.r][c] !== undefined) return false;
+  } else for (let r = sq.r + d; r >= 0 && r < board.length; r += d) if (board[r][sq.c] !== undefined) return false;
+  return true;
+}
+
+/** Where a pawn may take two squares: the second row from its own side. Where the shape of the board
+ *  has no such square, it's the one after the first that is left. */
+export function onPawnStart(board: Board, sq: Square, color: Color): boolean {
+  const wide = board[0].length > board.length,
+    len = wide ? board[0].length : board.length,
+    own = (i: number) => (color === "w" ? i : len - 1 - i),
+    there = (i: number) => (wide ? board[sq.r][own(i)] : board[own(i)]?.[sq.c]) !== undefined;
+  const x = own(wide ? sq.c : sq.r);
+  if (x < 1 || x === 1 || there(1)) return x === 1;
+  let first = 2;
+  while (first < len && !there(first)) first++;
+  return x === first + 1;
 }
 
 export function squareEq(a: Square, b: Square): boolean {
   return a.r === b.r && a.c === b.c;
 }
 
-export const FILES = "abcdefghijkl";
+export const FILES = "abcdefghijklmnop";
 export function squareName(s: Square): string {
   return `${FILES[s.c] ?? "?"}${s.r + 1}`;
 }

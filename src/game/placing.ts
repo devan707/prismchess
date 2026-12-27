@@ -19,6 +19,8 @@ export const mirrorSquare = (s: Square, rows: number, cols: number): Square =>
 export function writeSquare(
   placements: Placement[], rows: number, cols: number,
   sq: Square, pieceId: PieceId | null, color: Color, mirror: boolean,
+  /** Squares that were cut out of the board. Nothing goes there. */
+  gone: (r: number, c: number) => boolean = () => false,
 ): { placements: Placement[]; mirrored: MirroredStep | null } | null {
   const over = mirrorSquare(sq, rows, cols);
   const isAt = (p: Placement, s: Square) => p.r === s.r && p.c === s.c;
@@ -28,12 +30,12 @@ export function writeSquare(
   if (pieceId === "J") {
     const partner = juggPartnerCandidates(rows, cols)
       .map((o) => ({ r: sq.r + o.dr, c: sq.c + o.dc }))
-      .find((s) => s.r >= 0 && s.r < rows && s.c >= 0 && s.c < cols && !at(cleared, s));
+      .find((s) => s.r >= 0 && s.r < rows && s.c >= 0 && s.c < cols && !gone(s.r, s.c) && !at(cleared, s));
     if (!partner) return null;
     cells = [sq, partner];
   }
-  const across = cells.map((s) => mirrorSquare(s, rows, cols));
-  const copies = mirror && !across.some((a) => cells.some((s) => s.r === a.r && s.c === a.c));
+  const across = cells.map((s) => mirrorSquare(s, rows, cols)).filter((s) => !gone(s.r, s.c));
+  const copies = mirror && across.length === cells.length && !across.some((a) => cells.some((s) => s.r === a.r && s.c === a.c));
 
   let next = cleared.filter((p) => !(copies && across.some((s) => isAt(p, s))));
   if (pieceId) {

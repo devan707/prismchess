@@ -161,6 +161,8 @@ export class Thinker {
     const key = JSON.stringify([
       state.rows,
       state.cols,
+      // Which squares were cut out of the board.
+      state.board.flatMap((row, i) => row.flatMap((p, c) => (p === undefined ? [i * state.cols + c] : []))),
       ids.map((i) => {
         const d = state.registry[i];
         return d && i.startsWith("u:")
