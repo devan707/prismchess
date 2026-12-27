@@ -259,6 +259,7 @@ const STEPS: Array<[string, string, string]> = [
   ["/dark?q=the-escape&at=48", "Only the ending of The Escape", "One move left: your Archer steps through the gate at the top."],
   ["/dark?won=1&q=the-road&at=108", "Only the ending of The Road", "One move left: your Wizard steps straight up over the river."],
   ["/dark?won=2&fire=1&q=the-gate&l=normal&at=154", "Only the ending of The Gate", "One move left: your Archer goes two squares left, up to the gate."],
+  ["/dark?won=3&fire=1&q=dungeon-raid&at=8", "Only the Lich King's fall", "One move left: tap your Warrior, then the Lich King at the top. His mask comes off."],
   ["/dark?won=3&fire=1&q=dungeon-raid&at=34", "Only the ending of Dungeon Raid", "One move left: your Warrior carries the chest to the door."],
   ["/dark?won=0&q=dungeon-raid", "Dungeon Raid for everybody else", "For players who haven't won The Gate. It should be the one you know, with no story."],
 ];
