@@ -74,7 +74,7 @@ function BadgePage() {
       ) : problem === "over" ? (
         <EmptyState art="lost" title="This present is over" line="The badge isn't being given out any more.">{myPage}</EmptyState>
       ) : problem === "refused" ? (
-        <EmptyState art="lost" title="No chest this time" line="That raid couldn't be checked. Win it once more while you're signed in.">
+        <EmptyState art="lost" title="No prize this time" line="That win couldn't be checked. Win it once more while you're signed in.">
           <Button asChild><Link to="/lobby">Play again</Link></Button>
         </EmptyState>
       ) : kept ? (

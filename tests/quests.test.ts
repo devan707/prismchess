@@ -1,7 +1,8 @@
 import { beforeEach, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { Dungeon } from "../src/quests/frame/engine.js";
+import escaped from "./fixtures/won-escapes.json";
 import won from "./fixtures/won-raids.json";
 
 const kept = new Map<string, string>();
@@ -42,7 +43,7 @@ test("an Easy win isn't a Hard one", () => {
 }, 30000);
 
 test("every quest has a dungeon and a chest for each level, and the database knows them", () => {
-  const sql = readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8");
+  const sql = readdirSync("supabase/migrations").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
   for (const q of QUESTS) {
     expect(DUNGEONS.some((d) => d.id === q.id)).toBe(true);
     for (const l of LEVELS) {
@@ -107,9 +108,112 @@ test("a shared quest carries its own page and picture, and a win says which ches
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door"]).toContain(s.on);
+    expect(["hero", "enemy", "chest", "door", "sword", "cell"]).toContain(s.on);
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
-  for (const on of ["hero", "enemy", "chest", "door"]) expect(game).toContain(`${on}: s =>`);
+  for (const on of ["hero", "enemy", "chest", "door", "sword", "cell"]) expect(game).toContain(`${on}: s =>`);
+});
+
+// ── The Escape: everybody has to get out ────────────────────────────────────
+const escape = DUNGEONS.find((d) => d.id === "the-escape")! as (typeof DUNGEONS)[number] & { story: { aim: string }; onAlarm: { after: number } };
+const escapes = escaped as Record<(typeof LEVELS)[number], number[]>;
+const D = Dungeon as any;
+const at = (r: number, c: number) => r * 11 + c;
+/** The hero's moves from the start that end on these squares, one a turn, with the enemies' own answers. */
+function go(steps: [number, number][]) {
+  const g = D.start(escape);
+  for (const [r, c] of steps) {
+    const m = D.moves(g).find((n: number) => D.dec(n).to === at(r, c));
+    if (m === undefined) throw new Error(`can't go to ${r}, ${c}`);
+    D.play(g, m);
+    D.play(g, D.moves(g)[0]);
+  }
+  return g;
+}
+
+test("the server accepts an escape that was really won, and no other", () => {
+  for (const level of LEVELS) expect(Dungeon.check(escape, escapes[level], level)).toBe(true);
+  expect(Dungeon.check(escape, escapes.normal.slice(0, -1), "normal")).toBe(false);
+  expect(Dungeon.check(raid, escapes.easy, "easy")).toBe(false);
+  expect(Dungeon.check(escape, raids.easy, "easy")).toBe(false);
+}, 60000);
+
+test("the loose bar comes first: until then the Warrior can't leave his cell", () => {
+  const g = D.start(escape);
+  const out = D.moves(g).map((m: number) => D.dec(m).to);
+  expect(new Set(out)).toEqual(new Set([at(9, 1), at(9, 2), at(10, 1)]));
+  const h = go([[9, 1]]);
+  expect(D.moves(h).some((m: number) => D.dec(m).to === at(10, 3))).toBe(true);
+});
+
+test("without his sword the Warrior takes nobody, with it he does", () => {
+  const g = go([[9, 1]]);
+  g.b[at(9, 1)] = 0; g.b[at(5, 4)] = D.WAR; g.b[at(5, 5)] = D.SKE;
+  const takes = () => D.moves(g).some((m: number) => D.dec(m).to === at(5, 5));
+  expect(takes()).toBe(false);
+  g.got |= 1 << D.THINGS.findIndex((t: any) => t.arms);
+  expect(takes()).toBe(true);
+});
+
+test("nobody leaves alone: the gate opens once the Archer is free, and one hero lost is the end", () => {
+  const g = go([[9, 1]]);
+  g.b.fill(0); g.b[at(1, 4)] = D.WAR;
+  const out = () => D.moves(g).find((m: number) => D.dec(m).to === D.DOOR);
+  expect(out()).toBeUndefined();
+  g.b[at(1, 4)] = 0; g.b[at(6, 6)] = D.WAR;
+  D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(6, 7))!);
+  expect(g.b[at(6, 8)]).toBe(D.ARC);
+  g.turn = 0; g.b[at(6, 7)] = 0; g.b[at(1, 4)] = D.WAR;
+  D.play(g, out()!);
+  expect(D.over(g)).toBe(0);
+  const lost = D.clone(g); lost.b[at(6, 8)] = 0;
+  expect(D.over(lost)).toBe(-1);
+  g.turn = 0; g.b[at(6, 8)] = 0; g.b[at(1, 4)] = D.ARC;
+  D.play(g, out()!);
+  expect(D.over(g)).toBe(1);
+});
+
+test("bars and walls: a cell's only way in is straight across its door", () => {
+  D.start(escape);
+  const next = (r: number, c: number) => [...D.near[at(r, c)]].filter((s: number) => s >= 0);
+  expect(next(8, 2)).toContain(at(8, 3));
+  expect(next(8, 2)).not.toContain(at(7, 3));
+  expect(next(7, 2)).not.toContain(at(7, 3));
+  expect(next(7, 1)).not.toContain(at(6, 1));
+});
+
+test("quiet until the first guard falls: one walks his round, and all of them take whoever they can reach", () => {
+  const g = go([[9, 1]]);
+  expect(D.over(g)).toBe(0);
+  expect(g.b[at(4, 3)]).toBe(0);
+  expect(g.b[at(4, 4)]).toBe(D.SKE);
+  for (const s of [at(1, 3), at(1, 6)]) expect(g.b[s]).toBe(D.SKE);
+  expect(g.b[at(1, 5)]).toBe(D.BOW);
+  expect(D.moves(g, true).length).toBe(0);
+  g.b[at(1, 3)] = 0; g.turn = 0;
+  D.play(g, D.moves(g)[0]);
+  expect(g.lifted).toBe(1);
+  let turns = 0;
+  while (!D.cells.some((s: number) => g.b[s] === D.ASS) && turns < 20) { g.turn = 1; D.play(g, D.enc(0, 0, 127, D.WAIT, 0)); turns++; }
+  expect(turns).toBe(escape.onAlarm.after);
+});
+
+test("the Crossbowman steps diagonally and shoots straight, two or three squares, and never through bars", () => {
+  const g = D.start(escape);
+  g.b.fill(0); g.turn = 1; g.lifted = 1; g.b[at(6, 4)] = D.BOW;
+  const steps = D.moves(g).map((m: number) => D.dec(m).to);
+  expect(new Set(steps)).toEqual(new Set([at(5, 3), at(5, 5), at(7, 3), at(7, 5)]));
+  const hits = (r: number, c: number) => { const h = D.clone(g); h.b[at(r, c)] = D.WAR; return D.moves(h, true).length === 1; };
+  expect([5, 4, 3, 2].map((r) => hits(r, 4))).toEqual([false, true, true, false]);
+  expect(hits(6, 2)).toBe(true);
+  g.b[at(6, 4)] = 0; g.b[at(7, 4)] = D.BOW;
+  expect(hits(7, 2)).toBe(false);
+  expect(hits(5, 2)).toBe(false);
+});
+
+test("the story keeps the Assassin for later, and every thing on the map has its words", () => {
+  const all = escape as any;
+  expect(`${all.story.aim} ${all.story.mission.join(" ")} ${all.guide.join(" ")} ${QUESTS.find((q) => q.id === "the-escape")!.line}`).not.toMatch(/assassin/i);
+  for (const t of all.things) expect(all.words[t.is].lines.length).toBeGreaterThan(0);
 });

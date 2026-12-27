@@ -8,7 +8,7 @@ import { bringOldRaid, chestOf, LEVEL_NAMES, LEVELS, levelsWon, QUESTS, underway
 import { myBadges } from "@/quests/keep";
 import { waitingWins } from "@/quests/wins";
 
-/** One player against the computer, with a chest to win on each level. Small on purpose while there's only one. */
+/** One player against the computer, with a chest to win on each level. */
 export function Quests() {
   const [badges, setBadges] = useState<string[]>([]);
   useEffect(() => {
@@ -43,7 +43,7 @@ function QuestCard({ quest, badges }: { quest: Quest; badges: string[] }) {
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{quest.name}</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">
-            {raid ? `Carry on: ${LEVEL_NAMES[raid.level]}, turn ${raid.turn}` : "1 player. A chest to win on each level."}
+            {raid ? `Carry on: ${LEVEL_NAMES[raid.level]}, turn ${raid.turn}` : `1 player. A ${quest.prize} to win on each level.`}
           </span>
           {got.length > 0 && (
             <span className="mt-1.5 flex gap-1.5">

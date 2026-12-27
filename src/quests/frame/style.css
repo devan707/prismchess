@@ -139,3 +139,28 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
   #scene.title .cast,#scene.mission .cast{display:none}#scene.title h2{margin-top:0}
   .picks{grid-template-columns:repeat(3,1fr);max-width:760px}
 }
+
+/* ---- A cell block at night: 8 squares wide, 11 long, so the squares are bigger and the buttons go below it ---- */
+.night{--edge:#ffffff2b;background:radial-gradient(90% 50% at 50% 0,#2b2857,#0000),linear-gradient(#17152f,#090913) fixed}
+.night #board{width:min(100cqw - 12px,(100cqh - 12px)*8/11);aspect-ratio:8/11;box-shadow:0 0 0 6px #4f4c70,0 0 0 7.5px #0c0b1a,0 10px 30px #000a;overflow:hidden;border-radius:2px}
+.night #floor,.night #men{inset:0 auto 0 -12.5%;width:137.5%}
+.night .sq.light{background-image:url(img/night-light.webp)}.night .sq.dark{background-image:url(img/night-dark.webp)}
+.night .rock{visibility:hidden}
+.night .wall{background:linear-gradient(165deg,#aaa7c6,#75729a 60%,#575479);box-shadow:inset 0 2px 0 #e8e6f5,inset 0 -4px 0 #37344f}
+.night .wall:before{background:linear-gradient(#474463,#474463) 0 48%/100% 1.5px no-repeat,linear-gradient(#474463,#474463) var(--k) 0/1.5px 48% no-repeat,linear-gradient(#474463,#474463) calc(100% - var(--k)) 100%/1.5px 50% no-repeat}
+.edge{position:absolute;z-index:2;pointer-events:none}
+.edge.flat{width:calc(100%/11);height:calc(100%/11*.17);translate:0 -50%;background:linear-gradient(#e8e6f5 0 14%,#aaa7c6 14% 45%,#75729a 45% 80%,#37344f 80%);box-shadow:0 2px 4px #0008}
+.edge.up{width:calc(100%/11*.15);height:calc(100%/11);translate:-50% 0;z-index:3;border-radius:2px;background:linear-gradient(90deg,#59646a,#e4eaee 45%,#6b777e);-webkit-mask:repeating-linear-gradient(#000 0 13%,#0000 13% 20%);mask:repeating-linear-gradient(#000 0 14%,#0000 14% 20%);filter:drop-shadow(0 0 1px #000)}
+.round-walk{position:absolute;inset:0;width:100%;height:100%;z-index:1}.round-walk polygon{stroke:#ffb08a;stroke-width:.07;stroke-dasharray:.16 .16;opacity:.75}.round-walk path{fill:#ffb08a;stroke:#1a1210;stroke-width:.03}
+#men .thing svg{position:absolute;inset:4%;width:92%;height:92%;filter:drop-shadow(0 1px 2px #000b)}#men .thing.cell:before,#men .thing:not(.loot):before{display:none}#men .thing{z-index:1}
+#men .captive{opacity:.92;z-index:1}#men .captive img{filter:brightness(.8) drop-shadow(0 1px 1.5px #000a)}
+.thingpic{display:grid;place-items:center;width:44px;height:44px;margin:0 auto}.thingpic svg{width:40px!important;height:40px}.sheet .top .thingpic{flex:none;width:52px;height:52px;margin:0}.who .thingpic{width:42px;height:42px;margin-bottom:4px}
+.thingpic.gate{width:30px;height:34px;margin:4px auto 8px;border-radius:44% 44% 0 0/50% 50% 0 0;background:radial-gradient(90% 90% at 50% 100%,#ffe6a8,#d9923a 55%,#6b3f18);box-shadow:inset 0 0 0 2px #f3cf83}
+#bar{flex:none;display:grid;grid-template-columns:.8fr 1.1fr 1.1fr .8fr;gap:8px;padding:12px 8px 0}#bar .corner{position:relative;inset:auto;width:auto;min-height:52px}#bar button.corner{flex-direction:row;gap:8px;font-size:14px}#bar .corner svg{width:22px}
+.learning #bar{visibility:hidden}
+.night #info,.night #lesson{background:#16152bd9}.night button.corner{background:#16152b}
+.cast.cells img{inset:0;width:100%;height:100%}#scene.title .cast.cells{width:min(74vw,320px,33dvh)}#scene.mission .cast.cells{width:min(62vw,280px,32dvh)}
+.beam .bell{width:70%;height:auto;transform-origin:50% 10%;animation:swing .5s ease-in-out 5 alternate}@keyframes swing{from{rotate:-16deg}to{rotate:16deg}}
+.alarm{box-shadow:inset 0 0 120px #ff3b2a66}.landed.night .dive img{width:58%;filter:drop-shadow(0 0 26px #8a7bffcc)}
+@media(max-height:640px){#bar{padding-top:9px}#bar .corner{min-height:46px}}
+@media (max-height:480px) and (orientation:landscape){#bar{grid-column:1;grid-template-columns:repeat(4,1fr)}#scene.title .cast.cells,#scene.mission .cast.cells{display:none}}

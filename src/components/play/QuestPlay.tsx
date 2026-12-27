@@ -85,6 +85,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       const waiting = waitingWins().map((w) => chestOfWin(w).id);
       const html = questPage({
         quest: quest.id,
+        name: quest.name,
         save: savedAt(quest.id),
         sound: sound(),
         calm: !animationsOn(),

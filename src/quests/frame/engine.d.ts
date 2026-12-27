@@ -1,5 +1,5 @@
 /** Types for the parts of engine.js that the app and the server use. */
-export interface Drawing { id: string; name: string; map: string[] }
+export interface Drawing { id: string; name: string; map: string[]; goal?: "everyone" }
 type G = { b: Uint8Array; chest: number; turn: number };
 export const Dungeon: {
   LEVELS: Record<string, object>;

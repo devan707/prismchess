@@ -42,9 +42,10 @@ const loot = () => `chest-${level}`;
 const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
 async function missionScene(quest, levels, pick) {
-  const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
-  pick(await scene(`${cast("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4);
-  return scene(`${cast(loot())}<div class="tale"><h3>Your mission</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  const cells = quest.goal === "everyone", people = c => cells ? `<div class="cast cells">${pic("cells")}</div>` : cast(c);
+  const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
+  pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4);
+  return scene(`${people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
 }
 /** Stage 2: the chest is lifted and the floor shakes. */
 function liftedScene(quest) {
@@ -55,4 +56,20 @@ function liftedScene(quest) {
 function landedScene(quest) {
   hear("lightning", .6); setTimeout(() => { hear("explosion", .7); hear("fire-breath", .7); if (!still) document.getElementById("app").classList.add("quake"); }, still ? 0 : 820);
   return scene(`<div class="fire"></div><div class="dive">${pic("dra")}</div><h2>${quest.story.landed[0]}</h2><p>${quest.story.landed[1]}</p>`, "moment landed", 4200).then(() => document.getElementById("app").classList.remove("quake"));
+}
+/** Somebody was let out of a cell. */
+function freedScene(quest, who) {
+  hear("sparkle");
+  return scene(`<div class="beam">${pic(who)}</div><h2>${quest.story.freed[0]}</h2><p>${quest.story.freed[1]}</p>`, "moment lifted", 2800);
+}
+/** The first guard fell, and somebody rings the bell. */
+const BELL = `<svg class="bell" viewBox="0 0 100 100"><path d="M50 8a7 7 0 0 1 7 7v3c15 3 23 16 23 32 0 18 4 24 11 31H9c7-7 11-13 11-31 0-16 8-29 23-32v-3a7 7 0 0 1 7-7z" fill="#e9a93c" stroke="#3a2205" stroke-width="3"/><path d="M34 32c-5 8-6 17-6 28" stroke="#ffe7ae" stroke-width="4"/><path d="M40 84a10 10 0 0 0 20 0z" fill="#a96a17" stroke="#3a2205" stroke-width="3"/></svg>`;
+function alarmScene(quest) {
+  hear("lightning", .5); setTimeout(() => hear("explosion", .35), still ? 0 : 500);
+  return scene(`<div class="beam ring">${BELL}</div><h2>${quest.story.alarm[0]}</h2><p>${quest.story.alarm[1]}</p>`, "moment lifted alarm", 2800);
+}
+/** The one the alarm brought comes in. */
+function guestScene(quest, who) {
+  hear("lightning", .6); setTimeout(() => hear("raise", .7), still ? 0 : 700);
+  return scene(`<div class="dive">${`<img src="${HOST.art[who]}" alt="">`}</div><h2>${quest.story.landed[0]}</h2><p>${quest.story.landed[1]}</p>`, "moment landed night", 3800);
 }

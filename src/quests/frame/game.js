@@ -1,6 +1,17 @@
 // The screen: the board, taps, the enemies' turns, and the cards that explain things.
 const D = Dungeon, $ = id => document.getElementById(id), QUEST = DUNGEONS.find(q => q.id === HOST.quest), CELL = 100 / 11;
-const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra"];
+const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra", "bow"];
+// ESCAPE: everybody has to get out, there is no chest (see goal in dungeons.js). RUN: what one game of this quest is called.
+const ESCAPE = QUEST.goal === "everyone", RUN = ESCAPE ? "escape" : "raid", FIRST = ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words);
+const GUEST = QUEST.onLift ?? QUEST.onAlarm, ARMS = QUEST.things?.findIndex(t => t.arms) ?? -1, armed = g => ARMS < 0 || D.has(g, ARMS);
+/** The thing on square s that nobody has picked up yet, or null. */
+const thingAt = (g, s) => ESCAPE ? D.THINGS.find((t, i) => t.s === s && !D.has(g, i)) ?? null : null;
+const THING = {
+  bar: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)"><rect x="17" y="3" width="6" height="34" rx="2.6" fill="#b9c4cb" stroke="#14121f" stroke-width="1.6"/><path d="M19 6v28" stroke="#fff" stroke-width="1.4"/></g></svg>`,
+  sword: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)" stroke="#14121f" stroke-width="1.4"><path d="M16.8 25V6.5L20 2l3.2 4.5V25z" fill="#eef3f6"/><path d="M20 5v19" stroke="#aab6bf"/><rect x="11.5" y="24.5" width="17" height="4" rx="1.6" fill="#eebb55"/><rect x="18" y="28.5" width="4" height="6.5" fill="#7a4a22"/><circle cx="20" cy="36.4" r="2.5" fill="#eebb55"/></g></svg>`,
+  gate: `<svg viewBox="0 0 40 40"><g stroke="#0a0a14" stroke-width="1" fill="#aab4bd">${[3, 12.3, 21.6, 31].map(x => `<rect x="${x}" y="0" width="5.6" height="40" rx="1"/>`).join("")}<rect x="0" y="4" width="40" height="5"/><rect x="0" y="31" width="40" height="5"/></g><rect x="11.5" y="12" width="17" height="16" rx="2.4" fill="#eebb55" stroke="#2a1a04" stroke-width="1.4"/><circle cx="20" cy="18" r="2.6" fill="#2a1a04"/><path d="M20 18v6" stroke="#2a1a04" stroke-width="2.6"/></svg>`,
+};
+const face = k => THING[k === "cell" ? "gate" : k] ? `<span class="thingpic">${THING[k === "cell" ? "gate" : k]}</span>` : k === "door" || k === "stone" ? "" : img(k);
 const wordsFor = p => WORDS[PIC[D.kindOf(p)]], nameOf = p => (p > 7 && p < D.DRA ? "raised " : "") + wordsFor(p).name;
 const img = (n, cls = "") => `<img src="${HOST.art[n === "chest" ? `chest-${level}` : n]}" alt=""${cls ? ` class="${cls}"` : ""}>`;
 const calm = HOST.calm;
@@ -11,7 +22,7 @@ const BACKS = { easy: Infinity, normal: 2, hard: 0 }, backsLeft = () => Math.max
 // ---- The clock. Seconds for a whole raid, change it here. A level that isn't listed has no clock. ----
 // It runs only while it's your turn and you can see the board: not while the enemies move, in a story moment,
 // in the intro, with a sheet or the app's share box open (the board is hidden then, see .clocked and .held) or while the page is in the background.
-const CLOCK = { hard: 5 * 60 }; let left = Infinity;
+const CLOCK = { hard: QUEST.clock ?? 5 * 60 }; let left = Infinity;
 const wind = () => { left = CLOCK[level] ? CLOCK[level] * 1000 : Infinity; };
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`; };
 /** 1 the heroes won, -1 they lost or the time is up, 0 still going. */
@@ -28,7 +39,7 @@ let beat = performance.now(); setInterval(() => {
   step = null; sel = -1; $("say").textContent = "Time's up"; draw(); hear("checkmate"); const mine = ++run; setTimeout(() => { if (mine === run && done()) ending(-1); }, 700);
 }, 100);
 // ---- Keeping the game: the moves so far are the whole game ----
-const SAVE = HOST.save, drawing = QUEST.map.join("|");
+const SAVE = HOST.save, drawing = QUEST.map.join("|") + (ESCAPE ? JSON.stringify([QUEST.things, QUEST.rooms, QUEST.walk, QUEST.onAlarm]) : "");
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ drawing, past, level, used, left: Number.isFinite(left) ? left : null, over: !!done() })); } catch {} };
 function saved() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch {} return s; }
 /** Play a list of moves from the start, stopping at any that isn't allowed. */
@@ -49,7 +60,22 @@ function drawFloor() {
     const beside = [-1, 0, 1].some(a => [-1, 0, 1].some(b => onMap(r + a, c + b)));
     h += `<div class="${beside ? "rock" : ""}${beside && (s === D.DOOR - 1 || s === D.DOOR + 1) ? " flame" : ""}" style="position:relative;${k}"></div>`;
   }
-  $("floor").innerHTML = h;
+  $("floor").innerHTML = h + bars();
+}
+/** The cells: a wall above and below, bars along the front, with a gap for the door. */
+function bars() {
+  let h = ""; const inside = (r, c) => QUEST.rooms.some(q => r >= q.from[0] && r <= q.to[0] && c >= q.from[1] && c <= q.to[1]), put = (cls, r, c) => { h += `<b class="edge ${cls}" style="left:${c * CELL}%;top:${r * CELL}%"></b>`; };
+  for (const { from, to, door } of QUEST.rooms ?? []) {
+    for (let c = from[1]; c <= to[1]; c++) { put("flat", from[0], c); if (!inside(to[0] + 1, c)) put("flat", to[0] + 1, c); }
+    for (let r = from[0]; r <= to[0]; r++) for (const [c, x] of [[from[1] - 1, from[1]], [to[1] + 1, to[1] + 1]]) if (D.isOpen(r * 11 + c) && !(r === door[0] && Math.abs(c - door[1]) === 1)) put("up", r, x);
+  }
+  return h;
+}
+/** The guard's round while it's quiet, and the square he goes to next. */
+function round(V) {
+  if (!ESCAPE || V.lifted) return ""; const w = D.WALK, i = w.findIndex(s => V.b[s] === D.SKE); if (i < 0) return "";
+  const to = w[(i + 1) % w.length], x = s => s % 11 + .5, y = s => (s / 11 | 0) + .5, a = Math.atan2(y(to) - y(w[i]), x(to) - x(w[i])) * 180 / Math.PI;
+  return `<svg class="round-walk" viewBox="0 0 11 11"><polygon points="${w.map(s => `${x(s)},${y(s)}`).join(" ")}"/>${V.b[to] ? "" : `<path transform="translate(${x(to)} ${y(to)}) rotate(${a})" d="M-.13-.2L.2 0-.13.2z"/>`}</svg>`;
 }
 const shieldArc = (face, green) => { const a = d => { const t = (d - 90) * Math.PI / 180; return `${(50 + 46 * Math.cos(t)).toFixed(1)} ${(50 + 46 * Math.sin(t)).toFixed(1)}`; };
   const p = `M${a(face * 45 - 64)}A46 46 0 0 1 ${a(face * 45 + 64)}`; return `<svg class="arcs" viewBox="0 0 100 100"><path d="${p}" stroke="#17120a" stroke-width="13"/><path d="${p}" stroke="${green ? "#57d58a" : "#ffc956"}" stroke-width="8"/></svg>`; };
@@ -61,12 +87,12 @@ function marks() {
   const put = (m, k) => { const t = m.to; if (!out.has(t)) out.set(t, mine ? k : k === "m" ? "p" : k); };
   if (step) { for (const m of step.next) put(D.dec(m), kindOfMark(V, D.dec(m), step.mid)); return out; }
   const list = []; D.movesFrom(G, sel, list);
-  for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0) continue; put(m, kindOfMark(G, m, sel)); }
+  for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0 || ESCAPE && !mine && !G.lifted) continue; put(m, kindOfMark(G, m, sel)); }
   return out;
 }
 function kindOfMark(V, m, from) {
   if (m.kind === D.SHOOT) return "s"; if (m.kind === D.LIFT) return "r";
-  if (m.to !== from && V.b[m.to]) return "c"; if (m.to === V.chest) return "g"; if (m.to === D.DOOR && V.chest === from) return "g"; return "m";
+  if (m.to !== from && V.b[m.to]) return "c"; if (m.to === V.chest) return "g"; if (m.to === D.DOOR && (ESCAPE || V.chest === from)) return "g"; const t = thingAt(V, m.to); return t && (!t.arms || V.b[from] === D.WAR) ? "g" : "m";
 }
 /** Every square where an enemy (or only the one you tapped) could take a hero on its next turn. Under an enemy: it could take back. */
 function risky(only = -1) {
@@ -83,29 +109,40 @@ function draw() {
     b.innerHTML = h; b.setAttribute("aria-label", `Row ${11 - (s / 11 | 0)}, ${s % 11 + 1}${p ? ", " + nameOf(p) : ""}${V.chest === s ? ", chest" : ""}${s === D.DOOR ? ", door" : ""}${M.has(s) ? ", you can go here" : ""}`);
   }
   $("men").classList.toggle("yours", !busy && G.turn === 0 && !won); $("men").style.setProperty("--at", `${-Math.round(performance.now() % 3600)}ms`); // drawn again, the glow goes on where it was
-  let h = ""; const raiser = D.cells.some(s => V.b[s] === D.NEC), held = D.carrier(V);
+  let h = round(V); const raiser = D.cells.some(s => V.b[s] === D.NEC), held = D.carrier(V);
   for (const s of D.cells) {
     const p = V.b[s], pos = `style="left:${s % 11 * CELL}%;top:${(s / 11 | 0) * CELL}%"`;
     if (!p && V.dead[s] && raiser && V.chest !== s) h += `<div class="ghost" ${pos}>${img(PIC[V.dead[s]])}</div>`;
+    const t = thingAt(V, s); if (t) h += `<div class="loot thing ${t.is}" data-thing="${t.is}" ${pos}>${THING[t.is === "cell" ? "gate" : t.is]}</div>`;
+    if (ESCAPE) for (const [i, q] of D.THINGS.entries()) if (!D.has(V, i)) { if (q.cell === s) h += `<div class="captive" data-thing="cell" ${pos}>${img(PIC[{ W: 1, A: 2, Z: 3 }[q.frees]])}</div>`; else if (q.opens && QUEST.map[s / 11 | 0][s % 11] === q.opens) h += `<div class="thing" ${pos}>${THING.gate}</div>`; }
     if (!p && V.chest === s) h += `<div class="loot" data-loot ${pos}>${img("chest")}</div>`;
     if (!p) continue;
-    const shield = (p === D.WAR || p === D.UWAR) && held !== s ? shieldArc(p === D.WAR ? V.face : V.uface, p !== D.WAR) : "";
+    const shield = (p === D.WAR || p === D.UWAR) && held !== s && QUEST.shield !== false ? shieldArc(p === D.WAR ? V.face : V.uface, p !== D.WAR) : "";
     h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${held === s ? " holds" : ""}${s === me ? " up" : ""}" ${pos}>${img(PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}</div>`;
   }
   if (path && !busy) h = `<svg class="path" viewBox="0 0 11 11"><polyline points="${path.map(s => `${s % 11 + .5},${(s / 11 | 0) + .5}`).join(" ")}"/></svg>` + h;
   $("men").innerHTML = h;
   drawClock(); $("foes").textContent = D.cells.filter(s => V.b[s] > 3).length;
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
-  const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? "chest"], carrying = p && held === me;
-  const pic = p ? PIC[p] : looking === "door" || looking === "stone" ? null : "chest";
-  $("info").innerHTML = `${pic ? img(pic) : "<span></span>"}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : w.short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
-  $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? "chest";
+  const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? FIRST], carrying = p && held === me;
+  const pic = p ? PIC[p] : looking ?? FIRST, short = ESCAPE && p === D.WAR && !armed(V) ? w.bare : ESCAPE && p > 3 && !V.lifted && w.quiet || w.short;
+  $("info").innerHTML = `${face(pic) || "<span></span>"}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
+  $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news;
 }
 let news = "";
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
-const stage = () => done() ? 0 : !G.lifted ? 1 : G.lifted <= QUEST.onLift.after ? 2 : 3;
-const idle = () => { const c = D.carrier(G), wyrm = D.cells.some(s => G.b[s] === D.DRA); if (c >= 0) return G.b[c] <= 3 ? `Your ${nameOf(G.b[c])} has the chest. ${stage() === 2 ? "Something is coming" : wyrm ? "Get past the dragon!" : "Back to the door!"}` : `The ${nameOf(G.b[c])} is carrying the chest back`; return G.chest !== D.HOME ? "The chest is on the floor. Get it first!" : past.length ? "Your turn" : CLOCK[level] ? `You have ${CLOCK[level] / 60} minutes. Get the chest and bring it back` : "Get the chest and bring it back to the door"; };
+const stage = () => done() ? 0 : !G.lifted ? 1 : G.lifted <= GUEST.after ? 2 : 3;
+/** The same for a quest where everybody has to get out. */
+function idleEscape() {
+  const T = D.THINGS, got = f => T.every((t, i) => !t[f] || D.has(G, i)), clock = !past.length && CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : "";
+  if (G.out) return `Your ${G.out & 2 ? "Archer" : "Warrior"} is out. Now get the ${G.out & 2 ? "Warrior" : "Archer"} to the gate`;
+  if (!got("opens")) return `${clock}Pick up the loose bar to open your lock`;
+  if (!got("frees")) return got("arms") ? "Now free the Archer. Step on his door" : "Get your sword or free the Archer. You choose";
+  if (G.lifted) return stage() === 2 ? "Something is coming. Get to the gate!" : "Stay close, and get to the gate!";
+  return got("arms") ? "Get you both out of the gate" : "Get you both out, or get your sword first";
+}
+const idle = () => { if (ESCAPE) return idleEscape(); const c = D.carrier(G), wyrm = D.cells.some(s => G.b[s] === D.DRA); if (c >= 0) return G.b[c] <= 3 ? `Your ${nameOf(G.b[c])} has the chest. ${stage() === 2 ? "Something is coming" : wyrm ? "Get past the dragon!" : "Back to the door!"}` : `The ${nameOf(G.b[c])} is carrying the chest back`; return G.chest !== D.HOME ? "The chest is on the floor. Get it first!" : past.length ? "Your turn" : CLOCK[level] ? `You have ${CLOCK[level] / 60} minutes. Get the chest and bring it back` : "Get the chest and bring it back to the door"; };
 
 // ---- Moving things ----
 const wait = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 60) : ms));
@@ -144,16 +181,20 @@ async function commit(n) {
   if (step?.hit) hits.push(step.mid);
   if (m.mid >= 0 && D.kindOf(G.b[m.from]) !== D.ASS && G.b[m.mid]) hits.push(m.mid); if (m.kind !== D.LIFT && m.to !== m.from && G.b[m.to]) hits.push(m.to);
   sel = -1; const was = step; step = null; for (const u of $("floor").querySelectorAll("u,.sel,.risk")) u.remove();
-  const before = stage(), walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await show(m, from, slow); D.play(G, n); past.push(n); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
+  const before = stage(), hadGot = G.got, walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await show(m, from, slow); D.play(G, n); past.push(n); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
   for (const s of new Set(hits)) { trail = trail.filter(t => t[0] !== s); trail.push([s, "hit"]); }
   const c = D.carrier(G); if (c >= 0 && c !== mineBefore && mineBefore !== m.from) hear("sparkle");
   news = line || idle(); keep(); const now = stage();
+  if (ESCAPE) { // something was picked up, or somebody is free
+    const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
+    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]]); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : "The lock is open"); }
+  }
   if (now === 2 && before === 1 || now === 3 && before < 3) { // a new stage of the story
-    draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === D.DRA); if (now === 3 && guest) guest.style.visibility = "hidden";
-    await wait(250); if (now === 2) await liftedScene(QUEST); else { await landedScene(QUEST); if (guest) { guest.style.visibility = ""; guest.classList.add("lands"); hear("capture"); await wait(550); } }
+    draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === (ESCAPE ? D.ASS : D.DRA)); if (now === 3 && guest) guest.style.visibility = "hidden";
+    await wait(250); if (now === 2) await (ESCAPE ? alarmScene : liftedScene)(QUEST); else { await (ESCAPE ? guestScene(QUEST, "ass") : landedScene(QUEST)); if (guest) { guest.style.visibility = ""; guest.classList.add("lands"); hear("capture"); await wait(550); } }
   }
   busy = false; draw();
-  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? "You're out!" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); return ending(end); }
+  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? ESCAPE ? "You're both out!" : "You're out!" : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); return ending(end); }
   if (G.turn === 1) foes(); else { const all = D.moves(G); if (D.dec(all[0]).kind === D.WAIT) commit(all[0]); }
 }
 
@@ -166,7 +207,7 @@ function ask() {
   return new Promise(r => { waiting = v => { waiting = null; r(v); }; worker.onmessage = e => { if (e.data.id === asked && waiting) waiting(e.data.move); }; worker.postMessage(job); const id = asked; setTimeout(() => { if (id === asked && waiting) { worker = null; waiting(false); } }, 7000); }).then(v => v === false ? here() : v);
 }
 async function foes() {
-  const mine = ++run; busy = true; $("say").textContent = "The dungeon moves"; const [n] = await Promise.all([ask(), wait(350)]);
+  const mine = ++run; busy = true; $("say").textContent = ESCAPE ? "The guards move" : "The dungeon moves"; const [n] = await Promise.all([ask(), wait(350)]);
   if (mine !== run) return; busy = false; commit(n);
 }
 
@@ -192,7 +233,7 @@ function tap(s) {
     const next = G.b[sel] === D.WAR ? list.filter(x => D.dec(x).mid === s) : []; if (!next.length) return commit(go); return firstStep(go, next, s);
   }
   looking = null; const p = G.b[s];
-  if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR ? "door" : null; }
+  if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR ? "door" : thingAt(G, s)?.is ?? (ESCAPE && D.closed(G, true, s) ? D.THINGS.find((t, i) => t.cell === s && !D.has(G, i)) ? "cell" : "bar" : null); }
   draw();
 }
 async function firstStep(go, next, mid) {
@@ -218,13 +259,13 @@ $("over").addEventListener("click", e => {
   if (a === "level") { if (CLOCK[v] && v !== level && past.length && !done()) return fromStart(v); setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "share") send({ share: level }); if (a === "like") send({ like: true }); if (a === "talk") send({ talk: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
-const NAME = { easy: "Easy", normal: "Medium", hard: "Hard" }, CHEST = { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest" };
-const LEVEL = { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Medium they see your next move, but they slip now and then. The Assassin doesn't. You get 2 take backs a game.", hard: `On Hard they look further ahead and don't slip. There are no take backs, and you have ${CLOCK.hard / 60} minutes for the whole raid. The clock runs only on your turns.` };
+const NAME = { easy: "Easy", normal: "Medium", hard: "Hard" }, CHEST = QUEST.prizes ?? { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest" };
+const LEVEL = ESCAPE ? { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Medium they see your next move, but they slip now and then. You get 2 take backs a game.", hard: `On Hard they look further ahead and don't slip. There are no take backs, and you have ${CLOCK.hard / 60} minutes. The clock runs only on your turns.` } : { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Medium they see your next move, but they slip now and then. The Assassin doesn't. You get 2 take backs a game.", hard: `On Hard they look further ahead and don't slip. There are no take backs, and you have ${CLOCK.hard / 60} minutes for the whole raid. The clock runs only on your turns.` };
 function setLevel(v) { if (v === level) return; const over = done(); level = v; if (!over) wind(); news = past.length ? news : idle(); keep(); draw(); }
 /** A level with a clock is played from turn 1, so nobody can think on Easy and finish on Hard. */
 function fromStart(v) {
   const n = NAME[level], h = NAME[v];
-  sheet(`<div class="top"><h2>Start over on ${h}?</h2></div><p>${h} is played from turn 1, with ${CLOCK[v] / 60} minutes on the clock and no take backs. The raid you're in now ends.</p><button class="btn main" data-do="over:${v}">Start over on ${h}</button><button class="btn" data-do="close">Keep playing on ${n}</button>`);
+  sheet(`<div class="top"><h2>Start over on ${h}?</h2></div><p>${h} is played from turn 1, with ${CLOCK[v] / 60} minutes on the clock and no take backs. The ${RUN} you're in now ends.</p><button class="btn main" data-do="over:${v}">Start over on ${h}</button><button class="btn" data-do="close">Keep playing on ${n}</button>`);
 }
 function menu() {
   sheet(`<div class="top"><h2>Menu</h2><button class="round" data-do="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -232,10 +273,10 @@ function menu() {
   <button class="btn" data-do="guide">How to play</button><button class="btn" data-do="sound">Sound is ${SOUND.on ? "on" : "off"}</button><button class="btn main" data-do="new">Restart the level</button>`);
 }
 function guide() {
-  sheet(`<div class="top"><h2>How to play</h2></div>${QUEST.intro ? `<button class="btn" data-do="intro">Play the intro</button>` : ""}<ul>
+  sheet(`<div class="top"><h2>How to play</h2></div>${QUEST.intro ? `<button class="btn" data-do="intro">Play the intro</button>` : ""}<ul>${QUEST.guide ? QUEST.guide.map(l => `<li>${l}</li>`).join("") : `
   <li>Your three heroes start at the door. You move one of them, then one enemy moves.</li><li>Land on the chest to pick it up. The hero carrying it goes only 1 square a turn.</li>
-  <li>If that hero is taken, the chest drops. Enemies can carry it back.</li><li>Lifting the chest wakes something up. Leave someone near the door.</li><li>Bring the chest to the door to win. Lose all three heroes and it's over.</li><li>Tap any piece, friend or enemy, to see where it can go. Some move differently here than in other Prism Chess games. Squares shaded red are where an enemy can take you.</li></ul>
-  <div class="who">${["war", "arc", "wiz", "ske", "nec", "ass", "lich", "chest"].map(k => `<button data-do="card:${k}">${img(k)}${WORDS[k].name}</button>`).join("")}</div><button class="btn main" data-do="close">Back to the game</button>`);
+  <li>If that hero is taken, the chest drops. Enemies can carry it back.</li><li>Lifting the chest wakes something up. Leave someone near the door.</li><li>Bring the chest to the door to win. Lose all three heroes and it's over.</li><li>Tap any piece, friend or enemy, to see where it can go. Some move differently here than in other Prism Chess games. Squares shaded red are where an enemy can take you.</li>`}</ul>
+  <div class="who">${(QUEST.who ?? ["war", "arc", "wiz", "ske", "nec", "ass", "lich", "chest"]).map(k => `<button data-do="card:${k}">${face(k) || `<span class="thingpic gate"></span>`}${WORDS[k].name}</button>`).join("")}</div><button class="btn main" data-do="close">Back to the game</button>`);
 }
 /** A small open floor that shows where a piece goes and what it can take, worked out by the rules themselves. */
 function reach(kind) {
@@ -250,13 +291,13 @@ function reach(kind) {
   return `<div class="how"><div class="mini">${h}</div><div class="key">${[...kinds].map(k => `<div><u class="${k}"></u>${say[k]}</div>`).join("")}</div></div>`;
 }
 function card(kind, fromGuide) {
-  const w = WORDS[kind]; sheet(`<div class="top">${kind === "door" || kind === "stone" ? "" : img(kind)}<h2>${w.name}</h2></div>${reach(kind)}<ul>${w.lines.map(l => `<li>${l}</li>`).join("")}</ul><button class="btn main" data-do="${fromGuide ? "guide" : "close"}">${fromGuide ? "Back" : "Got it"}</button>`);
+  const w = WORDS[kind]; sheet(`<div class="top">${face(kind)}<h2>${w.name}</h2></div>${reach(kind)}<ul>${w.lines.map(l => `<li>${l}</li>`).join("")}</ul><button class="btn main" data-do="${fromGuide ? "guide" : "close"}">${fromGuide ? "Back" : "Got it"}</button>`);
 }
 function ending(won) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = { easy: "normal", normal: "hard" }[level];
-  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${NAME[level]}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
-    : `${img("chest")}<h2>${late ? "Time's up" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
+  const next = { easy: "normal", normal: "hard" }[level], lost = ESCAPE ? `Your ${G.out & 2 || D.cells.some(s => G.b[s] === D.ARC) ? "Warrior" : "Archer"} was taken on turn ${t}. ${QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
+  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
+    : `${img(ESCAPE ? "ske" : "chest")}<h2>${late ? "Time's up" : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
   $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="word"><span>What did you think?</span><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
 }
 /** The heart at the end of a raid, as the app has it. */
@@ -265,14 +306,14 @@ let liked = false; function showHeart() { $("over").querySelector("[data-do=like
 let prize = null;
 function won() { prize = { state: "saving" }; send({ won: { level, moves: past } }); }
 const PRIZE = {
-  saving: c => `<p>Checking your raid…</p>`,
+  saving: c => `<p>Checking your ${RUN}…</p>`,
   kept: c => `<p><b>The ${c} is yours.</b> It's on your page and by your name in the forum.</p><button class="btn main" data-do="badge">See my page</button>`,
   had: c => `<p>You already have the ${c}.</p>`,
   visitor: c => `<p><b>Sign in to keep the ${c}.</b> An account is free. It waits on this device until then.</p><button class="btn main" data-do="badge">Sign in or join</button>`,
   halfway: c => `<p><b>Finish your account to keep the ${c}.</b> Pick a player name and it's yours.</p><button class="btn main" data-do="badge">Finish my account</button>`,
   blocked: c => `<p>This browser won't save your win. Sign in first, then win the ${c} again.</p>`,
   failed: c => `<p>The ${c} didn't save. Your win is still on this device.</p><button class="btn main" data-do="again">Try again</button>`,
-  refused: c => `<p>This raid couldn't be checked, so the ${c} wasn't given.</p>`,
+  refused: c => `<p>This ${RUN} couldn't be checked, so the ${c} wasn't given.</p>`,
 };
 function showPrize() { const e = $("prize"); if (e && prize) e.innerHTML = PRIZE[prize.state](CHEST[prize.level ?? level].toLowerCase()); }
 /** Stage 1: the title, where a level is chosen, then the mission. Only when the page opens: a restart goes straight to the board. */
@@ -287,7 +328,7 @@ async function begin() {
 // Each quest gives its own steps, see intro in dungeons.js. It shows the dungeon as it stands on turn 1 and
 // nothing done in it is kept: the raid is put aside, as it was, and comes back when the intro is over.
 const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
-const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR };
+const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", cell: s => thingAt(G, s)?.is === "cell" };
 async function startLesson() {
   while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
   lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
@@ -304,7 +345,7 @@ function nextStep() { if (busy) return; sel = -1; if (++lesson.at >= QUEST.intro
 function drawLesson() {
   const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0;
   $("say").textContent = ""; $("men").classList.toggle("shows", shows);
-  for (const e of $("men").children) e.classList.toggle("dim", !shows && !(e.dataset.p ? IS[now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset));
+  for (const e of $("men").children) e.classList.toggle("dim", !shows && !(e.dataset.p ? IS[now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
   if (!now.then) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
   const last = lesson.at === all.length - 1, go = shows || !now.then;
   $("lesson").innerHTML = `<p role="status">${shows ? now.then : now.say}</p><div><span aria-label="Step ${lesson.at + 1} of ${all.length}">${all.map((_, i) => `<b${i <= lesson.at ? ` class="on"` : ""}></b>`).join("")}</span>
@@ -334,6 +375,8 @@ addEventListener("message", e => {
 
 // ---- Begin ----
 for (const src of Object.values(HOST.chests)) new Image().src = src; // so the prize is there even if the connection goes
+if (QUEST.look) document.body.classList.add(QUEST.look);
+if (ESCAPE) { const bar = document.createElement("div"); bar.id = "bar"; bar.append(...["turns", "danger", "back", "foes"].map(id => $(id).closest(".corner"))); $("fit").after(bar); } // the board fills its corners here
 D.start(QUEST); drawFloor(); document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro
 { const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = D.LEVELS[s?.level] ? s.level : "easy"; wind(); const same = s?.drawing === drawing && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();

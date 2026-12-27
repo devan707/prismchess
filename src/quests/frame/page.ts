@@ -22,6 +22,7 @@ export interface QuestSound { effects: number; music: number }
 
 export interface QuestHost {
   quest: string;
+  name: string;
   /** Where the raid is kept on this device. */
   save: string;
   sound: QuestSound;
@@ -53,13 +54,13 @@ export function questPage(host: QuestHost): string {
 <link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'">
 <style>${css}</style>
 </head>
-<body>${BODY}<script>${code}</script></body>
+<body>${BODY.replace("$NAME", host.name)}<script>${code}</script></body>
 </html>`;
 }
 
 const BODY = `<main id="app">
   <header>
-    <h1>Dungeon Raid</h1>
+    <h1>$NAME</h1>
     <button id="level" class="pill" aria-haspopup="dialog"></button>
     <button id="again" class="round" aria-label="Restart the level"><svg viewBox="0 0 24 24"><path d="M5 12a7.5 7.5 0 1 0 2.4-5.5M7.8 2.6v4.3h4.3"/></svg></button>
     <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
