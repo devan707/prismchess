@@ -71,7 +71,7 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
     line: "Tap the glowing Tower to take it.",
     board: { rows: 5, cols: 6, pieces: [["w", "B", 0, 1], ["b", "V", 3, 1], ["b", "V", 3, 4]], from: { r: 0, c: 1 }, to: { r: 3, c: 4 } },
     doneTitle: "Both Towers are gone.",
-    doneLine: "Yours go the same way, so guard them both.",
+    doneLine: "Lose one of yours and you lose both.",
   },
 };
 
