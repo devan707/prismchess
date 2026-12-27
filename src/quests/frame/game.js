@@ -193,7 +193,7 @@ async function commit(n) {
   if (m.mid >= 0 && D.kindOf(G.b[m.from]) !== D.ASS && G.b[m.mid]) hits.push(m.mid); if (m.kind !== D.LIFT && m.to !== m.from && G.b[m.to]) hits.push(m.to);
   sel = -1; const was = step; step = null; for (const u of $("floor").querySelectorAll("u,.sel,.risk")) u.remove();
   if (m.kind === D.BURST) $("say").textContent = line;
-  const before = stage(), walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await show(m, from, slow); D.play(G, n); past.push(n); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
+  const before = stage(), walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await show(m, from, slow); D.play(G, n); past.push(n); if (past.length === 1 && !used) send({ begun: true }); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
   for (const s of new Set(hits)) { trail = trail.filter(t => t[0] !== s); trail.push([s, "hit"]); }
   const c = D.carrier(G); if (c >= 0 && c !== mineBefore && mineBefore !== m.from) hear("sparkle");
   const ready = back !== undefined && D.powerOf(G.b[back]) && !G.rest[G.b[back]] ? `Your ${nameOf(G.b[back])}'s staff is ready again` : ""; if (ready) hear("sparkle", .3);

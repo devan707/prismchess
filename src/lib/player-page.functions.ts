@@ -32,6 +32,8 @@ export interface PlayerPageGame {
   like_count: number;
   comment_count: number;
   play_count: number;
+  rating_count: number;
+  rating_sum: number;
   comments_off: boolean;
 }
 
@@ -84,7 +86,7 @@ export const getPlayerPage = createServerFn({ method: "POST" })
     const [badges, standing, games, pieces] = await Promise.all([
       badgesByPlayer(context.supabase, [page.profile.id]),
       context.supabase.from("player_levels").select("points, level").eq("user_id", page.profile.id).maybeSingle(),
-      context.supabase.from("published_games").select("id, cover_url, play_count, comments_off").in("id", [...page.games, ...page.favorites.filter((f) => f.kind === "game")].map((g) => g.id)),
+      context.supabase.from("published_games").select("id, cover_url, play_count, rating_count, rating_sum, comments_off").in("id", [...page.games, ...page.favorites.filter((f) => f.kind === "game")].map((g) => g.id)),
       context.supabase.from("custom_pieces").select("id, comment_count, play_count, comments_off").in("id", page.pieces.map((p) => p.id)),
     ]);
     const more = <T extends { id: string }>(rows: T[] | null, id: string) => rows?.find((r) => r.id === id);

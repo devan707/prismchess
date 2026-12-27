@@ -58,7 +58,7 @@ export function RateGame({ post, rated, score, comments, maker, tapped, skip, on
     } else done("Thanks for rating it.");
     try {
       const s = await ratePost({ data: { post: which, prisms: n } });
-      if (turn === saves.current) setNow(s);
+      if (turn === saves.current) { setNow(s); setCounts(post, { score: s }); }
     } catch (e) {
       if (turn !== saves.current) return;
       setPrisms(was);
