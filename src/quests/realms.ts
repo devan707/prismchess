@@ -49,7 +49,7 @@ export const REALMS: Realm[] = [
   {
     id: "dark-prism",
     name: "Dark Prism",
-    line: "Win its quests, and light comes back to the prism.",
+    line: "Win its quests to bring back its light.",
     cover,
     share: "/covers/dark-prism.jpg",
     country,
