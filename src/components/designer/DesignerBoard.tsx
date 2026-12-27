@@ -6,7 +6,7 @@ import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
 import { juggernautPose } from "@/components/chess/juggernautPose";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { goneAt } from "@/game/squares";
-import { gapStyle, squareStyle, useLooks } from "@/looks/context";
+import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 
 interface Props {
   design: Design;
@@ -26,6 +26,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
   const { rows, cols } = design;
   const gone = goneAt(design);
   const shaped = !!design.squares?.length;
+  const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
   // A stroke does one thing: it cuts, or it brings back, as its first square did.
   const stroke = useRef<{ gone: boolean; at: string } | null>(null);
   const cutUnder = (e: React.PointerEvent<HTMLDivElement>, start: boolean) => {
@@ -74,7 +75,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
   return (
     <div
       data-board
-      className={`grid w-full max-w-[min(92vw,640px)] overflow-hidden ${shaped ? "rounded-lg" : "rounded-2xl shadow-2xl ring-1 ring-border"} ${onCut ? "touch-none select-none [&_*]:pointer-events-none" : ""}`}
+      className={`grid w-full max-w-[min(92vw,640px)] overflow-hidden ${shaped ? "rounded-lg" : "rounded-2xl shadow-2xl ring-1 ring-border"} ${onCut ? "touch-none select-none" : ""}`}
       onPointerDown={(e) => { if (onCut) { e.currentTarget.setPointerCapture(e.pointerId); cutUnder(e, true); } }}
       onPointerMove={(e) => cutUnder(e, false)}
       onPointerUp={() => { stroke.current = null; }}
@@ -93,7 +94,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
             // While cutting, a dashed square shows where one can come back.
             return onCut
               ? <div key={`${r}-${c}`} className="border border-dashed border-muted-foreground/50" />
-              : <div key={`${r}-${c}`} style={gapStyle(r + 1 < rows && !gone(r + 1, c))} />;
+              : <div key={`${r}-${c}`} style={gapStyle(real(r + 1, c))} />;
           }
           const light = (r + c) % 2 === 1;
           const placement = grid[r][c];
@@ -104,14 +105,14 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
             <div
               key={`${r}-${c}`}
               className={`relative flex items-center justify-center select-none cursor-pointer ${isSelected ? "ring-2 ring-inset ring-primary z-10" : ""}`}
-              style={squareStyle(theme, light)}
+              style={{ ...squareStyle(theme, light), ...(shaped && !isSelected ? edgeStyle(r, c, real) : null) }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, { r, c })}
-              onClick={() => handleClick({ r, c })}
+              onClick={onCut ? undefined : () => handleClick({ r, c })}
             >
               {placement && def && (
                 <span
-                  draggable={!still}
+                  draggable={!still && !onCut}
                   onDragStart={(e) => {
                     e.dataTransfer.setData("application/x-piece", `${placement.pieceId}|${placement.color}`);
                     e.dataTransfer.effectAllowed = "move";

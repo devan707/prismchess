@@ -9,7 +9,7 @@ import { juggernautPose } from "./juggernautPose";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
 import { useBackCloses } from "@/hooks/useBackCloses";
-import { gapStyle, squareStyle, useLooks, VariantLooks } from "@/looks/context";
+import { edgeStyle, gapStyle, squareStyle, useLooks, VariantLooks } from "@/looks/context";
 import { goneAt } from "@/game/squares";
 
 interface Props {
@@ -71,6 +71,7 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
   const cols = design.cols;
   const gone = goneAt(design);
   const shaped = !!design.squares?.length;
+  const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
   const juggPairs = juggernautPairs(rows, cols, (r, c) => {
     const cell = byCell.get(`${r},${c}`);
     return cell && registry[cell.pieceId]?.special === "juggernaut" ? cell.color : null;
@@ -92,7 +93,7 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
           {/* White at the bottom, as on the board you play on. */}
           {Array.from({ length: rows }, (_, i) => rows - 1 - i).map((r) =>
             Array.from({ length: cols }, (_, c) => {
-              if (gone(r, c)) return <span key={`${r}-${c}`} aria-hidden style={gapStyle(r + 1 < rows && !gone(r + 1, c))} />;
+              if (gone(r, c)) return <span key={`${r}-${c}`} aria-hidden style={gapStyle(real(r + 1, c))} />;
               const cell = byCell.get(`${r},${c}`);
               const dark = (r + c) % 2 === 0;
               const clickable = !!cell && !!registry[cell.pieceId];
@@ -104,7 +105,7 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
                   onClick={clickable ? () => setActivePieceId(cell!.pieceId) : undefined}
                   disabled={!clickable}
                   title={clickable ? `View ${registry[cell!.pieceId]?.name ?? cell!.pieceId}` : undefined}
-                  style={squareStyle(theme, !dark)}
+                  style={{ ...squareStyle(theme, !dark), ...(shaped ? edgeStyle(r, c, real) : null) }}
                   className={`relative flex items-center justify-center ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
                 >
                   {cell && twin && (twin.r < r || twin.c > c) && (
