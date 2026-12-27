@@ -12,6 +12,7 @@ import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
 import { builtinPost, postKey, short } from "@/lib/post";
+import { recordCreationPlays } from "@/lib/player-email.functions";
 import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
@@ -23,6 +24,8 @@ interface Said {
   quest?: string;
   /** A sheet opened or closed. */
   open?: boolean;
+  /** The first move of a new raid. Not said again for one that's carried on. */
+  begun?: boolean;
   won?: { level: Level; moves: number[] };
   /** Try once more to keep the chest. */
   again?: boolean;
@@ -119,8 +122,9 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip, share, like: heart, talk, rate } = e.data;
+      const { open, begun, won, again, badge, sound: flip, share, like: heart, talk, rate } = e.data;
       if (typeof open === "boolean") setSheet(open);
+      if (begun) recordCreationPlays({ data: { pieceDefIds: [], gameId: null, builtinId: quest.id } }).catch(() => { /* best effort */ });
       if (flip) toggleSound();
       if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
