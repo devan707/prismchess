@@ -16,6 +16,8 @@ update player_levels set plays = plays + greatest(0, (148 - points) / 2) where u
 select refresh_player(user_id, 0, true) from player_levels;
 update player_levels set told = sources, told_level = level, shown_plays = plays, noticed_plays = plays;
 insert into player_badges(user_id, badge, earned_at) values ('00000000-0000-4000-8000-000000000002', 'found-a-bug', now() - interval '3 days') on conflict do nothing;
+-- Penny has won The Escape on her account, to see the realm's map signed in.
+insert into player_badges(user_id, badge) values ('00000000-0000-4000-8000-000000000003', 'the-escape-normal') on conflict do nothing;
 insert into notifications(user_id, kind, title, body, link, created_at) values
   ('00000000-0000-4000-8000-000000000001', 'new_badge', 'New badge: Played by 10', '10 people play your game', '/badges', now() - interval '2 hours'),
   ('00000000-0000-4000-8000-000000000001', 'made_played', 'Your game was played 6 times. +12', 'Ferret Frenzy', '/g/ferret-frenzy-p4rnq', now() - interval '2 hours');
