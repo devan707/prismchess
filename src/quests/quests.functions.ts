@@ -14,7 +14,7 @@ export type Kept = "kept" | "had" | "refused";
 
 /** Gives the chest for a won quest. The raid is played over on the server first: every move has
  *  to be allowed, the last one has to win, and the enemies have to play the way they do on that
- *  level. What it can't know: the clock on Hard and the take backs, which the device counts. */
+ *  level. What it can't know: the clock and the take backs, which the device counts. */
 export const keepChest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => Win.parse(i))
