@@ -45,7 +45,6 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   const navigate = useNavigate();
   const [page, setPage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [glow, setGlow] = useState("blue");
   const [tries, setTries] = useState(0);
   const [sheet, setSheet] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -125,8 +124,6 @@ export function QuestPlay({ quest }: { quest: Quest }) {
           <BackArrow to="/lobby" />
           <h1 className="sr-only">{quest.name}</h1>
           <div className="flex items-center">
-            {/* TEST COPY ONLY: compare the two glow colors. */}
-            <Button variant="outline" size="sm" className="mr-1" onClick={() => { const n = glow === "blue" ? "green" : "blue"; setGlow(n); tell({ glow: n }); }}>Glow: {glow === "blue" ? "blue" : "green"}</Button>
             <ShareGameButton {...sharingOf(quest)} size="icon" variant="ghost" iconOnly />
             <SoundToggle />
           </div>
@@ -137,7 +134,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
           ref={frame}
           title={quest.name}
           srcDoc={page}
-          onLoad={() => tell({ hold: sharing, glow })}
+          onLoad={() => tell({ hold: sharing })}
           allow="autoplay"
           className="block w-full min-h-0 flex-1 border-0 bg-black"
         />
