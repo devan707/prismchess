@@ -239,6 +239,14 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [overridePts, setOverridePts] = useState<number>(start.overridePts);
   const [fx, setFx] = useState<PieceFx | undefined>(start.fx);
   const [abilityRequest, setAbilityRequest] = useState(start.abilityRequest);
+  // Asking for a power that isn't in the list. The same box, in that step instead of the last one.
+  const [askPower, setAskPower] = useState(false);
+  const requestBox = (props: { id?: string; placeholder: string; "aria-label"?: string }) => (
+    <>
+      <Textarea {...props} value={abilityRequest} onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))} maxLength={800} rows={3} />
+      <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
+    </>
+  );
   const [madeFrom, setMadeFrom] = useState<PieceStart | undefined>(start.start);
   const [saving, setSaving] = useState(false);
   const save = useServerFn(savePiece);
@@ -513,6 +521,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         setOverrideEnabled(EMPTY.overrideEnabled);
         setOverridePts(EMPTY.overridePts);
         setAbilityRequest(EMPTY.abilityRequest);
+        setAskPower(false);
         setFx(undefined);
         setMadeFrom(EMPTY.start);
       }
@@ -768,25 +777,26 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           )}
         </section>
 
-        <PowerStep step={onUse ? 4 : 5} value={power} onChange={setPower} />
+        <PowerStep step={onUse ? 4 : 5} value={power} onChange={setPower} asking={askPower} onAsking={onUse ? undefined : setAskPower}>
+          <div>
+            <Label className="text-xs" htmlFor="power-request">What should it do?</Label>
+            {requestBox({ id: "power-request", placeholder: "It can move twice in one turn." })}
+            <p className="text-xs text-muted-foreground">
+              We read every one, and you can save the piece now. The answer comes to your messages here, and maybe by email.
+            </p>
+          </div>
+        </PowerStep>
 
         {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
         {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}
 
         {/* Special request (ability or general) */}
-        {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
+        {!onUse && !askPower && <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">8. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
-            A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
+            An animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
           </p>
-          <Textarea
-            value={abilityRequest}
-            onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))}
-            placeholder="It can freeze a piece next to it for a turn."
-            maxLength={800}
-            rows={3}
-          />
-          <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
+          {requestBox({ "aria-label": "Ask for something new", placeholder: "It attacks with a swarm of bees." })}
         </section>}
       </div>
 

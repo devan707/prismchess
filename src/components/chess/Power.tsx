@@ -1,4 +1,4 @@
-import { Sparkles } from "@/components/icons";
+import { Shield, Snowflake, Sparkles } from "@/components/icons";
 import { hasPower, POWERS } from "@/game/powers";
 import type { GameState, Piece } from "@/game/types";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,33 @@ export function PowerSign({ piece, registry }: { piece: Piece; registry: GameSta
       style={{ background: piece.wait ? "rgb(40 32 52 / 0.92)" : PURPLE, fontSize: "max(9px, 0.42em)" }}
     >
       {piece.wait ? piece.wait : <Sparkles className="h-[78%] w-[78%]" />}
+    </span>
+  );
+}
+
+/** Over a piece that a power froze, or put a shield on, with the turns that are left. */
+export function PieceState({ piece }: { piece: Piece }) {
+  const turns = piece.frozen || piece.shield;
+  if (!turns) return null;
+  const Icon = piece.frozen ? Snowflake : Shield;
+  return (
+    <span
+      aria-hidden
+      data-state={piece.frozen ? "frozen" : "shielded"}
+      className={cn("pointer-events-none absolute inset-[3%] z-[14]", piece.frozen ? "rounded-[18%]" : "rounded-full")}
+      style={
+        piece.frozen
+          ? { background: "linear-gradient(135deg, rgb(214 240 255 / 0.62), rgb(120 190 240 / 0.42) 55%, rgb(214 240 255 / 0.6))", boxShadow: "inset 0 0 0 2px rgb(225 245 255 / 0.9)" }
+          : { background: "radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.5), rgb(170 215 255 / 0.12) 45%, rgb(190 150 255 / 0.32))", boxShadow: "inset 0 0 0 2px rgb(235 225 255 / 0.95), 0 0 6px rgb(190 160 255 / 0.8)" }
+      }
+    >
+      <span
+        className="absolute bottom-0 left-0 flex h-[36%] min-h-3.5 items-center gap-px rounded-full px-[6%] font-bold leading-none text-white ring-1 ring-black/40"
+        style={{ background: piece.frozen ? "rgb(24 88 140 / 0.95)" : "rgb(88 62 150 / 0.95)", fontSize: "max(9px, 0.42em)" }}
+      >
+        <Icon className="h-[78%] w-auto" />
+        {turns}
+      </span>
     </span>
   );
 }

@@ -140,8 +140,27 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
     if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
-  } else if (move.kind === "portalSwap") {
+  } else if (move.kind === "portalSwap" || move.kind === "powerSwap" || move.kind === "powerTeleport") {
     swap(plan, prev, from, to);
+  } else if (move.kind === "powerFreeze") {
+    attack(plan, "ice", from, to, [], undefined, "frost");
+  } else if (move.kind === "powerTurn") {
+    // It stands there as it was until the magic reaches it.
+    const lands = attack(plan, "bolt", from, to, [], undefined, undefined);
+    if (move.target) plan.cues.push({ t: "ghost", piece: move.target, at: to, ms: lands, shrink: true });
+    plan.motion[squareKey(to)] = { kind: "grow", delay: lands, ms: 220 };
+  } else if (move.kind === "powerShield") {
+    plan.cues.push(sprite("sparkle", to));
+    plan.sounds.push({ name: "sparkle", delay: 0 });
+  } else if (move.kind === "powerBlast") {
+    leaving = pickOr("shatter");
+    const own = lost.filter((l) => same(l.at, from));
+    attack(plan, "explosion", from, from, own, leaving, thud);
+    for (const l of lost) {
+      if (same(l.at, from)) continue;
+      plan.cues.push(sprite("explosion", l.at, 90));
+      leave(plan, [l], leaving, from, 90 + FX.explosion.hit!.gone);
+    }
   } else if (move.kind === "necroRaise" || move.kind === "resurrect" || isPowerMove(move)) {
     plan.sounds.push({ name: "raise", delay: 0 });
     plan.cues.push(sprite("raise", to));
@@ -395,7 +414,7 @@ function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
       const was = at(prev, sq);
       if (!was) continue;
       const now = at(next, sq);
-      const hit =
+      const hit = move.blown ? move.blown.some((b) => same(b.square, sq)) :
         (!!move.captured && move.kind !== "ep" && same(sq, move.to)) ||
         (!!move.partnerCaptured && !!move.partnerTo && same(sq, move.partnerTo)) ||
         (was.color !== mine && (!now || (now.id !== was.id && now.color === mine)));
