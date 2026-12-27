@@ -59,6 +59,7 @@ import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { learnFromLoss } from "@/game/ai/learn-from-loss";
 import { GameLesson } from "@/components/learn/GameLesson";
 import { lessonFor } from "@/game/lessons";
 import { loadFirstPiece } from "@/lib/first-piece";
@@ -323,6 +324,17 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   useEffect(() => { if (started) notePlaying(both); }, [started, both]);
   useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
 
+  // When the computer loses, it works out what it should have played.
+  const beaten = !both && !standard && winner === humanColor && state.history.length > 5;
+  useEffect(() => {
+    const id = loadCurrentMeta()?.id;
+    if (!beaten || !id) return;
+    learnFromLoss(id, design, state.history, OTHER[humanColor]).catch(() => {
+      /* it couldn't look back at this game, so it learns nothing from it */
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each finished game
+  }, [beaten]);
+
   // One thing to ask at the end, or nothing. A player's first game gets its own
   // reminder. After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
@@ -541,7 +553,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 {canReview && (
                   <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
-                    <Brain /> {standard ? "Review" : "Review with AI"}
+                    <Brain /> {standard ? "Review" : "Review the game"}
                   </Button>
                 )}
                 {standard && !both && (
