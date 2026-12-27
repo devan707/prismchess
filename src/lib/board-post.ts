@@ -1,6 +1,6 @@
 import { allLegalMoves } from "@/game/moves";
 import { applyMove, gameStatus, initialStateFromDesign, replayMoves } from "@/game/rules";
-import type { Design, GameState, Move } from "@/game/types";
+import type { Color, Design, GameState, Move } from "@/game/types";
 
 /** What a list knows about a board in a post, before anyone looks at it. */
 export interface BoardMeta {
@@ -11,6 +11,9 @@ export interface BoardMeta {
   puzzle?: boolean;
   /** From a game of their own that isn't shared, so only players see its board. */
   own?: boolean;
+  /** It plays by itself, from the board after `from` moves to the end of `moves`, seen from
+   *  `side`: an awesome moment that player shared. */
+  clip?: { from: number; side: Color };
 }
 /** A board as it stood at one moment of a game: the game, and the moves up to there, so the
  *  rules know everything that happened, such as what can still castle. */

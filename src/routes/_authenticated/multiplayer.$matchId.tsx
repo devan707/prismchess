@@ -44,6 +44,11 @@ import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
 import { FirstGame } from "@/components/prompts/FirstGame";
 import { AfterGame } from "@/components/social/AfterGame";
+import { MomentShared, ShareMoment, type Shown } from "@/components/social/ShareMoment";
+import { useMoments } from "@/hooks/useMoments";
+import { clipStart, statesOf } from "@/game/moments";
+import { momentTitle } from "@/lib/moment-words";
+import { mayShareMoment } from "@/lib/moments.functions";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { hostedGame } from "@/lib/share-ask";
 import { YourMove } from "@/components/prompts/YourMove";
@@ -402,6 +407,25 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const firstGame = useReminder("first-game", finished && !playingAsGuest);
   // Rating the game comes before that.
   const [aboutGame, setAboutGame] = useState(false);
+  // An awesome moment comes before both, when the game ended while they were here. Until it's over
+  // nothing is said about one: it would tell them how good a move was. Undefined while looking.
+  const { best } = useMoments(state, match.design, myColor, amPlayer && !playingAsGuest);
+  const [moment, setMoment] = useState<(Shown & { own: boolean }) | null | undefined>(initialMatch.status === "finished" || playingAsGuest ? null : undefined);
+  const [momentPost, setMomentPost] = useState<{ topicId: string; title: string } | null>(null);
+  const lookBack = useRef<() => Promise<void>>(async () => {});
+  lookBack.current = async () => {
+    const it = best();
+    const may = it && await mayShareMoment({ data: { source: "multiplayer", id: matchId } }).catch(() => null);
+    if (!it || !may) return setMoment(null);
+    const moves = state.history.slice(0, it.ply);
+    setMoment({ moment: it, design: match.design, moves, from: clipStart(statesOf(match.design, moves), it), side: myColor, pieces: state.registry, own: may.own });
+  };
+  useEffect(() => {
+    if (!finished || moment !== undefined) return;
+    const t = setTimeout(() => void lookBack.current(), 1500); // the last move is still arriving
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the game ends
+  }, [finished]);
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
@@ -739,8 +763,17 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
             </div>
             {/* A guest is asked about an account below, and one thing at a time. */}
-            {amPlayer && !playingAsGuest && state.history.length > 0 && <AfterGame matchId={matchId} skip={!present && !aboutGame && !!firstGame.progress} onDone={() => setAboutGame(true)} />}
-            {amPlayer && !playingAsGuest && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
+            {moment && (
+              <div className="border-t pt-3">
+                <ShareMoment
+                  it={moment} own={moment.own} game={async () => ({ source: "multiplayer", id: matchId })}
+                  onDone={(id) => { setMomentPost(id ? { topicId: id, title: momentTitle(moment.moment.why, moment.pieces, null) } : null); setMoment(null); }}
+                />
+              </div>
+            )}
+            {momentPost && <MomentShared {...momentPost} />}
+            {amPlayer && !playingAsGuest && moment === null && state.history.length > 0 && <AfterGame matchId={matchId} skip={!present && !aboutGame && !!firstGame.progress} onDone={() => setAboutGame(true)} />}
+            {amPlayer && !playingAsGuest && moment === null && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
             </div>
           </div>
         )}
