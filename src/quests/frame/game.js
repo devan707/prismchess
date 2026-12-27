@@ -292,13 +292,13 @@ const bonesAt = (V, s) => { const b = D.bones(V).filter(x => x.s === s); return 
 /** The bones on s with their number. It turns blue while a hero stands on them, and red when he's up after your next move. More than one can lie there: the next to get up counts. */
 function fallen(V, s) {
   const all = D.bones(V).filter(x => x.s === s), b = all.reduce((a, x) => x.n < a.n ? x : a), mine = all.find(x => x.who);
-  return `<div class="bones${b.held ? " held" : b.n <= 1 ? " soon" : ""}${mine ? " mine" : ""}${V.b[s] ? " under" : ""}" data-thing="bones" data-n="${b.n}" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%">${mine ? img(mine.who === D.WAR ? "war" : "wiz", "soul") : ""}${THING.bones}<b>${b.n || 1}</b></div>`;
+  return `<div class="bones${b.held ? " held" : b.n <= 1 && !V.b[s] ? " soon" : ""}${mine ? " mine" : ""}${V.b[s] ? " under" : ""}" data-thing="bones" data-n="${b.n}" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%">${mine && !V.b[s] ? img(mine.who === D.WAR ? "war" : "wiz", "soul") : ""}${THING.bones}<b>${b.n || 1}</b></div>`;
 }
 /** How far the bars are up, and a lamp for each turn it has. */
 function opened(n) { $("board").style.setProperty("--open", n / FLOOR().rise.hold); $("floor").querySelectorAll(".turn").forEach((e, i) => e.classList.toggle("on", i < n)); }
 /** The first line of a turn at the gate: danger, then what counts. */
 function idleGate() {
-  const hit = [...D.threats(G)].sort((a, b) => (G.b[b] === D.ARC) - (G.b[a] === D.ARC)), n = left2(G), A = D.cells.find(s => G.b[s] === D.ARC), soon = D.bones(G).filter(b => !b.held && b.n <= 1);
+  const hit = [...D.threats(G)].sort((a, b) => (G.b[b] === D.ARC) - (G.b[a] === D.ARC)), n = left2(G), A = D.cells.find(s => G.b[s] === D.ARC), soon = D.bones(G).filter(b => !G.b[b.s] && b.n <= 1);
   if (hit.length) return `They can take your ${nameOf(G.b[hit[0]])}! Move him, or stop them`;
   if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}Get your Archer to the gate`;
   if (step1(A)) return D.held(G) ? `The gate is opening. ${needs(n)}` : "End a turn here and the gate starts to open";

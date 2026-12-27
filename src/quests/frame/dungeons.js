@@ -646,7 +646,7 @@ export const DUNGEONS = [
       bones: { name: "Bones", short: "He's up again when the number runs out. Stand on him to stop it.", lines: [
         "The number is how many moves you have before he gets up. On a blue number a hero is standing on him, and it doesn't go down.",
         "Anybody can walk over bones or stand on them. If a soldier stands there, the one below has to wait.",
-        "Bones with a crown of light around them were one of your heroes. He gets up against you."] },
+        "If you see your Warrior or your Wizard faintly behind the bones, they're his. He gets up against you."] },
       door: { name: "The gate", short: "Your Archer opens it from the stone squares, 3 turns in all.", hard: "Your Archer opens it from the stone squares, 4 turns in all.", lines: [
         "It opens a little each time your Archer ends your turn on one of the three stone squares in front of it, and is still there after the soldiers move.",
         "It takes 3 turns in all, or 4 on Hard. If he has to step away, it stays as far open as it is.",
