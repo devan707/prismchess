@@ -249,8 +249,9 @@ const STEPS: Array<[string, string, string]> = [
   ["/map?s=one", "2. After The Escape", "The path lights up, and Dungeon Raid is next."],
   ["/map?s=both", "3. After both quests", "Everything there is so far."],
   ["/map?s=now", "4. Your map as it stands", "What you really won on this copy."],
-  ["/map?s=locked", "5. A quest that isn't open yet", "Only to see the look: here Dungeon Raid is locked. In the game it stays open."],
-  ["/players?as=out&to=/lobby", "6. The Play tab", "Chess Quests is at the bottom, with the map's new card on top."],
+  ["/players?as=3&to=/realms/dark-prism", "5. Like it and talk about it", "Signed in as a made-up player. The heart, comments and share are at the top right."],
+  ["/map?s=locked", "6. A quest that isn't open yet", "Only to see the look: here Dungeon Raid is locked. In the game it stays open."],
+  ["/players?as=out&to=/lobby", "7. The Play tab", "Chess Quests is at the bottom, with the map's new card on top."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
