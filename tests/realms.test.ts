@@ -167,4 +167,5 @@ test("nothing tells who the Lich King is before he falls", () => {
   const raid = TALES["dungeon-raid"] as { start: Card[] }, dungeon = DUNGEONS.find((d) => d.id === "dungeon-raid") as unknown as { told: unknown };
   const before = JSON.stringify([TALES.beginning, TALES["the-escape"], TALES["the-road"], TALES.campfire, TALES["the-gate"], raid.start, dungeon.told]);
   expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"mask|raid-f/);
+  expect(JSON.stringify(raid.start.map((c) => c.lines))).not.toMatch(/king|father|majesty|brother|\bman\b/i);
 });

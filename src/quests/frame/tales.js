@@ -33,6 +33,7 @@ export const PAINTED = {
   king: { file: "tale-raid-father", to: [540, 580, 1.1] },
   // The same one, without the princess in it.
   "king-alone": { file: "tale-raid-father", from: [270, 480, 1.7], to: [270, 430, 1.86] },
+  crowned: { file: "tale-raid-father", from: [270, 400, 1.7], to: [270, 340, 1.95] },
   // The Lich King's face was a mask. It came off.
   fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [480, 560, 1.16] },
   // First what fell off him: the skull was a mask.
@@ -96,7 +97,11 @@ export const TALES = {
   },
   // Only for somebody who has won The Gate. Everybody else plays Dungeon Raid without a word of this.
   "dungeon-raid": {
-    start: [{ pic: "dungeon", lines: [["wizard", "The Prism of Light is in the chest at the far end."], ["warrior", "And something is guarding it."]] }],
+    // He stands on the board from the first turn, so they meet him right here. What he was stays unsaid.
+    start: [
+      { pic: "dungeon", lines: [["wizard", "The Prism of Light is in the chest at the far end."], ["warrior", "And the dragon is guarding it."]] },
+      { pic: "crowned", lines: [["warrior", "That's no dragon."], ["wizard", "No. He serves the Dark Prism."]] },
+    ],
     // The Lich King falls, and only now do they see who he is. Nothing before this may give it away, and nothing
     // in this quest may say that he could get back up: they leave him for dead, and so should the player.
     fell: {
