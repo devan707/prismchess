@@ -108,77 +108,178 @@ test("a shared quest carries its own page and picture, and a win says which ches
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell"]).toContain(s.on);
+    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light"]).toContain(s.on);
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
-  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell"]) expect(game).toContain(`${on}: s =>`);
+  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light"]) expect(game).toContain(`${on}: s =>`);
 });
 
 // ── The Escape: everybody has to get out ────────────────────────────────────
-const escape = DUNGEONS.find((d) => d.id === "the-escape")! as (typeof DUNGEONS)[number] & { story: { aim: string }; onAlarm: { after: number } };
+const escape = DUNGEONS.find((d) => d.id === "the-escape")! as any;
 const escapes = escaped as Record<(typeof LEVELS)[number], number[]>;
 const D = Dungeon as any;
 const at = (r: number, c: number) => r * 11 + c;
-/** The hero's moves from the start that end on these squares, one a turn, with the enemies' own answers. */
-function go(steps: [number, number][]) {
-  const g = D.start(escape);
+const to = (g: any, r: number, c: number) => D.moves(g).find((m: number) => D.dec(m).to === at(r, c) && D.dec(m).kind !== D.WAIT);
+const wait = (g: any) => D.play(g, D.moves(g).at(-1));
+/** The hero's moves from the start that end on these squares, one a turn, and the guards' turn after each. */
+function go(steps: [number, number][], level = "easy") {
+  const g = D.start(escape, level);
   for (const [r, c] of steps) {
-    const m = D.moves(g).find((n: number) => D.dec(n).to === at(r, c));
+    const m = to(g, r, c);
     if (m === undefined) throw new Error(`can't go to ${r}, ${c}`);
     D.play(g, m);
-    D.play(g, D.moves(g)[0]);
+    wait(g);
   }
   return g;
 }
+/** An empty floor with one guard on it, who walks between two squares, and the Warrior with his sword. */
+function duel(is: "s" | "x", walk: [number, number][], warrior: [number, number], more = {}) {
+  const map = [" ###D####  ", ...Array(6).fill(" ........  "), " .......w  "];
+  map[warrior[0]] = map[warrior[0]].slice(0, warrior[1]) + "W" + map[warrior[0]].slice(warrior[1] + 1);
+  const g = D.start({ id: "duel", name: "", goal: "everyone", shield: false, map, guards: [{ is, walk, ...(is === "x" ? { look: [4] } : {}) }], things: [{ on: "w", is: "sword", arms: "W" }], sight: 3, quits: 2, relief: 3, shields: ["s"], ...more });
+  g.got = 1;
+  return g;
+}
+const guard = (g: any, i = 0) => ({ on: g.men[i * 5], mood: g.men[i * 5 + 2], faces: g.men[i * 5 + 4] });
 
 test("the server accepts an escape that was really won, and no other", () => {
-  for (const level of LEVELS) expect(Dungeon.check(escape, escapes[level], level)).toBe(true);
+  for (const level of LEVELS) {
+    expect(Dungeon.check(escape, escapes[level], level)).toBe(true);
+    expect(escapes[level].length).toBeLessThan(MOST_MOVES);
+  }
   expect(Dungeon.check(escape, escapes.normal.slice(0, -1), "normal")).toBe(false);
+  expect(Dungeon.check(escape, escapes.easy, "hard")).toBe(false);
   expect(Dungeon.check(raid, escapes.easy, "easy")).toBe(false);
   expect(Dungeon.check(escape, raids.easy, "easy")).toBe(false);
-}, 60000);
-
-test("the loose bar comes first: until then the Warrior can't leave his cell", () => {
-  const g = D.start(escape);
-  const out = D.moves(g).map((m: number) => D.dec(m).to);
-  expect(new Set(out)).toEqual(new Set([at(9, 1), at(9, 2), at(10, 1)]));
-  const h = go([[9, 1]]);
-  expect(D.moves(h).some((m: number) => D.dec(m).to === at(10, 3))).toBe(true);
 });
 
-test("without his sword the Warrior takes nobody, with it he does", () => {
-  const g = go([[9, 1]]);
-  g.b[at(9, 1)] = 0; g.b[at(5, 4)] = D.WAR; g.b[at(5, 5)] = D.SKE;
-  const takes = () => D.moves(g).some((m: number) => D.dec(m).to === at(5, 5));
-  expect(takes()).toBe(false);
-  g.got |= 1 << D.THINGS.findIndex((t: any) => t.arms);
-  expect(takes()).toBe(true);
+test("the bar, then the door: prying it open is what lets the Warrior out, and the nearest guard hears it", () => {
+  for (const level of LEVELS) {
+    const g = D.start(escape, level);
+    expect(new Set(D.moves(g).filter((m: number) => D.dec(m).kind !== D.WAIT).map((m: number) => D.dec(m).to))).toEqual(new Set([at(9, 1), at(9, 2), at(10, 1)]));
+    const h = go([[9, 1]], level);
+    expect(to(h, 10, 3)).toBeUndefined();
+    const calm = D.GUARDS.map((_: unknown, i: number) => guard(h, i).mood);
+    expect(calm.every((m: number) => m === D.ROUND)).toBe(true);
+    D.play(h, to(h, 10, 2));
+    expect(D.GUARDS.filter((_: unknown, i: number) => guard(h, i).mood === D.NOTICED).length).toBe(1);
+  }
+});
+
+test("every level is a board of its own, and no guard ever stands in another's way", () => {
+  const drawings = LEVELS.map((level) => { D.start(escape, level); return D.FLOOR.map.join() + JSON.stringify(D.FLOOR.guards); });
+  expect(new Set(drawings).size).toBe(LEVELS.length);
+  for (const level of LEVELS) {
+    const g = D.start(escape, level), first = D.GUARDS.map((_: unknown, i: number) => guard(g, i).on);
+    expect(D.cells.filter((s: number) => g.b[s] > 3).length).toBe(first.length);
+    for (let t = 0; t < 60; t++) {
+      const was = D.GUARDS.map((_: unknown, i: number) => guard(g, i).on);
+      D.rounds(g);
+      D.GUARDS.forEach((w: any, i: number) => { if (w.walk.length > 1) expect(guard(g, i).on).not.toBe(was[i]); expect(guard(g, i).mood).toBe(D.ROUND); });
+    }
+  }
+});
+
+test("a guard sees one square ahead, then three wide, and nothing through bars", () => {
+  const g = duel("s", [[1, 4], [4, 4]], [6, 1]);
+  expect(new Set(D.light(g, 0))).toEqual(new Set([at(2, 4), at(3, 3), at(3, 4), at(3, 5), at(4, 3), at(4, 4), at(4, 5)]));
+  for (const level of LEVELS) {
+    const h = D.start(escape, level);
+    for (let t = 0; t < 24; t++) {
+      D.GUARDS.forEach((_: unknown, i: number) => { for (const s of D.light(h, i)) expect(s % 11 > 2 && s % 11 < 7 || D.dist[guard(h, i).on][s] < 4).toBe(true); });
+      D.rounds(h);
+    }
+  }
+});
+
+test("ending a turn in the light is what gives a hero away, crossing it isn't", () => {
+  const g = duel("s", [[1, 4], [4, 4]], [4, 2]);
+  const stop = D.play(D.clone(g), to(g, 3, 3));
+  expect(guard(stop).mood).toBe(D.NOTICED);
+  const cross = D.moves(g).find((m: number) => D.dec(m).to === at(5, 4))!;
+  expect(D.dec(cross).mid).toBeGreaterThan(0);
+  expect(guard(D.play(D.clone(g), cross)).mood).toBe(D.ROUND);
+});
+
+test("he shouts first, then he comes, and he gives up once he hasn't seen anybody for two turns", () => {
+  const g = go([[9, 1], [10, 2]]);
+  const i = D.GUARDS.findIndex((_: unknown, k: number) => guard(g, k).mood === D.CHASE), stood = guard(g, i).on;
+  expect(i).toBeGreaterThan(-1);
+  g.b[at(10, 2)] = 0; g.b[at(9, 1)] = D.WAR; g.turn = 1; wait(g);
+  expect(guard(g, i).on).not.toBe(stood);
+  let turns = 0;
+  const h = go([[9, 1], [10, 2]]);
+  h.b[at(10, 2)] = 0; h.b[at(1, 1)] = D.WAR; h.men[i * 5] = at(9, 4); h.b[stood] = 0; h.b[at(9, 4)] = D.SKE;
+  while (guard(h, i).mood === D.CHASE && turns < 9) { h.turn = 1; wait(h); turns++; }
+  expect(turns).toBe(escape.quits);
+});
+
+test("a shield stops the Warrior and the Archer from the front, never from the side or behind", () => {
+  const takes = (r: number, c: number) => { const g = duel("s", [[4, 4], [6, 4]], [r, c]); expect(guard(g).faces).toBe(4); return D.moves(g).some((m: number) => D.dec(m).to === at(4, 4) && D.dec(m).mid < 0 && D.dec(m).kind === D.MOVE); };
+  expect([takes(5, 3), takes(5, 4), takes(5, 5)]).toEqual([false, false, false]);
+  expect([takes(4, 3), takes(4, 5), takes(3, 3), takes(3, 4), takes(3, 5)]).toEqual([true, true, true, true, true]);
+  const shoots = (r: number, c: number) => { const g = duel("s", [[4, 4], [6, 4]], [7, 1]); g.b[at(r, c)] = D.ARC; return D.moves(g).some((m: number) => D.dec(m).kind === D.SHOOT); };
+  expect([shoots(6, 6), shoots(2, 2), shoots(2, 6)]).toEqual([false, true, true]);
+});
+
+test("a sword fight is heard, an arrow isn't, and a fallen guard is relieved through the gate", () => {
+  const two = { guards: [{ is: "s", walk: [[4, 4], [6, 4]] }, { is: "s", walk: [[1, 8], [3, 8]] }] };
+  const g = duel("s", [], [4, 3], two);
+  D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(4, 4) && D.dec(m).mid < 0));
+  expect(guard(g).on).toBe(-1);
+  expect(guard(g, 1).mood).toBe(D.NOTICED);
+  const h = duel("s", [], [7, 1], two);
+  h.b[at(2, 2)] = D.ARC;
+  D.play(h, D.moves(h).find((m: number) => D.dec(m).kind === D.SHOOT));
+  expect(guard(h).on).toBe(-1);
+  expect(guard(h, 1).mood).toBe(D.ROUND);
+  let turns = 0;
+  while (guard(h).on < 0 && turns < 20) { h.turn = 1; wait(h); turns++; }
+  expect(turns).toBe(3);
+  expect(guard(h).on).toBe(at(1, 4));
+});
+
+test("without his sword the Warrior takes nobody", () => {
+  const g = duel("s", [[4, 4], [6, 4]], [4, 3]);
+  g.got = 0;
+  expect(D.moves(g).some((m: number) => D.dec(m).to === at(4, 4))).toBe(false);
+});
+
+test("the Crossbowman shoots straight, two or three squares, and never through anybody", () => {
+  const hits = (r: number, c: number, between?: [number, number]) => {
+    const g = duel("x", [[4, 4]], [r, c]); g.men[2] = D.CHASE; g.turn = 1;
+    if (between) g.b[at(...between)] = D.SKE;
+    return D.over(D.play(g, D.moves(g)[0])) < 0;
+  };
+  expect([hits(3, 4), hits(2, 4), hits(1, 4), hits(4, 6), hits(4, 7), hits(4, 8)]).toEqual([false, true, true, true, true, false]);
+  expect(hits(2, 4, [3, 4])).toBe(false);
 });
 
 test("nobody leaves alone: the gate opens once the Warrior has his sword and the Archer is free, and one hero lost is the end", () => {
-  const g = go([[9, 1]]);
-  g.b.fill(0); g.b[at(1, 4)] = D.WAR;
-  const out = () => D.moves(g).find((m: number) => D.dec(m).to === D.DOOR);
-  expect(out()).toBeUndefined();
-  g.b[at(1, 4)] = 0; g.b[at(6, 6)] = D.WAR;
-  g.got |= 1 << D.THINGS.findIndex((t: any) => t.is === "key");
-  D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(6, 7))!);
-  expect(g.b[at(6, 8)]).toBe(D.ARC);
-  g.turn = 0; g.b[at(6, 7)] = 0; g.b[at(1, 4)] = D.WAR;
-  expect(out()).toBeUndefined();
-  g.got |= 1 << D.THINGS.findIndex((t: any) => t.arms);
-  D.play(g, out()!);
+  const g = D.start(escape, "easy"), i = (is: string) => D.THINGS.findIndex((t: any) => t.is === is), cell = D.THINGS[i("cell")];
+  g.b.fill(0); g.men.fill(-1); g.got = 1 << i("bar") | 1 << i("lock"); g.b[at(1, 4)] = D.WAR;
+  expect(to(g, 0, 4)).toBeUndefined();
+  g.b[at(1, 4)] = 0; g.b[cell.s - 1] = D.WAR;
+  const free = () => D.moves(g).find((m: number) => D.dec(m).to === cell.s);
+  expect(free()).toBeUndefined();
+  g.got |= 1 << i("key");
+  D.play(g, free());
+  expect(g.b[cell.cell]).toBe(D.ARC);
+  g.turn = 0; g.b[cell.s] = 0; g.b[at(1, 4)] = D.WAR;
+  expect(to(g, 0, 4)).toBeUndefined();
+  g.got |= 1 << i("sword");
+  D.play(g, to(g, 0, 4));
   expect(D.over(g)).toBe(0);
-  const lost = D.clone(g); lost.b[at(6, 8)] = 0;
+  const lost = D.clone(g); lost.b[cell.cell] = 0;
   expect(D.over(lost)).toBe(-1);
-  g.turn = 0; g.b[at(6, 8)] = 0; g.b[at(1, 4)] = D.ARC;
-  D.play(g, out()!);
+  g.turn = 0; g.b[cell.cell] = 0; g.b[at(1, 4)] = D.ARC;
+  D.play(g, to(g, 0, 4));
   expect(D.over(g)).toBe(1);
 });
 
 test("bars and walls: a cell's only way in is straight across its door", () => {
-  D.start(escape);
+  D.start(escape, "easy");
   const next = (r: number, c: number) => [...D.near[at(r, c)]].filter((s: number) => s >= 0);
   expect(next(8, 2)).toContain(at(8, 3));
   expect(next(8, 2)).not.toContain(at(7, 3));
@@ -186,47 +287,8 @@ test("bars and walls: a cell's only way in is straight across its door", () => {
   expect(next(7, 1)).not.toContain(at(6, 1));
 });
 
-test("the Archer's cell stays locked until a hero has the key", () => {
-  const g = go([[9, 1]]);
-  g.b.fill(0); g.b[at(6, 6)] = D.WAR;
-  const free = () => D.moves(g).find((m: number) => D.dec(m).to === at(6, 7));
-  expect(free()).toBeUndefined();
-  g.b[at(6, 6)] = 0; g.b[at(9, 7)] = D.WAR;
-  D.play(g, D.moves(g).find((m: number) => D.dec(m).to === at(9, 8))!);
-  g.turn = 0; g.b[at(9, 8)] = 0; g.b[at(6, 6)] = D.WAR;
-  D.play(g, free()!);
-  expect(g.b[at(6, 8)]).toBe(D.ARC);
-});
-
-test("the guards come from the first turn, and the first who falls rings the alarm", () => {
-  const start = D.start(escape), g = go([[9, 1]]);
-  const guards = (x: any) => D.cells.filter((s: number) => x.b[s] > 3);
-  expect(guards(start).length).toBe(3);
-  expect(guards(g)).not.toEqual(guards(start));
-  expect(g.lifted).toBe(0);
-  g.b[guards(g)[0]] = 0; g.turn = 0;
-  D.play(g, D.moves(g)[0]);
-  expect(g.lifted).toBe(1);
-  let turns = 0;
-  while (!D.cells.some((s: number) => g.b[s] === D.ASS) && turns < 20) { g.turn = 1; D.play(g, D.enc(0, 0, 127, D.WAIT, 0)); turns++; }
-  expect(turns).toBe(escape.onAlarm.after);
-});
-
-test("the Crossbowman steps diagonally and shoots straight, two or three squares, and never through bars", () => {
-  const g = D.start(escape);
-  g.b.fill(0); g.turn = 1; g.lifted = 1; g.b[at(6, 4)] = D.BOW;
-  const steps = D.moves(g).map((m: number) => D.dec(m).to);
-  expect(new Set(steps)).toEqual(new Set([at(5, 3), at(5, 5), at(7, 3), at(7, 5)]));
-  const hits = (r: number, c: number) => { const h = D.clone(g); h.b[at(r, c)] = D.WAR; return D.moves(h, true).length === 1; };
-  expect([5, 4, 3, 2].map((r) => hits(r, 4))).toEqual([false, true, true, false]);
-  expect(hits(6, 2)).toBe(true);
-  g.b[at(6, 4)] = 0; g.b[at(7, 4)] = D.BOW;
-  expect(hits(7, 2)).toBe(false);
-  expect(hits(5, 2)).toBe(false);
-});
-
-test("the story keeps the Assassin for later, and every thing on the map has its words", () => {
-  const all = escape as any;
-  expect(`${all.story.aim} ${all.story.mission.join(" ")} ${all.guide.join(" ")} ${QUESTS.find((q) => q.id === "the-escape")!.line}`).not.toMatch(/assassin/i);
-  for (const t of all.things) expect(all.words[t.is].lines.length).toBeGreaterThan(0);
+test("the escape says nothing about later quests, and everything on the map has its words", () => {
+  expect(`${JSON.stringify(escape)} ${QUESTS.find((q) => q.id === "the-escape")!.line}`).not.toMatch(/assassin|dragon/i);
+  for (const t of escape.things) expect(escape.words[t.is].lines.length).toBeGreaterThan(0);
+  for (const level of LEVELS) { expect(escape.tell[level]).toContain(`${D.start(escape, level) && D.GUARDS.length} guards`); expect(escape.menu[level]).toContain(`${D.GUARDS.length} guards`); }
 });

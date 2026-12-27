@@ -13,8 +13,13 @@
 //            opens: the letter of the squares it unlocks, a thing's own square too. arms: the hero who can attack once he has it.
 //            frees: the letter of a hero who was locked in at `cell`, and joins you.
 //   rooms    cells with bars around them, from one corner to the other. The way in is straight across the door square.
-//   onAlarm  the first enemy that falls rings the alarm: this piece comes after that many enemy turns.
-//   levels   what a level does differently here than in LEVELS in engine.js.
+//   guards   who walks here. is: his letter. walk: his round, from corner to corner. look: which way he looks at each stop
+//            (0 up, 2 right, 4 down, 6 left), for one who stands watch. Every guard takes his next step on every enemy turn,
+//            so nothing is left to chance and a level is a puzzle.
+//   sight    how many squares a guard sees ahead. quits: after how many turns without seeing anybody he gives up, 0 is never.
+//   relief   after how many turns a new guard comes in for one who fell. shields: the letters of those who can't be taken from the front.
+//   loud     on a thing: it makes a noise, and the nearest guard comes. A sword fight does too. An arrow doesn't.
+//   levels   a level's own drawing and guards, in place of the ones above.
 //   shield   false: the Warrior doesn't have his shield here.
 const cells = (left, right, rows) => rows.flatMap((r) => [
   { from: [r, left], to: [r + 1, left + 1], door: [r + 1, left + 1] },
@@ -66,83 +71,144 @@ export const DUNGEONS = [
     shield: false,
     map: [
       " ###D####  ",
-      " .s..x.s.  ",
       " ........  ",
       " ........  ",
       " ........  ",
+      " ........  ",
+      " .......y  ",
       " w.......  ",
-      " ......kc  ",
       " ........  ",
       " ........  ",
-      " b......y  ",
-      " Wl......  ",
+      " b.......  ",
+      " Wl....kc  ",
     ],
+    guards: [
+      { is: "x", walk: [[1, 5]], look: [4] },
+      { is: "s", walk: [[3, 6], [3, 3]] },
+      { is: "s", walk: [[7, 3], [7, 6]] },
+      { is: "s", walk: [[5, 3], [5, 6]] },
+    ],
+    levels: {
+      easy: { sight: 2 },
+      normal: {
+        map: [
+          " ###D####  ",
+          " ........  ",
+          " ........  ",
+          " ........  ",
+          " ........  ",
+          " w.......  ",
+          " ........  ",
+          " ........  ",
+          " y.....kc  ",
+          " b.......  ",
+          " Wl......  ",
+        ],
+        guards: [
+          { is: "x", walk: [[1, 4]], look: [4] },
+          { is: "s", walk: [[6, 4], [8, 4]] },
+          { is: "s", walk: [[8, 5], [6, 5]] },
+          { is: "s", walk: [[4, 1], [4, 5]] },
+          { is: "s", walk: [[3, 3], [3, 6]] },
+        ],
+      },
+      hard: {
+        map: [
+          " ###D####  ",
+          " ........  ",
+          " ........  ",
+          " ........  ",
+          " ........  ",
+          " w.......  ",
+          " ........  ",
+          " ........  ",
+          " y.....kc  ",
+          " b.......  ",
+          " Wl......  ",
+        ],
+        guards: [
+          { is: "x", walk: [[1, 3]], look: [4] },
+          { is: "x", walk: [[1, 4]], look: [4] },
+          { is: "s", walk: [[5, 3], [5, 6]] },
+          { is: "s", walk: [[10, 3], [7, 3]] },
+          { is: "s", walk: [[3, 6], [3, 3]] },
+          { is: "s", walk: [[7, 4], [10, 4], [10, 6], [7, 6], [7, 4]] },
+        ],
+      },
+    },
+    sight: 3,
+    quits: 2,
+    relief: 8,
+    shields: ["s"],
     rooms: cells(1, 7, [1, 3, 5, 7, 9]),
     things: [
       { on: "b", is: "bar", opens: "l" },
+      { on: "l", is: "lock", loud: true },
       { on: "w", is: "sword", arms: "W" },
       { on: "y", is: "key", opens: "k" },
       { on: "k", is: "cell", frees: "A", cell: "c" },
     ],
-    onAlarm: { piece: "a", at: [1, 5], after: 5 },
-    clock: 4 * 60,
-    levels: { easy: { slack: 80 }, hard: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } },
+    clock: 6 * 60,
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
+    // What it says under each level, and in the menu.
+    tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards. 6 minute clock, no take backs." },
+    menu: {
+      easy: "Easy has 4 guards, and you can take back as often as you like.",
+      normal: "Medium is another puzzle, with 5 guards. You get 2 take backs a game.",
+      hard: "Hard is another puzzle, with 6 guards. There are no take backs, and you have 6 minutes. The clock runs only on your turns.",
+    },
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
       heading: "Your quest",
-      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose, but the guards will hear you.", "Get your sword, find the key to the Archer's cell, and get both of you out of the gate."],
-      freed: ["The Archer is free", "Now you're two. Get your sword, and get out together."],
+      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose. You can pry the door open with it, but a guard will hear.", "Get your sword, free the Archer, and get both of you out of the gate. Try not to be seen."],
+      freed: ["The Archer is free", "His arrows make no noise. Now get your sword, and get out together."],
       freedLast: ["The Archer is free", "You have your sword. Now get out together."],
-      alarm: ["The alarm is ringing", "Something worse than the guards is on its way."],
-      landed: ["The Assassin is here", "He strikes from the shadows. Stay close to each other."],
       won: "The Lich King is already on the road, with the treasure and your shield.",
       late: "The gate is locked for the night.",
       lost: "They put you both back in your cells.",
     },
     intro: [
-      { on: "hero", say: "This is you. Tap the Warrior", then: "Go to the loose bar. It opens your lock" },
+      { on: "hero", say: "This is you. Tap the Warrior", then: "Take the loose bar, then pry your door open" },
+      { on: "enemy", say: "Tap a guard to see his round", then: "He walks it over and over, a step a turn" },
+      { on: "light", say: "End a turn in the light, and he sees you" },
       { on: "sword", say: "Your sword. Without it, you can't attack" },
       { on: "key", say: "The key to the Archer's cell" },
       { on: "cell", say: "Bring it here to free the Archer" },
-      { on: "enemy", say: "The guards hunt you. Tap one to see how", then: "Don't end your turn on a red square" },
       { on: "door", say: "Get both of you out of this gate" },
     ],
     guide: [
-      "You move one hero, then one enemy moves. Get both heroes out of the gate to win. If either one is taken, it's over.",
-      "Pull the loose bar in your cell first. It opens your lock.",
-      "Your sword is in one cell, and the key to the Archer's cell is in another. You choose which comes first. The gate only opens once you have your sword and the Archer is free.",
-      "Without his sword the Warrior can walk, but he can't attack. He has no shield here, so he can be taken from any side.",
-      "The guards come for you from the first turn. Each of them takes a hero who ends a turn where he can reach.",
-      "The first guard who falls rings the alarm. Then something worse comes through the gate.",
-      "Tap any piece to see what it can do. Danger shows every square where you can be taken.",
+      "You move one hero, or wait. Then every guard takes one step. Get both heroes out of the gate to win. If either one is taken, it's over.",
+      "Take the loose bar and pry your door open. The noise brings the nearest guard, so pick your moment.",
+      "Each guard walks the same round over and over. The arrow shows his next step, and tapping him shows the whole round.",
+      "The light is what he sees. End your turn in it and he comes after you. Walls, bars and cells hide you.",
+      "A guard who's after you gives up once he hasn't seen you for 2 turns. Slip into a cell he isn't looking into.",
+      "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
+      "A guard who falls is replaced through the gate 8 turns later.",
+      "Your sword and the Archer: you choose which comes first. The gate opens once you have both.",
     ],
-    who: ["war", "arc", "ske", "bow", "ass", "sword", "key", "bar", "door"],
+    who: ["war", "arc", "ske", "bow", "sword", "key", "bar", "door"],
     // What reads differently here than in words.js.
     words: {
       war: { name: "Warrior", short: "Up to 2 steps a turn, and can attack on both. No shield yet.", bare: "Up to 2 steps a turn. No sword yet, so he can't attack.", lines: [
         "He takes up to 2 steps each turn, 1 square at a time in any direction.",
-        "Without his sword he can't attack. Once he has it, he can take an enemy on either step.",
+        "Without his sword he can't attack. Once he has it, he can take a guard on either step, from the side or from behind.",
         "After the first step, tap him again to stay there.",
         "His shield is gone, so he can be taken from any side."] },
       arc: { name: "Archer", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
         "He goes 1 square in any direction, and can capture that way.",
         "He can also jump 2 squares forward, back or sideways, but he can't capture that way.",
-        "Instead of moving, he can shoot an enemy 2 or 3 squares away diagonally. He stays where he is.",
-        "The arrow flies over other pieces, but walls and bars stop it."] },
-      ske: { name: "Skeleton guard", short: "Steps 1 square straight. Takes 1 square diagonally.", lines: [
-        "He takes a hero 1 square away diagonally, in any direction.",
-        "Otherwise he steps 1 square forward, back or sideways, but only onto an empty square."] },
-      bow: { name: "Crossbowman", short: "Steps 1 square diagonally. Shoots straight, 2 or 3 squares away.", lines: [
-        "He shoots the first hero in a straight line from him, 2 or 3 squares away. He stays where he is.",
-        "He can't hit a hero right next to him, so rushing him works.",
-        "Walls and bars stop his bolts, and so does anyone standing in between. The cells are good cover.",
-        "Instead of shooting, he can step 1 square diagonally. So he always stays on the color he started on."] },
-      ass: { name: "Assassin", short: "Creeps 1 square a turn, but strikes from 3 steps away.", lines: [
-        "He comes in after the alarm. He creeps 1 square each turn, in any direction.",
-        "To strike, he takes 3 quick steps and captures on the third. They can't go in one straight line or turn back sharply.",
-        "He can't pass a square next to one of your heroes, except the hero he's striking. So heroes near each other protect one another.",
-        "He can't take a hero right next to him, so close in on him."] },
+        "Instead of moving, he can shoot a guard 2 or 3 squares away diagonally. He stays where he is, and nobody hears it.",
+        "The arrow flies over other pieces, but walls, bars and a shield held his way stop it."] },
+      ske: { name: "Skeleton guard", short: "Walks his round. The light is what he sees.", hunt: "He's after you. Steps 1 square, then takes 1 square diagonally.", lines: [
+        "He walks the same round over and over, one step a turn. The light shows what he sees.",
+        "Once he's after you, he steps 1 square straight towards you each turn, and takes you if you're 1 square away diagonally.",
+        "His shield covers his front. Take him from the side or from behind.",
+        "He gives up when he hasn't seen you for 2 turns, and goes back to his round."] },
+      bow: { name: "Crossbowman", short: "Stands watch. The light is what he sees.", hunt: "He's after you. Shoots straight, 2 or 3 squares away.", lines: [
+        "He stands watch, and the light shows what he sees.",
+        "Once he's after you, he shoots the first hero in a straight line from him, 2 or 3 squares away, or steps 1 square diagonally.",
+        "He can't hit a hero right next to him, and he has no shield, so rushing him works.",
+        "Walls, bars and anyone standing in between stop his bolts."] },
       door: { name: "The gate", short: "Get both heroes out here to win. It opens once you have your sword and the Archer.", lines: [
         "Both heroes have to go out here. The first one out is safe and waits for the other.",
         "You can't leave without your sword, or while the Archer is locked in.",
@@ -150,8 +216,11 @@ export const DUNGEONS = [
       stone: { name: "Wall", short: "Nobody walks through it. It stops arrows and bolts too.", lines: [
         "Nobody can walk through a wall or through bars. The way into a cell is its door.",
         "Walls and bars stop arrows and bolts, so a cell is a good place to hide."] },
-      bar: { name: "The loose bar", short: "Step on it to pick it up. It opens your lock.", lines: [
-        "Step on it to pick it up. That ends your turn, and the lock on your cell opens."] },
+      bar: { name: "The loose bar", short: "Step on it to pick it up. You can pry your door open with it.", lines: [
+        "Step on it to pick it up. That ends your turn, and then you can pry your door open."] },
+      lock: { name: "Your cell door", short: "Get the bar, then step here to pry it open. A guard will hear.", lines: [
+        "With the loose bar in hand, step on the door to pry it open. That ends your turn.",
+        "It's loud. The nearest guard comes to look, so wait for the right moment."] },
       sword: { name: "Your sword", short: "Step on it to pick it up. Then you can attack.", lines: [
         "The Warrior picks it up by stepping on it. That ends the turn.",
         "From then on he can take enemies. Guards leave it where it is."] },

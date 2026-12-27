@@ -161,7 +161,11 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .night #toast{bottom:176px}
 .night #info,.night #lesson{background:#16152bd9}.night button.corner{background:#16152b}
 .cast.cells img{inset:0;width:100%;height:100%}#scene.title .cast.cells{width:min(74vw,320px,33dvh)}#scene.mission .cast.cells{width:min(62vw,280px,32dvh)}
-.beam .bell{width:70%;height:auto;transform-origin:50% 10%;animation:swing .5s ease-in-out 5 alternate}@keyframes swing{from{rotate:-16deg}to{rotate:16deg}}
-.alarm{box-shadow:inset 0 0 120px #ff3b2a66}.landed.night .dive img{width:58%;filter:drop-shadow(0 0 26px #8a7bffcc)}
+/* Guards on rounds: what they see, where they go next, and who's after you */
+.lit{background:radial-gradient(circle,#ffe58a8c,#ffc83d66);box-shadow:inset 0 0 0 1px #ffe58a8c}
+.next{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}.next path{fill:#fff;stroke:#14121f;stroke-width:.05;stroke-linejoin:round}
+#men .mark{position:absolute;z-index:5;top:-16%;right:-12%;min-width:46%;height:46%;border-radius:99px;display:grid;place-items:center;background:#ffd452;color:#1b1407;font:800 calc(var(--c)*.36)/1 Inter,sans-serif;box-shadow:0 0 0 1.5px #14121f}
+#men .mark.hot{background:#ff4b3a;color:#fff}
+#bar .corner[hidden]{display:none}#bar:has(#wait){grid-template-columns:.7fr 1fr 1fr 1fr}#bar:has(#wait) button.corner{gap:6px;padding:0 4px}#wait svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-height:640px){#bar{padding-top:9px}#bar .corner{min-height:46px}}
 @media (max-height:480px) and (orientation:landscape){#bar{grid-column:1;grid-template-columns:repeat(4,1fr)}#scene.title .cast.cells,#scene.mission .cast.cells{display:none}}

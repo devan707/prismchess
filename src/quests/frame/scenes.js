@@ -63,14 +63,3 @@ function freedScene(quest, who, last) {
   hear("sparkle");
   return scene(`<div class="beam">${pic(who)}</div><h2>${head}</h2><p>${line}</p>`, "moment lifted", 2800);
 }
-/** The first guard fell, and somebody rings the bell. */
-const BELL = `<svg class="bell" viewBox="0 0 100 100"><path d="M50 8a7 7 0 0 1 7 7v3c15 3 23 16 23 32 0 18 4 24 11 31H9c7-7 11-13 11-31 0-16 8-29 23-32v-3a7 7 0 0 1 7-7z" fill="#e9a93c" stroke="#3a2205" stroke-width="3"/><path d="M34 32c-5 8-6 17-6 28" stroke="#ffe7ae" stroke-width="4"/><path d="M40 84a10 10 0 0 0 20 0z" fill="#a96a17" stroke="#3a2205" stroke-width="3"/></svg>`;
-function alarmScene(quest) {
-  hear("lightning", .5); setTimeout(() => hear("explosion", .35), still ? 0 : 500);
-  return scene(`<div class="beam ring">${BELL}</div><h2>${quest.story.alarm[0]}</h2><p>${quest.story.alarm[1]}</p>`, "moment lifted alarm", 2800);
-}
-/** The one the alarm brought comes in. */
-function guestScene(quest, who) {
-  hear("lightning", .6); setTimeout(() => hear("raise", .7), still ? 0 : 700);
-  return scene(`<div class="dive">${`<img src="${HOST.art[who]}" alt="">`}</div><h2>${quest.story.landed[0]}</h2><p>${quest.story.landed[1]}</p>`, "moment landed night", 3800);
-}
