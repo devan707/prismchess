@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Check, ChevronRight, X } from "@/components/icons";
 import { PickSymbol } from "@/components/prompts/PickSymbol";
 import { Card } from "@/components/ui/card";
@@ -9,9 +9,16 @@ import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 
 const WHERE: Record<Exclude<StepId, "picture">, string> = { game: "/lobby", piece: "/pieces/new", post: "/forum/new" };
 
-/** Four things that make someone part of the place. Each ticks itself. The card
- *  goes for good once they're done or someone closes it. */
-export function GetStarted({ progress, loading }: { progress: Progress | null; loading: boolean }) {
+// Whether the card was on this device's last Home, so its place can be held while the steps load.
+const SHOWN = "pc:getStarted";
+const wasShown = () => { try { return localStorage.getItem(SHOWN) === "1"; } catch { return false; } };
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** Four things that make someone part of the place. Each ticks itself. The card stays on top of
+ *  Home, and goes for good once they're done or someone closes it. */
+export function GetStarted({ progress, loading, signedIn }: { progress: Progress | null; loading: boolean; signedIn: boolean }) {
+  const [held, setHeld] = useState(false);
+  useBeforePaint(() => setHeld(wasShown()), []);
   const [picked, setPicked] = useState(false);
   const [picking, setPicking] = useState(false);
   const [gone, setGone] = useState(false);
@@ -22,7 +29,14 @@ export function GetStarted({ progress, loading }: { progress: Progress | null; l
   const finished = !closed && done === steps.length;
   // Deleting a piece later doesn't bring the card back.
   useEffect(() => { if (finished) void closeReminder("start"); }, [finished]);
-  const show = usePromptTurn("start", loading ? null : !closed && !finished);
+  const show = !loading && !closed && !finished;
+  // It doesn't wait for a turn itself. Taking part makes "add to home screen" wait for it.
+  usePromptTurn("start", loading ? null : show);
+  useEffect(() => {
+    if (loading) return;
+    try { if (show) localStorage.setItem(SHOWN, "1"); else localStorage.removeItem(SHOWN); } catch { /* private mode */ }
+  }, [loading, show]);
+  if (loading && signedIn && held) return <div role="status" aria-label="Loading your first steps" className="prism-panel h-[15.125rem] animate-pulse rounded-xl border motion-reduce:animate-none" />;
   if (!show) return null;
 
   const close = () => {

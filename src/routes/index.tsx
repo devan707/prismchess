@@ -132,6 +132,8 @@ function Home() {
       {here.back ? (
         <div className="space-y-6">
           <h1 className="sr-only">Prism Chess</h1>
+          {/* First until its steps are done or it's closed, whatever else has something to say. */}
+          <GetStarted progress={mine?.progress ?? null} loading={!known} signedIn={here.signedIn} />
           {/* Without news there is nothing in here on a phone, so it shouldn't leave a gap either. */}
           <div className="max-lg:has-[>:only-child]:hidden lg:flex lg:gap-3 lg:[&>:first-child:not(:last-child)]:flex-1">
             <WhatsNewCard />
@@ -147,7 +149,6 @@ function Home() {
           <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
-          <GetStarted progress={mine?.progress ?? null} loading={!known} />
           <AddToHomeScreenCard />
           {known && <People people={people} />}
           {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
