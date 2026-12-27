@@ -38,7 +38,7 @@ export const QUESTS: Quest[] = [
   {
     id: "the-road",
     name: "The Road",
-    line: "The hounds are on your trail. Hold out, and get everyone across the river.",
+    line: "The hounds are on your trail. Keep to the torchlight, and get everyone across the river.",
     cover: roadCover,
     prize: "shield",
     share: "/covers/the-road.jpg",
