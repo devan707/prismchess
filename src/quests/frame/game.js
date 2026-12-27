@@ -62,7 +62,21 @@ function marks() {
   if (step) { for (const m of step.next) put(D.dec(m), kindOfMark(V, D.dec(m), step.mid)); return out; }
   const list = []; D.movesFrom(G, sel, list);
   for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0) continue; put(m, kindOfMark(G, m, sel)); }
+  if (mine && p === D.WAR) for (const [s, n] of twoSteps(list)) { const m = D.dec(n), k = kindOfMark(G, m, sel); out.set(s, `${k === "m" ? "f" : k}${G.chest !== sel ? ` faces" style="--d:${m.dir * 45}deg` : ""}`); }
   return out;
+}
+/** The squares the Warrior reaches with both his steps in one tap, each with the move that takes him there. Never through somebody: taking someone on the first step stays his own choice, one step at a time. */
+function twoSteps(list) {
+  const near = new Set(), best = new Map(); for (const n of list) { const m = D.dec(n); if (m.mid < 0) near.add(m.to); }
+  for (const n of list) { const m = D.dec(n); if (m.mid < 0 || G.b[m.mid] || m.to === m.from || near.has(m.to)) continue; const cost = costOf(n, m), b = best.get(m.to); if (!b || cost < b[0]) best.set(m.to, [cost, n]); }
+  return new Map([...best].map(([s, [, n]]) => [s, n]));
+}
+/** Which way round is best when more than one gets there: where fewest enemies can take him, then with his shield to the nearest one, then the straightest. */
+function costOf(n, m) {
+  const bend = Math.abs(D.near[m.from].indexOf(m.mid) - m.dir), turn = Math.min(bend, 8 - bend);
+  const g = D.play(D.clone(G), n), foe = D.cells.filter(s => g.b[s] > 3).sort((a, b) => D.dist[a][m.to] - D.dist[b][m.to])[0]; let off = 0;
+  if (foe >= 0) { const a = Math.atan2(foe % 11 - m.to % 11, (m.to / 11 | 0) - (foe / 11 | 0)) * 4 / Math.PI - m.dir, x = (a % 8 + 8) % 8; off = Math.min(x, 8 - x); }
+  return D.moves(g, true).filter(x => D.dec(x).to === m.to).length * 100 + off * 10 + turn;
 }
 function kindOfMark(V, m, from) {
   if (m.kind === D.SHOOT) return "s"; if (m.kind === D.LIFT) return "r";
@@ -189,7 +203,7 @@ function tap(s) {
   }
   const M = marks(); if (sel >= 0 && M.has(s) && G.b[sel] <= 3) {
     const list = []; D.movesFrom(G, sel, list); const go = list.filter(x => { const m = D.dec(x); return m.to === s && (G.b[sel] !== D.WAR || m.mid < 0); })[0];
-    const next = G.b[sel] === D.WAR ? list.filter(x => D.dec(x).mid === s) : []; if (!next.length) return commit(go); return firstStep(go, next, s);
+    if (!go) return commit(twoSteps(list).get(s)); const next = G.b[sel] === D.WAR ? list.filter(x => D.dec(x).mid === s) : []; if (!next.length) return commit(go); return firstStep(go, next, s);
   }
   looking = null; const p = G.b[s];
   if (p) { sel = sel === s ? -1 : s; } else { sel = -1; looking = s === G.chest ? "chest" : s === D.DOOR ? "door" : null; }
