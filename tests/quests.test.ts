@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { Dungeon } from "../src/quests/frame/engine.js";
 import escaped from "./fixtures/won-escapes.json";
+import gated from "./fixtures/won-gates.json";
 import roaded from "./fixtures/won-roads.json";
 import lit from "./fixtures/burst-raid.json";
 import won from "./fixtures/won-raids.json";
@@ -113,11 +114,11 @@ test("a shared quest carries its own page and picture, and a win says which ches
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest", "torch", "lamp", "hound", "shield", "bridge"]).toContain(s.on);
+    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]).toContain(s.on);
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
-  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "torch", "lamp", "hound", "shield", "bridge"]) expect(game).toContain(`${on}: s =>`);
+  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]) expect(game).toContain(`${on}: s =>`);
 });
 
 // ── The Escape: everybody has to get out ────────────────────────────────────
@@ -578,4 +579,76 @@ test("nobody walks on water, and an arrow flies over it", () => {
 test("the first steps on the road play out the way they say", () => {
   const g = D.start(road, "first"), hound = () => D.hounds(g)[0]; goes(g, on(10, 2), on(9, 3)); enemies(g); expect(D.lamp(g, D.WAR)).toBe(12); expect(hound().low).toBe(true);
   goes(g, on(9, 3), on(9, 2)); enemies(g); expect(hound()).toEqual({ s: on(7, 1), low: false }); goes(g, on(10, 4), on(7, 1)); expect(D.tale(g).took).toBe(1);
+});
+
+// ── The Gate: whoever falls gets up again, and the gate opens slowly ────────
+const gate = DUNGEONS.find((d) => d.id === "the-gate")! as any;
+const gates = gated as Record<Level, number[]>;
+const sq = (r: number, c: number) => r * 9 + c;
+/** An empty field with a few soldiers on it who stay where they are. */
+const field = (soldiers: [number, number][] = [], rise = {}) => ({
+  ...gate, levels: undefined, rise: { ...gate.rise, slips: 0, leash: 0, ...rise },
+  map: ["####D####", ...Array.from({ length: 9 }, (_, r) => [..."........."].map((_, c) => (soldiers.some(([a, b]) => a === r + 1 && b === c) ? "g" : r === 8 && c > 2 && c < 6 ? "WAZ"[c - 3] : ".")).join(""))],
+});
+const put = (g: any, p: number, s: number) => { const f = D.cells.find((c: number) => g.b[c] === p); g.b[f] = 0; g.b[s] = p; };
+const does = (g: any, from: number, dest: number) => D.play(g, D.moves(g).find((m: number) => D.dec(m).from === from && D.dec(m).to === dest));
+const theirs = (g: any) => { const told = D.march(D.clone(g), []); D.play(g, D.moves(g)[0]); return told; };
+const rests = (g: any) => { D.play(g, D.moves(g).at(-1)); return theirs(g); };
+const heap = (g: any) => D.bones(g).map((b: any) => [b.s, b.n, b.held, b.who]);
+
+test("a game at the gate that was really won is accepted on its own level, and no other", () => {
+  for (const l of ["easy", "normal", "hard"] as Level[]) {
+    expect(Dungeon.check(gate, gates[l], l)).toBe(true); expect(Dungeon.check(gate, gates[l].slice(0, -1), l)).toBe(false); expect(Dungeon.check(gate, [...gates[l], gates[l][0]], l)).toBe(false);
+    expect(gates[l].length).toBeLessThanOrEqual(MOST_MOVES);
+  }
+  expect(Dungeon.check(gate, gates.normal, "hard")).toBe(false); expect(Dungeon.check(gate, gates.easy, "normal")).toBe(false);
+});
+
+test("the soldiers have no luck: the same position always gets the same answer", () => {
+  const g = D.start(gate, "normal"); for (let i = 0; i < 12 && !D.over(g); i++) { expect(D.march(D.clone(g), [])).toEqual(D.march(D.clone(g), [])); expect(D.moves(D.play(g, D.moves(g)[i * 7 % 20])).length).toBe(1); theirs(g); }
+});
+
+test("bones with 5 on them give you five moves, and he gets up a turn sooner each time", () => {
+  const g = D.start(field([[4, 4]])); put(g, D.ARC, sq(6, 6)); does(g, sq(6, 6), sq(4, 4)); theirs(g);
+  for (const n of [5, 4, 3, 2, 1]) { expect(heap(g)).toEqual([[sq(4, 4), n, false, 0]]); const told = rests(g); expect(told.some((t: any) => t[0] === "up")).toBe(n === 1); }
+  expect(g.b[sq(4, 4)]).toBe(D.SKE); does(g, sq(6, 6), sq(4, 4)); theirs(g); expect(heap(g)[0][1]).toBe(4);
+});
+
+test("a hero on the bones stops the number, and it goes on once he leaves", () => {
+  const g = D.start(field([[4, 4]])); put(g, D.WAR, sq(5, 4)); does(g, sq(5, 4), sq(4, 4)); theirs(g); for (let i = 0; i < 8; i++) rests(g);
+  expect(heap(g)).toEqual([[sq(4, 4), 5, true, 0]]); does(g, sq(4, 4), sq(6, 4)); theirs(g); expect(heap(g)).toEqual([[sq(4, 4), 5, false, 0]]); rests(g); expect(heap(g)[0][1]).toBe(4);
+});
+
+test("a hero who falls gets up as one of them, unless a friend stands on him", () => {
+  for (const held of [false, true]) {
+    const g = D.start(field([[4, 4]])); put(g, D.WIZ, sq(5, 5)); expect(D.threats(g).has(sq(5, 5))).toBe(true);
+    expect(rests(g)).toContainEqual(["take", sq(4, 4), sq(5, 5), D.WIZ]); expect(D.over(g)).toBe(0); expect(D.bones(g).find((b: any) => b.who).n).toBe(5);
+    g.b[sq(5, 5)] = 0; g.host[0] = sq(1, 0); g.b[sq(1, 0)] = D.SKE; if (held) put(g, D.WAR, sq(5, 5)); for (let i = 0; i < 5; i++) rests(g);
+    expect(D.was(g, sq(5, 5))).toBe(held ? 0 : D.WIZ); expect(g.b[sq(5, 5)]).toBe(held ? D.WAR : D.SKE);
+  }
+});
+
+test("the Warrior's shield stops a strike from the front, and it's over when the Archer is taken", () => {
+  for (const [face, safe] of [[0, true], [1, true], [4, false]] as const) { const g = D.start(field([[4, 4]])); put(g, D.WAR, sq(5, 3)); g.face = face; expect(D.threats(g).size).toBe(safe ? 0 : 1); }
+  const g = D.start(field([[4, 4]])); put(g, D.ARC, sq(5, 3)); rests(g); expect(D.over(g)).toBe(-1);
+});
+
+test("the gate opens a little for each turn the Archer ends in front of it, and it doesn't matter if he steps away", () => {
+  const g = D.start(field()); put(g, D.ARC, sq(1, 3)); expect(D.isOpen(D.DOOR)).toBe(true); expect(D.moves(g).some((m: number) => D.dec(m).to === D.DOOR)).toBe(false);
+  expect(rests(g)).toContainEqual(["gate", 1]); does(g, sq(1, 3), sq(2, 3)); expect(theirs(g)).toEqual([]); does(g, sq(2, 3), sq(1, 4)); theirs(g); expect([D.held(g), D.over(g)]).toEqual([2, 0]); rests(g); expect(D.over(g)).toBe(1);
+  const h = D.start(field()); put(h, D.WAR, sq(1, 4)); rests(h); expect(D.held(h)).toBe(0);
+});
+
+test("on Hard two different soldiers move, and the burst stops them but not the bones", () => {
+  const g = D.start(gate, "hard"), told = rests(g).filter((t: any) => t[0] === "step"); expect(told.length).toBe(2); expect(told[1][1]).not.toBe(told[0][2]);
+  const h = D.start(field([[7, 5], [7, 1]])); put(h, D.WIZ, sq(7, 3)); put(h, D.ARC, sq(9, 7)); does(h, sq(9, 7), sq(7, 5)); theirs(h); D.play(h, D.burst(h, sq(7, 3))); expect(h.stun[sq(7, 1)]).toBe(2); theirs(h); expect(h.stun[sq(7, 1)]).toBe(1); expect(heap(h)[0][1]).toBe(4); expect(h.rest[D.WIZ]).toBe(10);
+});
+
+test("the first steps at the gate play out the way they say", () => {
+  const g = D.start(gate, "first"); does(g, sq(5, 2), sq(4, 2)); theirs(g); expect(heap(g)).toEqual([[sq(4, 2), 5, true, 0]]);
+  does(g, sq(3, 4), sq(1, 6)); theirs(g); expect(heap(g).filter((b: any) => !b[2])).toEqual([[sq(1, 6), 5, false, 0]]); does(g, sq(3, 4), sq(1, 4)); theirs(g); expect(gate.rise.hold - D.held(g)).toBe(2);
+});
+
+test("the gate's story names nobody the heroes haven't met", () => {
+  expect(JSON.stringify([gate.story, gate.words, gate.guide, gate.intro, gate.menu, gate.tell])).not.toMatch(/lich|necromancer|—|–/i);
 });

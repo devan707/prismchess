@@ -208,9 +208,9 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 
 /* ---- On the road: outdoors, 7 squares wide and as long as its drawing. The board is a window on it that slides along. land.js draws the ground, so the squares themselves are clear ---- */
 .road{--w:min(100cqw - 12px,(100cqh - 12px)*7/10);background:radial-gradient(90% 50% at 50% 0,#17404d,#0000),linear-gradient(#0c1d26,#070f10) fixed}
-.road #board{--c:calc(100%/7);width:var(--w);height:min(100cqh - 12px,var(--w)*var(--rows)/7);aspect-ratio:auto;box-shadow:0 0 0 5px #24483d,0 0 0 6.5px #06100e,0 10px 30px #000a;overflow:visible;border-radius:2px}
-#view{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}#view::-webkit-scrollbar{display:none}#lane{position:relative;width:100%;aspect-ratio:7/var(--rows)}
-.road #floor,.road #men{inset:0;width:100%}.road #floor{grid-template:repeat(var(--rows),1fr)/repeat(7,1fr)}.road #men>div,.road .fly{height:calc(100%/var(--rows))}
+.road #board{--c:calc(100%/var(--wide));width:var(--w);height:min(100cqh - 12px,var(--w)*var(--rows)/var(--wide));aspect-ratio:auto;box-shadow:0 0 0 5px #24483d,0 0 0 6.5px #06100e,0 10px 30px #000a;overflow:visible;border-radius:2px}
+#view{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}#view::-webkit-scrollbar{display:none}#lane{position:relative;width:100%;aspect-ratio:var(--wide)/var(--rows)}
+.road #floor,.road #men{inset:0;width:100%}.road #floor{grid-template:repeat(var(--rows),1fr)/repeat(var(--wide),1fr)}.road #men>div,.road .fly{height:calc(100%/var(--rows))}
 .road .sq{background:none!important}.land{stroke:none;stroke-width:1}.land{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.land .span{opacity:0;transition:opacity .9s}.land .ruin{transition:opacity .9s}.mended .land .span{opacity:1}.mended .land .ruin{opacity:0}
 .road .was,.road .hit{background:#fff6c82e}.road #info,.road #lesson{background:#0d1b1dd9}.road button.corner{background:#0f2022}
 .mended .bank{box-shadow:inset 0 0 0 2px #ffe39a,0 0 16px 4px #ffcf6688;border-radius:4px}
@@ -245,3 +245,22 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 @media (max-height:620px){.road #scene.mission .cast.cells{width:21dvh}.road #scene.mission .tale{margin:14px 0 8px}}
 @media (max-height:480px) and (orientation:landscape){.road .cast.cells{display:none}.road #scene.mission .tale{margin:0 0 4px}.road #bar{align-items:end}.road{--w:min(100cqw - 12px,100cqh - 12px)}#up,#down{left:auto;right:calc(100% + 12px);translate:none}#up{top:52px}#down{bottom:6px}}
 .road #bar{padding-top:16px}.road #bar:has(#wait){grid-template-columns:.6fr .9fr 1.35fr .9fr}
+
+/* ---- In front of the gate: the same kind of board, 9 squares wide. The whole field is on the screen, unless its squares would get smaller than a finger ---- */
+.field{background:radial-gradient(90% 50% at 50% 0,#33415f,#0000),linear-gradient(#171d2c,#0a0d15) fixed}
+.field #board{--w:min(100cqw - 12px,max((100cqh - 12px)*var(--wide)/var(--rows),330px));box-shadow:0 0 0 5px #343c52,0 0 0 6.5px #090c14,0 10px 30px #000a}
+.field #info,.field #lesson{background:#141a28e6}.field button.corner{background:#171e2e}.field #danger[aria-pressed=true]{background:oklch(.42 .15 25)}
+.land .bars{transform:translateY(calc(var(--open,0)*-30px));transition:transform .7s cubic-bezier(.5,0,.3,1)}.land .spill{opacity:calc(.12 + var(--open,0)*.88);transition:opacity .7s}.land .turn{transition:fill .3s}.land .turn.on{fill:#ffd86b;stroke:#7a5410;filter:drop-shadow(0 0 3px #ffcf66)}
+.creaks #board{animation:quake .12s 4}
+.field #men .foe[data-p]:before{inset:-6%;background:radial-gradient(#dfe8ff66,#0000 68%)}
+/* Bones and their number. Blue: somebody stands on him. Red: he's up after your next move */
+#men .bones{z-index:1}#men .bones svg{position:absolute;inset:15% 11% 7%;width:78%;height:78%;filter:drop-shadow(0 1px 1.5px #000b)}#men .bones.under svg{inset:50% auto auto -10%;width:60%;height:60%}
+#men .bones b{position:absolute;z-index:5;right:-7%;bottom:-7%;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#ffe08a;color:#14181a;font:800 13px/20px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #0a0d15}
+#men .bones.held b{background:#9fd8ff}#men .bones.soon b{background:#ff5a45;color:#fff}#men .bones.soon:before,#men .bones.mine:before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(#ff5a45aa,#ff2a1a00 70%)}#men .bones.mine:not(.soon):before{background:radial-gradient(#57d58a99,#57d58a00 70%)}
+#men .bones.under{z-index:3}#men .bones.under:before{display:none}#men .bones .soul{inset:-8% 3% 14%;height:94%;opacity:.5;filter:grayscale(.6)}
+#men .atop>img{translate:0 -9%}#men .bones.gone{opacity:0;transition:opacity .25s}#men .rises{animation:rises .55s cubic-bezier(.2,.8,.3,1.1) both}@keyframes rises{from{translate:0 45%;scale:1 .25;opacity:0}}.calm .rises{animation:none}
+.learning #men .bones:not(.dim){z-index:4}
+.field .sq .doom{z-index:4}
+@media (max-height:640px){.field #board{--w:min(100cqw - 12px,max((100cqh - 12px)*var(--wide)/var(--rows),310px))}}
+@media (max-height:480px) and (orientation:landscape){.field #board{--w:min(100cqw - 12px,max((100cqh - 12px)*var(--wide)/var(--rows),300px))}}
+.field #bar:has(#wait){grid-template-columns:.6fr 1fr .9fr 1.2fr}

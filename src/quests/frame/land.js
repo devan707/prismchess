@@ -1,4 +1,4 @@
-// The outdoors, drawn from a quest's own map: the ground, the road, the trees and rocks, the river and the bridge.
+// The outdoors, drawn from a quest's own map: draw() for a road through the woods with a river and a bridge, field() for the ground in front of a gate.
 // Nothing here knows the rules. One square is 40 units.
 const LAND = (() => {
   const U = 40, f = x => +x.toFixed(1);
@@ -72,5 +72,37 @@ const LAND = (() => {
     }
     return `<svg class="land" viewBox="0 0 ${W} ${R * U}" aria-hidden="true">${h}</svg>`;
   }
-  return { draw };
+  /** A stone that's in the way on the field, with frost on top. */
+  const stone = (x, y, s, k) => `<ellipse cx="${x}" cy="${y + s * .36}" rx="${s * .45}" ry="${s * .13}" fill="#000" opacity=".5"/><g transform="translate(${x} ${y}) scale(${k % 2 ? -s : s} ${s})"><path d="M-.42 .36L-.38 -.1L-.2 -.4L.08 -.34L.16 -.16L.36 -.06L.42 .36z" fill="url(#f-stone)" stroke="#0d1018" stroke-width=".035"/><path d="M-.38 -.1L-.2 -.4L.08 -.34L.16 -.16L.36 -.06L.3 .02L.12 -.06L.02 -.2L-.18 -.24L-.3 -.02z" fill="#e6ecf6" opacity=".85"/><path d="M-.1 .36L-.04 .08L.06 -.04M.2 .36L.24 .16" stroke="#1d2230" stroke-width=".035"/></g>`;
+  /** The field in front of the gate: frozen ground, the cliff along the top row, and in it a gate three squares wide, the way out in the middle.
+   *  Its bars go up as --open goes from 0 to 1, and one of its lamps lights up for each turn it already has. need: how many it takes. */
+  function field(map, need) {
+    const R = map.length, C = map[0].length, W = C * U, rnd = dice(29), D = map[0].indexOf("D"), L = (D - 1) * U, P = 3 * U, top = U; let h = `<defs>
+<linearGradient id="f-stone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a2aabb"/><stop offset="1" stop-color="#4c5366"/></linearGradient>
+<linearGradient id="f-in" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#04060c"/><stop offset="1" stop-color="#1b3f5e"/></linearGradient>
+<linearGradient id="f-spill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#bfe8ff" stop-opacity=".55"/><stop offset="1" stop-color="#7cc4ff" stop-opacity="0"/></linearGradient>
+<linearGradient id="f-iron" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#5b6474"/><stop offset=".45" stop-color="#c3ccd8"/><stop offset="1" stop-color="#596273"/></linearGradient>
+<clipPath id="f-way"><path d="M${L + 7} ${top}V22a10 10 0 0 1 10-10h${P - 34}a10 10 0 0 1 10 10V${top}z"/></clipPath></defs>`;
+    for (let r = 1; r < R; r++) for (let c = 0; c < C; c++) {
+      h += `<rect x="${c * U}" y="${r * U}" width="${U + .4}" height="${U + .4}" fill="${(r + c) % 2 ? "#39435a" : "#4d5973"}"/>`; let grass = "", frost = "";
+      for (let i = 0; i < 6; i++) { const b = `M${f((c + rnd()) * U)} ${f((r + rnd()) * U)}q${f(rnd() * 2 - 1)} -3 ${f(rnd() * 3 - 1.5)} -${f(3 + rnd() * 3)}`; if (rnd() < .5) grass += b; else frost += b; }
+      h += `<path d="${grass}" stroke="#b79b68" stroke-width=".9" opacity=".42"/><path d="${frost}" stroke="#dfe9fb" stroke-width=".8" opacity=".3"/>`;
+      if (rnd() < .22) h += `<ellipse cx="${f((c + .3 + rnd() * .4) * U)}" cy="${f((r + .3 + rnd() * .4) * U)}" rx="${f(8 + rnd() * 9)}" ry="${f(3 + rnd() * 4)}" fill="#e9f0fc" opacity=".09"/>`;
+    }
+    // what an army left behind: arrows in the ground, a broken shield
+    for (let i = 0; i < R * 1.3; i++) { const x = rnd() * W, y = (1.6 + rnd() * (R - 1.8)) * U, a = f(rnd() * 50 - 25); h += `<g transform="translate(${f(x)} ${f(y)}) rotate(${a})" opacity=".5"><path d="M0 0V-13" stroke="#c9b48c" stroke-width="1.1"/><path d="M-2 -13l2 3 2-3M-2 -10.500l2 3 2-3" stroke="#d8dde6" stroke-width=".9"/></g>`; }
+    // the doorstep: three slabs, where the Archer has to stand
+    for (let c = D - 1; c <= D + 1; c++) h += `<rect x="${c * U + 1.2}" y="${U + 1.2}" width="${U - 2.4}" height="${U - 2.4}" rx="2.500" fill="${c === D ? "#8893a9" : "#7a859c"}" stroke="#262d3d" stroke-width="1.4"/><path d="M${c * U + 4.500} ${U + 34}V${U + 4.500}h${U - 9}" stroke="#d7e0ef" stroke-width="1" opacity=".5"/>`;
+    h += `<rect class="spill" x="${L - 6}" y="${U}" width="${P + 12}" height="${U * 1.7}" fill="url(#f-spill)"/>`;
+    // the cliff, and the gate in it
+    h += `<rect width="${W}" height="${top}" fill="#232838"/>`; for (let y = 0; y < 3; y++) for (let x = -1; x < W / 30 + 1; x++) { const k = rnd(); h += `<path d="M${f(x * 30 + y % 2 * 15 + 1)} ${f(y * 13.3 + 1)}h${f(26 + k * 2)}l${f(1 - k * 3)} 11h-28z" fill="${["#333a4d", "#3b4358", "#2c3244"][k * 3 | 0]}"/>`; }
+    let ice = `M0 0H${W}V4`; for (let x = W; x > 0; x -= 9) ice += `L${f(x - 4.5)} ${f(5 + rnd() * 6)}L${f(x - 9)} 4`; h += `<path d="${ice}z" fill="#e6eefb" opacity=".8"/><path d="M0 ${top}h${W}" stroke="#0a0d15" stroke-width="2.500"/>`;
+    h += `<path d="M${L - 5} ${top}V8a9 9 0 0 1 9-9h${P - 8}a9 9 0 0 1 9 9V${top}z" fill="url(#f-stone)" stroke="#0d1018" stroke-width="1.6"/><path d="M${L + 7} ${top}V22a10 10 0 0 1 10-10h${P - 34}a10 10 0 0 1 10 10V${top}z" fill="url(#f-in)" stroke="#0d1018" stroke-width="1.4"/>`;
+    let bars = ""; for (let i = 0; i < 9; i++) { const x = L + 11 + i * (P - 26) / 8; bars += `<path d="M${f(x)} -4h4V35l-2 5-2-5z" fill="url(#f-iron)" stroke="#0b0e16" stroke-width=".9"/>`; } for (const y of [16, 27]) bars += `<rect x="${L + 6}" y="${y}" width="${P - 12}" height="3.600" fill="url(#f-iron)" stroke="#0b0e16" stroke-width=".8"/>`;
+    h += `<g clip-path="url(#f-way)"><g class="bars">${bars}</g></g>`;
+    for (let i = 0; i < need; i++) h += `<circle class="turn" cx="${f(L + P / 2 + (i - (need - 1) / 2) * 15)}" cy="5.800" r="4.300" fill="#141927" stroke="#0a0d15" stroke-width="1.3"/>`;
+    for (let r = 1; r < R; r++) for (let c = 0; c < C; c++) if (map[r][c] === "#") h += stone((c + .5) * U, (r + .5) * U - 1, 39, r + c);
+    return `<svg class="land" viewBox="0 0 ${W} ${R * U}" aria-hidden="true">${h}</svg>`;
+  }
+  return { draw, field };
 })();
