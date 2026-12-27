@@ -27,6 +27,8 @@ export interface QuestHost {
   sound: QuestSound;
   /** No movement. */
   calm: boolean;
+  /** The levels this quest has, easiest first. */
+  levels: readonly string[];
   /** Levels already won. */
   won: string[];
   /** There's a place to suggest the next quest. */

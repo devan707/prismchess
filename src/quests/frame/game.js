@@ -7,11 +7,11 @@ const calm = HOST.calm;
 let G, past, level = "easy", sel = -1, step = null, busy = false, held = false, lesson = null, danger = false, looking = null, trail = [], path = null, run = 0, used = 0;
 
 // How many take backs a game has. The Warrior's first step can always be undone, that isn't one.
-const BACKS = { easy: Infinity, normal: 2, hard: 0 }, backsLeft = () => Math.max(0, BACKS[level] - used);
+const BACKS = { easy: Infinity, normal: 2, hard: 0, impossible: 0 }, backsLeft = () => Math.max(0, BACKS[level] - used);
 // ---- The clock. Seconds for a whole raid, change it here. A level that isn't listed has no clock. ----
 // It runs only while it's your turn and you can see the board: not while the enemies move, in a story moment,
 // in the intro, with a sheet or the app's share box open (the board is hidden then, see .clocked and .held) or while the page is in the background.
-const CLOCK = { hard: 5 * 60 }; let left = Infinity;
+const CLOCK = { hard: 8 * 60, impossible: 5 * 60 }; let left = Infinity;
 const wind = () => { left = CLOCK[level] ? CLOCK[level] * 1000 : Infinity; };
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`; };
 /** 1 the heroes won, -1 they lost or the time is up, 0 still going. */
@@ -29,7 +29,7 @@ let beat = performance.now(); setInterval(() => {
 }, 100);
 // ---- Keeping the game: the moves so far are the whole game ----
 const SAVE = HOST.save, drawing = QUEST.map.join("|");
-const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ drawing, past, level, used, left: Number.isFinite(left) ? left : null, over: !!done() })); } catch {} };
+const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, drawing, past, level, used, left: Number.isFinite(left) ? left : null, over: !!done() })); } catch {} };
 function saved() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch {} return s; }
 /** Play a list of moves from the start, stopping at any that isn't allowed. */
 function replay(list) {
@@ -95,7 +95,7 @@ function draw() {
   if (path && !busy) h = `<svg class="path" viewBox="0 0 11 11"><polyline points="${path.map(s => `${s % 11 + .5},${(s / 11 | 0) + .5}`).join(" ")}"/></svg>` + h;
   $("men").innerHTML = h;
   drawClock(); $("foes").textContent = D.cells.filter(s => V.b[s] > 3).length;
-  { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
+  { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", !BACKS[level] && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? "chest"], carrying = p && held === me;
   const pic = p ? PIC[p] : looking === "door" || looking === "stone" ? null : "chest";
   $("info").innerHTML = `${pic ? img(pic) : "<span></span>"}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : w.short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
@@ -218,8 +218,9 @@ $("over").addEventListener("click", e => {
   if (a === "level") { if (CLOCK[v] && v !== level && past.length && !done()) return fromStart(v); setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "share") send({ share: level }); if (a === "like") send({ like: true }); if (a === "talk") send({ talk: true }); if (a === "idea") send({ idea: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
-const NAME = { easy: "Easy", normal: "Medium", hard: "Hard" }, CHEST = { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest" };
-const LEVEL = { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Medium they see your next move, but they slip now and then. The Assassin doesn't. You get 2 take backs a game.", hard: `On Hard they look further ahead and don't slip. There are no take backs, and you have ${CLOCK.hard / 60} minutes for the whole raid. The clock runs only on your turns.` };
+const NAME = { easy: "Easy", normal: "Medium", hard: "Hard", impossible: "Impossible" }, CHEST = { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest", impossible: "Crystal chest" };
+const TIMED = l => `There are no take backs, and you have ${CLOCK[l] / 60} minutes for the whole raid. The clock runs only on your turns.`;
+const LEVEL = { easy: "On Easy they miss a lot, and you can take back as often as you like.", normal: "On Medium they see your next move, but they slip now and then. The Assassin doesn't. You get 2 take backs a game.", hard: `On Hard they don't slip. ${TIMED("hard")}`, impossible: `On Impossible they look further ahead and don't slip. ${TIMED("impossible")}` };
 function setLevel(v) { if (v === level) return; const over = done(); level = v; if (!over) wind(); news = past.length ? news : idle(); keep(); draw(); }
 /** A level with a clock is played from turn 1, so nobody can think on Easy and finish on Hard. */
 function fromStart(v) {
@@ -228,7 +229,7 @@ function fromStart(v) {
 }
 function menu() {
   sheet(`<div class="top"><h2>Menu</h2><button class="round" data-do="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <p>${LEVEL[level]} Win to get the ${CHEST[level].toLowerCase()}.</p><div class="lv">${["easy", "normal", "hard"].map(l => `<button class="btn" data-do="level:${l}" aria-pressed="${l === level}">${NAME[l]}</button>`).join("")}</div>
+  <p>${LEVEL[level]} Win to get the ${CHEST[level].toLowerCase()}.</p><div class="lv">${HOST.levels.map(l => `<button class="btn" data-do="level:${l}" aria-pressed="${l === level}">${NAME[l]}</button>`).join("")}</div>
   <button class="btn" data-do="guide">How to play</button><button class="btn" data-do="sound">Sound is ${SOUND.on ? "on" : "off"}</button><button class="btn main" data-do="new">Restart the level</button>`);
 }
 function guide() {
@@ -254,7 +255,7 @@ function card(kind, fromGuide) {
 }
 function ending(won) {
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = { easy: "normal", normal: "hard" }[level];
+  const next = HOST.levels[HOST.levels.indexOf(level) + 1];
   sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>You got out with the chest</h2><p>${t} turns on ${NAME[level]}${spare}. ${alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
     : `${img("chest")}<h2>${late ? "Time's up" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
   $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="word"><span>What did you think?</span><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>${HOST.ideas ? `<div class="word"><button data-do="idea">Suggest a quest</button></div>` : ""}`); showHeart();
@@ -276,9 +277,9 @@ const PRIZE = {
 };
 function showPrize() { const e = $("prize"); if (e && prize) e.innerHTML = PRIZE[prize.state](CHEST[prize.level ?? level].toLowerCase()); }
 /** Stage 1: the title, where a level is chosen, then the mission. Only when the page opens: a restart goes straight to the board. */
-const TELL = { easy: "Enemies miss a lot. Unlimited take backs.", normal: `Enemies slip now and then. ${BACKS.normal} take backs.`, hard: `Enemies don't slip. ${CLOCK.hard / 60} minute clock, no take backs.` };
+const TELL = { easy: "Enemies miss a lot. Unlimited take backs.", normal: `Enemies slip now and then. ${BACKS.normal} take backs.`, hard: `Enemies don't slip. ${CLOCK.hard / 60} minute clock, no take backs.`, impossible: `Enemies look further ahead. ${CLOCK.impossible / 60} minute clock, no take backs.` };
 async function begin() {
-  const levels = Object.keys(NAME).map(id => ({ id, name: NAME[id], prize: CHEST[id], line: TELL[id], won: HOST.won.includes(id) }));
+  const levels = HOST.levels.map(id => ({ id, name: NAME[id], prize: CHEST[id], line: TELL[id], won: HOST.won.includes(id) }));
   const first = QUEST.intro && !seenIntro();
   if (await missionScene(QUEST, levels, setLevel) === "guide") guide(); else if (first) startLesson();
 }
@@ -336,5 +337,5 @@ addEventListener("message", e => {
 for (const src of Object.values(HOST.chests)) new Image().src = src; // so the prize is there even if the connection goes
 D.start(QUEST); drawFloor(); document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro
-{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = D.LEVELS[s?.level] ? s.level : "easy"; wind(); const same = s?.drawing === drawing && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();
+{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : "easy"; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();
   if (done()) fresh(); else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }

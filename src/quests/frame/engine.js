@@ -206,7 +206,8 @@ export const Dungeon = (() => {
   // How well the enemies play. depth: turns looked ahead. slack: how much worse than the best a move may be.
   // ass: how many turns the Assassin looks ahead, on his own (see plot). Without it he slips like the rest.
   // cover: his friends step in when leaving him alone would cost this much more.
-  const LEVELS = { easy: { depth: 2, slack: 140 }, normal: { depth: 2, slack: 40, ass: 5, assMs: 1500 }, hard: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } };
+  const LEVELS = { easy: { depth: 2, slack: 140 }, normal: { depth: 2, slack: 40, ass: 5, assMs: 1500 }, hard: { depth: 3, slack: 0, ass: 5, assMs: 2000 },
+    impossible: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } };
   /** How good the position is for the heroes. */
   function score(g) {
     let v = 0, n = 0, nearHero = 30, nearFoe = 30; const c = g.chest, bc = g.b[c], held = carrier(g);

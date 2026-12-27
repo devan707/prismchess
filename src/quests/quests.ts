@@ -6,9 +6,9 @@ import type { Sharing } from "@/lib/social-store";
 // A new one is a drawing in frame/dungeons.js, an entry here, and its badges.
 
 /** "normal" is Medium on the screen. The id stays, because raids and badges are kept under it. */
-export const LEVELS = ["easy", "normal", "hard"] as const;
+export const LEVELS = ["easy", "normal", "hard", "impossible"] as const;
 export type Level = (typeof LEVELS)[number];
-export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Medium", hard: "Hard" };
+export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Medium", hard: "Hard", impossible: "Impossible" };
 
 export interface Quest {
   id: string;
@@ -18,6 +18,8 @@ export interface Quest {
   cover: string;
   /** The picture for a shared link, name included. */
   share: string;
+  /** The levels it has, easiest first. Easy, Medium and Hard when it doesn't say. */
+  levels?: readonly Level[];
 }
 
 export const QUESTS: Quest[] = [
@@ -27,6 +29,7 @@ export const QUESTS: Quest[] = [
     line: "Three heroes, one treasure. Steal it from the Lich King and get out alive.",
     cover,
     share: "/covers/dungeon-raid.jpg",
+    levels: LEVELS,
   },
 ];
 
@@ -34,13 +37,15 @@ export const QUESTS: Quest[] = [
 export const IDEAS_TOPIC = "";
 
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
+/** The levels a quest has, easiest first. Not every quest has Impossible. */
+export const levelsOf = (quest: string): readonly Level[] => questOf(quest)?.levels ?? ["easy", "normal", "hard"];
 
 export const chestId = (quest: string, level: Level) => `${quest}-${level}`;
 export const chestOf = (quest: string, level: Level): Badge => badgeOf(chestId(quest, level))!;
 
 /** The levels of this quest behind these badge ids. */
 export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
-  LEVELS.filter((l) => badges.includes(chestId(quest, l)));
+  levelsOf(quest).filter((l) => badges.includes(chestId(quest, l)));
 
 /** What the share box shows for a quest, or for a level somebody just won. It has no post, so the
  *  box leaves the forum out. */
@@ -54,12 +59,21 @@ export const sharingOf = (q: Quest, won?: Level): Sharing => ({
 // ── The raid somebody is in, kept on this device by the quest's page ────────
 export const savedAt = (quest: string) => `pc:quest:${quest}`;
 
+/** The level of a kept raid. Hard became Impossible when an easier Hard came, so a raid begun before
+ *  that (nothing under `v`) goes on as Impossible: the same enemies and the same clock. The page does this too. */
+function levelSaved(quest: string, s: { level?: Level; v?: number }): Level | null {
+  const has = levelsOf(quest);
+  if (s.level === "hard" && !s.v && has.includes("impossible")) return "impossible";
+  return s.level && has.includes(s.level) ? s.level : null;
+}
+
 /** The raid to carry on with: its level and the turn it's on. Null for one that hasn't begun or is over. */
 export function underway(quest: string): { level: Level; turn: number } | null {
   try {
     const s = JSON.parse(localStorage.getItem(savedAt(quest)) ?? "null");
-    if (!Array.isArray(s?.past) || !s.past.length || s.over || !LEVELS.includes(s.level)) return null;
-    return { level: s.level, turn: Math.floor(s.past.length / 2) + 1 };
+    if (!Array.isArray(s?.past) || !s.past.length || s.over) return null;
+    const level = levelSaved(quest, s);
+    return level && { level, turn: Math.floor(s.past.length / 2) + 1 };
   } catch {
     return null;
   }

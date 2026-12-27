@@ -1,4 +1,4 @@
-import { chestOf, LEVELS, questOf, type Level } from "./quests";
+import { chestOf, levelsOf, questOf, type Level } from "./quests";
 
 /** A won quest whose chest isn't on the player's page yet: no account, or it didn't get through. */
 export interface Win {
@@ -16,7 +16,7 @@ export function waitingWins(): Win[] {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "[]");
     if (!Array.isArray(all)) return [];
-    return all.filter((w) => questOf(w?.quest) && LEVELS.includes(w.level) && Array.isArray(w.moves));
+    return all.filter((w) => questOf(w?.quest) && levelsOf(w.quest).includes(w.level) && Array.isArray(w.moves));
   } catch {
     return [];
   }
