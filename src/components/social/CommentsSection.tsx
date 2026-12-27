@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { CommentThread } from "@/components/social/CommentThread";
+import { PrivateNotes } from "@/components/social/PrivateNotes";
 import { short, type Post } from "@/lib/post";
 import { usePost } from "@/lib/social-store";
 
@@ -13,9 +14,12 @@ export function CommentsSection({ post }: { post: Post }) {
     return () => clearTimeout(t);
   }, []);
   return (
-    <section id="comments" className="scroll-mt-20">
-      <h2 className="title-section mb-2">{comments ? `Comments (${short(comments)})` : "Comments"}</h2>
-      <CommentThread post={post} />
-    </section>
+    <>
+      <PrivateNotes post={post} />
+      <section id="comments" className="scroll-mt-20">
+        <h2 className="title-section mb-2">{comments ? `Comments (${short(comments)})` : "Comments"}</h2>
+        <CommentThread post={post} />
+      </section>
+    </>
   );
 }
