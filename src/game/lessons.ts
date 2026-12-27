@@ -35,7 +35,8 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
   },
   Z: {
     title: "The Assassin takes on its third step.",
-    line: "Tap the glowing Archer. The Assassin goes round the pawn to take it.",
+    line: "Tap the glowing Archer to take it.",
+    note: "The Assassin goes round the pawn to get there.",
     board: { rows: 5, cols: 5, pieces: [["w", "Z", 0, 2], ["b", "S", 2, 2], ["b", "A", 3, 2]], from: { r: 0, c: 2 }, to: { r: 3, c: 2 } },
     doneTitle: "It went round the pawn.",
     doneLine: "It always takes 3 steps, never in one straight line. The first two squares must be empty.",
