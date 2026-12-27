@@ -4,6 +4,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SQL } from "bun";
 import games from "./games.json";
+import moments from "./moments.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -240,17 +241,20 @@ const attempt = (n: number) => {
 // Whole games that begin at once, with nothing to set up. /try?g=alien
 type Ready = { name: string; line: string; design: unknown; meta: { id: string; board3d?: string } };
 const ready = games as unknown as Record<string, Ready>;
+const near = (id: string, name: string, design: unknown): Ready => ({ ...ready.mate, name, design, meta: { ...ready.mate.meta, id, name } });
+ready.moment = near("published:00000000-0000-4000-8000-00000000e0aa", "Pawn and Queen", moments.game);
+ready.ownmoment = near("draft:8x8:7", "My Queen Game", moments.own);
 const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/", "1. Scores on the cards on Home", "The big card and the small ones under Made by players. A game with fewer than five ratings shows none."],
-  ["/players?as=1&to=/lobby", "2. Scores on the Play page", "Signature games, and Dungeon Raid with its plays and score."],
-  ["/players?as=1&to=/discover?show=games", "3. Scores in Community", "The full width cards."],
-  ["/newraid", "4. A raid counts as a play", "Move a hero once, go back to the Play page, and Dungeon Raid has one play more."],
-  ["/counts", "Every number", "What each card says, next to the real likes, comments and ratings behind it."],
+  ["/players?as=1&to=/try?g=moment", "1. A great move, and the question at the end", "You're White. Take the Queen with your Pawn, wait a moment, then finish the game: a Rook to the top row is usually checkmate. Or resign."],
+  ["/players?as=1&to=/discover", "2. Moments in the feed", "Each one plays by itself while you look at it."],
+  ["/players?as=out&to=/forum/00000000-0000-4000-8000-00000000f201", "3. What a friend sees from a link", "Without an account."],
+  ["/players?as=1&to=/try?g=ownmoment", "4. The same in a game only you have", "What it says before you post is a little different."],
+  ["/start?m=go&g=moment&two=1", "5. Online, both players side by side", "For a computer. White takes the Queen: nothing is said until the game is over."],
 ];
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
@@ -280,7 +284,7 @@ async function startAt(u: URL): Promise<Response> {
     expires_at: m === "wait" ? new Date(Date.now() + 36e5) : m === "down" ? new Date(Date.now() - 6e4) : met && !link ? new Date(Date.now() + secs * 1000) : null,
     started_at: m === "wait" ? null : new Date(), last_clock_update_at: m === "theirs" ? new Date() : null, ready_w: m === "theirs", ready_b: m !== "wait",
   })} returning id`;
-  return new Response(null, { status: 303, headers: { location: `/players?as=${as}&to=/multiplayer/${row.id}` } });
+  return new Response(null, { status: 303, headers: { location: u.searchParams.get("two") ? `/two?a=1&b=2&to=/multiplayer/${row.id}` : `/players?as=${as}&to=/multiplayer/${row.id}` } });
 }
 // The live site sweeps every 5 minutes. Here too, sooner, while someone is using it.
 setInterval(() => { if (Date.now() - lastUse < 6e5) void app.fetch(new Request(`http://127.0.0.1:${PORT}/api/public/hooks/cleanup-stale-challenges`, { method: "POST" }), process.env, {}).catch(() => {}); }, Number(process.env.SWEEP_MS) || 6e4);
