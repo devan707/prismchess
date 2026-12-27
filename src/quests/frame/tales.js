@@ -59,7 +59,7 @@ export const PAINTED = {
   "long-2": { file: "tale-begin-video-2-day-and-night" },
   "long-3": { file: "tale-begin-video-3-dragon" },
   "long-4": { file: "tale-begin-video-4-gate" },
-  "long-5": { file: "tale-begin-2-brothers-room" },
+  "long-5": { file: "tale-begin-video-5-trust" },
   // On their own, for when somebody in the painting has fallen.
   "the-princess": { file: "face-princess" },
   "the-warrior": { file: "face-armed" },
@@ -134,8 +134,8 @@ export const TALES = {
       { pic: "long-3", at: 8.8, from: [580, 700, 1.03], to: [560, 470, 1.2], say: "Then a dragon stole the light." },
       { pic: "long-4", at: 13.2, from: [540, 690, 1.02], to: [540, 560, 1.2], say: "Many went to bring it back. None returned." },
       // One picture for two lines: the second goes on where the first is when it leaves, at the same pace.
-      { pic: "long-5", at: 17.4, from: [600, 660, 1.2], to: [600, 635, 1.283], say: "The dark one stayed in the castle." },
-      { pic: "long-5", at: 21, from: [600, 638.3, 1.272], to: [600, 599.8, 1.4], say: "The king trusted his brother to guard it." },
+      { pic: "long-5", at: 17.4, from: [540, 656, 1.03], to: [540, 622.8, 1.1], say: "The dark one stayed in the castle." },
+      { pic: "long-5", at: 21, from: [540, 627.2, 1.0907], to: [540, 576, 1.1987], say: "The king trusted his brother to guard it." },
     ] },
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },

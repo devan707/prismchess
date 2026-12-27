@@ -225,19 +225,15 @@ export const DUNGEONS = [
       { pic: "4-loose-bar", at: 11.1, from: [560, 690, 1.03], to: [600, 640, 1.2], say: "But one bar is loose." },
     ] },
     // go: a real turn, played on the Easy board, which is the same every time. rest: turns go by until no guard is after you.
+    // more: still the step before it, with the same words, and it goes on by itself.
     intro: [
       { on: "go", at: [9, 1], say: "You're the Warrior. Tap the glowing bar" },
-      { on: "light", say: "It's dark here, so each guard has a lantern" },
-      { on: "light", say: "He only sees what it lights. Stay out of it" },
-      { on: "enemy", say: "Tap a guard to see his round", then: "He walks it over and over, a step a turn" },
+      { on: "light", say: "Guards only see what their lanterns light. Stay out of it" },
       { on: "go", at: [10, 2], say: "Pry your door open. A guard will hear it" },
-      { on: "go", at: [9, 3], say: "He's coming! You take 2 steps, he takes 1" },
-      { on: "go", at: [8, 2], say: "Hide in the next cell, out of his light" },
-      { on: "rest", say: "He looks around for 2 turns, then gives up" },
-      { on: "sword", say: "Your sword. Without it, you can't attack" },
-      { on: "key", say: "The key to the Archer's cell" },
-      { on: "cell", say: "Bring it here to free the Archer" },
-      { on: "door", say: "Get both of you out of this gate" },
+      { on: "go", at: [9, 3], say: "Run to the next cell! You take 2 steps, he takes 1" },
+      { on: "go", at: [8, 2], more: true },
+      { on: "rest", more: true },
+      { on: ["sword", "key", "cell", "door"], say: "Get your sword and the key, free the Archer, and get out of the gate" },
     ],
     guide: [
       "You move one hero, or wait. Then every guard takes one step. Get both heroes out of the gate to win. If either one is taken, it's over.",
@@ -248,7 +244,7 @@ export const DUNGEONS = [
       "The Crossbowman paces at one end of the corridor, and his light is one long line. If he aims at you, end your next turn out of that line, or he shoots. On Medium there is one at each end.",
       "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
       "A guard who falls is replaced through the gate 8 turns later.",
-      "Your sword and the Archer: you choose which comes first. The gate opens once you have both.",
+      "You can't attack without your sword. The sword or the Archer: you choose which comes first. The gate opens once you have both.",
     ],
     who: ["war", "arc", "ske", "bow", "sword", "key", "bar", "door"],
     // What reads differently here than in words.js.
