@@ -1,4 +1,6 @@
 import cover from "@/assets/quests/dungeon-raid.webp";
+import escapeCover from "@/assets/quests/the-escape.webp";
+import roadCover from "@/assets/quests/the-road.webp";
 import { badgeOf, type Badge } from "@/lib/badges";
 import type { Sharing } from "@/lib/social-store";
 
@@ -16,6 +18,8 @@ export interface Quest {
   /** One or two short sentences for its card. */
   line: string;
   cover: string;
+  /** What there is to win on each level, in one word. */
+  prize: string;
   /** The picture for a shared link, name included. */
   share: string;
   /** The levels it has, easiest first. Easy, Medium and Hard when it doesn't say. */
@@ -24,10 +28,27 @@ export interface Quest {
 
 export const QUESTS: Quest[] = [
   {
+    id: "the-escape",
+    name: "The Escape",
+    line: "You wake up in a cell. Get your sword, free the Archer and get out.",
+    cover: escapeCover,
+    prize: "key",
+    share: "/covers/the-escape.jpg",
+  },
+  {
+    id: "the-road",
+    name: "The Road",
+    line: "The hounds are on your trail. Keep to the torchlight, and get everyone across the river.",
+    cover: roadCover,
+    prize: "shield",
+    share: "/covers/the-road.jpg",
+  },
+  {
     id: "dungeon-raid",
     name: "Dungeon Raid",
     line: "Three heroes, one treasure. Steal it from the Lich King and get out alive.",
     cover,
+    prize: "chest",
     share: "/covers/dungeon-raid.jpg",
     levels: LEVELS,
   },

@@ -3,6 +3,12 @@ import bell from "@/assets/badges/bell.svg";
 import krampus from "@/assets/badges/krampus.svg";
 import crystalChest from "@/assets/badges/crystal-chest.webp";
 import goldChest from "@/assets/badges/gold-chest.webp";
+import bronzeKey from "@/assets/badges/bronze-key.webp";
+import bronzeShield from "@/assets/badges/bronze-shield.webp";
+import silverKey from "@/assets/badges/silver-key.webp";
+import silverShield from "@/assets/badges/silver-shield.webp";
+import goldKey from "@/assets/badges/gold-key.webp";
+import goldShield from "@/assets/badges/gold-shield.webp";
 import santa from "@/assets/badges/santa.svg";
 import silverChest from "@/assets/badges/silver-chest.webp";
 import woodChest from "@/assets/badges/wood-chest.webp";
@@ -79,6 +85,12 @@ export const BADGES: Badge[] = [
   { id: "invited-a-friend", name: "Friend invited", called: "the Friend invited badge", line: "Play a friend you invited", picture: friendInvited, group: "Community", count: "friends", goal: 1 },
   { id: "found-a-bug", name: "Bug found", called: "the Bug found badge", line: "Report a bug that we fix", picture: bugFound, group: "Community" },
   // Won in Chess Quests, one for each level. See src/quests/quests.ts. A new level only adds a line and a row.
+  { id: "the-escape-easy", name: "Bronze key", called: "the bronze key", line: "The Escape, Easy", picture: bronzeKey, ...chest },
+  { id: "the-escape-normal", name: "Silver key", called: "the silver key", line: "The Escape, Medium", picture: silverKey, ...chest },
+  { id: "the-escape-hard", name: "Gold key", called: "the gold key", line: "The Escape, Hard", picture: goldKey, ...chest },
+  { id: "the-road-easy", name: "Bronze shield", called: "the bronze shield", line: "The Road, Easy", picture: bronzeShield, ...chest },
+  { id: "the-road-normal", name: "Silver shield", called: "the silver shield", line: "The Road, Medium", picture: silverShield, ...chest },
+  { id: "the-road-hard", name: "Gold shield", called: "the gold shield", line: "The Road, Hard", picture: goldShield, ...chest },
   { id: "dungeon-raid-easy", name: "Wood chest", called: "the wood chest", line: "Dungeon Raid, Easy", picture: woodChest, ...chest },
   { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest, ...chest },
   { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest, ...chest },

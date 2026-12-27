@@ -1,5 +1,5 @@
 /** Types for the parts of engine.js that the app and the server use. */
-export interface Drawing { id: string; name: string; map: string[]; powers?: Record<string, Power> }
+export interface Drawing { id: string; name: string; map: string[]; goal?: "everyone"; powers?: Record<string, Power> }
 /** What a hero can do instead of moving, see dungeons.js. */
 export interface Power { name: string; call: string; range: number; turns: number; recharge: number; first: number }
 type G = { b: Uint8Array; stun: Uint8Array; rest: Uint8Array; chest: number; turn: number };

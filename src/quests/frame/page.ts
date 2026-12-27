@@ -1,6 +1,7 @@
 import dungeons from "./dungeons.js?raw";
 import engine from "./engine.js?raw";
 import game from "./game.js?raw";
+import land from "./land.js?raw";
 import scenes from "./scenes.js?raw";
 import style from "./style.css?raw";
 import words from "./words.js?raw";
@@ -13,6 +14,10 @@ const byName = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
 const art = byName(import.meta.glob<string>("./img/*.webp", { eager: true, query: "?url&no-inline", import: "default" }));
 const music = byName(import.meta.glob<string>("./music/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
+/** The sounds only a quest makes. */
+const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
+/** Which three loops a quest plays (music/<name>-1 to -3). How long they are is `loops` in dungeons.js. */
+const TUNES: Record<string, string> = { "the-road": "road" };
 const sfx = byName(
   import.meta.glob<string>("../../assets/sfx/{capture,checkmate,explosion,fire-breath,hit-fire,launch-arrow,lightning,magic-burst,move,raise,sparkle}.mp3", { eager: true, query: "?url&no-inline", import: "default" }),
 );
@@ -22,6 +27,7 @@ export interface QuestSound { effects: number; music: number }
 
 export interface QuestHost {
   quest: string;
+  name: string;
   /** Where the raid is kept on this device. */
   save: string;
   sound: QuestSound;
@@ -42,11 +48,11 @@ const WORKER = `${script(engine)}
 self.onmessage = e => self.postMessage({ id: e.data.id, move: Dungeon.answer(e.data.quest, e.data.moves, e.data.level) });`;
 
 export function questPage(host: QuestHost): string {
-  const all = { ...host, art, sfx, music: ["", ...[1, 2, 3].map((n) => music[`suspense-${n}`])], engine: WORKER };
+  const all = { ...host, art, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
   const css = style.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
-  const code = [front, engine, dungeons, words, scenes, game].map(script).join("\n");
+  const code = [front, engine, dungeons, words, land, scenes, game].map(script).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -55,13 +61,13 @@ export function questPage(host: QuestHost): string {
 <link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'">
 <style>${css}</style>
 </head>
-<body>${BODY}<script>${code}</script></body>
+<body>${BODY.replace("$NAME", host.name)}<script>${code}</script></body>
 </html>`;
 }
 
 const BODY = `<main id="app">
   <header>
-    <h1>Dungeon Raid</h1>
+    <h1>$NAME</h1>
     <button id="level" class="pill" aria-haspopup="dialog"></button>
     <button id="again" class="round" aria-label="Restart the level"><svg viewBox="0 0 24 24"><path d="M5 12a7.5 7.5 0 1 0 2.4-5.5M7.8 2.6v4.3h4.3"/></svg></button>
     <button id="menu" class="round" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
