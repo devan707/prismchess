@@ -245,13 +245,15 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
+  ["/players?as=1&to=/", "New: the light and dark switch", "The sun or moon at the top of Home, on a phone and on a computer. One tap switches."],
   ["/sheet?w=1440&h=900&z=0.66&p=/,/lobby,/v/menagerie-8,/create", "On your phone? Start here", "Four pages as a computer shows them, shrunk to fit your screen. Give them a few seconds."],
   ["/players?as=1&to=/", "1. Home", "On a computer: the menu is on top, and the games fill the page."],
   ["/players?as=out&to=/", "2. Home for a first visit", "The words and Play stand beside the moving board."],
   ["/players?as=1&to=/lobby", "3. Play", "Open challenges beside Classic Chess, and every signature game at once."],
   ["/players?as=1&to=/v/menagerie-8", "4. A game's page", "A large board on the left, everything else beside it."],
-  ["/players?as=1&to=/create", "5. Create", "All the templates in one view."],
-  ["/players?as=1&to=/discover", "6. Community", "Feed, Games, Pieces and Forum."],
+  ["/players?as=1&to=/start?game=builtin:menagerie-8", "5. Starting a game", "The choices on the left, looks and Play beside them."],
+  ["/players?as=1&to=/create", "6. Create", "All the templates in one view."],
+  ["/players?as=1&to=/discover", "7. Community", "Feed, Games, Pieces and Forum."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
