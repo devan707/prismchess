@@ -27,6 +27,8 @@ export function LevelNews() {
     const look = async (did?: Did) => {
       const uid = me.current;
       if (!uid || gone) return;
+      // A piece from the first lessons, made before they had an account, earns its badge now.
+      if (!did) await import("@/lib/keep-first-piece").then((m) => m.keepFirstPiece()).catch(() => {});
       const news = await checkIn({ data: did?.set ? { set: did.set } : {} });
       if (!news || gone || me.current !== uid) return;
       if (did && news.gained > 0) toast(<span><b className="mr-2 text-base tabular-nums">+{news.gained}</b>{did.what}</span>, { id: "points", duration: 3500 });

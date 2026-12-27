@@ -72,6 +72,7 @@ export function startSteps(p: MyStart, playedHere = hasFinishedGame(), madeHere 
 export function reminderFits(which: Exclude<Reminder, "start" | "notify" | "notify-again">, p: Progress | null): boolean {
   if (!p || p.closed.includes(which)) return false;
   if (which === "first-game") return p.games <= 1;
-  if (which === "first-piece") return p.pieces <= 1;
+  // The one from the lessons comes before the first one from the piece builder.
+  if (which === "first-piece") return p.pieces <= (loadFirstPiece()?.kept ? 2 : 1);
   return p.posts === 0;
 }
