@@ -5,7 +5,8 @@ const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc
 const ESCAPE = QUEST.goal === "everyone", RUN = ESCAPE ? "escape" : "raid", FIRST = ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words);
 const GUEST = QUEST.onLift, ARMS = QUEST.things?.findIndex(t => t.arms) ?? -1, armed = g => ARMS < 0 || D.has(g, ARMS);
 // PATROL: guards on rounds, who all move at once (see guards in dungeons.js). FLOOR(): the quest as this level has it.
-const PATROL = !!QUEST.guards, FLOOR = () => D.drawn(QUEST, level);
+const PATROL = !!QUEST.guards, FLOOR = () => D.drawn(QUEST, board ?? level);
+let board = null; // the first steps can be on another level's board
 /** The thing on square s that nobody has picked up yet, or null. */
 const thingAt = (g, s) => ESCAPE ? D.THINGS.find((t, i) => t.s === s && !D.has(g, i)) ?? null : null;
 const THING = {
@@ -398,11 +399,11 @@ const target = () => { const [r, c] = QUEST.intro[lesson.at].at; return r * 11 +
 async function startLesson() {
   while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
   lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
-  G = D.start(QUEST, QUEST.intro.some(x => x.at) ? "easy" : level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
+  if (QUEST.intro.some(x => x.at)) board = "easy"; G = D.start(QUEST, board ?? level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
   $("app").classList.add("learning"); $("info").hidden = true; $("lesson").hidden = false; draw();
 }
 function endLesson() {
-  if (!lesson || busy) return; D.start(QUEST, level); drawFloor(); ({ G, sel, step, danger, looking, trail, path } = lesson.raid); lesson = null; // back to the board of the level
+  if (!lesson || busy) return; board = null; D.start(QUEST, level); drawFloor(); ({ G, sel, step, danger, looking, trail, path } = lesson.raid); lesson = null; // back to the board of the level
   try { localStorage.setItem(INTRO, "1"); } catch {} knows = true;
   $("app").classList.remove("learning"); $("floor").classList.remove("shine"); $("info").hidden = false; $("lesson").hidden = true; draw();
 }
