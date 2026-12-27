@@ -54,7 +54,8 @@ export interface Realm {
   /** The land under it all. It repeats every 16 rows. */
   country: string;
   story: Chapter[];
-  /** What came before the first quest, for whoever wants to know. Shown at the foot of the map. */
+  /** What came before the first quest. It plays by itself before the map shows for the first time,
+   *  and again any time from the foot of the map. */
   beginning?: string;
 }
 
@@ -113,12 +114,20 @@ export function taleAfter(realm: Pick<Realm, "story">, tale: string): Quest | un
   return last && questOf(last.quest);
 }
 
+/** Has somebody got into the realm's story? A free quest doesn't count: it can be played without knowing there is one. */
+export const storyBegun = (realm: Pick<Realm, "story">, won: readonly string[], begun: readonly string[] = []): boolean =>
+  realm.story.some((c) => "quest" in c && !c.free && (won.includes(c.quest) || begun.includes(c.quest)));
+
 const seenAt = (tale: string) => `pc:tale:${tale}`;
+/** For a browser that keeps nothing. */
+const seenNow = new Set<string>();
 /** Has this story come up on this device already? */
 export function taleSeen(tale: string): boolean {
+  if (seenNow.has(tale)) return true;
   try { return !!localStorage.getItem(seenAt(tale)); } catch { return false; }
 }
 export function rememberSeen(tale: string) {
+  seenNow.add(tale);
   try { localStorage.setItem(seenAt(tale), "1"); } catch { /* storage blocked */ }
 }
 

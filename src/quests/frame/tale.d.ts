@@ -2,5 +2,5 @@ import type { Card, Film } from "./tales.js";
 type Art = Record<string, string>;
 export function paintings(cards: Card[], art: Art): string[];
 export function tellTale(root: HTMLElement, cards: Card[], how: { art: Art; calm?: boolean; hear?: (sound: string) => void; steer?: (back: () => boolean) => void; from?: number | "last" }): Promise<void>;
-export function playFilm(root: HTMLElement, film: Film, name: string, how: { art: Art; tape?: HTMLAudioElement | null }): Promise<void>;
+export function playFilm(root: HTMLElement, film: Film, name: string, how: { art: Art; tape?: Pick<HTMLAudioElement, "play" | "pause"> | null }): Promise<boolean>;
 export function filmAsCards(film: Film): Card[];

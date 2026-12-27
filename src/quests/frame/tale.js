@@ -51,18 +51,19 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
 }
 
 /** A short painted film: pictures the camera drifts over, a line for each, then the name. Skip is there from the start.
- *  It ends by itself, and waits while the page is out of sight. tape: its music, an Audio or nothing. */
+ *  It ends by itself, and waits while the page is out of sight. tape: its music, an Audio or nothing.
+ *  Says whether it was skipped. */
 export async function playFilm(root, film, name, { art, tape = null }) {
   const src = (q) => art[painted(q.pic).file], ends = (i) => film.shots[i + 1]?.at ?? film.title;
   root.innerHTML = `<div class="st st-film"><div class="st-reel">${film.shots.map(() => `<img alt="">`).join("")}<i></i>${film.shots.map(() => "<p></p>").join("")}<h2></h2></div><button class="st-skip">Skip</button></div>`;
   const box = root.firstChild, reel = box.firstChild, pics = [...reel.querySelectorAll("img")], says = [...reel.querySelectorAll("p")], head = reel.querySelector("h2"), all = [];
   film.shots.forEach((q, i) => { pics[i].src = src(q); says[i].textContent = q.say; }); head.textContent = name;
-  let over = false, done; const ended = new Promise((r) => (done = r));
+  let over = false, skipped = false, done; const ended = new Promise((r) => (done = r));
   const look = () => { for (const a of all) document.hidden ? a.pause() : a.play(); document.hidden ? tape?.pause() : tape?.play()?.catch(() => {}); };
   const end = () => { if (over) return; over = true; tape?.pause(); document.removeEventListener("visibilitychange", look); done(); };
-  box.onclick = (e) => { if (e.target.closest(".st-skip")) end(); };
+  box.onclick = (e) => { if (e.target.closest(".st-skip")) { skipped = !over; end(); } };
   await Promise.race([Promise.all(pics.slice(0, 2).map((p) => p.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 2500)), ended]);
-  if (over) return;
+  if (over) return skipped;
   const run = (el, frames, from, to, how = {}) => all.push(el.animate(frames, { delay: from * 1000, duration: (to - from) * 1000, fill: "both", ...how }));
   film.shots.forEach((q, i) => {
     run(pics[i], [{ transform: FRAMED(q.from) }, { transform: FRAMED(q.to) }], q.at, ends(i) + (i < film.shots.length - 1 ? .55 : film.end - film.title)); run(pics[i], [{ opacity: 0 }, { opacity: 1 }], q.at, q.at + (i ? .55 : .7));
@@ -73,6 +74,7 @@ export async function playFilm(root, film, name, { art, tape = null }) {
   tape?.play()?.catch(() => {}); // a phone that wants a tap first leaves it silent
   document.addEventListener("visibilitychange", look); await ended;
   for (const a of all) a.cancel();
+  return skipped;
 }
 /** The same story as cards, for somebody who has motion turned off. */
 export const filmAsCards = (film) => film.shots.map((q) => ({ pic: q.pic, lines: [[SCENE, q.say]] }));

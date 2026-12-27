@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import beginning from "@/assets/realms/beginning.webp";
 import fogPicture from "@/assets/realms/fog.webp";
 import prismDark from "@/assets/realms/prism-dark.webp";
@@ -15,7 +15,8 @@ import { openComments, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 import { useQuestProgress } from "@/quests/progress";
 import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, storyBegun, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
+import "@/quests/frame/tale.css";
 
 const MapTale = lazy(() => import("./MapTale"));
 
@@ -45,6 +46,19 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const next = tale ? undefined : ahead;
   const light = lightOf(realm, won);
 
+  // The first time, the story begins before the map shows at all. Until it's clear whether somebody
+  // has been here before, there's only the dark. A notice about a comment leads straight to the map.
+  const { hash } = useLocation();
+  const [opening, setOpening] = useState<"unsure" | "plays" | "over" | undefined>(realm.beginning && "unsure");
+  useLayoutEffect(() => {
+    if (opening !== "unsure") return;
+    if (taleSeen(realm.beginning!) || hash === "comments") setOpening(undefined);
+    else if (progress) setOpening(storyBegun(realm, won, progress.begun) ? undefined : "plays");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress]);
+  const hidden = opening === "unsure" || opening === "plays";
+  const begin = () => { rememberSeen(realm.beginning!); setOpening("over"); };
+
   // A long map opens where the story goes on, or at its end. A short one only moves if that's out of sight.
   const spot = useRef<HTMLElement>(null);
   const at = (here: boolean) => (here ? (e: HTMLElement | null) => { spot.current = e; } : undefined);
@@ -55,8 +69,10 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const more = map.fog.at(-1)?.name;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#0c1113] text-[#f3f5f8] [color-scheme:dark]">
-      <div className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
+    <>
+    <div inert={hidden} className="flex min-h-dvh flex-col bg-[#0c1113] text-[#f3f5f8] [color-scheme:dark]">
+      <div style={opening === "over" && moves ? { animation: "st-in .7s ease-out" } : undefined}
+        className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
         {/* Stays at hand on a map longer than the screen. */}
         <div className="sticky top-0 z-30 h-0">
           <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [--heart:oklch(0.78_0.13_12)] [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
@@ -173,7 +189,15 @@ export function RealmMap({ realm }: { realm: Realm }) {
       </div>
       {telling && <Suspense><MapTale key={telling} id={telling} onDone={() => { rememberSeen(telling); setTelling(undefined); }} /></Suspense>}
     </div>
+    {hidden && <Dark onSkip={opening === "unsure" ? begin : undefined} />}
+    {opening === "plays" && <Suspense fallback={<Dark onSkip={begin} />}><MapTale id={realm.beginning!} first onDone={begin} /></Suspense>}
+    </>
   );
+}
+
+/** Nothing to see yet, but Skip is where it's going to be. */
+function Dark({ onSkip }: { onSkip?: () => void }) {
+  return <div className="st st-film" style={{ animation: "none" }}>{onSkip && <button className="st-skip" onClick={onSkip}>Skip</button>}</div>;
 }
 
 /** The heart, the comments and the share box, as on a quest's own page. */
