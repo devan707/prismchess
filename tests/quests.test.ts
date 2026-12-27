@@ -445,15 +445,16 @@ test("every level is another road, with its words, its torches and everything wi
     expect(q.map.slice(4).filter((l: string) => [...l].filter((c) => !"TRK".includes(c)).length === 1).length).toBeGreaterThan(3);
     return q.map.join();
   });
-  expect(new Set(maps).size).toBe(3); for (const k of road.who) expect(road.words[k].lines.length).toBeGreaterThan(0);
+  expect(new Set(maps).size).toBe(3); for (const k of [...road.who, ...road.whoLater]) expect(road.words[k].lines.length).toBeGreaterThan(0);
 });
 
-test("the Wizard comes only if both are close enough to the next torch when theirs goes out, and nobody carries it all the way", () => {
+test("all looks lost when the torches go out, and the Wizard comes only while a hound is in the air, and only if both got far enough", () => {
   for (const level of THREE_ROADS) {
     const g = D.start(road, level), list = roads[level]; let i = 0, told: any[] = [], before: any = null;
     while (D.act(g) < 2) { before = D.clone(g); if (g.turn) told = D.hunt(D.clone(g), []); D.play(g, list[i++]); expect(D.over(g)).toBe(0); }
-    const light = told.find((x: any) => x[0] === "light"); expect(before.b[light[1]]).toBeLessThan(3);
-    for (const p of [D.WAR, D.ARC]) expect(D.dist[D.NEXT][heroOn(before, p)]).toBeLessThanOrEqual(D.FLOOR.hunt.close);
+    const at = told.findIndex((x: any) => x[0] === "light"), light = told[at]; expect(told[at - 1].slice(2)).toEqual([light[1], "saved"]); expect(before.b[light[1]]).toBeLessThan(3);
+    expect(D.dark(before)).toBe(true); expect(D.threats(before).size).toBeGreaterThan(0); // the player is shown that he's lost
+    for (const p of [D.WAR, D.ARC]) expect(D.nigh(heroOn(before, p))).toBe(true);
     for (const p of [D.WAR, D.ARC, D.WIZ]) expect(heroOn(g, p)).toBeGreaterThan(-1);
     const hounds = D.hounds(g); expect(hounds.length).toBeLessThanOrEqual(D.FLOOR.hunt.stay);
     for (const x of hounds) expect(g.stun[x.s]).toBe(D.FLOOR.hunt.daze);
@@ -461,22 +462,28 @@ test("the Wizard comes only if both are close enough to the next torch when thei
   }
   const g = D.start(quietRoad()); stand(g, D.WAR, on(4, 2));
   expect(D.moves(g).some((m: number) => D.dec(m).to === on(3, 2))).toBe(false); // the bridge is broken before that
-  // The first torch burns out one step too early: nobody comes, until both of them are there.
-  const far = D.start(nearby(2)); expect(D.NEXT).toBe(on(14, 1)); far.tale[9] = 0; far.tale[5 + D.WAR] = 1; stand(far, D.WAR, on(15, 2)); stand(far, D.ARC, on(18, 5));
-  expect(pass(far)).toEqual([["out", D.WAR], ["dark"], ["come", expect.any(Number)]]); expect(D.dark(far)).toBe(true); expect(D.act(far)).toBe(1);
-  expect(D.torch(far, D.NEXT)).toBe(-1); goes(far, on(15, 2), on(14, 1)); expect(D.lamp(far, D.WAR)).toBe(0); D.hunt(D.clone(far), []); // the next torch isn't lit yet, so he can't take it
-  stand(far, D.ARC, on(16, 1)); expect(enemies(far).map((x: any) => x[0])).toEqual(["light"]); expect(D.act(far)).toBe(2); expect(D.torch(far, on(11, 0))).toBeGreaterThan(-1);
-  // And with turns to spare it still goes out two squares short.
-  const good = D.start(nearby(4)); good.tale[9] = 0; good.tale[5 + D.WAR] = 9; stand(good, D.WAR, on(17, 1)); stand(good, D.ARC, on(16, 2)); goes(good, on(17, 1), on(16, 1)); expect(enemies(good).map((x: any) => x[0])).toEqual(["out", "light"]);
+  // Two squares before the next torch the wind blows them all out, and more of the pack was there all along. Nobody jumps yet.
+  const start = (war: number, arc: number) => { const f = D.start(nearby(4)); expect(D.NEXT).toBe(on(14, 1)); f.tale[9] = 0; f.tale[5 + D.WAR] = 9; stand(f, D.WAR, war); stand(f, D.ARC, arc); goes(f, on(17, 1), on(16, 1)); return f; };
+  const good = start(on(17, 1), on(16, 3)), said = enemies(good); expect(said.slice(0, 2)).toEqual([["out", D.WAR], ["wind"]]); expect(said.filter((x: any) => x[0] === "eyes").length).toBe(6); expect(said.some((x: any) => x[0] === "leap")).toBe(false);
+  expect(D.dark(good)).toBe(true); expect(D.threats(good).size).toBeGreaterThan(0);
+  for (const m of D.moves(good)) { const z = D.play(D.clone(good), m); expect(D.threats(z).size).toBeGreaterThan(0); } // there's no way out
+  const saved = pass(good); expect(saved.at(-2)![3]).toBe("saved"); expect(saved.at(-1)![0]).toBe("light"); expect(D.act(good)).toBe(2); expect(D.over(good)).toBe(0); expect(D.torch(good, on(11, 0))).toBeGreaterThan(-1);
+  // With his friend too far back nobody comes.
+  const far = start(on(17, 1), on(18, 6)); enemies(far); expect(pass(far).at(-1)![3]).toBe("took"); expect(D.over(far)).toBe(-1);
+});
+
+test("nothing speaks of the Wizard before he has come once", () => {
+  const text = JSON.stringify([road.story.aim, road.story.mission, road.tell, road.menu, road.intro, road.guide, road.who.map((k: string) => ({ ...road.words[k], later: 0, mended: 0 }))]); expect(text).not.toMatch(/wizard/i);
+  expect(JSON.stringify(road.later)).toMatch(/Wizard/); expect(road.whoLater).toEqual(["wiz"]); expect(road.who).not.toContain("wiz");
 });
 
 test("whoever runs ahead alone in the dark meets the next hound in front of him", () => {
-  const g = D.start(quietRoad({ start: 1, every: 1 })); stand(g, D.ARC, on(18, 3)); stand(g, D.WAR, on(12, 1));
+  const g = D.start(quietRoad({ start: 1, every: 1 })); stand(g, D.ARC, on(18, 3)); stand(g, D.WAR, on(12, 1)); g.tale[11] = 1;
   const came = pass(g).find((x: any) => x[0] === "come")[1]; expect(D.dist[D.DOOR][came]).toBeLessThan(D.dist[D.DOOR][on(12, 1)]);
 });
 
 test("a hound creeps closer, crouches, and only then jumps at whoever is still in reach", () => {
-  const g = D.start(quietRoad()); stand(g, D.ARC, on(18, 6)); stand(g, D.WAR, on(12, 1)); stand(g, D.HOUND, on(8, 1));
+  const g = D.start(quietRoad()); stand(g, D.ARC, on(18, 6)); stand(g, D.WAR, on(12, 1)); stand(g, D.HOUND, on(8, 1)); g.tale[11] = 1; // no wind here
   const hound = () => D.hounds(g)[0], off = () => Math.abs((hound().s / 7 | 0) - 12);
   expect(pass(g).map((x: any) => x[0])).toEqual(["creep"]); expect(off()).toBe(3); expect(hound().low).toBe(false);
   expect(pass(g).map((x: any) => x[0])).toEqual(["creep", "crouch"]); expect(off()).toBe(2); expect(hound().low).toBe(true);
@@ -495,7 +502,7 @@ test("no hound goes into the light or takes anybody there, it backs away, and th
   expect(D.lamp(g, D.WAR)).toBe(3); expect(D.torch(g, on(17, 3))).toBe(-1); expect(D.lit(g, on(16, 4))).toBe(true); expect(D.lit(g, on(15, 4))).toBe(false);
   stand(g, D.HOUND, on(15, 3)); g.pack[1] = 1; expect(D.threats(g).size).toBe(0); expect(pass(g).some((x: any) => x[0] === "leap")).toBe(false); expect(D.lamp(g, D.WAR)).toBe(2);
   const back = D.clone(g); goes(back, on(17, 3), on(16, 3)); expect(enemies(back)).toContainEqual(["creep", D.hounds(g)[0].s, expect.any(Number), 1]);
-  pass(g); expect(D.lamp(g, D.WAR)).toBe(1); const told = pass(g); expect(told[0]).toEqual(["out", D.WAR]); expect(told[1][0]).toBe("light"); expect(D.lamp(g, D.WAR)).toBe(0); expect(D.over(g)).toBe(0);
+  pass(g); expect(D.lamp(g, D.WAR)).toBe(1); const told = pass(g); expect(told[0]).toEqual(["out", D.WAR]); expect(told.some((x: any) => x[0] === "eyes")).toBe(true); expect(D.dark(g)).toBe(true); expect(D.over(g)).toBe(0);
 });
 
 test("whoever carries a torch goes one square like a king, and hands it over instead of moving", () => {
@@ -510,7 +517,7 @@ test("whoever carries a torch goes one square like a king, and hands it over ins
 
 test("whoever takes the guard, the Warrior has his shield back, and it stops a hound from the front and stuns it", () => {
   for (const [d, has, holds] of [[0, true, true], [4, true, false], [0, false, false]] as const) {
-    const g = D.start(quietRoad()); stand(g, D.ARC, on(18, 6)); stand(g, D.WAR, on(12, 1)); stand(g, D.HOUND, on(11, 1)); g.pack[1] = 1; if (has) g.got = 1; g.face = d;
+    const g = D.start(quietRoad()); stand(g, D.ARC, on(18, 6)); stand(g, D.WAR, on(12, 1)); stand(g, D.HOUND, on(11, 1)); g.pack[1] = 1; g.tale[11] = 1; if (has) g.got = 1; g.face = d;
     const told = pass(g); expect(told.find((x: any) => x[0] === "leap")[3]).toBe(holds ? "blocked" : "took"); if (holds) expect(g.stun[on(11, 1)]).toBe(2);
   }
   const g = D.start(quietRoad()); g.stun[D.KEEP] = 3; stand(g, D.WAR, on(16, 1)); stand(g, D.ARC, on(9, 5)); expect(D.bears(g)).toBe(false); goes(g, on(9, 5), D.KEEP); expect(D.bears(g)).toBe(true);
@@ -528,7 +535,7 @@ test("the guard with the shield turns to whoever is nearest, strikes in front of
 });
 
 test("after the light the bridge is whole, the Wizard goes last, and nobody may fall", () => {
-  const g = D.start(quietRoad()); stand(g, D.ARC, on(18, 6)); stand(g, D.WAR, on(12, 1)); g.tale[9] = 0; g.tale[5 + D.WAR] = 1; pass(g); expect(D.act(g)).toBe(2);
+  const g = D.start(quietRoad()); stand(g, D.ARC, on(18, 6)); stand(g, D.WAR, on(12, 1)); g.tale[9] = 0; g.tale[5 + D.WAR] = 1; pass(g); expect(D.act(g)).toBe(1); pass(g); expect(D.act(g)).toBe(2);
   const z = D.clone(g); z.b.fill(0); z.b[on(1, 2)] = D.WIZ; z.b[on(4, 4)] = D.ARC; z.out = 1 << D.WAR; z.turn = 0;
   expect(D.moves(z).some((m: number) => D.dec(m).from === on(1, 2) && D.dec(m).to === D.DOOR)).toBe(false);
   z.b[on(4, 4)] = 0; z.out |= 1 << D.ARC; D.play(z, D.moves(z).find((m: number) => D.dec(m).to === D.DOOR)); expect(D.over(z)).toBe(1);
