@@ -3,20 +3,19 @@ import { Link } from "@tanstack/react-router";
 import teapot from "@/assets/looks/weird/walking-teapot_white.webp";
 import { ChevronRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
-import { loadSavedGames } from "@/game/library";
-import { loadFirstPiece, pieceName, type FirstPiece } from "@/lib/first-piece";
+import { lessonsWait, loadFirstPiece, pieceName, type FirstPiece } from "@/lib/first-piece";
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** The way into the first lessons. It goes away once someone made a piece there or skipped them,
- *  or has games of their own already. */
+/** The way into the first lessons, for as long as they're worth offering. On Home, Get started has
+ *  this step in it, so it's one or the other. */
 export function FirstPieceCard({ from }: { from?: "create" }) {
   const [begun, setBegun] = useState<FirstPiece | null>(null);
   const [gone, setGone] = useState(false);
   useBeforePaint(() => {
     const f = loadFirstPiece();
     setBegun(f);
-    setGone(f ? f.step === 4 || !!f.skipped : loadSavedGames().length > 0);
+    setGone(!lessonsWait(f));
   }, []);
   if (gone) return null;
   const going = begun && begun.step > 1;

@@ -1,6 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyStart, type MyStart } from "@/lib/get-started.functions";
+import { loadFirstPiece } from "@/lib/first-piece";
 import { getAccountUser } from "@/lib/guest";
 import { hasFinishedGame } from "@/lib/recent-games";
 
@@ -55,12 +56,13 @@ export async function myProgress(): Promise<Progress | null> {
 
 export type StepId = "picture" | "game" | "piece" | "post";
 
-/** What the card on Home asks for. A game finished here before signing up counts. */
-export function startSteps(p: MyStart, playedHere = hasFinishedGame()): { id: StepId; label: string; done: boolean }[] {
+/** What the card on Home asks for. A game finished here before signing up counts, and so does
+ *  the piece from the lessons, which stays on this device. */
+export function startSteps(p: MyStart, playedHere = hasFinishedGame(), madeHere = loadFirstPiece()?.step === 4): { id: StepId; label: string; done: boolean }[] {
   return [
     { id: "picture", label: "Add a picture", done: p.picture },
     { id: "game", label: "Play your first game", done: p.games > 0 || playedHere },
-    { id: "piece", label: "Make a piece", done: p.pieces > 0 },
+    { id: "piece", label: "Make your first piece", done: p.pieces > 0 || madeHere },
     { id: "post", label: "Say hi in the forum", done: p.posts > 0 },
   ];
 }
