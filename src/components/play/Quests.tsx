@@ -17,7 +17,7 @@ export function Quests() {
     return () => { alive = false; };
   }, []);
   return (
-    <Section title="Chess Quests" to={IDEAS_TOPIC && `/forum/${IDEAS_TOPIC}`} more="Suggest a quest">
+    <Section title="Chess Quests">
       <div className="grid gap-3 sm:grid-cols-2">
         {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
       </div>

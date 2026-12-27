@@ -35,8 +35,6 @@ interface Said {
   /** Tapped the heart or Comment at the end of a raid. */
   like?: boolean;
   talk?: boolean;
-  /** Tapped "Suggest a quest" there. */
-  idea?: boolean;
 }
 
 /** The app's sliders, against where they usually stand. */
@@ -117,13 +115,12 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip, share, like: heart, talk, idea } = e.data;
+      const { open, won, again, badge, sound: flip, share, like: heart, talk } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (flip) toggleSound();
       if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
-      if (idea && IDEAS_TOPIC) void navigate({ to: "/forum/$topicId", params: { topicId: IDEAS_TOPIC } });
       if (badge) void navigate({ to: "/badge" });
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         win.current = { quest: quest.id, level: won.level, moves: won.moves };

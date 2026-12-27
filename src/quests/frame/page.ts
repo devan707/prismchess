@@ -31,8 +31,6 @@ export interface QuestHost {
   levels: readonly string[];
   /** Levels already won. */
   won: string[];
-  /** There's a place to suggest the next quest. */
-  ideas: boolean;
   /** The picture of each level's chest. */
   chests: Record<string, string>;
 }

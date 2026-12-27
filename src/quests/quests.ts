@@ -33,9 +33,6 @@ export const QUESTS: Quest[] = [
   },
 ];
 
-/** The forum topic where players say what the next quest should be. Without one, no link shows. */
-export const IDEAS_TOPIC = "";
-
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
 /** The levels a quest has, easiest first. Not every quest has Impossible. */
 export const levelsOf = (quest: string): readonly Level[] => questOf(quest)?.levels ?? ["easy", "normal", "hard"];
