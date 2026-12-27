@@ -18,10 +18,10 @@ export const Dungeon = (() => {
   const RULES = { doorShut: true, fly: 3, slip: false, bolt: 3 };
   let open, cells, near, dDoor, dHome, dist, now = null;
   // A quest whose goal is "everyone" has no chest: every hero has to go out of the door. It may also have things that
-  // change once a hero stands on them (see things in dungeons.js), and guards who keep quiet until the first of them falls.
+  // change once a hero stands on them (see things in dungeons.js). The first enemy that falls rings the alarm.
   // THING: which thing lies here. SHUT: which thing opens this square. ARMS: the thing the Warrior needs before he can
   // attack. FREES: the things that free somebody. NEED: what has to be done before the way out opens. CREW, ALL: the heroes there at the start, and with everybody freed, one bit each.
-  let ESCAPE = false, THINGS = [], THING, SHUT, ARMS = -1, FREES = 0, NEED = 0, CREW = 0, ALL = 0, FOES = 0, WALK = [];
+  let ESCAPE = false, THINGS = [], THING, SHUT, ARMS = -1, FREES = 0, NEED = 0, CREW = 0, ALL = 0, FOES = 0, REST = [];
   const has = (g, i) => (g.got >> i & 1) === 1, guest = q => q.onLift ?? q.onAlarm;
   /** Read a quest's drawing: the walls, the walking distances, the door, the chest and who stands where. */
   function load(quest) {
@@ -48,8 +48,9 @@ export const Dungeon = (() => {
     dDoor = dist[DOOR]; dHome = dist[HOME]; now = { quest, men };
     ESCAPE = quest.goal === "everyone"; THING = new Int8Array(N).fill(-1); SHUT = new Int8Array(N).fill(-1); FREES = CREW = FOES = 0;
     THINGS = (quest.things ?? []).map(t => ({ ...t, s: spots[t.on][0], cell: t.frees ? spots[t.cell][0] : -1 })); ARMS = THINGS.findIndex(t => t.arms);
-    WALK = (quest.walk ?? []).map(([r, c]) => r * WIDE + c); for (const [, p] of men) if (p <= 3) CREW |= 1 << p; else FOES++;
+    for (const [, p] of men) if (p <= 3) CREW |= 1 << p; else FOES++;
     ALL = CREW; NEED = 0; THINGS.forEach((t, i) => { THING[t.s] = i; if (!t.extra) NEED |= 1 << i; for (const s of spots[t.opens] ?? []) SHUT[s] = i; if (t.frees) { SHUT[t.cell] = i; FREES |= 1 << i; ALL |= 1 << LETTER[t.frees]; } });
+    plan();
   }
 
   const fresh = () => ({ b: new Uint8Array(N), dead: new Uint8Array(N), chest: 0, face: 0, uface: 4, turn: 0, lifted: 0, got: 0, out: 0 });
@@ -177,12 +178,6 @@ export const Dungeon = (() => {
   }
   function moves(g, capsOnly) {
     const out = [], hero = g.turn === 0;
-    if (ESCAPE && !hero && !g.lifted) { // quiet: they take a hero they can reach. Otherwise the guard walks on and the rest stand still
-      for (const s of cells) if (g.b[s] > 3) movesFrom(g, s, out, true);
-      if (out.length || capsOnly) return out;
-      const at = WALK.findIndex(s => g.b[s] === SKE), to = WALK[(at + 1) % WALK.length];
-      out.push(at >= 0 && !g.b[to] ? enc(WALK[at], to, 127, MOVE, near[WALK[at]].indexOf(to)) : enc(0, 0, 127, WAIT, 0)); return out;
-    }
     for (const s of cells) { const p = g.b[s]; if (p && (p <= 3) === hero) movesFrom(g, s, out, capsOnly); }
     if (!out.length && !capsOnly) out.push(enc(0, 0, 127, WAIT, 0));
     return out;
@@ -263,6 +258,8 @@ export const Dungeon = (() => {
   // ass: how many turns the Assassin looks ahead, on his own (see plot). Without it he slips like the rest.
   // cover: his friends step in when leaving him alone would cost this much more.
   const LEVELS = { easy: { depth: 2, slack: 140 }, normal: { depth: 2, slack: 40, ass: 5, assMs: 1500 }, hard: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } };
+  /** How the enemies play on this level of a quest. A quest can change a level a little, see levels in dungeons.js. */
+  const manner = (quest, level) => ({ ...LEVELS[level], ...quest.levels?.[level] });
   /** How good the position is for the heroes. */
   function score(g) {
     if (ESCAPE) return scoreEscape(g);
@@ -290,7 +287,7 @@ export const Dungeon = (() => {
     if (c === HOME) v -= Math.min(near3, n < w.pack ? 1 : w.keep) * w.guard;
     return v;
   }
-  /** The same where everybody has to get out: how far each hero still has to go, and once the alarm rings, how close the enemies are. */
+  /** The same where everybody has to get out: how far each hero still has to go, and how close the enemies are. */
   function scoreEscape(g) {
     let v = 0, n = 0, far = 0; for (let i = 0; i < THINGS.length; i++) if (has(g, i)) v += 60;
     for (const s of cells) {
@@ -299,15 +296,21 @@ export const Dungeon = (() => {
     }
     for (let p = 1; p <= 3; p++) if (g.out >> p & 1) v += 260;
     for (let i = 0; i < THINGS.length; i++) if (THINGS[i].frees && !has(g, i)) v -= (dDoor[THINGS[i].cell] + 2) * 22;
-    if (g.lifted) for (const s of cells) if (g.b[s] > 3) { let d = 30; for (let i = 0; i < n; i++) if (dist[s][heroAt[i]] < d) d = dist[s][heroAt[i]]; v += d * w.hunt; if (dDoor[s] <= far) v -= 14; }
+    for (const s of cells) if (g.b[s] > 3) { let d = 30; for (let i = 0; i < n; i++) if (dist[s][heroAt[i]] < d) d = dist[s][heroAt[i]]; v += d * w.hunt; if (dDoor[s] <= far) v -= 14; }
     return v;
   }
-  /** The steps to the way out past everything that still has to be done, in the shorter order. What opens a lock comes first. */
-  function trek(g, s) {
-    let n = 0, a = -1, z = -1; for (let i = 0; i < THINGS.length; i++) { if (has(g, i) || !(NEED >> i & 1)) continue; const t = THINGS[i].s; if (THINGS[i].opens) { n += dist[t][s]; s = t; } else if (a < 0) a = t; else z = t; }
-    if (a < 0) return n + dDoor[s]; if (z < 0) return n + dist[a][s] + dDoor[a];
-    return n + dist[a][z] + Math.min(dist[a][s] + dDoor[z], dist[z][s] + dDoor[a]);
+  /** REST[got][i]: from thing i to the way out, past everything still needed, in the shortest order the locks allow. */
+  function plan() {
+    REST = []; const all = 1 << THINGS.length;
+    for (let got = all - 1; ESCAPE && got >= 0; got--) REST[got] = THINGS.map(t => ahead(got, t.s));
   }
+  const ready = (got, i) => { const k = SHUT[THINGS[i].s]; return k < 0 || k === i || (got >> k & 1) === 1; };
+  function ahead(got, s) {
+    if ((got & NEED) === NEED) return dDoor[s]; let best = 99;
+    for (let i = 0; i < THINGS.length; i++) if (NEED >> i & 1 && !(got >> i & 1) && ready(got, i)) { const n = dist[THINGS[i].s][s] + REST[got | 1 << i][i]; if (n < best) best = n; }
+    return best;
+  }
+  const trek = (g, s) => ahead(g.got, s);
   const cuts = [];
   /** What the Assassin's place is worth to the heroes: he likes to be just out of reach, beside a friend, with a strike ready. */
   function lurk(g, s, n) {
@@ -400,7 +403,7 @@ export const Dungeon = (() => {
     const g = start(quest), avoid = new Map(); if (!LEVELS[level]) return false;
     for (let i = 0; i < list.length; i++) {
       if (over(g) || !moves(g).includes(list[i])) return false;
-      if (i % 2 && i >= from && i < to && !might(g, list[i], LEVELS[level], avoid)) return false;
+      if (i % 2 && i >= from && i < to && !might(g, list[i], manner(quest, level), avoid)) return false;
       play(g, list[i]); const k = key(g); avoid.set(k, (avoid.get(k) || 0) + 1);
     }
     return over(g) === 1;
@@ -409,10 +412,10 @@ export const Dungeon = (() => {
   function answer(quest, list, level) {
     const g = start(quest), avoid = new Map();
     for (const m of list) { play(g, m); const k = key(g); avoid.set(k, (avoid.get(k) || 0) + 1); }
-    return plot(g, LEVELS[level], avoid)?.move ?? null;
+    return plot(g, manner(quest, level), avoid)?.move ?? null;
   }
   const key = g => { hash(g); return h1 + "," + h2; };
   return { DR, DC, WIDE, N, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, MOVE, SHOOT, LIFT, WAIT, kindOf,
-    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, has, closed,
-    get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get WALK() { return WALK; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s] };
+    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, manner, key, score, has, closed,
+    get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s] };
 })();

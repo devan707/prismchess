@@ -8,6 +8,7 @@ const GUEST = QUEST.onLift ?? QUEST.onAlarm, ARMS = QUEST.things?.findIndex(t =>
 const thingAt = (g, s) => ESCAPE ? D.THINGS.find((t, i) => t.s === s && !D.has(g, i)) ?? null : null;
 const THING = {
   bar: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)"><rect x="17" y="3" width="6" height="34" rx="2.6" fill="#b9c4cb" stroke="#14121f" stroke-width="1.6"/><path d="M19 6v28" stroke="#fff" stroke-width="1.4"/></g></svg>`,
+  key: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)" fill="#cfd8de" stroke="#14121f" stroke-width="1.5" stroke-linejoin="round"><path fill-rule="evenodd" d="M20 1.6a8 8 0 0 1 2.6 15.6V36h-9.4v-4.4h4.2v-3h-3.4v-4.2h3.4v-7.2A8 8 0 0 1 20 1.6zm0 4.6a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></g></svg>`,
   sword: `<svg viewBox="0 0 40 40"><g transform="rotate(38 20 20)" stroke="#14121f" stroke-width="1.4"><path d="M16.8 25V6.5L20 2l3.2 4.5V25z" fill="#eef3f6"/><path d="M20 5v19" stroke="#aab6bf"/><rect x="11.5" y="24.5" width="17" height="4" rx="1.6" fill="#eebb55"/><rect x="18" y="28.5" width="4" height="6.5" fill="#7a4a22"/><circle cx="20" cy="36.4" r="2.5" fill="#eebb55"/></g></svg>`,
   gate: `<svg viewBox="0 0 40 40"><g stroke="#0a0a14" stroke-width="1" fill="#aab4bd">${[3, 12.3, 21.6, 31].map(x => `<rect x="${x}" y="0" width="5.6" height="40" rx="1"/>`).join("")}<rect x="0" y="4" width="40" height="5"/><rect x="0" y="31" width="40" height="5"/></g><rect x="11.5" y="12" width="17" height="16" rx="2.4" fill="#eebb55" stroke="#2a1a04" stroke-width="1.4"/><circle cx="20" cy="18" r="2.6" fill="#2a1a04"/><path d="M20 18v6" stroke="#2a1a04" stroke-width="2.6"/></svg>`,
 };
@@ -39,7 +40,7 @@ let beat = performance.now(); setInterval(() => {
   step = null; sel = -1; $("say").textContent = "Time's up"; draw(); hear("checkmate"); const mine = ++run; setTimeout(() => { if (mine === run && done()) ending(-1); }, 700);
 }, 100);
 // ---- Keeping the game: the moves so far are the whole game ----
-const SAVE = HOST.save, drawing = QUEST.map.join("|") + (ESCAPE ? JSON.stringify([QUEST.things, QUEST.rooms, QUEST.walk, QUEST.onAlarm]) : "");
+const SAVE = HOST.save, drawing = QUEST.map.join("|") + (ESCAPE ? JSON.stringify([QUEST.things, QUEST.rooms, QUEST.onAlarm]) : "");
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ drawing, past, level, used, left: Number.isFinite(left) ? left : null, over: !!done() })); } catch {} };
 function saved() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch {} return s; }
 /** Play a list of moves from the start, stopping at any that isn't allowed. */
@@ -72,12 +73,6 @@ function bars() {
   }
   return h;
 }
-/** The guard's round while it's quiet, and the square he goes to next. */
-function round(V) {
-  if (!ESCAPE || V.lifted) return ""; const w = D.WALK, i = w.findIndex(s => V.b[s] === D.SKE); if (i < 0) return "";
-  const to = w[(i + 1) % w.length], x = s => s % 11 + .5, y = s => (s / 11 | 0) + .5, a = Math.atan2(y(to) - y(w[i]), x(to) - x(w[i])) * 180 / Math.PI;
-  return `<svg class="round-walk" viewBox="0 0 11 11"><polygon points="${w.map(s => `${x(s)},${y(s)}`).join(" ")}"/>${V.b[to] ? "" : `<path transform="translate(${x(to)} ${y(to)}) rotate(${a})" d="M-.13-.2L.2 0-.13.2z"/>`}</svg>`;
-}
 const shieldArc = (face, green) => { const a = d => { const t = (d - 90) * Math.PI / 180; return `${(50 + 46 * Math.cos(t)).toFixed(1)} ${(50 + 46 * Math.sin(t)).toFixed(1)}`; };
   const p = `M${a(face * 45 - 64)}A46 46 0 0 1 ${a(face * 45 + 64)}`; return `<svg class="arcs" viewBox="0 0 100 100"><path d="${p}" stroke="#17120a" stroke-width="13"/><path d="${p}" stroke="${green ? "#57d58a" : "#ffc956"}" stroke-width="8"/></svg>`; };
 /** What the board shows: the game, or the game with the Warrior halfway through a turn. */
@@ -88,7 +83,7 @@ function marks() {
   const put = (m, k) => { const t = m.to; if (!out.has(t)) out.set(t, mine ? k : k === "m" ? "p" : k); };
   if (step) { for (const m of step.next) put(D.dec(m), kindOfMark(V, D.dec(m), step.mid)); return out; }
   const list = []; D.movesFrom(G, sel, list);
-  for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0 || ESCAPE && !mine && !G.lifted) continue; put(m, kindOfMark(G, m, sel)); }
+  for (const n of list) { const m = D.dec(n); if (mine && p === D.WAR && m.mid >= 0) continue; put(m, kindOfMark(G, m, sel)); }
   return out;
 }
 function kindOfMark(V, m, from) {
@@ -110,12 +105,12 @@ function draw() {
     b.innerHTML = h; b.setAttribute("aria-label", `Row ${11 - (s / 11 | 0)}, ${s % 11 + 1}${p ? ", " + nameOf(p) : ""}${V.chest === s ? ", chest" : ""}${s === D.DOOR ? ", door" : ""}${M.has(s) ? ", you can go here" : ""}`);
   }
   $("men").classList.toggle("yours", !busy && G.turn === 0 && !won); $("men").style.setProperty("--at", `${-Math.round(performance.now() % 3600)}ms`); // drawn again, the glow goes on where it was
-  let h = round(V); const raiser = D.cells.some(s => V.b[s] === D.NEC), held = D.carrier(V);
+  let h = ""; const raiser = D.cells.some(s => V.b[s] === D.NEC), held = D.carrier(V);
   for (const s of D.cells) {
     const p = V.b[s], pos = `style="left:${s % 11 * CELL}%;top:${(s / 11 | 0) * CELL}%"`;
     if (!p && V.dead[s] && raiser && V.chest !== s) h += `<div class="ghost" ${pos}>${img(PIC[V.dead[s]])}</div>`;
     const t = thingAt(V, s); if (t) h += `<div class="loot thing ${t.is}" data-thing="${t.is}" ${pos}>${THING[t.is === "cell" ? "gate" : t.is]}</div>`;
-    if (ESCAPE) for (const [i, q] of D.THINGS.entries()) if (!D.has(V, i)) { if (q.cell === s) h += `<div class="captive" data-thing="cell" ${pos}>${img(PIC[{ W: 1, A: 2, Z: 3 }[q.frees]])}</div>`; else if (q.opens && QUEST.map[s / 11 | 0][s % 11] === q.opens) h += `<div class="thing" ${pos}>${THING.gate}</div>`; }
+    if (ESCAPE) for (const [i, q] of D.THINGS.entries()) if (!D.has(V, i)) { if (q.cell === s) h += `<div class="captive" data-thing="cell" ${pos}>${img(PIC[{ W: 1, A: 2, Z: 3 }[q.frees]])}</div>`; else if (q.opens && !t && QUEST.map[s / 11 | 0][s % 11] === q.opens) h += `<div class="thing" ${pos}>${THING.gate}</div>`; }
     if (!p && V.chest === s) h += `<div class="loot" data-loot ${pos}>${img("chest")}</div>`;
     if (!p) continue;
     const shield = (p === D.WAR || p === D.UWAR) && held !== s && QUEST.shield !== false ? shieldArc(p === D.WAR ? V.face : V.uface, p !== D.WAR) : "";
@@ -126,7 +121,7 @@ function draw() {
   drawClock(); $("foes").textContent = D.cells.filter(s => V.b[s] > 3).length;
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? FIRST], carrying = p && held === me;
-  const pic = p ? PIC[p] : looking ?? FIRST, short = ESCAPE && p === D.WAR && !armed(V) ? w.bare : ESCAPE && p > 3 && !V.lifted && w.quiet || w.short;
+  const pic = p ? PIC[p] : looking ?? FIRST, short = ESCAPE && p === D.WAR && !armed(V) ? w.bare : w.short;
   $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
   $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news;
@@ -136,10 +131,11 @@ let news = "";
 const stage = () => done() ? 0 : !G.lifted ? 1 : G.lifted <= GUEST.after ? 2 : 3;
 /** The same for a quest where everybody has to get out. */
 function idleEscape() {
-  const T = D.THINGS, got = f => T.every((t, i) => !t[f] || D.has(G, i)), clock = !past.length && CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : "";
+  const T = D.THINGS, got = f => T.every((t, i) => !t[f] || D.has(G, i)), has = is => T.every((t, i) => t.is !== is || D.has(G, i)), clock = !past.length && CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : "";
   if (G.out) return `Your ${G.out >> D.WAR & 1 ? "Warrior" : "Archer"} is out. Now get the ${G.out >> D.WAR & 1 ? "Archer" : "Warrior"} to the gate`;
-  if (!got("opens")) return `${clock}Pick up the loose bar to open your lock`;
-  if (!got("frees")) return got("arms") ? "Now free the Archer. Step on his door" : "Get your sword or free the Archer. You choose";
+  const key = has("key");
+  if (!has("bar")) return `${clock}Pick up the loose bar to open your lock`;
+  if (!got("frees")) return key ? got("arms") ? "Now free the Archer. Step on his door" : "You have the key. Free the Archer, or get your sword" : got("arms") ? "Now get the key to the Archer's cell" : "They're coming! Your sword first, or the key?";
   if (!got("arms")) return "Now get your sword. The gate won't open without it";
   if (G.lifted) return stage() === 2 ? "Something is coming. Get to the gate!" : "Stay close, and get to the gate!";
   return "Get both of you out of the gate";
@@ -189,7 +185,7 @@ async function commit(n) {
   news = line || idle(); keep(); const now = stage();
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
-    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : "The lock is open"); }
+    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t) { hear("sparkle"); toast(t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : "The lock is open"); }
   }
   if (now === 2 && before === 1 || now === 3 && before < 3) { // a new stage of the story
     draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === (ESCAPE ? D.ASS : D.DRA)); if (now === 3 && guest) guest.style.visibility = "hidden";
@@ -330,7 +326,7 @@ async function begin() {
 // Each quest gives its own steps, see intro in dungeons.js. It shows the dungeon as it stands on turn 1 and
 // nothing done in it is kept: the raid is put aside, as it was, and comes back when the intro is over.
 const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
-const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", cell: s => thingAt(G, s)?.is === "cell" };
+const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell" };
 async function startLesson() {
   while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
   lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
