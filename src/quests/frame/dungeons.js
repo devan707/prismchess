@@ -169,7 +169,7 @@ export const DUNGEONS = [
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
       heading: "Your quest",
-      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Archer, and get both of you out of the gate."],
+      mission: ["You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Archer, and get both of you out of the gate."],
       armed: ["You have your sword", "Now you can attack. Come at the guards from the side."],
       freed: ["The Archer is free", "His arrows make no noise. Now get your sword, and get out together."],
       freedLast: ["The Archer is free", "You have your sword. Now get out together."],
