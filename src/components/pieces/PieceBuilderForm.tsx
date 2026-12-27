@@ -38,6 +38,7 @@ import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import type { PieceDef } from "@/game/types";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
+import { PieceSounds } from "@/components/fx/PieceSounds";
 import type { PieceFx } from "@/fx/types";
 import { estimatePiecePoints } from "@/game/pieceValue";
 import { did } from "@/lib/levels";
@@ -751,10 +752,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         </section>
 
         {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
+        {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}
 
         {/* Special request (ability or general) */}
         {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">6. Ask for something new (optional)</h2>
+          <h2 className="title-section">7. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
             A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
           </p>
