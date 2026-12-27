@@ -72,7 +72,7 @@ async function openingScene(quest) {
 async function missionScene(quest, levels, pick, fresh) {
   if (fresh) for (const src of SHOTS(quest)) new Image().src = src;
   const cells = quest.goal === "everyone", people = c => cells ? `<div class="cast cells">${pic(quest.hunt ? "road" : "cells")}</div>` : cast(c);
-  for (const n of Object.values(quest.faces ?? {})) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
+  for (const n of [...Object.values(quest.faces ?? {}), ...quest.story.spot ? ["spots"] : []]) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
   pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); }
   return scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
@@ -96,6 +96,10 @@ function freedScene(quest, who, last) {
 /** He has his sword back. */
 function armedScene(quest) {
   hear("sparkle"); return scene(`${portrait(quest.faces.armed)}<h2>${quest.story.armed[0]}</h2><p>${quest.story.armed[1]}</p>`, "moment painted", 3600);
+}
+/** The Warrior sees who has his shield. */
+function spotScene(quest, foe) {
+  hear("capture", .5); return scene(`${portrait("spots")}<div class="thief">${foe}</div><h2>${quest.story.spot[0]}</h2><p>${quest.story.spot[1]}</p>`, "moment painted spot", 5200);
 }
 /** The Wizard steps out on the road. */
 function lightScene(quest) {
