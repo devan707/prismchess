@@ -6,7 +6,7 @@ const D = Dungeon, $ = id => document.getElementById(id), QUEST = asTold(DUNGEON
 const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra", "bow", "hound"];
 // ESCAPE: everybody has to get out, there is no chest (see goal in dungeons.js). RUN: what one game of this quest is called.
 // RISE: whoever falls gets up again, and each hero pulls a chain to open the gate (see goal "gate" in dungeons.js).
-const RISE = QUEST.goal === "gate", ESCAPE = QUEST.goal === "everyone" || RISE, RUN = RISE ? "game" : ESCAPE ? "escape" : "raid", FIRST = QUEST.hunt ? "torch" : ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words);
+const RISE = QUEST.goal === "gate", ESCAPE = QUEST.goal === "everyone" || RISE, RUN = RISE ? "game" : ESCAPE ? "escape" : "raid", FIRST = QUEST.hunt ? "torch" : ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words); if (QUEST.story.falls) WORDS.lich = { ...WORDS.lich, lines: [...WORDS.lich.lines.slice(0, -1), QUEST.story.falls] };
 const GUEST = QUEST.onLift, ARMS = QUEST.things?.findIndex(t => t.arms) ?? -1, armed = g => ARMS < 0 || D.has(g, ARMS);
 // PATROL: guards on rounds, who all move at once (see guards in dungeons.js). FLOOR(): the quest as this level has it.
 const PATROL = !!(QUEST.guards || QUEST.hunt || RISE), FLOOR = () => D.drawn(QUEST, board ?? level);

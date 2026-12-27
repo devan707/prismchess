@@ -6,8 +6,10 @@ import { PAINTED, SCENE, SPEAKERS } from "./tales.js";
 /** Where the camera looks on a 1080x1350 painting: centre x and y, and how close. */
 const FRAMED = ([x, y, z]) => { const cap = (v) => Math.max(-.5 + .5 / z, Math.min(.5 - .5 / z, v)); return `scale(${z}) translate(${cap(.5 - x / 1080) * 100}%,${cap(.5 - y / 1350) * 100}%)`; };
 const ONWARD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7"/></svg>`;
+/** A quest's own opening names its files by number (see opening in dungeons.js). */
+const painted = (pic) => PAINTED[pic] ?? { file: `open-${pic}` };
 /** The paintings some cards need, so they can be fetched ahead. */
-export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[PAINTED[c.pic].file]).filter(Boolean))];
+export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[painted(c.pic).file]).filter(Boolean))];
 
 /** Plays the cards one line at a time, a tap for each. Resolves when they're over or skipped.
  *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. */
@@ -20,7 +22,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     const ahead = paintings(cards, art).map((src) => { const p = new Image(); p.src = src; return p; });
     const end = () => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(); };
     const paint = (name) => {
-      const p = PAINTED[name], src = art[p.file]; if (shown === name) return; shown = name;
+      const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
       const old = [...pics.children], img = document.createElement("img"); img.alt = ""; img.src = src; pics.append(img);
       const from = p.from ?? [540, 675, 1.02], to = p.to ?? [540, 640, 1.12];
       if (calm || !img.animate) { img.style.transform = FRAMED(from); for (const o of old) o.remove(); return; }
@@ -51,7 +53,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
 /** A short painted film: pictures the camera drifts over, a line for each, then the name. Skip is there from the start.
  *  It ends by itself, and waits while the page is out of sight. tape: its music, an Audio or nothing. */
 export async function playFilm(root, film, name, { art, tape = null }) {
-  const src = (q) => art[PAINTED[q.pic]?.file ?? `open-${q.pic}`], ends = (i) => film.shots[i + 1]?.at ?? film.title;
+  const src = (q) => art[painted(q.pic).file], ends = (i) => film.shots[i + 1]?.at ?? film.title;
   root.innerHTML = `<div class="st st-film"><div class="st-reel">${film.shots.map(() => `<img alt="">`).join("")}<i></i>${film.shots.map(() => "<p></p>").join("")}<h2></h2></div><button class="st-skip">Skip</button></div>`;
   const box = root.firstChild, reel = box.firstChild, pics = [...reel.querySelectorAll("img")], says = [...reel.querySelectorAll("p")], head = reel.querySelector("h2"), all = [];
   film.shots.forEach((q, i) => { pics[i].src = src(q); says[i].textContent = q.say; }); head.textContent = name;

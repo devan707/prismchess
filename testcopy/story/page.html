@@ -68,6 +68,6 @@ async function others(){clear();$('bar').hidden=true;
 $('back').onclick=()=>{if(backLine?.())return;if(here<0)return others();if(here===0)return start();show(here-1,'last')};
 $('parts').onclick=()=>menu();
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft')$('back').click();else if(e.key==='ArrowRight')stage.querySelector('.scr .on')?.click()});
-start();
+const jump=/^#s(\d+)$/.exec(location.hash);jump?show(+jump[1]):start(); // #s12 opens the twelfth scene, to look at one
 }
 </script></body></html>

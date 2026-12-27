@@ -31,7 +31,9 @@ export const PAINTED = {
   opened: { file: "tale-gate-end" },
   dungeon: { file: "tale-raid-start" },
   king: { file: "tale-raid-father", to: [540, 580, 1.1] },
-  fallen: { file: "tale-raid-father", to: [540, 580, 1.1] },
+  // The Lich King's face was a mask. It came off.
+  fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [480, 560, 1.16] },
+  "fallen-alone": { file: "tale-raid-fall-alone", from: [540, 675, 1.02], to: [480, 560, 1.16] },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
@@ -46,7 +48,6 @@ export const PAINTED = {
   "the-princess": { file: "face-princess" },
   "the-warrior": { file: "face-armed" },
   "the-wizard": { file: "face-wizard" },
-  "the-king": { file: "face-lich" },
 };
 
 export const TALES = {
@@ -84,8 +85,8 @@ export const TALES = {
     // The Lich King falls, and only now do they see who he is. Nothing before this may give it away.
     fell: {
       without: {
-        "princess wizard": [{ pic: "the-king", lines: [["warrior", "My king."], ["warrior", "He'll get back up. I have to move."]] }],
-        princess: [{ pic: "the-king", lines: [["warrior", "That's the king."], ["wizard", "He isn't dead. The turned always get back up. Get the chest out."]] }],
+        "princess wizard": [{ pic: "fallen-alone", lines: [["warrior", "My king."], ["warrior", "He'll get back up. I have to move."]] }],
+        princess: [{ pic: "fallen-alone", lines: [["warrior", "That's the king."], ["wizard", "He isn't dead. The turned always get back up. Get the chest out."]] }],
         wizard: [{ pic: "fallen", lines: [["princess", "Father?"], ["warrior", "They always get back up, princess. We have to move."]] }],
       },
       cards: [{ pic: "fallen", lines: [["princess", "Father?"], ["wizard", "He isn't dead. The turned always get back up."], ["princess", "Then we can still save him."], ["wizard", "Not here. Get the chest out."]] }],
