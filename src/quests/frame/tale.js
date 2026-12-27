@@ -11,7 +11,7 @@ const painted = (pic) => PAINTED[pic] ?? { file: `open-${pic}` };
 /** The paintings some cards need, so they can be fetched ahead. */
 export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[painted(c.pic).file]).filter(Boolean))];
 
-/** Plays the cards one line at a time, a tap for each. Resolves when they're over or skipped.
+/** Plays the cards one line at a time, a tap for each. Resolves when they're over, and says whether they were skipped.
  *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. */
 export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0 }) {
   return new Promise((done) => {
@@ -21,7 +21,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     let past = false;
     let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
     const ahead = paintings(cards, art).map((src) => { const p = new Image(); p.src = src; return p; });
-    const end = () => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(); };
+    const end = (skipped = false) => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(skipped); };
     const paint = (name, was) => {
       const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
       const old = [...pics.children], img = document.createElement("img"), slow = was !== past || p.takes; img.alt = ""; img.src = src; if (past) img.className = "st-past"; pics.append(img);
@@ -43,9 +43,9 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     };
     /** A tap that comes with the last one doesn't throw away a line nobody has read. */
     const go = () => { if (Date.now() - since > 260) step(); };
-    function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(); } else if (e.key === "ArrowRight") go(); }
+    function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(true); } else if (e.key === "ArrowRight") go(); }
     document.addEventListener("keydown", key, true);
-    box.onclick = (e) => (e.target.closest(".st-skip") ? end() : go());
+    box.onclick = (e) => (e.target.closest(".st-skip") ? end(true) : go());
     steer?.(() => { if (at < 1) return false; at -= 2; step(); return true; });
     step(); next.focus({ preventScroll: true });
   });

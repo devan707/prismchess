@@ -7,6 +7,7 @@ import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
 import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
+import { YARD } from "../src/quests/frame/yard.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
 const ids = QUESTS.map((q) => q.id);
@@ -204,4 +205,35 @@ test("a story that came up isn't told again in the same visit, even where the br
   expect(taleSeen("made-up")).toBe(false);
   rememberSeen("made-up");
   expect(taleSeen("made-up")).toBe(true);
+});
+
+test("the practice yard teaches the king's taps with one thing to tap at a time, and nothing in it hints at what comes", () => {
+  const steps = TALES.beginning.yard!, taps = steps.filter((s) => "say" in s) as { say: string }[];
+  expect(taps.length).toBe(5);
+  for (const s of taps) { expect(s.say.length).toBeLessThan(45); expect(s.say).not.toMatch(/[—–.]$/); }
+  // The king is the only one you play, and he never walks onto somebody, or further than the Warrior goes in the levels.
+  let king = YARD.king;
+  for (const s of steps) {
+    if ("tap" in s) expect(s.tap).toBe("king");
+    if ("strike" in s) { const [r, c] = YARD[s.strike]; expect(Math.max(Math.abs(r - king[0]), Math.abs(c - king[1]))).toBe(1); }
+    if (!("go" in s)) continue;
+    const far = Math.max(Math.abs(s.go[0] - king[0]), Math.abs(s.go[1] - king[1]));
+    expect(far).toBe(2);
+    for (const [who, at] of Object.entries(YARD)) if (who !== "king") expect(String(at)).not.toBe(String(s.go));
+    king = s.go;
+  }
+  // He ends up beside his brother, whose window the first card is painted at.
+  expect(Math.abs(king[0] - YARD.brother[0]) + Math.abs(king[1] - YARD.brother[1])).toBe(1);
+  // The light goes after the joke and before somebody says how early it is.
+  const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "")).filter(Boolean);
+  expect(said).toEqual(["He let you win, Father.", "dusk", "It's barely past noon."]);
+  for (const s of steps) if ("who" in s) expect(s.who in SPEAKERS).toBe(true);
+  expect(JSON.stringify(steps)).not.toMatch(/lich|mask|raven|dark prism|serve/i);
+});
+
+test("somebody who played the yard begins The Escape's practice with one tap less, and everybody else keeps the whole step", () => {
+  const first = (DUNGEONS as any[]).find((d) => d.id === "the-escape").intro[0];
+  expect(first.say).toMatch(/Tap him, then/);
+  expect(first.knew).toMatch(/^You're the Warrior now\. Tap /);
+  expect(first.knew.length).toBeLessThanOrEqual(first.say.length);
 });
