@@ -281,7 +281,7 @@ async function startAt(u: URL): Promise<Response> {
     expires_at: m === "wait" ? new Date(Date.now() + 36e5) : m === "down" ? new Date(Date.now() - 6e4) : met && !link ? new Date(Date.now() + secs * 1000) : null,
     started_at: m === "wait" ? null : new Date(), last_clock_update_at: m === "theirs" ? new Date() : null, ready_w: m === "theirs", ready_b: m !== "wait",
   })} returning id`;
-  return new Response(null, { status: 303, headers: { location: `/players?as=${as}&to=/multiplayer/${row.id}` } });
+  return new Response(null, { status: 303, headers: { location: u.searchParams.get("two") === "1" ? `/two?a=1&b=2&to=/multiplayer/${row.id}` : `/players?as=${as}&to=/multiplayer/${row.id}` } });
 }
 // The live site sweeps every 5 minutes. Here too, sooner, while someone is using it.
 setInterval(() => { if (Date.now() - lastUse < 6e5) void app.fetch(new Request(`http://127.0.0.1:${PORT}/api/public/hooks/cleanup-stale-challenges`, { method: "POST" }), process.env, {}).catch(() => {}); }, Number(process.env.SWEEP_MS) || 6e4);
