@@ -1,52 +1,90 @@
 import { expect, test } from "bun:test";
-import { lessonFor, lessonMove, lessonState, PIECE_LESSONS } from "@/game/lessons";
+import { lessonFor, lessonMove, lessonState, PIECE_LESSONS, roundAt, roundMove } from "@/game/lessons";
 import { BUILTIN_GAMES } from "@/game/library";
 import { validateDesign } from "@/game/design";
 import { buildRegistry } from "@/game/pieces";
 import { allLegalMoves } from "@/game/moves";
-import { applyMove, gameStatus, initialStateFromDesign } from "@/game/rules";
+import { applyMove, gameStatus, initialStateFromDesign, positionKey } from "@/game/rules";
+import type { GameState } from "@/game/types";
 import { NORMAL_MOVES } from "@/game/templates";
 import { FIRST_LOOKS, firstBoard, firstGame, gameNameOf, newFirstPiece, pieceDef } from "@/lib/first-piece";
 
+const standing = (s: GameState) => s.board.flatMap((row, r) => row.flatMap((p, c) => (p ? [`${p.color}${p.id}${r}${c}`] : []))).sort();
+
 test("every lesson can be done, and does what it says", () => {
-  for (const l of Object.values(PIECE_LESSONS)) {
-    const s = lessonState(l.board);
-    const m = lessonMove(s, l.board);
-    expect(m).not.toBeNull();
-    const after = applyMove(s, m!);
-    const target = after.board[l.board.to.r][l.board.to.c];
-    const [, id] = l.board.pieces.find(([, , r, c]) => r === l.board.from.r && c === l.board.from.c)!;
-    if (id === "A") {
-      expect(after.board[l.board.from.r][l.board.from.c]?.id).toBe("A"); // it shot, and stayed
-      expect(target).toBeNull();
-    } else expect(target).toMatchObject({ id: id === "S" ? "D" : id, color: "w" });
+  const end: Record<string, string[]> = {
+    A: ["wA11", "wS22"], // it shot, and stayed
+    Z: ["bS22", "wZ32"],
+    S: ["wD23"],
+    J: ["wJ31", "wJ32"],
+    H: ["wH23"],
+    M: ["wD22", "wM11"],
+    Y: ["bQ22", "wY23"],
+    E: ["wE20", "wE25"],
+    V: ["wV31", "wV34"],
+    pair: ["wB34"],
+  };
+  expect(Object.keys(end).sort()).toEqual(Object.keys(PIECE_LESSONS).sort());
+  for (const [id, l] of Object.entries(PIECE_LESSONS)) {
+    let s = lessonState(l.board);
+    s = applyMove(s, lessonMove(s, l.board)!);
+    expect(!!s.pendingHand).toBe(!!l.board.then);
+    if (l.board.then) s = applyMove(s, lessonMove(s, l.board)!);
+    expect([id, standing(s)]).toEqual([id, end[id].sort()]);
   }
 });
 
-test("pairs move, take and go together", () => {
-  const play = (id: string) => {
-    const b = PIECE_LESSONS[id].board, s = lessonState(b);
-    const after = applyMove(s, lessonMove(s, b)!);
-    return after.board.flatMap((row, r) => row.flatMap((p, c) => (p ? [`${p.color}${p.id}${r}${c}`] : []))).sort();
-  };
-  expect(play("E")).toEqual(["wE20", "wE25"]);
-  expect(play("V")).toEqual(["wV31", "wV34"]);
-  expect(play("pair")).toEqual(["wB34"]);
+test("every mini round can be won, and only says it can't when it can't", () => {
+  for (const [id, l] of Object.entries(PIECE_LESSONS)) {
+    if (!l.round) continue;
+    const start = lessonState(l.round.board);
+    const own = start.board[l.round.board.from.r][l.round.board.from.c];
+    expect(own).toMatchObject({ id: id === "Y" ? "Q" : id, color: "w" });
+    // Every place the piece in the round can get to. The Necromancer's gets too big to walk through whole.
+    const key = (s: GameState) => positionKey(s) + JSON.stringify(s.pendingHand ?? null);
+    const next = (s: GameState) => allLegalMoves(s).flatMap((m) => roundMove(s, m.from!, m.to) ?? []);
+    const seen = new Map([[key(start), start]]), before = new Map<string, string[]>();
+    const queue = [start];
+    let won = "";
+    for (let i = 0; i < queue.length && !(won && id === "M"); i++) {
+      const s = queue[i], at = roundAt(s);
+      if (at.left === 0) { won ||= key(s); continue; }
+      if (at.lost) continue;
+      for (const n of next(s)) {
+        const k = key(n);
+        before.set(k, [...(before.get(k) ?? []), key(s)]);
+        if (!seen.has(k)) { seen.set(k, n); queue.push(n); }
+      }
+    }
+    expect([id, !!won]).toEqual([id, true]);
+    if (id === "M") continue;
+    // Walk back from every win: whatever isn't reached that way must say it is lost, and nothing else may.
+    const winnable = new Set([...seen].filter(([, s]) => roundAt(s).left === 0).map(([k]) => k));
+    for (const k of winnable) for (const b of before.get(k) ?? []) winnable.add(b);
+    for (const [k, s] of seen) expect([id, standing(s), roundAt(s).lost]).toEqual([id, standing(s), !winnable.has(k)]);
+    expect([...seen.values()].some((s) => roundAt(s).lost)).toBe(!!l.round.lostTitle);
+  }
 });
 
 test("the square to tap has an empty one above it, where \"Tap\" stands", () => {
   for (const b of [...Object.values(PIECE_LESSONS).map((l) => l.board), firstBoard(newFirstPiece())]) {
-    expect(b.to.r + 1).toBeLessThan(b.rows);
-    expect(b.pieces.some(([, , r, c]) => r === b.to.r + 1 && c === b.to.c)).toBe(false);
+    for (const to of "then" in b && b.then ? [b.to, b.then] : [b.to]) {
+      expect(to.r + 1).toBeLessThan(b.rows);
+      expect(b.pieces.some(([, , r, c]) => r === to.r + 1 && c === to.c)).toBe(false);
+    }
   }
 });
 
 test("a game's lesson is about pieces it has", () => {
   const with_ = BUILTIN_GAMES.filter((g) => lessonFor(`builtin:${g.id}`));
-  expect(with_.map((g) => g.id)).toEqual(["menagerie-8", "house-of-mirrors-8"]);
+  expect(with_.map((g) => g.id)).toEqual(["menagerie-8", "grand-menagerie-12", "house-of-mirrors-8"]);
   for (const g of with_) {
     const here = new Set(g.build().placements.map((p) => p.pieceId));
-    for (const l of lessonFor(`builtin:${g.id}`)!) for (const [, id] of l.board.pieces) expect(here.has(id)).toBe(true);
+    for (const l of lessonFor(`builtin:${g.id}`)!) {
+      for (const b of [l.board, ...(l.round ? [l.round.board] : [])]) {
+        for (const [, id] of [...b.pieces, ...(b.fallen ?? [])]) expect(here.has(id)).toBe(true);
+      }
+    }
   }
 });
 
