@@ -159,6 +159,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .thingpic.gate{width:30px;height:34px;margin:4px auto 8px;border-radius:44% 44% 0 0/50% 50% 0 0;background:radial-gradient(90% 90% at 50% 100%,#ffe6a8,#d9923a 55%,#6b3f18);box-shadow:inset 0 0 0 2px #f3cf83}
 #bar{flex:none;display:grid;grid-template-columns:.8fr 1.1fr 1.1fr .8fr;gap:8px;padding:12px 8px 0}#bar .corner{position:relative;inset:auto;width:auto;min-height:52px}#bar button.corner{flex-direction:row;gap:8px;font-size:14px}#bar .corner svg{width:22px}
 .learning #bar{visibility:hidden}
+.night #toast{bottom:176px}
 .night #info,.night #lesson{background:#16152bd9}.night button.corner{background:#16152b}
 .cast.cells img{inset:0;width:100%;height:100%}#scene.title .cast.cells{width:min(74vw,320px,33dvh)}#scene.mission .cast.cells{width:min(62vw,280px,32dvh)}
 .beam .bell{width:70%;height:auto;transform-origin:50% 10%;animation:swing .5s ease-in-out 5 alternate}@keyframes swing{from{rotate:-16deg}to{rotate:16deg}}
