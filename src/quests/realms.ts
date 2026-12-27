@@ -62,6 +62,9 @@ export const REALMS: Realm[] = [
   },
 ];
 
+// Test copy only: step 5 locks Dungeon Raid, to see how that looks.
+if (typeof localStorage !== "undefined" && localStorage.getItem("copy:locked")) for (const c of REALMS[0].story) if ("quest" in c) delete c.free;
+
 export const realmOf = (id: string): Realm | undefined => REALMS.find((r) => r.id === id);
 
 /** The realm's quests in order. One that isn't in the game yet is left off the map. */

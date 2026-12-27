@@ -249,7 +249,8 @@ const STEPS: Array<[string, string, string]> = [
   ["/map?s=one", "2. After The Escape", "The path lights up, and Dungeon Raid is next."],
   ["/map?s=both", "3. After both quests", "Everything there is so far."],
   ["/map?s=now", "4. Your map as it stands", "What you really won on this copy."],
-  ["/players?as=out&to=/lobby", "5. The Play tab", "Chess Quests is at the bottom, with the map's new card on top."],
+  ["/map?s=locked", "5. A quest that isn't open yet", "Only to see the look: here Dungeon Raid is locked. In the game it stays open."],
+  ["/players?as=out&to=/lobby", "6. The Play tab", "Chess Quests is at the bottom, with the map's new card on top."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
@@ -408,7 +409,7 @@ Bun.serve<WsData>({
       const s = u.searchParams.get("s") ?? "now", win = (quest: string, level: string) => ({ quest, level, moves: [1] });
       const wins = s === "one" ? [win("the-escape", "normal")] : s === "both" ? [win("the-escape", "hard"), win("dungeon-raid", "easy")] : [];
       const k = `"sb-"+location.hostname.split(".")[0]+"-auth-token"`;
-      return page(`<p>One moment…</p><script>${s === "now" ? "" : `localStorage.removeItem(${k});for(const q of ["the-escape","dungeon-raid"])localStorage.removeItem("pc:quest:"+q);localStorage.setItem("pc:questWins",${safe(JSON.stringify(wins))});`}location.replace(${safe(/^\/(?!\/)[\w/?=&%,.-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to") : "/realms/dark-prism")})</script>`);
+      return page(`<p>One moment…</p><script>${s === "now" ? "" : `localStorage.removeItem(${k});for(const q of ["the-escape","dungeon-raid"])localStorage.removeItem("pc:quest:"+q);localStorage.setItem("pc:questWins",${safe(JSON.stringify(wins))});`}localStorage.${s === "locked" ? 'setItem("copy:locked","1")' : 'removeItem("copy:locked")'};location.replace(${safe(/^\/(?!\/)[\w/?=&%,.-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to") : "/realms/dark-prism")})</script>`);
     }
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
