@@ -246,14 +246,11 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=a&to=/learn", "New: the lessons earn a badge", "Do the 3 lessons and tap Play it. The First piece badge shows up as the game opens."],
-  ["/players?as=a&to=/", "Get started on top of Home", "A new player with nothing done yet. Make your first piece opens the 3 lessons, and gets its check mark after them."],
-  ["/players?as=b&to=/", "The same, with a comment waiting", "Get started stays on top. The comment has its own line further down."],
-  [`/players?as=5&to=${END}`, "1. Rate a game", "One move from the end. Take the Queen to g7, then tap the prisms. Try five, then try one."],
-  [`/players?as=fresh&to=${END}`, "2. A new player's first game", "Queen to g7. Rating comes first, then a symbol to pick. Your letter opens when they leave."],
-  [`/players?as=out&to=${END}`, "3. Without an account", "Queen to g7. Tapping a prism asks them to sign in, and keeps what they tapped."],
-  ["/players?as=b&to=/g/siege-at-dawn-b1", "4. The maker of that game", "Do 1 first. The bell tells them, and what went wrong shows further down the page, without a name."],
-  ["/raid", "5. The end of Dungeon Raid", "Move the hero with the chest onto the door."],
+  ["/players?as=1&to=/", "1. Scores on the cards on Home", "The big card and the small ones under Made by players. A game with fewer than five ratings shows none."],
+  ["/players?as=1&to=/lobby", "2. Scores on the Play page", "Signature games, and Dungeon Raid with its plays and score."],
+  ["/players?as=1&to=/discover?show=games", "3. Scores in Community", "The full width cards."],
+  ["/newraid", "4. A raid counts as a play", "Move a hero once, go back to the Play page, and Dungeon Raid has one play more."],
+  ["/counts", "Every number", "What each card says, next to the real likes, comments and ratings behind it."],
 ];
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
@@ -423,6 +420,13 @@ Bun.serve<WsData>({
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/newraid") return page(`<p>One moment…</p><script>localStorage.removeItem("pc:quest:dungeon-raid");localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
+    if (u.pathname === "/counts") {
+      const rows = await sql`select b.id as name, play_count, like_count, comment_count, rating_count, rating_sum, (select count(*) from public.builtin_likes l where l.builtin_id = b.id)::int likes, (select count(*) from public.game_comments c where c.builtin_id = b.id)::int comments, (select count(*) from public.game_ratings r where r.builtin_id = b.id)::int rated from public.builtin_games b
+        union all select g.name, play_count, like_count, comment_count, rating_count, rating_sum, (select count(*) from public.game_likes l where l.game_id = g.id)::int, (select count(*) from public.game_comments c where c.game_id = g.id)::int, (select count(*) from public.game_ratings r where r.game_id = g.id)::int from public.published_games g order by 1`;
+      const makers = await sql`select p.username, l.plays, l.points, (select count(*) from public.notifications n where n.user_id = p.id and n.kind = 'made_played')::int told from public.player_levels l join public.profiles p on p.id = l.user_id order by 1`;
+      return page(`<h1>Every number</h1><p>On the card, with the real one behind it in brackets. Some made-up games start with large numbers, to see how those look.</p><table cellpadding=4>${rows.map((r: any) => `<tr><td>${r.name}<td>plays ${r.play_count}<td>likes ${r.like_count} (${r.likes})<td>comments ${r.comment_count} (${r.comments})<td>ratings ${r.rating_count} (${r.rated})`).join("")}</table><p>Makers: ${makers.map((m: any) => `${m.username} plays ${m.plays}, points ${m.points}, notices ${m.told}`).join("; ")}</p>`);
+    }
     if (u.pathname === "/raid") {
       await sql`delete from public.game_ratings where user_id = ${madeUp("1")}`;
       return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,drawing:"     C     |    sLs    |   .#.#.   |  .s.n.s.  | .#.....#a |....###....| .s....... |  .#...#.  |   .....   |    AWZ    |     D     ",past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
