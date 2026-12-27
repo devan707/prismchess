@@ -44,7 +44,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
       <div className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
         {/* Stays at hand on a map longer than the screen. */}
         <div className="sticky top-0 z-30 h-0">
-          <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
+          <div className="absolute inset-x-1 top-[calc(0.25rem+env(safe-area-inset-top))] flex items-center justify-between [--heart:oklch(0.78_0.13_12)] [&_:is(a,button)]:drop-shadow-[0_1px_3px_#000] [&_:is(a,button):hover]:bg-white/10 [&_:is(a,button):not([aria-pressed=true])]:text-[#f3f5f8]">
             <BackArrow to="/lobby" />
             <Talk realm={realm} />
           </div>
@@ -52,8 +52,9 @@ export function RealmMap({ realm }: { realm: Realm }) {
         {/* The sky lies behind the map, so the last quest can stand up into it. */}
         <header className="relative bg-[linear-gradient(#0c1113,#1f2640)] pt-[env(safe-area-inset-top)] text-center">
           <Stars />
+          {/* The heart and the comments need the room beside "Realm" on a narrow phone. */}
           <h1 className="relative z-20 pt-[1.15rem] font-display text-[21px] font-bold leading-tight tracking-wide">
-            <span className="mb-2 block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf]">Realm</span>
+            <span className="mb-2 block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf] max-[399px]:opacity-0">Realm</span>
             {realm.name}
           </h1>
           <Prism light={light} />
