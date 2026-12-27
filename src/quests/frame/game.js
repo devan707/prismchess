@@ -273,7 +273,7 @@ const PRIZE = {
 };
 function showPrize() { const e = $("prize"); if (e && prize) e.innerHTML = PRIZE[prize.state](CHEST[prize.level ?? level].toLowerCase()); }
 /** Stage 1: the title, where a level is chosen, then the mission. Only when the page opens: a restart goes straight to the board. */
-const TELL = { easy: "Unlimited take backs.", normal: `${BACKS.normal} take backs.`, hard: `${CLOCK.hard / 60} minute clock, no take backs.` };
+const TELL = { easy: "Enemies miss a lot. Unlimited take backs.", normal: `Enemies slip now and then. ${BACKS.normal} take backs.`, hard: `Enemies don't slip. ${CLOCK.hard / 60} minute clock, no take backs.` };
 async function begin() {
   const levels = Object.keys(NAME).map(id => ({ id, name: NAME[id], prize: CHEST[id], line: TELL[id], won: HOST.won.includes(id) }));
   const first = QUEST.intro && !seenIntro();
