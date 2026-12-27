@@ -245,9 +245,13 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=2&to=/pieces/new", "1. Design a piece", "Pick a piece in the Start from row and change it. Step 6 has the sounds: tap one to hear it. You're signed in as a made-up player."],
-  ["/players?as=out&to=/create", "2. Create, as a first-time visitor", "Tap Design a piece. The lessons are at the top."],
-  ["/players?as=out&to=/learn", "3. The first lessons", "Unchanged. Skip them halfway, and your Knight comes along to Design a piece."],
+  ["/players?as=2&to=/pieces/new", "1. Make a piece with a power", "Step 3 has the hop and the far end. Step 5 is the power. You're signed in as a made-up player."],
+  ["/try?g=blood", "2. Red Lion", "Once a game, it takes any piece but a king. Tap it, then Take a piece."],
+  ["/try?g=cannon", "3. Old Cannon", "Once a game, it brings back any piece you've lost. Trade Queens first: yours takes on d8."],
+  ["/try?g=summon", "4. Caller", "Every 5 turns, it summons a Pawn or a Knight. The number on it counts down."],
+  ["/try?g=queen", "5. Queen Finder", "Every 2 turns, it brings back a Queen. Trade Queens first: yours takes on d8."],
+  ["/try?g=roo", "6. Hopper", "It hops 2 squares when a piece is in front, takes diagonally, and turns into a Knight or a Bishop."],
+  ["/try?g=powers", "7. All five in one game", "Against the computer, on Medium."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
@@ -286,7 +290,7 @@ async function players(u: URL): Promise<Response> {
   const n = u.searchParams.get("as");
   if (n === null) {
     const link = (who: string, name: string, what: string) => `<a class="b" href="/players?as=${who}">${name}<br><small>${what}</small></a>`;
-    return page(`<h1>Test copy: start from a piece</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
+    return page(`<h1>Test copy: piece powers</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
 ${link("1", "Test Player", "has a game under way, a friend request and a published game")}
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
