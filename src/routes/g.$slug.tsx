@@ -75,7 +75,7 @@ function SharedGamePage() {
     return (
       <AppShell title="Not found" back="/discover">
         <EmptyState art="lost" title="This game isn't here" line="Its maker may have taken it down.">
-          <Button asChild><Link to="/discover">Find games</Link></Button>
+          <Button asChild><Link to="/discover" search={{ show: "games" }}>Find games</Link></Button>
         </EmptyState>
       </AppShell>
     );

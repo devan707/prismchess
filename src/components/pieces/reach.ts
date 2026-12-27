@@ -34,9 +34,15 @@ export function reachOf({ options = [], movement, capture, ranged }: Moves, size
   };
   const add = (spec: MovementSpec, reach: Reach, first: boolean) => {
     for (const o of spec.leaps ?? []) if (inside(center + o.dr, center + o.dc)) put(`${center + o.dr},${center + o.dc}`, reach, first);
-    for (const { dr, dc, max } of spec.slides ?? []) {
+    for (const { dr, dc, max, exact } of spec.slides ?? []) {
       const most = max && max > 0 ? max : Infinity;
       let n = 0;
+      // The line to the one square it lands on shows that the way there has to be clear.
+      if (exact) {
+        if (!inside(center + dr * most, center + dc * most)) continue;
+        put(`${center + dr * most},${center + dc * most}`, reach, first);
+        n = most;
+      }
       while (n < most && inside(center + dr * (n + 1), center + dc * (n + 1))) {
         n++;
         put(`${center + dr * n},${center + dc * n}`, reach, first);

@@ -27,7 +27,7 @@ export function NewGames({ newest, popular }: { newest: SharedGame[] | null; pop
     <section className="space-y-2" aria-labelledby="made-by-players">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
         <h2 id="made-by-players" className="title-section">
-          <Link to="/discover" className="inline-flex min-h-11 items-center gap-0.5">
+          <Link to="/discover" search={{ show: "games" }} className="inline-flex min-h-11 items-center gap-0.5">
             Made by players <ChevronRight className="h-4 w-4 text-primary" aria-hidden />
           </Link>
         </h2>
@@ -49,7 +49,7 @@ export function NewGames({ newest, popular }: { newest: SharedGame[] | null; pop
         <Row key={showing}>
           <Lead game={lead} popular={showing === "popular"} />
           {rest.map((g) => <Small key={g.id} game={g} />)}
-          <Link to="/discover" className={`${CARD} ${TALL} ${FOCUS} w-24 items-center justify-center gap-1 text-sm font-medium text-primary`}>
+          <Link to="/discover" search={{ show: "games" }} className={`${CARD} ${TALL} ${FOCUS} w-24 items-center justify-center gap-1 text-sm font-medium text-primary`}>
             See all <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
         </Row>

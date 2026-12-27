@@ -96,12 +96,14 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
         let r = selfPos.r + d.dr, cc = selfPos.c + d.dc, n = 0;
         while (inBounds(r, cc) && n < max) {
           const occ = board.get(`${r},${cc}`);
+          // On its way to the one square it can land on.
+          const passing = !!d.exact && n + 1 < max;
           if (occ === "self" || occ === "ally") break;
           if (occ === "enemy") {
-            if (kind !== "move-only") add({ r, c: cc, kind: "capture", conditional: cond });
+            if (kind !== "move-only" && !passing) add({ r, c: cc, kind: "capture", conditional: cond });
             break;
           }
-          if (kind !== "capture-only") add({ r, c: cc, kind: kind === "move-only" ? "move" : "attack", conditional: cond });
+          if (kind !== "capture-only" && !passing) add({ r, c: cc, kind: kind === "move-only" ? "move" : "attack", conditional: cond });
           r += d.dr; cc += d.dc; n++;
         }
       }

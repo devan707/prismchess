@@ -5,6 +5,7 @@ import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { HiddenNote } from "@/components/HiddenNote";
 import { Heart, Send, Trash2, X } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
+import { LevelTag } from "@/components/levels/LevelTag";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
@@ -12,6 +13,7 @@ import { ReportDialog } from "@/components/social/ReportDialog";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { did } from "@/lib/levels";
 import { draftFor, keepDraft } from "@/lib/after-sign-in";
 import { adminDeleteGameComment } from "@/lib/admin.functions";
 import { markLinkRead } from "@/lib/notifications.functions";
@@ -87,6 +89,7 @@ export function CommentThread({ post, sheet }: { post: Post; sheet?: boolean }) 
     try {
       const { id: said } = await addComment({ data: { post: { kind, id }, body, replyTo: replyTo?.id ?? null } });
       write("", null);
+      did(replyTo ? "You replied" : "You commented");
       setFresh(said);
       setAnswers(true);
       await load();
@@ -266,6 +269,7 @@ function One({ c, under, page, fresh, answers, onHeart, onAnswer, onDelete }: {
             ? <Link to="/u/$username" params={{ username: c.author.username }} className="truncate text-sm font-semibold text-foreground hover:underline">{name}</Link>
             : <span className="truncate text-sm font-semibold text-foreground">{name}</span>}
           {c.maker && <span className="shrink-0 rounded border border-primary/40 px-1.5 text-[0.6875rem] font-semibold leading-[1.125rem] text-primary">Maker</span>}
+          <LevelTag level={c.level} />
           <NameBadges ids={c.badges} />
           <time dateTime={c.created_at} title={new Date(c.created_at).toLocaleString()} className="shrink-0">{when(c.created_at)}</time>
         </div>

@@ -17,7 +17,7 @@ export function PlayerGames({ newest, popular, pick }: {
   const liked = mostLiked(newest ?? [], popular);
   const games = (showing === "new" ? newest ?? [] : liked).slice(0, 10);
   return (
-    <Section title="Made by players" to="/discover" more="See all">
+    <Section title="Made by players" to="/discover" search={{ show: "games" }} more="See all">
       {!newest ? (
         <div role="status" aria-label="Loading games" className="prism-panel h-80 animate-pulse rounded-xl border motion-reduce:animate-none" />
       ) : newest.length === 0 ? (

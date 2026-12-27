@@ -1,3 +1,4 @@
+import { LevelTag } from "@/components/levels/LevelTag";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -150,7 +151,7 @@ function Row({ user, children }: { user: Parameters<typeof UserRow>[0]["user"]; 
   );
 }
 
-function UserRow({ user }: { user: { username: string; display_name: string | null; avatar: string | null } }) {
+function UserRow({ user }: { user: { username: string; display_name: string | null; avatar: string | null; level?: number } }) {
   return (
     <Link
       to="/u/$username"
@@ -161,8 +162,11 @@ function UserRow({ user }: { user: { username: string; display_name: string | nu
         <AvatarFace avatar={user.avatar} name={user.username} />
       </div>
       <div className="min-w-0">
-        <div className="font-medium truncate">{user.display_name ?? user.username}</div>
-        <div className="text-xs text-muted-foreground truncate">@{user.username}</div>
+        <div className="truncate font-medium">{user.display_name ?? user.username}</div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <LevelTag level={user.level} />
+          <span className="truncate">@{user.username}</span>
+        </div>
       </div>
     </Link>
   );

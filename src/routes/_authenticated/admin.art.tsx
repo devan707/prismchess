@@ -17,7 +17,7 @@ const TABS: { key: ArtStatus; label: string; empty: string }[] = [
   { key: "approved", label: "Showing", empty: "No approved pictures yet." },
   { key: "rejected", label: "Hidden", empty: "No hidden pictures." },
 ];
-const KIND = { piece: "Piece", cover: "Game cover", avatar: "Profile picture", look: "Look for a piece" } as const;
+const KIND = { piece: "Piece", cover: "Game cover", avatar: "Profile picture", look: "Look for a piece", post: "Picture in a post" } as const;
 
 function ArtReviewPage() {
   const list = useServerFn(listArtForReview);

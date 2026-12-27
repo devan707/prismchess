@@ -1,7 +1,8 @@
 import type { Color, Design, PieceDef, PieceId, Placement, Square } from "@/game/types";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
-import { JuggernautGlyph, juggernautPose } from "@/components/chess/JuggernautGlyph";
+import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
+import { juggernautPose } from "@/components/chess/juggernautPose";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { squareStyle, useLooks } from "@/looks/context";
 

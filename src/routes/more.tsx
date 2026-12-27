@@ -16,7 +16,7 @@ import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
-  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart,
+  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart, Trophy,
 } from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
@@ -115,6 +115,7 @@ function More() {
         <section className="space-y-2">
           <h2 className="title-section">Activity</h2>
           <Card className="divide-y">
+            {name && <Row to="/badges" icon={Trophy} label="Badges" hint="What you earned, and what's left to get" />}
             <Row to="/history" icon={History} label="Past games" />
             <Row to="/liked" icon={Heart} label="Liked" hint="Games and pieces you gave a heart" />
             <Row to="/multiplayer" icon={Swords} label="Online games" />

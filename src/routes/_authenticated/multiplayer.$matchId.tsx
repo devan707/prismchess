@@ -19,6 +19,7 @@ import { MoveHistory } from "@/components/chess/MoveHistory";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { DoorOpen, ScrollText, Settings2, Flag, RefreshCw, Handshake, Palette, Shield, UserPlus, Brain } from "@/components/icons";
 import { MatchChatPanel } from "@/components/MatchChatPanel";
+import { did } from "@/lib/levels";
 import { getFriendshipWith, sendFriendRequest } from "@/lib/social.functions";
 import {
   backOut, cancelChallenge, getMatch, getMyInviteLink, resign, claimTimeout, markReady, putBackUp,
@@ -68,7 +69,7 @@ import { useMusic } from "@/audio/music";
 import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
-import { VariantLooks } from "@/looks/context";
+import { useLooks, VariantLooks } from "@/looks/context";
 import { adminCancelMatch } from "@/lib/admin.functions";
 
 function AdminCancelMatchButton({ matchId }: { matchId: string }) {
@@ -203,7 +204,6 @@ function StartsIn({ seconds }: { seconds: number }) {
 }
 
 function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: knownGuest, guestShown, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
-  useMusic();
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -231,6 +231,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
   } = game;
+  useMusic(match.design_name, match.design, match.status === "active" && !terminal && state.history.length > 0);
 
   // When the rematch is accepted (by either side), both clients see the
   // accept event arrive via realtime and navigate to the new match.
@@ -387,7 +388,13 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   );
 
   const finished = amPlayer && match.status === "finished";
-  useEffect(() => { if (finished) noteFinished(); }, [finished]);
+  const { set } = useLooks();
+  useEffect(() => {
+    if (!finished) return;
+    noteFinished();
+    did("You finished a game", set.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
   const [present, badgeKept] = usePresent(match.design, finished && wasPlayed(state.history.length, match.result_reason));
   // They brought a game they made themselves. Known only on the device that posted it.
   const ownGame = useMemo(() => (finished ? hostedGame(matchId, match) : null), [finished, matchId, match]);

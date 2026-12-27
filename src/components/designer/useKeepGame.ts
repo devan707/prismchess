@@ -4,6 +4,7 @@ import { movesInWords, rulesInWords } from "@/game/explain";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { buildBaseTutorial, fitGuide, specialPieces, type GameTutorial } from "@/game/tutorials";
 import type { Design, PieceDef } from "@/game/types";
+import { did } from "@/lib/levels";
 import { useSendPictures } from "@/lib/own-pictures";
 import { publishGame } from "@/lib/social.functions";
 import { generateGameTutorial } from "@/lib/tutorial.functions";
@@ -67,7 +68,7 @@ export function useKeepGame() {
   const share = async (words: Words, design: Design, guide: GameTutorial, ids: { gameId?: string | null; remixedFromId?: string | null } = {}) => {
     const tutorial = fitGuide(guide, design);
     const sent = await sendPictures(design);
-    return publish({
+    const shared = await publish({
       data: {
         ...words,
         gameId: ids.gameId ?? null,
@@ -77,6 +78,8 @@ export function useKeepGame() {
         remixedFromId: ids.gameId ? null : (ids.remixedFromId ?? null),
       },
     });
+    did("You shared a game");
+    return shared;
   };
 
   return { tutorialFor, keepHere, share };

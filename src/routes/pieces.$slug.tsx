@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { did } from "@/lib/levels";
 import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -98,6 +99,7 @@ function PieceDetail() {
     try {
       const res = await createShowcase({ data: { pieceId: piece.id, title: showcaseTitle.trim(), body: showcaseBody.trim() } });
       toast.success("Posted to the forum");
+      did("You started a topic");
       navigate({ to: "/forum/$topicId", params: { topicId: res.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't post that");

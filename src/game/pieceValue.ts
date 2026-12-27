@@ -59,7 +59,9 @@ export function estimatePiecePoints(def: PieceDef): number {
           ? s.direction.dir === "any-8" ? 8 :
             s.direction.dir === "any-orth" || s.direction.dir === "any-diag" ? 4 : 1
           : 2;
-      const distScore = s.distance === "unlimited" ? 4 : Math.min(4, s.distance as number);
+      // The whole distance or nothing is one square each way, not all of them.
+      const exact = s.exact && !s.jumps && opt.steps.length === 1;
+      const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
       let optScore = dirCount * (s.distance === "unlimited" ? 1.1 : 0.35 * distScore);
       if (opt.kind === "capture-only") optScore *= 0.5;
       if (opt.kind === "move-only") optScore *= 0.85;

@@ -1,0 +1,159 @@
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { PieceById } from "@/components/chess/PieceGlyph";
+import { GameCover } from "@/components/GameCover";
+import { Clock, Gamepad2, MessageSquare, Sparkles, Star, Swords } from "@/components/icons";
+import { menuPicture, pictureOf } from "@/components/menuPicture";
+import type { Challenge } from "@/components/multiplayer/useOpenChallenges";
+import { MakerLink } from "@/components/social/MakerLink";
+import { countsOf, SocialRow } from "@/components/social/SocialRow";
+import { Button } from "@/components/ui/button";
+import { BUILTIN_GAMES } from "@/game/library";
+import type { PieceDef } from "@/game/types";
+import type { DayGame, FeedGame, FeedItem, FeedPiece } from "@/lib/feed.functions";
+import { builtinPost, gamePost, pageOf, piecePost } from "@/lib/post";
+import { openComments } from "@/lib/social-store";
+import { shortTimeControl } from "@/lib/time-control";
+import { when } from "@/lib/when";
+import { countsAs, GameBoardHere, GameInFeed, PieceInFeed } from "./Attached";
+import { boardRoom, OnSight } from "./OnSight";
+
+/** Something the game posts by itself: slimmer than a player's post. */
+function Auto({ icon, kind, at, foot, children }: { icon: ReactNode; kind: string; at: string; foot?: ReactNode; children: ReactNode }) {
+  return (
+    <article className="prism-panel rounded-xl border">
+      <div className={foot ? "p-3 pb-1" : "p-3"}>
+        <h3 className="mb-2.5 flex items-center gap-2 text-xs font-normal text-muted-foreground">
+          <span className="text-foreground/80 [&_svg]:h-4 [&_svg]:w-4" aria-hidden>{icon}</span>
+          <span><span className="font-medium text-foreground">{kind}</span> · {at}</span>
+        </h3>
+        {children}
+      </div>
+      {foot}
+    </article>
+  );
+}
+
+const TILE = "block min-w-0 overflow-hidden rounded-md border text-center text-xs font-medium transition hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** More than this from one day, and the rest is on their page. */
+const TILES = 6;
+
+export function NewGames({ item: { games, at } }: { item: Extract<FeedItem, { kind: "games" }> }) {
+  const [g] = games;
+  if (games.length === 1) return <OneGame game={g} kind="New game" at={when(at)} />;
+  return (
+    <Auto icon={<Gamepad2 />} kind={`${games.length} new games`} at={when(at)}>
+      {g.author && <MakerLink maker={g.author} className="-mt-2.5" />}
+      <div className="grid grid-cols-2 gap-2">
+        {games.slice(0, TILES).map((x) => (
+          <Link key={x.id} to="/g/$slug" params={{ slug: x.slug }} className={TILE}><GameCover as="span" id={`pub:${x.id}`} name={x.name} src={x.cover_url} className="aspect-[4/3]" /></Link>
+        ))}
+      </div>
+    </Auto>
+  );
+}
+function OneGame({ game: g, kind, at }: { game: FeedGame; kind: string; at: string }) {
+  const post = gamePost(g);
+  return (
+    <Auto icon={<Gamepad2 />} kind={kind} at={at} foot={<SocialRow post={post} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />}>
+      {g.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{g.description}</p>}
+      <GameInFeed post={post} cover={g.cover_url} by={g.author} rows={g.rows} cols={g.cols} />
+    </Auto>
+  );
+}
+
+export function NewPieces({ item: { pieces, at } }: { item: Extract<FeedItem, { kind: "pieces" }> }) {
+  const [p] = pieces;
+  const post = piecePost(p);
+  if (pieces.length === 1) {
+    return (
+      <Auto icon={<Sparkles />} kind="New piece" at={when(at)} foot={<SocialRow post={post} given={countsOf(p)} off={p.comments_off} />}>
+        {p.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{p.description}</p>}
+        <PieceInFeed post={post} def={p.def} image={p.image_url} by={p.author} />
+      </Auto>
+    );
+  }
+  return (
+    <Auto icon={<Sparkles />} kind={`${pieces.length} new pieces`} at={when(at)}>
+      {p.author && <MakerLink maker={p.author} className="-mt-2.5" />}
+      <div className="grid grid-cols-3 gap-2">{pieces.slice(0, TILES).map((x) => <PieceTile key={x.id} piece={x} />)}</div>
+      {pieces.length > TILES && <p className="pt-2 text-xs text-muted-foreground">And {pieces.length - TILES} more on their page.</p>}
+    </Auto>
+  );
+}
+function PieceTile({ piece: p }: { piece: FeedPiece }) {
+  const own = p.def as unknown as PieceDef;
+  const def: PieceDef = { ...own, imageUrl: p.image_url ?? own.imageUrl };
+  return (
+    <Link to="/pieces/$slug" params={{ slug: p.slug }} className={TILE}>
+      <span className="flex aspect-square items-center justify-center bg-piece-tile"><PieceById id={def.id} color="w" def={def} className="text-6xl" /></span>
+      <span className="block truncate p-1.5">{p.name}</span>
+    </Link>
+  );
+}
+
+/** What people said about one game or piece that day. Tapping opens the whole talk. */
+export function Said({ item: { card, comments, at } }: { item: Extract<FeedItem, { kind: "comments" }> }) {
+  const { post, cover, piece } = card;
+  const own = (piece?.def ?? {}) as unknown as PieceDef;
+  const src = cover ?? (post.kind === "builtin" ? menuPicture(post.id) : undefined);
+  return (
+    <Auto icon={<MessageSquare />} kind={comments.length > 1 ? `${comments.length} new comments` : "New comment"} at={when(at)}>
+      <div className="flex gap-3">
+        <Link {...({ to: pageOf(post) } as { to: "/" })} aria-label={post.name} className="h-16 w-20 shrink-0 overflow-hidden rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {piece ? <span className="flex h-full items-center justify-center bg-piece-tile"><PieceById id={own.id} color="w" def={{ ...own, imageUrl: piece.image_url ?? own.imageUrl }} className="text-5xl" /></span>
+            : src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+            : <GameCover as="span" id={`pub:${post.id}`} name={post.name} lines={3} className="h-full" />}
+        </Link>
+        <button type="button" onClick={() => openComments(post)} aria-label={`Open the comments on ${post.name}`} className="min-w-0 flex-1 cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="title-card block truncate">{post.name}</span>
+          {comments.slice(0, 3).map((c) => (
+            <span key={c.id} className="mt-1.5 block text-sm">
+              <span className="font-medium">{c.author ? (c.author.display_name ?? c.author.username) : "A player"}</span>
+              {c.maker && <span className="ml-1.5 rounded bg-primary/15 px-1 py-px text-[11px]">Maker</span>}
+              <span className="line-clamp-2 break-words text-foreground/85">{c.body}</span>
+            </span>
+          ))}
+        </button>
+      </div>
+      <Button variant="ghost" className="-mb-2 mt-1 w-full" onClick={() => openComments(post)}>{comments.length > 3 ? "See all comments" : "Reply"}</Button>
+    </Auto>
+  );
+}
+
+/** Someone waiting for an opponent. Leaves the feed by itself once somebody takes it. */
+export function OpenChallenge({ challenge: c, busy, onJoin }: { challenge: Challenge; busy: boolean; onJoin: () => void }) {
+  return (
+    <Auto icon={<Swords />} kind="Open challenge" at="right now">
+      <div className="flex items-center gap-3">
+        <GameCover as="p" id={c.game} name={c.game} src={pictureOf(c.picture)} lines={3} className="aspect-[4/3] w-28 shrink-0 rounded-md border" />
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm"><strong>{c.who ?? "A player"}</strong> is waiting for someone to play.</p>
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5" aria-hidden /> {shortTimeControl(c.time)}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">You play {c.color === "w" ? "White" : "Black"}</p>
+        </div>
+      </div>
+      <Button className="mt-3 w-full" disabled={busy} onClick={onJoin}>Accept</Button>
+    </Auto>
+  );
+}
+
+/** One game a day, the same for everybody, with its board right here. */
+export function GameOfTheDay({ day }: { day: DayGame }) {
+  const ours = "builtin" in day ? BUILTIN_GAMES.find((g) => g.id === day.builtin) : undefined;
+  const theirs = "game" in day ? day.game : undefined;
+  if (!ours && !theirs) return null;
+  const post = ours ? builtinPost(ours) : gamePost(theirs!);
+  const shape = { rows: ours?.rows ?? theirs?.rows ?? 8, cols: ours?.cols ?? theirs?.cols ?? 8 };
+  return (
+    <Auto icon={<Star />} kind="Game of the day" at="today"
+      foot={<SocialRow post={post} given={theirs && countsOf(theirs)} off={theirs?.comments_off} image={theirs?.cover_url ?? undefined} />}>
+      <p className="title-card text-base"><Link {...({ to: pageOf(post) } as { to: "/" })} className="hover:underline">{post.name}</Link></p>
+      {theirs?.author && <MakerLink maker={theirs.author} className="-mt-1.5" />}
+      <p className="mb-2.5 mt-0.5 line-clamp-3 text-sm text-foreground/85">{ours?.description ?? theirs?.description}</p>
+      <OnSight shape={boardRoom(shape.rows, shape.cols)}>
+        <GameBoardHere id={ours ? `builtin:${ours.id}` : `published:${theirs!.slug}`} shape={shape} countsAs={countsAs(post)} />
+      </OnSight>
+    </Auto>
+  );
+}

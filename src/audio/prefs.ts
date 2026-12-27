@@ -12,7 +12,8 @@ export interface SoundPrefs {
 }
 
 const KEY = "play:sound";
-/** Quiet to start with, and no music until someone asks for it, or opens the 3D board. */
+/** Quiet to start with, and no music until someone asks for it, or opens the 3D board,
+ *  a quest or one of our signature games. */
 export const SOUND_DEFAULTS: SoundPrefs = {
   effects: { on: true, volume: 0.4 },
   music: { on: false, volume: 0.3 },
@@ -28,6 +29,8 @@ let own: {
   music?: Partial<Channel> & { alone?: boolean };
 } = {};
 let usualMusic = SOUND_DEFAULTS.music;
+/** How many things on screen bring music by themselves. */
+let bringing = 0;
 
 function channel(saved: unknown, usual: Channel): Channel {
   const s = (saved ?? {}) as Partial<Channel>;
@@ -55,12 +58,20 @@ function settle(): SoundPrefs {
   return { effects, music: effects.on ? music : { ...music, on: own.music?.alone === true } };
 }
 
-/** The 3D board has quiet music, unless the player has switched music or sound off. */
+/** The 3D board, quests and signature games have quiet music, unless the player has
+ *  switched music or sound off. Say `true` when one opens and `false` when it closes. */
 export function musicByItself(on: boolean) {
   soundPrefs();
-  usualMusic = { ...SOUND_DEFAULTS.music, on };
+  bringing = Math.max(0, bringing + (on ? 1 : -1));
+  usualMusic = { ...SOUND_DEFAULTS.music, on: bringing > 0 };
   prefs = settle();
   listeners.forEach((l) => l());
+}
+
+/** Has the player used the music switch? Then it's theirs, and nothing waits or starts by itself. */
+export function musicChosen(): boolean {
+  soundPrefs();
+  return typeof own.music?.on === "boolean";
 }
 
 export function saveSound(which: keyof SoundPrefs, patch: Partial<Channel>) {

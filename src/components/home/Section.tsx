@@ -3,9 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "@/components/icons";
 
 /** One part of Home: its name, and where the rest of it lives. */
-export function Section({ title, to, onMore, more = "All", children }: {
+export function Section({ title, to, search, onMore, more = "All", children }: {
   title: string;
   to?: string;
+  search?: Record<string, string>;
   /** Shows the rest right here instead of on another page. */
   onMore?: () => void;
   more?: string;
@@ -17,7 +18,7 @@ export function Section({ title, to, onMore, more = "All", children }: {
       <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 className="title-section">{title}</h2>
         {to && (
-          <Link to={to as never} aria-label={`${more}: ${title}`} className={look}>
+          <Link to={to as never} search={search as never} aria-label={`${more}: ${title}`} className={look}>
             {more} <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
         )}

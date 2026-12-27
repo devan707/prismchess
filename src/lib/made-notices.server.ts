@@ -67,12 +67,15 @@ export async function noticeComment(
   }
 }
 
-/** Tells a maker about a like, once a day at most for each game or piece. */
+/** Counts a like for its maker, and tells them once a day at most for each game or piece. */
 export async function noticeLike(kind: "game" | "piece", id: string, fanId: string): Promise<void> {
   const { data: made } = kind === "game"
     ? await db.from("published_games").select("author_id, name, slug").eq("id", id).maybeSingle()
     : await db.from("custom_pieces").select("author_id, name, slug").eq("id", id).maybeSingle();
   if (!made?.author_id || made.author_id === fanId) return;
+  const { refreshMaker } = await import("./levels.server");
+  // Nothing for a like that was taken back and given again.
+  const gained = await refreshMaker(made.author_id).catch((e) => (console.warn("[levels] not counted:", (e as Error).message), 0));
   const link = `/${kind === "game" ? "g" : "pieces"}/${made.slug}`;
   const [{ data: block }, { data: told }] = await Promise.all([
     db.from("blocks").select("blocker_id").eq("blocked_id", fanId).eq("blocker_id", made.author_id).limit(1),
@@ -81,35 +84,7 @@ export async function noticeLike(kind: "game" | "piece", id: string, fanId: stri
   ]);
   if (block?.length || told?.length) return;
   const { error } = await db.from("notifications").insert({
-    user_id: made.author_id, kind: "made_liked", title: `${await nameOf(fanId)} likes your ${kind}`, body: made.name, link,
+    user_id: made.author_id, kind: "made_liked", title: `${await nameOf(fanId)} likes your ${kind}${gained > 0 ? `. +${gained}` : ""}`, body: made.name, link,
   });
-  if (error) throw new Error(error.message);
-}
-
-/** Tells makers that someone played what they shared: one notice a day at most
- *  for each maker, and none while the last one is unread. The player isn't named. */
-export async function noticePlays(pieceDefIds: string[], gameId: string | null, playerId: string | null): Promise<void> {
-  const [{ data: game }, { data: pieces }] = await Promise.all([
-    gameId
-      ? db.from("published_games").select("author_id, name, slug").eq("id", gameId).eq("is_hidden", false).maybeSingle()
-      : Promise.resolve({ data: null }),
-    pieceDefIds.length
-      ? db.from("custom_pieces").select("author_id, name, slug").in("def->>id", pieceDefIds).eq("visibility", "public").eq("is_hidden", false).limit(40)
-      : Promise.resolve({ data: [] }),
-  ]);
-  const byMaker = new Map<string, { what: string; name: string; link: string }>();
-  if (game?.author_id) byMaker.set(game.author_id, { what: "game", name: game.name, link: `/g/${game.slug}` });
-  for (const p of pieces ?? []) {
-    if (p.author_id && !byMaker.has(p.author_id)) byMaker.set(p.author_id, { what: "piece", name: p.name, link: `/pieces/${p.slug}` });
-  }
-  if (playerId) byMaker.delete(playerId);
-  if (!byMaker.size) return;
-  const { data: told } = await db.from("notifications").select("user_id").eq("kind", "made_played").in("user_id", [...byMaker.keys()])
-    .or(`read_at.is.null,created_at.gte.${new Date(Date.now() - DAY).toISOString()}`);
-  for (const t of told ?? []) byMaker.delete(t.user_id);
-  if (!byMaker.size) return;
-  const { error } = await db.from("notifications").insert(
-    [...byMaker].map(([user_id, m]) => ({ user_id, kind: "made_played", title: `Someone played your ${m.what}`, body: m.name, link: m.link })),
-  );
   if (error) throw new Error(error.message);
 }

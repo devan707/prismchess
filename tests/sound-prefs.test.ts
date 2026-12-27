@@ -100,3 +100,30 @@ test("one tap silences everything, and another brings back what was on", async (
   p.toggleSound();
   expect(both()).toEqual([false, true]);
 });
+
+test("two things that bring music don't silence each other when one closes", async () => {
+  const p = await load();
+  p.musicByItself(true);
+  p.musicByItself(true);
+  p.musicByItself(false);
+  expect(p.soundPrefs().music.on).toBe(true);
+  p.musicByItself(false);
+  expect(p.soundPrefs().music.on).toBe(false);
+});
+
+test("only the music switch itself counts as the player's choice", async () => {
+  const p = await in3D();
+  expect(p.musicChosen()).toBe(false);
+  p.saveSound("music", { volume: 0.5 });
+  p.toggleSound();
+  p.toggleSound();
+  expect(p.musicChosen()).toBe(false);
+  p.saveSound("music", { on: false });
+  expect([p.musicChosen(), (await load()).musicChosen()]).toEqual([true, true]);
+});
+
+test("settings saved by an older version, with music off in them, stay silent", async () => {
+  saved.set("play:sound", JSON.stringify({ effects: { on: true, volume: 0.7 }, music: { on: false, volume: 0.3 } }));
+  const p = await in3D();
+  expect(await heard(p)).toEqual([false, false, false]);
+});

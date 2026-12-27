@@ -10,6 +10,8 @@ import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
+import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
+import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
 import { PieceSheet } from "@/components/make/PieceSheet";
@@ -291,6 +293,9 @@ function Looks({ art, onArt }: { art: VariantArt; onArt: (art: VariantArt) => vo
       </Fold>
       <Fold name="Board" now={findBoard(art.board)?.name ?? board.name}>
         <BoardPicker value={art.board ?? board.id} onChange={(id) => onArt({ ...art, board: id ?? undefined })} />
+      </Fold>
+      <Fold name="Captures" now={exitName(art.capture)}>
+        <CaptureStylePicker value={art.capture} onChange={(capture) => onArt({ ...art, capture })} />
       </Fold>
     </section>
   );

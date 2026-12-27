@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState, MoveTarget, Piece, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
+import { juggernautPose } from "./juggernautPose";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
@@ -47,8 +48,8 @@ interface BoardProps {
 }
 
 export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore }: BoardProps) {
-  const { board: theme } = useLooks();
-  const fx = useMoveFx(state, quiet);
+  const { board: theme, capture } = useLooks();
+  const fx = useMoveFx(state, quiet, capture);
   const [selected, setSelected] = useState<Square | null>(null);
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
   // Set while the selected piece is only being looked at. It stays that way when the turn
@@ -511,10 +512,6 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                       ? dispR(r) < dispR(partner.r)
                       : dispC(c) < dispC(partner.c);
                     if (!isLead) return null;
-                    const orientation = wide ? "vertical" : "horizontal";
-                    const facing: "up" | "down" | "left" | "right" = wide
-                      ? (piece.color === "w" ? "right" : "left")
-                      : (piece.color === "w" ? "up" : "down");
                     const motion = fx.motion[squareKey(sq)];
                     return (
                       <div
@@ -525,7 +522,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                         className="relative z-10 w-full h-full"
                         style={motion && arrive(sq, motion)}
                       >
-                        <JuggernautGlyph color={piece.color} orientation={orientation} facing={facing} />
+                        <JuggernautGlyph color={piece.color} {...juggernautPose(rows, cols, piece.color, turned)} />
                       </div>
                     );
                   }

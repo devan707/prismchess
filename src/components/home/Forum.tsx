@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { NameBadges } from "@/components/badges/BadgePicture";
+import { LevelTag } from "@/components/levels/LevelTag";
 import { Avatar } from "@/components/forum/parts";
 import { ChevronRight, Gamepad2, Megaphone, MessageSquare, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ export function Forum() {
                       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                         <span className="inline-flex min-w-0 items-center gap-1">
                           <span className="max-w-40 truncate">{t.author?.name ?? "Former player"}</span>
+                          <LevelTag level={t.author?.level} />
                           <NameBadges ids={t.author?.badges} />
                         </span>
                         <span>{when(t.last_activity_at)}</span>

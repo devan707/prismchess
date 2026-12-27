@@ -3,12 +3,15 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
+import { CommunityTabs } from "@/components/community/CommunityTabs";
+import { Feed } from "@/components/community/Feed";
 import { GameCard, type SharedGame } from "@/components/social/GameCard";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeletePublishedGame, adminSetPublishedGameFlags } from "@/lib/admin.functions";
 import { PieceCard } from "@/components/social/PieceCard";
+import { readFeed } from "@/lib/feed.functions";
 import { listByMaker, listDiscoveryGames } from "@/lib/social.functions";
 import { useViewer } from "@/lib/social-store";
 
@@ -20,13 +23,26 @@ export const Route = createFileRoute("/discover")({
     ],
   }),
   // ?by=<name>: everything one maker shared, for someone who can't open player pages.
-  validateSearch: (search: Record<string, unknown>): { by?: string } => (typeof search.by === "string" && search.by ? { by: search.by.slice(0, 40) } : {}),
+  // ?show=games: only the games, by newest and most liked.
+  validateSearch: (search: Record<string, unknown>): { by?: string; show?: "games" } =>
+    typeof search.by === "string" && search.by ? { by: search.by.slice(0, 40) } : search.show === "games" ? { show: "games" } : {},
+  loaderDeps: ({ search }) => ({ feed: !search.by && !search.show }),
+  // As in the forum: the first page someone opens comes with its posts.
+  loader: async ({ deps }) => (import.meta.env.SSR && deps.feed ? await readFeed({ data: {} }).catch(() => null) : null),
   component: Community,
 });
 
 function Community() {
-  const { by } = Route.useSearch();
-  return by ? <ByMaker by={by} /> : <Discover />;
+  const { by, show } = Route.useSearch();
+  const first = Route.useLoaderData();
+  if (by) return <ByMaker by={by} />;
+  if (show) return <Discover />;
+  return (
+    <AppShell title="Community" intro="What players make, play and talk about.">
+      <CommunityTabs at="feed" />
+      <Feed first={first} />
+    </AppShell>
+  );
 }
 
 /** What one player shared, games and pieces, with or without an account. */
@@ -47,7 +63,7 @@ function ByMaker({ by }: { by: string }) {
         <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
       ) : !got ? (
         <EmptyState art={made === "failed" ? "offline" : "lost"} title={made === "failed" ? "Couldn't load this" : "No player by that name"} line={made === "failed" ? "Check your connection, then try again." : "They may have changed their name."}>
-          <Button asChild><Link to="/discover">See all games</Link></Button>
+          <Button asChild><Link to="/discover" search={{ show: "games" }}>See all games</Link></Button>
         </EmptyState>
       ) : (
         <div className="space-y-6">
@@ -106,11 +122,7 @@ function Discover() {
 
   return (
     <AppShell title="Community" intro="Games and pieces made by players, and the forum.">
-      <nav aria-label="Community" className="mb-6 grid grid-cols-3 gap-1.5">
-        <span aria-current="page" className="pick px-2">Games</span>
-        <Link to="/pieces" className="pick px-2">Pieces</Link>
-        <Link to="/forum" className="pick px-2">Forum</Link>
-      </nav>
+      <CommunityTabs at="games" />
 
       {failed ? (
         <EmptyState art="offline" title="Couldn't load the games" line="Check your connection, then try again.">

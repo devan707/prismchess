@@ -92,6 +92,14 @@ function emitFromSpec(
       let steps = 0;
       while (inB(r, c) && steps < max) {
         const t = board[r][c];
+        // On its way to the one square it can land on.
+        if (d.exact && steps + 1 < max) {
+          if (t) break;
+          r += d.dr;
+          c += d.dc;
+          steps++;
+          continue;
+        }
         // Before the barricade check: a Prism is immobile too, but nothing can take it.
         if (isFixture(t, registry)) break;
         if (isImmobileBarricade(t, registry)) {

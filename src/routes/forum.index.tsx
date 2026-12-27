@@ -8,6 +8,7 @@ import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar, errorText, LikeButton, Loading, TopicLabels } from "@/components/forum/parts";
 import { NameBadges } from "@/components/badges/BadgePicture";
+import { LevelTag } from "@/components/levels/LevelTag";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -58,7 +59,7 @@ function ForumPage() {
       title="Forum"
       back="/discover"
       intro="Talk strategy, share games and ask questions."
-      actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New topic</Link></Button>}
+      actions={<Button asChild><Link to="/forum/new"><Plus className="mr-1 h-4 w-4" /> New post</Link></Button>}
     >
       <nav aria-label="Forum sections" className="mb-5 grid grid-cols-3 gap-2">
         {SECTIONS.map(({ value, label }) => (
@@ -190,6 +191,7 @@ function TopicList({ section, first }: { section: Section; first: ForumTopicList
               <div className="flex items-center gap-1 pb-1 pl-4 pr-2">
                 <p className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">
                   <span className="truncate">{t.author?.name ?? "Former player"}</span>
+                  <LevelTag level={t.author?.level} />
                   <NameBadges ids={t.author?.badges} />
                   <span className="shrink-0">· <time dateTime={t.last_activity_at}>{when(t.last_activity_at)}</time></span>
                 </p>

@@ -5,28 +5,90 @@ import goldChest from "@/assets/badges/gold-chest.webp";
 import santa from "@/assets/badges/santa.svg";
 import silverChest from "@/assets/badges/silver-chest.webp";
 import woodChest from "@/assets/badges/wood-chest.webp";
+import firstGame from "@/assets/badges/first-game.webp";
+import firstWin from "@/assets/badges/first-win.webp";
+import tenWins from "@/assets/badges/ten-wins.webp";
+import fiftyWins from "@/assets/badges/fifty-wins.webp";
+import streak from "@/assets/badges/long-win-streak.webp";
+import pawnMate from "@/assets/badges/checkmate-with-a-pawn.webp";
+import beatHard from "@/assets/badges/beat-hard-computer.webp";
+import everySet from "@/assets/badges/tried-every-set.webp";
+import firstPiece from "@/assets/badges/first-custom-piece.webp";
+import firstShare from "@/assets/badges/made-a-game.webp";
+import by10 from "@/assets/badges/game-played-by-others.webp";
+import by100 from "@/assets/badges/played-by-100.webp";
+import remixed from "@/assets/badges/remixed.webp";
+import firstComment from "@/assets/badges/first-comment.webp";
+import fiveReplies from "@/assets/badges/topic-five-replies.webp";
+import friendInvited from "@/assets/badges/invited-a-friend.webp";
+import bugFound from "@/assets/badges/found-a-bug.webp";
+import early from "@/assets/badges/early-adopter.webp";
+import quickMate from "@/assets/badges/quick-mate.webp";
+import longHaul from "@/assets/badges/long-haul.webp";
+import stalemate from "@/assets/badges/stalemate.webp";
 
-/** Something a player earned. It shows on their page and by their name in the forum.
- *  A new one is a line here plus a row in the `badges` table, under the same id. */
+/** Something a player earned. It shows on their page.
+ *  A new one is a line here plus a row in the `badges` table, under the same id. One that is
+ *  given by itself also has a rule in `earned_badges` in the database, with the same goal. */
 export interface Badge {
   id: string;
   name: string;
   /** The name inside a sentence: "Keep the jingle bell". */
   called: string;
-  /** Where it's from, under the name. */
+  /** Where it's from or how to get it, under the name. */
   line: string;
   picture: string;
+  /** Its part of the badges page. */
+  group: BadgeGroup;
+  /** What it counts and how much of it. From 5 up, the page shows how far along you are. */
+  count?: BadgeCount;
+  goal?: number;
+  /** Rare ones also show beside the player's name. */
+  byName?: boolean;
+  /** Only one of these can be had, so they count as one badge. */
+  oneOf?: string;
 }
 
+export const BADGE_GROUPS = ["Playing", "Making", "Community", "Quests", "Limited", "Secret"] as const;
+export type BadgeGroup = (typeof BADGE_GROUPS)[number];
+/** What the database counts for them, in `badge_counts`. */
+export type BadgeCount =
+  | "games" | "wins" | "streak" | "pawn_mates" | "hard_wins" | "sets" | "pieces" | "shared_games" | "people" | "remixes"
+  | "comments" | "answers" | "friends" | "early" | "quick_mates" | "long_games" | "stalemates";
+
 const CHRISTMAS = "Christmas 2026";
+const xmas = { line: CHRISTMAS, group: "Limited", byName: true, oneOf: CHRISTMAS } as const;
+const chest = { group: "Quests", byName: true } as const;
 export const BADGES: Badge[] = [
-  { id: "christmas-2026-santa", name: "Santa", called: "Santa", line: CHRISTMAS, picture: santa },
-  { id: "christmas-2026-krampus", name: "Krampus", called: "Krampus", line: CHRISTMAS, picture: krampus },
-  { id: "christmas-2026-bell", name: "Jingle bell", called: "the jingle bell", line: CHRISTMAS, picture: bell },
+  { id: "first-game", name: "First game", called: "the First game badge", line: "Finish a game", picture: firstGame, group: "Playing", count: "games", goal: 1 },
+  { id: "first-win", name: "First win", called: "the First win badge", line: "Win a game", picture: firstWin, group: "Playing", count: "wins", goal: 1 },
+  { id: "ten-wins", name: "10 wins", called: "the 10 wins badge", line: "Win 10 games", picture: tenWins, group: "Playing", count: "wins", goal: 10 },
+  { id: "fifty-wins", name: "50 wins", called: "the 50 wins badge", line: "Win 50 games", picture: fiftyWins, group: "Playing", count: "wins", goal: 50 },
+  { id: "long-win-streak", name: "5 in a row", called: "the 5 in a row badge", line: "Win 5 games straight", picture: streak, group: "Playing", count: "streak", goal: 5 },
+  { id: "checkmate-with-a-pawn", name: "Pawn mate", called: "the Pawn mate badge", line: "Checkmate with a pawn", picture: pawnMate, group: "Playing", count: "pawn_mates", goal: 1 },
+  { id: "beat-hard-computer", name: "Beat Hard", called: "the Beat Hard badge", line: "Beat the computer on Hard", picture: beatHard, group: "Playing", count: "hard_wins", goal: 1 },
+  { id: "tried-every-set", name: "Every set", called: "the Every set badge", line: "Finish a game with every chess set", picture: everySet, group: "Playing", count: "sets" },
+  { id: "first-custom-piece", name: "First piece", called: "the First piece badge", line: "Make your own piece", picture: firstPiece, group: "Making", count: "pieces", goal: 1 },
+  { id: "made-a-game", name: "First share", called: "the First share badge", line: "Share a game you made", picture: firstShare, group: "Making", count: "shared_games", goal: 1 },
+  { id: "game-played-by-others", name: "Played by 10", called: "the Played by 10 badge", line: "10 people play your game", picture: by10, group: "Making", count: "people", goal: 10 },
+  { id: "played-by-100", name: "Played by 100", called: "the Played by 100 badge", line: "100 people play your game", picture: by100, group: "Making", count: "people", goal: 100 },
+  { id: "remixed", name: "Remixed", called: "the Remixed badge", line: "Someone remixes your work", picture: remixed, group: "Making", count: "remixes", goal: 1 },
+  { id: "first-comment", name: "First comment", called: "the First comment badge", line: "Leave a comment", picture: firstComment, group: "Community", count: "comments", goal: 1 },
+  { id: "topic-five-replies", name: "5 replies", called: "the 5 replies badge", line: "Start a topic that gets 5 replies", picture: fiveReplies, group: "Community", count: "answers", goal: 5 },
+  { id: "invited-a-friend", name: "Friend invited", called: "the Friend invited badge", line: "Play a friend you invited", picture: friendInvited, group: "Community", count: "friends", goal: 1 },
+  { id: "found-a-bug", name: "Bug found", called: "the Bug found badge", line: "Report a bug that we fix", picture: bugFound, group: "Community" },
   // Won in Chess Quests, one for each level. See src/quests/quests.ts. A new level only adds a line and a row.
-  { id: "dungeon-raid-easy", name: "Wood chest", called: "the wood chest", line: "Dungeon Raid, Easy", picture: woodChest },
-  { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest },
-  { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest },
+  { id: "dungeon-raid-easy", name: "Wood chest", called: "the wood chest", line: "Dungeon Raid, Easy", picture: woodChest, ...chest },
+  { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest, ...chest },
+  { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest, ...chest },
+  { id: "christmas-2026-santa", name: "Santa", called: "Santa", picture: santa, ...xmas },
+  { id: "christmas-2026-krampus", name: "Krampus", called: "Krampus", picture: krampus, ...xmas },
+  { id: "christmas-2026-bell", name: "Jingle bell", called: "the jingle bell", picture: bell, ...xmas },
+  { id: "early-adopter", name: "Joined in 2026", called: "the Joined in 2026 badge", line: "One of the first players", picture: early, group: "Limited", count: "early", goal: 1 },
+  // Nobody sees these before they have them.
+  { id: "quick-mate", name: "Quick mate", called: "the Quick mate badge", line: "Checkmate within 10 moves", picture: quickMate, group: "Secret", count: "quick_mates", goal: 1 },
+  { id: "long-haul", name: "Long haul", called: "the Long haul badge", line: "Finish a game of 100 moves", picture: longHaul, group: "Secret", count: "long_games", goal: 1 },
+  { id: "stalemate", name: "Stalemate", called: "the Stalemate badge", line: "End a game in stalemate", picture: stalemate, group: "Secret", count: "stalemates", goal: 1 },
 ];
 
 /** The badges behind these ids, without any this version doesn't know. */
@@ -34,6 +96,35 @@ export const badgesOf = (ids: readonly string[] | undefined): Badge[] =>
   (ids ?? []).flatMap((id) => BADGES.find((b) => b.id === id) ?? []);
 
 export const badgeOf = (id: string | null | undefined): Badge | null => BADGES.find((b) => b.id === id) ?? null;
+
+/** What the badges page shows this player: everything there is, without the limited ones they
+ *  can't get any more. Christmas is one badge, whichever of the three they picked. */
+export function badgePage(mine: readonly string[], now = new Date()): { badge: Badge; have: boolean }[] {
+  const day = dayOf(now);
+  const open = (b: Badge) => !b.oneOf || GIFTS.some((g) => g.badges[0] === b.id && day >= g.from && day <= g.to);
+  return BADGES.flatMap((badge): { badge: Badge; have: boolean }[] => {
+    if (mine.includes(badge.id)) return [{ badge, have: true }];
+    if (badge.oneOf && BADGES.some((b) => b.oneOf === badge.oneOf && mine.includes(b.id))) return [];
+    if (badge.group === "Limited" && !(badge.oneOf && open(badge))) return [];
+    return [{ badge, have: false }];
+  });
+}
+
+/** How far along a badge is. Null for one that can't be counted. `sets` is how many chess sets there are. */
+export function progressOf(badge: Badge, counts: Partial<Record<BadgeCount, number>>, sets: number): { done: number; goal: number } | null {
+  if (!badge.count) return null;
+  const goal = badge.count === "sets" ? sets : badge.goal ?? 1;
+  return { done: Math.min(counts[badge.count] ?? 0, goal), goal };
+}
+
+/** The one to go for: the furthest along of those already begun, or else the first that's left. */
+export function closestBadge(page: { badge: Badge; have: boolean }[], counts: Partial<Record<BadgeCount, number>>, sets: number): Badge | null {
+  const left = page.filter((x) => !x.have && x.badge.count && x.badge.group !== "Secret").map(({ badge }) => {
+    const p = progressOf(badge, counts, sets)!;
+    return { badge, part: p.done / p.goal };
+  });
+  return left.length ? left.reduce((best, x) => (x.part > best.part ? x : best)).badge : null;
+}
 
 /** A present for finishing a game in its days. The player keeps one of its badges.
  *  `claim_badge` in the database has the final say on which badges and when. */

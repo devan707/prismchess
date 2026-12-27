@@ -4,9 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AvatarFace } from "@/components/profile/AvatarFace";
+import { FramedPicture } from "@/components/levels/FramedPicture";
+import { LevelTag } from "@/components/levels/LevelTag";
+import { PointsCard } from "@/components/levels/PointsCard";
 import { Button } from "@/components/ui/button";
-import { Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield } from "@/components/icons";
+import { Pencil, UserPlus, UserCheck, UserX, MessageCircle, Shield, Trophy } from "@/components/icons";
 import {
   getFriendshipWith, sendFriendRequest, respondFriendRequest, removeFriend,
   blockUser, openOrCreateDmThread,
@@ -15,6 +17,8 @@ import { getPlayerPage, type PlayerPage } from "@/lib/player-page.functions";
 import { FavoritesDialog } from "@/components/profile/FavoritesDialog";
 import { PlayerShowcase } from "@/components/profile/PlayerShowcase";
 import { ReportDialog } from "@/components/social/ReportDialog";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { giveBugBadge } from "@/lib/levels.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -39,6 +43,7 @@ function UserProfilePage() {
   const [meId, setMeId] = useState<string | null>(null);
   const [friendship, setFriendship] = useState<{ id: string; status: string; requested_by: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const { isModOrAdmin } = useIsAdmin();
 
   const refresh = async () => {
     setLoading(true);
@@ -99,6 +104,12 @@ function UserProfilePage() {
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
+  const thankForBug = async () => {
+    if (!(await ask({ title: `Give ${shownName} the Bug found badge?`, line: "They get a notice that says thank you.", yes: "Give it" }))) return;
+    try { await giveBugBadge({ data: { playerId: profile.id } }); toast.success("They have it now"); await refresh(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "That didn't work"); }
+  };
+
   let friendLabel = "Add friend"; let FriendIcon = UserPlus;
   if (friendship?.status === "accepted") { friendLabel = "Friends"; FriendIcon = UserCheck; }
   else if (friendship && friendship.requested_by === meId) { friendLabel = "Cancel request"; FriendIcon = UserX; }
@@ -108,16 +119,19 @@ function UserProfilePage() {
     <AppShell title={shownName} back="/friends">
       <div className="space-y-6 px-1 py-2">
         <div className="flex items-center gap-4">
-          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center text-2xl">
-            {profile.avatar_url
-              ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
-              : <AvatarFace avatar={profile.avatar} name={shownName} />}
-          </div>
+          <FramedPicture level={data.level} avatar={profile.avatar} avatarUrl={profile.avatar_url} name={shownName} className="h-20 w-20 text-2xl" />
           <div className="min-w-0 flex-1">
-            {profile.has_chosen_name && <p className="truncate font-semibold">@{profile.username}</p>}
-            <p className="text-sm text-muted-foreground">Joined {joinedText(profile.joined)}</p>
+            <div className="flex items-center gap-2">
+              {profile.has_chosen_name && <p className="truncate font-semibold">@{profile.username}</p>}
+              <LevelTag level={data.level} className="h-6 px-2 text-xs" />
+            </div>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {!isSelf && <>{data.points.toLocaleString()} {data.points === 1 ? "point" : "points"} · </>}Joined {joinedText(profile.joined)}
+            </p>
           </div>
         </div>
+
+        {isSelf && <PointsCard points={data.points} level={data.level} />}
 
         {isSelf && (
           <Button asChild variant="outline">
@@ -131,6 +145,7 @@ function UserProfilePage() {
             <Button variant="outline" onClick={messageAction}><MessageCircle className="mr-1 h-4 w-4" /> Message</Button>
             <Button variant="ghost" onClick={blockAction}><Shield className="mr-1 h-4 w-4" /> Block</Button>
             <ReportDialog targetType="user" targetId={profile.id} />
+            {isModOrAdmin && !data.badges.includes("found-a-bug") && <Button variant="ghost" onClick={thankForBug}><Trophy className="mr-1 h-4 w-4" /> Give the Bug found badge</Button>}
           </div>
         )}
 
