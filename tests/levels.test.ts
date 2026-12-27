@@ -28,7 +28,7 @@ test("the game and the database give the same badges for the same things", () =>
 });
 
 test("every badge is known to the database, once, with a picture that exists", () => {
-  const all = sql + readFileSync("supabase/migrations/20261225190000_badges.sql", "utf8") + readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8");
+  const all = sql + readFileSync("supabase/migrations/20261225190000_badges.sql", "utf8") + readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8") + readFileSync("supabase/migrations/20261228020000_crystal_chest.sql", "utf8");
   for (const b of BADGES) expect(all).toContain(`('${b.id}'`);
   expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
   expect(existsSync("src/assets/badges/secret.webp")).toBe(true);
@@ -58,7 +58,7 @@ test("limited badges someone missed are left off their page", () => {
 test("Christmas counts as one badge, whichever was picked", () => {
   expect(names([], "2026-12-27").filter((id) => id.startsWith("christmas"))).toEqual(["christmas-2026-santa"]);
   expect(names(["christmas-2026-krampus"], "2026-12-27").filter((id) => id.startsWith("christmas"))).toEqual(["christmas-2026-krampus"]);
-  expect(names(["christmas-2026-krampus", "early-adopter"], "2026-12-27").length).toBe(25);
+  expect(names(["christmas-2026-krampus", "early-adopter"], "2026-12-27").length).toBe(26);
 });
 
 test("the closest badge is the furthest along, and never gives a secret away", () => {

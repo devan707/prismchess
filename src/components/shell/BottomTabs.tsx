@@ -25,10 +25,38 @@ export function tabFor(pathname: string): Tab | null {
   return INSIDE.find(([test]) => test.test(path))?.[1] ?? null;
 }
 
-export function BottomTabs() {
-  const current = useRouterState({ select: (s) => tabFor(s.location.pathname) });
+const useTab = () => useRouterState({ select: (s) => tabFor(s.location.pathname) });
+
+/** The same five in the top bar, on a computer. BottomTabs hides there. */
+export function TopTabs() {
+  const current = useTab();
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground/10 bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+    <nav aria-label="Main" className="hidden h-14 lg:flex">
+      {TABS.map(({ to, label, icon: Icon }) => {
+        const on = current === to;
+        return (
+          <Link
+            key={to}
+            to={to}
+            aria-current={on ? "page" : undefined}
+            className={`relative flex items-center gap-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring xl:px-4 ${
+              on ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+            {on && <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 bg-(image:--prism-line)" />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function BottomTabs() {
+  const current = useTab();
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground/10 bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
       <div className="mx-auto grid max-w-3xl grid-cols-5">
         {TABS.map(({ to, label, icon: Icon }) => {
           const on = current === to;

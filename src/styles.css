@@ -228,6 +228,30 @@
   background: var(--panel-light), var(--card);
 }
 
+/* A game's own page. A phone stacks it. A computer puts the board on the left, and
+   everything else beside it. The last row takes what the taller side needs, so
+   nothing on the right gets pulled apart. */
+@utility beside-board {
+  @variant lg {
+    display: grid;
+    grid-template: repeat(15, auto) 1fr / minmax(0, 1fr) minmax(0, 26rem);
+    column-gap: 2rem;
+    & > *,
+    & > .contents-of > * {
+      grid-column: 2;
+    }
+  }
+}
+@utility the-board {
+  @variant lg {
+    position: sticky;
+    top: 4.5rem;
+    grid-area: 1 / 1 / -1 / 2 !important;
+    align-self: start;
+    margin-top: 0 !important;
+  }
+}
+
 /* Titles. One size each, on every screen. The top bar carries a page's own name,
    so title-page is only for the five tabs. */
 @utility title-page {
@@ -555,6 +579,18 @@
   & .hover\:bg-accent:hover { background-color: oklch(0.18 0.02 280 / 0.06); }
   & .hover\:border-primary:hover { border-color: oklch(0.18 0.02 280 / 0.35); }
 }
+
+/* In a lesson: the one thing to tap next. Nothing else on the screen has it. */
+.tap-me {
+  --tap: #facc15;
+  box-shadow: 0 0 0 3px var(--tap), 0 0 18px 3px color-mix(in oklab, var(--tap) 60%, transparent);
+  animation: tap-me 1.2s ease-in-out infinite;
+}
+:root.light .tap-me:not(.on-board) { --tap: #d97706; }
+@keyframes tap-me {
+  50% { box-shadow: 0 0 0 5px var(--tap), 0 0 30px 10px color-mix(in oklab, var(--tap) 55%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .tap-me { animation: none; } }
 
 /* The bell's number, once, when it goes up. */
 @keyframes bell-pop {

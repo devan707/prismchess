@@ -1,18 +1,21 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, toggleSound } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
+import { MessageSquare } from "@/components/icons";
 import { BackArrow } from "@/components/shell/PageBar";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
+import { HeartButton } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
-import { openShare, useSocial } from "@/lib/social-store";
+import { builtinPost, postKey, short } from "@/lib/post";
+import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { bringOldRaid, chestOf, LEVELS, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, levelsOf, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -29,6 +32,11 @@ interface Said {
   sound?: boolean;
   /** Tapped Share after winning this level. */
   share?: Level;
+  /** Tapped the heart or Comment at the end of a raid. */
+  like?: boolean;
+  talk?: boolean;
+  /** Tapped this many prisms there. */
+  rate?: number;
 }
 
 /** The app's sliders, against where they usually stand. */
@@ -51,9 +59,20 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   const win = useRef<Win | null>(null);
   const tell = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
   useStillPage(true);
-  // The share box lies over the quest, so its clock waits.
-  const sharing = !!useSocial().sharing;
-  useEffect(() => tell({ hold: sharing }), [sharing]);
+  // What lies over the quest: the share box, the comments, or the ask to sign in. Its clock waits.
+  const social = useSocial();
+  const over = !!(social.sharing || social.sheet || social.join || social.rating);
+  useEffect(() => tell({ hold: over }), [over]);
+  const post = useMemo(() => builtinPost(quest), [quest]);
+  const { liked, ...counts } = usePost(post);
+  const latest = useRef(counts);
+  latest.current = counts;
+  useEffect(() => tell({ liked }), [liked]);
+  const tapped = social.rating?.prisms;
+  useEffect(() => { if (tapped) tell({ rated: tapped }); }, [tapped]);
+  // A notice about an answer leads here.
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === "comments") openComments(post); }, [hash, post]);
   useBackCloses(sheet, () => { setSheet(false); tell({ close: true }); });
 
   useEffect(() => {
@@ -74,7 +93,8 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         sound: sound(),
         calm: !animationsOn(),
         won: levelsWon(quest.id, [...badges, ...waiting]),
-        chests: Object.fromEntries(LEVELS.map((l) => [l, chestOf(quest.id, l).picture])),
+        levels: levelsOf(quest.id),
+        chests: Object.fromEntries(levelsOf(quest.id).map((l) => [l, chestOf(quest.id, l).picture])),
       });
       if (alive) setPage(html);
     })().catch(() => { if (alive) setFailed(true); });
@@ -99,12 +119,15 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip, share } = e.data;
+      const { open, won, again, badge, sound: flip, share, like: heart, talk, rate } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (flip) toggleSound();
-      if (share && LEVELS.includes(share)) openShare(sharingOf(quest, share));
+      if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
+      if (heart) void like(post, latest.current);
+      if (talk) openComments(post);
+      if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
       if (badge) void navigate({ to: "/badge" });
-      if (won && LEVELS.includes(won.level) && Array.isArray(won.moves)) {
+      if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
         void keepIt(win.current, setWaitingWin(win.current));
@@ -123,7 +146,12 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         <div className="mx-auto flex h-11 max-w-[640px] items-center justify-between pl-1 pr-1">
           <BackArrow to="/lobby" />
           <h1 className="sr-only">{quest.name}</h1>
-          <div className="flex items-center">
+          <div data-social={postKey(post)} className="flex items-center">
+            <HeartButton post={post} />
+            <Button variant="ghost" size="icon" className="w-auto min-w-11 gap-1.5 px-1.5 text-sm tabular-nums" onClick={() => openComments(post)}
+              aria-label={`Comments on ${quest.name}${counts.comments ? `, ${counts.comments} so far` : ""}`}>
+              <MessageSquare aria-hidden /> {counts.comments > 0 && short(counts.comments)}
+            </Button>
             <ShareGameButton {...sharingOf(quest)} size="icon" variant="ghost" iconOnly />
             <SoundToggle />
           </div>
@@ -134,7 +162,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
           ref={frame}
           title={quest.name}
           srcDoc={page}
-          onLoad={() => tell({ hold: sharing })}
+          onLoad={() => tell({ hold: over, liked })}
           allow="autoplay"
           className="block w-full min-h-0 flex-1 border-0 bg-black"
         />

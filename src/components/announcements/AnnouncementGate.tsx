@@ -7,22 +7,22 @@ import {
   markWelcomed,
 } from "@/lib/announcements.functions";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
-import { hasSeenIntro, IntroDialog } from "@/components/intro/Intro";
+import { hasSeenIntro } from "@/components/intro/Intro";
 import { AnnouncementModal, type AnnouncementForModal } from "./AnnouncementModal";
 
 const SESSION_SNOOZE_KEY = "pc:annSnooze";
 
-export function AnnouncementGate() {
+/** `joined`: when the account was made. */
+export function AnnouncementGate({ joined }: { joined: string }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const fetchNext = useServerFn(getNextUnseenAnnouncement);
   const markRead = useServerFn(markAnnouncementRead);
   const setWelcomed = useServerFn(markWelcomed);
 
-  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [ann, setAnn] = useState<AnnouncementForModal | null>(null);
 
-  // Never over a running game, a badge just kept, or while someone sets up their account or writes a post.
-  const quiet = pathname === "/onboarding" || pathname === "/badge" || pathname === "/forum/new" || /^\/multiplayer\/./.test(pathname);
+  // Never over a running game or a lesson, a badge just kept, or while someone sets up their account or writes a post.
+  const quiet = pathname === "/onboarding" || pathname === "/badge" || pathname === "/learn" || pathname === "/forum/new" || /^\/multiplayer\/./.test(pathname);
   const asked = useRef(false);
 
   useEffect(() => {
@@ -33,13 +33,11 @@ export function AnnouncementGate() {
     fetchNext({})
       .then((r) => {
         if (cancelled) return;
-        if (!r.welcomed && !hasSeenIntro()) {
-          setWelcomeOpen(true);
-          return;
-        }
-        // Saw the intro before signing up: once is enough.
-        if (!r.welcomed) setWelcomed({}).catch(() => {});
-        if (r.announcement) {
+        // Read the letter before signing up: once is enough.
+        if (!r.welcomed && hasSeenIntro()) setWelcomed({}).catch(() => {});
+        // Someone new hasn't missed anything yet: what came out before they joined can wait
+        // until they know the place.
+        if (r.announcement && (r.welcomed || r.announcement.published_at > joined)) {
           setAnn(r.announcement as AnnouncementForModal);
         }
       })
@@ -50,15 +48,7 @@ export function AnnouncementGate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiet]);
 
-  const introTurn = usePromptTurn("intro", welcomeOpen && !quiet);
   const annTurn = usePromptTurn("announcement", !!ann && !quiet);
-
-  const dismissWelcome = () => {
-    promptClosed("intro");
-    setWelcomeOpen(false);
-    sessionStorage.setItem(SESSION_SNOOZE_KEY, "1");
-    setWelcomed({}).catch(() => {});
-  };
 
   const dismissAnn = () => {
     const current = ann;
@@ -69,9 +59,6 @@ export function AnnouncementGate() {
   };
 
   return (
-    <>
-      {introTurn && <IntroDialog open onClose={dismissWelcome} />}
-      {ann && annTurn && <AnnouncementModal announcement={ann} open onDismiss={dismissAnn} />}
-    </>
+    <>{ann && annTurn && <AnnouncementModal announcement={ann} open onDismiss={dismissAnn} />}</>
   );
 }

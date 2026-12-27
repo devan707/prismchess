@@ -41,7 +41,12 @@ import { useLooks, VariantLooks } from "@/looks/context";
 import type { PieceLook, VariantArt } from "@/looks/types";
 
 export const Route = createFileRoute("/make")({
-  validateSearch: (search: Record<string, unknown>) => ({ template: typeof search.template === "string" ? search.template : STANDARD_ID }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    template: typeof search.template === "string" ? search.template : STANDARD_ID,
+    // Opens with this piece in hand, at its list of changes or right at its moves.
+    ...(typeof search.piece === "string" ? { piece: search.piece } : {}),
+    ...(search.step === "moves" ? { step: "moves" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Make your own game · Prism Chess" },
@@ -52,14 +57,14 @@ export const Route = createFileRoute("/make")({
 });
 
 function MakePage() {
-  const { template: id } = Route.useSearch();
+  const { template: id, piece, step } = Route.useSearch();
   const [start, setStart] = useState<{ template: Template; draft: MakeDraft } | "gone" | null>(null);
   useEffect(() => {
     const template = findTemplate(id, loadUserPresets());
     setStart(template ? { template, draft: loadDraft(id) ?? { name: "", design: template.build() } } : "gone");
   }, [id]);
 
-  if (start && start !== "gone") return <Make key={start.template.id} {...start} />;
+  if (start && start !== "gone") return <Make key={start.template.id} {...start} piece={piece} step={step} />;
   return (
     <AppShell title="Make your own game" back="/create">
       {start === "gone" ? (
@@ -74,13 +79,13 @@ function MakePage() {
 }
 
 /** Standard chess, or any other template, changed one kind of piece at a time. */
-function Make({ template, draft: first }: { template: Template; draft: MakeDraft }) {
+function Make({ template, draft: first, piece, step }: { template: Template; draft: MakeDraft; piece?: PieceId; step?: "moves" }) {
   const navigate = useNavigate();
   const base = useMemo(() => template.build(), [template]);
   const [draft, setDraft] = useState(first);
   // Writing the guide takes a moment, and what happened meanwhile has to stay.
   const latest = useRef(first);
-  const [open, setOpen] = useState<PieceId | null>(null);
+  const [open, setOpen] = useState<PieceId | null>(piece ?? null);
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
   const keep = useKeepGame();
@@ -230,7 +235,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
               </p>
             </section>
 
-            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20">
+            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4">
               <Button onClick={play} disabled={!!problem} className="h-14 w-full text-base font-bold [&_svg]:size-5"><Play aria-hidden /> Play it</Button>
             </div>
           </div>
@@ -239,6 +244,7 @@ function Make({ template, draft: first }: { template: Template; draft: MakeDraft
         {slot && (
           <PieceSheet
             key={slot.id}
+            first={slot.id === piece ? step : undefined}
             design={design}
             slot={slot}
             noCastling={noCastling && (slot.def.royal === true || slot.was.some((d) => d.id === "R" || d.id === "K"))}

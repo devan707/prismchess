@@ -21,6 +21,7 @@ import { savedAsMine } from "@/lib/share-ask";
 import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
 import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
@@ -151,8 +152,9 @@ function Create() {
   };
 
   return (
-    <AppShell title="Create">
+    <AppShell title="Create" width="cards">
       <div className="space-y-6">
+        <FirstPieceCard from="create" />
         <Templates />
 
         <section className="space-y-3">

@@ -45,7 +45,7 @@ function PiecesIndex() {
       title="Pieces"
       back="/discover"
       intro="Made by players. Add any of them to your own games."
-      width="wide"
+      width="cards"
       actions={<Button asChild size="sm" className="h-11"><Link to="/pieces/new"><Plus /> New piece</Link></Button>}
     >
       {all === 0 ? (
@@ -79,7 +79,7 @@ function Section({ title, rows, reload }: { title: string; rows: Row[]; reload: 
   return (
     <section className="space-y-2">
       <h2 className="title-section">{title}</h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {rows.map((row) => (
             <PieceCard key={row.id} piece={row} staff={
               <AdminMenu

@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 const { BADGES } = await import("../src/lib/badges");
-const { bringOldRaid, chestId, chestOf, LEVELS, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
+const { bringOldRaid, chestId, chestOf, LEVELS, levelsOf, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
 const { dropWaitingWin, MOST_MOVES, setWaitingWin, waitingWins } = await import("../src/quests/wins");
 
 const raid = DUNGEONS[0];
@@ -37,15 +37,16 @@ test("it refuses one that stops short, goes on, or has a move changed", () => {
   expect(Dungeon.check(raid, [0, 2 ** 40, 7], "normal")).toBe(false);
 }, 30000);
 
-test("an Easy win isn't a Hard one", () => {
+test("a win on one level isn't one on a harder level", () => {
   expect(Dungeon.check(raid, raids.easy, "hard")).toBe(false);
+  expect(Dungeon.check(raid, raids.hard, "impossible")).toBe(false);
 }, 30000);
 
 test("every quest has a dungeon and a chest for each level, and the database knows them", () => {
-  const sql = readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8");
+  const sql = ["20261227020000_quest_chests", "20261228020000_crystal_chest"].map((f) => readFileSync(`supabase/migrations/${f}.sql`, "utf8")).join();
   for (const q of QUESTS) {
     expect(DUNGEONS.some((d) => d.id === q.id)).toBe(true);
-    for (const l of LEVELS) {
+    for (const l of levelsOf(q.id)) {
       expect(BADGES.some((b) => b.id === chestId(q.id, l))).toBe(true);
       expect(chestOf(q.id, l).picture).toBeTruthy();
       expect(sql).toContain(`('${chestId(q.id, l)}'`);
@@ -76,8 +77,10 @@ test("a win waits on the device, the newest for each level, until it's handed in
 test("a raid in progress can be carried on, a finished one can't", () => {
   const save = (o: object) => kept.set(savedAt("dungeon-raid"), JSON.stringify(o));
   expect(underway("dungeon-raid")).toBeNull();
-  save({ past: [1, 2, 3, 4], level: "hard" });
+  save({ v: 2, past: [1, 2, 3, 4], level: "hard" });
   expect(underway("dungeon-raid")).toEqual({ level: "hard", turn: 3 });
+  save({ past: [1, 2, 3, 4], level: "hard" }); // from before there was an easier Hard
+  expect(underway("dungeon-raid")).toEqual({ level: "impossible", turn: 3 });
   save({ past: [1, 2, 3], level: "hard", over: true });
   expect(underway("dungeon-raid")).toBeNull();
   save({ past: [], level: "easy" });
@@ -99,9 +102,9 @@ test("a shared quest carries its own page and picture, and a win says which ches
     const it = sharingOf(q);
     expect(it.path).toBe(`/quests/${q.id}`);
     expect(existsSync(`public${it.image}`)).toBe(true);
-    // The forum can't show a quest, and the box leaves it out when there's no post.
+    // Without a post the box leaves the forum out.
     expect(it.post).toBeUndefined();
-    for (const l of LEVELS) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
+    for (const l of levelsOf(q.id)) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
   }
 });
 

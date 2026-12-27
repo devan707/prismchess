@@ -30,7 +30,7 @@ function Door({ to, hash, name, line, src, art }: { to: string; hash?: string; n
       hash={hash}
       className="prism-panel flex flex-col overflow-hidden rounded-xl border transition hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <GameCover as="span" name={name} id={`door:${name}`} src={src} art={art} lines={3} className="aspect-square sm:aspect-[3/2]" />
+      <GameCover as="span" name={name} id={`door:${name}`} src={src} art={art} lines={3} className="aspect-square sm:aspect-[3/2] lg:aspect-[2/1]" />
       <span className="p-2 text-xs leading-snug text-muted-foreground sm:p-3 sm:text-sm">{line}</span>
     </Link>
   );

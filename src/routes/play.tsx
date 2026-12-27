@@ -1,4 +1,4 @@
-import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
@@ -59,8 +59,12 @@ import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
+import { learnFromLoss } from "@/game/ai/learn-from-loss";
+import { GameLesson } from "@/components/learn/GameLesson";
+import { lessonFor } from "@/game/lessons";
+import { loadFirstPiece } from "@/lib/first-piece";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
-import { hasSeenTutorial } from "@/lib/tutorial-state";
+import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { Gift, Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
@@ -111,6 +115,17 @@ function PlayRoute() {
   const tutorial: GameTutorial = meta.tutorial
     ? { slides: meta.tutorial.slides as GameTutorial["slides"] }
     : buildBaseTutorial({ name: meta.name, description: meta.description ?? "", design });
+
+  // A game with a lesson starts with that. The guide waits behind its button.
+  const lessons = lessonFor(meta.id);
+  if (tutorialOpen && lessons) {
+    return (
+      <VariantLooks art={design.art}>
+        <GameLesson id={meta.id} name={meta.name} design={design} guide={tutorial} lessons={lessons}
+          onStart={() => { markTutorialSeen(meta.id); setTutorialOpen(false); }} />
+      </VariantLooks>
+    );
+  }
 
   return (
     <VariantLooks art={design.art}>
@@ -290,6 +305,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   // What was played, when it's a game everyone has. Its comments open in place of the end box.
   const [played] = useState(() => postOfGame(loadCurrentMeta()));
   const { sheet, sharing, mine: sharingMine, join } = useSocial();
+  // The game itself comes first at the end. What else there is to ask waits for it.
+  const [aboutGame, setAboutGame] = useState(false);
   const talking = !!(sheet || sharing || sharingMine || join);
   // Or a game they made themselves, which nobody else may have yet.
   const [ownGame] = useState(() => { const meta = loadCurrentMeta(); return meta ? mineOf({ ...meta, design, tutorial: meta.tutorial as never }) : null; });
@@ -298,7 +315,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
   useEffect(() => {
-    if (!terminal) { setShowEndModal(false); setEndSeen(false); return; }
+    if (!terminal) { setShowEndModal(false); setEndSeen(false); setAboutGame(false); return; }
     if (scenePlaying) return; // the 3D board is still showing how it ended
     const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
@@ -308,6 +325,17 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   const started = state.history.length > 0;
   useEffect(() => { if (started) notePlaying(both); }, [started, both]);
   useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
+
+  // When the computer loses, it works out what it should have played.
+  const beaten = !both && !standard && winner === humanColor && state.history.length > 5;
+  useEffect(() => {
+    const id = loadCurrentMeta()?.id;
+    if (!beaten || !id) return;
+    learnFromLoss(id, design, state.history, OTHER[humanColor]).catch(() => {
+      /* it couldn't look back at this game, so it learns nothing from it */
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each finished game
+  }, [beaten]);
 
   // One thing to ask at the end, or nothing. A player's first game gets its own
   // reminder. After a full game, not one they gave up on, ask about email now and then.
@@ -385,7 +413,9 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
       next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
-  const handleQuit = () => navigate({ to: "/lobby" });
+  // The piece from the first lessons: what they made comes after the game.
+  const [fromLessons] = useState(() => { const f = loadFirstPiece(); return f?.step === 4 && !!f.savedId && f.savedId === loadCurrentMeta()?.savedId; });
+  const handleQuit = () => navigate({ to: fromLessons ? "/learn" : "/lobby" });
   const handleNewGame = async () => {
     if (underWay && !(await ask({ title: "Start a new game?", line: "This one ends here.", yes: "New game", no: "Keep playing" }))) return;
     onNewGame();
@@ -510,21 +540,22 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
               {present && <PresentCard present={present} onKept={badgeKept} className="scroll-mb-3" />}
-              {!present && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
-              {!present && askEmail && (
+              {started && <AfterGame post={played} skip={!present && !aboutGame && !!(firstGame || askEmail)} onDone={() => setAboutGame(true)} />}
+              {!present && aboutGame && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
+              {!present && aboutGame && askEmail && (
                 <div className="rounded-lg border p-3">
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              {started && <AfterGame post={played} />}
-              {started && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
+              {fromLessons && !present && <Button asChild variant="secondary" className="w-full"><Link to="/learn">See what you made</Link></Button>}
+              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && aboutGame && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
                 {canReview && (
                   <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
-                    <Brain /> {standard ? "Review" : "Review with AI"}
+                    <Brain /> {standard ? "Review" : "Review the game"}
                   </Button>
                 )}
                 {standard && !both && (

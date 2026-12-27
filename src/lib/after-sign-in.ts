@@ -2,8 +2,10 @@ import type { Post } from "@/lib/post";
 
 /** What someone was about to do when they were asked to sign in. */
 export interface Unfinished {
-  act: "like" | "comment" | "share";
+  act: "like" | "comment" | "share" | "rate";
   post: Post;
+  /** The rating they tapped. */
+  prisms?: number;
   /** The page they were on, and how far down. */
   path: string;
   y: number;

@@ -95,7 +95,8 @@ export function Feed({ first }: { first: FeedPage | null }) {
   );
 
   return (
-    <div className="mx-auto max-w-xl space-y-3">
+    // On a computer the posts keep a width that's easy to read, with the pinned ones beside them.
+    <div className="mx-auto max-w-xl space-y-3 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,42rem)_22rem] lg:justify-between lg:*:col-start-1">
       <PostBox joinTo={player || !viewer ? undefined : joinPath(viewer)} />
       {!feed ? (
         failed ? (
@@ -104,7 +105,7 @@ export function Feed({ first }: { first: FeedPage | null }) {
       ) : (
         <>
           {feed.pinned.length > 0 && (
-            <ul aria-label="Start here" className="prism-panel divide-y rounded-xl border">
+            <ul aria-label="Start here" className="prism-panel divide-y rounded-xl border lg:sticky lg:top-20 lg:col-start-2! lg:row-span-12 lg:row-start-1 lg:self-start">
               {feed.pinned.map((t) => (
                 <li key={t.id}>
                   <Link to="/forum/$topicId" params={{ topicId: t.id }} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-medium hover:underline">
