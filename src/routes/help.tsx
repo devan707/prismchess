@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BookOpen, Play } from "@/components/icons";
+import { BookOpen, Crown, Play } from "@/components/icons";
+import { lessonFor } from "@/game/lessons";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -83,7 +84,7 @@ function HelpPage() {
                   <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
                 )}
                 {step.id === "invent" && (
-                  <Button asChild variant="outline"><Link to="/pieces/new">Make a piece</Link></Button>
+                  <Button asChild variant="outline"><Link to="/learn" search={{ again: true }}>Learn in 3 lessons</Link></Button>
                 )}
               </li>
             ))}
@@ -156,6 +157,9 @@ function HelpPage() {
                   <Button variant="outline" onClick={() => viewBuiltin(g)}>
                     <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                   </Button>
+                  {lessonFor(`builtin:${g.id}`) && (
+                    <Button asChild variant="outline"><Link to="/learn" search={{ game: g.id }}><Crown className="mr-1 h-4 w-4" /> Lesson</Link></Button>
+                  )}
                   <Button asChild><Link {...startOf(`builtin:${g.id}`)}>
                     <Play className="mr-1 h-4 w-4" /> Play
                   </Link></Button>

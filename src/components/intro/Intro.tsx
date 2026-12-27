@@ -25,7 +25,7 @@ interface Step {
   picture: ReactNode;
 }
 
-/** The three things to do here. Shown on the first visit and on the Help page. */
+/** The three things to do here. Shown on the Help page. */
 export const INTRO_STEPS: Step[] = [
   {
     id: "play",
@@ -102,14 +102,9 @@ export function WelcomeLetter() {
   );
 }
 
-/** The letter, then three short steps. Closing it in any way counts as seen. */
+/** The letter, and the way into the first lessons. Closing it in any way counts as seen. */
 export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
-  // Page 0 is the letter, the steps follow it.
-  const [at, setAt] = useState(0);
-  const pages = INTRO_STEPS.length + 1;
-  const step = at > 0 ? INTRO_STEPS[at - 1] : null;
-  const last = at === pages - 1;
   const close = () => {
     markTutorialSeen(INTRO_ID);
     onClose();
@@ -118,47 +113,15 @@ export function IntroDialog({ open, onClose }: { open: boolean; onClose: () => v
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[min(24rem,calc(100vw-2rem))] overflow-y-auto gap-4 rounded-lg p-5 outline-none">
         <DialogHeader className="space-y-1 pr-8 text-left">
-          <p className="text-xs text-muted-foreground">
-            {step ? "Prism Chess" : "Welcome"} · {at + 1} of {pages}
-          </p>
-          <DialogTitle className="font-display text-xl">{step ? step.title : "Welcome to Prism Chess"}</DialogTitle>
-          <DialogDescription className={step ? "text-sm text-foreground/90" : "sr-only"}>
-            {step ? step.line : "A letter from the Prism Chess team"}
-          </DialogDescription>
+          <p className="text-xs text-muted-foreground">Welcome</p>
+          <DialogTitle className="font-display text-xl">Welcome to Prism Chess</DialogTitle>
+          <DialogDescription className="sr-only">A letter from the Prism Chess team</DialogDescription>
         </DialogHeader>
-        {step ? <IntroPicture step={step} /> : <WelcomeLetter />}
-        <div className="flex items-center justify-between gap-2">
-          {at === 0 ? (
-            <Button variant="ghost" className="min-h-11" onClick={close}>
-              Skip
-            </Button>
-          ) : (
-            <Button variant="ghost" className="min-h-11" onClick={() => setAt(at - 1)}>
-              Back
-            </Button>
-          )}
-          {!step && (
-            <Button
-              variant="outline"
-              className="min-h-11 flex-1"
-              onClick={() => {
-                close();
-                navigate({ to: "/forum" });
-              }}
-            >
-              Visit the forum
-            </Button>
-          )}
-          <Button
-            className="min-h-11 px-6"
-            onClick={() => {
-              if (!last) return setAt(at + 1);
-              close();
-              navigate({ to: "/lobby" });
-            }}
-          >
-            {last ? "Pick a game" : "Next"}
-          </Button>
+        <WelcomeLetter />
+        <div className="grid grid-cols-3 gap-2">
+          <Button className="col-span-3 h-12 text-base font-bold" onClick={() => { close(); void navigate({ to: "/learn" }); }}>Make your first piece</Button>
+          <Button variant="outline" className="col-span-2 min-h-11" onClick={() => { close(); void navigate({ to: "/forum" }); }}>Visit the forum</Button>
+          <Button variant="ghost" className="min-h-11" onClick={close}>Skip</Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -1,0 +1,72 @@
+/** Lessons that are learned by doing: a small board, one piece in hand and one thing to do with it.
+ *  A piece's lesson is set by hand once, and any game with that piece can use it. */
+import { legalMovesFrom } from "./moves";
+import { initialStateFromDesign } from "./rules";
+import type { Color, GameState, Move, PieceDef, PieceId, Square } from "./types";
+
+export interface LessonBoard {
+  rows: number;
+  cols: number;
+  pieces: [Color, PieceId, number, number][];
+  /** The piece in hand, and where it has to go or shoot. */
+  from: Square;
+  to: Square;
+}
+
+export interface PieceLesson {
+  title: string;
+  line: string;
+  /** Under the board. */
+  note?: string;
+  board: LessonBoard;
+  /** Said once it's done. */
+  doneTitle: string;
+  doneLine: string;
+}
+
+export const PIECE_LESSONS: Record<string, PieceLesson> = {
+  A: {
+    title: "The Archer can shoot without moving.",
+    line: "Tap the red target to hit the black piece.",
+    note: "The arrow flies over your own piece.",
+    board: { rows: 5, cols: 5, pieces: [["w", "A", 1, 1], ["w", "S", 2, 2], ["b", "S", 3, 3]], from: { r: 1, c: 1 }, to: { r: 3, c: 3 } },
+    doneTitle: "A hit, and it never left its square.",
+    doneLine: "It shoots 2 or 3 squares away, diagonally.",
+  },
+  Z: {
+    title: "The Assassin takes on its third step.",
+    line: "Its first two squares must be empty. Go round the pawn and take the Archer.",
+    board: { rows: 5, cols: 5, pieces: [["w", "Z", 0, 2], ["b", "S", 2, 2], ["b", "A", 3, 2]], from: { r: 0, c: 2 }, to: { r: 3, c: 2 } },
+    doneTitle: "Round the pawn, and gone.",
+    doneLine: "It always takes 3 steps, never in one straight line.",
+  },
+  S: {
+    title: "This pawn is a Shapeshifter.",
+    line: "It moves like a Pawn. Take the Dragon with it.",
+    board: { rows: 5, cols: 5, pieces: [["w", "S", 1, 2], ["b", "D", 2, 3]], from: { r: 1, c: 2 }, to: { r: 2, c: 3 } },
+    doneTitle: "It took a Dragon, so now it is one.",
+    doneLine: "A Shapeshifter Pawn turns into whatever it takes.",
+  },
+};
+
+/** The pieces people get wrong most, for each of our games that has a lesson. */
+const GAME_LESSONS: Record<string, PieceId[]> = {
+  "builtin:menagerie-8": ["A", "Z", "S"],
+};
+
+export const lessonFor = (gameId: string): PieceLesson[] | null => GAME_LESSONS[gameId]?.map((id) => PIECE_LESSONS[id]) ?? null;
+
+/** The board as it stands. It has no kings, so nobody can win or lose on it. */
+export function lessonState(b: LessonBoard, own: PieceDef[] = []): GameState {
+  return initialStateFromDesign({
+    rows: b.rows,
+    cols: b.cols,
+    placements: b.pieces.map(([color, pieceId, r, c]) => ({ color, pieceId, r, c })),
+    reserves: { w: {}, b: {} },
+    customPieces: own,
+  });
+}
+
+/** The move a lesson waits for, or null while the piece can't make it. */
+export const lessonMove = (s: GameState, b: LessonBoard): Move | null =>
+  legalMovesFrom(s, b.from).find((m) => m.to.r === b.to.r && m.to.c === b.to.c) ?? null;
