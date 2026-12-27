@@ -224,10 +224,10 @@ export const DUNGEONS = [
       { pic: "3-cell", at: 7.4, from: [520, 700, 1.02], to: [560, 650, 1.19], say: "At dawn, you join the army of the dead." },
       { pic: "4-loose-bar", at: 11.1, from: [560, 690, 1.03], to: [600, 640, 1.2], say: "But one bar is loose." },
     ] },
-    // go: a real turn, played on the Easy board, which is the same every time. rest: turns go by until no guard is after you.
+    // go: a real turn, played on the Easy board, which is the same every time. The hero is tapped first, as in play. rest: turns go by until no guard is after you.
     // more: still the step before it, with the same words, and it goes on by itself.
     intro: [
-      { on: "go", at: [9, 1], say: "You're the Warrior. Tap the glowing bar" },
+      { on: "go", at: [9, 1], say: "This is you, the Warrior. Tap him, then the glowing bar" },
       { on: "light", say: "Guards only see what their lanterns light. Stay out of it" },
       { on: "go", at: [10, 2], say: "Pry your door open. A guard will hear it" },
       { on: "go", at: [9, 3], say: "Run to the next cell! You take 2 steps, he takes 1" },
@@ -444,7 +444,7 @@ export const DUNGEONS = [
     },
     // The first steps, on the board called first above.
     intro: [
-      { on: "go", by: "W", at: [9, 3], say: "Take the torch. Tap the glowing square" },
+      { on: "go", by: "W", at: [9, 3], say: "Tap the Warrior, then the torch to take it" },
       { on: "lamp", say: "Its light keeps hounds off for 12 turns" },
       { on: "hound", say: "A hound! Crouched, it's ready to jump" },
       { on: "go", by: "W", at: [9, 2], say: "Step closer, and the light drives it back" },
@@ -614,7 +614,7 @@ export const DUNGEONS = [
     },
     // The first steps, on the board called first above. Its soldiers stay where they are.
     intro: [
-      { on: "go", by: "W", at: [4, 2], say: "Take this soldier. Tap the glowing square" },
+      { on: "go", by: "W", at: [4, 2], say: "Tap the Warrior, then the glowing soldier" },
       { on: "bones", say: "He'll get up again, unless you stand on him" },
       { on: "go", by: "A", at: [1, 6], say: "Now your Archer. Shoot this one from here" },
       { on: "free", say: "Nobody's on him, so he's up in 5 turns" },

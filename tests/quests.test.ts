@@ -122,6 +122,11 @@ test("the intro's steps point at things on the board, in one short line each, an
   for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "torch", "lamp", "hound", "shield", "bridge", "bones", "free", "gate"]) expect(game).toContain(`${on}: s =>`);
 });
 
+test("practice starts the way a turn does: tap the hero, then the square", () => {
+  for (const q of DUNGEONS as any[]) { const first = q.intro?.[0]; if (first?.on === "go") expect(first.say).toMatch(/Tap (him|the Warrior), then/); }
+  expect(readFileSync("src/quests/frame/game.js", "utf8")).toContain("if (sel < 0) { sel = s; return draw(); } await lessonTurn();");
+});
+
 // ── The Escape: everybody has to get out ────────────────────────────────────
 const escape = DUNGEONS.find((d) => d.id === "the-escape")! as any;
 const escapes = escaped as Record<Level, number[]>;
