@@ -11,7 +11,7 @@ const BACKS = { easy: Infinity, normal: 2, hard: 0, impossible: 0 }, backsLeft =
 // ---- The clock. Seconds for a whole raid, change it here. A level that isn't listed has no clock. ----
 // It runs only while it's your turn and you can see the board: not while the enemies move, in a story moment,
 // in the intro, with a sheet or the app's share box open (the board is hidden then, see .clocked and .held) or while the page is in the background.
-const CLOCK = { hard: 8 * 60, impossible: 5 * 60 }; let left = Infinity;
+const CLOCK = { hard: 10 * 60, impossible: 5 * 60 }; let left = Infinity;
 const wind = () => { left = CLOCK[level] ? CLOCK[level] * 1000 : Infinity; };
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`; };
 /** 1 the heroes won, -1 they lost or the time is up, 0 still going. */
