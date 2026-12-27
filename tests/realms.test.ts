@@ -4,7 +4,7 @@ import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
 import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, onTheirOwn, questsIn, REALMS, waitsFor, closedBy, type Chapter } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, type Chapter } from "@/quests/realms";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
 const ids = QUESTS.map((q) => q.id);
@@ -89,11 +89,14 @@ test("quests open one by one, on a win in the one before, and a free one is open
   expect(waitsFor({ story: [q("not-yet"), q(a)] }, a, [])).toBeUndefined();
 });
 
-test("Dungeon Raid stays open to everyone, with its own card", () => {
+test("Dungeon Raid stays open to everyone", () => {
   expect(closedBy("dungeon-raid", [])).toBeUndefined();
-  expect(onTheirOwn(QUESTS).map((q) => q.id)).toContain("dungeon-raid");
-  // A quest without a card of its own is on a map.
-  for (const q of QUESTS) if (!onTheirOwn(QUESTS).includes(q)) expect(REALMS.some((r) => questsIn(r).includes(q))).toBe(true);
+});
+
+test("every realm and every quest has one card, a realm right before its first quest", () => {
+  const ids = cardsInOrder().map((c) => c.id);
+  expect([...ids].sort()).toEqual([...REALMS, ...QUESTS].map((x) => x.id).sort());
+  for (const r of REALMS) expect(ids[ids.indexOf(r.id) + 1]).toBe(questsIn(r)[0].id);
 });
 
 test("a realm can be liked and talked about like a quest, and leads to its map", () => {

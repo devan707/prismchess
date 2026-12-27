@@ -245,13 +245,13 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/map?s=new", "1. A new player's map", "Nothing won yet. The Escape glows. Play it from here and come back."],
-  ["/map?s=one", "2. After The Escape", "The path lights up, and Dungeon Raid is next."],
-  ["/map?s=both", "3. After both quests", "Everything there is so far."],
-  ["/map?s=now", "4. Your map as it stands", "What you really won on this copy."],
-  ["/players?as=3&to=/realms/dark-prism", "5. Like it and talk about it", "Signed in as a made-up player. The heart, comments and share are at the top right."],
+  ["/players?as=3&to=/lobby", "1. The new cards", "On the Play tab, all the way down. Signed in as a made-up player, so you can like and comment."],
+  ["/map?s=new", "2. A new player's map", "Nothing won yet. The Escape glows. Play it from here and come back."],
+  ["/map?s=one", "3. After The Escape", "The path lights up, and Dungeon Raid is next."],
+  ["/map?s=both", "4. After both quests", "Everything there is so far."],
+  ["/map?s=now", "5. Your map as it stands", "What you really won on this copy."],
   ["/map?s=locked", "6. A quest that isn't open yet", "Only to see the look: here Dungeon Raid is locked. In the game it stays open."],
-  ["/players?as=out&to=/lobby", "7. The Play tab", "Chess Quests is at the bottom, with the map's new card on top."],
+  ["/map?s=locked&to=/lobby", "7. The card of a quest that isn't open yet", "The same, on the Play tab."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
