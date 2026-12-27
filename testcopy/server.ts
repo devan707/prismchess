@@ -245,12 +245,11 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=out&to=/start?game=builtin:house-of-mirrors-8", "New: House of Mirrors' lesson", "Tap Play. The lesson opens instead of the guide."],
-  ["/players?as=out&to=/", "1. A first visit", "Your letter, then Home, as someone new sees them. The letter's first button goes to the lessons."],
-  ["/players?as=out&to=/learn", "2. Make your first piece", "The three lessons from the start. Finish the game or go back from it to see what's kept."],
-  ["/players?as=out&to=/start?game=builtin:menagerie-8", "3. Menagerie's lesson", "Tap Start. The lesson opens instead of the guide."],
-  ["/players?as=out&to=/create", "4. The Create page", "Where many new people land. The lessons are at the top."],
-  ["/help", "5. Help", "Where the lessons can be done again."],
+  ["/map?s=new", "1. A new player's map", "Nothing won yet. The Escape glows. Play it from here and come back."],
+  ["/map?s=one", "2. After The Escape", "The path lights up, and Dungeon Raid is next."],
+  ["/map?s=both", "3. After both quests", "Everything there is so far."],
+  ["/map?s=now", "4. Your map as it stands", "What you really won on this copy."],
+  ["/players?as=out&to=/lobby", "5. The Play tab", "Chess Quests is at the bottom, with the map's new card on top."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
@@ -404,6 +403,13 @@ Bun.serve<WsData>({
     }
     if (u.pathname === "/quiet-for") return new Response(`${Math.round((Date.now() - lastUse) / 1000)} ${lastPath}`);
     lastUse = Date.now(); lastPath = `${u.pathname} ${(req.headers.get("user-agent") ?? "").includes("Mobile") ? "phone" : "computer"}`;
+    // The realm's map with made-up wins, kept only in this browser. /map?s=new, one, both, or now for the real ones.
+    if (u.pathname === "/map") {
+      const s = u.searchParams.get("s") ?? "now", win = (quest: string, level: string) => ({ quest, level, moves: [1] });
+      const wins = s === "one" ? [win("the-escape", "normal")] : s === "both" ? [win("the-escape", "hard"), win("dungeon-raid", "easy")] : [];
+      const k = `"sb-"+location.hostname.split(".")[0]+"-auth-token"`;
+      return page(`<p>One moment…</p><script>${s === "now" ? "" : `localStorage.removeItem(${k});for(const q of ["the-escape","dungeon-raid"])localStorage.removeItem("pc:quest:"+q);localStorage.setItem("pc:questWins",${safe(JSON.stringify(wins))});`}location.replace(${safe(/^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to") : "/realms/dark-prism")})</script>`);
+    }
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
     if (u.pathname === "/players") return players(u);
