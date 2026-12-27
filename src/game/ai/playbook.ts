@@ -8,6 +8,8 @@
  * v1 → v2 migration runs once per browser; the legacy global blob is
  * dropped into whatever variant is loaded the first time the page boots.
  */
+import { normalizeLearned, type Learned } from "./learned";
+
 export interface OpeningBookEntry { plays: number; wins: number }
 export interface Playbook {
   lessons: string[];
@@ -19,6 +21,10 @@ export interface Playbook {
   /** Cloud-synced opening lines (per variant). Key = "pid@toRC|pid@toRC|...".
    *  Used to bias the AI toward openings that have won across all players. */
   openingBook?: Record<string, OpeningBookEntry>;
+  /** What practice taught it about this game. Kept apart from these lessons, in `training.ts`. */
+  trained?: Learned | null;
+  /** Better moves for positions it lost from. See `losses.ts`. */
+  replies?: Record<string, string>;
   /** How aggressively to apply cloud adjustments (0..1). Easy < Med < Hard. */
   cloudScale?: number;
 }
@@ -26,6 +32,8 @@ export interface Playbook {
 const V1_KEY = "menagerie.ai.playbook.v1";
 const V2_PREFIX = "menagerie.ai.playbook.v2:";
 const V3_PREFIX = "menagerie.ai.playbook.v3:";
+/** Notes which game an old set of lessons went to. */
+const MOVED_PREFIX = "menagerie.ai.playbook.moved:";
 const DEFAULT_VARIANT = "__default__";
 
 export const DEFAULT_PLAYBOOK: Playbook = {
@@ -74,6 +82,8 @@ export function normalizePlaybook(p: Partial<Playbook> | null | undefined): Play
   if (p.openingBook && typeof p.openingBook === "object") {
     base.openingBook = p.openingBook as Record<string, OpeningBookEntry>;
   }
+  if (p.replies && typeof p.replies === "object") base.replies = p.replies;
+  if (p.trained) base.trained = normalizeLearned(p.trained);
   if (typeof p.cloudScale === "number") {
     base.cloudScale = Math.max(0, Math.min(1, p.cloudScale));
   }
@@ -97,7 +107,12 @@ function migrateLegacyOnce(targetVariant: string): void {
     const tgtKey = keyFor(targetVariant);
     if (window.localStorage.getItem(tgtKey)) return; // already migrated
     const v2Key = V2_PREFIX + ((targetVariant ?? DEFAULT_VARIANT).trim() || DEFAULT_VARIANT);
-    const v2Raw = window.localStorage.getItem(v2Key) ?? window.localStorage.getItem(V1_KEY);
+    let v2Raw = window.localStorage.getItem(v2Key);
+    if (!v2Raw && !window.localStorage.getItem(MOVED_PREFIX + V1_KEY)) {
+      // The oldest lessons were for one game only, so just the first game gets them.
+      v2Raw = window.localStorage.getItem(V1_KEY);
+      if (v2Raw) window.localStorage.setItem(MOVED_PREFIX + V1_KEY, tgtKey);
+    }
     if (!v2Raw) return;
     let parsed: Partial<Playbook> | null = null;
     try { parsed = JSON.parse(v2Raw) as Partial<Playbook>; } catch { parsed = null; }
@@ -110,6 +125,26 @@ function migrateLegacyOnce(targetVariant: string): void {
 }
 
 const cache = new Map<string, Playbook>();
+
+/**
+ * Unsaved boards used to share lessons with every other board of the same size
+ * and number of pieces. Now each has its own. The first board that fits the old
+ * lessons gets a copy, and the old ones stay where they are.
+ */
+export function keepDraftLessons(from: string, to: string, pieces: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const store = window.localStorage;
+    const raw = store.getItem(keyFor(from));
+    if (!raw || store.getItem(keyFor(to)) || store.getItem(MOVED_PREFIX + from)) return;
+    const old = normalizePlaybook(JSON.parse(raw) as Partial<Playbook>);
+    if (Object.keys(old.pieceValueMultipliers).some((id) => !pieces.has(id))) return;
+    savePlaybook(old, to);
+    store.setItem(MOVED_PREFIX + from, to);
+  } catch {
+    /* storage is full or blocked: the board starts fresh */
+  }
+}
 
 /** Resolve current variant from session storage (set by the design loader). */
 function currentVariantKey(): string {
@@ -136,6 +171,18 @@ export function loadPlaybook(variantKey?: string): Playbook {
     const pb = { ...DEFAULT_PLAYBOOK };
     cache.set(vk, pb);
     return pb;
+  }
+}
+
+/** When a board is saved or shared, what the computer learned on it goes along. */
+export function copyLessons(from: string, to: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(keyFor(from));
+    if (raw && !window.localStorage.getItem(keyFor(to)))
+      savePlaybook(JSON.parse(raw) as Playbook, to);
+  } catch {
+    /* the saved game starts fresh */
   }
 }
 
