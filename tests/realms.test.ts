@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { QUESTS } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, questsIn, REALMS, type Chapter } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, onTheirOwn, questsIn, REALMS, waitsFor, closedBy, type Chapter } from "@/quests/realms";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
 const ids = QUESTS.map((q) => q.id);
@@ -65,4 +65,30 @@ test("the prism fills with every quest won, and never all the way while there's 
   expect(isOpen(open)).toBe(true);
   expect(lightOf(open, [ids[0]])).toBe(0.5);
   expect(lightOf(open, ["someone-else"])).toBe(0);
+});
+
+test("quests open one by one, on a win in the one before, and a free one is open to all", () => {
+  const [a] = ids, b = ids[1] ?? "b";
+  const q = (quest: string, free?: true) => ({ quest, picture, free }) as Chapter;
+  if (ids[1]) {
+    const inOrder = { story: [q(a), { open: true } as const, q(b)] };
+    expect(waitsFor(inOrder, a, [])).toBeUndefined();
+    expect(waitsFor(inOrder, b, [])?.id).toBe(a);
+    expect(waitsFor(inOrder, b, [a])).toBeUndefined();
+    // What somebody won or began while it was free stays theirs.
+    expect(waitsFor(inOrder, b, [b])).toBeUndefined();
+    expect(waitsFor(inOrder, b, [], [b])).toBeUndefined();
+    expect(waitsFor({ story: [q(a), q(b, true)] }, b, [])).toBeUndefined();
+    // A free one doesn't hold up the next.
+    expect(waitsFor({ story: [q(a, true), q(b)] }, b, [])).toBeUndefined();
+  }
+  // One that isn't in the game yet can't hold anything up.
+  expect(waitsFor({ story: [q("not-yet"), q(a)] }, a, [])).toBeUndefined();
+});
+
+test("Dungeon Raid stays open to everyone, with its own card", () => {
+  expect(closedBy("dungeon-raid", [])).toBeUndefined();
+  expect(onTheirOwn(QUESTS).map((q) => q.id)).toContain("dungeon-raid");
+  // A quest without a card of its own is on a map.
+  for (const q of QUESTS) if (!onTheirOwn(QUESTS).includes(q)) expect(REALMS.some((r) => questsIn(r).includes(q))).toBe(true);
 });

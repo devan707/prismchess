@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import fogPicture from "@/assets/realms/fog.webp";
 import prismDark from "@/assets/realms/prism-dark.webp";
 import prismLit from "@/assets/realms/prism-lit.webp";
-import { Check } from "@/components/icons";
+import { Check, Lock } from "@/components/icons";
 import { BackArrow } from "@/components/shell/PageBar";
 import { useAnimations } from "@/fx/prefs";
 import { cn } from "@/lib/utils";
 import { useQuestProgress } from "@/quests/progress";
 import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, questsIn, TILT, type Realm, type Square } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, questsIn, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
 
 // The map measures itself in cqw, a hundredth of its own width, so it looks the same on every screen.
 const U = 100 / COLS; // a square's width
@@ -24,7 +24,8 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const progress = useQuestProgress();
   const moves = useAnimations();
   const won = questsIn(realm).filter((q) => progress?.won[q.id]?.length).map((q) => q.id);
-  const next = progress && map.stops.find((s) => !won.includes(s.quest))?.quest;
+  const waits = (quest: string) => (progress?.sure ? waitsFor(realm, quest, won, progress.begun) : undefined);
+  const next = progress && map.stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
   const light = lightOf(realm, won);
 
   // A long map opens where the story goes on, or at its end. A short one only moves if that's out of sight.
@@ -60,11 +61,14 @@ export function RealmMap({ realm }: { realm: Realm }) {
               {[...map.stops].reverse().map((s) => {
                 const quest = questOf(s.quest)!, best = bestOf(progress?.won[s.quest]);
                 const { src, wide, tall, foot } = s.picture;
+                const place = { left: w((s.col + 0.5 - wide / 2) * U), width: w(wide * U), bottom: w((s.row + 1) * RH - 1.5 - (1 - foot) * wide * tall * U) };
+                // Still there to see, in the dark. The words under it say what opens it.
+                if (waits(s.quest)) return <img key={s.quest} src={src} alt="" draggable={false} width={600} height={Math.round(600 * tall)} className="absolute z-[1] h-auto brightness-[0.42] saturate-[0.35]" style={place} />;
                 return (
                   <Link key={s.quest} ref={s.quest === here ? spot : undefined} to="/quests/$id" params={{ id: s.quest }}
                     aria-label={`${quest.name}${best ? `, won on ${LEVEL_NAMES[best]}` : ""}`}
                     className="group absolute z-[1] block scroll-mb-44 scroll-mt-20 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                    style={{ left: w((s.col + 0.5 - wide / 2) * U), width: w(wide * U), bottom: w((s.row + 1) * RH - 1.5 - (1 - foot) * wide * tall * U) }}>
+                    style={place}>
                     <img src={src} alt="" draggable={false} width={600} height={Math.round(600 * tall)}
                       className={cn("block h-auto w-full transition group-hover:brightness-110 group-active:brightness-90", s.quest === next && "realm-next", s.quest === next && moves && "realm-breathes")} />
                   </Link>
@@ -72,13 +76,20 @@ export function RealmMap({ realm }: { realm: Realm }) {
               })}
               {map.fog.map((f) => <Fog key={f.from} {...f} moves={moves} />)}
               {map.stops.map((s) => {
-                const best = bestOf(progress?.won[s.quest]);
+                const best = bestOf(progress?.won[s.quest]), first = waits(s.quest);
+                const look = "absolute z-[3] -translate-x-1/2 whitespace-nowrap pb-2 pt-1 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10]";
+                const place = { left: w((s.col + 0.5) * U), top: `calc(100% - ${w(s.row * RH)})` };
+                const name = <span className="block font-display text-[clamp(14px,4.4cqw,18px)] font-bold leading-tight">{questOf(s.quest)!.name}</span>;
+                if (first) return (
+                  <div key={s.quest} className={cn(look, "text-[#c3ccd6]")} style={place}>
+                    {name}
+                    <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-tight"><Lock className="h-4 w-4" /> Win {first.name} first</span>
+                  </div>
+                );
                 // The picture's link says all this already, so the name is only one more place to tap.
                 return (
-                  <Link key={s.quest} to="/quests/$id" params={{ id: s.quest }} tabIndex={-1} aria-hidden
-                    className="absolute z-[3] -translate-x-1/2 whitespace-nowrap pb-2 pt-1 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10]"
-                    style={{ left: w((s.col + 0.5) * U), top: `calc(100% - ${w(s.row * RH)})` }}>
-                    <span className="block font-display text-[clamp(14px,4.4cqw,18px)] font-bold leading-tight">{questOf(s.quest)!.name}</span>
+                  <Link key={s.quest} to="/quests/$id" params={{ id: s.quest }} tabIndex={-1} aria-hidden className={look} style={place}>
+                    {name}
                     {best && <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-tight text-[#dfe5ec]"><Check className="h-4 w-4 text-[#a9dfc0]" /> Won on {LEVEL_NAMES[best]}</span>}
                   </Link>
                 );

@@ -8,9 +8,11 @@ export interface QuestProgress {
   won: Record<string, Level[]>;
   /** The quests somebody is in the middle of. */
   begun: string[];
+  /** False while a slow connection keeps the account waiting, so nothing gets called closed too soon. */
+  sure: boolean;
 }
 
-function here(badges: string[]): QuestProgress {
+function here(badges: string[], sure: boolean): QuestProgress {
   const waiting = waitingWins();
   return {
     won: Object.fromEntries(QUESTS.map((q) => {
@@ -18,6 +20,7 @@ function here(badges: string[]): QuestProgress {
       return [q.id, [...new Set([...on, ...off])]];
     })),
     begun: QUESTS.filter((q) => underway(q.id)).map((q) => q.id),
+    sure,
   };
 }
 
@@ -27,10 +30,10 @@ export function useQuestProgress(): QuestProgress | null {
   useEffect(() => {
     let alive = true;
     for (const q of QUESTS) bringOldRaid(q.id);
-    const show = (badges: string[]) => { if (alive) setProgress(here(badges)); };
+    const show = (badges: string[], sure = true) => { if (alive) setProgress(here(badges, sure)); };
     // A slow connection shows what this device knows first, and the rest when it comes.
-    const slow = setTimeout(show, 1500, []);
-    myBadges().then(show, () => show([])).finally(() => clearTimeout(slow));
+    const slow = setTimeout(show, 1500, [], false);
+    myBadges().then((b) => show(b), () => show([])).finally(() => clearTimeout(slow));
     return () => { alive = false; clearTimeout(slow); };
   }, []);
   return progress;
