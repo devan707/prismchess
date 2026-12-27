@@ -1,0 +1,40 @@
+import { beforeEach, expect, test } from "bun:test";
+import { finishedFirstGame, noteFinished } from "../src/lib/recent-games";
+import { hasPlayedBefore, markTutorialSeen } from "../src/lib/tutorial-state";
+import { readFileSync, statSync } from "node:fs";
+
+const kept = new Map<string, string>();
+const store = {
+  getItem: (k: string) => kept.get(k) ?? null,
+  setItem: (k: string, v: string) => void kept.set(k, String(v)),
+  removeItem: (k: string) => void kept.delete(k),
+};
+beforeEach(() => {
+  kept.clear();
+  Object.assign(globalThis, { localStorage: store, window: globalThis.window ?? globalThis });
+});
+
+test("the letter waits for a first finished game", () => {
+  expect(finishedFirstGame()).toBe(false);
+  markTutorialSeen("builtin:menagerie-8"); // read the rules, played nothing
+  expect(hasPlayedBefore()).toBe(true);
+  expect(finishedFirstGame()).toBe(false);
+  noteFinished();
+  expect(finishedFirstGame()).toBe(true);
+});
+
+test("someone who had finished games before this isn't greeted as new", () => {
+  store.setItem("pc:finishedGame", "1");
+  noteFinished();
+  expect(finishedFirstGame()).toBe(false);
+});
+
+test("the letter's words are the ones that were there", () => {
+  const letter = readFileSync(new URL("../src/components/intro/Intro.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  for (const line of ["You're one of the first people here. Thanks for showing up early.", "If you make something interesting, share it.", "the best things this app does next will come from you."]) expect(letter).toContain(line);
+});
+
+test("the welcome clip stays light enough for a phone", () => {
+  expect(statSync(new URL("../src/assets/welcome/clip.mp4", import.meta.url)).size).toBeLessThan(1_200_000);
+  expect(statSync(new URL("../src/assets/welcome/clip.webp", import.meta.url)).size).toBeLessThan(60_000);
+});
