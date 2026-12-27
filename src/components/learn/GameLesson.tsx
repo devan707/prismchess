@@ -6,7 +6,7 @@ import type { PieceLesson } from "@/game/lessons";
 import type { GameTutorial } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import { DoBoard } from "./DoBoard";
-import { BIG, LessonFrame } from "./LessonFrame";
+import { LessonFrame, TAP } from "./LessonFrame";
 
 /** Before the first game on one of our boards: its oddest pieces, each used once. */
 export function GameLesson({ id, name, design, guide, lessons, onStart }: {
@@ -32,19 +32,19 @@ export function GameLesson({ id, name, design, guide, lessons, onStart }: {
       skip="Skip to the game"
       onSkip={onStart}
       say={done ? l.doneTitle : l.title}
-      line={done ? l.doneLine : l.line}
+      line={done ? l.doneLine : other ? `It can go there too. ${l.line}` : l.line}
       footer={
         <>
           {done && (last
-            ? <Button className={BIG} onClick={onStart}><Play aria-hidden /> Start the game</Button>
-            : <Button className={BIG} onClick={next}>Next</Button>)}
+            ? <Button className={TAP} onClick={onStart}><Play aria-hidden /> Start the game</Button>
+            : <Button className={TAP} onClick={next}>Next</Button>)}
           <GuideButton id={id} name={name} design={design} guide={guide} done="Back to the lesson" label="Read the guide" />
         </>
       }
     >
       <DoBoard key={at} board={l.board} onDone={() => setDone(true)} onOther={() => setOther(true)} />
       <p className="px-1 text-[0.95rem] text-muted-foreground">
-        {done ? (last ? "Tap any other piece during the game to see what it does." : "") : other ? "It can go there too, but not this time." : l.note}
+        {done ? (last ? "Tap any other piece during the game to see what it does." : "") : l.note}
       </p>
     </LessonFrame>
   );

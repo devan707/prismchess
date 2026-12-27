@@ -52,3 +52,5 @@ export function LessonFrame({ title, at, of, skip = "Skip", onSkip, onBack, say,
 
 /** The one thing to press. */
 export const BIG = "h-14 w-full text-base font-bold [&_svg]:size-5";
+/** The same, while a lesson waits for it. */
+export const TAP = `${BIG} tap-me`;

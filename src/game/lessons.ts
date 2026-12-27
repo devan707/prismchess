@@ -27,7 +27,7 @@ export interface PieceLesson {
 export const PIECE_LESSONS: Record<string, PieceLesson> = {
   A: {
     title: "The Archer can shoot without moving.",
-    line: "Tap the red target to hit the black piece.",
+    line: "Tap the glowing piece to shoot it.",
     note: "The arrow flies over your own piece.",
     board: { rows: 5, cols: 5, pieces: [["w", "A", 1, 1], ["w", "S", 2, 2], ["b", "S", 3, 3]], from: { r: 1, c: 1 }, to: { r: 3, c: 3 } },
     doneTitle: "A hit, and it stayed where it was.",
@@ -35,14 +35,15 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
   },
   Z: {
     title: "The Assassin takes on its third step.",
-    line: "It needs two empty squares on the way. Go round the pawn and take the Archer.",
+    line: "Tap the glowing Archer. The Assassin goes round the pawn to take it.",
     board: { rows: 5, cols: 5, pieces: [["w", "Z", 0, 2], ["b", "S", 2, 2], ["b", "A", 3, 2]], from: { r: 0, c: 2 }, to: { r: 3, c: 2 } },
     doneTitle: "It went round the pawn.",
-    doneLine: "It always takes 3 steps, never in one straight line.",
+    doneLine: "It always takes 3 steps, never in one straight line. The first two squares must be empty.",
   },
   S: {
     title: "This pawn is a Shapeshifter.",
-    line: "It moves like a Pawn. Take the Dragon with it.",
+    line: "Tap the glowing Dragon to take it.",
+    note: "Until it takes something, it moves like a normal Pawn.",
     board: { rows: 5, cols: 5, pieces: [["w", "S", 1, 2], ["b", "D", 2, 3]], from: { r: 1, c: 2 }, to: { r: 2, c: 3 } },
     doneTitle: "It took a Dragon, so now it is one.",
     doneLine: "A Shapeshifter Pawn turns into whatever it takes.",
