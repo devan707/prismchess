@@ -71,7 +71,7 @@ async function openingScene(quest) {
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
 async function missionScene(quest, levels, pick, fresh) {
   if (fresh) for (const src of SHOTS(quest)) new Image().src = src;
-  const cells = quest.goal === "everyone", people = c => cells ? `<div class="cast cells">${pic(quest.hunt ? "road" : "cells")}</div>` : cast(c);
+  const cells = quest.goal !== undefined, people = c => cells ? `<div class="cast cells">${pic(quest.rise ? "gate" : quest.hunt ? "road" : "cells")}</div>` : cast(c);
   for (const n of Object.values(quest.faces ?? {})) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
   pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); }
