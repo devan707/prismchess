@@ -1,0 +1,170 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import fogPicture from "@/assets/realms/fog.webp";
+import prismDark from "@/assets/realms/prism-dark.webp";
+import prismLit from "@/assets/realms/prism-lit.webp";
+import { Check } from "@/components/icons";
+import { BackArrow } from "@/components/shell/PageBar";
+import { useAnimations } from "@/fx/prefs";
+import { cn } from "@/lib/utils";
+import { useQuestProgress } from "@/quests/progress";
+import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
+import { COLS, isOpen, lightOf, mapOf, questsIn, TILT, type Realm, type Square } from "@/quests/realms";
+
+// The map measures itself in cqw, a hundredth of its own width, so it looks the same on every screen.
+const U = 100 / COLS; // a square's width
+const RH = U * TILT; // and how tall it looks
+/** The hardest level won, if any. */
+const bestOf = (levels: Level[] = []): Level | undefined => LEVELS.filter((l) => levels.includes(l)).at(-1);
+const w = (n: number) => `${+n.toFixed(3)}cqw`;
+
+/** A realm's quests on one long map, the story going up. Always dark, like the quests themselves. */
+export function RealmMap({ realm }: { realm: Realm }) {
+  const map = useMemo(() => mapOf(realm), [realm]);
+  const progress = useQuestProgress();
+  const moves = useAnimations();
+  const won = questsIn(realm).filter((q) => progress?.won[q.id]?.length).map((q) => q.id);
+  const next = progress && map.stops.find((s) => !won.includes(s.quest))?.quest;
+  const light = lightOf(realm, won);
+
+  // A long map opens where the story goes on, or at its end.
+  const spot = useRef<HTMLAnchorElement>(null);
+  const known = !!progress;
+  useEffect(() => { if (known) spot.current?.scrollIntoView({ block: "center" }); }, [known]);
+  const here = next ?? map.stops.at(-1)?.quest;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-[#0c1113] text-[#f3f5f8] [color-scheme:dark]">
+      <div className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
+        {/* Stays at hand on a map longer than the screen. */}
+        <div className="sticky top-0 z-30 h-0">
+          <div className="absolute left-1 top-[calc(0.375rem+env(safe-area-inset-top))] rounded-full [&_a]:rounded-full [&_a]:text-[#f3f5f8] [&_a]:drop-shadow-[0_1px_3px_#000]"><BackArrow to="/lobby" /></div>
+        </div>
+        <header className="relative z-20 bg-[linear-gradient(#0c1113,#1f2640)] pt-[env(safe-area-inset-top)] text-center">
+          <Stars />
+          <h1 className="relative pt-3 font-display text-[21px] font-bold leading-tight tracking-wide">
+            <span className="block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf]">Realm</span>
+            {realm.name}
+          </h1>
+          <Prism light={light} />
+        </header>
+        <div className="relative grow [container-type:inline-size]">
+          {/* Under a short map on a tall screen, the country just goes on. */}
+          <div aria-hidden className="absolute inset-0 bg-repeat-y" style={{ backgroundImage: `url(${realm.country})`, backgroundSize: "100% auto", backgroundPosition: `left top ${w(-((((2 - map.rows) % 16) + 16) % 16) * RH)}` }} />
+          <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(#1f2640,rgb(31_38_64/0.62)_45%,transparent)]" />
+          <div className="relative" style={{ height: `calc(${w(map.rows * RH)} + 3.5rem + env(safe-area-inset-bottom))` }}>
+            <div className="absolute inset-x-0 top-0" style={{ height: w(map.rows * RH) }}>
+              <Path map={map} won={won} moves={moves} />
+              {/* The far ones first, so a near one stands in front. */}
+              {[...map.stops].reverse().map((s) => {
+                const quest = questOf(s.quest)!, best = bestOf(progress?.won[s.quest]);
+                const { src, wide, tall, foot } = s.picture;
+                return (
+                  <Link key={s.quest} ref={s.quest === here ? spot : undefined} to="/quests/$id" params={{ id: s.quest }}
+                    aria-label={`${quest.name}${best ? `, won on ${LEVEL_NAMES[best]}` : ""}`}
+                    className="group absolute z-[1] block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    style={{ left: w((s.col + 0.5 - wide / 2) * U), width: w(wide * U), bottom: w((s.row + 1) * RH - 1.5 - (1 - foot) * wide * tall * U) }}>
+                    <img src={src} alt="" draggable={false} width={600} height={Math.round(600 * tall)}
+                      className={cn("block h-auto w-full transition group-hover:brightness-110 group-active:brightness-90", s.quest === next && "realm-next", s.quest === next && moves && "realm-breathes")} />
+                  </Link>
+                );
+              })}
+              {map.fog.map((f) => <Fog key={f.from} {...f} moves={moves} />)}
+              {map.stops.map((s) => {
+                const best = bestOf(progress?.won[s.quest]);
+                // The picture's link says all this already, so the name is only one more place to tap.
+                return (
+                  <Link key={s.quest} to="/quests/$id" params={{ id: s.quest }} tabIndex={-1} aria-hidden
+                    className="absolute z-[3] -translate-x-1/2 whitespace-nowrap pb-2 pt-1 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10]"
+                    style={{ left: w((s.col + 0.5) * U), top: `calc(100% - ${w(s.row * RH)})` }}>
+                    <span className="block font-display text-lg font-bold leading-tight">{questOf(s.quest)!.name}</span>
+                    {best && <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-tight text-[#dfe5ec]"><Check className="h-4 w-4 text-[#a9dfc0]" /> Won on {LEVEL_NAMES[best]}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="pointer-events-none sticky bottom-0 z-20 -mt-24 bg-[linear-gradient(transparent,rgb(12_17_19/0.92)_55%,#0c1113)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10">
+        <div className="mx-auto flex h-13 max-w-[448px] items-center justify-center">
+          {next ? (
+            <Link to="/quests/$id" params={{ id: next }} className="prism-main pointer-events-auto flex h-full w-full items-center justify-center rounded-sm px-3 font-display text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+              {progress?.begun.includes(next) ? "Carry on" : "Play"} {questOf(next)!.name}
+            </Link>
+          ) : progress && (
+            <p className="text-[15px] text-[#b8c2cf]">{isOpen(realm) ? "More quests are on the way" : "You won every quest"}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const LIGHTS = ["#f0a9b4", "#efd2a0", "#a9dfc0", "#9ccbf0", "#c9b2f0"];
+
+/** Squares of the country's own chessboard. They light up from every quest that's won to the next. */
+function Path({ map, won, moves }: { map: ReturnType<typeof mapOf>; won: string[]; moves: boolean }) {
+  const squares = map.stops.flatMap((s, i): { at: Square; lit: boolean }[] => {
+    const lit = won.includes(s.quest);
+    return [[s.col, s.row] as Square, ...(map.legs[i] ?? [])].map((at) => ({ at, lit }));
+  });
+  let turn = 0;
+  return (
+    <div aria-hidden>
+      {squares.map(({ at: [c, r], lit }, i) => {
+        const place: CSSProperties = { left: w(c * U + 1.2), bottom: w(r * RH + 0.85), width: w(U - 2.4), height: w(RH - 1.7) };
+        const [a, b] = [LIGHTS[i % 5], LIGHTS[(i + 1) % 5]];
+        return (
+          <span key={`${c}-${r}`} className="absolute rounded-[3px] border border-[#aebccd]/40 bg-[#39424f] shadow-[0_2px_0_rgb(5_7_12/0.55)]" style={place}>
+            {lit && (
+              <span className={cn("absolute -inset-px rounded-[3px] border border-white/75", moves && "realm-lights")}
+                style={{ background: `linear-gradient(rgb(255 255 255/0.5), transparent 70%), linear-gradient(135deg, ${a}, ${b})`, boxShadow: `0 0 14px 2px ${a}99`, animationDelay: `${250 + 70 * turn++}ms` }} />
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Two banks sliding past each other. Each is two of the same picture side by side, so it never ends. */
+function Fog({ from, to, moves }: { from: number; to: number; moves: boolean }) {
+  const tall = (to - from) * RH * 1.75, bottom = ((from + to) / 2) * RH - tall / 2;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[2] overflow-hidden" style={{ bottom: w(bottom), height: w(tall) }}>
+      {[0, 1].map((k) => (
+        <div key={k} className={cn("absolute left-0 top-0 h-full bg-repeat-x", moves && "realm-drifts")}
+          style={{ width: w(320), backgroundImage: `url(${fogPicture})`, backgroundSize: `${w(160)} 100%`, ...(k ? { scale: "1 0.8", animationDirection: "reverse", animationDuration: "140s", backgroundPositionX: w(70), opacity: 0.9 } : {}) }} />
+      ))}
+    </div>
+  );
+}
+
+/** What the realm is named after. It fills with light from below as its quests are won. */
+function Prism({ light }: { light: number }) {
+  // The crystal takes up this part of its picture.
+  const line = 12 + light * 76;
+  const mask = light >= 1 ? undefined : `linear-gradient(to top, #000 ${line - 6}%, transparent ${line + 6}%)`;
+  return (
+    <div className="relative mx-auto h-[104px] w-[78px]" role="img" aria-label={light ? `The prism, ${Math.round(light * 100)}% lit` : "The prism, dark"}>
+      <span className="absolute left-1/2 top-1/2 h-52 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(217_204_255/0.85),rgb(158_203_240/0.3)_50%,transparent)] transition-opacity duration-1000" style={{ opacity: 0.12 + light * 0.75 }} />
+      <img src={prismDark} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
+      {light > 0 && <img src={prismLit} alt="" draggable={false} className="absolute inset-0 h-full w-full" style={{ maskImage: mask, WebkitMaskImage: mask }} />}
+    </div>
+  );
+}
+
+const STARS = (() => {
+  let n = 7;
+  const next = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 60 }, () => ({ x: next() * 412, y: next() * 150, r: 0.4 + next() * 0.8, o: 0.2 + next() * 0.6 }));
+})();
+
+function Stars() {
+  return (
+    <svg aria-hidden viewBox="0 0 412 150" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" fill="#dfe8ff">
+      {STARS.map((s, i) => <circle key={i} cx={+s.x.toFixed(1)} cy={+s.y.toFixed(1)} r={+s.r.toFixed(2)} opacity={+s.o.toFixed(2)} />)}
+    </svg>
+  );
+}

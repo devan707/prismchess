@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { RealmCard } from "@/components/realm/RealmCard";
 import { BadgePicture } from "@/components/badges/BadgePicture";
 import { Section } from "@/components/home/Section";
 import { ChevronRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { bringOldRaid, chestOf, LEVEL_NAMES, LEVELS, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
 import { myBadges } from "@/quests/keep";
+import { REALMS } from "@/quests/realms";
 import { waitingWins } from "@/quests/wins";
 
 /** One player against the computer, with a chest to win on each level. */
@@ -19,6 +21,7 @@ export function Quests() {
   return (
     <Section title="Chess Quests">
       <div className="grid gap-3 sm:grid-cols-2">
+        {REALMS.map((r) => <RealmCard key={r.id} realm={r} />)}
         {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
       </div>
     </Section>
