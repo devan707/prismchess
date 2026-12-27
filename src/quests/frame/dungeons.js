@@ -88,7 +88,7 @@ export const DUNGEONS = [
       " Wl....kc  ",
     ],
     guards: [
-      { is: "x", walk: [[1, 5]], look: [4] },
+      { is: "x", walk: [[1, 3], [1, 6]], look: [4], beam: true },
       { is: "s", walk: [[3, 6], [3, 3]] },
       { is: "s", walk: [[7, 6], [4, 6]] },
       { is: "s", walk: [[5, 3], [5, 5]] },
@@ -111,10 +111,10 @@ export const DUNGEONS = [
         ],
         guards: [
           { is: "x", walk: [[1, 3], [1, 6]], look: [4], beam: true },
+          { is: "x", walk: [[10, 6], [10, 4]], look: [0], beam: true },
           { is: "s", walk: [[4, 5], [7, 5]] },
           { is: "s", walk: [[7, 6], [4, 6]] },
           { is: "s", walk: [[4, 1], [4, 4]] },
-          { is: "s", walk: [[3, 3], [3, 6]] },
         ],
       },
       // On Hard they run 2 squares a turn once they see you, with the lantern held up, and see where you slip away to.
@@ -162,7 +162,7 @@ export const DUNGEONS = [
     tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards who run after you. 6 minute clock, no take backs." },
     menu: {
       easy: "Easy has 4 guards, and you can take back as often as you like.",
-      normal: "Medium is another puzzle, with 5 guards, and the Crossbowman shoots down the whole corridor. You get 2 take backs a game.",
+      normal: "Medium is another puzzle, with 5 guards. Two of them are Crossbowmen, one at each end of the corridor. You get 2 take backs a game.",
       hard: "Hard is another puzzle, with 6 guards who run 2 squares a turn once they see you. Two of them are Crossbowmen at the gate. There are no take backs, and you have 6 minutes. The clock runs only on your turns.",
     },
     story: {
@@ -204,7 +204,7 @@ export const DUNGEONS = [
       "Each guard walks the same round over and over. The arrow shows his next step, and tapping him shows the whole round.",
       "It's dark, and each guard carries a lantern. He sees only what it lights up. End your turn in his light and he comes after you. Walls and bars block it.",
       "A red ! means he sees you. You take 2 steps a turn and he takes 1, so run. Out of his light it turns into a ?. He walks to where he saw you last, looks around for 2 turns, and gives up. On Hard the guards run too.",
-      "On Medium and Hard the Crossbowman paces at the gate, and his light is one long line. If he aims at you, end your next turn out of that line, or he shoots.",
+      "The Crossbowman paces at one end of the corridor, and his light is one long line. If he aims at you, end your next turn out of that line, or he shoots. On Medium there is one at each end.",
       "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
       "A guard who falls is replaced through the gate 8 turns later.",
       "Your sword and the Archer: you choose which comes first. The gate opens once you have both.",
@@ -232,11 +232,11 @@ export const DUNGEONS = [
         "Once he sees you, he shoots the first hero in a straight line from him, 2 or 3 squares away, or steps 1 square diagonally.",
         "He can't hit a hero right next to him, and he has no shield, so rushing him works.",
         "Walls, bars and anyone standing in between stop his bolts."],
-        // How he is on the levels where he paces at the gate, see beam above.
-        beam: { short: "Paces at the gate. He sees and shoots along one long line.", hunt: "He's aiming! End your turn out of his line, or he shoots.", search: "You got out of his line. He lowers his crossbow.", lines: [
-          "He paces side to side at the gate. His lantern lights one long line, all the way down the corridor.",
+        // How he is on the levels where he paces, see beam above.
+        beam: { short: "Paces from side to side. He sees and shoots along one long line.", hunt: "He's aiming! End your turn out of his line, or he shoots.", search: "You got out of his line. He lowers his crossbow.", lines: [
+          "He paces side to side at one end of the corridor. His lantern lights one long line, all the way to the other end.",
           "End your turn in his line and he stops and aims. If you end your next turn there too, he shoots.",
-          "Get out of his line and he goes back to pacing. He never leaves the gate.",
+          "Get out of his line and he goes back to pacing. He never leaves his post.",
           "Walls, bars and anyone standing in between stop his bolts. He has no shield, so rush him from the side, or let the Archer shoot him."] } },
       door: { name: "The gate", short: "Get both heroes out here to win. It opens once you have your sword and the Archer.", lines: [
         "Both heroes have to go out here. The first one out is safe and waits for the other.",
