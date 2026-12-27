@@ -41,6 +41,8 @@ export const PAINTED = {
   noon: { file: "tale-begin-1-window" },
   study: { file: "tale-begin-2-brothers-room" },
   courtyard: { file: "tale-begin-3-courtyard" },
+  // Stands in for begin-5-hawk, which is still being painted.
+  hawk: { file: "tale-begin-4-raven", from: [660, 600, 1.18], to: [700, 560, 1.34] },
   ride: { file: "tale-begin-4-raven", from: [420, 620, 1.04], to: [660, 600, 1.18] },
   "long-1": { file: "tale-begin-video-1-prisms" },
   "long-2": { file: "tale-begin-video-2-day-and-night" },
@@ -66,7 +68,7 @@ export const TALES = {
   "the-road": {
     start: [{ pic: "road", lines: [["princess", "My father took this road."], ["warrior", "Then so do we. Stay in the light."]] }],
     shield: [{ pic: "shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell. I'm getting it back."]] }],
-    late: [{ pic: "late", lines: [["wizard", "A hawk brought me your message."], ["warrior", "You're late."], ["wizard", "I know."]] }],
+    late: [{ pic: "late", lines: [["wizard", "A hawk brought me your message."], ["princess", "My hawk found you."], ["warrior", "You're late."], ["wizard", "I know."]] }],
     won: [{ pic: "across", lines: [["princess", "Will they come after us?"], ["wizard", "Not tonight. Make a fire."], ["warrior", "Good. There's something I have to tell you both."]] }],
   },
   "the-gate": {
@@ -120,6 +122,7 @@ export const TALES = {
       { pic: "study", lines: [["king", "Then I'll bring it back. Send for the Wizard, brother."], ["brother", "My raven leaves tonight."]] },
       { pic: "courtyard", lines: [["queen", "Come home before dark."], ["king", "Daughter, stay by your mother."], ["king", "Warrior, keep them both safe."]] },
       { pic: "ride", lines: [[QUIET]] },
+      { pic: "hawk", lines: [["princess", "His raven never left."], ["princess", "Find the Wizard."]] },
     ],
   },
   campfire: {
