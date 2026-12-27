@@ -198,7 +198,8 @@ function nearest(e) {
 }
 /** Why the Warrior can't take the enemy on s, when he looks close enough, or "". */
 let refused = -1; function whyNot(s) {
-  const V = shown(), from = step ? step.mid : sel; if (sel < 0 || G.b[sel] !== D.WAR || !(V.b[s] > 3) || D.dist[from][s] > (step ? 1 : 2) || marks().has(s)) return "";
+  const V = shown(), from = step ? step.mid : sel, steps = step ? 1 : 2; if (sel < 0 || G.b[sel] !== D.WAR || !(V.b[s] > 3) || Math.max(Math.abs(s % 11 - from % 11), Math.abs((s / 11 | 0) - (from / 11 | 0))) > steps || marks().has(s)) return "";
+  if (D.dist[from][s] > steps) return "He's too many steps away. There's a wall between you";
   if (D.kindOf(V.b[s]) === D.WAR) return "His shield stops you from here. Get beside him or behind him";
   return "You can't reach him from here this turn";
 }
