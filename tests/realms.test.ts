@@ -168,8 +168,10 @@ test("the beginning gives nobody a reason to doubt the king's brother", () => {
   expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
   // He's trusted, and he rides along. The last card is the two of them riding out.
   expect(said).toContain("The king trusted his brother to guard it.");
-  expect(cards.map((c) => c.pic)).toEqual(["noon", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
+  expect(cards.map((c) => c.pic)).toEqual(["noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
   expect(cards.some((c) => c.past)).toBe(false);
+  // Before the goodbyes it's clear where they're going, and that both of them go.
+  expect(JSON.stringify(cards[0])).toMatch(/ride with me, brother.*dragon to kill.*I'll bring the dark one/);
   // Between the beginning and the campfire nobody says a word against him either.
   expect(JSON.stringify([TALES["the-escape"], TALES["the-road"]])).not.toMatch(/uncle|brother|raven/i);
 });
