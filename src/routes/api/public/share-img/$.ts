@@ -59,7 +59,7 @@ export const Route = createFileRoute("/api/public/share-img/$")({
     handlers: {
       GET: async ({ params }) => {
         const m = /^([vgpm])\/([A-Za-z0-9_-]{1,120})\.png$/.exec(params._splat ?? "");
-        const plain = () => new Response(null, { status: 302, headers: { Location: "/og-banner.jpg?v=3", "Cache-Control": "public, max-age=300" } });
+        const plain = () => new Response(null, { status: 302, headers: { Location: "/og-banner.jpg?v=4", "Cache-Control": "public, max-age=300" } });
         if (!m) return plain();
         try {
           const card = await cardFor(m[1], m[2]);

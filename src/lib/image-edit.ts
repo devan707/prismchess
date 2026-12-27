@@ -7,7 +7,7 @@ const WORK_SIZE = 900;
 export type Box = { x: number; y: number; w: number; h: number };
 
 /** Read a photo or drawing and bring it down to a size a phone can work with. */
-export async function openPicture(file: File): Promise<HTMLCanvasElement> {
+export async function openPicture(file: File, most = WORK_SIZE): Promise<HTMLCanvasElement> {
   if (file.size > 30_000_000) throw new Error("That picture is too big. Try one under 30 MB.");
   const url = URL.createObjectURL(file);
   try {
@@ -18,7 +18,7 @@ export async function openPicture(file: File): Promise<HTMLCanvasElement> {
       el.src = url;
     });
     if (img.naturalWidth < 40 || img.naturalHeight < 40) throw new Error("That picture is too small. Try a bigger one.");
-    const k = Math.min(1, WORK_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+    const k = Math.min(1, most / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
@@ -158,6 +158,23 @@ export function drawView(
   const k = W / f.w;
   ctx.drawImage(src, -f.x * k, -f.y * k, src.width * k, src.height * k);
   ctx.restore();
+}
+
+/** The whole picture, brought down to `most` on its longest side, as a JPEG light enough to send. */
+export async function wholePicture(file: File, most: number): Promise<Blob> {
+  const src = await openPicture(file, most);
+  const out = document.createElement("canvas");
+  out.width = src.width; out.height = src.height;
+  const ctx = out.getContext("2d");
+  if (!ctx) throw new Error("Your browser can't edit pictures.");
+  // A JPEG has no see-through parts, so those turn white.
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(src, 0, 0);
+  for (const quality of [0.86, 0.7, 0.5, 0.3]) {
+    const blob = await new Promise<Blob | null>((done) => out.toBlob(done, "image/jpeg", quality));
+    if (blob && blob.size <= 950_000) return blob;
+  }
+  throw new Error("That picture is too big. Try a smaller one.");
 }
 
 export async function exportView(

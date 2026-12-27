@@ -17,6 +17,11 @@ export const savePushSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SubscriptionInput.parse(i))
   .handler(async ({ data, context }) => {
+    // One address is one device. If someone else used it before, their news stops coming here.
+    // Knowing its secret proves it's this device.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("push_subscriptions").delete().eq("endpoint", data.endpoint).eq("auth", data.auth).neq("user_id", context.userId);
+    const { data: had } = await context.supabase.from("push_subscriptions").select("id").eq("endpoint", data.endpoint).maybeSingle();
     const { error } = await context.supabase
       .from("push_subscriptions")
       .upsert(
@@ -31,7 +36,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
         { onConflict: "endpoint" },
       );
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return { ok: true, isNew: !had };
   });
 
 export const deletePushSubscription = createServerFn({ method: "POST" })

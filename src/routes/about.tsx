@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ExternalLink, Heart } from "@/components/icons";
 import { AppShell } from "@/components/shell/AppShell";
+import { VersionLine } from "@/components/shell/VersionLine";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CODE_URL, MAKER_URL, SUPPORT_URL } from "@/lib/about";
@@ -32,6 +33,7 @@ function About() {
         <p className="border-t pt-4">Are you a developer? The code is open on GitHub, and collaborators are welcome.</p>
         <Out to={CODE_URL} variant="secondary">Help on GitHub</Out>
       </Card>
+      <div className="mt-3"><VersionLine /></div>
     </AppShell>
   );
 }

@@ -1,0 +1,15 @@
+/** Topics a message can also be posted in the forum about. The rest always stays private. */
+const PUBLIC_TOPICS = ["bug", "idea"];
+export const canGoPublic = (topic: string) => PUBLIC_TOPICS.includes(topic);
+
+/** Takes email addresses out of a text other people will read. */
+export const blankEmails = (text: string) =>
+  text.replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+/gu, "[email hidden]");
+
+/** A first title for the forum, from the start of the message. They can change it. */
+export function titleFrom(message: string): string {
+  const first = blankEmails(message).trim().split(/\n|(?<=[.!?])\s/)[0].trim().replace(/\.$/, "");
+  if (first.length <= 80) return first;
+  const cut = first.slice(0, 80);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : 79)}…`;
+}

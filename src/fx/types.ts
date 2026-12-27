@@ -19,7 +19,26 @@ export type AttackFx =
   | "chomp"
   | "shark"
   | "fire"
-  | "burst";
+  | "burst"
+  | "snowball";
+
+/** How a captured piece leaves the board. Stored by name too. */
+export type Exit =
+  | "fall"
+  | "shatter"
+  | "crumble"
+  | "frost"
+  | "ash"
+  | "burn"
+  | "dissolve"
+  | "sink"
+  | "swallow";
+
+/** What a maker can pick for captured pieces. "none" = gone at once. */
+export type CaptureStyle = Exit | "none";
+
+/** What a piece can sound like as it moves. */
+export type MoveSound = "jingle";
 
 /** `PieceDef.fx`. Plain JSON. Leave a field out to get the usual animation. */
 export interface PieceFx {
@@ -27,4 +46,8 @@ export interface PieceFx {
   shot?: AttackFx;
   /** When it captures by moving onto the square. */
   capture?: AttackFx;
+  /** What becomes of the pieces it takes. Left out = it goes with the attack. */
+  exit?: CaptureStyle;
+  /** Heard whenever it moves. */
+  move?: MoveSound;
 }

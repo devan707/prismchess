@@ -6,6 +6,7 @@ import { Avatar } from "@/components/forum/parts";
 import { UserPlus } from "@/components/icons";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 import { Button } from "@/components/ui/button";
+import { useGuestsOn } from "@/hooks/useGuestsOn";
 import type { Person } from "@/lib/home";
 import { offerRematch } from "@/lib/multiplayer.functions";
 import { openOrCreateDmThread } from "@/lib/social.functions";
@@ -16,12 +17,13 @@ const CARD = "prism-panel flex w-44 shrink-0 snap-start flex-col gap-3 rounded-x
 /** People to play again, and a link for someone new. */
 export function People({ people }: { people: Person[] }) {
   const [inviting, setInviting] = useState(false);
+  const guestsOn = useGuestsOn();
   const box = <CreateChallengeDialog open={inviting} onOpenChange={setInviting} defaultVisibility="link" lockVisibility />;
   if (!people.length) {
     return (
       <Section title="Play a friend">
         <div className="prism-panel flex items-center justify-between gap-3 rounded-xl border p-4">
-          <p className="text-sm text-muted-foreground">Send a link. They don't need an account.</p>
+          <p className="text-sm text-muted-foreground">{guestsOn ? "Send a link. They don't need an account." : "Send a link and play each other."}</p>
           <Button variant="outline" onClick={() => setInviting(true)}><UserPlus /> Invite</Button>
         </div>
         {box}
@@ -33,7 +35,7 @@ export function People({ people }: { people: Person[] }) {
       <Row>
         {people.slice(0, 8).map((p) => <PersonCard key={p.id} person={p} />)}
         <div className={CARD}>
-          <Who name="Someone new" line="No account needed" face={<UserPlus className="h-4 w-4" />} />
+          <Who name="Someone new" line={guestsOn ? "No account needed" : "Invite them by link"} face={<UserPlus className="h-4 w-4" />} />
           <Button variant="outline" className="mt-auto" onClick={() => setInviting(true)}>Send a link</Button>
         </div>
       </Row>

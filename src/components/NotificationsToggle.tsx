@@ -33,8 +33,7 @@ export function NotificationsToggle({ variant = "button" }: Props) {
           });
           return;
         }
-        await enable();
-        toast.success("Notifications on");
+        if ((await enable()) === "granted") toast.success("Notifications on");
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't update notifications");

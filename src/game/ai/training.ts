@@ -62,6 +62,8 @@ export function boardCode(design: Design): string {
     p.options,
     p.special,
     p.royal,
+    p.facesForward,
+    p.immobile,
   ]);
   const text = JSON.stringify(
     [
@@ -138,10 +140,25 @@ export function learnedFor(
   };
 }
 
-/** Saving or sharing a game takes its training along. Newer training replaces older. */
+/**
+ * Saving or sharing a game takes its training along. Saving over a game that has trained more
+ * on this same board keeps that training, and nothing learned from a lost game is dropped.
+ */
 export function copyTraining(from: string, to: string): void {
   const t = read(from);
-  if (t && (t.learned || t.speed.games || t.losses)) saveTraining(to, t);
+  if (!t || !(t.learned || t.speed.games || t.losses)) return;
+  const there = read(to);
+  if (!there) return saveTraining(to, t);
+  const ahead =
+    there.board === t.board &&
+    (t.learned ? !!there.learned && there.speed.games > t.speed.games : !!there.learned);
+  saveTraining(to, {
+    ...(ahead ? there : t),
+    learned: ahead ? there.learned : (t.learned ?? there.learned),
+    proof: ahead ? there.proof : t.learned ? t.proof : there.proof,
+    replies: { ...there.replies, ...t.replies },
+    losses: Math.max(there.losses, t.losses),
+  });
 }
 
 export function forgetTraining(id: string): void {

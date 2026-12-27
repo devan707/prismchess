@@ -68,23 +68,36 @@ export const recordCreationPlays = createServerFn({ method: "POST" })
       .object({
         pieceDefIds: z.array(z.string().regex(/^u:[a-z0-9]{1,20}$/)).max(40),
         gameId: z.string().uuid().nullable(),
+        builtinId: z.string().regex(/^[a-z0-9-]{1,60}$/).nullable().optional(),
       })
       .parse(i),
   )
   .handler(async ({ data }) => {
-    if (data.pieceDefIds.length === 0 && !data.gameId) return { ok: true };
-    const { withinVisitorLimit } = await import("./rate-limit.server");
+    if (data.pieceDefIds.length === 0 && !data.gameId && !data.builtinId) return { ok: true };
+    const { visitorMark, withinVisitorLimit } = await import("./rate-limit.server");
     if (!(await withinVisitorLimit("plays", 30, 3600))) return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { signedInUserId } = await import("./signed-in-user.server");
     const player = await signedInUserId();
+    // The number on the cards.
+    const { data: makers, error: counted } = await supabaseAdmin.rpc("count_play_for_makers", {
+      _who: player ?? visitorMark(), _player: player, _game_id: data.gameId, _builtin_id: data.builtinId ?? null, _piece_def_ids: data.pieceDefIds,
+    });
+    if (counted) console.warn("[plays] not counted:", counted.message);
+    if (makers?.length) {
+      const { refreshMaker } = await import("./levels.server");
+      for (const m of makers) {
+        const { error: untold } = await supabaseAdmin.rpc("notice_plays", { _maker: m.maker, _kind: m.kind, _name: m.name, _link: m.link });
+        if (untold) console.warn("[plays] notice failed:", untold.message);
+        await refreshMaker(m.maker).catch((e) => console.warn("[levels] not counted:", (e as Error).message));
+      }
+    }
+    if (data.pieceDefIds.length === 0 && !data.gameId) return { ok: true };
     const { error } = await supabaseAdmin.rpc("record_creation_plays", {
       _piece_def_ids: data.pieceDefIds,
       _game_id: data.gameId,
       _player: player,
     });
     if (error) throw new Error(error.message);
-    const { noticePlays } = await import("./made-notices.server");
-    await noticePlays(data.pieceDefIds, data.gameId, player).catch((e) => console.warn("[plays] notice failed:", (e as Error).message));
     return { ok: true };
   });

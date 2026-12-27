@@ -4,8 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { parseTimeControl } from "@/lib/chess-setup";
 import { shortTimeControl } from "@/lib/time-control";
 import { Button } from "@/components/ui/button";
+import { canPutBack, myTap } from "@/lib/home";
 import { listMyMatches } from "@/lib/multiplayer.functions";
-import { useOpenChallenges } from "@/components/multiplayer/useOpenChallenges";
+import { ChallengeDetails } from "@/components/multiplayer/ChallengeDetails";
+import { useOpenChallenges, type Challenge } from "@/components/multiplayer/useOpenChallenges";
 import { CreateChallengeDialog } from "@/components/multiplayer/CreateChallengeDialog";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
@@ -31,7 +33,9 @@ function TimeControlLabel({ tc }: { tc: string }) {
 
 function LobbyPage() {
   const fetchMine = useServerFn(listMyMatches);
-  const { open, refresh: refreshOpen, join, cancel, busy } = useOpenChallenges();
+  const lobby = useOpenChallenges();
+  const { open, refresh: refreshOpen, join, cancel, busy } = lobby;
+  const [looking, setLooking] = useState<Challenge | null>(null);
   const [mine, setMine] = useState<MyMatch[]>([]);
 
   const refreshMine = useCallback(async () => {
@@ -48,8 +52,9 @@ function LobbyPage() {
   }, [refreshMine]);
 
   const readyMine = mine.filter((m) => m.status === "ready_check");
-  const activeMine = [...readyMine, ...mine.filter((m) => m.status === "active" || m.status === "open")];
-  const finishedMine = mine.filter((m) => m.status === "finished" || m.status === "aborted");
+  const down = mine.filter((m) => canPutBack(m));
+  const activeMine = [...readyMine, ...mine.filter((m) => m.status === "active" || m.status === "open"), ...down];
+  const finishedMine = mine.filter((m) => (m.status === "finished" || m.status === "aborted") && !down.includes(m));
 
   return (
     <AppShell title="Online games" back="/lobby" actions={<CreateChallengeButton onCreated={refresh} />}>
@@ -57,7 +62,7 @@ function LobbyPage() {
         {activeMine.length > 0 && (
           <section className="space-y-2">
             <h2 className="title-section">Your games</h2>
-            {readyMine.length > 0 && <p className="px-1 text-sm text-muted-foreground">Someone is waiting to play you. Open the game and tap Ready.</p>}
+            {readyMine.some(myTap) && <p className="px-1 text-sm text-muted-foreground">Someone is waiting to play you. Open the game and tap Ready.</p>}
             {activeMine.map((m) => <MyMatchRow key={m.id} m={m} />)}
           </section>
         )}
@@ -72,7 +77,7 @@ function LobbyPage() {
             <Card>
               <ul className="divide-y">
                 {open.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 p-3">
+                  <li key={c.id} className="flex items-center gap-2 p-3">
                     <div className="min-w-0 flex-1">
                       <h3 className="title-card truncate">{c.game}</h3>
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -81,8 +86,9 @@ function LobbyPage() {
                         <span>{c.mine === (c.color === "b") ? "You play White" : "You play Black"}</span>
                       </div>
                     </div>
+                    <Button variant="outline" className="px-3" onClick={() => setLooking(c)} aria-label={`Details of ${c.game}`}>Details</Button>
                     {c.mine ? (
-                      <Button variant="ghost" onClick={async () => { await cancel(c); void refreshMine(); }}>Cancel</Button>
+                      <Button variant="ghost" className="px-3" onClick={async () => { await cancel(c); void refreshMine(); }}>Cancel</Button>
                     ) : (
                       <Button disabled={busy !== null} onClick={() => join(c)}>Join</Button>
                     )}
@@ -103,6 +109,7 @@ function LobbyPage() {
           </section>
         )}
       </div>
+      {looking && <ChallengeDetails challenge={looking} lobby={lobby} onClose={() => setLooking(null)} />}
     </AppShell>
   );
 }
@@ -117,18 +124,20 @@ function MyMatchRow({ m }: { m: MyMatch }) {
         : m.result === myColor
           ? "You won"
           : "You lost"
+      : canPutBack(m)
+        ? "Put it back up"
       : m.status === "aborted"
         ? "Not played"
       : m.status === "open"
         ? "Waiting"
       : m.status === "ready_check"
-        ? "Ready to start"
+        ? (myTap(m) ? "Tap Ready" : "About to start")
         : (m.turn === myColor ? "Your move" : "Their move");
   return (
     <Link
       to="/multiplayer/$matchId"
       params={{ matchId: m.id }}
-      className={`prism-panel block rounded-xl border p-3 transition hover:border-foreground/40 ${m.status === "ready_check" ? "prism-edge" : ""}`}
+      className={`prism-panel block rounded-xl border p-3 transition hover:border-foreground/40 ${m.status === "ready_check" && myTap(m) ? "prism-edge" : ""}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

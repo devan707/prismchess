@@ -7,7 +7,7 @@ import { hasFinishedGame } from "@/lib/recent-games";
 export type { MyStart };
 
 /** The reminders that come once. Closed is closed, on every device. */
-export type Reminder = "start" | "first-game" | "first-piece" | "first-post" | "your-move";
+export type Reminder = "start" | "first-game" | "first-piece" | "first-post" | "notify" | "notify-again";
 
 const KEY = (userId: string) => `pc:closedReminders:${userId}`;
 
@@ -35,6 +35,12 @@ export async function closeReminder(which: Reminder): Promise<void> {
   await supabase.auth.updateUser({ data: { closed_reminders: list } }).catch(() => {});
 }
 
+/** Who is signed in, and which one-time reminders they closed. Null without an account. */
+export async function closedReminders(): Promise<{ userId: string; closed: string[] } | null> {
+  const user = await getAccountUser();
+  return user && { userId: user.id, closed: [...closedOnAccount(user), ...closedHere(user.id)] };
+}
+
 export interface Progress extends MyStart { closed: string[] }
 
 /** Null for a visitor, a guest, and an account that hasn't finished setup. Nobody
@@ -55,16 +61,15 @@ export function startSteps(p: MyStart, playedHere = hasFinishedGame()): { id: St
     { id: "picture", label: "Add a picture", done: p.picture },
     { id: "game", label: "Play your first game", done: p.games > 0 || playedHere },
     { id: "piece", label: "Make a piece", done: p.pieces > 0 },
-    { id: "post", label: "Say hi in the community", done: p.posts > 0 },
+    { id: "post", label: "Say hi in the forum", done: p.posts > 0 },
   ];
 }
 
 /** Whether a one-time reminder fits right now. A game or piece counts as soon as
  *  it's saved, so the first one may already be there. */
-export function reminderFits(which: Exclude<Reminder, "start">, p: Progress | null): boolean {
+export function reminderFits(which: Exclude<Reminder, "start" | "notify" | "notify-again">, p: Progress | null): boolean {
   if (!p || p.closed.includes(which)) return false;
   if (which === "first-game") return p.games <= 1;
   if (which === "first-piece") return p.pieces <= 1;
-  if (which === "your-move") return true;
   return p.posts === 0;
 }

@@ -1,6 +1,10 @@
+import { buildDiagram } from "@/components/chess/diagrams";
+import { MoveDiagram } from "@/components/chess/MoveDiagram";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { HowItMoves } from "@/components/pieces/HowItMoves";
 import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import type { PieceDef } from "@/game/types";
 
 interface Props {
@@ -20,7 +24,7 @@ interface Props {
 
 /**
  * Reusable card showing a custom piece's glyph, technical movement diagram,
- * AI-generated movement summary, and (optionally) the author's description.
+ * how it moves in plain words, and (optionally) the author's description.
  * Used in the piece detail page, the in-design library panel info popup,
  * and the in-game tutorial.
  */
@@ -50,7 +54,7 @@ export function PieceInfoView({
             <h3 className="title-card truncate">{name}</h3>
             <PieceWorthBadge id={def.id} def={def} />
           </div>
-          {!hideDescription && description && (
+          {!hideDescription && description && !PIECE_LIBRARY[def.id] && (
             <p className="text-sm text-foreground/90 mt-1">{description}</p>
           )}
         </div>
@@ -59,8 +63,8 @@ export function PieceInfoView({
       <div className="space-y-3">
         <h4 className="title-card">How it moves</h4>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <PieceReachPreview def={def} size={previewSize} />
-          {movementSummary && <p className="flex-1 whitespace-pre-wrap text-sm leading-relaxed">{movementSummary}</p>}
+          {PIECE_LIBRARY[def.id] && buildDiagram(def.id) ? <MoveDiagram id={def.id} maxSize={220} /> : <PieceReachPreview def={def} size={previewSize} />}
+          <HowItMoves def={def} summary={movementSummary} />
         </div>
       </div>
     </div>

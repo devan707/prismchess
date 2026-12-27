@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { listDmThreads } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +40,7 @@ function MessagesLayout() {
 
   return (
     <AppShell title={threadId ? name : "Messages"} back={threadId ? "/messages" : "/more"} width="wide" className="px-0 pb-14 pt-0 sm:px-0">
-      <div className="grid md:h-[calc(100dvh-7rem)] md:grid-cols-[18rem_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] md:h-[calc(100dvh-7rem)] md:grid-cols-[18rem_minmax(0,1fr)]">
         {/* A phone shows the list or one conversation, never both. */}
         <aside className={`md:block md:overflow-y-auto md:border-r ${threadId ? "hidden" : ""}`}>
           {loading ? (
@@ -59,7 +60,7 @@ function MessagesLayout() {
                     className="flex min-h-16 items-center gap-3 px-3 py-2 hover:bg-accent/50"
                   >
                     <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-lg">
-                      {t.other.avatar ?? t.other.username[0]?.toUpperCase()}
+                      <AvatarFace avatar={t.other.avatar} name={t.other.username} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{t.other.display_name ?? t.other.username}</span>

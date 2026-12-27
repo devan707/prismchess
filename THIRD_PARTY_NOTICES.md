@@ -1,6 +1,13 @@
 # Third-party notices
 
-Prism Chess is under the MIT license (see `LICENSE`). One program shipped with it is not:
+Prism Chess is under the MIT license (see `LICENSE`). These parts come from others:
+
+## Three.js 0.170 (MIT)
+
+- **What:** draws the 3D board. It's installed from npm (`three`) and only loads when
+  someone opens the 3D board.
+- **License:** MIT, copyright 2010 to 2024 three.js authors. Source:
+  https://github.com/mrdoob/three.js
 
 ## Stockfish 19 (GNU GPL v3)
 
@@ -24,3 +31,21 @@ into the game. Please keep it that way:
 - If you replace the engine, replace the source archive with the matching version and
   update `public/engine/README.txt`.
 - If you change the engine, publish your changed source too.
+
+## Opening names from Lichess (CC0, public domain)
+
+- **What:** 3,865 named openings, packed into `src/game/chess/openings.ts` (about 12 KB
+  zipped). The computer's lower levels open from it, and the review calls these moves
+  "Book".
+- **License:** CC0, so nothing is asked in return. Source:
+  https://github.com/lichess-org/chess-openings
+- **To refresh it:** `bun scripts/opening-book.ts <folder with a.tsv to e.tsv>`.
+
+## Instrument recordings from Versilian Studios (CC0, public domain)
+
+- **What:** the music of the signature games, in `src/assets/music/signature`, was
+  written for Prism Chess and is played with recorded notes from two libraries:
+  VSCO 2 Community Edition and the Versilian Community Sample Library. The recordings
+  themselves aren't in this repository.
+- **License:** CC0, so nothing is asked in return. Sources:
+  https://github.com/sgossner/VSCO-2-CE and https://github.com/sgossner/VCSL

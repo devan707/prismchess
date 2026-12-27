@@ -13,6 +13,7 @@ import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
+import type { MoveOption } from "../customMovement";
 import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf } from "./core";
 
 let seed = Number(process.argv[3] ?? 1) | 0 || 1;
@@ -24,6 +25,19 @@ const rnd = () => {
 };
 const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
 
+/** Goes a set distance or not at all, and only when nothing is in the way. */
+const exactly = (
+  dir: "any-orth" | "any-diag" | "any-8" | "N" | "NE",
+  distance: number,
+  over: Partial<MoveOption> = {},
+): MoveOption => ({
+  kind: "move-or-capture",
+  condition: "none",
+  steps: [
+    { direction: { kind: "absolute", dir }, distance, jumps: false, captures: true, exact: true },
+  ],
+  ...over,
+});
 const BASE_PIECES: PieceDef[] = [
   {
     id: "u:zebra",
@@ -131,6 +145,30 @@ const BASE_PIECES: PieceDef[] = [
       },
     ],
   },
+  { id: "u:strider", name: "Strider", glyph: "s", options: [exactly("any-orth", 2)] },
+  {
+    id: "u:marcher",
+    name: "Marcher",
+    glyph: "m",
+    options: [
+      exactly("N", 3, { kind: "move-only" }),
+      exactly("NE", 2, { kind: "capture-only" }),
+      exactly("any-8", 3, { condition: "from-starting-square" }),
+      // Reaches some of the same squares another way.
+      {
+        kind: "move-or-capture",
+        condition: "none",
+        steps: [
+          {
+            direction: { kind: "absolute", dir: "any-diag" },
+            distance: 2,
+            jumps: false,
+            captures: true,
+          },
+        ],
+      },
+    ],
+  },
 ];
 /** Each piece the old way and turned to face its opponent. */
 const TEST_PIECES: PieceDef[] = [
@@ -148,6 +186,31 @@ const TEST_PIECES: PieceDef[] = [
         leaps: [
           { dr: -3, dc: 0 },
           { dr: -1, dc: -2 },
+        ],
+      },
+      timing: "replace",
+    },
+  },
+  // Pawns that also throw.
+  {
+    id: "u:snowman",
+    name: "Snowman",
+    glyph: "s",
+    special: "pawn",
+    facesForward: true,
+    rangedCapture: { spec: { leaps: [{ dr: -2, dc: 0 }] }, timing: "replace" },
+  },
+  {
+    id: "u:thrower",
+    name: "Thrower",
+    glyph: "h",
+    special: "pawn",
+    rangedCapture: {
+      spec: {
+        leaps: [
+          { dr: 1, dc: 1 },
+          { dr: -3, dc: 0 },
+          { dr: 0, dc: 2 },
         ],
       },
       timing: "replace",

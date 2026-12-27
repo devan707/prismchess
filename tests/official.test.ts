@@ -95,6 +95,34 @@ test("training goes along when a game is saved or shared, and nothing is shipped
   expect(opponentInWords(freshTraining(board), official(1))).toContain("900 games against itself");
 });
 
+test("saving over a game keeps what it learned since", () => {
+  const t = freshTraining(board);
+  const worth = (N: number) => ({ worth: { N }, judgement: {} });
+  const reply = { "1:1": "1,1/2,2/normal" };
+  saveTraining("draft:2", { ...t, learned: worth(1.1), speed: { games: 50, seconds: 9 } });
+  saveTraining("saved:2", {
+    ...t,
+    learned: worth(1.3),
+    speed: { games: 400, seconds: 90 },
+    replies: reply,
+    losses: 2,
+  });
+  copyTraining("draft:2", "saved:2");
+  expect(loadTraining("saved:2", design)).toMatchObject({
+    learned: worth(1.3),
+    replies: reply,
+    losses: 2,
+  });
+  // More practice in the builder wins, and the lost games still count.
+  saveTraining("draft:2", { ...t, learned: worth(1.5), speed: { games: 900, seconds: 99 } });
+  copyTraining("draft:2", "saved:2");
+  expect(loadTraining("saved:2", design)).toMatchObject({
+    learned: worth(1.5),
+    replies: reply,
+    losses: 2,
+  });
+});
+
 test("the opponents that come with the built-in games fit their boards", () => {
   for (const [id, o] of Object.entries(BUILTIN_OPPONENTS)) {
     const g = BUILTIN_GAMES.find((x) => `builtin:${x.id}` === id)!;

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Volume2, VolumeX } from "@/components/icons";
 import { HAS_MUSIC } from "@/audio/music";
-import { saveSound, useSoundPrefs, type SoundPrefs } from "@/audio/prefs";
+import { saveSound, toggleSound, useSoundPrefs, type SoundPrefs } from "@/audio/prefs";
 import { Button } from "@/components/ui/button";
 import { GameTool } from "@/components/shell/GameTools";
 import { Label } from "@/components/ui/label";
@@ -34,6 +34,23 @@ function SoundPopover({ trigger, side }: { trigger: ReactNode; side?: "top" }) {
 function useSilent() {
   const { effects, music } = useSoundPrefs();
   return !effects.on && !(HAS_MUSIC && music.on);
+}
+
+/** Everything off with one tap, and back the way it was with another. In the bar above a game. */
+export function SoundToggle() {
+  const silent = useSilent();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={silent ? "Turn the sound on" : "Turn the sound off"}
+      className={silent ? "text-muted-foreground" : undefined}
+      onClick={toggleSound}
+    >
+      {silent ? <VolumeX /> : <Volume2 />}
+    </Button>
+  );
 }
 
 /** The same settings behind a speaker icon. */

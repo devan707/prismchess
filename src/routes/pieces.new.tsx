@@ -11,11 +11,14 @@ import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions"
 import { supabase } from "@/integrations/supabase/client";
 import { getMyProfile } from "@/lib/profile.functions";
 import { getAccountUser } from "@/lib/guest";
+import { addPieceToWork } from "@/lib/sandbox-work";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({
-  validateSearch: (search: Record<string, unknown>): { from?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { from?: string; for?: "game" } => ({
     from: typeof search.from === "string" ? search.from : undefined,
+    // Came from the full editor, with a game open there.
+    for: search.for === "game" ? "game" : undefined,
   }),
   head: () => ({
     meta: [
@@ -28,15 +31,17 @@ export const Route = createFileRoute("/pieces/new")({
 
 function NewPiece() {
   const navigate = useNavigate();
-  const { from } = Route.useSearch();
+  const { from, for: forGame } = Route.useSearch();
   const getMine = useServerFn(getMyPieceBySlug);
   const getPublic = useServerFn(getPieceBySlug);
   const fetchProfile = useServerFn(getMyProfile);
   const [savedPrompt, setSavedPrompt] = useState<PieceSavedPrompt | null>(null);
 
-  const leave = () => navigate({ to: "/sandbox" });
+  // The new piece is waiting in the game that was open, or on a fresh board.
+  const leave = () => navigate({ to: "/sandbox", search: { open: "work" } });
 
   const afterSave = async (def: PieceDef, slug?: string) => {
+    addPieceToWork(def, !forGame);
     try {
       const profile = await fetchProfile({});
       if (profile?.onboarded === false) {

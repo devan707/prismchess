@@ -83,7 +83,7 @@ export const BUILTIN_GAMES: GameType[] = [
   {
     id: "house-of-mirrors-8",
     name: "House of Mirrors",
-    description: "Classical 8×8 chess with a magical twist: Rooks become Twin Towers and Knights become Shadow Knights. Every linked pair moves together as one, in the same direction for towers and mirrored across the center for shadow knights. Familiar opening theory, completely different piece coordination.",
+    description: "Classical 8×8 chess with a magical twist: Rooks become Twin Towers and Knights become Shadow Knights. Every linked pair moves together as one, mirrored across the center. Familiar opening theory, completely different piece coordination.",
     rows: 8, cols: 8, builtin: true,
     build: () => presetDesign(8, 8, "house-of-mirrors"),
   },
@@ -103,6 +103,10 @@ export interface SavedGame {
   design: Design;
   tutorial?: GameTutorial;
   createdAt: number;
+  /** Its shared copy, once everyone can play it. */
+  sharedId?: string;
+  /** The game it was made from, for the credit when it's shared. */
+  remixedFromId?: string | null;
 }
 
 /** One-time back-compat: shift Prisms in Grand Menagerie from old h-file (c=7)
@@ -142,20 +146,30 @@ export function loadSavedGames(): SavedGame[] {
 export function saveSavedGame(
   name: string,
   design: Design,
-  opts: { description?: string; tutorial?: GameTutorial } = {},
+  opts: { description?: string; tutorial?: GameTutorial; /** Writes over this one. */ id?: string; sharedId?: string; remixedFromId?: string | null } = {},
 ): SavedGame {
-  const list = loadSavedGames();
+  const all = loadSavedGames();
+  const old = all.find((g) => g.id === opts.id);
+  const list = all.filter((g) => g !== old);
   const entry: SavedGame = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: opts.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name: name.trim() || "Untitled game",
     description: (opts.description ?? "").trim(),
     design,
     tutorial: opts.tutorial,
     createdAt: Date.now(),
+    sharedId: opts.sharedId ?? old?.sharedId,
+    remixedFromId: opts.remixedFromId ?? old?.remixedFromId,
   };
   list.unshift(entry);
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {}
   return entry;
+}
+
+/** This saved game has a shared copy now, or no longer. */
+export function noteShared(id: string, sharedId: string | undefined) {
+  const list = loadSavedGames().map((g) => (g.id === id ? { ...g, sharedId } : g));
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {}
 }
 
 export function deleteSavedGame(id: string) {

@@ -19,7 +19,7 @@ export interface LookPickerProps {
   onChange: (look: PieceLook) => void;
 }
 
-const SETS_GROUP = "Matches the set";
+export const SETS_GROUP = "Matches the set";
 const EXTRA_NAMES: Record<string, string> = { TR: "Trebuchet" };
 
 interface Choice {
@@ -32,7 +32,7 @@ interface Choice {
 const LOOKS = Object.values(LIBRARY).sort(
   (a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name),
 );
-const CHOICES: Choice[] = [
+export const CHOICES: Choice[] = [
   ...MATCHABLE_PIECES.map((id) => ({
     key: `set:${id}`,
     name: PIECE_LIBRARY[id]?.name ?? EXTRA_NAMES[id] ?? id,
@@ -46,7 +46,7 @@ const CHOICES: Choice[] = [
     look: { from: "library", id: l.id } as PieceLook,
   })),
 ];
-const GROUPS = [...new Set(CHOICES.map((c) => c.group))];
+export const GROUPS = [...new Set(CHOICES.map((c) => c.group))];
 
 function keyOf(look: PieceLook | null | undefined) {
   if (look?.from === "set") return `set:${look.piece}`;

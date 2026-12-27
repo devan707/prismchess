@@ -2,7 +2,13 @@
 import type { Difficulty, GameState, Move } from "../types";
 import { requestMove } from "../ai/engine";
 import { chessLevel, variantLevel } from "./levels";
-import { chooseChessMove, considerDraw, thinkingMs, type DrawAnswer } from "./opponent";
+import {
+  chooseChessMove,
+  considerDraw,
+  newOpponent,
+  thinkingMs,
+  type DrawAnswer,
+} from "./opponent";
 import { dropStockfish, loadStockfish } from "./stockfish";
 import type { Color } from "../types";
 
@@ -32,8 +38,9 @@ function within<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** Start the download while the player looks at the board. */
+/** A new game: a new opponent, and the download starts while the player looks at the board. */
 export function warmUp() {
+  newOpponent();
   loadStockfish()
     .then((e) => e.newGame())
     .catch(() => {});

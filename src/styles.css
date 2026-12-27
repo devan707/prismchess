@@ -11,6 +11,11 @@
   }
 }
 
+/* A small phone, with the browser's own bars showing: names and tools get thinner there. */
+@custom-variant short (@media (max-height: 640px));
+/* A phone on its side. */
+@custom-variant sideways (@media (orientation: landscape) and (max-height: 500px));
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 1px);
   --radius-md: var(--radius);
@@ -39,6 +44,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-piece-tile: var(--piece-tile);
+  --color-heart: var(--heart);
   --color-ring-offset-background: var(--background);
   --color-board-light: var(--board-light);
   --color-board-dark: var(--board-dark);
@@ -46,8 +52,11 @@
   --color-board-legal: var(--board-legal);
   --color-board-attack: var(--board-attack);
   --color-board-capture: var(--board-capture);
+  --color-board-shoot: var(--board-shoot);
+  --color-board-magic: var(--board-magic);
   --color-board-check: var(--board-check);
   --color-board-last: var(--board-last);
+  --color-board-taken: var(--board-taken);
   --color-board-inspect: var(--board-inspect);
   --font-display: "Cinzel", ui-serif, Georgia, serif;
   --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -84,6 +93,8 @@
 
   /* Behind a piece shown off the board, so black and white both stand out. */
   --piece-tile: oklch(0.46 0.03 265);
+  /* A heart someone gave: the rose of the prism light. */
+  --heart: oklch(0.78 0.13 12);
 
   /* A hazy pastel light along the top edge of a panel. */
   --panel-light:
@@ -103,6 +114,13 @@
     oklch(0.81 0.1 310)
   );
 
+  /* Level 10, and how far along something is. The same on both themes. */
+  --level-ten: linear-gradient(100deg, #f3b0a8, #edd39a 25%, #a9dfb4 50%, #93cdf0 75%, #cdb4f0);
+  --level-haze:
+    radial-gradient(60% 34% at 18% 26%, #8a4a5566, transparent),
+    radial-gradient(60% 36% at 84% 30%, #6a5f9a70, transparent),
+    radial-gradient(70% 34% at 40% 52%, #4d857350, transparent);
+
   /* A switch or slider that is on: the same light, frosted almost to white. */
   --prism-on: linear-gradient(100deg, oklch(0.88 0.045 20), oklch(0.93 0.03 90) 35%, oklch(0.91 0.035 170) 60%, oklch(0.86 0.05 305));
 
@@ -112,13 +130,20 @@
   --board-legal: oklch(0.74 0.18 200 / 0.6);
   --board-attack: oklch(0.78 0.18 65 / 0.7);
   --board-capture: oklch(0.65 0.24 25 / 0.8);
+  /* A shot, where the piece stays put. */
+  --board-shoot: rgb(255 56 186);
+  /* Raising a piece, swapping places. The Necromancer's ghosts have it too. */
+  --board-magic: rgb(168 85 247);
   --board-check: oklch(0.65 0.24 25 / 0.8);
   --board-last: oklch(0.87 0.1 95 / 0.5);
+  /* In place of the last move's color where a piece was just taken, on the board and in the name bar. */
+  --board-taken: oklch(0.63 0.23 25 / 0.62);
   --board-inspect: oklch(0.78 0.18 65 / 0.6);
 }
 
 :root.light {
   color-scheme: light;
+  --heart: oklch(0.56 0.19 12);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
   --card: oklch(0.985 0.005 90 / 0.85);
@@ -245,7 +270,106 @@
 @utility board-width {
   /* A game's board, and everything stacked above and below it: as wide as the
      screen allows, and never so tall that the last row hides behind the tools. */
-  max-width: min(92vw, 640px, max(20rem, calc(100svh - 17rem)));
+  max-width: var(--board, min(92vw, 640px, max(20rem, calc(100svh - 17rem))));
+}
+
+/* A game on one screen, so the page never moves under a finger. The name bars keep their
+   height, and the board gets everything between them. */
+@utility game-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
+@utility game-room {
+  --board: min(100%, 44rem, max(20rem, calc(100dvh - 15.5rem)));
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0.5rem;
+  container-type: inline-size;
+  @variant short {
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+  }
+  /* A phone on its side: the board on the left, everything else beside it. */
+  @variant sideways {
+    --board: 100%;
+    --beside: clamp(12rem, 36%, 18rem);
+    justify-content: space-evenly;
+    padding-left: calc(100% - var(--beside) - 0.5rem);
+  }
+}
+/* On a computer: a card beside the board, which stays in the middle. Nothing shifts. */
+@utility game-beside {
+  --half: calc(min(44rem, (100dvh - 15.5rem) * max(1, var(--shape, 1))) / 2);
+  position: absolute;
+  inset-block: 0.5rem;
+  left: calc(50% + var(--half) + 1.25rem);
+  right: 1.25rem;
+  max-width: 22rem;
+  overflow-y: auto;
+  .game-room:has([data-room="all"]) > & {
+    --half: calc((100% - 44rem) / 2);
+  }
+}
+@utility game-board {
+  /* The space itself, and inside it the largest board of this shape (cols / rows) that fits. */
+  container-type: size;
+  --board: min(100cqw, 100cqh * var(--shape, 1), 44rem);
+  display: grid;
+  /* As tall as the board wants to be, or as there is room for. The 3D board takes it all. */
+  flex: 0 1 calc(min(100cqw, 44rem) / var(--shape, 1));
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  &:has([data-room="all"]) {
+    /* First what the board needs to be as wide as it can, then whatever is left. */
+    flex: 1 1 calc(min(100cqw, 44rem) * 1.1);
+    .game-room:has(> .game-beside) & {
+      max-width: calc(100% - 44rem);
+    }
+  }
+  @variant sideways {
+    position: absolute;
+    inset: 0.25rem auto 0.25rem 0.5rem;
+    width: calc(100% - var(--beside) - 1.5rem);
+  }
+}
+/* A line that is there only when the game leaves room for all of it. It gives way long before the
+   board does, and what doesn't fit wraps into a second column, out of sight. */
+@utility spare-line {
+  display: flex;
+  flex-flow: column wrap;
+  flex: 0 9999 2.5rem;
+  min-height: 0;
+  width: 100%;
+  margin-block: -0.25rem;
+  overflow: hidden;
+  & > :first-child {
+    width: 100%;
+    height: 1px;
+  }
+  & > :not(:first-child) {
+    width: 100%;
+    height: 2.25rem;
+  }
+  @variant sideways {
+    display: none;
+  }
+}
+/* While such a game is open: no scrolling, and no pull to refresh. */
+:root.still-page {
+  &, & body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 }
 
 @utility prose-page {
@@ -267,6 +391,23 @@
   &:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [aria-current="true"]) {
     @apply prism-edge font-semibold text-foreground;
   }
+}
+
+/* A quiet button in a row under a post, a full thumb wide. */
+@utility act {
+  @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded px-2 text-sm text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+}
+
+/* A heart or a reaction, with its number. Looks small, and takes a full thumb. */
+@utility react {
+  @apply relative inline-flex h-8 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border border-input px-2 text-[13px] tabular-nums text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-x-0.5 after:-inset-y-1.5 after:content-[''];
+  &[aria-pressed="true"] { @apply prism-edge font-semibold text-foreground; }
+}
+
+/* What was said under a reply. */
+@utility branch {
+  border-left: 2px solid transparent;
+  border-image: linear-gradient(180deg, oklch(0.82 0.09 20 / 0.7), oklch(0.87 0.08 155 / 0.5), oklch(0.81 0.1 310 / 0.6)) 1;
 }
 
 /* The one thing to tap. Pale frosted glass on the dark theme, dark glass on the
@@ -415,6 +556,49 @@
   & .hover\:border-primary:hover { border-color: oklch(0.18 0.02 280 / 0.35); }
 }
 
+/* In a lesson: the one thing to tap next. Nothing else on the screen has it. */
+.tap-me {
+  --tap: #facc15;
+  box-shadow: 0 0 0 3px var(--tap), 0 0 18px 3px color-mix(in oklab, var(--tap) 60%, transparent);
+  animation: tap-me 1.2s ease-in-out infinite;
+}
+:root.light .tap-me:not(.on-board) { --tap: #d97706; }
+@keyframes tap-me {
+  50% { box-shadow: 0 0 0 5px var(--tap), 0 0 30px 10px color-mix(in oklab, var(--tap) 55%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .tap-me { animation: none; } }
+
+/* The bell's number, once, when it goes up. */
+@keyframes bell-pop {
+  40% { transform: scale(1.35); }
+}
+.bell-pop { animation: bell-pop 450ms ease-out; }
+
+/* A present opens once: the lid lifts, light comes out, then its badges rise.
+   .present-moves is only there while the player has animations on. */
+.present-light { opacity: 0; transform-origin: 50% 45%; }
+@keyframes present-lid {
+  30% { transform: translateY(3px); }
+  100% { transform: translate(14px, -34px) rotate(16deg); opacity: 0; }
+}
+@keyframes present-light {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1.25); opacity: 0.9; }
+}
+@keyframes present-pick {
+  from { transform: translateY(14px) scale(0.92); opacity: 0; }
+}
+.present-moves [data-open] {
+  & .present-lid { transform-origin: 85% 45%; animation: present-lid 650ms ease-in forwards; }
+  & .present-light { animation: present-light 700ms ease-out 100ms both; }
+}
+.present-moves .present-picks > * {
+  animation: present-pick 320ms ease-out backwards;
+  &:nth-child(2) { animation-delay: 70ms; }
+  &:nth-child(3) { animation-delay: 140ms; }
+}
+
 @keyframes piece-slide {
   from { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
   to { transform: translate(0, 0); }
@@ -460,4 +644,76 @@
 @keyframes fx-shrink {
   0%, 30% { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: scale(0.15); }
+}
+
+/* How a captured piece leaves (PieceExit). */
+@keyframes fx-bit {
+  0% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.15,.5,.6,.85); }
+  40% { transform: translate(calc(var(--bit-x) * .66), calc(var(--bit-y) * .66 + var(--bit-down) * .1)) rotate(calc(var(--bit-turn) * .5)); opacity: 1; animation-timing-function: cubic-bezier(.35,.3,.8,.8); }
+  100% { transform: translate(var(--bit-x), calc(var(--bit-y) + var(--bit-down))) rotate(var(--bit-turn)) scale(var(--bit-size)); opacity: 0; }
+}
+@keyframes fx-leave {
+  0% { opacity: 1; }
+  100% { opacity: 0; transform: scale(.94); }
+}
+@keyframes fx-shatter {
+  from { filter: brightness(1.5) contrast(.75); }
+  30%, to { filter: brightness(1.05) contrast(1); }
+}
+/* Pale blue on either side's pieces: first toward gray, then tinted. */
+@keyframes fx-frost-hold {
+  from { filter: none; opacity: 1; }
+  to { filter: contrast(.5) brightness(1.45) sepia(.7) hue-rotate(165deg) saturate(1.7); opacity: 1; }
+}
+@keyframes fx-frost {
+  from, to { filter: contrast(.5) brightness(1.45) sepia(.7) hue-rotate(165deg) saturate(1.7); }
+}
+@keyframes fx-crumble {
+  from { filter: brightness(1.2); }
+  to { filter: brightness(.8); }
+}
+@keyframes fx-ash-hold {
+  from { filter: contrast(.3) brightness(2); opacity: 1; }
+  to { filter: brightness(.16) saturate(.3); opacity: 1; }
+}
+@keyframes fx-ash {
+  from, to { filter: brightness(.16) saturate(.3); }
+}
+@keyframes fx-dissolve {
+  from { filter: none; }
+  35%, to { filter: contrast(.45) brightness(1.6) sepia(.8) hue-rotate(205deg) saturate(2.2); }
+}
+/* The fire climbs: a mask slides up the piece, with a glowing band along its edge. */
+.fx-burn-body {
+  -webkit-mask: linear-gradient(to top, transparent 0 42%, #000 50%) 0 0 / 100% 250% no-repeat;
+  mask: linear-gradient(to top, transparent 0 42%, #000 50%) 0 0 / 100% 250% no-repeat;
+}
+.fx-burn-edge {
+  -webkit-mask: linear-gradient(to top, transparent 0 41%, #000 46%, transparent 54%) 0 0 / 100% 250% no-repeat;
+  mask: linear-gradient(to top, transparent 0 41%, #000 46%, transparent 54%) 0 0 / 100% 250% no-repeat;
+}
+@keyframes fx-burn-body {
+  0% { opacity: 1; filter: brightness(1); -webkit-mask-position: 0 16%; mask-position: 0 16%; }
+  30% { filter: brightness(.55) sepia(.4); }
+  100% { opacity: 1; filter: brightness(.12) sepia(.4); -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+}
+@keyframes fx-burn-edge {
+  0% { opacity: 1; filter: contrast(0) brightness(1.3) sepia(1) saturate(9) hue-rotate(-14deg); -webkit-mask-position: 0 16%; mask-position: 0 16%; }
+  100% { opacity: 1; filter: contrast(0) brightness(1.1) sepia(1) saturate(9) hue-rotate(-24deg); -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+}
+@keyframes fx-sink {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(92%) rotate(14deg); opacity: 1; }
+}
+@keyframes fx-swallow {
+  from { transform: none; opacity: 1; }
+  to { transform: scale(.86, .1); opacity: 1; }
+}
+/* Marble going over: it leans, drops, rocks once on its side and fades. */
+@keyframes fx-fall {
+  0% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.5,0,.9,.6); }
+  44% { transform: translate(calc(var(--bit-x) * .7), calc(var(--bit-y) * .7)) rotate(var(--bit-turn)); opacity: 1; animation-timing-function: ease-out; }
+  54% { transform: translate(calc(var(--bit-x) * .85), calc(var(--bit-y) * .85)) rotate(calc(var(--bit-turn) * .95)); opacity: 1; animation-timing-function: ease-in; }
+  64% { transform: translate(var(--bit-x), var(--bit-y)) rotate(var(--bit-turn)); opacity: 1; }
+  100% { transform: translate(var(--bit-x), var(--bit-y)) rotate(var(--bit-turn)); opacity: 0; }
 }

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
 import { ArtStatusNote } from "@/components/art/ArtStatusNote";
+import { AvatarFace } from "@/components/profile/AvatarFace";
 import { getMyArt, removeArt, type ArtStatus } from "@/lib/art.functions";
 import { uploadAvatar, type UploadedAvatar } from "@/lib/avatar";
 import { getAccountUser } from "@/lib/guest";
@@ -12,6 +13,8 @@ import { getAccountUser } from "@/lib/guest";
 interface Props {
   /** Picture to show now, if any. */
   value?: string | null;
+  /** The symbol or piece they picked, shown when there is no picture. */
+  picked?: string | null;
   /** No longer needed: the server deletes the one before. Kept for callers. */
   previousPath?: string | null;
   onUploaded: (uploaded: UploadedAvatar) => void;
@@ -20,7 +23,7 @@ interface Props {
   size?: number;
 }
 
-export function AvatarUploader({ value, onUploaded, onClear, size = 96 }: Props) {
+export function AvatarUploader({ value, picked, onUploaded, onClear, size = 96 }: Props) {
   const status = useServerFn(getMyArt);
   const remove = useServerFn(removeArt);
   const [busy, setBusy] = useState(false);
@@ -67,7 +70,9 @@ export function AvatarUploader({ value, onUploaded, onClear, size = 96 }: Props)
       >
         {shown && state !== "rejected"
           ? <img src={shown} alt="Your profile picture" className="w-full h-full object-cover" />
-          : <UserIcon className="h-8 w-8 text-muted-foreground" aria-hidden />}
+          : picked && !value
+            ? <span aria-hidden className="flex h-full w-full items-center justify-center text-4xl"><AvatarFace avatar={picked} /></span>
+            : <UserIcon className="h-8 w-8 text-muted-foreground" aria-hidden />}
       </div>
       <div className="flex flex-col items-start gap-2">
         <ArtPickButton kind="avatar" label={shown ? "Change picture" : "Add a picture"} busy={busy} onDone={save} />

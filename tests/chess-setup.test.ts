@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cleanSetup, DEFAULT_SETUP, parseTimeControl, timeControlOf, withUsualClock } from "../src/lib/chess-setup";
+import { cleanSetup, DEFAULT_SETUP, isElsewhere, parseTimeControl, timeControlOf, withOpponent, withUsualClock } from "../src/lib/chess-setup";
 import { isStandardChess, standardDesign } from "../src/game/standard";
 import { BUILTIN_GAMES } from "../src/game/library";
 
@@ -35,4 +35,19 @@ test("only the normal game counts as normal chess", () => {
   expect(isStandardChess({ ...d, reserves: { w: { X: 1 }, b: {} } })).toBe(false);
   expect(isStandardChess({ ...d, customPieces: [{ id: "N", name: "Fake", glyph: "N" } as never] })).toBe(false);
   expect(isStandardChess(null)).toBe(false);
+});
+
+test("on one device there is no clock until the player picks one, in normal chess too", () => {
+  for (const kind of ["chess", "variant"] as const) {
+    const usual = withUsualClock(cleanSetup(null), kind);
+    const same = withOpponent(usual, "same", kind);
+    expect(same).toMatchObject({ opponent: "same", minutes: null, increment: 0 });
+    expect(withOpponent(same, "computer", kind)).toEqual(usual);
+    expect(withOpponent(same, "friend", kind).minutes).toBe(10);
+    const picked = withOpponent({ ...usual, minutes: 3, increment: 2, timed: true }, "same", kind);
+    expect(picked).toMatchObject({ minutes: 3, increment: 2 });
+  }
+  expect(cleanSetup({ opponent: "same", turnBoard: true })).toMatchObject({ opponent: "same", turnBoard: true });
+  expect(cleanSetup({ turnBoard: "yes" })).not.toHaveProperty("turnBoard");
+  expect((["computer", "same", "friend", "online"] as const).filter(isElsewhere)).toEqual(["friend", "online"]);
 });

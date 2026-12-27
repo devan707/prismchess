@@ -1,4 +1,5 @@
-/** Says in words how a piece moves, worked out from its rules, so it can't be wrong or out of date. */
+/** Says in words how a piece moves, worked out from its rules, for the few pieces that
+ *  `pieceLines` in explain.ts has no exact words for. */
 import { compileOption } from "./customMovement";
 import type { MovementSpec, Offset, PieceDef } from "./types";
 
@@ -26,8 +27,9 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
   // In the builder, up is -1. For older pieces it means down the board for both sides.
   const turn = <T extends Offset>(o: T): T => (faces ? { ...o, dr: -o.dr || 0 } : o);
   const slides = (spec.slides ?? []).map(turn);
-  for (const max of [...new Set(slides.map((s) => s.max ?? 0))]) {
-    const at = new Set(slides.filter((s) => (s.max ?? 0) === max).map(key));
+  const kinds = new Map(slides.map((s) => [`${s.max ?? 0}${s.exact ? "!" : ""}`, s]));
+  for (const { max = 0, exact } of kinds.values()) {
+    const at = new Set(slides.filter((s) => (s.max ?? 0) === max && !s.exact === !exact).map(key));
     const all = (keys: string[]) => keys.every((k) => at.has(k));
     const ways: string[] = [];
     if (all(STRAIGHT)) {
@@ -43,7 +45,7 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
       ways.push(way({ dr, dc }, faces).replace(/\d+ /g, ""));
     }
     said.push(
-      `slides ${max ? `up to ${max} squares` : "any distance"} ${list(ways)}, ${spec.slidersJump ? "jumping over pieces" : "stopping at the first piece"}`,
+      `slides ${max ? `${exact ? "exactly" : "up to"} ${max} squares` : "any distance"} ${list(ways)}, ${spec.slidersJump ? "jumping over pieces" : exact ? "only if nothing is in between" : "stopping at the first piece"}`,
     );
   }
   const leaps = new Map((spec.leaps ?? []).map(turn).map((o) => [key(o), o]));

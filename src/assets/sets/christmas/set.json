@@ -1,0 +1,12 @@
+{
+  "id": "christmas",
+  "name": "Christmas",
+  "author": "Prism Chess",
+  "order": 15,
+  "board": "snow",
+  "extends": "emerald",
+  "finish": {
+    "white": { "line": "#0b3d2e", "rim": "#b4262f", "fill": "#fdf6e3" },
+    "black": { "line": "#dfb35f", "rim": "#1f7a55", "fill": "#12211d" }
+  }
+}

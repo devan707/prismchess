@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import type { MovementSpec, PieceDef } from "@/game/types";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { Button } from "@/components/ui/button";
+import { FirstMoveMark, MoveMark, ShootMark } from "@/components/chess/MoveMarks";
+import { squareStyle, useLooks } from "@/looks/context";
 import { RotateCcw, Swords, Shield, Eraser } from "@/components/icons";
 
 type Occupant = "self" | "ally" | "enemy";
@@ -18,8 +21,11 @@ interface Props {
 interface Target {
   r: number;
   c: number;
-  kind: "move" | "capture" | "ranged";
+  /** As on the board: attack is an empty square where it could take as well. */
+  kind: "move" | "attack" | "capture" | "ranged";
   conditional: boolean;
+  /** It can also shoot here. */
+  shoots?: boolean;
 }
 
 /** Interactive playtest board — click the piece to highlight legal squares,
@@ -59,6 +65,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
         out.push(t);
       } else if (prev.conditional && !t.conditional) {
         Object.assign(prev, t);
+      } else if (prev.kind === "move" && t.kind === "attack" && prev.conditional === t.conditional) {
+        prev.kind = "attack";
       }
     };
 
@@ -79,7 +87,7 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
           add({ r, c: cc, kind: "capture", conditional: cond });
         } else {
           if (kind === "capture-only") continue;
-          add({ r, c: cc, kind: "move", conditional: cond });
+          add({ r, c: cc, kind: kind === "move-only" ? "move" : "attack", conditional: cond });
         }
       }
 
@@ -88,12 +96,14 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
         let r = selfPos.r + d.dr, cc = selfPos.c + d.dc, n = 0;
         while (inBounds(r, cc) && n < max) {
           const occ = board.get(`${r},${cc}`);
+          // On its way to the one square it can land on.
+          const passing = !!d.exact && n + 1 < max;
           if (occ === "self" || occ === "ally") break;
           if (occ === "enemy") {
-            if (kind !== "move-only") add({ r, c: cc, kind: "capture", conditional: cond });
+            if (kind !== "move-only" && !passing) add({ r, c: cc, kind: "capture", conditional: cond });
             break;
           }
-          if (kind !== "capture-only") add({ r, c: cc, kind: "move", conditional: cond });
+          if (kind !== "capture-only" && !passing) add({ r, c: cc, kind: kind === "move-only" ? "move" : "attack", conditional: cond });
           r += d.dr; cc += d.dc; n++;
         }
       }
@@ -106,7 +116,9 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
       if (!inBounds(r, cc)) continue;
       const occ = board.get(`${r},${cc}`);
       if (occ === "self" || occ === "ally") continue;
-      add({ r, c: cc, kind: "ranged", conditional: occ !== "enemy" });
+      const walks = seen.get(`${r},${cc}`);
+      if (walks) walks.shoots = true;
+      else add({ r, c: cc, kind: "ranged", conditional: occ !== "enemy" });
     }
 
     return out;
@@ -156,6 +168,8 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
     setBoard(next);
   };
 
+  const { board: theme } = useLooks();
+
   const reset = () => {
     setBoard(initial);
     setSelfPos({ r: Math.floor(size / 2), c: Math.floor(size / 2) });
@@ -194,13 +208,13 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
       <div
         className="grid border border-border rounded-sm overflow-hidden w-full max-w-[320px] aspect-square select-none"
         style={{
-          gridTemplateColumns: `repeat(${size}, 1fr)`,
-          gridTemplateRows: `repeat(${size}, 1fr)`,
-        }}
+          gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
+          "--square": `${320 / size}px`,
+        } as CSSProperties}
       >
         {Array.from({ length: size * size }).map((_, i) => {
           const r = Math.floor(i / size), c = i % size;
-          const isDark = (r + c) % 2 === 1;
           const occ = board.get(`${r},${c}`);
           const tgt = targets.find((t) => t.r === r && t.c === c);
           const isSelfSel = occ === "self" && selected;
@@ -210,48 +224,25 @@ export function PieceTestBoard({ def, options, rangedSpec, size = 9 }: Props) {
               key={i}
               onClick={() => handleCellClick(r, c)}
               className="relative flex items-center justify-center aspect-square text-stone-900 cursor-pointer hover:brightness-110 transition"
-              style={{ background: isDark ? "rgb(168 162 158)" : "rgb(222 219 215)" }}
+              style={squareStyle(theme, (r + c) % 2 === 0)}
             >
               {/* target highlight */}
-              {tgt && (() => {
-                const rangedHit = tgt.kind === "ranged" && occ === "enemy";
-                const rangedColor = rangedHit ? "red" : "orange";
-                return (
-                  <>
-                    <span
-                      className={`absolute inset-0 ${
-                        tgt.kind === "capture"
-                          ? "bg-red-500/30 ring-2 ring-red-500"
-                          : tgt.kind === "ranged"
-                          ? rangedHit
-                            ? "bg-red-500/25 ring-2 ring-red-600"
-                            : "bg-orange-500/20 ring-2 ring-dashed ring-orange-500"
-                          : "bg-emerald-500/20 ring-2 ring-emerald-500"
-                      } ${tgt.conditional && tgt.kind !== "ranged" ? "ring-dashed" : ""}`}
-                    />
-                    {tgt.kind === "ranged" && (
-                      // Crosshair so ranged squares read as "fire here", not "move here".
-                      <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <span className={`relative block w-4 h-4 rounded-full border-2 ${rangedColor === "red" ? "border-red-600" : "border-orange-600"}`}>
-                          <span className={`absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-[2px] ${rangedColor === "red" ? "bg-red-600" : "bg-orange-600"}`} />
-                          <span className={`absolute top-1/2 left-0 right-0 -translate-y-1/2 h-[2px] ${rangedColor === "red" ? "bg-red-600" : "bg-orange-600"}`} />
-                        </span>
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
-              {isSelfSel && <span className="absolute inset-0 ring-2 ring-amber-400" />}
+              {tgt && (tgt.kind === "ranged"
+                ? <ShootMark hit={occ === "enemy"} className="absolute z-[2] h-[58%] w-[58%]" />
+                : tgt.shoots && tgt.kind !== "capture"
+                ? <ShootMark walks={tgt.kind} className="absolute z-[2] h-[66%] w-[66%]" />
+                : <MoveMark kind={tgt.kind} />)}
+              {tgt?.conditional && tgt.kind !== "ranged" && <FirstMoveMark />}
+              {isSelfSel && <span className="absolute inset-0 bg-board-highlight" />}
               {occ === "self" && (
-                <span className="relative z-10 text-2xl leading-none">
-                  <PieceById id={def.id} color="w" def={def} className="text-2xl" />
+                <span className="relative z-10 leading-none" style={{ fontSize: Math.min(24, Math.floor(250 / size)) }}>
+                  <PieceById id={def.id} color="w" def={def} className="text-[1em]" />
                 </span>
               )}
-              {occ === "enemy" && (
-                <span className="relative z-10 w-4 h-4 rounded-full bg-rose-600 border-2 border-rose-900" />
-              )}
-              {occ === "ally" && (
-                <span className="relative z-10 w-4 h-4 rounded-full bg-sky-500 border-2 border-sky-900" />
+              {(occ === "enemy" || occ === "ally") && (
+                <span className="relative z-10 leading-none" style={{ fontSize: Math.min(22, Math.floor(230 / size)) }}>
+                  <PieceById id="P" color={occ === "enemy" ? "b" : "w"} def={PIECE_LIBRARY.P} className="text-[1em]" />
+                </span>
               )}
             </button>
           );

@@ -1,0 +1,344 @@
+/** The rules in plain words, worked out from the pieces themselves. Nobody writes
+ *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
+import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
+import { isTrebuchet, promotionOptionsFor } from "./moves";
+import { buildRegistry, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
+import type { Design, GameState, MovementSpec, Offset, PieceDef, PieceId } from "./types";
+import { canCastle, canCastleJuggernaut } from "./castling";
+
+type Dir = Exclude<StepDirAbs, "any-orth" | "any-diag" | "any-8">;
+const WIDE: Record<string, Dir[]> = { "any-orth": ["N", "E", "S", "W"], "any-diag": ["NE", "SE", "SW", "NW"], "any-8": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] };
+const each = (d: StepDirAbs): Dir[] => WIDE[d] ?? [d as Dir];
+const AT: Record<Dir, Offset> = {
+  N: { dr: -1, dc: 0 }, NE: { dr: -1, dc: 1 }, E: { dr: 0, dc: 1 }, SE: { dr: 1, dc: 1 },
+  S: { dr: 1, dc: 0 }, SW: { dr: 1, dc: -1 }, W: { dr: 0, dc: -1 }, NW: { dr: -1, dc: -1 },
+};
+const DIRS = Object.keys(AT) as Dir[];
+
+/** Longest first, so four single ones become one phrase. */
+const PHRASES: [Dir[], string][] = [
+  [WIDE["any-8"], "in any direction"],
+  [WIDE["any-orth"], "in a straight line"],
+  [WIDE["any-diag"], "diagonally"],
+  [["NE", "NW"], "diagonally forward"],
+  [["SE", "SW"], "diagonally back"],
+  [["N", "S"], "forward or back"],
+  [["E", "W"], "sideways"],
+  [["N"], "straight forward"], [["S"], "straight back"], [["E"], "to the right"], [["W"], "to the left"],
+  [["NE"], "diagonally forward to the right"], [["NW"], "diagonally forward to the left"],
+  [["SE"], "diagonally back to the right"], [["SW"], "diagonally back to the left"],
+];
+/** Pieces from before 1.2 go the same way on the board for both sides, so "forward" would be wrong for one of them. */
+const FIXED_PHRASES: [Dir[], string][] = [
+  ...PHRASES.slice(0, 3),
+  [["N", "S"], "forward or back"], [["E", "W"], "sideways"],
+  [["NE", "NW"], "diagonally toward White's side"], [["SE", "SW"], "diagonally toward Black's side"],
+  [["N"], "straight toward White's side"], [["S"], "straight toward Black's side"], [["E"], "to White's right"], [["W"], "to White's left"],
+  [["NE"], "diagonally toward White's side, to White's right"], [["NW"], "diagonally toward White's side, to White's left"],
+  [["SE"], "diagonally toward Black's side, to White's right"], [["SW"], "diagonally toward Black's side, to White's left"],
+];
+export const list = (words: string[], and = "or") => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}`);
+function towards(dirs: Dir[], fixed = false): string {
+  let left = [...new Set(dirs)];
+  const out: string[] = [];
+  for (const [set, words] of fixed ? FIXED_PHRASES : PHRASES) {
+    if (left.length && set.every((d) => left.includes(d))) {
+      out.push(words);
+      left = left.filter((d) => !set.includes(d));
+    }
+  }
+  return list(out);
+}
+
+const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
+const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side" };
+
+/** 1, 2, 5 as "1, 2 or 5", and 4, 5, 6 as "4 to 6". */
+const distances = (all: number[]) => {
+  const n = [...new Set(all)].sort((a, b) => a - b);
+  return n.length > 2 && n.at(-1)! - n[0] === n.length - 1 ? `${n[0]} to ${n.at(-1)}` : list(n.map(String));
+};
+
+type Kind = MoveOption["kind"];
+interface Way {
+  kind: Kind;
+  first: boolean;
+  dirs?: Dir[];
+  far?: number | "unlimited";
+  /** All of `far` or nothing, with a clear way there. */
+  exact?: boolean;
+  /** Jumps to exactly these distances. */
+  jumps?: number[];
+  /** Jumps so far straight, then so far to the side, whichever way. */
+  bent?: [number, number];
+  words?: string;
+}
+
+const squaresAway = (n: number[]) => (n.length === 1 ? count(n[0]) : `${distances(n)} squares`);
+const isKnight = (w: Way) => w.bent?.[0] === 2 && w.bent[1] === 1;
+
+function sentence(w: Way, fixed: boolean): string {
+  let how = w.words ?? "";
+  if (w.bent) how = isKnight(w)
+    ? "jumps in an L like a Knight: 2 squares straight, then 1 to the side"
+    : `jumps in a long L: ${w.bent[0]} squares straight, then ${w.bent[1]} to the side`;
+  if (w.dirs) {
+    const to = towards(w.dirs, fixed);
+    how = w.jumps ? `jumps exactly ${squaresAway(w.jumps)} ${to}, over anything in between`
+      : w.far === "unlimited" ? `goes any distance ${to}`
+      : w.far === 1 ? `goes 1 square ${to}`
+      : w.exact ? `goes exactly ${count(w.far as number)} ${to}, only when nothing is in the way`
+      : `goes up to ${count(w.far as number)} ${to}`;
+  }
+  const only = w.kind === "move-only" ? ", but it can't capture that way" : w.kind === "capture-only" ? ", but only to capture" : "";
+  const line = `${w.first ? "from the square it starts on, it " : "it "}${how}${only}.`;
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+const sameDirs = (a: Way, b: Way) => a.dirs!.length === b.dirs!.length && a.dirs!.every((d) => b.dirs!.includes(d));
+
+/** Ways that differ only in direction become one: forward right and forward left are "diagonally
+ *  forward". So do jumps of 2 and of 3 squares the same way. */
+function join(ways: Way[]): Way[] {
+  const out: Way[] = [];
+  for (const w of ways) {
+    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && o.exact === w.exact && String(o.jumps) === String(w.jumps));
+    if (same) same.dirs = [...new Set([...same.dirs!, ...w.dirs!])];
+    else out.push({ ...w });
+  }
+  return out.filter((w, i) => {
+    const same = w.jumps && out.slice(0, i).find((o) => o.jumps && o.kind === w.kind && o.first === w.first && sameDirs(o, w));
+    if (same) same.jumps = [...same.jumps!, ...w.jumps!].sort((a, b) => a - b);
+    return !same;
+  });
+}
+
+const along = (o: Offset): [Dir, number] | null => {
+  const n = Math.max(Math.abs(o.dr), Math.abs(o.dc));
+  const dir = DIRS.find((d) => AT[d].dr * n === o.dr && AT[d].dc * n === o.dc);
+  return n && dir ? [dir, n] : null;
+};
+const key = (o: Offset) => `${o.dr},${o.dc}`;
+/** The eight squares of an L: so far straight, then so far to the side, every way round. */
+const allEight = ([a, b]: [number, number]) => [[a, b], [b, a]].flatMap(([x, y]) => [`${x},${y}`, `${x},${-y}`, `${-x},${y}`, `${-x},${-y}`]);
+
+/** A set of squares as ways to move. Null when some of them make no pattern. */
+function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): Way[] | null {
+  if (!spec) return [];
+  const out: Way[] = [];
+  const base = { kind, first };
+  const bent = new Map(spec.leaps?.filter((o) => !along(o)).map((o) => [key(o), o]));
+  for (const o of spec.leaps ?? []) {
+    const hit = along(o);
+    if (hit) {
+      out.push(hit[1] > 1 ? { ...base, dirs: [hit[0]], jumps: [hit[1]] } : { ...base, dirs: [hit[0]], far: 1 });
+    } else if (bent.has(key(o))) {
+      const [a, b] = [Math.abs(o.dr), Math.abs(o.dc)].sort((x, y) => y - x);
+      const all = allEight([a, b]);
+      if (!all.every((k) => bent.has(k))) return null;
+      all.forEach((k) => bent.delete(k));
+      out.push({ ...base, bent: [a, b] });
+    }
+  }
+  if (spec.slidersJump) return null;
+  for (const s of spec.slides ?? []) {
+    const hit = along(s);
+    if (!hit || hit[1] !== 1) return null;
+    out.push({ ...base, dirs: [hit[0]], far: s.max || "unlimited", ...(s.exact ? { exact: true } : {}) });
+  }
+  return out;
+}
+
+/** What a player set in the piece builder. Ways of the same kind are read together, since an L
+ *  can be made of four of them. */
+function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
+  const out: Way[] = [];
+  const done = new Set<MoveOption>();
+  for (const opt of options) {
+    if (done.has(opt)) continue;
+    const alike = options.filter((o) => o.kind === opt.kind && o.condition === opt.condition);
+    alike.forEach((o) => done.add(o));
+    const specs = alike.map(compileOption);
+    if (specs.some((c) => c.error)) return null;
+    const first = opt.condition === "from-starting-square";
+    const together = waysOfSpec({ leaps: specs.flatMap((c) => c.spec.leaps ?? []), slides: specs.flatMap((c) => c.spec.slides ?? []) }, opt.kind, first);
+    if (together) {
+      // In the order the maker put them.
+      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && String(x.dirs) === String(w.dirs)));
+      out.push(...together.map((w) => ({ w, at: at(w) })).sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at)).map((x) => x.w));
+      continue;
+    }
+    for (const [i, o] of alike.entries()) {
+      const ways = waysOfSpec(specs[i].spec, opt.kind, first);
+      if (ways) { out.push(...ways); continue; }
+      // Part of an L, so the path itself says it best.
+      if (fixed || o.steps.some((x) => x.direction.kind === "absolute" && !DIRS.includes(x.direction.dir as Dir) && o.steps.length < 2)) return null;
+      const path = o.steps.map((x) => `${count(x.distance as number)} ${x.direction.kind === "absolute" ? towards(each(x.direction.dir)) : TURN[x.direction.rel]}`);
+      out.push({ kind: opt.kind, first, words: `jumps ${path.join(", then ")}, over anything in between` });
+    }
+  }
+  return out;
+}
+
+function shooting(def: PieceDef): string[] | null {
+  const leaps = def.rangedCapture?.spec.leaps ?? [];
+  if (!leaps.length) return [];
+  // The squares themselves, not how the maker picked them: forward and back and sideways are one line.
+  const far = new Map<Dir, number[]>();
+  for (const o of leaps) {
+    const hit = along(o);
+    if (!hit) return null;
+    far.set(hit[0], [...new Set([...(far.get(hit[0]) ?? []), hit[1]])].sort((a, b) => a - b));
+  }
+  const groups = new Map<string, { n: number[]; dirs: Dir[] }>();
+  for (const dir of DIRS) {
+    const n = far.get(dir);
+    if (!n) continue;
+    const g = groups.get(String(n)) ?? { n, dirs: [] };
+    g.dirs.push(dir);
+    groups.set(String(n), g);
+  }
+  const where = [...groups.values()].map(({ n, dirs }) =>
+    `${n.length > 2 && n[0] === 1 && n.at(-1) === n.length ? `up to ${count(n.length)}` : squaresAway(n)} away ${towards(dirs, !def.facesForward)}`);
+  const [does, it] = def.fx?.shot === "snowball" ? ["throw a snowball at", "the snowball"] : ["shoot", "the shot"];
+  return [`Instead of moving, it can ${does} an enemy ${list(where)}. It stays where it is, and ${it} flies over other pieces.`];
+}
+
+function waysOf(def: PieceDef): Way[] | null {
+  if (def.options?.length) return waysOfOptions(def.options, !def.facesForward);
+  if (def.movement && def.capture) {
+    const [go, take] = [waysOfSpec(def.movement, "move-only"), waysOfSpec(def.capture, "capture-only")];
+    return go && take ? [...go, ...take] : null;
+  }
+  return waysOfSpec(def.movement, "move-or-capture");
+}
+
+/** The game's own pieces in a few words each, for one line on a phone. */
+const SHORT: Record<string, string> = {
+  K: "One square in any direction",
+  Q: "Any distance, in any direction",
+  R: "Any distance in a straight line",
+  B: "Any distance diagonally",
+  N: "Jumps in an L",
+  P: "Goes forward, takes diagonally",
+  H: "Up to two king steps a turn",
+  G: "A king that goes up to two steps",
+  L: "A king that goes up to two steps",
+  A: "One square, or a dash of two",
+  D: "Flies to any empty square",
+  X: "Stays put and blocks the way",
+  T: "Trades places with your own pieces",
+  M: "Goes one square diagonally",
+  S: "A pawn that becomes what it takes",
+  J: "Charges up to five squares ahead",
+  Z: "Three steps, takes on the third",
+  W: "Any distance, on its own color",
+  Y: "Never moves, can't be taken",
+  E: "Jumps in an L, along with its twin",
+  V: "Like a Rook, along with its twin",
+};
+/** The longest line that fits beside the picture on a small phone. */
+const LINE = 36;
+
+/** What a piece does in a few words, to fit one line. A player's own piece says its first
+ *  way to move, and "and more" when there are others. */
+export function inShort(def: PieceDef): string {
+  if (PIECE_LIBRARY[def.id]) return SHORT[def.id] ?? def.name;
+  if (def.immobile) return "Never moves";
+  if (def.special === "pawn") return !def.rangedCapture ? SHORT.P : def.fx?.shot === "snowball" ? "A pawn that throws snowballs" : "A pawn that can also shoot";
+  const ways = def.special ? null : waysOf(def);
+  if (!ways?.length) return ways && def.rangedCapture ? "Stays put and shoots" : "Tap to see what it does";
+  const said = join(ways).map((w) => {
+    const to = w.dirs && towards(w.dirs, !def.facesForward);
+    const how = w.bent ? (isKnight(w) ? "jumps in an L" : "jumps in a long L")
+      : !to ? "jumps along a path"
+      : w.jumps ? `jumps ${squaresAway(w.jumps)} ${to}`
+      : w.far === "unlimited" ? `any distance ${to}`
+      : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
+    return w.kind === "capture-only" ? `${how} to take` : how;
+  });
+  const more = said.length > 1 ? " and more" : "";
+  // The first way as it is, or in fewer words, before any other.
+  const line = said.flatMap((s) => [s, tight(s)]).map((s) => s + more).find((s) => s.length <= LINE) ?? "Moves in a way of its own";
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+const tight = (s: string) => s.replace("in a straight line", "straight").replace("in any direction", "any way").replace(/(straight|diagonally) toward /, "toward ");
+
+/** How a player's own piece moves and captures, one line for each way. Null for the
+ *  game's own pieces, which have their own text, and for anything these words can't
+ *  describe exactly. */
+export function movesInWords(def: PieceDef | undefined): string[] | null {
+  if (!def || PIECE_LIBRARY[def.id] || def.immobile) return null;
+  // A pawn with a name of its own, and maybe a throw or a shot.
+  if (def.special === "pawn") {
+    const shots = shooting(def);
+    return shots && [...PIECE_LINES.P, ...shots];
+  }
+  if (def.special) return null;
+  const ways = waysOf(def);
+  const shots = shooting(def);
+  if (!ways || !shots || (!ways.length && !shots.length)) return null;
+  const joined = join(ways);
+  const lines = joined.map((w) => sentence(w, !def.facesForward));
+  if (joined.some((w) => w.dirs && !w.jumps && !w.exact && w.far !== 1))
+    lines.push(joined.some((w) => w.jumps || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
+  if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
+  return [...lines, ...shots, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
+}
+
+/** What any piece does, one idea on a line: ours as we wrote it, a player's worked out from its moves. */
+export const pieceLines = (def: PieceDef | undefined): string[] | null =>
+  (def && PIECE_LINES[def.id]) ?? movesInWords(def);
+
+const JUGGERNAUT_CASTLE = [
+  "It can also castle with a Juggernaut: it jumps 3 squares toward it, and the Juggernaut lands on the 2 squares it crossed.",
+  "Neither may have moved, and the squares between them must be empty.",
+  "It can't castle out of check or across an attacked square.",
+];
+
+/** What a piece's card adds in this game: a King can castle with a Juggernaut, if there is one. */
+export const linesHere = (id: PieceId, state: Pick<GameState, "board" | "registry">): string[] | undefined =>
+  id === "K" && state.board.some((row) => row.some((p) => p && state.registry[p.id]?.special === "juggernaut")) ? JUGGERNAUT_CASTLE : undefined;
+
+/** As a game starts: what's on the board, and what waits beside it. */
+export const startingIds = (d: Design): PieceId[] => [...new Set([
+  ...d.placements.map((p) => p.pieceId),
+  ...[d.reserves?.w, d.reserves?.b].flatMap((r) => Object.keys(r ?? {}).filter((id) => (r?.[id] ?? 0) > 0)),
+])];
+
+/** Pawns, Snowmen. */
+const many = (name: string) => (/man$/i.test(name) ? name.replace(/an$/, "en") : `${name}s`);
+
+/** The rules of a whole game that a new player would ask about. */
+export function rulesInWords(design: Design): string[] {
+  const registry = buildRegistry(design.customPieces);
+  const name = (id: PieceId) => registry[id]?.name ?? id;
+  const royal = (c: "w" | "b") => design.placements.find((p) => p.color === c && registry[p.pieceId]?.royal)?.pieceId;
+  const [w, b] = [royal("w"), royal("b")];
+  const out: string[] = [];
+  if (w && w === b) out.push(`Trap the other side's ${name(w)} so it can't get away, and you win. That's checkmate.`);
+  else if (w && b) out.push(`White's king is the ${name(w)}. Black's is the ${name(b)}. Trap the other side's so it can't get away, and you win. That's checkmate.`);
+  out.push("If you can't move at all and your king isn't attacked, the game is a draw.");
+  const jugg = canCastleJuggernaut(design);
+  if (canCastle(design)) out.push("You can castle, as in normal chess.");
+  else if (!jugg && design.placements.some((p) => p.pieceId === "K")) out.push("There's no castling in this game.");
+  if (jugg) out.push(`The ${name("K")} can castle with a ${name("J")}: he jumps 3 squares toward it, and it lands on the 2 squares he crossed. Neither may have moved, and the squares between them must be empty.`);
+  const pawns = [...new Set(design.placements.map((p) => p.pieceId))]
+    .filter((id) => ["pawn", "shapeshifter"].includes(registry[id]?.special ?? ""))
+    .sort((a, b) => +(b === "P") - +(a === "P"));
+  if (pawns.length) {
+    const into = promotionOptionsFor({ registry, startingPieceIds: startingIds(design) }).map(name);
+    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach the far end turn into another piece: ${list(into)}.`);
+  }
+  for (const id of new Set([...Object.keys(design.reserves?.w ?? {}), ...Object.keys(design.reserves?.b ?? {})])) {
+    const [w, b] = [design.reserves.w?.[id] ?? 0, design.reserves.b?.[id] ?? 0];
+    if (!registry[id] || (!w && !b)) continue;
+    const some = (n: number) => `${n} ${name(id)}${n > 1 ? "s" : ""}`;
+    const who = w === b ? `Each side keeps ${some(w)}` : list([w && `White keeps ${some(w)}`, b && `Black keeps ${some(b)}`].filter((x): x is string => !!x), "and");
+    out.push(`${who} off the board. Putting one down is your turn.`);
+  }
+  return out;
+}
+
+/** "an 8×8 board" */
+export const aBoard = (rows: number, cols: number) => `${[8, 11].includes(rows) ? "an" : "a"} ${rows}×${cols} board`;

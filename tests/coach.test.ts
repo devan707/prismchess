@@ -109,6 +109,15 @@ test("custom pieces are described from their rules, for both sides", () => {
   expect(describePiece(odd)).toBe(
     "To move only: goes 2 ahead, jumping over anything between. To capture only: slides any distance diagonally, stopping at the first piece.",
   );
+  const exact: PieceDef = {
+    ...odd,
+    movement: { slides: [{ dr: -1, dc: 0, max: 3, exact: true }] },
+    capture: undefined,
+    options: undefined,
+  };
+  expect(describePiece(exact)).toBe(
+    "To move or capture: slides exactly 3 squares ahead, only if nothing is in between.",
+  );
   // "Ahead" is what the rules really do, for White and for Black.
   for (const color of ["w", "b"] as const) {
     const d = {
