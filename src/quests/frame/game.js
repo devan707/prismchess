@@ -98,7 +98,7 @@ function kindOfMark(V, m, from) {
 const guardOn = (V, s) => { if (PATROL && V.b[s] > 3) for (let i = 0; i < D.GUARDS.length; i++) if (V.men[i * 5] === s) return i; return -1; };
 const mood = (V, i) => V.men[i * 5 + 2], after = i => mood(G, i) === D.NOTICED || mood(G, i) === D.CHASE;
 /** Over a guard who knows where you are: yellow while he shouts, red once he runs. */
-const sign = (V, i) => mood(V, i) === D.NOTICED ? `<b class="mark">!</b>` : mood(V, i) === D.CHASE ? `<b class="mark hot">!</b>` : "";
+const sign = (V, i) => mood(V, i) === D.NOTICED || mood(V, i) === D.CHASE ? `<svg class="mark${mood(V, i) === D.CHASE ? " hot" : ""}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.8"/><path d="M10 5v6M10 14.6v.1"/></svg>` : "";
 /** What the guards see now, and an arrow where each of them steps next. */
 function watched(V) {
   const lit = new Set(), next = []; if (!PATROL || done()) return { lit, next };
@@ -227,7 +227,7 @@ async function commit(n) {
 // ---- The enemies' turn ----
 /** The guards take their steps all at once, then whoever reaches a hero takes him. */
 async function patrol(told) {
-  const els = new Map(); let steps = false;
+  const els = new Map(); let steps = false; $("men").querySelector(".next")?.remove();
   for (const [i, from, to, kind] of told) if (!els.has(i)) els.set(i, kind === 3 ? newcomer(i, from) : man(from));
   await Promise.all([...els].map(async ([i, el]) => { for (const [j, from, to, kind] of told) if (j === i) {
     if (kind === 0 || kind === 3) { steps = true; await slide(el, from, to, 230); continue; }
@@ -253,7 +253,7 @@ function ask() {
   return new Promise(r => { waiting = v => { waiting = null; r(v); }; worker.onmessage = e => { if (e.data.id === asked && waiting) waiting(e.data.move); }; worker.postMessage(job); const id = asked; setTimeout(() => { if (id === asked && waiting) { worker = null; waiting(false); } }, 7000); }).then(v => v === false ? here() : v);
 }
 async function foes() {
-  const mine = ++run; busy = true; $("say").textContent = ESCAPE ? "The guards move" : "The dungeon moves"; const [n] = await Promise.all([ask(), wait(PATROL ? 120 : 350)]);
+  const mine = ++run; busy = true; if (!PATROL) $("say").textContent = "The dungeon moves"; const [n] = await Promise.all([ask(), wait(PATROL ? 120 : 350)]);
   if (mine !== run) return; busy = false; commit(n);
 }
 
