@@ -66,7 +66,8 @@ const AUTO = `
     const go = async () => { for (;;) { await new Promise(r => setTimeout(r, 250));
       if (busy || lesson || G.turn || done() || !$("scene").hidden || $("over").innerHTML) continue;
       if (at !== past.length) { at = past.length; const k = D.key(G); seen.set(k, (seen.get(k) || 0) + 1);
-        m = D.dec(D.think(G, { depth: 3, slack: 0, avoid: seen, eyes: { ...D.W.hero, first: iS, via: plan === "archer" ? iA : -1 } }).move); }
+        m = D.dec(D.think(G, { depth: 5, slack: 0, avoid: seen, ...(PATROL ? {} : { eyes: { ...D.W.hero, first: iS, via: plan === "archer" ? iA : -1 } }) }).move); }
+      if (m.kind === D.WAIT) { document.getElementById("wait")?.click(); continue; }
       if (step) hit(m.to); else if (sel !== m.from) hit(m.from); else hit(m.mid >= 0 ? m.mid : m.to);
     } }; go(); } }`;
 
