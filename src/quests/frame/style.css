@@ -71,7 +71,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #lesson{flex:none;margin:8px 8px 0;height:86px;padding:7px 8px 7px 14px;border:1px solid #eebb5599;border-radius:8px;background:#141b1ee6;display:flex;flex-direction:column;justify-content:space-between}#lesson[hidden],#info[hidden]{display:none}
 #lesson p{font-size:15.5px;font-weight:600;line-height:24px;white-space:nowrap}#lesson div{display:flex;align-items:center;gap:6px}#lesson span{flex:1;display:flex;gap:6px}#lesson span b{width:7px;height:7px;border-radius:50%;background:#ffffff33}#lesson span .on{background:var(--gold)}
 #lesson button{min-height:44px;padding:0 16px;border-radius:6px;font-weight:600;color:var(--soft)}#lesson button.on{background:var(--gold);color:#1b1407;min-width:92px;text-align:center}
-.learning header button,.learning .corner{visibility:hidden}#men>div{transition:opacity .25s}#men .dim{opacity:.3}
+.learning header button,.learning .corner{visibility:hidden}#men>div{transition:opacity .25s}#men .dim,#men .captive.dim{opacity:.3}
 .sq .here{inset:-10%;border-radius:50%;box-shadow:0 0 0 2.5px #ffe39a,0 0 20px 8px #ffcf6699;z-index:5;animation:glow 1.8s ease-in-out infinite}
 /* Over the board */
 #over:empty{display:none}#over{position:fixed;inset:0;z-index:20;background:#04070899;display:flex;align-items:flex-end;justify-content:center}
