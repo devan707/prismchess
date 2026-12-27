@@ -209,8 +209,10 @@ const arrow = ([a, b]) => { const y = (b / WIDE | 0) - (a / WIDE | 0), x = b % W
 const roundOf = i => { const w = D.GUARDS[i].walk; return w.length > 1 ? [...w, w[0]] : null; };
 /** Has the Wizard come before? Until then nothing speaks of him. */
 const met = () => { try { return !HUNT || mended(G) || HOST.won.length > 0 || !!localStorage.getItem(`${SAVE}:met`); } catch { return true; } };
-/** Is there a torch on s that nobody reaches before the Wizard has come? */
-const cold = (V, s) => HUNT && !mended(V) && D.TORCHES.includes(s) && D.torch(V, s) < 0 && s !== D.TORCHES[0];
+/** Is there a torch on s that the wind blew out? */
+const cold = (V, s) => HUNT && D.blown(V, s);
+/** The Wizard on his way down the road, before anybody knows him: a shape in the dark. */
+const shape = s => `<div class="shape" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%">${img("wiz")}</div>`;
 /** The night on the road: dark, with a pool of light around every burning torch, and in red the squares where a crouched hound takes you next turn, and once the bridge is whole, the Crossbowman. */
 function nightfall(V, quiet) {
   const lamps = D.cells.filter(s => V.b[s] <= 3 && D.lamp(V, V.b[s]) > 0), mid = s => [s % WIDE + .5, (s / WIDE | 0) + .5], own = new Set(lamps.flatMap(s => D.cells.filter(t => Math.max(Math.abs(s % WIDE - t % WIDE), Math.abs((s / WIDE | 0) - (t / WIDE | 0))) <= 1)));
@@ -253,16 +255,16 @@ function draw() {
     const t = thingAt(V, s); if (t && !(t.held && p > 3)) h += `<div class="loot thing ${t.is}" data-thing="${t.is}" ${pos}>${THING[drawnAs(t.is)]}</div>`;
     if (ESCAPE) for (const [i, q] of D.THINGS.entries()) if (!D.has(V, i)) { if (q.cell === s) h += `<div class="captive" data-thing="cell" ${pos}>${img(PIC[{ W: 1, A: 2, Z: 3 }[q.frees]])}</div>`; else if (q.opens && !t && FLOOR().map[s / WIDE | 0][s % WIDE] === q.opens) h += `<div class="thing" ${pos}>${THING.gate}</div>`; }
     if (!p && V.chest === s) h += `<div class="loot" data-loot ${pos}>${img("chest")}</div>`;
-    if (HUNT && D.torch(V, s) >= 0) h += `<div class="loot thing torch" data-thing="torch" ${pos}>${THING.burning}</div>`; else if (cold(V, s)) h += `<div class="loot thing torch${D.wind(V) ? " cold" : ""}" data-thing="torch" ${pos}>${THING[D.wind(V) ? "torch" : "burning"]}</div>`;
+    if (HUNT && D.torch(V, s) >= 0) h += `<div class="loot thing torch" data-thing="torch" ${pos}>${THING.burning}</div>`; else if (cold(V, s)) h += `<div class="loot thing torch cold" data-thing="torch" ${pos}>${THING.torch}</div>`;
     if (!p) continue; const hound = p === D.HOUND ? D.hounds(V).find(x => x.s === s) : null, prey = hound ? D.cells.filter(t => V.b[t] && V.b[t] <= 3).sort((a, b) => far(a, s) - far(b, s))[0] ?? s : s, side = hound && !hound.low ? Math.sign(prey % WIDE - s % WIDE) || 1 : 0, burns = D.lamp(V, p);
     const w = guardOn(V, s), shield = (p === D.WAR || p === D.UWAR) && held !== s && bears(V) && !burns ? shieldArc(p === D.WAR ? V.face : V.uface, p === D.WAR ? undefined : "#57d58a") : w >= 0 && FLOOR().shields?.includes("s") && p === D.SKE ? shieldArc(D.facing(V, w), "#c3cbe6") : HUNT && s === D.KEEP && D.keeper(V) ? shieldArc(D.watch4(V)) : "", own = D.powerOf(p), daze = dazed(V, s);
-    h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${daze ? " dazed" : ""}${aim.has(s) ? " aim" : ""}${held === s ? " holds" : ""}${s === me ? " up" : ""}${hound ? (hound.low && !daze ? " low" : "") + (side < 0 ? " left" : "") : ""}${red.has(s) ? " prey" : ""}${burns && s % WIDE === WIDE - 1 ? " flip" : ""}" ${pos}>${img(side ? "hound-side" : PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}${w >= 0 ? lantern(D.facing(V, w)) + sign(V, w) : ""}${burns ? flame(burns) : own ? staff(Math.min(V.rest[p], own.recharge), `gem${s}`) : ""}${daze ? `<b class="daze">${daze}</b>` : ""}${hound?.low && !daze ? EYES : ""}</div>`;
+    h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${daze ? " dazed" : ""}${aim.has(s) ? " aim" : ""}${held === s ? " holds" : ""}${s === me ? " up" : ""}${hound ? (hound.low && !daze ? " low" : "") + (side < 0 ? " left" : "") : ""}${red.has(s) ? " prey" : ""}${burns && s % WIDE === WIDE - 1 ? " flip" : ""}" ${pos}>${img(side ? "hound-side" : PIC[p])}${shield}${V.chest === s ? img("chest", "bag") : ""}${w >= 0 ? lantern(D.facing(V, w)) + sign(V, w) : ""}${burns ? flame(burns) : D.doused(V, p) ? THING.torch.replace("<svg", '<svg class="flame out"') : own ? staff(Math.min(V.rest[p], own.recharge), `gem${s}`) : ""}${daze ? `<b class="daze">${daze}</b>` : ""}${hound?.low && !daze ? EYES : ""}</div>`;
   }
   const walk = !step && guardOn(V, sel) >= 0 ? roundOf(guardOn(V, sel)) : null; if (W.next.length && !busy) h += `<svg class="next" viewBox="${VIEW()}">${W.next.map(arrow).join("")}</svg>`;
   if ((path || walk) && !busy) h = `<svg class="path" viewBox="${VIEW()}"><polyline points="${(walk ?? path).map(s => `${s % WIDE + .5},${(s / WIDE | 0) + .5}`).join(" ")}"/></svg>` + h;
   if (PATROL && !won) { const seek = [...new Set(D.GUARDS.flatMap((_, i) => V.men[i * 6] >= 0 && lost(V, i) && V.men[i * 6] !== V.men[i * 6 + 5] ? [V.men[i * 6 + 5]] : []))]; // where they saw you last
     h = `<svg class="cones${$("men").querySelector(".cones.away") ? " back" : ""}" viewBox="${VIEW()}"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffdf94" stop-opacity=".62"/><stop offset=".35" stop-color="#ffc861" stop-opacity=".42"/><stop offset=".7" stop-color="#ffb347" stop-opacity=".24"/><stop offset="1" stop-color="#ff9d33" stop-opacity=".08"/></radialGradient><radialGradient id="core"><stop offset="0" stop-color="#fff6d8" stop-opacity=".6"/><stop offset=".3" stop-color="#ffe39a" stop-opacity=".34"/><stop offset="1" stop-color="#ffcf6e" stop-opacity="0"/></radialGradient><radialGradient id="halo"><stop offset="0" stop-color="#fff0bd" stop-opacity=".7"/><stop offset=".35" stop-color="#ffd47a" stop-opacity=".3"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".17"/></filter><filter id="thin" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".07"/></filter></defs>${D.GUARDS.map((_, i) => cone(V, i)).join("")}${seek.map(s => `<circle class="seek" cx="${s % WIDE + .5}" cy="${(s / WIDE | 0) + .5}" r=".34"/>`).join("")}</svg>` + h; }
-  if (HUNT) { $("board").classList.toggle("mended", mended(V)); h = nightfall(V, won || busy) + h; }
+  if (HUNT) { $("board").classList.toggle("mended", mended(V)); const w = D.walker(V); h = nightfall(V, won || busy) + (w >= 0 && !V.b[w] ? shape(w) : "") + h; }
   $("men").innerHTML = h;
   drawClock(); $("foes").textContent = HUNT ? D.tale(V).n : D.cells.filter(s => V.b[s] > 3).length; if (HUNT) { $("foes").nextElementSibling.textContent = D.tale(V).n === 1 ? "hound" : "hounds"; follow(); }
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", !BACKS[level] && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
@@ -285,7 +287,7 @@ function idleHunt() {
   if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}The hounds are coming. Take the torch`;
   if (!mended(G)) {
     if (!most) return "Take the torch, or the hounds will get you";
-    return most <= 4 ? `Your torch goes out in ${turnsOf(most)}` : D.NEXT < 0 ? "Its light keeps the hounds off" : "Get both of you to the next torch";
+    return most <= 4 ? `Your torch goes out in ${turnsOf(most)}` : D.NEXT < 0 || D.torch(G, D.NEXT) < 0 ? "Keep going up the road" : "Get both of you to the next torch";
   }
   const here = D.cells.filter(s => G.b[s] && G.b[s] <= 3), bank = Math.max(...here.map(s => D.dist[D.DOOR][s])) <= 8, left = D.TORCHES.some(t => D.torch(G, t) >= 0);
   if (here.length === 1) return "Now bring the Wizard across";
@@ -315,8 +317,8 @@ function look(s) { const v = $("view"); if (!v) return; const u = v.scrollHeight
 function glide(y) { const v = $("view"), to = Math.max(0, Math.min(v.scrollHeight - v.clientHeight, y)); if (Math.abs(v.scrollTop - to) > 2) v.scrollTo({ top: to, behavior: calm || glide.jump ? "instant" : "smooth" }); glide.jump = false; }
 /** After a move: everybody on the screen if they fit, with a few squares behind the last one, where the hounds come from. Too far apart: whoever moved last. */
 let seenAt = ""; function follow() {
-  const v = $("view"); if (!v || busy) return; const V = shown(), here = D.cells.filter(s => V.b[s] && V.b[s] <= 3), now = here.join() + past.length + ROWS(); edges(); if (now === seenAt || !here.length || !v.clientHeight) return; seenAt = now;
-  const u = v.scrollHeight / ROWS(), rows = v.clientHeight / u, r = here.map(s => s / WIDE | 0), top = Math.min(...r), low = Math.max(...r), last = trail.map(t => t[0]).filter(s => here.includes(s)).at(-1);
+  const v = $("view"); if (!v || busy) return; const V = shown(), here = D.cells.filter(s => V.b[s] && V.b[s] <= 3), now = here.join() + past.length + ROWS() + D.walker(V); edges(); if (now === seenAt || !here.length || !v.clientHeight) return; seenAt = now;
+  const u = v.scrollHeight / ROWS(), rows = v.clientHeight / u, r = here.map(s => s / WIDE | 0), low = Math.max(...r), w = D.walker(V) / WIDE | 0, top = w > 0 && low - w + 2 <= rows ? Math.min(w, ...r) : Math.min(...r), last = trail.map(t => t[0]).filter(s => here.includes(s)).at(-1);
   if (low - top + 2 <= rows) glide(Math.min(low + Math.min(3, rows - (low - top) - 1) + 1 - rows, top - 1) * u + (low === ROWS() ? u : 0)); else glide(((last ?? here[0]) / WIDE | 0) * u - v.clientHeight / 2 + u / 2);
 }
 /** Before the first move: up the road to the next torch, and back. */
@@ -328,7 +330,7 @@ async function peek() {
 function edges() {
   const v = $("view"), u = v.scrollHeight / ROWS(), V = shown(), lows = new Set(D.hounds(V).filter(x => x.low).map(x => x.s));
   for (const [id, out] of [["up", s => ((s / WIDE | 0) + .6) * u < v.scrollTop], ["down", s => ((s / WIDE | 0) + .4) * u > v.scrollTop + v.clientHeight]]) {
-    const b = $(id), list = D.cells.filter(s => V.b[s] && s !== D.DOOR && s !== (V.b[D.KEEP] === D.SKE ? D.KEEP : -1) && out(s)), hounds = list.filter(s => V.b[s] === D.HOUND), men = list.filter(s => V.b[s] <= 3), fire = D.TORCHES.filter(s => (mended(V) ? D.torch(V, s) >= 0 : s === D.NEXT && !D.wind(V)) && out(s)).sort((a, c) => id === "up" ? c - a : a - c)[0]; b.hidden = !list.length && fire === undefined || !!lesson; if (b.hidden) { b.dataset.of = ""; continue; }
+    const b = $(id), list = D.cells.filter(s => V.b[s] && s !== D.DOOR && s !== (V.b[D.KEEP] === D.SKE ? D.KEEP : -1) && out(s)), hounds = list.filter(s => V.b[s] === D.HOUND), men = list.filter(s => V.b[s] <= 3), fire = D.TORCHES.filter(s => D.torch(V, s) >= 0 && out(s)).sort((a, c) => id === "up" ? c - a : a - c)[0]; b.hidden = !list.length && fire === undefined || !!lesson; if (b.hidden) { b.dataset.of = ""; continue; }
     const html = men.map(s => img(PIC[V.b[s]])).join("") + (fire !== undefined ? THING.burning.replace("<svg", `<svg class="far-torch"`) : "") + (hounds.length ? `${img("hound")}<b>${hounds.length}</b>` : ""); b.classList.toggle("hot", hounds.some(s => lows.has(s))); b.dataset.s = men[0] ?? fire ?? hounds[0];
     if (b.dataset.of !== html) { b.dataset.of = html; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${id === "up" ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7"}"/></svg>${html}`; b.setAttribute("aria-label", `${men.length ? "A hero" : fire !== undefined ? "The next torch" : `${hounds.length} hound${hounds.length > 1 ? "s" : ""}`} further ${id}. Go there`); }
   }
@@ -382,6 +384,7 @@ async function commit(n) {
   const ready = back !== undefined && D.powerOf(G.b[back]) && !G.rest[G.b[back]] ? `Your ${nameOf(G.b[back])}'s staff is ready again` : ""; if (ready) hear("sparkle", .3);
   news = line || ready || (pack ? barks(pack) : "") || (PATROL && !(HUNT && (done() || pack?.some(x => x[0] === "light"))) ? heard(moods, told, hits.length > 0 && m.kind === D.MOVE || D.THINGS.some((t, j) => t.loud && D.has(G, j) && !(hadGot >> j & 1))) : "") || idle(); keep(); const now = stage();
   if (HUNT && !pack && m.kind === D.MOVE && D.TORCHES.includes(m.to) && D.lamp(G, G.b[m.to]) > FLOOR().hunt.fuel) { hear("fire-breath", .35); hear("sparkle", .35); }
+  if (HUNT && !pack && m.kind === D.MOVE && D.TORCHES.includes(m.to) && D.doused(G, G.b[m.to])) toast(SAY.dead);
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
     if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); await armedScene(QUEST); } else if (t) { hear("sparkle"); toast(t.got ? t.got : t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
@@ -410,11 +413,12 @@ async function patrol(told) {
 }
 /** The pack's turn: torches burn down, then every hound takes its step at once, and one that jumps at a hero stops the show. */
 async function chase(told) {
-  let going = []; const quiet = async () => { await Promise.all(going); going = []; };
+  let going = []; const falls = told.some(x => x[0] === "eyes" || x[0] === "wind"), quiet = async () => { await Promise.all(going); going = []; };
   for (const [kind, from, to, what] of told) {
-    if (kind === "out") { const e = man(D.cells.find(s => G.b[s] === from)); e?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-out", .6); if (D.act(G) > 1) continue; }
-    if (kind === "wind") { $("say").textContent = "The wind blew out every torch"; hear("torch-out", .8); $("men").querySelectorAll("[data-thing=torch] .fire,[data-thing=torch] .fire+path").forEach(x => x.remove()); }
-    if (kind === "wind" || kind === "out" && D.act(G) < 2) { music(0); const n = $("men").querySelector(".nightfall"); n?.classList.add("black"); n?.querySelector(".dusk")?.removeAttribute("mask"); await wait(kind === "wind" ? 1100 : 500); continue; }
+    if (kind === "out") { const e = man(D.cells.find(s => G.b[s] === from)); e?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-out", .6); if (!falls) continue; }
+    if (kind === "wind") { $("up").hidden = $("down").hidden = true; $("say").textContent = "The wind blew out every torch"; hear("torch-out", .8); $("men").querySelectorAll("[data-thing=torch] .fire,[data-thing=torch] .fire+path").forEach(x => x.remove()); }
+    if (kind === "wind" || kind === "out" && falls) { music(0); const n = $("men").querySelector(".nightfall"); n?.classList.add("black"); n?.querySelector(".dusk")?.removeAttribute("mask"); await wait(kind === "wind" ? 1100 : 500); continue; }
+    if (kind === "walk") { const el = $("men").querySelector(".shape"); if (el) going.push(slide(el, from, to, 420)); else if (from < 0) $("men").querySelector(".nightfall")?.insertAdjacentHTML("afterend", shape(to)); continue; }
     if (kind === "eyes") { await quiet(); const e = document.createElement("div"); e.className = "foe comes low"; e.dataset.p = from; e.innerHTML = img("hound") + EYES; Object.assign(e.style, at(from)); $("men").append(e); hear("hound-growl", .5); await wait(230); continue; }
     if (kind === "creep") { if (what) hear("hound-yelp", .3); else if (!going.length) hear("move", .22); const el = man(from); if (el) { el.removeAttribute("data-p"); el.classList.remove("low"); el.querySelector(".eyes")?.remove(); going.push(slide(el, from, to, what ? 200 : 260).then(() => { el.dataset.p = to; })); } continue; }
     await quiet();
@@ -437,14 +441,14 @@ function barks(told) {
 }
 /** A hound is in the air, and it goes black. Then the Wizard's light: some hounds are stunned, the rest run, and the torches burn again one after the other. */
 async function lightCame([, held, wiz, stay, gone]) {
-  $("toast")?.classList.remove("on"); $("say").textContent = ""; music(0); look(held); const app = $("app"), mid = s => [s % WIDE + .5, (s / WIDE | 0) + .5];
+  $("toast")?.classList.remove("on"); $("say").textContent = ""; music(0); look(((held / WIDE | 0) + (wiz / WIDE | 0) >> 1) * WIDE + held % WIDE); const app = $("app"), mid = s => [s % WIDE + .5, (s / WIDE | 0) + .5];
   const night = document.createElementNS("http://www.w3.org/2000/svg", "svg"); night.setAttribute("viewBox", VIEW()); night.setAttribute("class", "blackout"); night.innerHTML = `<rect x="-1" y="-1" width="${WIDE + 2}" height="${ROWS() + 2}"/>`;
-  app.classList.add("board-dark"); $("men").append(night); await wait(1500);
+  app.classList.add("board-dark"); $("men").append(night); await wait(1500); $("men").querySelector(".shape")?.remove();
   const e = document.createElement("div"); e.className = "hero comes"; e.dataset.p = wiz; e.innerHTML = img("wiz"); Object.assign(e.style, at(wiz)); $("men").append(e);
   for (const s of [...stay, ...gone]) for (const a of man(s)?.getAnimations() ?? []) a.cancel();
   app.classList.remove("board-dark"); app.classList.add("flash"); night.classList.add("over"); hear("lightning", .6); hear("hound-yelp", .6);
   for (const s of gone) { const el = man(s), [x, y] = mid(s), [a, b] = mid(held), l = Math.hypot(x - a, y - b) || 1; el?.classList.remove("low"); el?.querySelector(".eyes")?.remove(); if (el?.animate && !calm) el.animate([{ translate: "0 0", opacity: 1 }, { translate: `${(x - a) / l * 420}% ${(y - b) / l * 420}%`, opacity: 0 }], { duration: 800, easing: "ease-in", fill: "forwards" }); }
-  await burstShow(wiz); night.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); await lightScene(QUEST); toast(SAY.next);
+  await burstShow(wiz); night.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); await lightScene(QUEST); toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
   try { localStorage.setItem(`${SAVE}:met`, "1"); } catch {}
 }
 /** Somebody comes in by the gate to take over a round. */
@@ -572,7 +576,7 @@ function card(kind, fromGuide) {
   const w = wordsOf(kind), extra = Object.entries(QUEST.powers ?? {}).find(([k]) => HERO[k] === kind); sheet(`<div class="top">${face(kind)}<h2>${w.name}</h2></div>${w.lines === WORDS[kind].lines ? reach(kind) : ""}<ul>${[...w.lines, ...met() ? w.later ?? [] : [], ...(extra ? powerLines(extra[1]) : [])].map(l => `<li>${l}</li>`).join("")}</ul><button class="btn main" data-do="${fromGuide ? "guide" : "close"}">${fromGuide ? "Back" : "Got it"}</button>`);
 }
 function ending(won, shot, where = -1) {
-  const short = fell => { const [n, who] = [...D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => [D.dist[D.NEXT]?.[s] ?? 0, nameOf(G.b[s])]), ...where >= 0 ? [[D.dist[D.NEXT]?.[where] ?? 0, fell]] : []].sort((a, b) => b[0] - a[0])[0] ?? [0, ""]; return n > 1 ? `Your ${who} was still ${n} squares from the next torch.` : ""; }; // how far they got
+  const short = fell => { const [n, who] = [...D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => [D.dist[D.NEXT]?.[s] ?? 0, nameOf(G.b[s])]), ...where >= 0 ? [[D.dist[D.NEXT]?.[where] ?? 0, fell]] : []].sort((a, b) => b[0] - a[0])[0] ?? [0, ""]; return n > 1 && D.torch(G, D.NEXT) + D.blown(G, D.NEXT) >= 0 ? `Your ${who} was still ${n} squares from the next torch.` : ""; }; // how far they got
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
   const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", lost = ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
   sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${SAY.wonHead ? SAY.wonHead : ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
