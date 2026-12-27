@@ -457,7 +457,7 @@
     transform: translateY(1px) scale(0.985);
     box-shadow: inset 0 3px 8px oklch(0 0 0 / 0.45);
   }
-  :root.light & {
+  :root.light &:not(.on-dark) {
     @apply prism-glass;
   }
 }
@@ -591,6 +591,16 @@
   50% { box-shadow: 0 0 0 5px var(--tap), 0 0 30px 10px color-mix(in oklab, var(--tap) 55%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .tap-me { animation: none; } }
+
+/* A realm's map. The quest to play next has light around it, fog slides sideways, and the
+   path's squares light up one after the other. The moving ones are only there with animations on. */
+.realm-next { filter: drop-shadow(0 0 5px #e4d8ff) drop-shadow(0 0 14px #cdbcff); }
+.realm-breathes { animation: realm-breathes 2.6s ease-in-out infinite; }
+@keyframes realm-breathes { 50% { filter: drop-shadow(0 0 3px #e4d8ff) drop-shadow(0 0 6px #cdbcff); } }
+.realm-drifts { animation: realm-drifts 110s linear infinite; }
+@keyframes realm-drifts { to { transform: translateX(-50%); } }
+.realm-lights { animation: realm-lights 420ms ease-out backwards; }
+@keyframes realm-lights { from { opacity: 0; transform: scale(0.8); } }
 
 /* The bell's number, once, when it goes up. */
 @keyframes bell-pop {

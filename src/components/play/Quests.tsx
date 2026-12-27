@@ -1,69 +1,55 @@
-import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { BadgePicture } from "@/components/badges/BadgePicture";
-import { Section } from "@/components/home/Section";
-import { ChevronRight, Play } from "@/components/icons";
-import { ScoreMark } from "@/components/social/Prisms";
-import { Card } from "@/components/ui/card";
-import { bringOldRaid, chestOf, LEVEL_NAMES, levelsOf, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
-import { myBadges } from "@/quests/keep";
-import { builtinPost, short } from "@/lib/post";
-import { scoreOf } from "@/lib/rating";
-import { usePost } from "@/lib/social-store";
-import { waitingWins } from "@/quests/wins";
+import { Row, Section } from "@/components/home/Section";
+import { Lock } from "@/components/icons";
+import { GameTile } from "@/components/play/GameTile";
+import { builtinPost, pageOf } from "@/lib/post";
+import { useQuestProgress, type QuestProgress } from "@/quests/progress";
+import { chestOf, LEVEL_NAMES, levelsOf, underway, type Quest } from "@/quests/quests";
+import { cardsInOrder, closedBy, questsIn, type Realm } from "@/quests/realms";
 
-/** One player against the computer, with a chest to win on each level. Small on purpose while there's only one. */
+/** One player against the computer, with something to win on each level. Every realm and every quest
+ *  has the same card as any other game: its picture, a line, and what players did with it. */
 export function Quests() {
-  const [badges, setBadges] = useState<string[]>([]);
-  useEffect(() => {
-    let alive = true;
-    myBadges().then((b) => { if (alive) setBadges(b); }).catch(() => { /* the chests just stay dim */ });
-    return () => { alive = false; };
-  }, []);
+  const progress = useQuestProgress();
   return (
     <Section title="Chess Quests">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
-      </div>
+      <Row>
+        {cardsInOrder().map((it) => (
+          <div key={it.id} className="w-44 shrink-0 snap-start sm:w-52">
+            {"story" in it ? <RealmTile realm={it} progress={progress} /> : <QuestTile quest={it} progress={progress} />}
+          </div>
+        ))}
+      </Row>
     </Section>
   );
 }
 
-function QuestCard({ quest, badges }: { quest: Quest; badges: string[] }) {
-  // What's on this device, once the page is up.
-  const [raid, setRaid] = useState<ReturnType<typeof underway>>(null);
-  const [waiting, setWaiting] = useState<Level[]>([]);
-  useEffect(() => {
-    bringOldRaid(quest.id);
-    setRaid(underway(quest.id));
-    setWaiting(waitingWins().filter((w) => w.quest === quest.id).map((w) => w.level));
-  }, [quest.id]);
-  const { plays, score } = usePost(builtinPost(quest));
-  const won = levelsWon(quest.id, badges);
-  const got = levelsOf(quest.id).filter((l) => won.includes(l) || waiting.includes(l));
+function RealmTile({ realm, progress }: { realm: Realm; progress: QuestProgress | null }) {
+  const quests = questsIn(realm);
+  const won = quests.filter((q) => progress?.won[q.id]?.length).length;
+  const post = builtinPost(realm);
   return (
-    <Card className="overflow-hidden transition hover:border-foreground/40">
-      <Link to="/quests/$id" params={{ id: quest.id }} className="flex items-center gap-3 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <img src={quest.cover} alt="" loading="lazy" className="aspect-[4/3] w-24 shrink-0 rounded-sm object-cover" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{quest.name}</span>
-          <span className="mt-0.5 block text-sm text-muted-foreground">
-            {raid ? `Carry on: ${LEVEL_NAMES[raid.level]}, turn ${raid.turn}` : "1 player. A chest to win on each level."}
-          </span>
-          {got.length > 0 && (
-            <span className="mt-1.5 flex gap-1.5">
-              {got.map((l) => <BadgePicture key={l} badge={chestOf(quest.id, l)} className="h-6 w-6" />)}
-            </span>
-          )}
-          {(plays > 0 || (score && scoreOf(score))) && (
-            <span className="mt-1.5 flex items-center gap-3 text-sm tabular-nums text-muted-foreground">
-              {plays > 0 && <span className="inline-flex items-center gap-1"><Play className="h-3.5 w-3.5" aria-hidden /> {short(plays)}<span className="sr-only">{plays === 1 ? "play" : "plays"}</span></span>}
-              <ScoreMark score={score} />
-            </span>
-          )}
+    <GameTile id={realm.id} page={pageOf(post)} name={realm.name} picture={realm.cover} corner="Realm" post={post}
+      line={won ? `${won} of ${quests.length} quests won. See the map.` : realm.line} />
+  );
+}
+
+function QuestTile({ quest, progress }: { quest: Quest; progress: QuestProgress | null }) {
+  const won = Object.entries(progress?.won ?? {}).flatMap(([id, levels]) => (levels.length ? [id] : []));
+  const first = progress?.sure ? closedBy(quest.id, won, progress.begun)?.first : undefined;
+  // What's on this device is known once the page is up, and so is the progress.
+  const raid = progress && underway(quest.id);
+  const got = levelsOf(quest.id).filter((l) => progress?.won[quest.id]?.includes(l));
+  const post = builtinPost(quest);
+  return (
+    <GameTile id={quest.id} page={pageOf(post)} name={quest.name} picture={quest.cover} post={post} dim={!!first}
+      corner={first && <Lock className="my-0.5 h-4 w-4" aria-hidden />}
+      line={first ? `Win ${first.name} first.` : raid ? `Carry on: ${LEVEL_NAMES[raid.level]}, turn ${raid.turn}` : quest.line}>
+      {got.length > 0 && (
+        <span className="-mt-1 flex gap-1.5 px-3 pb-2">
+          {got.map((l) => <BadgePicture key={l} badge={chestOf(quest.id, l)} className="h-6 w-6" />)}
         </span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-      </Link>
-    </Card>
+      )}
+    </GameTile>
   );
 }

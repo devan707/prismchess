@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { STANDARD_ID } from "@/game/standard";
 import { shareImagePath, shareTargets } from "@/lib/share";
+import { questOf } from "@/quests/quests";
+import { realmOf } from "@/quests/realms";
 import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
 import { PostInTopic } from "@/components/social/PostInTopic";
@@ -13,6 +15,8 @@ import { canAct, type Sharing } from "@/lib/social-store";
 
 function usualImage(path: string): string | undefined {
   if (path === "/chess") return shareImagePath("v", STANDARD_ID);
+  const story = /^\/(?:quests|realms)\/([^/?#]+)/.exec(path)?.[1];
+  if (story) return (questOf(story) ?? realmOf(story))?.share;
   const m = /^\/(v|g|pieces)\/([^/?#]+)/.exec(path);
   return m ? shareImagePath(m[1] === "pieces" ? "p" : (m[1] as "v" | "g"), decodeURIComponent(m[2])) : undefined;
 }
