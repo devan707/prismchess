@@ -56,6 +56,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
     else if (progress) setOpening(storyBegun(realm, won, progress.begun) ? undefined : "plays");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress]);
+  const comes: CSSProperties | undefined = opening === "over" && moves ? { animation: "st-in .7s ease-out" } : undefined;
   const hidden = opening === "unsure" || opening === "plays";
   const begin = () => { rememberSeen(realm.beginning!); setOpening("over"); };
 
@@ -71,7 +72,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
   return (
     <>
     <div inert={hidden} className="flex min-h-dvh flex-col bg-[#0c1113] text-[#f3f5f8] [color-scheme:dark]">
-      <div style={opening === "over" && moves ? { animation: "st-in .7s ease-out" } : undefined}
+      <div style={comes}
         className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-clip sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]">
         {/* Stays at hand on a map longer than the screen. */}
         <div className="sticky top-0 z-30 h-0">
@@ -174,7 +175,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
           </div>
         </div>
       </div>
-      <div className="pointer-events-none sticky bottom-0 z-20 -mt-24 bg-[linear-gradient(transparent,rgb(12_17_19/0.92)_55%,#0c1113)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10">
+      <div style={comes} className="pointer-events-none sticky bottom-0 z-20 -mt-24 bg-[linear-gradient(transparent,rgb(12_17_19/0.92)_55%,#0c1113)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10">
         <div className="mx-auto flex h-13 max-w-[448px] items-center justify-center">
           {tale ? (
             <button onClick={() => setTelling(tale.tale)} className={MAIN}>Go to {tale.name.replace(/^The /, "the ")}</button>
@@ -197,7 +198,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
 
 /** Nothing to see yet, but Skip is where it's going to be. */
 function Dark({ onSkip }: { onSkip?: () => void }) {
-  return <div className="st st-film" style={{ animation: "none" }}>{onSkip && <button className="st-skip" onClick={onSkip}>Skip</button>}</div>;
+  return <div className="st-dark"><div className="st st-film">{onSkip && <button className="st-skip" onClick={onSkip}>Skip</button>}</div></div>;
 }
 
 /** The heart, the comments and the share box, as on a quest's own page. */

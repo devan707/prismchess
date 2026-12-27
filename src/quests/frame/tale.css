@@ -1,6 +1,8 @@
 /* Story cards and painted films (tale.js), in a quest's frame and on the map. */
 .st{position:fixed;touch-action:none;inset:0;z-index:60;display:grid;place-items:center;background:#05060c;color:#f3f5f8;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:pointer;animation:st-in .35s both;text-align:center}
 @keyframes st-in{from{opacity:0}}
+/* It's dark already, and Skip stays where it is. */
+.st-dark>.st{animation:none}
 .st *{box-sizing:border-box}
 .st-frame,.st-reel{position:relative;width:min(100vw,66.7dvh);aspect-ratio:2/3;overflow:hidden}
 .st-pics,.st-pics img,.st-reel img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover}

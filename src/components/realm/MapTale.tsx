@@ -33,5 +33,5 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
     })();
     return () => { gone = true; box.querySelector<HTMLElement>(".st-skip")?.click(); song?.end(); musicByItself(false); box.innerHTML = ""; };
   }, [id]);
-  return createPortal(<div ref={root} />, document.body);
+  return createPortal(<div ref={root} className={first ? "st-dark" : undefined} />, document.body);
 }
