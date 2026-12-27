@@ -55,7 +55,7 @@ export function skipLessons(f: FirstPiece) {
   if (!changed || loadPieceDraft("new")) return;
   savePieceDraft("new", {
     name: pieceName(f), description: "", look: f.look, emoji: "", iconMode: "library", options: f.options, ranged: defaultRangedAttack(),
-    overrideEnabled: false, overridePts: 3, abilityRequest: "",
+    overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "N",
   });
 }
 
