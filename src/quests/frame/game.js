@@ -6,7 +6,7 @@ const D = Dungeon, $ = id => document.getElementById(id), QUEST = asTold(DUNGEON
 const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra", "bow", "hound"];
 // ESCAPE: everybody has to get out, there is no chest (see goal in dungeons.js). RUN: what one game of this quest is called.
 // RISE: whoever falls gets up again, and each hero pulls a chain to open the gate (see goal "gate" in dungeons.js).
-const RISE = QUEST.goal === "gate", ESCAPE = QUEST.goal === "everyone" || RISE, RUN = RISE ? "game" : ESCAPE ? "escape" : "raid", FIRST = QUEST.hunt ? "torch" : ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words); if (QUEST.story.falls) WORDS.lich = { ...WORDS.lich, lines: [...WORDS.lich.lines.slice(0, -1), QUEST.story.falls] };
+const RISE = QUEST.goal === "gate", ESCAPE = QUEST.goal === "everyone" || RISE, RUN = RISE ? "game" : ESCAPE ? "escape" : "raid", FIRST = QUEST.hunt ? "torch" : ESCAPE ? "door" : "chest"; Object.assign(WORDS, QUEST.words);
 const GUEST = QUEST.onLift, ARMS = QUEST.things?.findIndex(t => t.arms) ?? -1, armed = g => ARMS < 0 || D.has(g, ARMS);
 // PATROL: guards on rounds, who all move at once (see guards in dungeons.js). FLOOR(): the quest as this level has it.
 const PATROL = !!(QUEST.guards || QUEST.hunt || RISE), FLOOR = () => D.drawn(QUEST, board ?? level);
@@ -298,8 +298,9 @@ let heardOf = new Set(), due = [], lastCard = -9;
 const lostOnes = () => ["warrior", "princess", "wizard"].filter((_, i) => !(G.out >> i + 1 & 1) && !D.cells.some(s => G.b[s] === i + 1));
 /** Cards are never two turns in a row, so this is false right after some. */
 const breath = () => past.length - lastCard >= 4;
+const lichStands = () => D.cells.some(s => G.b[s] === D.LICH);
 async function story(id, everybody) {
-  heardOf.add(id); due = due.filter(x => x !== id); const cards = [...(id === "won" && TALE?.behind && !heardOf.has("fell") ? cardsFor(TALE.behind) : []), ...cardsFor(TALE?.[id], everybody ? [] : lostOnes())]; keep();
+  heardOf.add(id); due = due.filter(x => x !== id); const cards = [...(id === "won" && TALE?.fell && !heardOf.has("fell") ? [...(lichStands() ? cardsFor(TALE.behind, lostOnes()) : []), ...cardsFor(TALE.fell, lostOnes())] : []), ...cardsFor(TALE?.[id], everybody ? [] : lostOnes())]; keep();
   if (cards.length) { lastCard = past.length; await cardScene(cards); }
 }
 const wants = id => { if (TALE?.[id] && !heardOf.has(id) && !due.includes(id)) due.push(id); };
@@ -448,7 +449,7 @@ async function commit(n) {
   const lit = pack?.find(x => x[0] === "light"); if (lit) await lightCame(lit);
   if (dead?.some(x => x[0] === "up" && !x[2])) wants("risen");
   if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= (D.tale(G).turn - D.tale(G).light >= 4 ? 5 : 3))) { draw(); look(D.KEEP); ping(D.KEEP); await wait(900); wants("shield"); }
-  if (TALE?.fell && !D.cells.some(s => G.b[s] === D.LICH)) wants("fell");
+  if (TALE?.fell && !lichStands()) wants("fell");
   if (due.length && !G.turn && !lesson && !D.over(G) && breath()) { // the turn is over, and what brought the card is on the board
     const id = due[0]; draw(); await wait(id === "late" ? 300 : 650); if (mine !== run) return; await story(id); if (mine !== run) return;
     if (id === "late") toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);

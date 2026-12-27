@@ -31,6 +31,8 @@ export const PAINTED = {
   opened: { file: "tale-gate-end" },
   dungeon: { file: "tale-raid-start" },
   king: { file: "tale-raid-father", to: [540, 580, 1.1] },
+  // The same one, without the princess in it.
+  "king-alone": { file: "tale-raid-father", from: [270, 480, 1.7], to: [270, 430, 1.86] },
   // The Lich King's face was a mask. It came off.
   fallen: { file: "tale-raid-fall", from: [540, 675, 1.02], to: [480, 560, 1.16] },
   "fallen-alone": { file: "tale-raid-fall-alone", from: [540, 675, 1.02], to: [480, 560, 1.16] },
@@ -49,6 +51,9 @@ export const PAINTED = {
   "the-warrior": { file: "face-armed" },
   "the-wizard": { file: "face-wizard" },
 };
+
+const DYING = [["king", "My brother planned it all. I was never meant to come home."], ["king", "He left me here to guard the one thing that can stop him. Take it to him."], [QUIET]];
+const LAST_STAND = [[SCENE, "The Lich King comes after you."], [SCENE, "The light from the chest falls on him, and he goes down."]];
 
 export const TALES = {
   "the-escape": {
@@ -82,19 +87,22 @@ export const TALES = {
   // Only for somebody who has won The Gate. Everybody else plays Dungeon Raid without a word of this.
   "dungeon-raid": {
     start: [{ pic: "dungeon", lines: [["wizard", "The Prism of Light is in the chest at the far end."], ["warrior", "And something is guarding it."]] }],
-    // The Lich King falls, and only now do they see who he is. Nothing before this may give it away.
+    // The Lich King falls, and only now do they see who he is. Nothing before this may give it away, and nothing
+    // in this quest may say that he could get back up: they leave him for dead, and so should the player.
     fell: {
       without: {
-        "princess wizard": [{ pic: "fallen-alone", lines: [["warrior", "My king."], ["warrior", "He'll get back up. I have to move."]] }],
-        princess: [{ pic: "fallen-alone", lines: [["warrior", "That's the king."], ["wizard", "He isn't dead. The turned always get back up. Get the chest out."]] }],
-        wizard: [{ pic: "fallen", lines: [["princess", "Father?"], ["warrior", "They always get back up, princess. We have to move."]] }],
+        "princess warrior": [{ pic: "fallen-alone", lines: [["wizard", "Your Majesty?"], ...DYING] }],
+        princess: [{ pic: "fallen-alone", lines: [["warrior", "My king?"], ...DYING] }],
       },
-      cards: [{ pic: "fallen", lines: [["princess", "Father?"], ["wizard", "He isn't dead. The turned always get back up."], ["princess", "Then we can still save him."], ["wizard", "Not here. Get the chest out."]] }],
+      cards: [{ pic: "fallen", lines: [["princess", "Father?"], ...DYING] }],
     },
-    // He never fell, or only on the last move: she knows him on the way out, right before the ending.
-    behind: [{ pic: "king", lines: [["princess", "Father?"], ["wizard", "He's been turned. He doesn't know you."]] }],
+    // He's still standing when they reach the way out. Comes right before the cards of his fall, then the ending.
+    behind: {
+      without: { princess: [{ pic: "king-alone", lines: LAST_STAND }] },
+      cards: [{ pic: "king", lines: LAST_STAND }],
+    },
     won: [
-      { pic: "chest", lines: [["princess", "We're leaving him down there."], ["wizard", "It takes both prisms to free him. The other one is in the castle."], ["warrior", "Then we go home."]] },
+      { pic: "chest", lines: [["princess", "He came all this way for the light."], ["warrior", "And he never got it home."], ["princess", "Then we will."]] },
       { pic: "castle", title: "The Castle", lines: [[SCENE, "To be continued"]] },
     ],
   },

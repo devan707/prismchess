@@ -21,9 +21,8 @@ const ELSE=[
  ['The Gate opens, and the princess has fallen',['the-gate','won'],['princess']],
  ['The Gate opens, and only the Wizard is left',['the-gate','won'],['princess','warrior']],
  ['The Lich King falls, and the princess has fallen',['dungeon-raid','fell'],['princess']],
- ['The Lich King falls, and the Wizard has fallen',['dungeon-raid','fell'],['wizard']],
- ['The Lich King falls, and only the Warrior is left',['dungeon-raid','fell'],['princess','wizard']],
- ['You get out without beating the Lich King',['dungeon-raid','behind'],[]],
+ ['The Lich King falls, and only the Wizard is left',['dungeon-raid','fell'],['princess','warrior']],
+ ['The Lich King is still standing when you reach the way out',['dungeon-raid','behind'],[]],
 ];
 const names=new Set(['open-1-castle','open-2-capture','open-3-cell','open-4-loose-bar','face-captive','face-sword']);for(const p of Object.values(PAINTED))names.add(p.file);
 const art=Object.fromEntries([...names].map(n=>[n,b64(R+`img/${n}.webp`,'image/webp')]));
