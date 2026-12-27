@@ -8,6 +8,7 @@ import { Doors } from "@/components/home/Doors";
 import { Forum } from "@/components/home/Forum";
 import { GetStarted } from "@/components/home/GetStarted";
 import { HeroClip } from "@/components/home/HeroClip";
+import { NewBoards } from "@/components/home/NewBoards";
 import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
 import { NewGames } from "@/components/home/NewGames";
@@ -153,6 +154,7 @@ function Home() {
           {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
           <Featured title={next.isNew || special ? "Try something new" : "Featured game"} game={next.game} />
           {signature}
+          <NewBoards />
           {soon}
         </div>
       ) : (
@@ -174,6 +176,7 @@ function Home() {
           {!special && <Featured title="Featured game" game={next.game} />}
           <Forum />
           {signature}
+          <NewBoards />
           {soon}
         </div>
       )}
