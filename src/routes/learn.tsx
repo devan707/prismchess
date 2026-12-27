@@ -127,8 +127,8 @@ function NewMove({ piece, change, go, onSkip }: StepProps) {
   const next = <Button className={TAP} onClick={() => go(2)}>Next</Button>;
   if (mixing) {
     return (
-      <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say="Mix any moves you like." line="The dots show where it can go. Tap Next when you're happy." footer={next}>
-        <DoBoard board={board} own={own} look />
+      <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say="Mix any moves you like." line="The dots show where it can go. Then tap Next." footer={next}>
+        <DoBoard key="mix" board={board} own={own} look />
         <div className="px-1"><AlsoLike options={piece.options} onChange={(options) => change({ options })} /></div>
       </LessonFrame>
     );
@@ -163,7 +163,7 @@ function MakeItYours({ piece, change, go, onSkip }: StepProps) {
   return (
     <LessonFrame title="2. Make it yours" at={2} of={3} onSkip={onSkip} onBack={() => go(1)}
       say={picked ? `Meet ${pieceName(piece)}.` : "Give your piece a new look."}
-      line={picked ? "Tap Next. You can change its name or look first." : "Tap any of the glowing pictures."}
+      line={picked ? "Tap Next, or change its name first." : "Tap one of the glowing pictures."}
       footer={picked && <Button className={TAP} onClick={() => go(3)}>Next</Button>}>
       <div className="flex items-center gap-4 px-1">
         <div aria-hidden className="flex w-24 shrink-0 justify-center rounded-lg bg-piece-tile py-1.5 text-[4.6rem]">
