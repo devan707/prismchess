@@ -116,7 +116,7 @@ export function SetupScreen({ game }: { game: PlayableGame }) {
         </section>
       )}
       {/* Sits right on the tabs while there is more to scroll, like Play on Home. */}
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20">
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4">
         <Button onClick={() => start({ ...setup, level })} disabled={busy} className="h-14 w-full text-base font-bold [&_svg]:size-5">
           {!person && <Play aria-hidden />}
           {busy ? "One moment…" : START_LABEL[setup.opponent]}

@@ -9,10 +9,25 @@ import { NotificationsBell } from "@/components/notifications/NotificationsBell"
 import { DeviceAnswerCard } from "@/components/support/DeviceAnswers";
 import { UserMenu } from "@/components/UserMenu";
 import { cn } from "@/lib/utils";
-import { BottomTabs } from "./BottomTabs";
-import { BAR, PageBar } from "./PageBar";
+import { BottomTabs, TopTabs } from "./BottomTabs";
+import { BackArrow, BAR, PageBar, SITE_BAR } from "./PageBar";
 
-const WIDTHS = { narrow: "max-w-xl", normal: "max-w-3xl", wide: "max-w-5xl", full: "max-w-7xl" };
+/** `cards` is for pages of cards and games: a column on a phone, and wide on a computer.
+ *  A page to read stays `normal`, so its lines don't get too long.
+ *  From `lg` (1024 px) on it's a computer: the menu sits in the top bar and the tabs are gone. */
+const WIDTHS = { narrow: "max-w-xl", normal: "max-w-3xl", cards: "max-w-3xl lg:max-w-6xl", wide: "max-w-5xl", full: "max-w-7xl" };
+/** The top bar keeps one width on a computer, so the menu stays put from page to page. */
+const BAR_WIDTHS = { narrow: "max-w-xl lg:max-w-6xl", normal: "max-w-3xl lg:max-w-6xl", cards: "max-w-3xl lg:max-w-6xl", wide: "max-w-5xl lg:max-w-6xl", full: "max-w-7xl" };
+
+function Logo() {
+  return (
+    <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+      <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+      {/* The title from the loading screen. On a light page it's dark steel, to stand out. */}
+      <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className="h-auto w-32 min-w-0 sm:w-48 [:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125" />
+    </Link>
+  );
+}
 
 interface AppShellProps {
   children: ReactNode;
@@ -26,7 +41,7 @@ interface AppShellProps {
   /** Buttons at the right end of the bar, on a page with `back`. */
   actions?: ReactNode;
   width?: keyof typeof WIDTHS;
-  /** The large Play button above the tabs. */
+  /** The large Play button above the tabs. A computer has no tabs, so Home shows it in the page there. */
   showPlayCta?: boolean;
   /** Asks a player to finish their account or about news. Only on the tab pages,
    *  unless told otherwise. */
@@ -38,21 +53,20 @@ interface AppShellProps {
  *  page, and the five tabs. */
 export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
+  // The editors fill the screen, so their name stays in the bar.
+  const named = !!back && !!title && width !== "full";
   return (
     <div className="min-h-dvh text-foreground [--bar:calc(3.5rem+env(safe-area-inset-top))]">
       {back ? (
-        <PageBar title={title} back={back} width={max}>
+        <PageBar title={title} back={back} width={BAR_WIDTHS[width]} site={{ logo: <Logo />, menu: <TopTabs /> }} named={named}>
           {actions ?? <><NotificationsBell /><AdminBadge /><UserMenu /></>}
         </PageBar>
       ) : (
         <header className={BAR}>
-          <div className={`mx-auto flex h-14 items-center justify-between gap-2 px-3 ${max}`}>
-            <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
-              {/* The title from the loading screen. On a light page it's dark steel, to stand out. */}
-              <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className="h-auto w-32 min-w-0 sm:w-48 [:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125" />
-            </Link>
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className={`mx-auto flex h-14 items-center justify-between gap-2 px-3 ${BAR_WIDTHS[width]} ${SITE_BAR}`}>
+            <Logo />
+            <TopTabs />
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end">
               <NotificationsBell />
               <AdminBadge />
               <UserMenu />
@@ -66,18 +80,25 @@ export function AppShell({ children, title, back, intro, actions, width = "norma
           "mx-auto px-3 pt-4 sm:px-4",
           max,
           showPlayCta ? "pb-[calc(9rem+env(safe-area-inset-bottom))]" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
+          "lg:pb-16",
           className,
         )}
       >
         {prompts && <AccountPrompts />}
         {prompts && <DeviceAnswerCard />}
+        {named && (
+          <div className="-ml-3 mb-3 hidden items-center lg:flex">
+            <BackArrow to={back} />
+            <h1 className="title-page min-w-0 [overflow-wrap:anywhere]">{title}</h1>
+          </div>
+        )}
         {title && !back && <h1 className={cn("title-page", intro ? "mb-1" : "mb-4")}>{title}</h1>}
         {intro && <p className="mb-4 px-1 text-sm text-muted-foreground">{intro}</p>}
         {children}
       </main>
 
       {showPlayCta && (
-        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30">
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
           <div className="mx-auto max-w-3xl sm:px-4">
             <Link to="/lobby" className="prism-main flex h-14 items-center justify-center gap-2 sm:rounded-sm">
               <Play className="h-6 w-6" />
