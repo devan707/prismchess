@@ -39,7 +39,7 @@ const lines = (list, tag = "p") => list.map((l, i) => `<${tag} style="--i:${i}">
 const pic = (n, cls = "") => `<img src="${HOST.art["big-" + n]}" alt="" class="${cls}">`;
 /** The treasure is the chest of the level: what you carry out is what you win. */
 const loot = () => `chest-${level}`;
-const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
+const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war-sword", "hero2")}${pic("wiz", "hero3")}</div>`;
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
 async function missionScene(quest, levels, pick) {
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
