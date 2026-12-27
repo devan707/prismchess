@@ -27,10 +27,10 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const next = progress && map.stops.find((s) => !won.includes(s.quest))?.quest;
   const light = lightOf(realm, won);
 
-  // A long map opens where the story goes on, or at its end.
+  // A long map opens where the story goes on, or at its end. A short one only moves if that's out of sight.
   const spot = useRef<HTMLAnchorElement>(null);
   const known = !!progress;
-  useEffect(() => { if (known) spot.current?.scrollIntoView({ block: "center" }); }, [known]);
+  useEffect(() => { if (known) spot.current?.scrollIntoView({ block: document.documentElement.scrollHeight > innerHeight * 1.5 ? "center" : "nearest" }); }, [known]);
   const here = next ?? map.stops.at(-1)?.quest;
 
   return (
@@ -40,15 +40,16 @@ export function RealmMap({ realm }: { realm: Realm }) {
         <div className="sticky top-0 z-30 h-0">
           <div className="absolute left-1 top-[calc(0.375rem+env(safe-area-inset-top))] rounded-full [&_a]:rounded-full [&_a]:text-[#f3f5f8] [&_a]:drop-shadow-[0_1px_3px_#000]"><BackArrow to="/lobby" /></div>
         </div>
-        <header className="relative z-20 bg-[linear-gradient(#0c1113,#1f2640)] pt-[env(safe-area-inset-top)] text-center">
+        {/* The sky lies behind the map, so the last quest can stand up into it. */}
+        <header className="relative bg-[linear-gradient(#0c1113,#1f2640)] pt-[env(safe-area-inset-top)] text-center">
           <Stars />
-          <h1 className="relative pt-3 font-display text-[21px] font-bold leading-tight tracking-wide">
+          <h1 className="relative z-20 pt-3 font-display text-[21px] font-bold leading-tight tracking-wide">
             <span className="block font-body text-[10.5px] font-semibold uppercase tracking-[0.25em] text-[#b8c2cf]">Realm</span>
             {realm.name}
           </h1>
           <Prism light={light} />
         </header>
-        <div className="relative grow [container-type:inline-size]">
+        <div className="relative z-10 grow [container-type:inline-size]">
           {/* Under a short map on a tall screen, the country just goes on. */}
           <div aria-hidden className="absolute inset-0 bg-repeat-y" style={{ backgroundImage: `url(${realm.country})`, backgroundSize: "100% auto", backgroundPosition: `left top ${w(-((((2 - map.rows) % 16) + 16) % 16) * RH)}` }} />
           <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(#1f2640,rgb(31_38_64/0.62)_45%,transparent)]" />
@@ -62,7 +63,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
                 return (
                   <Link key={s.quest} ref={s.quest === here ? spot : undefined} to="/quests/$id" params={{ id: s.quest }}
                     aria-label={`${quest.name}${best ? `, won on ${LEVEL_NAMES[best]}` : ""}`}
-                    className="group absolute z-[1] block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="group absolute z-[1] block scroll-mb-44 scroll-mt-20 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     style={{ left: w((s.col + 0.5 - wide / 2) * U), width: w(wide * U), bottom: w((s.row + 1) * RH - 1.5 - (1 - foot) * wide * tall * U) }}>
                     <img src={src} alt="" draggable={false} width={600} height={Math.round(600 * tall)}
                       className={cn("block h-auto w-full transition group-hover:brightness-110 group-active:brightness-90", s.quest === next && "realm-next", s.quest === next && moves && "realm-breathes")} />
@@ -147,7 +148,7 @@ function Prism({ light }: { light: number }) {
   const line = 12 + light * 76;
   const mask = light >= 1 ? undefined : `linear-gradient(to top, #000 ${line - 6}%, transparent ${line + 6}%)`;
   return (
-    <div className="relative mx-auto h-[104px] w-[78px]" role="img" aria-label={light ? `The prism, ${Math.round(light * 100)}% lit` : "The prism, dark"}>
+    <div className="relative z-20 mx-auto h-[104px] w-[78px]" role="img" aria-label={light ? `The prism, ${Math.round(light * 100)}% lit` : "The prism, dark"}>
       <span className="absolute left-1/2 top-1/2 h-52 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(217_204_255/0.85),rgb(158_203_240/0.3)_50%,transparent)] transition-opacity duration-1000" style={{ opacity: 0.12 + light * 0.75 }} />
       <img src={prismDark} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
       {light > 0 && <img src={prismLit} alt="" draggable={false} className="absolute inset-0 h-full w-full" style={{ maskImage: mask, WebkitMaskImage: mask }} />}
