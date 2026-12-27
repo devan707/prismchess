@@ -18,7 +18,7 @@ interface Props {
   /** Pieces can be tapped but not dragged. */
   still?: boolean;
   /** Set while the maker cuts squares out: a tap or a stroke over the board does that and nothing else. */
-  onCut?: (sq: Square, gone: boolean) => void;
+  onCut?: (cells: Square[], gone: boolean) => void;
 }
 
 export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSelectSquare, still, onCut }: Props) {
@@ -28,19 +28,24 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
   const shaped = !!design.squares?.length;
   const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
   // A stroke does one thing: it cuts, or it brings back, as its first square did.
-  const stroke = useRef<{ gone: boolean; at: string } | null>(null);
+  const stroke = useRef<{ gone: boolean; r: number; c: number } | null>(null);
   const cutUnder = (e: React.PointerEvent<HTMLDivElement>, start: boolean) => {
     if (!onCut || (!start && !stroke.current)) return;
     const box = e.currentTarget.getBoundingClientRect();
     const c = Math.floor(((e.clientX - box.left) / box.width) * cols);
     const r = rows - 1 - Math.floor(((e.clientY - box.top) / box.height) * rows);
-    if (r < 0 || r >= rows || c < 0 || c >= cols) return;
-    const at = `${r},${c}`;
-    if (start) stroke.current = { gone: !gone(r, c), at: "" };
-    const now = stroke.current!;
-    if (now.at === at) return;
-    now.at = at;
-    if (gone(r, c) !== now.gone) onCut({ r, c }, now.gone);
+    if (!(r >= 0 && r < rows && c >= 0 && c < cols)) return;
+    const from = start ? { gone: !gone(r, c), r, c } : stroke.current!;
+    if (!start && from.r === r && from.c === c) return;
+    stroke.current = { gone: from.gone, r, c };
+    // A quick finger skips squares, so everything on the way counts too.
+    const far = Math.max(Math.abs(r - from.r), Math.abs(c - from.c), 1);
+    const cells: Square[] = [];
+    for (let k = start ? 0 : 1; k <= (start ? 0 : far); k++) {
+      const sq = { r: Math.round(from.r + ((r - from.r) * k) / far), c: Math.round(from.c + ((c - from.c) * k) / far) };
+      if (gone(sq.r, sq.c) !== from.gone) cells.push(sq);
+    }
+    if (cells.length) onCut(cells, from.gone);
   };
   const grid: (Placement | null)[][] = Array.from({ length: rows }, () => Array(cols).fill(null));
   for (const p of design.placements) {
