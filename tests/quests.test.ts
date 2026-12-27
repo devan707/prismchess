@@ -108,7 +108,7 @@ test("a shared quest carries its own page and picture, and a win says which ches
 
 test("the intro's steps point at things on the board, in one short line each, and keep the surprise", () => {
   for (const q of DUNGEONS) for (const s of (q as any).intro ?? []) {
-    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light"]).toContain(s.on);
+    expect(["hero", "enemy", "chest", "door", "sword", "key", "cell", "light", "go", "rest"]).toContain(s.on);
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
@@ -222,6 +222,21 @@ test("he sees only by his light, also in a chase: out of it he goes to where he 
   D.watch(near); near.men[2] = D.CHASE; near.b[at(3, 4)] = 0; near.b[at(3, 6)] = 0; near.b[at(5, 4)] = D.WAR;
   D.watch(near);
   expect(guard(near).last).toBe(at(5, 4));
+});
+
+test("the first steps teach a way to shake off the first guard that always works on Easy, and never gets you taken on Medium", () => {
+  const steps = escape.intro.filter((s: any) => s.on === "go").map((s: any) => s.at as [number, number]);
+  expect(steps.length).toBe(4);
+  const after = (g: any) => D.GUARDS.some((_: unknown, i: number) => [D.NOTICED, D.CHASE].includes(guard(g, i).mood));
+  for (const level of ["easy", "normal"]) for (let pause = 0; pause < 24; pause++) {
+    const g = go([steps[0]], level);
+    let seen = false;
+    const turn = (m: number) => { expect(m).toBeDefined(); D.play(g, m); wait(g); expect(D.over(g)).toBe(0); };
+    for (let t = 0; t < pause; t++) turn(D.moves(g).at(-1));
+    for (const [r, c] of steps.slice(1)) turn(to(g, r, c));
+    for (let t = 0; t < 16; t++) { turn(D.moves(g).at(-1)); if (after(g) && t === 15) seen = true; }
+    if (level === "easy") expect(seen).toBe(false);
+  }
 });
 
 test("a shield stops the Warrior and the Archer from the front, never from the side or behind", () => {

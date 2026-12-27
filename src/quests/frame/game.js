@@ -254,7 +254,7 @@ function heard(was, told, loud) {
   const now = D.GUARDS.map((_, i) => G.men[i * 6] < 0 ? -1 : lost(G, i) ? 9 : mood(G, i)), turned = m => now.some((x, i) => x === m && was[i] !== m);
   if (!told) { const i = now.findIndex((x, i) => x === D.NOTICED && was[i] !== x); if (i >= 0) toast(G.men[i * 6 + 3] ? "A guard heard that" : "A guard saw you in his light"); else if (turned(9)) toast("You slipped out of his light"); else if (now.some((x, i) => x === D.CHASE && was[i] === 9)) toast("He found you again"); return ""; }
   if (turned(D.CHASE)) return "He's after you! Get out of his light"; if (told.some(t => t[3] === 3)) return "A new guard came in by the gate";
-  if (now.includes(9) && !now.includes(D.CHASE) && !now.includes(D.NOTICED)) { const i = now.indexOf(9); return looks(G, i) ? `He's looking around. ${looks(G, i)} more turn${looks(G, i) > 1 ? "s" : ""}` : "He can't see you. He's going to where he saw you last"; }
+  if (now.includes(9) && !now.includes(D.CHASE) && !now.includes(D.NOTICED)) { const i = now.indexOf(9); const loud = D.THINGS.some((t, j) => t.loud && D.has(G, j) && G.men[i * 6 + 5] === t.s); return looks(G, i) ? `He's looking around. ${looks(G, i)} more turn${looks(G, i) > 1 ? "s" : ""}` : loud ? "A guard is coming to your cell. Get out and hide" : "He can't see you. He's going to where he saw you last"; }
   if (turned(D.BACK) && !now.some((_, i) => now[i] >= 0 && after(i))) return "He gave up. He's going back to his round"; return "";
 }
 let worker = null; try { worker = new Worker(URL.createObjectURL(new Blob([HOST.engine], { type: "text/javascript" }))); worker.onerror = () => { worker = null; if (waiting) waiting(false); }; } catch {}
@@ -393,34 +393,42 @@ const OPENING = `${SAVE}:opening`, seenOpening = () => { try { return !!localSto
 /** The painted opening once more, over the board. */
 async function watchOpening() { if (busy) return; const s = $("scene"); held = true; drawClock(); const was = SOUND.stage; music(0); await openingScene(QUEST); s.hidden = true; held = false; drawClock(); music(was || stage()); }
 const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
-const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)) };
+const IS = { hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)), go: s => s === target(), rest: () => false };
+const target = () => { const [r, c] = QUEST.intro[lesson.at].at; return r * 11 + c; };
 async function startLesson() {
   while (busy) await wait(60); if (lesson || $("over").innerHTML || !$("scene").hidden) return; // the enemies finish their turn first
   lesson = { at: 0, raid: { G, sel, step, danger, looking, trail, path } };
-  G = D.start(QUEST, level); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
+  G = D.start(QUEST, QUEST.intro.some(x => x.at) ? "easy" : level); drawFloor(); sel = -1; step = null; danger = false; looking = null; trail = []; path = null;
   $("app").classList.add("learning"); $("info").hidden = true; $("lesson").hidden = false; draw();
 }
 function endLesson() {
-  if (!lesson || busy) return; ({ G, sel, step, danger, looking, trail, path } = lesson.raid); lesson = null;
+  if (!lesson || busy) return; D.start(QUEST, level); drawFloor(); ({ G, sel, step, danger, looking, trail, path } = lesson.raid); lesson = null; // back to the board of the level
   try { localStorage.setItem(INTRO, "1"); } catch {} knows = true;
   $("app").classList.remove("learning"); $("floor").classList.remove("shine"); $("info").hidden = false; $("lesson").hidden = true; draw();
 }
-function nextStep() { if (busy) return; sel = -1; if (++lesson.at >= QUEST.intro.length) endLesson(); else draw(); }
+function nextStep() { if (busy) return; sel = -1; if (lesson.quit || ++lesson.at >= QUEST.intro.length) return endLesson(); trail = []; draw(); if (QUEST.intro[lesson.at].on === "rest") rest(); }
+/** One real turn of the lesson: the hero goes to `to`, or stays, and then the guards have theirs. */
+async function lessonTurn(to = -1) {
+  const n = D.moves(G).find(x => { const m = D.dec(x); return to < 0 ? m.kind === D.WAIT : m.to === to && m.kind === D.MOVE; }), m = D.dec(n); busy = true;
+  for (const e of $("floor").querySelectorAll(".here")) e.remove();
+  await show(m, m.from); D.play(G, n); draw(); await wait(to < 0 ? 60 : 320); const told = D.rounds(D.clone(G), []); await patrol(told); D.play(G, D.moves(G)[0]); busy = false; draw();
+}
+async function rest() { const mine = lesson; for (let i = 0; i < 16 && lesson === mine && !mine.quit && D.GUARDS.some((_, i) => after(i)); i++) { await wait(260); if (lesson !== mine) return; await lessonTurn(); } if (lesson === mine && mine.quit) endLesson(); }
 /** Lights up what the step is about and says it. */
 function drawLesson() {
-  const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0;
+  const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0, turn = now.on === "go" || now.on === "rest";
   $("say").textContent = ""; $("men").classList.toggle("shows", shows);
-  for (const e of $("men").children) e.classList.toggle("dim", !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !(e.dataset.p ? IS[now.on === "light" ? "enemy" : now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
-  const shine = now.on === "light"; $("floor").classList.toggle("shine", shine);
-  if (!now.then && !shine) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
-  const last = lesson.at === all.length - 1, go = shows || !now.then;
+  for (const e of $("men").children) e.classList.toggle("dim", !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !turn && !(e.dataset.p ? IS[now.on === "light" ? "enemy" : now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
+  const shine = now.on === "light" || turn; $("floor").classList.toggle("shine", shine);
+  if (!now.then && now.on !== "light" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
+  const last = lesson.at === all.length - 1, go = shows || !now.then && now.on !== "go" && !(now.on === "rest" && (busy || D.GUARDS.some((_, i) => after(i))));
   $("lesson").innerHTML = `<p role="status">${shows ? now.then : now.say}</p><div><span aria-label="Step ${lesson.at + 1} of ${all.length}">${all.map((_, i) => `<b${i <= lesson.at ? ` class="on"` : ""}></b>`).join("")}</span>
     <button data-learn="skip">Skip</button>${go ? `<button class="on" data-learn="next">${last ? "Start" : "Next"}</button>` : ""}</div>`;
 }
-$("lesson").onclick = e => { const b = e.target.closest("[data-learn]"); if (b) b.dataset.learn === "skip" ? endLesson() : nextStep(); };
+$("lesson").onclick = e => { const b = e.target.closest("[data-learn]"); if (!b) return; if (b.dataset.learn !== "skip") return nextStep(); lesson.quit = true; endLesson(); }; // in the middle of a move, it ends right after
 /** A tap on the board during the intro. */
 async function learn(s) {
-  const now = QUEST.intro[lesson.at]; if (!now.then) return IS[now.on](s) && nextStep();
+  const now = QUEST.intro[lesson.at]; if (now.on === "rest") return; if (now.on === "go") { if (s !== target()) return; await lessonTurn(s); return nextStep(); } if (!now.then) return IS[now.on](s) && nextStep();
   if (sel >= 0 && G.b[sel] <= 3 && marks().has(s)) { // they try the move: the hero goes there and comes back
     const from = sel, e = man(from); busy = true; e?.classList.add("up"); await slide(e, from, s, 220); hear("move"); await wait(450); await slide(e, s, from, 220); busy = false; return nextStep();
   }
