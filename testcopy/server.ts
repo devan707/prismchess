@@ -246,12 +246,12 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
+  ["/players?as=out&to=/", "New: the trailer on Home", "Home as a new visitor sees it. Tap Watch the trailer on the clip. It plays there, with sound."],
   [`/players?as=5&to=${END}`, "1. Rate a game", "One move from the end. Take the Queen to g7, then tap the prisms. Try five, then try one."],
   [`/players?as=fresh&to=${END}`, "2. A new player's first game", "Queen to g7. Rating comes first, then a symbol to pick. Your letter opens when they leave."],
   [`/players?as=out&to=${END}`, "3. Without an account", "Queen to g7. Tapping a prism asks them to sign in, and keeps what they tapped."],
   ["/players?as=b&to=/g/siege-at-dawn-b1", "4. The maker of that game", "Do 1 first. The bell tells them, and what went wrong shows further down the page, without a name."],
   ["/raid", "5. The end of Dungeon Raid", "Move the hero with the chest onto the door."],
-  ["/players?as=out&to=/", "6. A first visit", "Home as someone new sees it: the clip, then the lessons."],
 ];
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
