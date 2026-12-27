@@ -970,7 +970,8 @@ export class Brain {
       stat = best = this.evaluate();
       if (best >= beta || ply >= MAX_PLY) return best;
       if (best > alpha) alpha = best;
-      if (qd > 12) return best;
+      // Powers can fill a board with strong pieces, and then trades alone would take all the time.
+      if (qd > (R.hasPower ? 5 : 12)) return best;
     } else if (ply >= MAX_PLY) return this.evaluate();
     const buf = this.bufs[ply],
       sc = this.scores[ply];

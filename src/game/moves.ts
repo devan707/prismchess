@@ -272,12 +272,6 @@ export function turnsInto(def: PieceDef | undefined, registry: Record<PieceId, P
   return (def?.promotes ?? []).filter((id) => id !== def!.id && canBeBrought(registry[id]));
 }
 
-/** What the piece in this move could turn into: its own list, or for a pawn the pieces in the game. */
-export function promotionOptionsOf(state: Pick<GameState, "registry" | "startingPieceIds">, id: PieceId): PieceId[] {
-  const own = turnsInto(state.registry[id], state.registry);
-  return own.length ? own : promotionOptionsFor(state);
-}
-
 /** The row, or on a wide board the column, on the opponent's side. */
 function onFarSide(board: Board, sq: Square, color: Color): boolean {
   const { rows, cols } = rowsCols(board);
