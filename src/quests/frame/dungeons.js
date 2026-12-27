@@ -89,11 +89,11 @@ export const DUNGEONS = [
     guards: [
       { is: "x", walk: [[1, 5]], look: [4] },
       { is: "s", walk: [[3, 6], [3, 3]] },
-      { is: "s", walk: [[7, 3], [7, 6]] },
-      { is: "s", walk: [[5, 3], [5, 6]] },
+      { is: "s", walk: [[7, 6], [4, 6]] },
+      { is: "s", walk: [[5, 3], [5, 5]] },
     ],
     levels: {
-      easy: { sight: 2, reach: 3 },
+      easy: { sight: 2 },
       normal: {
         map: [
           " ###D####  ",
@@ -110,13 +110,15 @@ export const DUNGEONS = [
         ],
         guards: [
           { is: "x", walk: [[1, 4]], look: [4] },
-          { is: "s", walk: [[6, 4], [8, 4]] },
-          { is: "s", walk: [[8, 5], [6, 5]] },
-          { is: "s", walk: [[4, 1], [4, 5]] },
+          { is: "s", walk: [[4, 5], [7, 5]] },
+          { is: "s", walk: [[7, 6], [4, 6]] },
+          { is: "s", walk: [[4, 1], [4, 4]] },
           { is: "s", walk: [[3, 3], [3, 6]] },
         ],
       },
+      // On Hard they run 2 squares a turn once they see you, with the lantern held up, and see where you slip away to.
       hard: {
+        pace: 2, reach: 4, raised: true, trails: true,
         map: [
           " ###D####  ",
           " ........  ",
@@ -141,10 +143,6 @@ export const DUNGEONS = [
       },
     },
     sight: 3,
-    reach: 4,
-    raised: true,
-    trails: true,
-    pace: 2,
     quits: 2,
     relief: 8,
     shields: ["s"],
@@ -160,11 +158,11 @@ export const DUNGEONS = [
     faces: { mission: "captive", armed: "sword", freed: "archer" },
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     // What it says under each level, and in the menu.
-    tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards. 6 minute clock, no take backs." },
+    tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards who run after you. 6 minute clock, no take backs." },
     menu: {
       easy: "Easy has 4 guards, and you can take back as often as you like.",
       normal: "Medium is another puzzle, with 5 guards. You get 2 take backs a game.",
-      hard: "Hard is another puzzle, with 6 guards. There are no take backs, and you have 6 minutes. The clock runs only on your turns.",
+      hard: "Hard is another puzzle, with 6 guards who run 2 squares a turn once they see you. There are no take backs, and you have 6 minutes. The clock runs only on your turns.",
     },
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
@@ -184,11 +182,16 @@ export const DUNGEONS = [
       { pic: "3-cell", at: 7.4, from: [520, 700, 1.02], to: [560, 650, 1.19], say: "At dawn, you join his army of the dead." },
       { pic: "4-loose-bar", at: 11.1, from: [560, 690, 1.03], to: [600, 640, 1.2], say: "But one bar is loose." },
     ] },
+    // go: a real turn, played on the Easy board, which is the same every time. rest: turns go by until no guard is after you.
     intro: [
-      { on: "hero", say: "This is you. Tap the Warrior", then: "Take the loose bar, then pry your door open" },
+      { on: "go", at: [9, 1], say: "You're the Warrior. Tap the glowing bar" },
       { on: "light", say: "It's dark here, so each guard has a lantern" },
       { on: "light", say: "He only sees what it lights. Stay out of it" },
       { on: "enemy", say: "Tap a guard to see his round", then: "He walks it over and over, a step a turn" },
+      { on: "go", at: [10, 2], say: "Pry your door open. A guard will hear it" },
+      { on: "go", at: [9, 3], say: "He's coming! You take 2 steps, he takes 1" },
+      { on: "go", at: [8, 2], say: "Hide in the next cell, out of his light" },
+      { on: "rest", say: "He looks around for 2 turns, then gives up" },
       { on: "sword", say: "Your sword. Without it, you can't attack" },
       { on: "key", say: "The key to the Archer's cell" },
       { on: "cell", say: "Bring it here to free the Archer" },
@@ -196,10 +199,10 @@ export const DUNGEONS = [
     ],
     guide: [
       "You move one hero, or wait. Then every guard takes one step. Get both heroes out of the gate to win. If either one is taken, it's over.",
-      "Take the loose bar and pry your door open. The noise brings the nearest guard, so pick your moment.",
+      "Take the loose bar and pry your door open. The noise brings the nearest guard to your cell, so get out and hide in another one.",
       "Each guard walks the same round over and over. The arrow shows his next step, and tapping him shows the whole round.",
       "It's dark, and each guard carries a lantern. He sees only what it lights up. End your turn in his light and he comes after you. Walls and bars block it.",
-      "A red ! means he sees you. Get out of his light and it turns into a ?. He walks to where you slipped away, looks around for 2 turns, and gives up.",
+      "A red ! means he sees you. You take 2 steps a turn and he takes 1, so run. Out of his light it turns into a ?. He walks to where he saw you last, looks around for 2 turns, and gives up. On Hard the guards run too.",
       "Guards carry shields, so take them from the side or from behind. A sword fight brings the next guard. An arrow makes no noise.",
       "A guard who falls is replaced through the gate 8 turns later.",
       "Your sword and the Archer: you choose which comes first. The gate opens once you have both.",
@@ -217,12 +220,12 @@ export const DUNGEONS = [
         "He can also jump 2 squares forward, back or sideways, but he can't capture that way.",
         "Instead of moving, he can shoot a guard 2 or 3 squares away diagonally. He stays where he is, and nobody hears it.",
         "The arrow flies over other pieces, but walls, bars and a shield held his way stop it."] },
-      ske: { name: "Skeleton guard", short: "Walks his round. He sees only what his lantern lights up.", hunt: "He sees you. He runs at you, then takes 1 square diagonally.", search: "He lost you. He goes to where you slipped away, looks around and gives up.", lines: [
+      ske: { name: "Skeleton guard", short: "Walks his round. He sees only what his lantern lights up.", hunt: "He sees you. He takes you from 1 square away, diagonally.", search: "He can't see you. He goes to where he saw or heard you last, looks around and gives up.", lines: [
         "He walks the same round over and over, one step a turn. He sees only what his lantern lights up.",
-        "Once he sees you, he holds his lantern up and runs at you: up to 2 squares a turn. He takes you if you're 1 square away diagonally.",
+        "Once he sees you he comes after you, 1 square a turn. He takes you if you're 1 square away diagonally. On Hard he runs 2 squares, and holds his lantern up to see more.",
         "His shield covers his front. Take him from the side or from behind.",
-        "Get out of his light and he walks to where you slipped away. He turns his lantern around there for 2 turns, then goes back to his round."] },
-      bow: { name: "Crossbowman", short: "Stands watch. He sees only what his lantern lights up.", hunt: "He sees you. Shoots straight, 2 or 3 squares away.", search: "He lost you. He looks around where you slipped away and gives up.", lines: [
+        "Get out of his light and he walks to where he saw you last. He turns his lantern around there for 2 turns, then goes back to his round."] },
+      bow: { name: "Crossbowman", short: "Stands watch. He sees only what his lantern lights up.", hunt: "He sees you. Shoots straight, 2 or 3 squares away.", search: "He lost you. He looks around where he saw you last and gives up.", lines: [
         "He stands watch, and sees only what his lantern lights up.",
         "Once he sees you, he shoots the first hero in a straight line from him, 2 or 3 squares away, or steps 1 square diagonally.",
         "He can't hit a hero right next to him, and he has no shield, so rushing him works.",
