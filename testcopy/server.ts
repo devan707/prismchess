@@ -250,7 +250,7 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/try?g=moment", "1. A great move, and the question at the end", "You're White. Take the Queen with your Pawn, wait a moment, then finish the game: the Rook to the top row is checkmate."],
+  ["/players?as=1&to=/try?g=moment", "1. A great move, and the question at the end", "You're White. Take the Queen with your Pawn, wait a moment, then finish the game: the Rook to the top row is usually checkmate."],
   ["/players?as=1&to=/discover", "2. Moments in the feed", "Each one plays by itself while you look at it."],
   ["/players?as=out&to=/forum/00000000-0000-4000-8000-00000000f201", "3. What a friend sees from a link", "Without an account."],
   ["/players?as=1&to=/try?g=ownmoment", "4. The same in a game only you have", "What it says before you post is a little different."],
