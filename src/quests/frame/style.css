@@ -167,6 +167,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 /* Guards on rounds: what they see, where they go next, and who's after you */
 .night .was{background:#8fd3ff3d}
 .lit{background:radial-gradient(circle,#ffe58a8c,#ffc83d66);box-shadow:inset 0 0 0 1px #ffe58a8c}
+.shine .lit{background:#ffe07acc;animation:glow 1.6s ease-in-out infinite}
 .next{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}.next path{fill:#fff;stroke:#14121f;stroke-width:.05;stroke-linejoin:round}
 #men .mark{position:absolute;z-index:5;top:-20%;right:-16%;width:52%;height:52%;overflow:visible;color:#1b1407;stroke-width:3}#men .mark circle{fill:#ffd452;stroke:#14121f;stroke-width:1.6}#men .mark.hot{color:#fff}#men .mark.hot circle{fill:#ff4b3a}
 #bar .corner[hidden]{display:none}#bar:has(#wait){grid-template-columns:.7fr 1fr 1fr 1fr}#bar:has(#wait) button.corner{gap:6px;padding:0 4px}#wait svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

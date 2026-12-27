@@ -386,15 +386,16 @@ async function startLesson() {
 function endLesson() {
   if (!lesson || busy) return; ({ G, sel, step, danger, looking, trail, path } = lesson.raid); lesson = null;
   try { localStorage.setItem(INTRO, "1"); } catch {} knows = true;
-  $("app").classList.remove("learning"); $("info").hidden = false; $("lesson").hidden = true; draw();
+  $("app").classList.remove("learning"); $("floor").classList.remove("shine"); $("info").hidden = false; $("lesson").hidden = true; draw();
 }
 function nextStep() { if (busy) return; sel = -1; if (++lesson.at >= QUEST.intro.length) endLesson(); else draw(); }
 /** Lights up what the step is about and says it. */
 function drawLesson() {
   const all = QUEST.intro, now = all[lesson.at], shows = sel >= 0;
   $("say").textContent = ""; $("men").classList.toggle("shows", shows);
-  for (const e of $("men").children) e.classList.toggle("dim", !shows && !(e.dataset.p ? IS[now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
-  if (!now.then) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
+  for (const e of $("men").children) e.classList.toggle("dim", !shows && !(e.dataset.p ? IS[now.on === "light" ? "enemy" : now.on](+e.dataset.p) : now.on === "chest" && "loot" in e.dataset || now.on === e.dataset.thing));
+  const shine = now.on === "light"; $("floor").classList.toggle("shine", shine);
+  if (!now.then && !shine) for (const b of $("floor").querySelectorAll("[data-s]")) if (IS[now.on](+b.dataset.s)) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
   const last = lesson.at === all.length - 1, go = shows || !now.then;
   $("lesson").innerHTML = `<p role="status">${shows ? now.then : now.say}</p><div><span aria-label="Step ${lesson.at + 1} of ${all.length}">${all.map((_, i) => `<b${i <= lesson.at ? ` class="on"` : ""}></b>`).join("")}</span>
     <button data-learn="skip">Skip</button>${go ? `<button class="on" data-learn="next">${last ? "Start" : "Next"}</button>` : ""}</div>`;
