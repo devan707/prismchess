@@ -9,8 +9,8 @@ import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BUILTIN_GAMES } from "@/game/library";
 import type { PieceDef } from "@/game/types";
+import { oursOf } from "@/lib/ours";
 import { listMyLikedPieces } from "@/lib/piece-builder.functions";
 import { startOf } from "@/lib/playable";
 import { builtinPost, gamePost, pageOf, piecePost, type Counts, type Post } from "@/lib/post";
@@ -53,7 +53,7 @@ export function LikedList() {
   if (failed) return <EmptyState art="offline" title="Couldn't load your list" line="Check your connection, then try again."><Button onClick={() => window.location.reload()}>Try again</Button></EmptyState>;
   if (!games || !pieces) return <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading…</p>;
 
-  const mine = BUILTIN_GAMES.filter((g) => ours?.includes(g.id));
+  const mine = (ours ?? []).flatMap((id) => oursOf(id) ?? []);
   if (!games.length && !pieces.length && !mine.length) {
     return (
       <EmptyState art="nothing" title="Nothing here yet" line="Tap the heart on a game or a piece to keep it here. Only you can see this list.">

@@ -99,7 +99,7 @@ test("a shared quest carries its own page and picture, and a win says which ches
     const it = sharingOf(q);
     expect(it.path).toBe(`/quests/${q.id}`);
     expect(existsSync(`public${it.image}`)).toBe(true);
-    // The forum can't show a quest, and the box leaves it out when there's no post.
+    // Without a post the box leaves the forum out.
     expect(it.post).toBeUndefined();
     for (const l of LEVELS) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
   }

@@ -1,6 +1,9 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { BUILTIN_GAMES } from "@/game/library";
+import { oursOf } from "@/lib/ours";
+import { startOf } from "@/lib/playable";
+import { QUESTS } from "@/quests/quests";
 import { draftFor, keepDraft, leaveUnfinished, pickUp } from "@/lib/after-sign-in";
 import { builtinPost, gamePost, pageOf, postOfGame, short, threads } from "@/lib/post";
 import { whoToTell } from "@/lib/who-to-tell";
@@ -15,17 +18,29 @@ beforeEach(() => {
   };
 });
 
-test("every built-in game can be liked, played and talked about", () => {
+test("every built-in game and quest can be liked, played and talked about", () => {
   // Their rows are added by hand in the database files, so a new game needs one there too.
   const dir = "supabase/migrations";
   const sql = readdirSync(dir).map((f) => readFileSync(`${dir}/${f}`, "utf8")).filter((s) => s.includes("INSERT INTO public.builtin_games")).join("\n");
-  expect(BUILTIN_GAMES.map((g) => g.id).filter((id) => !sql.includes(`('${id}')`))).toEqual([]);
+  expect([...BUILTIN_GAMES, ...QUESTS].map((g) => g.id).filter((id) => !sql.includes(`('${id}')`))).toEqual([]);
 });
 
 test("a post knows its page", () => {
   expect(pageOf(gamePost({ id: "1", slug: "krampus-x", name: "Krampus" }))).toBe("/g/krampus-x");
   expect(pageOf(builtinPost({ id: "menagerie-8", name: "Menagerie" }))).toBe("/v/menagerie-8");
   expect(pageOf(builtinPost({ id: "classic-8", name: "Classic Chess" }))).toBe("/chess");
+});
+
+test("a quest can be liked and talked about like our own games, and opens as a quest", () => {
+  for (const q of QUESTS) {
+    expect(oursOf(q.id)).toEqual({ id: q.id, name: q.name, description: q.line });
+    expect(pageOf(builtinPost(q))).toBe(`/quests/${q.id}`);
+    expect(startOf(`builtin:${q.id}`).to as string).toBe(`/quests/${q.id}`);
+    expect(BUILTIN_GAMES.some((g) => g.id === q.id)).toBe(false); // one id, one thing
+  }
+  expect(oursOf("menagerie-8")?.name).toBe("Menagerie");
+  expect(oursOf("nothing-here")).toBeNull();
+  expect(oursOf(null)).toBeNull();
 });
 
 test("only a shared or built-in game is a post", () => {

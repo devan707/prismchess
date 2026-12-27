@@ -40,7 +40,7 @@ export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
   LEVELS.filter((l) => badges.includes(chestId(quest, l)));
 
 /** What the share box shows for a quest, or for a level somebody just won. It has no post, so the
- *  box leaves the forum out: a forum card can only hold a game, a variant or a piece. */
+ *  box leaves the forum out. */
 export const sharingOf = (q: Quest, won?: Level): Sharing => ({
   name: q.name,
   path: `/quests/${q.id}`,
