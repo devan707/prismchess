@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
 import { builtinPost, pageOf } from "@/lib/post";
@@ -148,11 +149,17 @@ test("every story card has a painting that's in the game, short words, and someb
 });
 
 test("a fallen hero never speaks, and a tale still has something to show", () => {
-  const raid = TALES["dungeon-raid"] as { king: unknown }, gate = TALES["the-gate"] as { won: unknown };
+  const raid = TALES["dungeon-raid"] as { fell: unknown }, gate = TALES["the-gate"] as { won: unknown };
   const heroes = ["princess", "warrior", "wizard"];
-  for (const tale of [raid.king, gate.won]) for (let n = 0; n < 7; n++) {
+  for (const tale of [raid.fell, gate.won]) for (let n = 0; n < 7; n++) {
     const gone = heroes.filter((_, i) => n & (1 << i)), cards = cardsFor(tale, gone);
     expect(cards.length).toBeGreaterThan(0);
     for (const c of cards) for (const [who] of c.lines) expect(gone).not.toContain(who);
   }
+});
+
+test("nothing tells who the Lich King is before he falls", () => {
+  const raid = TALES["dungeon-raid"] as { start: Card[] }, dungeon = DUNGEONS.find((d) => d.id === "dungeon-raid") as unknown as { told: unknown };
+  const before = JSON.stringify([TALES.beginning, TALES["the-escape"], TALES["the-road"], TALES.campfire, TALES["the-gate"], raid.start, dungeon.told]);
+  expect(before).not.toMatch(/Lich|\bturned\b|the-king"|raid-father/);
 });

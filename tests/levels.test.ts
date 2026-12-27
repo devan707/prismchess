@@ -58,7 +58,7 @@ test("limited badges someone missed are left off their page", () => {
 test("Christmas counts as one badge, whichever was picked", () => {
   expect(names([], "2026-12-27").filter((id) => id.startsWith("christmas"))).toEqual(["christmas-2026-santa"]);
   expect(names(["christmas-2026-krampus"], "2026-12-27").filter((id) => id.startsWith("christmas"))).toEqual(["christmas-2026-krampus"]);
-  expect(names(["christmas-2026-krampus", "early-adopter"], "2026-12-27").length).toBe(32);
+  expect(names(["christmas-2026-krampus", "early-adopter"], "2026-12-27").length).toBe(35);
 });
 
 test("the closest badge is the furthest along, and never gives a secret away", () => {

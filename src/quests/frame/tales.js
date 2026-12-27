@@ -31,6 +31,7 @@ export const PAINTED = {
   opened: { file: "tale-gate-end" },
   dungeon: { file: "tale-raid-start" },
   king: { file: "tale-raid-father", to: [540, 580, 1.1] },
+  fallen: { file: "tale-raid-father", to: [540, 580, 1.1] },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
@@ -80,14 +81,17 @@ export const TALES = {
   // Only for somebody who has won The Gate. Everybody else plays Dungeon Raid without a word of this.
   "dungeon-raid": {
     start: [{ pic: "dungeon", lines: [["wizard", "The Prism of Light is in the chest at the far end."], ["warrior", "And something is guarding it."]] }],
-    king: {
+    // The Lich King falls, and only now do they see who he is. Nothing before this may give it away.
+    fell: {
       without: {
-        "princess wizard": [{ pic: "the-king", lines: [["warrior", "That's the king."]] }],
-        princess: [{ pic: "the-king", lines: [["warrior", "That's the king."], ["wizard", "He's been turned. The light can bring him back. Get to the chest."]] }],
-        wizard: [{ pic: "king", lines: [["princess", "Father?"], ["warrior", "He doesn't know you. Get to the chest."]] }],
+        "princess wizard": [{ pic: "the-king", lines: [["warrior", "My king."], ["warrior", "He'll get back up. I have to move."]] }],
+        princess: [{ pic: "the-king", lines: [["warrior", "That's the king."], ["wizard", "He isn't dead. The turned always get back up. Get the chest out."]] }],
+        wizard: [{ pic: "fallen", lines: [["princess", "Father?"], ["warrior", "They always get back up, princess. We have to move."]] }],
       },
-      cards: [{ pic: "king", lines: [["princess", "Father?"], ["wizard", "He's been turned. He doesn't know you."], ["princess", "Can you bring him back?"], ["wizard", "The light can. Get to the chest."]] }],
+      cards: [{ pic: "fallen", lines: [["princess", "Father?"], ["wizard", "He isn't dead. The turned always get back up."], ["princess", "Then we can still save him."], ["wizard", "Not here. Get the chest out."]] }],
     },
+    // He never fell, or only on the last move: she knows him on the way out, right before the ending.
+    behind: [{ pic: "king", lines: [["princess", "Father?"], ["wizard", "He's been turned. He doesn't know you."]] }],
     won: [
       { pic: "chest", lines: [["princess", "We're leaving him down there."], ["wizard", "It takes both prisms to free him. The other one is in the castle."], ["warrior", "Then we go home."]] },
       { pic: "castle", title: "The Castle", lines: [[SCENE, "To be continued"]] },

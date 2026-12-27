@@ -9,6 +9,7 @@ ENV VITE_SUPABASE_URL=https://test-copy.invalid VITE_SUPABASE_PUBLISHABLE_KEY=te
 RUN bunx tsc --noEmit 2>&1 | tail -20; test ${PIPESTATUS[0]} -eq 0 && echo TYPES-OK
 RUN rm -f .env && bun run build
 RUN bun test > /tmp/t.log 2>&1; grep -aE "\(fail\)|error:|Expected|Received" /tmp/t.log | head -40; tail -6 /tmp/t.log
+RUN REPO=/app FONTS=/app/testcopy/story/fonts/ bun testcopy/story/build.mjs /app/story.html
 RUN bunx vite build --config testcopy/angles/vite.config.mjs || echo "no direction check page"
 
 FROM postgrest/postgrest:v12.2.3 AS rest
@@ -21,5 +22,6 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY supabase/migrations ./supabase/migrations
 COPY testcopy ./testcopy
+COPY --from=build /app/story.html ./testcopy/story.html
 ENTRYPOINT []
 CMD ["bash", "testcopy/start.sh"]

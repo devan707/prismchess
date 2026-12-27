@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dark Prism, the whole story</title>
+<meta name="claude:search" content="The story of Dark Prism to tap through from start to end: painted story cards, two short films with music, and a short screen for each level in between. Tap for the next line, go back, or jump to a part. A dark, full screen slideshow, like a visual novel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#05060c;color:#f3f5f8;font:400 17px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#stage{position:fixed;inset:0}
+/*TALECSS*/
+/* The way round: back and the parts, above every scene. The cards bring their own Skip. */
+#bar{position:fixed;z-index:80;left:12px;top:calc(14px + env(safe-area-inset-top));display:flex;gap:8px}#bar[hidden]{display:none}
+#bar button{height:44px;min-width:44px;padding:0 14px;border:1px solid #ffffff40;border-radius:12px;background:#0009;font:600 16px/1 Inter,system-ui,sans-serif;display:grid;place-items:center}
+#bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;text-align:center;padding:76px 24px 92px;cursor:pointer;background:radial-gradient(90% 60% at 50% 32%,#1a2036,#05060c)}
+.scr>*{max-width:400px;margin:0}.scr h1,.scr h2,.scr h3{font-family:Cinzel,Georgia,serif;font-weight:700;color:#f6e3b4;line-height:1.12}
+.scr h1{font-size:clamp(40px,12vw,56px);text-shadow:0 0 26px #eea64a99,0 2px 3px #000}.scr h2{font-size:34px}.scr h3{font-size:24px;margin:0 0 8px}
+.scr img{width:min(100%,400px);border-radius:14px;margin:0 0 24px;display:block}.scr img.face{width:auto;max-width:78%;max-height:44dvh;margin-bottom:20px}
+.scr p+p{margin-top:12px}.scr .aim{margin-top:10px;color:#d6dde6;font-size:19px}
+.play p{font-size:21px;line-height:1.42;text-wrap:balance}.tag{color:#9fb4cf;font-weight:600;font-size:15px;margin-bottom:14px}
+.mission{justify-content:safe center}.mission ul{list-style:none;padding:16px 0 0;margin:20px 0 0;border-top:1px solid #ffffff26;width:100%;font-size:15px;line-height:1.4;color:#c3ccd6;display:grid;gap:7px}.mission ul b{color:#9fb4cf;font-weight:600}
+.on{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:calc(20px + env(safe-area-inset-bottom));height:52px;width:min(calc(100% - 40px),400px);border:0;border-radius:10px;background:#eebb55;color:#1b1407;font:700 17px/1 Inter,system-ui,sans-serif}
+.list{cursor:default;justify-content:safe center}.list button.go{display:block;width:100%;max-width:400px;min-height:52px;margin:8px 0 0;padding:12px 16px;border:1px solid #ffffff30;border-radius:12px;background:#141b2ecc;text-align:left;font-weight:600;line-height:1.3}.list button.go.main{background:#eebb55;border-color:#eebb55;color:#1b1407;text-align:center}
+.list .less{background:none;border:0;color:#9fb4cf;text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-top:14px}.list .aim{margin:10px 0 14px}
+</style></head><body>
+<div id="stage"></div>
+<nav id="bar" hidden><button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M16 5l-8 7 8 7"/></svg></button><button id="parts">Parts</button></nav>
+<script>
+{
+/*DATA*/
+/*CODE*/
+const $=id=>document.getElementById(id),stage=$('stage'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const line=PARTS.flatMap((p,i)=>p.scenes.map(s=>({...s,part:i})));
+let run=0,here=-1,backLine=null; // run: which showing is on, so an old one that ends late does nothing
+const seen={get(){try{return +localStorage.getItem('dark-prism-story')||0}catch{return 0}},set(v){try{localStorage.setItem('dark-prism-story',v)}catch{}}};
+const esc=t=>{const e=document.createElement('i');e.textContent=t;return e.innerHTML};
+const cards=([a,b],gone=[])=>cardsFor(b?TALES[a][b]:TALES[a],gone);
+/** Ends whatever is on. */
+function clear(){run++;backLine=null;stage.querySelector('.st-skip')?.click();stage.innerHTML=''}
+const hear=n=>{const a=sound[n]&&new Audio(sound[n]);if(a){a.volume=.5;a.play().catch(()=>{})}};
+const tell=(list,from)=>tellTale(stage,list,{art,calm,hear,from,steer:b=>{backLine=b}});
+function screen(html,cls=''){stage.innerHTML=`<div class="scr ${cls}">${html}</div>`;return new Promise(r=>{stage.firstChild.onclick=e=>{r(e.target.closest('button')?.dataset.go)}})}
+const on=(t='Next')=>`<button class="on" data-go="on">${t}</button>`;
+const first=i=>line.findIndex(s=>s.part===i);
+async function show(i,from){
+  if(i>=line.length)return done();clear();const mine=run,s=line[i];here=i;seen.set(i);$('bar').hidden=false;
+  if(s.kind==='film'){
+    if(calm)await tell(filmAsCards(s.film),from);
+    else{const t=new Audio(tape[s.tape]);t.volume=.8;await playFilm(stage,s.film,s.name,{art,tape:t});t.pause()}
+  }else if(s.kind==='cards')await tell(cards(s.tale),from);
+  else if(s.kind==='level')await screen(`<img src="${cover[s.cover]}" alt=""><h2>${esc(s.name)}</h2><p class="aim">${esc(s.aim)}</p>${on()}`);
+  else if(s.kind==='mission')await screen(`<p class="tag">${esc(s.name)}, before you play</p><h3>${esc(s.heading)}</h3>${s.lines.map(l=>`<p>${esc(l)}</p>`).join('')}${s.steps.length?`<ul><li><b>Then the level shows you how, step by step</b></li>${s.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}${on()}`,'mission');
+  else await screen(`${s.face?`<img class="face" src="${art[s.face]}" alt="">`:''}${s.title?`<h3>${esc(s.title)}</h3>`:'<p class="tag">You play</p>'}<p>${esc(s.text)}</p>${on()}`,'play');
+  if(mine===run)show(i+1);
+}
+async function start(){clear();$('bar').hidden=true;const was=Math.min(seen.get(),line.length-1);
+  const g=await screen(`<h1>Dark Prism</h1><p class="aim">The whole story, in order. Tap for the next line.</p><button class="go main" data-go="0">${was?'Start from the beginning':'Start'}</button>${was?`<button class="go" data-go="${was}">Carry on with ${esc(PARTS[line[was].part].name)}</button>`:''}`,'list');
+  if(g===undefined)return start();show(+g)}
+async function menu(end){clear();$('bar').hidden=true;
+  const g=await screen(`${end?'<h2>That\'s the story so far</h2><p class="aim">The Castle comes next.</p>':'<h2>Parts</h2><p class="aim">Jump to any of them.</p>'}${PARTS.map((p,i)=>`<button class="go" data-go="${first(i)}">${esc(p.name)}</button>`).join('')}<button class="less" data-go="else">What they say when somebody has fallen</button>`,'list');
+  if(g===undefined)return menu(end);if(g==='else')return others();show(+g)}
+const done=()=>menu(true);
+async function others(){clear();$('bar').hidden=true;
+  const g=await screen(`<h3>Other lines</h3><p class="aim">For when a hero has fallen by then.</p>${ELSE.map((x,i)=>`<button class="go" data-go="${i}">${esc(x[0])}</button>`).join('')}<button class="less" data-go="parts">Back to the parts</button>`,'list');
+  if(g===undefined)return others();if(g==='parts')return menu();clear();const mine=run;here=-1;$('bar').hidden=false;await tell(cards(ELSE[g][1],ELSE[g][2]));if(mine===run)others()}
+$('back').onclick=()=>{if(backLine?.())return;if(here<0)return others();if(here===0)return start();show(here-1,'last')};
+$('parts').onclick=()=>menu();
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')$('back').click();else if(e.key==='ArrowRight')stage.querySelector('.scr .on')?.click()});
+start();
+}
+</script></body></html>
