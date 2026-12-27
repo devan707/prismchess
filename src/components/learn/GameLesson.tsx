@@ -53,7 +53,7 @@ export function GameLesson({ id, name, design, guide, lessons, onStart }: {
           <div className="flex min-h-11 items-center gap-1 px-1 text-[0.95rem] text-muted-foreground">
             <span className="flex-1">{!lost && `${all - left} of ${all} taken`}</span>
             {!lost && play.history.length > 0 && <Button variant="ghost" className="min-h-11" onClick={restart}>Start over</Button>}
-            <Button variant="ghost" className="min-h-11" onClick={last ? onStart : next}>{last ? "Skip" : "Next piece"}</Button>
+            {!last && <Button variant="ghost" className="min-h-11" onClick={next}>Next piece</Button>}
           </div>
         )}
       </LessonFrame>
