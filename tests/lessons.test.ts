@@ -23,6 +23,13 @@ test("every lesson can be done, and does what it says", () => {
   }
 });
 
+test("the square to tap has an empty one above it, where \"Tap\" stands", () => {
+  for (const b of [...Object.values(PIECE_LESSONS).map((l) => l.board), firstBoard(newFirstPiece())]) {
+    expect(b.to.r + 1).toBeLessThan(b.rows);
+    expect(b.pieces.some(([, , r, c]) => r === b.to.r + 1 && c === b.to.c)).toBe(false);
+  }
+});
+
 test("a game's lesson is about pieces it has", () => {
   const with_ = BUILTIN_GAMES.filter((g) => lessonFor(`builtin:${g.id}`));
   expect(with_.map((g) => g.id)).toEqual(["menagerie-8"]);

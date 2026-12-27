@@ -8,7 +8,7 @@ import { useKeepGame } from "@/components/designer/useKeepGame";
 import { ChevronRight, Images, Play, Share2, Wand2, X, Zap } from "@/components/icons";
 import { DoBoard } from "@/components/learn/DoBoard";
 import { GameLesson } from "@/components/learn/GameLesson";
-import { BIG, LessonFrame } from "@/components/learn/LessonFrame";
+import { BIG, LessonFrame, TAP } from "@/components/learn/LessonFrame";
 import { LookPickerDialog, sampleDef } from "@/components/looks/LookPicker";
 import { AlsoLike } from "@/components/pieces/AlsoLike";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BUILTIN_GAMES, loadSavedGames, tutorialForBuiltin, type SavedGame } from "@/game/library";
 import { lessonFor, lessonMove, lessonState } from "@/game/lessons";
-import { buildRegistry } from "@/game/pieces";
+import { buildRegistry, PIECE_LIBRARY } from "@/game/pieces";
 import { STANDARD_ID } from "@/game/standard";
 import { describeGame, NORMAL_MOVES } from "@/game/templates";
 import type { ChessSetup } from "@/lib/chess-setup";
@@ -117,21 +117,34 @@ function FirstPieceLessons({ again, step, from }: { again: boolean; step?: numbe
 interface StepProps { piece: FirstPiece; change: (patch: Partial<FirstPiece>) => void; go: (to: 1 | 2 | 3) => void; onSkip: () => void }
 
 function NewMove({ piece, change, go, onSkip }: StepProps) {
-  const [took, setTook] = useState(false);
-  const [other, setOther] = useState(false);
   const own = useMemo(() => [pieceDef(piece)], [piece]);
   const board = useMemo(() => firstBoard(piece), [piece]);
   const reaches = useMemo(() => !!lessonMove(lessonState(board, own), board), [board, own]);
-  const touched = JSON.stringify(piece.options) !== JSON.stringify(NORMAL_MOVES.N);
-  const say = took ? "It took the pawn." : reaches ? "Now it can. Take the pawn." : touched ? "Not yet. It still can't get there." : "Your Knight can't reach that pawn.";
-  const line = took ? "You gave a Knight a move that no Knight has."
-    : reaches ? (other ? "It can go there too. The pawn is the one in the red ring." : "The new dots are the Bishop's moves.")
-    : touched ? "Tap Bishop too." : "Tap Bishop to teach it one more move.";
+  const [took, setTook] = useState(false);
+  const [other, setOther] = useState(false);
+  // Someone who comes back to this lesson has done it, and wants other moves.
+  const [mixing, setMixing] = useState(piece.step > 1);
+  const next = <Button className={TAP} onClick={() => go(2)}>Next</Button>;
+  if (mixing) {
+    return (
+      <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say="Mix any moves you like." line="The dots show where it can go. Tap Next when you're happy." footer={next}>
+        <DoBoard board={board} own={own} look />
+        <div className="px-1"><AlsoLike options={piece.options} onChange={(options) => change({ options })} /></div>
+      </LessonFrame>
+    );
+  }
   return (
-    <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say={say} line={line}
-      footer={took && <Button className={BIG} onClick={() => go(2)}>Next</Button>}>
+    <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip}
+      say={took ? "It took the pawn!" : reaches ? "Now it can. Take the pawn." : "Your Knight can't reach the black pawn."}
+      line={took ? "You gave a Knight a move that no Knight has." : reaches ? `${other ? "It can go there too. " : ""}Tap the glowing pawn.` : "Tap the glowing button to teach it a new move."}
+      footer={took && next}>
       <DoBoard board={board} own={own} onDone={() => setTook(true)} onOther={() => setOther(true)} />
-      {!took && <div className="px-1"><AlsoLike options={piece.options} onChange={(options) => { setOther(false); change({ options }); }} hint={reaches ? undefined : "B"} /></div>}
+      {took ? <Button variant="ghost" className="min-h-11 px-1" onClick={() => setMixing(true)}>Or try other moves <ChevronRight /></Button>
+        : reaches ? <p className="px-1 text-[0.95rem] text-muted-foreground">The new dots are the Bishop's moves.</p>
+        : <Button className={`${TAP} h-16 gap-3 [&_img]:h-12 [&_img]:w-12`} onClick={() => change({ options: [...piece.options, ...structuredClone(NORMAL_MOVES.B)] })}>
+            <span aria-hidden className="flex size-12 items-center justify-center rounded-md bg-piece-tile text-[2.6rem]"><PieceById id="B" color="w" def={PIECE_LIBRARY.B} /></span>
+            Add the Bishop's moves
+          </Button>}
     </LessonFrame>
   );
 }
@@ -140,18 +153,30 @@ const lookKey = (l: PieceLook) => (l.from === "library" ? l.id : null);
 
 function MakeItYours({ piece, change, go, onSkip }: StepProps) {
   const [all, setAll] = useState(false);
+  const [kept, setKept] = useState(false);
   const now = lookKey(piece.look);
   // The look's own name, until they type one.
   const names = [...FIRST_LOOKS.map(([, n]) => n), ...Object.values(LIBRARY).map((l) => l.name)];
   const typed = piece.name !== "" && !names.includes(piece.name);
   const pick = (look: PieceLook, name?: string) => change({ look, ...(typed || !name ? {} : { name }) });
+  const picked = piece.look.from !== "set" || kept || piece.step > 2;
   return (
-    <LessonFrame title="2. Make it yours" at={2} of={3} onSkip={onSkip} onBack={() => go(1)} say="Give it a look and a name." line="It keeps the moves you gave it."
-      footer={<Button className={BIG} onClick={() => go(3)}>Next</Button>}>
-      <div aria-hidden className="mx-auto flex w-36 justify-center rounded-lg bg-piece-tile py-2 text-[7rem]">
-        <PieceById id={piece.id} color="w" def={pieceDef(piece)} />
+    <LessonFrame title="2. Make it yours" at={2} of={3} onSkip={onSkip} onBack={() => go(1)}
+      say={picked ? `Meet ${pieceName(piece)}.` : "Give your piece a new look."}
+      line={picked ? "Tap Next. You can change its name or look first." : "Tap any of the glowing pictures."}
+      footer={picked && <Button className={TAP} onClick={() => go(3)}>Next</Button>}>
+      <div className="flex items-center gap-4 px-1">
+        <div aria-hidden className="flex w-24 shrink-0 justify-center rounded-lg bg-piece-tile py-1.5 text-[4.6rem]">
+          <PieceById id={piece.id} color="w" def={pieceDef(piece)} />
+        </div>
+        {picked ? (
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="piece-name">Name</Label>
+            <Input id="piece-name" className="h-12" value={piece.name} maxLength={40} placeholder="My Knight" onChange={(e) => change({ name: e.target.value })} />
+          </div>
+        ) : <p className="text-[0.95rem] text-muted-foreground">It keeps the moves you gave it.</p>}
       </div>
-      <div className="grid grid-cols-4 gap-2">
+      <div className={`grid grid-cols-4 gap-2 rounded-lg ${picked ? "" : "tap-me"}`}>
         {FIRST_LOOKS.map(([id, name]) => (
           <button key={id} type="button" aria-label={name} aria-pressed={id === now} onClick={() => pick({ from: "library", id }, name)}
             className={`flex aspect-square cursor-pointer items-center justify-center rounded-md border bg-piece-tile text-[3.4rem] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${id === now ? "prism-edge" : "hover:border-foreground/40"}`}>
@@ -159,10 +184,9 @@ function MakeItYours({ piece, change, go, onSkip }: StepProps) {
           </button>
         ))}
       </div>
-      <Button variant="ghost" className="min-h-11 px-1" onClick={() => setAll(true)}>See all looks <ChevronRight /></Button>
-      <div className="space-y-1.5 px-1">
-        <Label htmlFor="piece-name">Name</Label>
-        <Input id="piece-name" className="h-12" value={piece.name} maxLength={40} placeholder="My Knight" onChange={(e) => change({ name: e.target.value })} />
+      <div className="flex justify-between">
+        <Button variant="ghost" className="min-h-11 px-1" onClick={() => setAll(true)}>See all looks <ChevronRight /></Button>
+        {!picked && <Button variant="ghost" className="min-h-11 px-1" onClick={() => setKept(true)}>Keep the Knight</Button>}
       </div>
       <LookPickerDialog open={all} onOpenChange={setAll} value={piece.look}
         onChange={(look) => { pick(look, look.from === "library" ? LIBRARY[look.id]?.name : undefined); setAll(false); }} />
@@ -189,11 +213,11 @@ function PlayWithIt({ piece, change, go, onSkip }: StepProps) {
     }
   };
   return (
-    <LessonFrame title="3. Play with it" at={3} of={3} onSkip={onSkip} onBack={() => go(2)} say="Your new piece replaces the Knights." line="On both sides, so it's fair."
-      footer={<><Button className={BIG} onClick={() => void play()}><Play aria-hidden /> Play it</Button><p className="text-center text-xs text-muted-foreground">Against the computer, on Easy.</p></>}>
+    <LessonFrame title="3. Play with it" at={3} of={3} onSkip={onSkip} onBack={() => go(2)} say="Your new piece replaces the Knights." line="Tap Play it to try it against the computer."
+      footer={<><Button className={TAP} onClick={() => void play()}><Play aria-hidden /> Play it</Button><p className="text-center text-xs text-muted-foreground">The computer plays on Easy, with the same new piece.</p></>}>
       <div className="[&>.grid]:mx-auto"><DesignerBoard still design={design} registry={registry} selectedSquare={null} onSelectSquare={() => {}} /></div>
       <div className="space-y-1.5 px-1">
-        <Label htmlFor="game-name">Name your game</Label>
+        <Label htmlFor="game-name">Name your game, if you like</Label>
         <Input id="game-name" className="h-12" value={piece.gameName} maxLength={80} placeholder={gameNameOf({ ...piece, gameName: "" })} onChange={(e) => change({ gameName: e.target.value })} />
       </div>
     </LessonFrame>
