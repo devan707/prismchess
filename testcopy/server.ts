@@ -245,8 +245,8 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/", "1. Home, as a player", "The new boards card is low on the page, just above 3D chess. Tap Have your say to see the question."],
-  ["/players?as=out&to=/", "2. Home, as a visitor", "The same card, in the same place."],
+  ["/players?as=1&to=/create", "1. Create, as a player", "The new boards card is under \"Or build your own\". Tap Have your say to see the question."],
+  ["/players?as=out&to=/create", "2. Create, as a visitor", "The same card, in the same place."],
   ["/players?as=1&to=/forum/00000000-0000-4000-8000-00000000f204", "3. The question in the forum", "Where the card's button goes. The video plays inside it."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>It all resets when the copy goes to sleep, after about 15 minutes without use. <a href="/quiet?back=1">End the quiet day</a></p>`);
