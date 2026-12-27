@@ -21,8 +21,8 @@ export function AnnouncementGate() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [ann, setAnn] = useState<AnnouncementForModal | null>(null);
 
-  // Never over a running game, a badge just kept, or while someone sets up their account or writes a post.
-  const quiet = pathname === "/onboarding" || pathname === "/badge" || pathname === "/forum/new" || /^\/multiplayer\/./.test(pathname);
+  // Never over a running game or a lesson, a badge just kept, or while someone sets up their account or writes a post.
+  const quiet = pathname === "/onboarding" || pathname === "/badge" || pathname === "/learn" || pathname === "/forum/new" || /^\/multiplayer\/./.test(pathname);
   const asked = useRef(false);
 
   useEffect(() => {
