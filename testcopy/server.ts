@@ -247,9 +247,9 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 const STEPS: Array<[string, string, string]> = [
   ["/players?as=2&to=/pieces/new", "1. Make a piece with a power", "Step 3 has the hop and the far end. Step 5 is the power. You're signed in as a made-up player."],
   ["/try?g=blood", "2. Red Lion", "Once a game, it takes any piece but a king. Tap it, then Take a piece."],
-  ["/try?g=cannon", "3. Old Cannon", "Once a game, it brings back any piece you've lost. Trade Queens first: yours takes on d8."],
+  ["/try?g=cannon", "3. Old Cannon", "Once a game, it brings back any piece you've lost. Lose your Queen first: take on d8."],
   ["/try?g=summon", "4. Caller", "Every 5 turns, it summons a Pawn or a Knight. The number on it counts down."],
-  ["/try?g=queen", "5. Queen Finder", "Every 2 turns, it brings back a Queen. Trade Queens first: yours takes on d8."],
+  ["/try?g=queen", "5. Queen Finder", "Every 2 turns, it brings back a Queen. Lose your Queen first: take on d7."],
   ["/try?g=roo", "6. Hopper", "It hops 2 squares when a piece is in front, takes diagonally, and turns into a Knight or a Bishop."],
   ["/try?g=powers", "7. All five in one game", "Against the computer, on Medium."],
 ];
