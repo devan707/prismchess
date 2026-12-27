@@ -15,8 +15,10 @@ export type Rating =
   | "best"
   | "excellent"
   | "good"
+  | "book"
   | "inaccuracy"
   | "mistake"
+  | "miss"
   | "blunder";
 
 export const RATINGS: Rating[] = [
@@ -25,8 +27,10 @@ export const RATINGS: Rating[] = [
   "best",
   "excellent",
   "good",
+  "book",
   "inaccuracy",
   "mistake",
+  "miss",
   "blunder",
 ];
 
@@ -45,6 +49,10 @@ export interface MoveChances {
   sacrifice?: boolean;
   /** Anyone would find it: it takes back, or takes something left hanging. */
   obvious?: boolean;
+  /** A known opening move. */
+  book?: boolean;
+  /** This player's chance before the other side's last move. Leave out for the first move. */
+  before?: number;
 }
 
 /** The most a move may lose, in winning chances, for each word. */
@@ -59,11 +67,31 @@ type Standing = "losing" | "level" | "winning";
 const standing = (chance: number): Standing =>
   chance < 0.35 ? "losing" : chance > 0.65 ? "winning" : "level";
 
+/** Known gambits give up a little. A named opening that gives up more is still a bad move. */
+const BOOK_MAY_LOSE = 0.09;
+
+/**
+ * The other side's mistake opened a door and it stays unused. Nothing is lost
+ * that was there before, or the move would be a mistake of its own.
+ */
+const isMiss = (m: MoveChances, lost: number): boolean =>
+  m.before !== undefined &&
+  lost >= 0.1 &&
+  m.best - m.before >= 0.1 &&
+  m.best > 0.5 &&
+  m.played >= m.before - 0.05;
+
 export function rateMove(m: MoveChances): Rating {
   const lost = Math.max(0, m.best - m.played);
+  if (m.book && lost < BOOK_MAY_LOSE) return "book";
   if (m.forced) return "best";
   // A sacrifice that works, in a game that wasn't already won or lost.
-  if (m.sacrifice && lost < 0.02 && m.played >= 0.45 && (m.second === undefined || m.second < 0.9)) {
+  if (
+    m.sacrifice &&
+    lost < 0.02 &&
+    m.played >= 0.45 &&
+    (m.second === undefined || m.second < 0.9)
+  ) {
     return "brilliant";
   }
   // The only move that keeps or changes the course of the game.
@@ -77,6 +105,7 @@ export function rateMove(m: MoveChances): Rating {
     return "great";
   }
   if (m.isBest) return "best";
+  if (isMiss(m, lost)) return "miss";
   return UP_TO.find(([, most]) => lost < most)?.[0] ?? "blunder";
 }
 
@@ -105,7 +134,10 @@ function spread(xs: number[]): number {
  * start and after every move. Moves in tense moments count for more, and one
  * terrible move can't hide among many easy ones.
  */
-export function gameAccuracy(chances: number[], moves: { ply: number; accuracy: number }[]): number | null {
+export function gameAccuracy(
+  chances: number[],
+  moves: { ply: number; accuracy: number }[],
+): number | null {
   if (moves.length === 0) return null;
   const size = Math.max(2, Math.min(8, Math.floor(chances.length / 10)));
   let weighted = 0;

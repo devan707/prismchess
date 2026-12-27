@@ -1,11 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Swords, Hammer, Compass, Menu } from "@/components/icons";
+import { Home, Swords, Hammer, Users, Menu } from "@/components/icons";
 
 const TABS = [
   { to: "/" as const, label: "Home", icon: Home },
   { to: "/lobby" as const, label: "Play", icon: Swords },
   { to: "/create" as const, label: "Create", icon: Hammer },
-  { to: "/discover" as const, label: "Discover", icon: Compass },
+  { to: "/discover" as const, label: "Community", icon: Users },
   { to: "/more" as const, label: "More", icon: Menu },
 ];
 
@@ -14,9 +14,9 @@ type Tab = (typeof TABS)[number]["to"];
 /** Which tab a page belongs to, so the tabs always show where you are. The first match wins. */
 const INSIDE: [RegExp, Tab][] = [
   [/^\/(lobby|start|chess|variants|multiplayer|v)(\/|$)/, "/lobby"],
-  [/^\/(create|sandbox)(\/|$)|^\/pieces\/(new|[^/]+\/edit)$/, "/create"],
-  [/^\/(discover|pieces|g)(\/|$)/, "/discover"],
-  [/^\/(more|friends|messages|forum|history|profile|u|help|about|terms|privacy|email|admin)(\/|$)/, "/more"],
+  [/^\/(create|make|sandbox)(\/|$)|^\/pieces\/(new|[^/]+\/edit)$/, "/create"],
+  [/^\/(discover|pieces|g|forum)(\/|$)/, "/discover"],
+  [/^\/(more|friends|messages|history|profile|u|help|about|terms|house-rules|privacy|email|badges?|points|admin)(\/|$)/, "/more"],
 ];
 
 export function tabFor(pathname: string): Tab | null {

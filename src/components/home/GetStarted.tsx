@@ -65,7 +65,7 @@ export function GetStarted({ progress, loading }: { progress: Progress | null; l
       <Dialog open={picking} onOpenChange={setPicking}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display">Pick a symbol</DialogTitle>
+            <DialogTitle className="font-display">Pick a symbol or a piece</DialogTitle>
             <DialogDescription>It shows next to your name, so other players know you.</DialogDescription>
           </DialogHeader>
           <PickSymbol onPicked={() => { setPicking(false); setPicked(true); }} />

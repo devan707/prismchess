@@ -12,7 +12,7 @@ export function FirstPost({ writing }: { writing: boolean }) {
   return (
     <Reminder
       title="Your first post"
-      line={ask ? "Be kind, and have fun with it. Pick a symbol, so people know you." : "Be kind, and have fun with it."}
+      line={ask ? "Be kind, and have fun with it. Pick a symbol or a piece, so people know you." : "Be kind, and have fun with it."}
       onClose={close}
       className="prism-panel"
     >

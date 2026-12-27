@@ -1,11 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Color, Piece, PieceDef } from "@/game/types";
 import { PIECE_LIBRARY } from "@/game/pieces";
-import { drawingFor, isBuiltin } from "@/looks/catalog";
+import { isBuiltin } from "@/looks/catalog";
 import { useLooks } from "@/looks/context";
 import type { SideFinish } from "@/looks/types";
 import { NecromancerGlyph } from "./NecromancerGlyph";
 import { PrismGlyph } from "./PrismGlyph";
+import { useShownLook } from "./useShownLook";
 import juggernautArt from "@/assets/juggernaut-top.webp";
 
 interface Props {
@@ -38,7 +39,7 @@ function outline(line: string, em: number) {
  */
 export function PieceGlyph({ piece, def, className, lazy }: Props) {
   const { set, overrides } = useLooks();
-  const drawing = drawingFor(piece, def, set, overrides);
+  const { drawing, watch } = useShownLook(piece, def, set, overrides);
   const undead = !!piece.undead;
   const boxed = /(^|\s)w-/.test(className ?? "");
   const size: CSSProperties = {
@@ -57,6 +58,7 @@ export function PieceGlyph({ piece, def, className, lazy }: Props) {
         draggable={false}
         decoding={lazy ? "async" : "sync"}
         loading={lazy ? "lazy" : undefined}
+        {...watch}
         style={{
           ...size,
           maxHeight: "100%",
@@ -74,6 +76,7 @@ export function PieceGlyph({ piece, def, className, lazy }: Props) {
           draggable={false}
           decoding={lazy ? "async" : "sync"}
           loading={lazy ? "lazy" : undefined}
+          {...watch}
           style={{ width: "100%", height: "100%", objectFit: "contain" }}
         />
       </Token>

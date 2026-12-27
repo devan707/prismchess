@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BookOpen, Play } from "@/components/icons";
+import { BookOpen, Crown, Play } from "@/components/icons";
+import { lessonFor } from "@/game/lessons";
 import {
   BUILTIN_GAMES,
   loadSavedGames,
@@ -17,8 +18,11 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { INTRO_STEPS, IntroPicture } from "@/components/intro/Intro";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { resetTutorialSeen } from "@/lib/tutorial-state";
+import type { Design } from "@/game/types";
 import type { GameTutorial } from "@/game/tutorials";
-import { SupportForm } from "@/components/SupportForm";
+import { DeviceAnswerList } from "@/components/support/DeviceAnswers";
+import { SupportForm } from "@/components/support/SupportForm";
+import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const Route = createFileRoute("/help")({
   head: () => ({
@@ -34,6 +38,7 @@ interface Open {
   gameId: string;
   gameName: string;
   tutorial: GameTutorial;
+  design: Design;
 }
 
 function HelpPage() {
@@ -50,12 +55,12 @@ function HelpPage() {
   const viewBuiltin = (g: GameType) => {
     const id = `builtin:${g.id}`;
     resetTutorialSeen(id);
-    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForBuiltin(g) });
+    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForBuiltin(g), design: g.build() });
   };
   const viewSaved = (g: SavedGame) => {
     const id = `saved:${g.id}`;
     resetTutorialSeen(id);
-    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g) });
+    setOpen({ gameId: id, gameName: g.name, tutorial: tutorialForSaved(g), design: g.design });
   };
 
   return (
@@ -79,7 +84,7 @@ function HelpPage() {
                   <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
                 )}
                 {step.id === "invent" && (
-                  <Button asChild variant="outline"><Link to="/pieces/new">Make a piece</Link></Button>
+                  <Button asChild variant="outline"><Link to="/learn" search={{ again: true }}>Learn in 3 lessons</Link></Button>
                 )}
               </li>
             ))}
@@ -90,13 +95,14 @@ function HelpPage() {
           <h2 className="title-section mb-3">Getting started</h2>
           <div className="prism-panel rounded-xl border p-4 text-sm space-y-2 text-foreground/90">
             <p>
-              Prism Chess lets you play chess variants: the built-in games, and ones you design yourself in the Sandbox.
+              Prism Chess lets you play chess variants: the built-in games, and ones you make yourself.
             </p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
-              <li>Tap any piece during a game to see legal moves. The <strong>Info</strong> toggle in the game's top bar shows per-piece tips.</li>
-              <li>Open <strong>Sandbox</strong> to design your own variant. Add a description and we'll generate a tutorial for it automatically.</li>
+              <li>The first time you open a game, it shows you its pieces and rules.</li>
+              <li>Tap any piece during a game to see where it can go and what it does. Moves, looks and sound are under <strong>Options</strong>.</li>
+              <li>Tap <strong>Create</strong> to make your own game. Start from standard chess, change a piece or two, name it and play.</li>
               <li>You can replay any tutorial here at any time.</li>
+              <li>Posting, sharing or playing with other people? Here are the <HouseRulesLink />.</li>
             </ul>
           </div>
         </section>
@@ -105,9 +111,10 @@ function HelpPage() {
           <h2 id="contact" className="title-section mb-3">Contact support</h2>
           <div className="prism-panel rounded-xl border p-4 text-sm space-y-3 text-foreground/90">
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
+            <DeviceAnswerList />
             <SupportForm />
             <p className="text-xs text-muted-foreground">
-              Want something new for a piece you made? Use the special request box in the piece builder.
+              Want something new for a piece you made? Use the special request box in the piece builder. For a new board or chess set, open Looks and tap Request a skin.
             </p>
           </div>
         </section>
@@ -122,7 +129,8 @@ function HelpPage() {
             </p>
             <p>
               When the game is over, choose Review the game to step through it. Each move gets a rating,
-              and you can see what would have been better.
+              from Brilliant to Blunder. You see who was ahead, how the move changed that, and what would
+              have been better.
             </p>
             <p>
               The computer player and the review use Stockfish 19, free software under the GPL v3.{" "}
@@ -135,7 +143,7 @@ function HelpPage() {
 
         <section>
           <h2 className="title-section mb-3">Built-in games</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
             {builtins.map(({ g }) => (
               <div key={g.id} className="prism-panel rounded-xl border p-4">
                 <div className="flex items-center justify-between mb-1">
@@ -149,6 +157,9 @@ function HelpPage() {
                   <Button variant="outline" onClick={() => viewBuiltin(g)}>
                     <BookOpen className="mr-1 h-4 w-4" /> Tutorial
                   </Button>
+                  {lessonFor(`builtin:${g.id}`) && (
+                    <Button asChild variant="outline"><Link to="/learn" search={{ game: g.id }}><Crown className="mr-1 h-4 w-4" /> Lesson</Link></Button>
+                  )}
                   <Button asChild><Link {...startOf(`builtin:${g.id}`)}>
                     <Play className="mr-1 h-4 w-4" /> Play
                   </Link></Button>
@@ -165,16 +176,16 @@ function HelpPage() {
               <Button asChild variant="outline"><Link to="/sandbox">Open the Sandbox</Link></Button>
             </EmptyState>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
               {saved.map((g) => (
-                <div key={g.id} className="prism-panel rounded-xl border p-4">
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="title-card truncate">{g.name}</h3>
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                <div key={g.id} className="prism-panel min-w-0 rounded-xl border p-4">
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <h3 className="title-card min-w-0 [overflow-wrap:anywhere]">{g.name}</h3>
+                    <span className="shrink-0 text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {g.design.rows}×{g.design.cols}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mb-3 line-clamp-2">
+                  <p className="text-xs text-muted-foreground mb-3 line-clamp-2 [overflow-wrap:anywhere]">
                     {g.description || "No description provided."}
                   </p>
                   <div className="flex gap-2">
@@ -197,6 +208,7 @@ function HelpPage() {
           gameId={open.gameId}
           gameName={open.gameName}
           tutorial={open.tutorial}
+          design={open.design}
           open={true}
           onOpenChange={(o) => { if (!o) setOpen(null); }}
         />

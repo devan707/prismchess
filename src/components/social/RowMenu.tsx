@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Copy, ExternalLink, MoreHorizontal, Pencil, Share2, Trash2, UserPlus } from "@/components/icons";
 import { useInvite } from "@/components/multiplayer/InviteButton";
-import { useShare } from "@/components/social/ShareGameButton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Design } from "@/game/types";
+import type { Post } from "@/lib/post";
+import { openShare } from "@/lib/social-store";
 
 interface Props {
   name: string;
@@ -15,8 +16,8 @@ interface Props {
   onDuplicate?: () => void;
   /** Sending it to a friend as a game to play. */
   invite?: Design | (() => Promise<Design | null>);
-  /** Whether its page can be shared. */
-  share?: boolean;
+  /** What to share, when its page can be. */
+  share?: Post | false;
   onDelete?: () => void;
 }
 
@@ -24,7 +25,6 @@ interface Props {
 export function RowMenu({ name, page, onEdit, onDuplicate, invite, share, onDelete }: Props) {
   const navigate = useNavigate();
   const inviting = useInvite(name, invite ?? (() => Promise.resolve(null)));
-  const sharing = useShare({ path: page, name });
   return (
     <>
       <DropdownMenu>
@@ -36,7 +36,7 @@ export function RowMenu({ name, page, onEdit, onDuplicate, invite, share, onDele
           {onEdit && <DropdownMenuItem onSelect={onEdit}><Pencil /> Edit</DropdownMenuItem>}
           {onDuplicate && <DropdownMenuItem onSelect={onDuplicate}><Copy /> Make a copy</DropdownMenuItem>}
           {invite && <DropdownMenuItem onSelect={() => void inviting.invite()}><UserPlus /> Invite a friend</DropdownMenuItem>}
-          {share && page && <DropdownMenuItem onSelect={sharing.share}><Share2 /> Share</DropdownMenuItem>}
+          {share && page && <DropdownMenuItem onSelect={() => openShare({ name, path: page, post: share })}><Share2 /> Share</DropdownMenuItem>}
           {onDelete && (
             <>
               <DropdownMenuSeparator />
@@ -46,7 +46,6 @@ export function RowMenu({ name, page, onEdit, onDuplicate, invite, share, onDele
         </DropdownMenuContent>
       </DropdownMenu>
       {inviting.box}
-      {share && sharing.box}
     </>
   );
 }

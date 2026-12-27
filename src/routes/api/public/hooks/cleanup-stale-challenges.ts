@@ -18,18 +18,28 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-stale-challenges
         if (error) {
           return Response.json({ ok: false, error: error.message }, { status: 500 });
         }
-        // Joined games that nobody started: give both players a day to tap
-        // Ready, then close the game so it stops sitting in their lists.
-        const { data: stale, error: staleErr } = await supabaseAdmin
+        // Someone joined, and the host never tapped Ready in time.
+        let late = 0;
+        try {
+          late = await (await import("@/lib/ready-step.server")).closeLate();
+        } catch (e) {
+          return Response.json({ ok: false, error: (e as Error).message }, { status: 500 });
+        }
+        // The rest have no such limit: a friend's game waits as long as its link would have, and
+        // one from before there was a limit gets a day. Then it stops sitting in their lists.
+        const day = 24 * 60 * 60 * 1000;
+        const close = (visibility: string, days: number) => supabaseAdmin
           .from("matches")
           .update({ status: "aborted", result_reason: "aborted", finished_at: new Date().toISOString() })
-          .eq("status", "ready_check")
-          .lt("updated_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+          .eq("status", "ready_check").eq("visibility", visibility).is("expires_at", null)
+          .lt("updated_at", new Date(Date.now() - days * day).toISOString())
           .select("id");
+        const swept = await Promise.all([close("public", 1), close("link", 7)]);
+        const staleErr = swept.find((r) => r.error)?.error;
         if (staleErr) {
           return Response.json({ ok: false, error: staleErr.message }, { status: 500 });
         }
-        return Response.json({ ok: true, deleted: data?.length ?? 0, closed: stale?.length ?? 0 });
+        return Response.json({ ok: true, deleted: data?.length ?? 0, late, closed: swept.reduce((n, r) => n + (r.data?.length ?? 0), 0) });
       },
       GET: async () =>
         Response.json({ ok: true, hint: "POST to run cleanup" }),

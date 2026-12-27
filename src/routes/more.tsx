@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { useAddToHomeScreen } from "@/components/home/AddToHomeScreen";
 import { ThemeChoice } from "@/components/shell/ThemeChoice";
+import { VersionLine } from "@/components/shell/VersionLine";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccountName } from "@/hooks/useAccountName";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
-  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield,
+  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart, Trophy,
 } from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
@@ -107,14 +108,16 @@ function More() {
           <Card className="divide-y">
             <Row to="/friends" icon={Users} label="Friends" />
             <Row to="/messages" icon={Mail} label="Messages" />
-            <Row to="/forum" icon={MessagesSquare} label="Community" />
+            <Row to="/forum" icon={MessagesSquare} label="Forum" />
           </Card>
         </section>
 
         <section className="space-y-2">
           <h2 className="title-section">Activity</h2>
           <Card className="divide-y">
+            {name && <Row to="/badges" icon={Trophy} label="Badges" hint="What you earned, and what's left to get" />}
             <Row to="/history" icon={History} label="Past games" />
+            <Row to="/liked" icon={Heart} label="Liked" hint="Games and pieces you gave a heart" />
             <Row to="/multiplayer" icon={Swords} label="Online games" />
           </Card>
         </section>
@@ -158,6 +161,8 @@ function More() {
             </Card>
           </section>
         )}
+
+        <VersionLine />
       </div>
       {homeScreen.box}
     </AppShell>

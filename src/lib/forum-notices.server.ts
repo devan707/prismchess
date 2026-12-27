@@ -1,17 +1,18 @@
 // Server-only. A bell notice for people in a topic when someone replies.
 
-/** Tells whoever started the topic, and up to 30 others who replied. Someone who
+/** Tells whoever was answered and whoever started the topic, and up to 30 others who replied. Someone who
  *  hasn't read the last notice about this topic doesn't get another one. */
-export async function notifyTopic(topicId: string, replierId: string): Promise<void> {
+export async function notifyTopic(topicId: string, replierId: string, answers?: string): Promise<void> {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  const [{ data: topic }, { data: replies }, { data: replier }] = await Promise.all([
+  const [{ data: topic }, { data: replies }, { data: replier }, { data: answered }] = await Promise.all([
     db.from("forum_topics").select("author_id, title").eq("id", topicId).maybeSingle(),
     db.from("forum_replies").select("author_id").eq("topic_id", topicId).order("created_at", { ascending: false }).limit(200),
     db.from("profiles").select("username, display_name").eq("id", replierId).maybeSingle(),
+    answers ? db.from("forum_replies").select("author_id").eq("id", answers).maybeSingle() : { data: null },
   ]);
   if (!topic) return;
   const link = `/forum/${topicId}`;
-  const people = Array.from(new Set([topic.author_id, ...(replies ?? []).map((r) => r.author_id)]))
+  const people = Array.from(new Set([...(answered ? [answered.author_id] : []), topic.author_id, ...(replies ?? []).map((r) => r.author_id)]))
     .filter((id) => id !== replierId)
     .slice(0, 31);
   if (!people.length) return;
@@ -29,7 +30,7 @@ export async function notifyTopic(topicId: string, replierId: string): Promise<v
     tell.map((user_id) => ({
       user_id,
       kind: "forum_reply",
-      title: user_id === topic.author_id ? `${name} replied to your topic` : `${name} also replied`,
+      title: user_id === answered?.author_id ? `${name} answered you` : user_id === topic.author_id ? `${name} replied to your topic` : `${name} also replied`,
       body: topic.title,
       link,
     })),

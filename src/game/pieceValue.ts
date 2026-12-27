@@ -59,7 +59,9 @@ export function estimatePiecePoints(def: PieceDef): number {
           ? s.direction.dir === "any-8" ? 8 :
             s.direction.dir === "any-orth" || s.direction.dir === "any-diag" ? 4 : 1
           : 2;
-      const distScore = s.distance === "unlimited" ? 4 : Math.min(4, s.distance as number);
+      // The whole distance or nothing is one square each way, not all of them.
+      const exact = s.exact && !s.jumps && opt.steps.length === 1;
+      const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
       let optScore = dirCount * (s.distance === "unlimited" ? 1.1 : 0.35 * distScore);
       if (opt.kind === "capture-only") optScore *= 0.5;
       if (opt.kind === "move-only") optScore *= 0.85;
@@ -105,7 +107,9 @@ export function getPiecePoints(id: PieceId, def?: PieceDef): number {
 
 /**
  * Material differential from `color`'s perspective. Positive = `color` is
- * ahead. Royals + indestructible fixtures are excluded.
+ * ahead. Royals + indestructible fixtures are excluded. A promotion counts for
+ * what the pawn became, so in normal chess this is always the difference
+ * between the pieces on the board.
  */
 export function materialDiff(state: GameState, color: Color): number {
   const opp: Color = color === "w" ? "b" : "w";
@@ -120,5 +124,23 @@ export function materialDiff(state: GameState, color: Color): number {
     if (ROYAL_OR_FIXTURE_IDS.has(p.id)) continue;
     theirs += getPiecePoints(p.id, state.registry[p.id]);
   }
+  for (const m of state.history) {
+    if (!m.promotion) continue;
+    const gain =
+      getPiecePoints(m.promotion, state.registry[m.promotion]) -
+      getPiecePoints(m.piece.id, state.registry[m.piece.id]);
+    if (m.piece.color === color) mine += gain;
+    else theirs += gain;
+  }
   return mine - theirs;
+}
+
+/** What `color` has standing on the board, in points. The king isn't counted. */
+export function pointsOnBoard(state: GameState, color: Color): number {
+  let sum = 0;
+  for (const row of state.board)
+    for (const p of row)
+      if (p?.color === color && !ROYAL_OR_FIXTURE_IDS.has(p.id))
+        sum += getPiecePoints(p.id, state.registry[p.id]);
+  return sum;
 }

@@ -1,9 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { SetupScreen } from "@/components/play/SetupScreen";
 import { AppShell } from "@/components/shell/AppShell";
-import { STANDARD_NAME, standardDesign } from "@/game/standard";
+import { CommentsSection } from "@/components/social/CommentsSection";
+import { SocialRow } from "@/components/social/SocialRow";
+import { STANDARD_ID, STANDARD_NAME, standardDesign } from "@/game/standard";
 import { STANDARD_GAME } from "@/lib/playable";
+import { builtinPost } from "@/lib/post";
+
+const POST = builtinPost({ id: STANDARD_ID, name: STANDARD_NAME });
 
 export const Route = createFileRoute("/chess")({
   head: () => ({
@@ -21,8 +26,15 @@ export const Route = createFileRoute("/chess")({
 function ChessPage() {
   const game = useMemo(() => ({ id: STANDARD_GAME, name: STANDARD_NAME, design: standardDesign() }), []);
   return (
-    <AppShell title="Chess" back="/lobby">
+    <AppShell
+      title="Chess"
+      back="/lobby"
+      intro={<>The game you know. Want different pieces? <Link to="/make" search={{ template: STANDARD_ID }} className="font-medium text-primary underline">Make your own chess</Link></>}
+    >
       <SetupScreen game={game} />
+      <SocialRow post={POST} className="-mx-1 mt-6 border-y py-0.5"
+        onComments={() => document.getElementById("comments")?.scrollIntoView({ block: "start", behavior: "smooth" })} />
+      <div className="mt-6"><CommentsSection post={POST} /></div>
     </AppShell>
   );
 }

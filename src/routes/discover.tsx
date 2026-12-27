@@ -3,22 +3,95 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminMenu } from "@/components/admin/AdminMenu";
 import { AppShell } from "@/components/shell/AppShell";
+import { CommunityTabs } from "@/components/community/CommunityTabs";
+import { Feed } from "@/components/community/Feed";
 import { GameCard, type SharedGame } from "@/components/social/GameCard";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminDeletePublishedGame, adminSetPublishedGameFlags } from "@/lib/admin.functions";
-import { listDiscoveryGames } from "@/lib/social.functions";
+import { PieceCard } from "@/components/social/PieceCard";
+import { readFeed } from "@/lib/feed.functions";
+import { listByMaker, listDiscoveryGames } from "@/lib/social.functions";
+import { useViewer } from "@/lib/social-store";
 
 export const Route = createFileRoute("/discover")({
   head: () => ({
     meta: [
-      { title: "Discover · Prism Chess" },
-      { name: "description", content: "Browse community variants, custom pieces, and forum discussions." },
+      { title: "Community · Prism Chess" },
+      { name: "description", content: "Games and pieces made by players, and the forum where they talk." },
     ],
   }),
-  component: Discover,
+  // ?by=<name>: everything one maker shared, for someone who can't open player pages.
+  // ?show=games: only the games, by newest and most liked.
+  validateSearch: (search: Record<string, unknown>): { by?: string; show?: "games" } =>
+    typeof search.by === "string" && search.by ? { by: search.by.slice(0, 40) } : search.show === "games" ? { show: "games" } : {},
+  loaderDeps: ({ search }) => ({ feed: !search.by && !search.show }),
+  // As in the forum: the first page someone opens comes with its posts.
+  loader: async ({ deps }) => (import.meta.env.SSR && deps.feed ? await readFeed({ data: {} }).catch(() => null) : null),
+  component: Community,
 });
+
+function Community() {
+  const { by, show } = Route.useSearch();
+  const first = Route.useLoaderData();
+  if (by) return <ByMaker by={by} />;
+  if (show) return <Discover />;
+  return (
+    <AppShell title="Community" intro="What players make, play and talk about.">
+      <CommunityTabs at="feed" />
+      <Feed first={first} />
+    </AppShell>
+  );
+}
+
+/** What one player shared, games and pieces, with or without an account. */
+function ByMaker({ by }: { by: string }) {
+  const visitor = useViewer() === "visitor";
+  const [made, setMade] = useState<Awaited<ReturnType<typeof listByMaker>> | "failed">();
+  useEffect(() => {
+    let alive = true;
+    setMade(undefined);
+    listByMaker({ data: { username: by } }).then((m) => { if (alive) setMade(m); }).catch(() => { if (alive) setMade("failed"); });
+    return () => { alive = false; };
+  }, [by]);
+  const got = made && made !== "failed" ? made : null;
+  const name = got ? (got.maker.display_name ?? got.maker.username) : "Player";
+  return (
+    <AppShell title={name} back="/discover" intro={got ? "Everything they shared with everyone." : undefined}>
+      {made === undefined ? (
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+      ) : !got ? (
+        <EmptyState art={made === "failed" ? "offline" : "lost"} title={made === "failed" ? "Couldn't load this" : "No player by that name"} line={made === "failed" ? "Check your connection, then try again." : "They may have changed their name."}>
+          <Button asChild><Link to="/discover" search={{ show: "games" }}>See all games</Link></Button>
+        </EmptyState>
+      ) : (
+        <div className="space-y-6">
+          {got.games.length + got.pieces.length === 0 && <EmptyState art="games" title="Nothing shared yet" line="Games and pieces they share will show up here." />}
+          {got.games.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="title-section">Games</h2>
+              <div className="grid gap-3 sm:grid-cols-2">{got.games.map((g) => <GameCard key={g.id} game={g} />)}</div>
+            </section>
+          )}
+          {got.pieces.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="title-section">Pieces</h2>
+              <ul className="grid gap-3 sm:grid-cols-2">{got.pieces.map((p) => <PieceCard key={p.id} piece={p} />)}</ul>
+            </section>
+          )}
+          {visitor ? (
+            <p className="px-1 text-sm text-muted-foreground">
+              <Link to="/auth" search={{ redirect: `/u/${got.maker.username}` } as never} className="font-medium text-foreground underline">Sign in</Link> to see their own page too.
+            </p>
+          ) : (
+            <Button asChild variant="outline"><Link to="/u/$username" params={{ username: got.maker.username }}>Open their page</Link></Button>
+          )}
+        </div>
+      )}
+    </AppShell>
+  );
+}
 
 function Discover() {
   type DiscoveryRes = Awaited<ReturnType<typeof listDiscoveryGames>>;
@@ -48,12 +121,8 @@ function Discover() {
   );
 
   return (
-    <AppShell title="Discover" intro="Games and pieces made by players.">
-      <nav aria-label="Discover" className="mb-6 grid grid-cols-3 gap-1.5">
-        <span aria-current="page" className="pick px-2">Games</span>
-        <Link to="/pieces" className="pick px-2">Pieces</Link>
-        <Link to="/forum" className="pick px-2">Community</Link>
-      </nav>
+    <AppShell title="Community" intro="Games and pieces made by players, and the forum.">
+      <CommunityTabs at="games" />
 
       {failed ? (
         <EmptyState art="offline" title="Couldn't load the games" line="Check your connection, then try again.">

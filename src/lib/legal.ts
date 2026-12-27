@@ -1,8 +1,8 @@
 // Versions for Terms of Service and Privacy Policy. Bump these (ISO date)
 // whenever the legal copy changes; the app uses them to track what each user
 // has accepted and to prompt for re-consent on a future version bump.
-export const TOS_VERSION = "2026-12-24";
-export const PRIVACY_VERSION = "2026-12-24";
+export const TOS_VERSION = "2026-12-25";
+export const PRIVACY_VERSION = "2026-12-25";
 
 /** Display label, e.g. "Terms v2026-06-19". */
 export function legalVersionLabel(prefix: string, version: string): string {
@@ -21,7 +21,7 @@ export const RESERVED_USERNAMES = new Set<string>([
   "anonymous", "anon", "guest", "user", "you", "me", "null", "undefined",
   // Routes / paths we use
   "auth", "login", "logout", "signup", "signin", "onboarding", "profile",
-  "settings", "lobby", "play", "create", "discover", "more", "forum", "terms",
+  "settings", "lobby", "play", "create", "make", "discover", "more", "forum", "terms",
   "privacy", "messages", "friends", "history", "multiplayer", "sandbox",
   "pieces", "api",
   // Obvious slurs / vulgarities (short non-exhaustive list)

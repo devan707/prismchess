@@ -1,30 +1,42 @@
-import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Board } from "@/components/chess/Board";
-import { useGame } from "@/hooks/useGame";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoard";
+import { BetaNote } from "@/components/play/Try3D";
+import { SceneSwitch } from "@/components/play/SceneSwitch";
+import { showingMs, useGame } from "@/hooks/useGame";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
-import { Captured, MoveHistory } from "@/components/chess/MoveHistory";
-import { Graveyard } from "@/components/chess/Graveyard";
-import { ReservesPanel } from "@/components/designer/ReservesPanel";
+import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { did } from "@/lib/levels";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
-import { drawColor, type ChessSetup } from "@/lib/chess-setup";
+import { drawColor, loadSetup, saveSetup, type ChessSetup } from "@/lib/chess-setup";
+import { linesHere } from "@/game/explain";
+import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
-import { END_REASON_LABEL, initialStateFromDesign, replayMoves } from "@/game/rules";
+import { END_REASON_LABEL } from "@/game/rules";
 import { isStandardChess, STANDARD_NAME } from "@/game/standard";
 import { CHESS_LEVELS, levelName, variantLevel } from "@/game/chess/levels";
 import { timeLeft, type ClockSetting } from "@/game/chess/clock";
 import { PlayerStrip } from "@/components/chess/PlayerStrip";
-import { GameActions } from "@/components/chess/GameActions";
-import type { Color, Design, Difficulty, PieceId, Square } from "@/game/types";
-import { PieceById } from "@/components/chess/PieceGlyph";
-import { MoveDiagram } from "@/components/chess/MoveDiagram";
+import { Took } from "@/components/chess/Took";
+import { PieceBeside, PieceTip } from "@/components/chess/PieceTip";
+import { useBeside } from "@/hooks/useBeside";
+import { useBoardChoice } from "@/board3d/prefs";
+import { GameRecord, MovesSheet } from "@/components/chess/MovesSheet";
+import { TimelineTools } from "@/components/chess/TimelineTools";
+import { boardShape } from "@/game/board";
+import { DRAW_WORDS } from "@/game/chess/opponent";
+import { useTimeline } from "@/hooks/useTimeline";
+import { useStillPage } from "@/hooks/useStillPage";
+import { toast } from "sonner";
+import type { Color, Design, Difficulty, Square } from "@/game/types";
+import { GuideButton } from "@/components/chess/GuideButton";
 import { useMusic } from "@/audio/music";
 import { GameReview } from "@/components/chess/review/GameReview";
 import { PostGameAnalysis } from "@/components/chess/PostGameAnalysis";
@@ -33,27 +45,41 @@ import { AiDebugPanel } from "@/components/chess/AiDebugPanel";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
 import { EmailAsk } from "@/components/EmailAsk";
 import { emailAskAudience, type EmailAskAudience } from "@/lib/email-ask";
+import { PresentCard } from "@/components/badges/PresentCard";
+import { usePresent } from "@/components/badges/usePresent";
+import { wasPlayed } from "@/lib/badges";
 import { FirstGame } from "@/components/prompts/FirstGame";
+import { AfterGame } from "@/components/social/AfterGame";
+import { ShareMineLine } from "@/components/designer/ShareAsk";
+import { mineOf } from "@/lib/share-ask";
+import { postOfGame } from "@/lib/post";
+import { useSocial } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { TutorialDialog } from "@/components/TutorialDialog";
 import { learnFromLoss } from "@/game/ai/learn-from-loss";
+import { GameLesson } from "@/components/learn/GameLesson";
+import { lessonFor } from "@/game/lessons";
+import { loadFirstPiece } from "@/lib/first-piece";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
-import { hasSeenTutorial } from "@/lib/tutorial-state";
+import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
-import { Undo, RefreshCw, FlipVertical2, ScrollText, Settings2, Flag, DoorOpen, Info, Brain, Palette, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessagesSquare } from "@/components/icons";
+import { Gift, Undo, RefreshCw, FlipVertical2, Handshake, ScrollText, Settings2, Flag, DoorOpen, Brain, Palette, MessagesSquare } from "@/components/icons";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
+import { EndTool } from "@/components/chess/EndTool";
 import { ask } from "@/components/ui/ask";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
-import { SoundTool } from "@/components/audio/SoundSettings";
+import { SoundSettings, SoundToggle } from "@/components/audio/SoundSettings";
 import { PlayShareSheet } from "@/components/social/PlayShareSheet";
+import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
+import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { LookSheet } from "@/components/looks/LookSheet";
 import { StillBoard } from "@/components/looks/SampleBoard";
-import { VariantLooks } from "@/looks/context";
+import { useLooks, VariantLooks } from "@/looks/context";
 
 
 export const Route = createFileRoute("/play")({
@@ -90,25 +116,41 @@ function PlayRoute() {
     ? { slides: meta.tutorial.slides as GameTutorial["slides"] }
     : buildBaseTutorial({ name: meta.name, description: meta.description ?? "", design });
 
+  // A game with a lesson starts with that. The guide waits behind its button.
+  const lessons = lessonFor(meta.id);
+  if (tutorialOpen && lessons) {
+    return (
+      <VariantLooks art={design.art}>
+        <GameLesson id={meta.id} name={meta.name} design={design} guide={tutorial} lessons={lessons}
+          onStart={() => { markTutorialSeen(meta.id); setTutorialOpen(false); }} />
+      </VariantLooks>
+    );
+  }
+
   return (
     <VariantLooks art={design.art}>
-      <Play design={design} name={meta.name} setup={meta.setup} waiting={tutorialOpen} />
+      <Play design={design} name={meta.name} setup={meta.setup} board3d={meta.board3d} waiting={tutorialOpen} guide={<GuideButton id={meta.id} name={meta.name} design={design} guide={tutorial} />} />
       <TutorialDialog
         gameId={meta.id}
         gameName={meta.name}
         tutorial={tutorial}
         open={tutorialOpen}
         onOpenChange={setTutorialOpen}
-        isFirstTime={!hasSeenTutorial(meta.id)}
-        customPieces={design.customPieces}
+        design={design}
       />
     </VariantLooks>
   );
 }
 
+const SIDE: Record<Color, string> = { w: "White", b: "Black" };
+const OTHER: Record<Color, Color> = { w: "b", b: "w" };
+
 /** `waiting`: the first look at how the game works is still open. */
-function Play({ design, name, setup, waiting }: { design: Design; name: string; setup: ChessSetup; waiting: boolean }) {
-  const [humanColor, setHumanColor] = useState<Color>(() => drawColor(setup.color));
+function Play({ design, name, setup, board3d, waiting, guide }: { design: Design; name: string; setup: ChessSetup; board3d?: string; waiting: boolean; guide: ReactNode }) {
+  // On one device White starts at the bottom, and there is no side to choose.
+  const both = setup.opponent === "same";
+  const [humanColor, setHumanColor] = useState<Color>(() => (both ? "w" : drawColor(setup.color)));
+  const [turnBoard, setTurnBoard] = useState(!!setup.turnBoard);
   const prefs = useMemo(() => loadDefaultPrefs(), []);
   const [difficulty, setDifficulty] = useState<Difficulty>(setup.level);
   const [showHints, setShowHints] = useState<boolean>(prefs.showHints);
@@ -123,13 +165,20 @@ function Play({ design, name, setup, waiting }: { design: Design; name: string; 
 
   const newGame = () => {
     setResetKey((k) => k + 1);
-    if (setup.color === "random") setHumanColor(drawColor("random"));
+    if (setup.color === "random" && !both) setHumanColor(drawColor("random"));
   };
 
   return (
     <GameView
       key={resetKey}
       humanColor={humanColor}
+      both={both}
+      turnBoard={turnBoard}
+      setTurnBoard={(on) => {
+        setTurnBoard(on);
+        const kind = standard ? "chess" : "variant";
+        saveSetup({ ...loadSetup(kind), turnBoard: on }, kind);
+      }}
       difficulty={standard ? difficulty : variantLevel(difficulty)}
       clock={clock}
       waiting={waiting}
@@ -137,6 +186,8 @@ function Play({ design, name, setup, waiting }: { design: Design; name: string; 
       tipsOn={tipsOn}
       design={design}
       name={name}
+      guide={guide}
+      board3d={board3d}
       flipped={flipped}
       setHumanColor={(c) => { setHumanColor(c); setResetKey((k) => k + 1); }}
       setDifficulty={setDifficulty}
@@ -149,7 +200,13 @@ function Play({ design, name, setup, waiting }: { design: Design; name: string; 
 }
 
 interface GVProps {
+  /** The side the player has. With both sides here, the one that starts at the bottom. */
   humanColor: Color;
+  /** Both sides are moved on this device, and there is no computer. */
+  both: boolean;
+  /** Then the side to move can always be at the bottom. */
+  turnBoard: boolean;
+  setTurnBoard: (on: boolean) => void;
   difficulty: Difficulty;
   clock: ClockSetting | null;
   waiting: boolean;
@@ -158,6 +215,10 @@ interface GVProps {
   design: Design;
   /** What the game is called. */
   name: string;
+  /** Opens how to play this game. */
+  guide: ReactNode;
+  /** Set for a game begun from "Try 3D": see board3d/prefs. */
+  board3d?: string;
   flipped: boolean;
   setHumanColor: (c: Color) => void;
   setDifficulty: (d: Difficulty) => void;
@@ -167,19 +228,18 @@ interface GVProps {
   onNewGame: () => void;
 }
 
-function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
+function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock: clockSetting, waiting, showHints, tipsOn, design, name, guide, board3d, flipped, setHumanColor, setDifficulty, setShowHints, setTipsOn, setFlipped, onNewGame }: GVProps) {
   const navigate = useNavigate();
-  const game = useGame({ humanColor, difficulty, design, clock: clockSetting, waiting });
+  const game = useGame({ humanColor, both, difficulty, design, clock: clockSetting, waiting });
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
-    takeback, pendingPromotion, promotionOptions, confirmPromotion,
+    takeback, pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
-    gameOver: terminal, outcome, clock, canTakeBack, resign, offerDraw, offering, canOfferDraw,
+    gameOver: terminal, outcome, clock, canTakeBack, resign, callDraw, offerDraw, offering, canOfferDraw,
   } = game;
   const standard = !!state.standard;
-  const computerColor: Color = humanColor === "w" ? "b" : "w";
-  const humanTurn = state.turn === humanColor && !terminal;
+  const humanTurn = (both || state.turn === humanColor) && !terminal;
 
   const [reviewOpen, setReviewOpen] = useState(false);
   // Normal chess has its own review, and the chat beside it.
@@ -199,75 +259,77 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     setOverlayHost(document.body);
   }, []);
 
-  // History navigation: viewIndex = number of moves to show (0..history.length).
-  // When equal to history.length the live state is shown.
-  const [viewIndex, setViewIndex] = useState<number>(state.history.length);
-  useEffect(() => {
-    // Snap to latest whenever a new move is played.
-    setViewIndex(state.history.length);
-  }, [state.history.length]);
-
-  const displayedState = useMemo(() => {
-    if (viewIndex >= state.history.length) return state;
-    return replayMoves(state.history.slice(0, viewIndex), initialStateFromDesign(design));
-  }, [viewIndex, state, design]);
-  const viewingPast = viewIndex < state.history.length;
+  const timeline = useTimeline(state, design);
+  const { shown: displayedState, past: viewingPast } = timeline;
+  // A game stays on one screen: what isn't needed for the next move is in the options.
+  useStillPage(true);
+  const beside = useBeside(design, useBoardChoice(board3d) === "3d");
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [scenePlaying, setScenePlaying] = useState(false);
 
   const handleSelectionChange = useCallback((sq: Square | null) => {
     setSelectedSquare(sq);
   }, []);
 
+  // With both sides here, the one at the bottom. It changes once the last move has been shown.
+  const [bottom, setBottom] = useState<Color>(humanColor);
+  const wanted: Color = both && turnBoard && !terminal ? state.turn : both && turnBoard ? bottom : humanColor;
+  useEffect(() => {
+    if (bottom === wanted || scenePlaying) return;
+    const t = setTimeout(() => setBottom(wanted), state.history.length ? showingMs(state, design, 250) || 250 : 0);
+    return () => clearTimeout(t);
+  }, [bottom, wanted, scenePlaying, state, design]);
+  // The two name bars. Against the computer they stay put when the board is turned.
+  const near: Color = both && flipped ? OTHER[bottom] : bottom;
+  const far = OTHER[near];
+  /** Whose pieces can be moved. */
+  const mover = both ? displayedState.turn : humanColor;
+
   const selectedPiece = selectedSquare ? displayedState.board[selectedSquare.r][selectedSquare.c] : null;
   const selectedDef = selectedPiece ? displayedState.registry[selectedPiece.id] : null;
-  const hasJuggernaut = useMemo(() => {
-    for (const row of displayedState.board) {
-      for (const cell of row) {
-        if (cell && displayedState.registry[cell.id]?.special === "juggernaut") return true;
-      }
-    }
-    return false;
-  }, [displayedState.board, displayedState.registry]);
-  const selectedDescription = useMemo(() => {
-    if (!selectedDef) return "";
-    let d = selectedDef.description ?? "";
-    if (selectedDef.id === "K" && hasJuggernaut) {
-      d += " JUGGERNAUT CASTLE: instead of castling with a rook, the King may jump 3 squares sideways toward an un-moved Juggernaut pair on its back rank; the Juggernaut then slides into the two squares the King crossed, landing right next to him on the other side. Same safety rules as normal castling — the King cannot be in check, may not pass through or land on an attacked square, neither the King nor the Juggernaut may have moved, and every square between them must be empty.";
-    }
-    return d;
-  }, [selectedDef, hasJuggernaut]);
+  const extra = selectedDef ? linesHere(selectedDef.id, displayedState) : undefined;
 
 
 
   const check = status.kind === "playing" ? status.check : false;
   const winner = outcome && outcome.result !== "draw" ? outcome.result : null;
-  const endTitle = !outcome ? null : winner === null ? "Draw" : winner === humanColor ? "You won" : "You lost";
+  const endTitle = !outcome ? null : winner === null ? "Draw" : both ? `${SIDE[winner]} won` : winner === humanColor ? "You won" : "You lost";
   const endReason = outcome ? (END_REASON_LABEL[outcome.reason] ?? "") : "";
 
   const statusLabel =
     endTitle
-    ?? (humanTurn ? (check ? "You're in check" : "Your move")
+    ?? (both ? (secondStepLine(displayedState) ?? `${SIDE[state.turn]} ${check ? "is in check" : "to move"}`)
+    : humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
     : (check ? "The computer is in check" : "The computer's move"));
+
+  // What was played, when it's a game everyone has. Its comments open in place of the end box.
+  const [played] = useState(() => postOfGame(loadCurrentMeta()));
+  const { sheet, sharing, mine: sharingMine, join } = useSocial();
+  const talking = !!(sheet || sharing || sharingMine || join);
+  // Or a game they made themselves, which nobody else may have yet.
+  const [ownGame] = useState(() => { const meta = loadCurrentMeta(); return meta ? mineOf({ ...meta, design, tutorial: meta.tutorial as never }) : null; });
 
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
   useEffect(() => {
     if (!terminal) { setShowEndModal(false); setEndSeen(false); return; }
+    if (scenePlaying) return; // the 3D board is still showing how it ended
     const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
-  }, [terminal]);
+  }, [terminal, scenePlaying]);
 
   // Home remembers what was played here.
   const started = state.history.length > 0;
-  useEffect(() => { if (started) notePlaying(); }, [started]);
+  useEffect(() => { if (started) notePlaying(both); }, [started, both]);
   useEffect(() => { if (terminal && started) noteFinished(); }, [terminal, started]);
 
   // When the computer loses, it works out what it should have played.
-  const beaten = !standard && winner === humanColor && state.history.length > 5;
+  const beaten = !both && !standard && winner === humanColor && state.history.length > 5;
   useEffect(() => {
     const id = loadCurrentMeta()?.id;
     if (!beaten || !id) return;
-    learnFromLoss(id, design, state.history, computerColor).catch(() => {
+    learnFromLoss(id, design, state.history, OTHER[humanColor]).catch(() => {
       /* it couldn't look back at this game, so it learns nothing from it */
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each finished game
@@ -277,9 +339,12 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
   // reminder. After a full game, not one they gave up on, ask about email now and then.
   const [askEmail, setAskEmail] = useState<EmailAskAudience | null>(null);
   const [firstGame, setFirstGame] = useState<Progress | null>(null);
+  // Whether those two had their say, so nothing comes up beside them.
+  const [askedEnough, setAskedEnough] = useState(false);
   useEffect(() => {
     setAskEmail(null);
     setFirstGame(null);
+    setAskedEnough(false);
     if (!terminal || !started) return;
     let cancelled = false;
     (async () => {
@@ -289,15 +354,21 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
       if (outcome?.reason === "resign") return;
       const who = await emailAskAudience();
       if (!cancelled) setAskEmail(who);
-    })().catch(() => {});
+    })().catch(() => {}).finally(() => { if (!cancelled) setAskedEnough(true); });
     return () => { cancelled = true; };
   }, [terminal, started, outcome?.reason]);
 
-  // Persist the finished solo game once (if the user is signed in).
+  // A game that brings a present shows that, and asks nothing else.
+  const [present, badgeKept] = usePresent(design, terminal && wasPlayed(state.history.length, outcome?.reason));
+
+  // Persist the finished solo game once (if the user is signed in). A game with both
+  // sides here is nobody's win or loss, so it stays out of their record.
   const recordSoloFn = useServerFn(recordSoloGame);
+  const setId = useRef("");
+  setId.current = useLooks().set.id;
   const [savedKey, setSavedKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!outcome || state.history.length === 0) return;
+    if (both || !outcome || state.history.length === 0) return;
     const { result, reason } = outcome;
     const key = `${state.history.length}:${reason}:${result}`;
     if (savedKey === key) return;
@@ -317,27 +388,32 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
             moves: state.history as unknown as Record<string, unknown>[],
           },
         });
+        did("You finished a game", setId.current);
       } catch {
         // Non-fatal; the player can still review the game.
       }
     })();
-  }, [outcome, standard, name, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
+  }, [both, outcome, standard, name, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
 
   const dropTargets = selectedDrop ? legalDropSquares(selectedDrop) : [];
   const hasReserves = Object.values(state.reserves.w).some((n) => n > 0) ||
                       Object.values(state.reserves.b).some((n) => n > 0);
 
-  useMusic();
+  useMusic(name, design, started && !terminal);
   const underWay = state.history.length > 0 && !terminal;
   // A game against the computer isn't saved, so ask before any way out of it,
   // the phone's own back button included.
   useBlocker({
     disabled: !underWay,
     enableBeforeUnload: false,
-    shouldBlockFn: async () =>
+    // Putting a piece's card away with the back button stays here: see useBackCloses.
+    shouldBlockFn: async ({ current, next }) =>
+      next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
-  const handleQuit = () => navigate({ to: "/lobby" });
+  // The piece from the first lessons: what they made comes after the game.
+  const [fromLessons] = useState(() => { const f = loadFirstPiece(); return f?.step === 4 && !!f.savedId && f.savedId === loadCurrentMeta()?.savedId; });
+  const handleQuit = () => navigate({ to: fromLessons ? "/learn" : "/lobby" });
   const handleNewGame = async () => {
     if (underWay && !(await ask({ title: "Start a new game?", line: "This one ends here.", yes: "New game", no: "Keep playing" }))) return;
     onNewGame();
@@ -347,150 +423,104 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
     setHumanColor(c);
   };
   const handleResign = async () => {
-    if (await ask({ title: "Resign this game?", line: "The computer gets the win.", yes: "Resign", no: "Keep playing", danger: true })) resign();
+    if (both) {
+      const side = state.turn;
+      if (await ask({ title: `${SIDE[side]} resigns?`, line: `${SIDE[OTHER[side]]} gets the win.`, yes: "Resign", no: "Keep playing", danger: true })) resign();
+      return;
+    }
+    if (await ask({ title: "Resign this game?", line: "The computer gets the win. You can look back at the game right after.", yes: "Resign", no: "Keep playing", danger: true })) resign();
   };
+  const handleDraw = async () => {
+    if (both) {
+      if (await ask({ title: "Call it a draw?", line: "If you both agree, nobody wins.", yes: "It's a draw", no: "Keep playing" })) callDraw();
+      return;
+    }
+    const answer = await offerDraw();
+    if (answer === "accept") toast.success(DRAW_WORDS.accept);
+    else toast.message(DRAW_WORDS[answer]);
+  };
+  const names = both ? SIDE : ({ [humanColor]: "You", [OTHER[humanColor]]: "Computer" } as Record<Color, string>);
+  const canDraw = both || standard;
+  // The computer looks at a game of ours to learn from it, and here it had no part in it.
+  const canReview = standard || !both;
+  const hint = usePieceHint(state, { picked: !!selectedPiece, off: !tipsOn, beside });
+  const tip = !tipsOn || !selectedDef || !selectedPiece ? undefined
+    : beside ? <PieceBeside piece={selectedPiece} def={selectedDef} extra={extra} />
+    : <PieceTip piece={selectedPiece} def={selectedDef} extra={extra} hint={hint.more} />;
 
   return (
-    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground">
-      <PageBar title={name} note={<span className="text-foreground">{statusLabel}</span>} back="/lobby">
+    <div className="game-screen text-foreground">
+      <PageBar title={name} note={<span className="text-foreground">{viewingPast ? `Looking back, move ${timeline.at} of ${timeline.last}` : statusLabel}</span>} back="/lobby">
+        <SoundToggle />
         <PlayShareSheet design={design} />
       </PageBar>
 
-      <main className="relative flex flex-1 flex-col items-center gap-3 p-3 sm:justify-center">
-        {hasReserves && (
+      <main className="game-room" style={boardShape(state)}>
+        {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={displayedState}
-            color={state.turn === humanColor ? humanColor : (humanColor === "w" ? "b" : "w")}
+            color={state.turn}
             selectedDrop={selectedDrop}
             onSelectDrop={setSelectedDrop}
-            disabled={viewingPast || state.turn !== humanColor || terminal}
+            disabled={viewingPast || !humanTurn}
           />
         )}
-        {(standard || clock) && (
-          <PlayerStrip
-            name="Computer"
-            note={levelName(difficulty)}
-            isTurn={!terminal && !humanTurn}
-            running={!!clock?.since && clock.side === computerColor}
-            timeLeft={clock ? () => timeLeft(clock, computerColor, Date.now()) : undefined}
+        <PlayerStrip
+          name={names[far]}
+          note={both ? undefined : levelName(difficulty)}
+          isTurn={!terminal && state.turn === far}
+          running={!!clock?.since && clock.side === far}
+          timeLeft={clock ? () => timeLeft(clock, far, Date.now()) : undefined}
+          under={<Took state={displayedState} by={far} />}
+          instead={beside ? undefined : tip}
+        >
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={far} selectedDrop={both && state.turn === far ? selectedDrop : null} onSelectDrop={setSelectedDrop} disabled={!both || viewingPast || terminal || state.turn !== far} />}
+        </PlayerStrip>
+        <div className="game-board" style={boardShape(state)}>
+          <GameBoard
+            standard={standard}
+            game={board3d}
+            hurry={!!clockSetting}
+            ending={outcome}
+            onBusy={setScenePlaying}
+            state={displayedState}
+            humanColor={mover}
+            bottom={bottom}
+            flipped={flipped}
+            legalFor={legalFor}
+            onMove={(f, t) => {
+              if (viewingPast) return false;
+              return tryMove(f, t);
+            }}
+            dropPiece={selectedDrop}
+            dropTargets={dropTargets}
+            onDrop={(id, to) => viewingPast ? false : tryDrop(id, to)}
+            disabled={viewingPast || terminal}
+            explore={viewingPast ? "You're looking back. Go forward to make a move." : "This game is over."}
+            onSelectionChange={handleSelectionChange}
+            allowEnemyInspect={enemyInspect}
+            showHints={showHints}
           />
-        )}
-        <Board
-          state={displayedState}
-          humanColor={humanColor}
-          flipped={flipped}
-          legalFor={legalFor}
-          onMove={(f, t) => {
-            if (viewingPast) return false;
-            return tryMove(f, t);
-          }}
-          dropPiece={selectedDrop}
-          dropTargets={dropTargets}
-          onDrop={(id, to) => viewingPast ? false : tryDrop(id, to)}
-          disabled={viewingPast || terminal}
-          onSelectionChange={handleSelectionChange}
-          allowEnemyInspect={enemyInspect}
-          showHints={showHints}
-        />
+        </div>
 
-        {(standard || clock) && (
-          <PlayerStrip
-            name="You"
-            isTurn={humanTurn}
-            running={!!clock?.since && clock.side === humanColor}
-            timeLeft={clock ? () => timeLeft(clock, humanColor, Date.now()) : undefined}
-          />
-        )}
-        {standard && (
-          <GameActions
-            over={terminal}
-            onTakeBack={canTakeBack ? takeback : undefined}
-            hideTakeBack={!!clockSetting}
-            canOfferDraw={canOfferDraw}
-            offering={offering}
-            onOfferDraw={offerDraw}
-            onResign={resign}
-          />
-        )}
-
-        {!standard && !terminal && (
-          <div className="flex w-full board-width gap-2">
-            {!clockSetting && <Button variant="outline" className="flex-1" onClick={takeback} disabled={!canTakeBack || viewingPast}><Undo /> Take back</Button>}
-            <Button variant="outline" className="flex-1" onClick={handleResign}><Flag /> Resign</Button>
+        <PlayerStrip
+          name={names[near]}
+          isTurn={!terminal && state.turn === near}
+          running={!!clock?.since && clock.side === near}
+          timeLeft={clock ? () => timeLeft(clock, near, Date.now()) : undefined}
+          under={hint.tap ? <TapHint /> : <Took state={displayedState} by={near} />}
+        >
+          {reservesFitBars(state) && <BarReserves state={displayedState} color={near} selectedDrop={both && state.turn !== near ? null : selectedDrop} onSelectDrop={setSelectedDrop} disabled={viewingPast || terminal || state.turn !== near} />}
+        </PlayerStrip>
+        {!beside && <LastMoves state={state} shown={displayedState} names={names} onGo={timeline.go} />}
+        {beside && (
+          <div className="game-beside">
+            {tip ?? <GameRecord state={state} names={names} onGo={timeline.go} />}
           </div>
         )}
-
-        {terminal && !showEndModal && endSeen && (
-          <div className="flex w-full board-width gap-2">
-            <Button className="flex-1" onClick={handleNewGame}><RefreshCw /> New game</Button>
-            <Button variant="outline" className="flex-1" onClick={() => setReviewOpen(true)}><Brain /> Review</Button>
-          </div>
-        )}
-
-        {/* History scrubber */}
-        {state.history.length > 0 && (
-          <div className="flex items-center gap-1 text-sm text-muted-foreground">
-            <Button variant="ghost" size="icon" aria-label="Jump to start"
-              onClick={() => setViewIndex(0)} disabled={viewIndex === 0}>
-              <ChevronsLeft />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Step back"
-              onClick={() => setViewIndex((i) => Math.max(0, i - 1))} disabled={viewIndex === 0}>
-              <ChevronLeft />
-            </Button>
-            <span className="tabular-nums min-w-[5rem] text-center">
-              {viewingPast ? `Move ${viewIndex} of ${state.history.length}` : `Move ${state.history.length}`}
-            </span>
-            <Button variant="ghost" size="icon" aria-label="Step forward"
-              onClick={() => setViewIndex((i) => Math.min(state.history.length, i + 1))}
-              disabled={!viewingPast}>
-              <ChevronRight />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Jump to latest"
-              onClick={() => setViewIndex(state.history.length)} disabled={!viewingPast}>
-              <ChevronsRight />
-            </Button>
-          </div>
-        )}
-
-        <Graveyard state={displayedState} humanColor={humanColor} />
-
-
-
-
-
-        {tipsOn && (
-          <div
-            className="w-full board-width prism-panel overflow-y-auto rounded-xl border px-3 py-2 text-sm"
-            style={{ minHeight: "9rem", maxHeight: "20rem" }}
-          >
-            {selectedDef && selectedPiece ? (
-              <div className="flex items-start gap-3">
-                <div className="shrink-0 flex flex-col items-center gap-2">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-md bg-piece-tile">
-                    <PieceById id={selectedPiece.id} color={selectedPiece.color} def={selectedDef} className="h-7 w-7" />
-                  </div>
-                  <MoveDiagram id={selectedPiece.id as PieceId} color={selectedPiece.color} maxSize={130} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="title-card">{selectedPiece.color === "w" ? "White" : "Black"} {selectedDef.name}</h2>
-                  <p className="mt-1 text-sm leading-snug text-muted-foreground">
-                    {selectedDescription}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-full items-center justify-center py-10 text-sm text-muted-foreground">
-                Tap a piece to see how it moves.
-              </div>
-            )}
-          </div>
-        )}
-
-
       </main>
 
-      {terminal && showEndModal && !reviewOpen && !talkOpen && overlayHost && createPortal(
+      {terminal && showEndModal && !reviewOpen && !talkOpen && !talking && overlayHost && createPortal(
         <div
           className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 pointer-events-auto touch-none"
           role="presentation"
@@ -498,25 +528,35 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           onClick={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.preventDefault()}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`w-full max-w-sm rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner === humanColor ? "prism-edge" : ""}`}>
-            <ResultPicture outcome={winner === null ? "draw" : winner === humanColor ? "win" : "loss"} className="rounded-t-xl" />
-            <div className="space-y-3 p-5">
+          <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner && (both || winner === humanColor) ? "prism-edge" : ""}`}>
+            {/* On a short screen this part scrolls, and the buttons below stay in reach. */}
+            <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-xl" onTouchMove={(e) => e.stopPropagation()}>
+            <ResultPicture outcome={winner === null ? "draw" : both || winner === humanColor ? "win" : "loss"} className="rounded-t-xl object-cover [@media(max-height:30rem)]:h-20" />
+            <div className="space-y-3 p-5 pb-3">
               <div>
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
-              {firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
-              {askEmail && (
+              {present && <PresentCard present={present} onKept={badgeKept} className="scroll-mb-3" />}
+              {!present && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
+              {!present && askEmail && (
                 <div className="rounded-lg border p-3">
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <Button className="col-span-2" autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
-                <Button className={standard ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
-                  <Brain /> {standard ? "Review" : "Review the game"}
-                </Button>
-                {standard && (
+              {started && <AfterGame post={played} />}
+              {fromLessons && !present && <Button asChild variant="secondary" className="w-full"><Link to="/learn">See what you made</Link></Button>}
+              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
+            </div>
+            </div>
+              <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
+                <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
+                {canReview && (
+                  <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
+                    <Brain /> {standard ? "Review" : "Review the game"}
+                  </Button>
+                )}
+                {standard && !both && (
                   <Button onClick={() => setTalkOpen(true)} variant="secondary">
                     <MessagesSquare /> Talk it over
                   </Button>
@@ -524,7 +564,6 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
                 <Button variant="outline" onClick={handleQuit}>Leave</Button>
               </div>
-            </div>
           </div>
         </div>,
         overlayHost,
@@ -536,20 +575,20 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           onOpenChange={setReviewOpen}
           history={state.history}
           side={humanColor}
-          names={{ [humanColor]: "You", [computerColor]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>}
+          names={both ? SIDE : ({ [humanColor]: "You", [OTHER[humanColor]]: `Computer, ${levelName(difficulty)}` } as Record<Color, string>)}
           result={`${statusLabel} ${endReason}`.trim()}
-          onTalk={() => { setReviewOpen(false); setTalkOpen(true); }}
+          onTalk={both ? undefined : () => { setReviewOpen(false); setTalkOpen(true); }}
         />
       )}
 
-      <PostGameAnalysis
+      {!both && <PostGameAnalysis
         open={standard ? talkOpen && terminal : reviewOpen}
         onOpenChange={standard ? setTalkOpen : setReviewOpen}
         normalChess={standard}
         state={state}
         design={design}
         humanColor={humanColor}
-        aiColor={humanColor === "w" ? "b" : "w"}
+        aiColor={OTHER[humanColor]}
         difficulty={difficulty}
         outcome={
           !terminal ? "unknown"
@@ -558,38 +597,62 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
           : "aiWon"
         }
         designName={name}
-      />
+      />}
 
       <GameTools>
-        <GameTool icon={Info} label="Tips" on={tipsOn} onClick={() => setTipsOn(!tipsOn)} />
-        <Sheet>
-          <SheetTrigger asChild><GameTool icon={ScrollText} label="Moves" /></SheetTrigger>
-          <SheetContent className="overflow-y-auto">
-            <SheetHeader><SheetTitle>Moves</SheetTitle></SheetHeader>
-            <div className="mt-4 space-y-3">
-              <MoveHistory state={state} bare />
-              <Captured state={state} />
-            </div>
-          </SheetContent>
-        </Sheet>
-        <LookSheet
-          art={design.art}
-          rows={design.rows}
-          cols={design.cols}
-          board={<StillBoard state={displayedState} flipped={flipped} />}
-          trigger={<GameTool icon={Palette} label="Looks" />}
-        />
-        <SoundTool />
-        <Sheet>
+        {terminal ? (
+          <>
+            <GameTool icon={RefreshCw} label="New game" onClick={handleNewGame} />
+            {canReview && <GameTool icon={Brain} label="Review" onClick={() => setReviewOpen(true)} />}
+            {present && !present.kept && endSeen && <GameTool icon={Gift} label="Present" onClick={() => { setReviewOpen(false); setTalkOpen(false); setShowEndModal(true); }} />}
+          </>
+        ) : (
+          !clockSetting && <GameTool icon={Undo} label="Take back" onClick={takeback} disabled={!canTakeBack || viewingPast} />
+        )}
+        <TimelineTools timeline={timeline} />
+        <span id={BOARD_TOOLS} className="contents" />
+        {!terminal && (
+          <EndTool
+            label="End"
+            title="End or leave the game"
+            ways={[
+              ...(canDraw ? [{ icon: Handshake, label: both ? "Call it a draw" : offering ? "Asking…" : "Offer a draw", line: both ? "If you both agree, nobody wins." : "If the computer says yes, nobody wins.", onPick: () => void handleDraw(), disabled: !both && !canOfferDraw }] : []),
+              { icon: Flag, label: both ? `${SIDE[state.turn]} resigns` : "Resign", line: `${both ? SIDE[OTHER[state.turn]] : "The computer"} gets the win.`, onPick: () => void handleResign(), danger: true },
+              { icon: DoorOpen, label: "Leave the game", line: "It isn't saved, so you'd start over.", onPick: () => void handleQuit() },
+            ]}
+          />
+        )}
+        <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
           <SheetTrigger asChild><GameTool icon={Settings2} label="Options" /></SheetTrigger>
           <SheetContent className="overflow-y-auto">
             <SheetHeader><SheetTitle>Options</SheetTitle></SheetHeader>
             <div className="mt-4 space-y-4">
+              {!terminal && (
+                <div className="grid auto-cols-fr grid-flow-col gap-2">
+                  {canDraw && <SheetClose asChild><Button variant="outline" onClick={handleDraw} disabled={!both && !canOfferDraw}><Handshake /> {both ? "Draw" : offering ? "Asking…" : "Offer draw"}</Button></SheetClose>}
+                  <SheetClose asChild><Button variant="outline" onClick={handleResign}><Flag /> Resign</Button></SheetClose>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <SheetClose asChild><Button variant="outline" onClick={handleNewGame}><RefreshCw /> New game</Button></SheetClose>
                 <SheetClose asChild><Button variant="outline" onClick={() => setFlipped(!flipped)}><FlipVertical2 /> Turn board</Button></SheetClose>
+                <MovesSheet
+                  state={state}
+                  names={names}
+                  onGo={(n) => { timeline.go(n); setOptionsOpen(false); }}
+                  trigger={<Button variant="outline"><ScrollText /> Moves</Button>}
+                />
+                <LookSheet
+                  art={design.art}
+                  rows={design.rows}
+                  cols={design.cols}
+                  board={<StillBoard state={displayedState} flipped={flipped} />}
+                  trigger={<Button variant="outline"><Palette /> Looks</Button>}
+                />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              {standard && <BoardSwitch game={board3d} />}
+              {standard && board3d && !clockSetting && <SceneSwitch game={board3d} />}
+              {!both && <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
                   <Label id="play-as">You play</Label>
                   <Select value={humanColor} onValueChange={(v) => void changeSide(v as Color)}>
@@ -611,13 +674,18 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
+              </div>}
+              <div className="rounded-xl border p-3"><SoundSettings /></div>
               <div className="divide-y border-y">
+                {both && <Toggle id="opt-turn" label="Turn the board after each move" line="The side to move is always at the bottom." checked={turnBoard} onChange={setTurnBoard} />}
                 <Toggle id="opt-hints" label="Show where a piece can go" line="Lights up its squares when you tap it." checked={showHints} onChange={setShowHints} />
                 <Toggle id="opt-inspect" label="Look at the other side's moves" line="Tap one of their pieces to see where it can go." checked={enemyInspect} onChange={setEnemyInspect} />
-                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, under the board." checked={tipsOn} onChange={setTipsOn} />
+                <Toggle id="opt-tips" label="Piece tips" line="What the piece you tap does, above the board." checked={tipsOn} onChange={setTipsOn} />
+                {!beside && <LastMovesSwitch />}
                 <AnimationSwitch />
               </div>
+              {guide && <div className="grid">{guide}</div>}
+              {board3d && <BetaNote />}
               <Button variant="ghost" className="w-full" onClick={handleQuit}><DoorOpen /> Leave the game</Button>
             </div>
           </SheetContent>
@@ -626,10 +694,11 @@ function GameView({ humanColor, difficulty, clock: clockSetting, waiting, showHi
 
       <PromotionDialog
         open={!!pendingPromotion}
-        color={humanColor}
+        color={both ? state.turn : humanColor}
         options={promotionOptions}
         registry={state.registry}
         onChoose={(p) => confirmPromotion(p)}
+        onCancel={cancelPromotion}
       />
 
       <AiThinkingIndicator

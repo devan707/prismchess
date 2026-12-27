@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/shell/AppShell";
 import { TOS_VERSION } from "@/lib/legal";
+import { CHECKS } from "@/lib/house-rules";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -126,7 +127,8 @@ function TermsPage() {
         <p>You agree not to:</p>
         <ul>
           <li>Harass, threaten, dox, or impersonate anyone.</li>
-          <li>Post hateful content, slurs, sexual content involving minors, or content that promotes self-harm or violence.</li>
+          <li>Post hateful content, slurs, or content that promotes self-harm or violence.</li>
+          <li>Post, send, or upload sexual content of any kind, in words or pictures, including anything that involves minors.</li>
           <li>Upload usernames, display names, avatars, pieces, or variant names that are offensive, infringing, or misleading.</li>
           <li>Spam, send unsolicited promotions, or use the messaging features for mass outreach.</li>
           <li>Scrape, crawl, or use the service in a way that places an unreasonable load on it.</li>
@@ -134,6 +136,12 @@ function TermsPage() {
           <li>Probe, scan, or attempt to bypass authentication, rate-limiting, or other security controls.</li>
           <li>Use Prism Chess to violate any law or another person&rsquo;s rights.</li>
         </ul>
+        <p>
+          There are limits on how much one account can post{CHECKS.messages && ", send,"} and upload.
+          {CHECKS.pictures && " Pictures you upload are checked automatically."} We may hide
+          reported posts while we look at them. The{" "}
+          <Link to="/house-rules" className="underline">House rules</Link> are the short version.
+        </p>
 
         <h2 id="fair-play">6. Fair play</h2>
         <p>

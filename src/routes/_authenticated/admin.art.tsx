@@ -17,7 +17,7 @@ const TABS: { key: ArtStatus; label: string; empty: string }[] = [
   { key: "approved", label: "Showing", empty: "No approved pictures yet." },
   { key: "rejected", label: "Hidden", empty: "No hidden pictures." },
 ];
-const KIND = { piece: "Piece", cover: "Game cover", avatar: "Profile picture" } as const;
+const KIND = { piece: "Piece", cover: "Game cover", avatar: "Profile picture", look: "Look for a piece", post: "Picture in a post" } as const;
 
 function ArtReviewPage() {
   const list = useServerFn(listArtForReview);
@@ -59,7 +59,7 @@ function ArtReviewPage() {
   const current = TABS.find((t) => t.key === tab)!;
 
   return (
-    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Nobody else sees a picture until you approve it here.">
+    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Pictures that pass the automatic check show right away. The rest wait here, and nobody else sees them.">
       <div className="space-y-4">
       <div role="tablist" aria-label="Pictures" className="flex gap-1.5">
         {TABS.map((t) => (
@@ -82,7 +82,7 @@ function ArtReviewPage() {
           <li key={it.id} className="prism-panel flex flex-col overflow-hidden rounded-xl border">
             <div
               className="flex items-center justify-center h-56"
-              style={{ background: it.kind === "piece" ? "repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 112px 112px" : "var(--muted)" }}
+              style={{ background: it.kind === "piece" || it.kind === "look" ? "repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 112px 112px" : "var(--muted)" }}
             >
               <img src={it.url} alt={`${KIND[it.kind]} by ${it.owner}`} className={`max-h-56 max-w-full ${it.kind === "avatar" ? "rounded-full h-48 w-48 object-cover" : "object-contain"}`} />
             </div>

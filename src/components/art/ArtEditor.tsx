@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus } from "@/components/icons";
 import { toast } from "sonner";
+import { HouseRulesLink } from "@/components/HouseRulesLink";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   clearBackground, contentBox, drawView, edgeColours, exportView, frameBox, hasClearParts, holdView, openPicture, viewFor,
   type View,
 } from "@/lib/image-edit";
-import type { ArtKind } from "@/lib/art.functions";
+import type { ArtKind as AnyKind } from "@/lib/art.functions";
 
 export type EditedArt = { blob: Blob };
+/** A look for one game is made in the same way as a piece's own picture. */
+type ArtKind = Exclude<AnyKind, "look" | "post">;
 
 const SETUP: Record<ArtKind, { title: string; help: string; width: number; height: number; type: "image/png" | "image/jpeg" }> = {
   piece: { title: "Your piece", help: "Drag to move it, slide to resize it.", width: 300, height: 300, type: "image/png" },
@@ -19,12 +22,13 @@ const SETUP: Record<ArtKind, { title: string; help: string; width: number; heigh
 const MAX_ZOOM = 8;
 
 /** Button that asks for a photo or drawing, then opens the editor on it. */
-export function ArtPickButton({ kind, onDone, label, busy, variant = "outline" }: {
+export function ArtPickButton({ kind, onDone, label, busy, variant = "outline", className = "" }: {
   kind: ArtKind;
   onDone: (art: EditedArt) => void | Promise<void>;
   label: string;
   busy?: boolean;
   variant?: "outline" | "default";
+  className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
@@ -40,7 +44,7 @@ export function ArtPickButton({ kind, onDone, label, busy, variant = "outline" }
 
   return (
     <>
-      <Button type="button" variant={variant} className="min-h-11" disabled={busy} onClick={() => input.current?.click()}>
+      <Button type="button" variant={variant} className={`min-h-11 ${className}`} disabled={busy} onClick={() => input.current?.click()}>
         <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : label}
       </Button>
       <input
@@ -217,6 +221,7 @@ function ArtEditor({ kind, source, onClose, onDone }: {
           </>
         )}
 
+        <p className="text-xs text-muted-foreground"><HouseRulesLink /></p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="flex-1 min-h-11" onClick={onClose}>Cancel</Button>
           <Button type="button" className="flex-1 min-h-11" onClick={save} disabled={saving || empty}>Use this picture</Button>

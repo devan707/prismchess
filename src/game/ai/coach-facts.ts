@@ -7,6 +7,7 @@
  */
 import { FILES } from "../board";
 import { describePiece } from "../describe-piece";
+import { pieceLines } from "../explain";
 import type { Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
 import type { LookBack, Moment } from "./look-back";
 
@@ -44,7 +45,7 @@ export function piecesInWords(state: GameState): string {
   return [...ids]
     .map((id) => state.registry[id])
     .filter((d): d is PieceDef => !!d)
-    .map((d) => `${d.name}: ${describePiece(d)}`.slice(0, 700))
+    .map((d) => `${d.name}: ${pieceLines(d)?.join(" ") ?? describePiece(d)}`.slice(0, 700))
     .join("\n");
 }
 

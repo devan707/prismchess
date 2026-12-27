@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor } from "@/game/moves";
+import { takeBack } from "@/game/takeBack";
+import { planMove, settled } from "@/fx/plan";
+import { animationsOn } from "@/fx/prefs";
 import { chooseMove } from "@/game/ai";
 import { requestMove as engineRequestMove, cancel as engineCancel, type AiSearchStats } from "@/game/ai/engine";
 import { isAiDebugEnabled } from "@/lib/ai-debug";
@@ -20,6 +23,8 @@ import type { Color, Design, Difficulty, GameState, Move, MoveTarget, PieceId, S
 
 export interface UseGameOptions {
   humanColor: Color;
+  /** Both sides are moved here, by one or two people. There is no computer, and nothing is learned from the game. */
+  both?: boolean;
   difficulty: Difficulty;
   design: Design;
   /** Leave out to play without a clock. */
@@ -41,6 +46,14 @@ export interface GameEnd {
   reason: string;
 }
 
+/** How long the board is busy showing the last move, and then `breath`. */
+export function showingMs(state: GameState, design: Design, breath: number): number {
+  if (!animationsOn() || !state.history.length) return 0;
+  const before = replayMoves(state.history.slice(0, -1), initialStateFromDesign(design));
+  const plan = planMove(before, state);
+  return plan ? Math.min(1200, settled(plan) + breath) : 0;
+}
+
 export function useGame(opts: UseGameOptions) {
   const [state, setState] = useState<GameState>(() => initialStateFromDesign(opts.design));
   const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
@@ -56,6 +69,8 @@ export function useGame(opts: UseGameOptions) {
   const status = useMemo(() => gameStatus(state), [state]);
   const gameOver = isOver(status) || ended !== null;
   const outcome = useMemo<GameEnd | null>(() => ended ?? outcomeOf(status), [ended, status]);
+  const both = !!opts.both;
+  const mine = both || state.turn === opts.humanColor;
   const computer: Color = opts.humanColor === "w" ? "b" : "w";
 
   const setting = opts.clock ?? null;
@@ -65,7 +80,7 @@ export function useGame(opts: UseGameOptions) {
   clockRef.current = clock;
 
   useEffect(() => {
-    if (state.standard) warmUp();
+    if (state.standard && !both) warmUp();
     // Only once, when the game begins.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -74,53 +89,30 @@ export function useGame(opts: UseGameOptions) {
     if (gameOver) setClock((c) => (c ? stopClock(c, Date.now()) : c));
   }, [gameOver]);
 
-  // The player's time running out. The computer looks after its own.
+  // A player's time running out. The computer looks after its own.
   const stateRef = useRef(state);
   stateRef.current = state;
   const boardRef = useRef(state.board);
   boardRef.current = state.board;
   const chess = !!state.standard;
-  const flag = useCallback(() => {
+  const flag = useCallback((late: Color) => {
+    const other: Color = late === "w" ? "b" : "w";
     // Only normal chess can still be a draw, the same as online.
     setEnded((e) =>
-      e ?? (!chess || canStillMate(boardRef.current, computer)
-        ? { result: computer, reason: "timeout" }
+      e ?? (!chess || canStillMate(boardRef.current, other)
+        ? { result: other, reason: "timeout" }
         : { result: "draw", reason: "timeout_draw" }),
     );
-  }, [computer, chess]);
+  }, [chess]);
   useEffect(() => {
-    if (!clock || clock.since === null || clock.side !== opts.humanColor || gameOver) return;
-    const t = setTimeout(flag, timeLeft(clock, opts.humanColor, Date.now()));
+    if (!clock || clock.since === null || gameOver || (!both && clock.side !== opts.humanColor)) return;
+    const t = setTimeout(() => flag(clock.side), timeLeft(clock, clock.side, Date.now()));
     return () => clearTimeout(t);
-  }, [clock, opts.humanColor, gameOver, flag]);
+  }, [clock, both, opts.humanColor, gameOver, flag]);
 
-  const promotionOptions = useMemo<PieceId[]>(() => {
-    const starting = state.startingPieceIds && state.startingPieceIds.length > 0
-      ? new Set(state.startingPieceIds)
-      : null;
-    const out: PieceId[] = [];
-    for (const id of Object.keys(state.registry)) {
-      const def = state.registry[id];
-      if (!def) continue;
-      if (def.special === "pawn" || def.special === "shapeshifter") continue;
-      if (def.royal) continue;
-      if (def.immobile) continue;
-      if (def.special === "juggernaut") continue;
-      if (def.special === "portal") continue;
-      if (starting) {
-        if (!starting.has(id)) continue;
-      } else if (!def.canBePromoted) continue;
-      out.push(id);
-    }
-    const order = ["Q", "R", "B", "N"];
-    out.sort((a, b) => {
-      const ai = order.indexOf(a); const bi = order.indexOf(b);
-      if (ai === -1 && bi === -1) return a.localeCompare(b);
-      if (ai === -1) return 1; if (bi === -1) return -1;
-      return ai - bi;
-    });
-    return out;
-  }, [state.registry, state.startingPieceIds]);
+  const { registry, startingPieceIds } = state;
+  // The same list the rules use, so every piece on offer is a legal choice.
+  const promotionOptions = useMemo(() => promotionOptionsFor({ registry, startingPieceIds }), [registry, startingPieceIds]);
 
   const undo = useCallback(() => {
     setState((s) => {
@@ -133,20 +125,10 @@ export function useGame(opts: UseGameOptions) {
   }, [opts.design]);
 
   const takeback = useCallback(() => {
-    setState((s) => {
-      if (s.history.length === 0) return s;
-      // Pop plies until it's the human's turn again so the human can re-decide.
-      let truncatedLen = s.history.length;
-      while (truncatedLen > 0) {
-        truncatedLen -= 1;
-        const replayed = replayMoves(s.history.slice(0, truncatedLen), initialStateFromDesign(opts.design));
-        if (replayed.turn === opts.humanColor) return replayed;
-      }
-      return initialStateFromDesign(opts.design);
-    });
+    setState((s) => (s.history.length === 0 ? s : takeBack(s, initialStateFromDesign(opts.design), both ? "either" : opts.humanColor)));
     setPendingPromotion(null);
     setSelectedDrop(null);
-  }, [opts.design, opts.humanColor]);
+  }, [opts.design, opts.humanColor, both]);
 
   const playMove = useCallback((move: Move, spent?: number) => {
     // Some pieces take two steps in one turn. The clock waits for the second.
@@ -158,14 +140,17 @@ export function useGame(opts: UseGameOptions) {
   }, []);
 
   const resign = useCallback(() => {
-    setEnded((e) => e ?? { result: computer, reason: "resign" });
-  }, [computer]);
+    setEnded((e) => e ?? { result: both ? (stateRef.current.turn === "w" ? "b" : "w") : computer, reason: "resign" });
+  }, [computer, both]);
+  /** Two people at one board only have to agree. */
+  const callDraw = useCallback(() => setEnded((e) => e ?? { result: "draw", reason: "draw_agreed" }), []);
 
   // One offer every few moves, so asking again and again gets nowhere.
   const [lastOffer, setLastOffer] = useState<number | null>(null);
   const [offering, setOffering] = useState(false);
   const canOfferDraw =
     !!state.standard &&
+    !both &&
     !gameOver &&
     !offering &&
     state.turn === opts.humanColor &&
@@ -186,9 +171,9 @@ export function useGame(opts: UseGameOptions) {
 
   const tryMove = useCallback(
     (from: Square, to: Square, promotion?: PieceId) => {
-      if (state.turn !== opts.humanColor || gameOver) return false;
+      if (!mine || gameOver) return false;
       const c = clockRef.current;
-      if (c && timeLeft(c, opts.humanColor, Date.now()) <= 0) return false;
+      if (c && timeLeft(c, state.turn, Date.now()) <= 0) return false;
       const legal = legalMovesFrom(state, from);
       // Allow normal moves AND the new necroRaise (click corpse square while
       // necromancer is selected). The legacy `resurrect` kind is still skipped.
@@ -209,14 +194,14 @@ export function useGame(opts: UseGameOptions) {
       setPendingPromotion(null);
       return true;
     },
-    [state, opts.humanColor, gameOver, playMove],
+    [state, mine, gameOver, playMove],
   );
 
   const tryDrop = useCallback(
     (pieceId: PieceId, to: Square) => {
-      if (state.turn !== opts.humanColor || gameOver) return false;
+      if (!mine || gameOver) return false;
       const c = clockRef.current;
-      if (c && timeLeft(c, opts.humanColor, Date.now()) <= 0) return false;
+      if (c && timeLeft(c, state.turn, Date.now()) <= 0) return false;
       const legal = allLegalMoves(state).filter(
         (m) => m.kind === "drop" && m.dropPieceId === pieceId && m.to.r === to.r && m.to.c === to.c,
       );
@@ -225,14 +210,14 @@ export function useGame(opts: UseGameOptions) {
       setSelectedDrop(null);
       return true;
     },
-    [state, opts.humanColor, gameOver, playMove],
+    [state, mine, gameOver, playMove],
   );
 
   const tryResurrect = useCallback(
     (from: Square, to: Square, resurrectPieceId: PieceId) => {
-      if (state.turn !== opts.humanColor || gameOver) return false;
+      if (!mine || gameOver) return false;
       const c = clockRef.current;
-      if (c && timeLeft(c, opts.humanColor, Date.now()) <= 0) return false;
+      if (c && timeLeft(c, state.turn, Date.now()) <= 0) return false;
       const legal = legalMovesFrom(state, from);
       const chosen = legal.find(
         (m) =>
@@ -245,7 +230,7 @@ export function useGame(opts: UseGameOptions) {
       playMove(chosen);
       return true;
     },
-    [state, opts.humanColor, gameOver, playMove],
+    [state, mine, gameOver, playMove],
   );
 
 
@@ -253,7 +238,7 @@ export function useGame(opts: UseGameOptions) {
   const standard = !!state.standard;
   const [cloudPlaybook, setCloudPlaybook] = useState<Playbook | null>(null);
   useEffect(() => {
-    if (standard) return; // Stockfish doesn't learn from our games.
+    if (standard || both) return; // Stockfish doesn't learn from our games.
     let cancelled = false;
     const variantId = typeof window !== "undefined" ? loadCurrentMeta()?.id : undefined;
     const vKey = variantId ?? "__default__";
@@ -269,11 +254,11 @@ export function useGame(opts: UseGameOptions) {
         // Network or signed-out — local playbook is fine.
       });
     return () => { cancelled = true; };
-  }, [opts.difficulty, opts.design, standard]);
+  }, [opts.difficulty, opts.design, standard, both]);
 
   useEffect(() => {
     if (gameOver) return;
-    if (state.turn === opts.humanColor || opts.waiting) return;
+    if (mine || opts.waiting) return;
     if (aiThinkingRef.current) return;
     aiThinkingRef.current = true;
     setAiThinking(true);
@@ -304,11 +289,15 @@ export function useGame(opts: UseGameOptions) {
           onStats: (s) => setAiStats(s),
         });
     thinking
-      .then((move) => {
+      .then(async (move) => {
+        // A tab that slept, or a slow download, shouldn't cost the computer its time.
+        const spent = Date.now() - started;
+        // The computer can have its answer in a few milliseconds. The player's piece gets to its
+        // square first, and without a clock there is a short breath in between.
+        const rest = showingMs(state, opts.design, turnClock ? 0 : 120) - spent;
+        if (move && rest > 0) await new Promise((done) => setTimeout(done, rest));
         if (cancelled) return;
         if (move) {
-          // A tab that slept, or a slow download, shouldn't cost the computer its time.
-          const spent = Date.now() - started;
           playMove(move, state.standard
             ? Math.min(spent, fairThinkingMs(opts.difficulty, turnClock))
             : Math.min(spent, (turnClock?.left ?? 0) / 3));
@@ -339,13 +328,13 @@ export function useGame(opts: UseGameOptions) {
       setAiThinking(false);
       setAiThinkingSince(null);
     };
-  }, [state, opts.humanColor, opts.difficulty, opts.waiting, gameOver, playMove, aiNudge, cloudPlaybook]);
+  }, [state, mine, opts.difficulty, opts.waiting, gameOver, playMove, aiNudge, cloudPlaybook]);
 
   // Submit the finished game to the shared training pool (so the AI gets
   // better for everyone). Fire-and-forget; failures are silent.
   const reportedRef = useRef(false);
   useEffect(() => {
-    if (!gameOver || ended || standard || reportedRef.current) return;
+    if (!gameOver || ended || standard || both || reportedRef.current) return;
     reportedRef.current = true;
     const variantId = typeof window !== "undefined" ? loadCurrentMeta()?.id : "__default__";
     const aiColor: "w" | "b" = opts.humanColor === "w" ? "b" : "w";
@@ -369,7 +358,7 @@ export function useGame(opts: UseGameOptions) {
         moves,
       },
     }).catch(() => { /* not signed in or offline — fine */ });
-  }, [gameOver, ended, standard, status.kind, state.turn, state.history, opts.humanColor, opts.difficulty]);
+  }, [gameOver, ended, standard, status.kind, state.turn, state.history, opts.humanColor, opts.difficulty, both]);
 
   /** Re-kick the AI scheduler if it appears stuck. Terminates the worker. */
   const nudgeAi = useCallback(() => {
@@ -412,8 +401,9 @@ export function useGame(opts: UseGameOptions) {
     const onBoard = new Set(opts.design.placements.map((p) => p.pieceId));
     const pieceDefIds = [...onBoard].filter((id) => /^u:[a-z0-9]{1,20}$/.test(id)).slice(0, 40);
     const gameId = metaId.startsWith("published:") ? metaId.slice("published:".length) : null;
-    if (pieceDefIds.length === 0 && !gameId) return;
-    recordCreationPlays({ data: { pieceDefIds, gameId } }).catch(() => {
+    const builtinId = metaId.startsWith("builtin:") ? metaId.slice("builtin:".length) : null;
+    if (pieceDefIds.length === 0 && !gameId && !builtinId) return;
+    recordCreationPlays({ data: { pieceDefIds, gameId, builtinId } }).catch(() => {
       // Best effort.
     });
   }, [started, opts.design]);
@@ -428,12 +418,12 @@ export function useGame(opts: UseGameOptions) {
 
   const legalDropSquares = useCallback(
     (pieceId: PieceId): Square[] => {
-      if (state.turn !== opts.humanColor) return [];
+      if (!mine) return [];
       return allLegalMoves(state)
         .filter((m) => m.kind === "drop" && m.dropPieceId === pieceId)
         .map((m) => m.to);
     },
-    [state, opts.humanColor],
+    [state, mine],
   );
 
   return {
@@ -445,6 +435,7 @@ export function useGame(opts: UseGameOptions) {
     /** With a clock running, a move is final. */
     canTakeBack: !clock && !gameOver && state.history.length > 0,
     resign,
+    callDraw,
     offerDraw,
     offering,
     canOfferDraw,

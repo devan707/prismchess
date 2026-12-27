@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { closedUntil, closeUntil, toComeBackFor, wantsAnswer } from "@/lib/come-back";
+import { closedUntil, closeUntil, spotOf, toComeBackFor, wantsAnswer } from "@/lib/come-back";
 import { listMyNotifications, markNotificationRead, type Notification } from "@/lib/notifications.functions";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
 
@@ -37,7 +37,7 @@ export function ComeBack({ player }: { player: boolean | null }) {
         {notice.body && <p className="truncate text-xs text-muted-foreground">{notice.body}</p>}
       </div>
       <Button asChild size="sm" variant="secondary" className="min-h-11" onClick={seen}>
-        <Link to={notice.link as never} hash={notice.kind === "game_comment" ? "comments" : notice.kind === "forum_reply" ? "replies" : undefined}>
+        <Link to={notice.link as never} hash={spotOf(notice.kind)}>
           {answer ? "Answer" : "See it"}
         </Link>
       </Button>

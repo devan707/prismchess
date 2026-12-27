@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { Play } from "@/components/icons";
-import { SoundButton } from "@/components/audio/SoundSettings";
-import { Board } from "@/components/chess/Board";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
 import { NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CAPTURE_CHOICES, captureFx, FX, SHOT_CHOICES, shotFx } from "@/fx/catalog";
-import { useAnimations } from "@/fx/prefs";
-import type { AttackFx, PieceFx } from "@/fx/types";
-import { applyMove, initialStateFromDesign } from "@/game/rules";
-import type { GameState, PieceDef } from "@/game/types";
+import {
+  CAPTURE_CHOICES,
+  captureFx,
+  chosenExit,
+  EXIT_CHOICES,
+  FX,
+  SHOT_CHOICES,
+  shotFx,
+} from "@/fx/catalog";
+import type { AttackFx, CaptureStyle, PieceFx } from "@/fx/types";
+import type { PieceDef } from "@/game/types";
+import { CaptureSample, type CaptureKind } from "./CaptureSample";
 
 interface Props {
   value: PieceFx | undefined;
@@ -18,19 +21,30 @@ interface Props {
   piece: PieceDef;
 }
 
-type Kind = "shot" | "capture";
+const named = (ids: AttackFx[]) => ids.map((id) => ({ id, name: FX[id].name }));
+const SHOTS = named(SHOT_CHOICES);
+const CAPTURES = named(CAPTURE_CHOICES);
+/** Nothing stored: the piece leaves the way its attack usually does it. */
+const EXITS = [{ id: "match", name: "Match the attack" }, ...EXIT_CHOICES];
 
 /** Lets a piece's maker pick its attack animations, and plays the pick. */
 export function AttackFxPicker({ value, onChange, piece }: Props) {
   const shoots = !!piece.rangedCapture;
-  const [kind, setKind] = useState<Kind>("capture");
+  const [kind, setKind] = useState<CaptureKind>("capture");
   const [round, setRound] = useState(0);
-  const pick = (k: Kind, id: AttackFx) => {
+  const play = () => setRound((n) => n + 1);
+  const pick = (k: CaptureKind, id: AttackFx) => {
     onChange({ ...value, [k]: id });
     setKind(k);
-    setRound((n) => n + 1);
+    play();
   };
-  const showing: Kind = shoots ? kind : "capture";
+  const pickExit = (id: string) => {
+    const { exit: _was, ...rest } = value ?? {};
+    const next = id === "match" ? rest : { ...rest, exit: id as CaptureStyle };
+    onChange(Object.keys(next).length ? next : undefined);
+    play();
+  };
+  const showing: CaptureKind = shoots ? kind : "capture";
 
   return (
     <section className="prism-panel rounded-lg border p-4 space-y-3">
@@ -45,19 +59,26 @@ export function AttackFxPicker({ value, onChange, piece }: Props) {
               id="fx-shot"
               label="When it attacks from a distance"
               value={shotFx(piece)}
-              choices={SHOT_CHOICES}
-              onChange={(id) => pick("shot", id)}
+              choices={SHOTS}
+              onChange={(id) => pick("shot", id as AttackFx)}
             />
           )}
           <Choice
             id="fx-capture"
             label="When it moves onto a piece and takes it"
             value={captureFx(piece)}
-            choices={CAPTURE_CHOICES}
-            onChange={(id) => pick("capture", id)}
+            choices={CAPTURES}
+            onChange={(id) => pick("capture", id as AttackFx)}
+          />
+          <Choice
+            id="fx-exit"
+            label="What happens to the piece it takes"
+            value={chosenExit(piece) ?? "match"}
+            choices={EXITS}
+            onChange={pickExit}
           />
         </div>
-        <Sample piece={piece} kind={showing} round={round} />
+        <CaptureSample piece={piece} kind={showing} round={round} />
       </div>
     </section>
   );
@@ -66,9 +87,9 @@ export function AttackFxPicker({ value, onChange, piece }: Props) {
 function Choice(props: {
   id: string;
   label: string;
-  value: AttackFx;
-  choices: AttackFx[];
-  onChange: (id: AttackFx) => void;
+  value: string;
+  choices: { id: string; name: string }[];
+  onChange: (id: string) => void;
 }) {
   return (
     <div>
@@ -78,78 +99,14 @@ function Choice(props: {
       <NativeSelect
         id={props.id}
         value={props.value}
-        onChange={(e) => props.onChange(e.target.value as AttackFx)}
+        onChange={(e) => props.onChange(e.target.value)}
       >
-        {props.choices.map((id) => (
+        {props.choices.map(({ id, name }) => (
           <option key={id} value={id}>
-            {FX[id].name}
+            {name}
           </option>
         ))}
       </NativeSelect>
     </div>
   );
-}
-
-/** One capture on a small board, drawn by the real board. */
-function Sample({ piece, kind, round }: { piece: PieceDef; kind: Kind; round: number }) {
-  const animations = useAnimations();
-  const [before, after] = useMemo(() => sample(piece, kind), [piece, kind]);
-  // `round` 0 is the first look: nothing has been picked yet, so nothing plays.
-  const [played, setPlayed] = useState(0);
-  const [again, setAgain] = useState(0);
-  const turn = round + again;
-  useEffect(() => {
-    if (!turn) return;
-    setPlayed(0);
-    const t = setTimeout(() => setPlayed(turn), 350);
-    return () => clearTimeout(t);
-  }, [turn]);
-
-  return (
-    <div className="space-y-2">
-      <Board
-        state={played === turn && turn > 0 ? after : before}
-        humanColor="w"
-        flipped={false}
-        legalFor={() => []}
-        onMove={() => false}
-        disabled
-      />
-      {animations ? (
-        <div className="flex items-center gap-1">
-          <Button type="button" size="sm" variant="outline" onClick={() => setAgain((n) => n + 1)}>
-            <Play className="h-3.5 w-3.5 mr-1" /> Play it
-          </Button>
-          <SoundButton />
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          Animations are off on this device. You can turn them on in your profile.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function sample(piece: PieceDef, kind: Kind): [GameState, GameState] {
-  const from = { r: 0, c: 0 };
-  const to = { r: 0, c: 3 };
-  const before = initialStateFromDesign({
-    rows: 2,
-    cols: 4,
-    placements: [
-      { ...from, pieceId: piece.id, color: "w" },
-      { ...to, pieceId: "N", color: "b" },
-    ],
-    reserves: { w: {}, b: {} },
-    customPieces: [piece],
-  });
-  const after = applyMove(before, {
-    from,
-    to,
-    piece: { id: piece.id, color: "w" },
-    captured: { id: "N", color: "b" },
-    kind: kind === "shot" ? "archerShoot" : undefined,
-  });
-  return [before, after];
 }

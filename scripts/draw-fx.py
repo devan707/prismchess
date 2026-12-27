@@ -294,7 +294,50 @@ def boulder(t):
     return f
 
 
+def snowball(t):
+    """A packed ball with a little powder coming off it."""
+    f = Frame(0.8, 0.4)
+    yy, xx = np.mgrid[0 : f.size[1], 0 : f.size[0]] / U
+    cx, cy, r = 0.6, 0.2, 0.115
+    rnd = random.Random(21)
+    for i in range(16):
+        p = (rnd.random() + t) % 1
+        x, y = cx - 0.05 - 0.48 * p, cy + rnd.uniform(-0.07, 0.07) * (0.5 + p)
+        s = rnd.uniform(0.012, 0.026) * (1 - 0.6 * p)
+        f.fill(np.clip((s - np.hypot(xx - x, yy - y)) * U / 3 + 0.5, 0, 1), (0.95, 0.98, 1), 0.85 * (1 - p))
+    d = np.hypot(xx - cx, yy - cy)
+    lumps = 0.0035 * np.sin(5 * np.arctan2(yy - cy, xx - cx) + t * 2 * math.pi)
+    inside = np.clip((r + lumps - d) * U / 2 + 0.5, 0, 1)
+    f.fill(np.clip((r + 0.014 + lumps - d) * U / 2 + 0.5, 0, 1), (0.36, 0.47, 0.62), 0.9)
+    lit = np.clip(1 - np.hypot(xx - cx + 0.04, yy - cy + 0.045) / 0.2, 0, 1)
+    f.fill(inside, np.asarray((0.7, 0.8, 0.92)) + lit[..., None] * np.asarray((0.34, 0.24, 0.12)))
+    return f
+
+
 # ---- what happens on the target ----
+
+
+def snowburst(t):
+    """The ball bursts: a soft puff, lumps that fall, a few slow flakes."""
+    f = Frame(1.3, 1.3)
+    yy, xx = np.mgrid[0 : f.size[1], 0 : f.size[0]] / U
+    rnd = random.Random(33)
+    fade = 1 - ramp(t, 0.35, 1)
+    for i in range(11):
+        a, reach = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.1, 0.34)
+        x, y = 0.65 + math.cos(a) * reach * out(t), 0.62 + math.sin(a) * reach * 0.8 * out(t) - 0.03 * t
+        s = rnd.uniform(0.09, 0.17) * (0.55 + 0.6 * out(t))
+        soft = np.clip(1.25 * (1 - np.hypot(xx - x, yy - y) / s), 0, 1) ** 1.3
+        f.fill(soft, (0.93, 0.96, 1), 0.62 * fade)
+    for i in range(18):
+        a, reach = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.25, 0.55)
+        x = 0.65 + math.cos(a) * reach * out(t, 1.8)
+        y = 0.62 + math.sin(a) * reach * 0.75 * out(t, 1.8) + 0.3 * t * t
+        s = rnd.uniform(0.012, 0.032) * (1 - 0.5 * t)
+        dot = lambda grow: np.clip((s + grow - np.hypot(xx - x, yy - y)) * U / 3 + 0.5, 0, 1)
+        f.fill(dot(0.008), (0.42, 0.54, 0.7), 0.6 * (1 - ramp(t, 0.55, 1)))
+        f.fill(dot(0), (1, 1, 1), 1 - ramp(t, 0.55, 1))
+    return f
 
 
 def glint(t):
@@ -602,6 +645,82 @@ def raise_(t):
     return f
 
 
+# ---- what is left of a captured piece ----
+
+
+def glass(t):
+    """Slivers turning in the light, with a hint of prism."""
+    f = Frame(1.6, 1.6)
+    rnd = random.Random(52)
+    c = 0.8
+    for i in range(22):
+        a, reach = i / 22 * 2 * math.pi + rnd.random() * 0.4, rnd.uniform(0.3, 0.74)
+        size, spin, end = rnd.uniform(0.02, 0.055), rnd.uniform(-9, 9), rnd.uniform(0.6, 1)
+        if t >= end:
+            continue
+        p = t / end
+        d = 0.12 + reach * out(p, 2.4)
+        x, y = c + math.cos(a) * d, c + math.sin(a) * d + 0.26 * p * p
+        turn, thin = a + spin * p, 0.25 + 0.75 * abs(math.cos(spin * p * 1.6 + i))
+        tri = [(x + math.cos(turn + k) * size * m, y + math.sin(turn + k) * size * m * thin) for k, m in ((0, 1.6), (2.2, 0.9), (4.1, 0.8))]
+        tint = PRISM[i % 6]
+        solid(f, tri, blend(tint, (1, 1, 1), 0.6), 0.5 * (1 - p) ** 0.6)
+        f.beam([tri[0], tri[1]], 0.005, blend(tint, (1, 1, 1), 0.4), 1.3 * thin * (1 - p) ** 0.8, 0.5)
+    f.orb(c, c, 0.14, (0.9, 0.96, 1), 1.1 * (1 - t) ** 6)
+    return f
+
+
+def dust(t):
+    """A low puff where something heavy came down."""
+    f = Frame(1.4, 1.2)
+    for i, dx in enumerate((-0.3, -0.12, 0.1, 0.3)):
+        k = out(t, 2)
+        f.haze(0.7 + dx * (0.6 + 1.1 * k), 0.94 - 0.05 * k, 0.11 + 0.13 * k, (0.66, 0.63, 0.58), 0.5 * ramp(t, 0, 0.12) * (1 - ramp(t, 0.2, 1)), 80 + i, 0.55)
+    rnd = random.Random(55)
+    for i in range(6):
+        way, reach = -1 if i % 2 else 1, rnd.uniform(0.2, 0.52)
+        rock(f, 0.7 + way * reach * out(t), 0.98 - 0.7 * t * (1 - t) * rnd.uniform(0.5, 1), rnd.uniform(0.012, 0.026), 5 * t + i, 90 + i, 1 - ramp(t, 0.55, 0.95))
+    return f
+
+
+def smoulder(t):
+    """Embers and thin smoke going up."""
+    f = Frame(1.2, 1.5)
+    base = 1.36
+    rnd = random.Random(58)
+    for i in range(4):
+        k = ramp(t, 0.1 + 0.08 * i, 1)
+        f.haze(0.6 + (i - 1.5) * 0.11 + 0.05 * math.sin(4 * t + i), base - 0.15 - 0.75 * k, 0.1 + 0.13 * k, ASH, 0.34 * ramp(t, 0.08, 0.3) * (1 - ramp(t, 0.5, 1)), 95 + i)
+    f.begin()
+    for i in range(34):
+        born, x = rnd.random() * 0.6, 0.6 + rnd.uniform(-0.3, 0.3)
+        p = (t - born) / 0.4
+        if 0 < p < 1:
+            y = base - born * 0.95 - 0.5 * out(p, 1.4) * rnd.uniform(0.5, 1)
+            f.streak(x + 0.05 * math.sin(p * 6 + i), y, 0.012 * math.cos(p * 6 + i), -0.05, rnd.uniform(0.01, 0.018), GOLD if i % 3 else EMBER, 1.9 * (1 - p) ** 0.8)
+    f.end()
+    return f
+
+
+def motes(t):
+    """Specks of light drifting up and out."""
+    f = Frame(1.4, 1.4)
+    rnd = random.Random(61)
+    f.begin()
+    for i in range(38):
+        born = rnd.random() * 0.4
+        p = (t - born) / 0.6
+        if not 0 < p < 1:
+            continue
+        x, y = 0.7 + rnd.uniform(-0.28, 0.28), 0.8 + rnd.uniform(-0.32, 0.32)
+        x += (x - 0.7) * 0.7 * out(p) + 0.04 * math.sin(p * 5 + i)
+        y -= 0.45 * out(p, 1.5)
+        f.streak(x, y, 0.005, -0.03, rnd.uniform(0.012, 0.024), PRISM[i % 6] if i % 2 else VIOLET, 1.8 * math.sin(p * math.pi) ** 0.8)
+    f.end()
+    f.orb(0.7, 0.72, 0.3, VIOLET, 0.5 * math.sin(min(1, t * 1.6) * math.pi))
+    return f
+
+
 # name: (draw, frames, milliseconds, loops)
 SHEETS = {
     "arrow": (arrow, 8, 480, True),
@@ -611,6 +730,8 @@ SHEETS = {
     "ice": (ice, 1, 0, True),
     "bolt": (bolt, 8, 480, True),
     "dagger": (dagger, 1, 0, True),
+    "snowball": (snowball, 8, 480, True),
+    "hit-snow": (snowburst, 12, 560, False),
     "hit-star": (glint, 10, 420, False),
     "hit-fire": (embers, 12, 560, False),
     "hit-magic": (shimmer, 12, 520, False),
@@ -625,6 +746,10 @@ SHEETS = {
     "charge": (charge, 8, 420, True),
     "portal": (portal, 18, 900, False),
     "raise": (raise_, 18, 1050, False),
+    "glass": (glass, 14, 620, False),
+    "dust": (dust, 10, 460, False),
+    "smoulder": (smoulder, 16, 760, False),
+    "motes": (motes, 14, 720, False),
 }
 
 
