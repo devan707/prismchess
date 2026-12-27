@@ -408,7 +408,7 @@ Bun.serve<WsData>({
       const s = u.searchParams.get("s") ?? "now", win = (quest: string, level: string) => ({ quest, level, moves: [1] });
       const wins = s === "one" ? [win("the-escape", "normal")] : s === "both" ? [win("the-escape", "hard"), win("dungeon-raid", "easy")] : [];
       const k = `"sb-"+location.hostname.split(".")[0]+"-auth-token"`;
-      return page(`<p>One moment…</p><script>${s === "now" ? "" : `localStorage.removeItem(${k});for(const q of ["the-escape","dungeon-raid"])localStorage.removeItem("pc:quest:"+q);localStorage.setItem("pc:questWins",${safe(JSON.stringify(wins))});`}location.replace(${safe(/^\/[\w/-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to") : "/realms/dark-prism")})</script>`);
+      return page(`<p>One moment…</p><script>${s === "now" ? "" : `localStorage.removeItem(${k});for(const q of ["the-escape","dungeon-raid"])localStorage.removeItem("pc:quest:"+q);localStorage.setItem("pc:questWins",${safe(JSON.stringify(wins))});`}location.replace(${safe(/^\/(?!\/)[\w/?=&%,.-]*$/.test(u.searchParams.get("to") ?? "") ? u.searchParams.get("to") : "/realms/dark-prism")})</script>`);
     }
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
