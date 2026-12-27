@@ -40,12 +40,15 @@ const pic = (n, cls = "") => `<img src="${HOST.art["big-" + n]}" alt="" class="$
 /** The treasure is the chest of the level: what you carry out is what you win. */
 const loot = () => `chest-${level}`;
 const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
+/** A painted portrait, for a quest that has them (see faces in dungeons.js). */
+const portrait = n => `<img class="face" src="${HOST.art["face-" + n]}" alt="">`;
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
 async function missionScene(quest, levels, pick) {
   const cells = quest.goal === "everyone", people = c => cells ? `<div class="cast cells">${pic("cells")}</div>` : cast(c);
+  for (const n of Object.values(quest.faces ?? {})) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
   pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4);
-  return scene(`${people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  return scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
 }
 /** Stage 2: the chest is lifted and the floor shakes. */
 function liftedScene(quest) {
@@ -61,5 +64,9 @@ function landedScene(quest) {
 function freedScene(quest, who, last) {
   const [head, line] = last ? quest.story.freedLast : quest.story.freed;
   hear("sparkle");
-  return scene(`<div class="beam">${pic(who)}</div><h2>${head}</h2><p>${line}</p>`, "moment lifted", 2800);
+  return quest.faces ? scene(`${portrait(quest.faces.freed)}<h2>${head}</h2><p>${line}</p>`, "moment painted", 3600) : scene(`<div class="beam">${pic(who)}</div><h2>${head}</h2><p>${line}</p>`, "moment lifted", 2800);
+}
+/** He has his sword back. */
+function armedScene(quest) {
+  hear("sparkle"); return scene(`${portrait(quest.faces.armed)}<h2>${quest.story.armed[0]}</h2><p>${quest.story.armed[1]}</p>`, "moment painted", 3600);
 }
