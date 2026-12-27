@@ -16,7 +16,7 @@ export function NewBoards() {
     <Card aria-labelledby="new-boards" role="region" className="flex items-center gap-4 overflow-hidden lg:gap-6">
       <TurningCube />
       <div className="min-w-0 flex-1 space-y-2.5 py-3 pr-4 lg:space-y-3">
-        <h2 id="new-boards" className="title-section text-balance">New boards are coming</h2>
+        <h2 id="new-boards" className="title-section px-0 text-balance">New boards are coming</h2>
         <p className="text-sm text-muted-foreground lg:text-base">A cube, a hexagon or a sphere: which would you play first?</p>
         <Button asChild variant="secondary">
           <Link to="/forum/$topicId" params={{ topicId: NEW_BOARDS_TOPIC }}><MessageSquare /> Have your say</Link>
