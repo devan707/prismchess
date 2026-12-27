@@ -1,11 +1,12 @@
 import type { Color, GameState, Move, Piece, PieceId } from "@/game/types";
 import { FILES } from "@/game/board";
+import { isPowerMove, POWERS, powerOfMove } from "@/game/powers";
 
 const fileRank = (c: number, r: number) => `${FILES[c] ?? "?"}${r + 1}`;
 
 const stays = (m: Move) =>
   !!m.from && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured;
-const isShot = (m: Move) => m.kind === "dragonAttack" || m.kind === "archerShoot";
+const isShot = (m: Move) => m.kind === "dragonAttack" || m.kind === "archerShoot" || m.kind === "powerTake";
 
 /** One move, ready to be drawn or said. */
 export interface MoveLine {
@@ -14,7 +15,7 @@ export interface MoveLine {
   from: string;
   to: string;
   /** What it did there. All but `go` and `put` have a mark of their own on the board. */
-  did: "go" | "put" | "take" | "shoot" | "swap" | "raise";
+  did: "go" | "put" | "take" | "shoot" | "swap" | "raise" | "power";
   /** The pieces it did it to. */
   others: Piece[];
   /** What a pawn became. */
@@ -33,7 +34,8 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   const mine = m.piece.color;
   const to = fileRank(m.to.c, m.to.r);
   const from = m.from ? fileRank(m.from.c, m.from.r) : "";
-  const raises = m.kind === "necroRaise" || m.kind === "resurrect";
+  const power = powerOfMove(m);
+  const raises = m.kind === "necroRaise" || m.kind === "resurrect" || (!!power && POWERS[power].brings);
   // A charge lists everything it ran over, the first of them in `captured` as well.
   const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.partnerCaptured ? [m.partnerCaptured] : [])];
 
@@ -41,8 +43,8 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   let others = taken;
   let what = from ? `${from} to ${to}` : `put on ${to}`;
   if (isShot(m)) {
-    did = "shoot";
-    what = `${from} shoots ${taken.length ? list(taken.map((p) => name(p.id))) : "at"} on ${to}`;
+    did = isPowerMove(m) ? "power" : "shoot";
+    what = `${from} ${isPowerMove(m) ? "uses its power to take" : "shoots"} ${taken.length ? list(taken.map((p) => name(p.id))) : "at"} on ${to}`;
   } else if (m.kind === "portalSwap") {
     did = "swap";
     others = m.swappedWith ? [m.swappedWith] : [];
@@ -50,7 +52,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   } else if (raises) {
     did = "raise";
     others = m.resurrectPieceId ? [{ id: m.resurrectPieceId, color: mine, undead: !!m.resurrectOriginalOwner && m.resurrectOriginalOwner !== mine }] : [];
-    what = `${from} raises ${m.resurrectPieceId ? name(m.resurrectPieceId) : "a piece"} on ${to}`;
+    what = `${from} ${power ? `uses its power to ${POWERS[power].verb}` : "raises"} ${m.resurrectPieceId ? name(m.resurrectPieceId) : "a piece"} on ${to}`;
   } else if (taken.length) {
     // A pair takes on two squares, and a charge along the way.
     what = `${from} takes ${list(taken.map((p) => name(p.id)))}${taken.length > 1 ? `, to ${to}` : ` on ${to}`}`;

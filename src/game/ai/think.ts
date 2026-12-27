@@ -16,6 +16,7 @@ import type { Difficulty, GameState, Move } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, drawReason } from "../rules";
 import { Brain, MATE_NEAR, type Limits } from "./brain";
+import { pieceIdsFrom } from "../powers";
 import { Rules, coreSupports, matchMove } from "./core";
 import { moveCode, recall } from "./losses";
 import { getActivePlaybook, type Playbook } from "./playbook";
@@ -150,12 +151,13 @@ export class Thinker {
   private brainFor(state: GameState, pb: Playbook): Brain {
     // What practice proved counts before lessons from old chats, which stay saved.
     const known = pb.trained ?? fromPlaybook(pb);
-    const ids = [
-      ...new Set([
-        ...(state.startingPieceIds ?? []),
-        ...state.board.flat().map((p) => p?.id ?? ""),
-      ]),
-    ].sort();
+    const met = new Set([
+      ...(state.startingPieceIds ?? []),
+      ...state.board.flat().map((p) => p?.id ?? ""),
+    ]);
+    // Counted from the start, so the computer keeps its thoughts when one of them turns up.
+    for (const id of met) for (const more of pieceIdsFrom(state.registry[id])) met.add(more);
+    const ids = [...met].sort();
     const key = JSON.stringify([
       state.rows,
       state.cols,
@@ -173,6 +175,7 @@ export class Thinker {
               d.special,
               d.facesForward,
               d.name,
+              ...(d.power || d.promotes ? [d.power, d.promotes] : []),
             ]
           : i;
       }),

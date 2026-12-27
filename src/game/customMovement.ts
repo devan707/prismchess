@@ -3,7 +3,7 @@
 // runtime-cheap: no extra special branch, no path-tracking — once compiled they
 // behave exactly like a built-in leaper or slider.
 
-import type { MovementSpec, Offset, SlideDir } from "./types";
+import type { Leap, MovementSpec, Offset, SlideDir } from "./types";
 
 // ---------- public types ----------
 
@@ -30,6 +30,8 @@ export interface MoveStep {
    *  Counts on a single step of 2 or more squares that doesn't jump. Without it,
    *  such a step can stop sooner. */
   exact?: boolean;
+  /** Jumps only when there's a piece to jump over. Counts on a single jump of 2 or more squares. */
+  over?: boolean;
   /** Whether this step can capture an enemy on the landing square.
    *  For multi-step chains, only the final step's flag is used. */
   captures: boolean;
@@ -176,7 +178,8 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
       moveSpec = { slides };
     } else {
       const dist = s.distance === "unlimited" ? 1 : s.distance;
-      const leaps: Offset[] = dirs.map((d) => ({ dr: d.dr * dist, dc: d.dc * dist }));
+      const over = s.over && dist > 1 ? { over: true as const } : {};
+      const leaps: Leap[] = dirs.map((d) => ({ dr: d.dr * dist, dc: d.dc * dist, ...over }));
       moveSpec = { leaps: dedupeOffsets(leaps) };
     }
     return lastCaptures ? { moveSpec } : { moveSpec, captureSpec: {} };
@@ -251,9 +254,9 @@ export function compileRangedAttack(r: RangedAttack): { spec: MovementSpec; erro
   return { spec: { leaps: deduped } };
 }
 
-function dedupeOffsets(list: Offset[]): Offset[] {
+function dedupeOffsets<T extends Offset>(list: T[]): T[] {
   const seen = new Set<string>();
-  const out: Offset[] = [];
+  const out: T[] = [];
   for (const o of list) {
     if (o.dr === 0 && o.dc === 0) continue;
     const k = offsetKey(o);

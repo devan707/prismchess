@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyMove, gameStatus, initialStateFromDesign, isOver, outcomeOf, replayMoves } from "@/game/rules";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom, promotionOptionsFor } from "@/game/moves";
+import { allLegalMoves, legalMovesFrom, moveTargetsFrom } from "@/game/moves";
+import { isChoice, moveFor, type Choice } from "@/game/choose";
 import { takeBack } from "@/game/takeBack";
 import { planMove, settled } from "@/fx/plan";
 import { animationsOn } from "@/fx/prefs";
@@ -56,7 +57,7 @@ export function showingMs(state: GameState, design: Design, breath: number): num
 
 export function useGame(opts: UseGameOptions) {
   const [state, setState] = useState<GameState>(() => initialStateFromDesign(opts.design));
-  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<Choice | null>(null);
   const [selectedDrop, setSelectedDrop] = useState<PieceId | null>(null);
   const aiThinkingRef = useRef(false);
   const [aiThinking, setAiThinking] = useState(false);
@@ -109,10 +110,6 @@ export function useGame(opts: UseGameOptions) {
     const t = setTimeout(() => flag(clock.side), timeLeft(clock, clock.side, Date.now()));
     return () => clearTimeout(t);
   }, [clock, both, opts.humanColor, gameOver, flag]);
-
-  const { registry, startingPieceIds } = state;
-  // The same list the rules use, so every piece on offer is a legal choice.
-  const promotionOptions = useMemo(() => promotionOptionsFor({ registry, startingPieceIds }), [registry, startingPieceIds]);
 
   const undo = useCallback(() => {
     setState((s) => {
@@ -170,27 +167,17 @@ export function useGame(opts: UseGameOptions) {
   }, [state, computer]);
 
   const tryMove = useCallback(
-    (from: Square, to: Square, promotion?: PieceId) => {
+    (from: Square, to: Square, power = false, pick?: PieceId) => {
       if (!mine || gameOver) return false;
       const c = clockRef.current;
       if (c && timeLeft(c, state.turn, Date.now()) <= 0) return false;
-      const legal = legalMovesFrom(state, from);
-      // Allow normal moves AND the new necroRaise (click corpse square while
-      // necromancer is selected). The legacy `resurrect` kind is still skipped.
-      const candidates = legal.filter(
-        (m) => m.to.r === to.r && m.to.c === to.c && m.kind !== "resurrect",
-      );
-      if (candidates.length === 0) return false;
-      const promos = candidates.filter((m) => m.promotion);
-      if (promos.length > 0 && !promotion) {
-        setPendingPromotion({ from, to });
+      const move = moveFor(state, from, to, power, pick);
+      if (!move) return false;
+      if (isChoice(move)) {
+        setPendingPromotion(move);
         return true;
       }
-      const chosen = promotion
-        ? candidates.find((m) => m.promotion === promotion)
-        : candidates[0];
-      if (!chosen) return false;
-      playMove(chosen);
+      playMove(move);
       setPendingPromotion(null);
       return true;
     },
@@ -453,11 +440,10 @@ export function useGame(opts: UseGameOptions) {
     selectedDrop,
     setSelectedDrop,
     pendingPromotion,
-    promotionOptions,
     cancelPromotion: () => setPendingPromotion(null),
     confirmPromotion: (piece: PieceId) => {
       if (!pendingPromotion) return;
-      tryMove(pendingPromotion.from, pendingPromotion.to, piece);
+      tryMove(pendingPromotion.from, pendingPromotion.to, pendingPromotion.power, piece);
     },
   };
 }

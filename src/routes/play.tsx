@@ -5,6 +5,7 @@ import { BOARD_TOOLS, BoardSwitch, GameBoard } from "@/components/chess/GameBoar
 import { BetaNote } from "@/components/play/Try3D";
 import { SceneSwitch } from "@/components/play/SceneSwitch";
 import { showingMs, useGame } from "@/hooks/useGame";
+import { choiceTitle } from "@/game/choose";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
 import { Button } from "@/components/ui/button";
@@ -234,7 +235,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   const {
     state, status, tryMove, tryDrop, legalFor, legalDropSquares,
     selectedDrop, setSelectedDrop,
-    takeback, pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
+    takeback, pendingPromotion, confirmPromotion, cancelPromotion,
     aiThinking, aiThinkingSince, aiStats, nudgeAi,
     gameOver: terminal, outcome, clock, canTakeBack, resign, callDraw, offerDraw, offering, canOfferDraw,
   } = game;
@@ -490,9 +491,9 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
             bottom={bottom}
             flipped={flipped}
             legalFor={legalFor}
-            onMove={(f, t) => {
+            onMove={(f, t, power) => {
               if (viewingPast) return false;
-              return tryMove(f, t);
+              return tryMove(f, t, power);
             }}
             dropPiece={selectedDrop}
             dropTargets={dropTargets}
@@ -697,7 +698,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
       <PromotionDialog
         open={!!pendingPromotion}
         color={both ? state.turn : humanColor}
-        options={promotionOptions}
+        options={pendingPromotion?.options ?? []}
+        title={choiceTitle(state, pendingPromotion)}
         registry={state.registry}
         onChoose={(p) => confirmPromotion(p)}
         onCancel={cancelPromotion}
