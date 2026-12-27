@@ -399,6 +399,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   // They brought a game they made themselves. Known only on the device that posted it.
   const ownGame = useMemo(() => (finished ? hostedGame(matchId, match) : null), [finished, matchId, match]);
   const firstGame = useReminder("first-game", finished && !playingAsGuest);
+  // Rating the game comes before that.
+  const [aboutGame, setAboutGame] = useState(false);
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
@@ -736,7 +738,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
             </div>
             {/* A guest is asked about an account below, and one thing at a time. */}
-            {amPlayer && !playingAsGuest && state.history.length > 0 && <AfterGame matchId={matchId} />}
+            {amPlayer && !playingAsGuest && state.history.length > 0 && <AfterGame matchId={matchId} skip={!present && !aboutGame && !!firstGame.progress} onDone={() => setAboutGame(true)} />}
             {amPlayer && !playingAsGuest && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
             </div>
           </div>
@@ -744,7 +746,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {present && <PresentCard present={present} onKept={badgeKept} className="prism-panel board-width w-full scroll-mb-24" />}
         {!present && playingAsGuest && match.status === "finished" && <GuestAccountCard />}
         {amPlayer && !playingAsGuest && match.status === "active" && <YourMove waiting={match.turn === opponentColor} />}
-        {!present && firstGame.progress && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
+        {!present && firstGame.progress && (aboutGame || state.history.length === 0) && <div className="prism-panel w-full board-width rounded-xl"><FirstGame progress={firstGame.progress} onClose={firstGame.close} /></div>}
 
         {!oneScreen && (
           <div className="w-full board-width">
