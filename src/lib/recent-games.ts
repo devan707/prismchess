@@ -1,4 +1,5 @@
 import { loadCurrentMeta } from "@/game/design";
+import { boxMayAskAgain } from "@/lib/prompt-turn";
 
 // The games played on this device. A game against the computer, or with both
 // sides here, isn't kept when someone leaves it, so Home offers to play it again, not to carry on.
@@ -44,7 +45,10 @@ export function noteFinished() {
   try {
     // The welcome letter comes after someone's first game. A player who had finished one
     // before the letter waited for that isn't new, so it doesn't come up for them.
-    if (!hasFinishedGame()) localStorage.setItem(LETTER_KEY, "1");
+    if (!hasFinishedGame()) {
+      localStorage.setItem(LETTER_KEY, "1");
+      boxMayAskAgain();
+    }
     localStorage.setItem(FINISHED_KEY, "1");
   } catch { /* private mode */ }
 }

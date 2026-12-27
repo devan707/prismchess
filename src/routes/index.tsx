@@ -115,6 +115,10 @@ function Home() {
   // Don't tell someone to make a first piece while theirs are on the way.
   const known = account === "none" || mine !== null;
 
+  // An account with nothing in it yet is a newcomer too, so the lessons come first there. They ask
+  // for a first piece, so the empty "Made by you" doesn't have to.
+  const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
+
   // A shared game we just featured gets the big card, near the top, while it's new.
   const special = freshlyFeatured(discovery?.featured ?? []);
   const spotlight = special && <FeaturedShared game={special} />;
@@ -133,8 +137,7 @@ function Home() {
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
-          {/* An account with nothing in it yet is a newcomer too. */}
-          {known && matches.length + here.recent.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0 && <FirstPieceCard />}
+          {newHere && <FirstPieceCard />}
           {spotlight}
           {players}
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
@@ -143,7 +146,7 @@ function Home() {
           <AddToHomeScreenCard />
           <Forum />
           {known && <People people={people} />}
-          {known && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
+          {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
           <Featured title={next.isNew || special ? "Try something new" : "Featured game"} game={next.game} />
           {signature}
           {soon}
