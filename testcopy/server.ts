@@ -326,6 +326,11 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
     const id = s.user.id;
     for (const [table, column] of [["solo_games", "user_id"], ["custom_pieces", "author_id"], ["forum_replies", "author_id"], ["forum_topics", "author_id"]]) await sql`delete from ${sql("public." + table)} where ${sql(column)} = ${id}`;
     await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
+    // Their badges and points too, so what they earn here is news again.
+    await sql`delete from public.player_badges where user_id = ${id}`;
+    await sql`update public.player_levels set points = 0, level = 1, sources = '{}', sets = '{}' where user_id = ${id}`;
+    await sql`select public.refresh_player(${id}, 0, true)`;
+    await sql`update public.player_levels set told = sources, told_level = level where user_id = ${id}`;
   }
   // A brand new account: joined a minute ago, never greeted.
   if (fresh && s) await sql`update public.profiles set welcomed_at = null, created_at = now() - interval '1 minute' where id = ${s.user.id}`;
