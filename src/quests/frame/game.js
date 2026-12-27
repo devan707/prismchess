@@ -450,11 +450,11 @@ function barks(told) {
 const hold = ms => new Promise(r => setTimeout(r, ms));
 /** The light at the top of his staff: a point in the dark that grows, gathers itself, and then bursts over everything. */
 const spark = (x, y, ms) => `<defs><radialGradient id="dawn"><stop offset="0" stop-color="#fff"/><stop offset=".1" stop-color="#eef8ff" stop-opacity=".95"/><stop offset=".32" stop-color="#a9d6ff" stop-opacity=".42"/><stop offset="1" stop-color="#5a9cff" stop-opacity="0"/></radialGradient></defs><g class="spark" style="--x:${x}px;--y:${y}px;--ms:${ms}ms"><circle class="halo" cx="${x}" cy="${y}" r="3.2" fill="url(#dawn)"/><path d="M${x - 1.5} ${y}L${x} ${y - .035}L${x + 1.5} ${y}L${x} ${y + .035}ZM${x} ${y - 1.5}L${x + .035} ${y}L${x} ${y + 1.5}L${x - .035} ${y}Z"/><circle class="point" cx="${x}" cy="${y}" r=".1"/></g>`;
-/** A hound is in the air, and it goes black and silent. A light appears and grows, and flashes: some hounds are stunned, the rest run, and the torches burn again one after the other. */
+/** A hound is in the air, and it goes black and silent. A light appears and grows, and flashes. From the fourth time on it takes half as long: some hounds are stunned, the rest run, and the torches burn again one after the other. */
 async function lightCame([, held, wiz, stay, gone]) {
   $("toast")?.classList.remove("on"); $("say").textContent = ""; music(0); look(((held / WIDE | 0) + (wiz / WIDE | 0) >> 1) * WIDE + held % WIDE); const app = $("app"), mid = s => [s % WIDE + .5, (s / WIDE | 0) + .5];
   const night = document.createElementNS("http://www.w3.org/2000/svg", "svg"); night.setAttribute("viewBox", VIEW()); night.setAttribute("class", "blackout"); night.innerHTML = `<rect x="-1" y="-1" width="${WIDE + 2}" height="${ROWS() + 2}"/>`;
-  app.classList.add("board-dark"); $("men").append(night); let again = calm; try { again ||= !!localStorage.getItem(`${SAVE}:met`); } catch {} const ms = again ? 1300 : 2000, x = wiz % WIDE + .86, y = (wiz / WIDE | 0) + .24;
+  app.classList.add("board-dark"); $("men").append(night); let again = calm; try { again ||= localStorage.getItem(`${SAVE}:met`) > 2; } catch {} const ms = again ? 1300 : 2000, x = wiz % WIDE + .86, y = (wiz / WIDE | 0) + .24;
   await hold(again ? 550 : 900); night.insertAdjacentHTML("beforeend", spark(x, y, ms)); hear("light-rise", .5, again ? 1.5 : 1); await hold(ms); $("men").querySelector(".shape")?.remove();
   const bloom = document.createElementNS("http://www.w3.org/2000/svg", "svg"); bloom.setAttribute("viewBox", VIEW()); bloom.setAttribute("class", "bloom"); bloom.innerHTML = `<circle cx="${x}" cy="${y}" r="16" style="--x:${x}px;--y:${y}px"/>`; $("men").append(bloom); if (!calm) await wait(130);
   const e = document.createElement("div"); e.className = "hero comes"; e.dataset.p = wiz; e.innerHTML = img("wiz"); Object.assign(e.style, at(wiz)); $("men").append(e);
@@ -462,7 +462,7 @@ async function lightCame([, held, wiz, stay, gone]) {
   app.classList.remove("board-dark"); app.classList.add("flash"); night.classList.add("over"); hear("lightning", .6); dog("hound-yelp", .5);
   for (const s of gone) { const el = man(s), [x, y] = mid(s), [a, b] = mid(held), l = Math.hypot(x - a, y - b) || 1; el?.classList.remove("low"); el?.querySelector(".eyes")?.remove(); if (el?.animate && !calm) el.animate([{ translate: "0 0", opacity: 1 }, { translate: `${(x - a) / l * 420}% ${(y - b) / l * 420}%`, opacity: 0 }], { duration: 800, easing: "ease-in", fill: "forwards" }); }
   if (!calm) await wait(330); await burstShow(wiz); night.remove(); bloom.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); await lightScene(QUEST); toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
-  try { localStorage.setItem(`${SAVE}:met`, "1"); } catch {}
+  try { localStorage.setItem(`${SAVE}:met`, +(localStorage.getItem(`${SAVE}:met`) ?? 0) + 1); } catch {}
 }
 /** Somebody comes in by the gate to take over a round. */
 function newcomer(i, s) { const e = document.createElement("div"); e.className = "foe"; e.innerHTML = img(PIC[D.GUARDS[i].p]); Object.assign(e.style, at(s)); $("men").append(e); return e; }
