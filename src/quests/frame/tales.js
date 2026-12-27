@@ -3,6 +3,7 @@
 //   lines  [who, words]. The words are typed over the picture, so they can change without a new painting.
 //          SCENE is for what can be heard or seen and nobody says. QUIET is a beat with no words at all.
 //   title  a last card, with its name on it.
+//   past   a look back: somebody remembers this. It looks and sounds different from what happens now, see tale.js.
 // While a quest is played, a line is left out once whoever says it has fallen. `without` lists other cards for that.
 // When each one comes is in game.js (see story there) for the quests, and on the map for the other two.
 export const SCENE = "*", QUIET = "";
@@ -43,9 +44,17 @@ export const PAINTED = {
   // Without the princess. The two differ only in his eyes, so the first ends close to him and the second stays there.
   "fallen-alone": { file: "tale-raid-fall-alone", from: [480, 675, 1.06], to: [400, 470, 1.7] },
   "still-alone": { file: "tale-raid-fall-still-alone", from: [400, 470, 1.7], to: [400, 455, 1.8] },
+  // Back from his look back, as close as before it.
+  "fallen-after": { file: "tale-raid-fall", from: [490, 540, 1.2], to: [488, 528, 1.25] },
+  "fallen-alone-after": { file: "tale-raid-fall-alone", from: [400, 470, 1.7], to: [400, 462, 1.75] },
+  // At the mountain's gate, with his brother. TODO: these three are stand-ins until look-gate-1, -2 and -3 are painted.
+  "at-the-gate": { file: "tale-begin-video-4-gate", from: [540, 690, 1.06], to: [540, 600, 1.2] },
+  "in-the-dark": { file: "tale-raid-father", from: [270, 480, 1.7], to: [270, 430, 1.86] },
+  "made-to-guard": { file: "tale-begin-video-5-trust", from: [540, 600, 1.2], to: [540, 540, 1.34] },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
+  // TODO: gets the princess in the doorway, under the same name.
   study: { file: "tale-begin-2-brothers-room" },
   // The courtyard, one pair at a time, so it's clear who is spoken to.
   "yard-queen": { file: "tale-begin-3a-queen", from: [530, 620, 1.04], to: [520, 540, 1.14] },
@@ -67,7 +76,14 @@ export const PAINTED = {
 };
 
 const MASK = { pic: "mask", lines: [[QUIET]] };
-const DYING = [["king", "My brother planned it all. I was never meant to come home."], ["king", "He left me here to guard the one thing that can stop him. Take it to him."]];
+/** His last words, and between them what he remembers: the one card that shows what his brother did. here: the picture they're said over. */
+const lastWords = (who, here) => [
+  { pic: here, lines: [who, ["king", "My brother planned it all."]] },
+  { past: true, pic: "at-the-gate", lines: [["king", "The light is under this mountain. Stay close."], ["brother", "I'm right behind you."]] },
+  { past: true, pic: "in-the-dark", lines: [["king", "Brother?"], ["brother", "You were never coming home."]] },
+  { past: true, pic: "made-to-guard", lines: [["brother", "Guard it for me."]] },
+  { pic: `${here}-after`, lines: [["king", "He left me here to guard the one thing that can stop him. Take it to him."]] },
+];
 const LAST_STAND = [[SCENE, "The Lich King comes after you."], [SCENE, "The light from the chest falls on him, and he goes down."]];
 
 export const TALES = {
@@ -110,10 +126,10 @@ export const TALES = {
     // in this quest may say that he could get back up: they leave him for dead, and so should the player.
     fell: {
       without: {
-        "princess warrior": [MASK, { pic: "fallen-alone", lines: [["wizard", "Your Majesty?"], ...DYING] }, { pic: "still-alone", lines: [[QUIET]] }],
-        princess: [MASK, { pic: "fallen-alone", lines: [["warrior", "My king?"], ...DYING] }, { pic: "still-alone", lines: [[QUIET]] }],
+        "princess warrior": [MASK, ...lastWords(["wizard", "Your Majesty?"], "fallen-alone"), { pic: "still-alone", lines: [[QUIET]] }],
+        princess: [MASK, ...lastWords(["warrior", "My king?"], "fallen-alone"), { pic: "still-alone", lines: [[QUIET]] }],
       },
-      cards: [MASK, { pic: "fallen", lines: [["princess", "Father?"], ...DYING] }, { pic: "still", lines: [[QUIET]] }],
+      cards: [MASK, ...lastWords(["princess", "Father?"], "fallen"), { pic: "still", lines: [[QUIET]] }],
     },
     // He's still standing when they reach the way out. Comes right before the cards of his fall, then the ending.
     behind: {
@@ -125,7 +141,8 @@ export const TALES = {
       { pic: "castle", title: "The Castle", lines: [[SCENE, "To be continued"]] },
     ],
   },
-  // On the map, with no play. The first is there for whoever wants it, the second lies between The Road and The Gate.
+  // On the map, with no play. The first comes before the map does, the second lies between The Road and The Gate.
+  // Nothing in the first may make the king's brother look bad: what he did comes out at the campfire.
   beginning: {
     name: "How it began",
     film: { title: 24.8, end: 27.4, shots: [
@@ -139,14 +156,10 @@ export const TALES = {
     ] },
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },
-      { pic: "study", lines: [["king", "You've kept the Dark Prism safe for years, brother."], ["king", "Now I'll bring back the light. The light needs a wizard too. Send for him."], ["brother", "My raven leaves tonight."]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
       { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },
       { pic: "yard-warrior", lines: [["king", "Warrior, keep them both safe."], ["warrior", "With my life, my king."]] },
       { pic: "yard-ride", lines: [["king", "Ride with me, brother. We have a dragon to kill."], ["brother", "I'll bring the dark one. They belong together."]] },
-      { pic: "ride", lines: [[QUIET]] },
-      { pic: "hawk-near", lines: [["princess", "His raven never left."]] },
-      { pic: "hawk-flies", lines: [["princess", "Fly, my hawk. Find the Wizard."]] },
     ],
   },
   campfire: {
@@ -154,9 +167,14 @@ export const TALES = {
     cards: [
       { pic: "prisms", lines: [["wizard", "One prism gives light. The other takes it."], ["wizard", "Together, they made day and night."]] },
       { pic: "dragon", lines: [["wizard", "Then a dragon stole the light."], ["princess", "My father rode out to bring it back."]] },
-      { pic: "fire", lines: [["princess", "My uncle was supposed to send his raven for you."], ["wizard", "No raven came."], ["princess", "It never left its cage. So I sent my hawk."]] },
+      { pic: "fire", lines: [["princess", "My uncle was supposed to send his raven for you."]] },
+      { past: true, pic: "study", lines: [["king", "You've kept the Dark Prism safe for years, brother."], ["king", "Now I'll bring back the light. The light needs a wizard too. Send for him."], ["brother", "My raven leaves tonight."]] },
+      { past: true, pic: "ride", lines: [[QUIET]] },
+      { past: true, pic: "hawk-near", lines: [["princess", "His raven never left."]] },
+      { past: true, pic: "hawk-flies", lines: [["princess", "Fly, my hawk. Find the Wizard."]] },
+      { pic: "fire", lines: [["wizard", "No raven ever came."]] },
       { pic: "close", lines: [["wizard", "Nights only grow this long when someone uses the Dark Prism."], ["wizard", "It doesn't only take daylight."], ["wizard", "It takes the light out of people, and then they serve whoever holds it."], ["princess", "My uncle keeps it."]] },
-      { pic: "wall", lines: [["warrior", "I was on the wall that night. I saw who led the dead."], ["princess", "Don't."], ["warrior", "It was your uncle."]] },
+      { past: true, pic: "wall", lines: [["warrior", "I was on the wall that night. I saw who led the dead."], ["princess", "Don't."], ["warrior", "It was your uncle."]] },
       { pic: "embers", lines: [["princess", "He rode out beside my father."], ["warrior", "And came back without him."]] },
       { pic: "mountain", lines: [["princess", "Then we go where they went."]] },
     ],

@@ -5,7 +5,7 @@ const R=(process.env.REPO??'/home/claude/prismchess')+'/src/quests/frame/',rd=f=
 const {TALES,PAINTED}=await import(R+'tales.js'),{DUNGEONS}=await import(R+'dungeons.js');
 const D=Object.fromEntries(DUNGEONS.map(d=>[d.id,{...d,story:{...d.story,...d.told}}]));
 const F=process.env.FONTS??'/mnt/project-files/prism-chess-1.3/quests/the-escape/source/fonts/';
-const quest=(id,when)=>{const q=D[id];return [{kind:'level',id,name:q.name,aim:q.story.aim,cover:id},...(q.opening?[{kind:'film',film:{...q.opening,shots:q.opening.shots.map(s=>({...s}))},name:q.name,tape:'opening'}]:[]),...(TALES[id].start?[{kind:'cards',tale:[id,'start']}]:[]),{kind:'mission',name:q.name,heading:q.story.heading??'Your mission',lines:q.story.mission,steps:(q.intro??[]).map(x=>x.say)},...when]};
+const quest=(id,when)=>{const q=D[id];return [{kind:'level',id,name:q.name,aim:q.story.aim,cover:id},...(q.opening?[{kind:'film',film:{...q.opening,shots:q.opening.shots.map(s=>({...s}))},name:q.name,tape:'opening'}]:[]),...(TALES[id].start?[{kind:'cards',tale:[id,'start']}]:[]),{kind:'mission',name:q.name,heading:q.story.heading??'Your mission',lines:q.story.mission,steps:(q.intro??[]).filter(x=>x.say).map(x=>x.say)},...when]};
 const play=(text,face,title)=>({kind:'play',text,face,title});
 const PARTS=[
  {name:'The beginning',scenes:[{kind:'film',film:TALES.beginning.film,name:'Dark Prism',tape:'beginning'},{kind:'cards',tale:['beginning']}]},

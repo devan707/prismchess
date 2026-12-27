@@ -163,10 +163,29 @@ test("nobody in Dungeon Raid hints that the king could get back up or be saved",
   expect(JSON.stringify([start, after])).not.toMatch(/get(s)? back up|save him|free him|isn't dead|turned/i);
 });
 
+test("the beginning gives nobody a reason to doubt the king's brother", () => {
+  const { cards, film } = TALES.beginning, said = JSON.stringify([cards, film]);
+  expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
+  // He's trusted, and he rides along. The last card is the two of them riding out.
+  expect(said).toContain("The king trusted his brother to guard it.");
+  expect(cards.map((c) => c.pic)).toEqual(["noon", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
+  expect(cards.some((c) => c.past)).toBe(false);
+  // Between the beginning and the campfire nobody says a word against him either.
+  expect(JSON.stringify([TALES["the-escape"], TALES["the-road"]])).not.toMatch(/uncle|brother|raven/i);
+});
+
+test("a look back is told from now and comes back to now, and the king's is the same whoever is left", () => {
+  const fell = (TALES["dungeon-raid"] as { fell: { without: Record<string, Card[]>; cards: Card[] } }).fell, ways = [fell.cards, ...Object.values(fell.without)];
+  for (const cards of [TALES.campfire.cards, ...ways]) { expect(cards[0].past).toBeFalsy(); expect(cards.at(-1)!.past).toBeFalsy(); expect(cards.some((c) => c.past)).toBe(true); }
+  expect(new Set(ways.map((cards) => JSON.stringify(cards.filter((c) => c.past)))).size).toBe(1);
+  expect(ways.length).toBe(3);
+  expect(TALES.campfire.cards.find((c) => c.pic === "wall")!.past).toBe(true);
+});
+
 test("nothing tells who the Lich King is before he falls", () => {
   const raid = TALES["dungeon-raid"] as { start: Card[] }, dungeon = DUNGEONS.find((d) => d.id === "dungeon-raid") as unknown as { told: unknown };
   const before = JSON.stringify([TALES.beginning, TALES["the-escape"], TALES["the-road"], TALES.campfire, TALES["the-gate"], raid.start, dungeon.told]);
-  expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"still|"mask|raid-f/);
+  expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"still|"mask|raid-f|at-the-gate|in-the-dark|made-to-guard|coming home|Guard it for me/);
   expect(JSON.stringify(raid.start.map((c) => c.lines))).not.toMatch(/king|father|majesty|brother|\bman\b/i);
 });
 

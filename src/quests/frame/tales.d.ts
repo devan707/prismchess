@@ -1,6 +1,6 @@
 /** Who says it, what they say, and a sound that comes with it. */
 export type Line = [who: string, say?: string, sound?: string];
-export interface Card { pic?: string; lines: Line[]; title?: string }
+export interface Card { pic?: string; lines: Line[]; title?: string; past?: boolean }
 type View = [x: number, y: number, close: number];
 export interface Film { title: number; end: number; shots: { pic: string; at: number; from: View; to: View; say: string }[] }
 /** Some story on the map, with no play. */
