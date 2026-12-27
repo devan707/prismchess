@@ -83,7 +83,7 @@ export const BUILTIN_GAMES: GameType[] = [
   {
     id: "house-of-mirrors-8",
     name: "House of Mirrors",
-    description: "Classical 8×8 chess with a magical twist: Rooks become Twin Towers and Knights become Shadow Knights. Every linked pair moves together as one, in the same direction for towers and mirrored across the center for shadow knights. Familiar opening theory, completely different piece coordination.",
+    description: "Classical 8×8 chess with a magical twist: Rooks become Twin Towers and Knights become Shadow Knights. Every linked pair moves together as one, mirrored across the center. Familiar opening theory, completely different piece coordination.",
     rows: 8, cols: 8, builtin: true,
     build: () => presetDesign(8, 8, "house-of-mirrors"),
   },

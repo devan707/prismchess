@@ -24,6 +24,7 @@ export interface PieceLesson {
   doneLine: string;
 }
 
+/** By piece, or by what a pair does. */
 export const PIECE_LESSONS: Record<string, PieceLesson> = {
   A: {
     title: "The Archer can shoot without moving.",
@@ -49,11 +50,35 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
     doneTitle: "It took a Dragon, so now it is one.",
     doneLine: "A Shapeshifter Pawn turns into whatever it takes.",
   },
+  E: {
+    title: "Shadow Knights jump in pairs.",
+    line: "Tap the glowing pawn. Each Knight takes one.",
+    note: "The other Knight makes the same jump, as in a mirror.",
+    board: { rows: 5, cols: 6, pieces: [["w", "E", 0, 1], ["w", "E", 0, 4], ["b", "P", 2, 0], ["b", "P", 2, 5]], from: { r: 0, c: 1 }, to: { r: 2, c: 0 } },
+    doneTitle: "One turn, two pawns.",
+    doneLine: "If one of them can't make its jump, neither can.",
+  },
+  V: {
+    title: "Twin Towers slide in pairs.",
+    line: "Tap the glowing square.",
+    note: "The other Tower slides too, and takes the Queen.",
+    board: { rows: 5, cols: 6, pieces: [["w", "V", 0, 1], ["w", "V", 0, 4], ["b", "Q", 3, 4]], from: { r: 0, c: 1 }, to: { r: 3, c: 1 } },
+    doneTitle: "The other Tower took the Queen.",
+    doneLine: "They always stay across from each other, as in a mirror.",
+  },
+  pair: {
+    title: "Take one of a pair and you get both.",
+    line: "Tap the glowing Tower to take it.",
+    board: { rows: 5, cols: 6, pieces: [["w", "B", 0, 1], ["b", "V", 3, 1], ["b", "V", 3, 4]], from: { r: 0, c: 1 }, to: { r: 3, c: 4 } },
+    doneTitle: "Both Towers are gone.",
+    doneLine: "Lose one of yours and you lose both.",
+  },
 };
 
 /** The pieces people get wrong most, for each of our games that has a lesson. */
-const GAME_LESSONS: Record<string, PieceId[]> = {
+const GAME_LESSONS: Record<string, string[]> = {
   "builtin:menagerie-8": ["A", "Z", "S"],
+  "builtin:house-of-mirrors-8": ["E", "V", "pair"],
 };
 
 export const lessonFor = (gameId: string): PieceLesson[] | null => GAME_LESSONS[gameId]?.map((id) => PIECE_LESSONS[id]) ?? null;

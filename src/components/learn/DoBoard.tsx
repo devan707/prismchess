@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Board } from "@/components/chess/Board";
 import { lessonMove, lessonState, type LessonBoard } from "@/game/lessons";
-import { moveTargetsFrom } from "@/game/moves";
+import { legalMovesFrom, moveTargetsFrom } from "@/game/moves";
 import { applyMove } from "@/game/rules";
 import type { GameState, PieceDef, Square } from "@/game/types";
 
@@ -30,7 +30,9 @@ export function DoBoard({ board, own = NONE, look, onDone, onOther }: {
     const m = !after && same(from, board.from) && same(to, board.to) ? lessonMove(start, board) : null;
     if (!m) {
       setTries((n) => n + 1);
-      if (!after && moveTargetsFrom(start, board.from).some((t) => t.kind !== "ranged" && same(t.square, to))) onOther?.();
+      if (!after && moveTargetsFrom(start, board.from).some((t) => t.kind !== "ranged" && same(t.square, to))
+        // What only its twin would take isn't a square it can go to.
+        && legalMovesFrom(start, board.from).some((x) => same(x.to, to))) onOther?.();
       return false;
     }
     setAfter(applyMove(start, m));

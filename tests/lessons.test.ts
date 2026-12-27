@@ -23,6 +23,17 @@ test("every lesson can be done, and does what it says", () => {
   }
 });
 
+test("pairs move, take and go together", () => {
+  const play = (id: string) => {
+    const b = PIECE_LESSONS[id].board, s = lessonState(b);
+    const after = applyMove(s, lessonMove(s, b)!);
+    return after.board.flatMap((row, r) => row.flatMap((p, c) => (p ? [`${p.color}${p.id}${r}${c}`] : []))).sort();
+  };
+  expect(play("E")).toEqual(["wE20", "wE25"]);
+  expect(play("V")).toEqual(["wV31", "wV34"]);
+  expect(play("pair")).toEqual(["wB34"]);
+});
+
 test("the square to tap has an empty one above it, where \"Tap\" stands", () => {
   for (const b of [...Object.values(PIECE_LESSONS).map((l) => l.board), firstBoard(newFirstPiece())]) {
     expect(b.to.r + 1).toBeLessThan(b.rows);
@@ -32,7 +43,7 @@ test("the square to tap has an empty one above it, where \"Tap\" stands", () => 
 
 test("a game's lesson is about pieces it has", () => {
   const with_ = BUILTIN_GAMES.filter((g) => lessonFor(`builtin:${g.id}`));
-  expect(with_.map((g) => g.id)).toEqual(["menagerie-8"]);
+  expect(with_.map((g) => g.id)).toEqual(["menagerie-8", "house-of-mirrors-8"]);
   for (const g of with_) {
     const here = new Set(g.build().placements.map((p) => p.pieceId));
     for (const l of lessonFor(`builtin:${g.id}`)!) for (const [, id] of l.board.pieces) expect(here.has(id)).toBe(true);
