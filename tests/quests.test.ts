@@ -112,7 +112,7 @@ test("the intro's steps point at things on the board, in one short line each, an
     for (const line of [s.say, s.then ?? ""]) { expect(line.length).toBeLessThan(44); expect(line).not.toMatch(/dragon/i); }
   }
   const game = readFileSync("src/quests/frame/game.js", "utf8");
-  for (const on of ["hero", "enemy", "chest", "door", "sword", "cell"]) expect(game).toContain(`${on}: s =>`);
+  for (const on of ["hero", "enemy", "chest", "door", "sword", "key", "cell"]) expect(game).toContain(`${on}: s =>`);
 });
 
 // ── The Escape: everybody has to get out ────────────────────────────────────
