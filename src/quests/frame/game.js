@@ -221,7 +221,7 @@ async function firstStep(go, next, mid) {
   const m = D.dec(go), hit = !!G.b[mid], after = D.play(D.clone(G), go); busy = true; for (const u of $("floor").querySelectorAll("u")) u.remove();
   await slide(man(sel), sel, mid, 170); if (hit) { drop(mid); hear("capture"); } else hear("move"); busy = false; step = { mid, next, stay: go, after, hit }; draw();
 }
-let toasting; function toast(t) { let e = $("toast"); if (!e) { e = document.createElement("div"); e.id = "toast"; e.setAttribute("role", "status"); document.body.append(e); } e.textContent = t; e.classList.add("on"); clearTimeout(toasting); toasting = setTimeout(() => e.classList.remove("on"), 2200); }
+let toasting; function toast(t) { let e = $("toast"); if (!e) { e = document.createElement("div"); e.id = "toast"; e.setAttribute("role", "status"); document.body.append(e); } e.textContent = t; e.classList.add("on"); clearTimeout(toasting); toasting = setTimeout(() => e.classList.remove("on"), Math.max(2200, t.length * 55)); }
 $("back").onclick = takeBack;
 function takeBack() {
   if (step) { step = null; return draw(); } if (!past.length || !backsLeft() || left <= 0) return; used++; run++; asked++; busy = false;
