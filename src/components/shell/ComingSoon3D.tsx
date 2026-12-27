@@ -43,7 +43,7 @@ export function ComingSoon3D({ signedIn }: { signedIn: boolean }) {
 
   const fill = "absolute inset-0 h-full w-full object-cover object-[50%_25%]";
   return (
-    <section ref={box} aria-labelledby="soon-3d" className="relative aspect-[4/5] overflow-hidden rounded-xl border bg-black sm:aspect-video">
+    <section ref={box} aria-labelledby="soon-3d" className="relative aspect-[4/5] overflow-hidden rounded-xl border bg-black sm:aspect-video lg:[&:not([role=dialog]_*)]:aspect-[5/2]">
       <picture>
         <source media="(min-width: 640px)" srcSet={wideStill} />
         <img src={tallStill} alt="A crystal king falls as its square of the board crumbles" loading="lazy" className={fill} />

@@ -39,7 +39,7 @@ function MessagesLayout() {
   const name = open ? (open.other.display_name ?? open.other.username) : "Messages";
 
   return (
-    <AppShell title={threadId ? name : "Messages"} back={threadId ? "/messages" : "/more"} width="wide" className="px-0 pb-14 pt-0 sm:px-0">
+    <AppShell title={threadId ? name : "Messages"} back={threadId ? "/messages" : "/more"} width="wide" className="px-0 pb-14 pt-0 sm:px-0 lg:pb-0">
       <div className="grid grid-cols-[minmax(0,1fr)] md:h-[calc(100dvh-7rem)] md:grid-cols-[18rem_minmax(0,1fr)]">
         {/* A phone shows the list or one conversation, never both. */}
         <aside className={`md:block md:overflow-y-auto md:border-r ${threadId ? "hidden" : ""}`}>

@@ -22,6 +22,7 @@ import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
+import { NewBoards } from "@/components/make/NewBoards";
 import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
@@ -152,7 +153,7 @@ function Create() {
   };
 
   return (
-    <AppShell title="Create">
+    <AppShell title="Create" width="cards">
       <div className="space-y-6">
         <FirstPieceCard from="create" />
         <Templates />
@@ -176,6 +177,8 @@ function Create() {
             </Link>
           </div>
         </section>
+
+        <NewBoards />
 
         <section className="space-y-3">
           <h2 className="title-section">Your games and pieces</h2>

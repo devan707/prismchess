@@ -6,6 +6,9 @@
 // onLift: what turns up the first time a hero lifts the chest, where (row and column of the drawing,
 // from 0), and after how many of the enemies' turns.
 // A drawing can be up to 11 rows of 11.
+// powers: what a hero can do instead of moving, by its letter. The Wizard's: its staff lights up, and every enemy
+// in its view within `range` squares misses its next `turns` turns. Then it takes `recharge` turns to be ready again,
+// and `first` turns before the first time. Stone stops the light, and a hero with the chest can't use its power.
 // intro: its own few steps for a first visit. A quest without one starts straight away.
 //
 // A quest with goal "everyone" has no chest: every hero has to get out of the door. It can also have:
@@ -67,6 +70,7 @@ export const DUNGEONS = [
       { on: "door", say: "Then carry it out alive" },
     ],
     onLift: { piece: "G", at: [7, 5], after: 2 },
+    powers: { Z: { name: "Burst of light", call: "Burst", range: 4, turns: 2, recharge: 10, first: 0 } },
   },
   {
     id: "the-escape",

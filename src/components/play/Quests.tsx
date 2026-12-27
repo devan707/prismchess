@@ -4,7 +4,7 @@ import { BadgePicture } from "@/components/badges/BadgePicture";
 import { Section } from "@/components/home/Section";
 import { ChevronRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
-import { bringOldRaid, chestOf, LEVEL_NAMES, LEVELS, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, LEVEL_NAMES, levelsOf, levelsWon, QUESTS, underway, type Level, type Quest } from "@/quests/quests";
 import { myBadges } from "@/quests/keep";
 import { waitingWins } from "@/quests/wins";
 
@@ -18,7 +18,7 @@ export function Quests() {
   }, []);
   return (
     <Section title="Chess Quests">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {QUESTS.map((q) => <QuestCard key={q.id} quest={q} badges={badges} />)}
       </div>
     </Section>
@@ -35,7 +35,7 @@ function QuestCard({ quest, badges }: { quest: Quest; badges: string[] }) {
     setWaiting(waitingWins().filter((w) => w.quest === quest.id).map((w) => w.level));
   }, [quest.id]);
   const won = levelsWon(quest.id, badges);
-  const got = LEVELS.filter((l) => won.includes(l) || waiting.includes(l));
+  const got = levelsOf(quest.id).filter((l) => won.includes(l) || waiting.includes(l));
   return (
     <Card className="overflow-hidden transition hover:border-foreground/40">
       <Link to="/quests/$id" params={{ id: quest.id }} className="flex items-center gap-3 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">

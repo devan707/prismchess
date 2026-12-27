@@ -26,7 +26,8 @@ interface PieceDef {
     shot?: AttackFx; // attacks from a distance and stays put
     capture?: AttackFx; // captures by moving
     exit?: CaptureStyle; // what becomes of the pieces it takes
-    move?: MoveSound; // heard whenever it moves: "jingle"
+    move?: MoveSound; // heard whenever it moves
+    captureSound?: CaptureSound; // heard when it captures
   };
 }
 ```
@@ -109,6 +110,11 @@ once when animations are off. `useMoveFx` plays them, plus check and checkmate.
   the player's first tap, and nothing when effects are off.
 - **Adding some:** name the originals after their sound and run
   `scripts/pack-sfx.sh <folder>`.
+- **A piece's own sounds:** `fx.move` and `fx.captureSound`, step 6 of the piece builder
+  (`<PieceSounds />`). The choices are `MOVE_SOUNDS` and `CAPTURE_SOUNDS` in
+  `src/fx/catalog.ts`. A picked capture sound replaces the hit and the sound of the
+  captured piece leaving; a shot still leaves with its own. Four of the moves are made by
+  `scripts/make-move-sounds.py`, not recorded.
 - **Music:** put a calm loop in `src/assets/music`. The music control stays
   hidden until there is one, and music starts switched off. Those tracks are for every
   game. Our signature games each have one of their own in `src/assets/music/signature`,

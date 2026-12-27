@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DUNGEONS } from "../src/quests/frame/dungeons.js";
 import { Dungeon } from "../src/quests/frame/engine.js";
 import escaped from "./fixtures/won-escapes.json";
+import lit from "./fixtures/burst-raid.json";
 import won from "./fixtures/won-raids.json";
 
 const kept = new Map<string, string>();
@@ -19,7 +20,7 @@ beforeEach(() => {
 });
 
 const { BADGES } = await import("../src/lib/badges");
-const { bringOldRaid, chestId, chestOf, LEVELS, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
+const { bringOldRaid, chestId, chestOf, LEVELS, levelsOf, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
 const { dropWaitingWin, MOST_MOVES, setWaitingWin, waitingWins } = await import("../src/quests/wins");
 
 const raid = DUNGEONS[0];
@@ -38,15 +39,16 @@ test("it refuses one that stops short, goes on, or has a move changed", () => {
   expect(Dungeon.check(raid, [0, 2 ** 40, 7], "normal")).toBe(false);
 }, 30000);
 
-test("an Easy win isn't a Hard one", () => {
+test("a win on one level isn't one on a harder level", () => {
   expect(Dungeon.check(raid, raids.easy, "hard")).toBe(false);
+  expect(Dungeon.check(raid, raids.hard, "impossible")).toBe(false);
 }, 30000);
 
 test("every quest has a dungeon and a chest for each level, and the database knows them", () => {
   const sql = readdirSync("supabase/migrations").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
   for (const q of QUESTS) {
     expect(DUNGEONS.some((d) => d.id === q.id)).toBe(true);
-    for (const l of LEVELS) {
+    for (const l of levelsOf(q.id)) {
       expect(BADGES.some((b) => b.id === chestId(q.id, l))).toBe(true);
       expect(chestOf(q.id, l).picture).toBeTruthy();
       expect(sql).toContain(`('${chestId(q.id, l)}'`);
@@ -77,8 +79,10 @@ test("a win waits on the device, the newest for each level, until it's handed in
 test("a raid in progress can be carried on, a finished one can't", () => {
   const save = (o: object) => kept.set(savedAt("dungeon-raid"), JSON.stringify(o));
   expect(underway("dungeon-raid")).toBeNull();
-  save({ past: [1, 2, 3, 4], level: "hard" });
+  save({ v: 2, past: [1, 2, 3, 4], level: "hard" });
   expect(underway("dungeon-raid")).toEqual({ level: "hard", turn: 3 });
+  save({ past: [1, 2, 3, 4], level: "hard" }); // from before there was an easier Hard
+  expect(underway("dungeon-raid")).toEqual({ level: "impossible", turn: 3 });
   save({ past: [1, 2, 3], level: "hard", over: true });
   expect(underway("dungeon-raid")).toBeNull();
   save({ past: [], level: "easy" });
@@ -102,7 +106,7 @@ test("a shared quest carries its own page and picture, and a win says which ches
     expect(existsSync(`public${it.image}`)).toBe(true);
     // Without a post the box leaves the forum out.
     expect(it.post).toBeUndefined();
-    for (const l of LEVELS) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
+    for (const l of levelsOf(q.id)) expect(sharingOf(q, l).text).toContain(chestOf(q.id, l).called);
   }
 });
 
@@ -345,4 +349,55 @@ test("the escape says nothing about later quests, and everything on the map has 
   for (const f of Object.values(escape.faces)) expect(existsSync(`src/quests/frame/img/face-${f}.webp`)).toBe(true);
   for (const t of escape.things) expect(escape.words[t.is].lines.length).toBeGreaterThan(0);
   for (const level of LEVELS) { expect(escape.tell[level]).toContain(`${D.start(escape, level) && D.GUARDS.length} guards`); expect(escape.menu[level]).toContain(`${D.GUARDS.length} guards`); }
+});
+
+// ---- Powers: the Wizard's burst of light ----
+const at = (row: number, col: number) => row * 11 + col;
+/** A small open room with a Wizard at the bottom, for a power on its own. */
+const room = (map: string[], power: object = {}) => ({ id: `room-${Math.random()}`, name: "", map, powers: { Z: { name: "", call: "", range: 4, turns: 2, recharge: 3, first: 0, ...power } } });
+
+test("the burst stuns every enemy in view and in range, stone blocks it, pieces don't", () => {
+  const g = Dungeon.start(room(["..s....", ".......", "..n....", ".s#....", "..Z...s", "C.....D"]));
+  const z = at(4, 2);
+  expect(Dungeon.lights(g, z).sort((a, b) => a - b)).toEqual([at(3, 1), at(4, 6)]); // the two behind the stone stay in the dark
+  const open = Dungeon.start(room(["..s....", ".......", "..n....", "..s....", "..Z....", "C.....D"]));
+  expect(Dungeon.lights(open, z)).toHaveLength(3); // one behind the other
+  expect(Dungeon.lights(Dungeon.start(room(["..s....", ".......", ".......", ".......", ".......", "C.Z...D"])), at(5, 2))).toEqual([]); // five away
+});
+
+test("a stunned enemy misses as many turns as the quest says, guards nothing and can be taken", () => {
+  const g = Dungeon.start(room(["..s....", ".......", ".......", ".......", "..Z....", "C..W..D"]));
+  const m = Dungeon.burst(g, at(4, 2));
+  expect(Dungeon.moves(g)).toContain(m);
+  Dungeon.play(g, m);
+  expect(g.stun[at(0, 2)]).toBe(2);
+  for (const still of [1, 0]) {
+    expect(Dungeon.moves(g)).toHaveLength(1); // nothing but letting the turn go by
+    Dungeon.play(g, Dungeon.moves(g)[0]);
+    expect(g.stun[at(0, 2)]).toBe(still);
+    expect(Dungeon.burst(g, at(4, 2))).toBe(0); // recharging
+    g.turn = 1;
+  }
+  expect(Dungeon.moves(g).length).toBeGreaterThan(1);
+});
+
+test("the burst comes back after its recharge, not with the chest in hand, and never at nobody", () => {
+  const g = Dungeon.start(room(["..s....", ".......", ".......", ".......", "..Z....", "C..W..D"]));
+  Dungeon.play(g, Dungeon.burst(g, at(4, 2)));
+  const waits: number[] = [];
+  for (let i = 0; i < 4; i++) { Dungeon.play(g, Dungeon.moves(g)[0]); waits.push(g.rest[3]); g.turn = 1; }
+  expect(waits).toEqual([3, 2, 1, 0]);
+  const full = Dungeon.start(room(["..s....", ".......", ".......", ".......", "..Z....", "C..W..D"]));
+  full.chest = at(4, 2);
+  expect(Dungeon.burst(full, at(4, 2))).toBe(0);
+  expect(Dungeon.burst(Dungeon.start(room(["Z......", "C.....D"])), 0)).toBe(0);
+});
+
+test("a raid from before the burst still counts, and a burst can't be made up", () => {
+  expect((raid as any).powers.Z).toBeTruthy();
+  for (const level of LEVELS) expect(Dungeon.check(raid, raids[level], level)).toBe(true);
+  expect(lit.moves.filter((m) => (m & 127) === (m >> 7 & 127) && (m >> 21 & 3) === 2).length).toBeGreaterThan(1); // won with the burst
+  expect(Dungeon.check(raid, lit.moves, lit.level)).toBe(true);
+  const burst = at(9, 6) | at(9, 6) << 7 | 127 << 14 | 2 << 21;
+  expect(Dungeon.check(raid, [burst, ...raids.easy.slice(1)], "easy")).toBe(false);
 });

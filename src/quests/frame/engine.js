@@ -9,7 +9,7 @@ export const Dungeon = (() => {
   const WAR = 1, ARC = 2, WIZ = 3, SKE = 4, NEC = 5, ASS = 6, LICH = 7, UWAR = 8, UARC = 9, UWIZ = 10, USKE = 11, UASS = 12, DRA = 13, BOW = 14; // BOW: the Crossbowman
   const kindOf = p => p < 8 ? p : p < 11 ? p - 7 : p === USKE ? SKE : p >= DRA ? p : ASS;
   const RAISE = [0, UWAR, UARC, UWIZ, USKE, 0, UASS, 0, 0, 0, 0, 0, 0, 0, 0]; // what a fallen piece comes back as
-  const MOVE = 0, SHOOT = 1, LIFT = 2, WAIT = 3; // WAIT: a side with nothing to move lets its turn go by
+  const MOVE = 0, SHOOT = 1, LIFT = 2, WAIT = 3, BURST = 4; // WAIT: a side with nothing to move lets its turn go by. BURST: a hero's power, written down as a LIFT that stays on its own square
 
   const LETTER = { W: WAR, A: ARC, Z: WIZ, s: SKE, n: NEC, a: ASS, L: LICH, G: DRA, x: BOW };
   // doorShut: enemies can't stand in the doorway. fly: how far the Dragon goes.
@@ -30,6 +30,8 @@ export const Dungeon = (() => {
   let GUARDS = [], REACH = {}, HOPS = [];
   let ESCAPE = false, THINGS = [], THING, SHUT, ARMS = -1, FREES = 0, NEED = 0, CREW = 0, ALL = 0, REST = [];
   const has = (g, i) => (g.got >> i & 1) === 1;
+  // The powers of this quest's heroes (see `powers` in dungeons.js), what each square has in view, and whether the enemies know about them.
+  let power = [], view = [], blind = false;
   /** Read a quest's drawing: the walls, the walking distances, the door, the chest and who stands where. */
   function load(quest) {
     open = new Uint8Array(N); cells = []; near = []; HOME = DOOR = -1; const men = [], spots = {};
@@ -52,12 +54,26 @@ export const Dungeon = (() => {
       D[s] = 0; const q = [s];
       for (let i = 0; i < q.length; i++) for (let d = 0; d < 8; d++) { const t = near[q[i]][d]; if (t >= 0 && D[t] === 30) { D[t] = D[q[i]] + 1; q.push(t); } }
     }
+    power = []; view = []; for (const k in quest.powers) power[LETTER[k]] = quest.powers[k]; if (power.length) for (let s = 0; s < N; s++) view.push(open[s] ? sight(s) : null);
     dDoor = dist[DOOR]; dHome = dist[HOME]; now = { quest, men };
     ESCAPE = quest.goal === "everyone"; THING = new Int8Array(N).fill(-1); SHUT = new Int8Array(N).fill(-1); FREES = CREW = 0;
     THINGS = (quest.things ?? []).map(t => ({ ...t, s: spots[t.on][0], cell: t.frees ? spots[t.cell][0] : -1 })); ARMS = THINGS.findIndex(t => t.arms);
     for (const [, p] of men) if (p <= 3) CREW |= 1 << p;
     ALL = CREW; NEED = 0; THINGS.forEach((t, i) => { THING[t.s] = i; if (!t.extra) NEED |= 1 << i; for (const s of spots[t.opens] ?? []) SHUT[s] = i; if (t.frees) { SHUT[t.cell] = i; FREES |= 1 << i; ALL |= 1 << LETTER[t.frees]; } });
     plan(); post(quest.guards ?? []);
+  }
+  /** How far every square is that a light on s reaches in a straight line, any way at all. Stone stops it, pieces don't. 99: out of view. */
+  function sight(s) {
+    const far = new Uint8Array(N).fill(99), r = s / WIDE | 0, c = s % WIDE;
+    for (const t of cells) {
+      const dr = (t / WIDE | 0) - r, dc = t % WIDE - c; let clear = true;
+      for (let i = 1; i < 40 && clear; i++) { // 40 looks along the line. One that only brushes the edge of a square goes past
+        const y = r + dr * i / 40, x = c + dc * i / 40, a = Math.round(y), b = Math.round(x);
+        if (Math.abs(y - a) <= .46 && Math.abs(x - b) <= .46 && !open[a * WIDE + b]) clear = false;
+      }
+      if (clear) far[t] = Math.max(Math.abs(dr), Math.abs(dc));
+    }
+    return far;
   }
 
   /** The guards and their rounds. A round is a list of squares; between two in a line he walks the ones in between. If it doesn't end next to where it starts, he walks back the way he came. */
@@ -175,15 +191,16 @@ export const Dungeon = (() => {
   /** Nobody between the Crossbowman and who he aims at? */
   function clear(g, s, h) { for (let d = 0; d < 8; d += 2) for (let t = near[s][d], i = 1; t >= 0 && i <= RULES.bolt; t = near[t][d], i++) { if (t === h) return true; if (g.b[t]) break; } return false; }
 
-  const fresh = () => ({ b: new Uint8Array(N), dead: new Uint8Array(N), chest: 0, face: 0, uface: 4, turn: 0, lifted: 0, got: 0, out: 0, men: new Int8Array(MOST * 6).fill(-1) });
+  // stun: how many of its next turns each enemy misses. rest: turns until each hero (by kind) can use its power again.
+  const fresh = () => ({ b: new Uint8Array(N), dead: new Uint8Array(N), stun: new Uint8Array(N), rest: new Uint8Array(4), chest: 0, face: 0, uface: 4, turn: 0, lifted: 0, got: 0, out: 0, men: new Int8Array(MOST * 6).fill(-1) });
   /** A level can have its own drawing, guards and rooms: see levels in dungeons.js. */
   const whole = new WeakMap(), drawn = (quest, level) => { const own = quest.levels?.[level]; if (!own) return quest; if (!whole.has(own)) whole.set(own, { ...quest, ...own }); return whole.get(own); };
   function start(quest, level) {
     const q = drawn(quest, level); if (now?.quest !== q) load(q);
-    const g = fresh(); g.chest = HOME; for (const [s, p] of now.men) g.b[s] = p;
+    const g = fresh(); g.chest = HOME; for (const [s, p] of now.men) g.b[s] = p; power.forEach((w, p) => { g.rest[p] = w.first; });
     GUARDS.forEach((w, i) => { g.b[w.walk[0]] = w.p; g.men.set([w.walk[0], 0, ROUND, 0, 0, 0], i * 6); g.men[i * 6 + 4] = ahead4(i, 0); }); return g;
   }
-  function copyTo(a, z) { z.b.set(a.b); z.dead.set(a.dead); z.chest = a.chest; z.face = a.face; z.uface = a.uface; z.turn = a.turn; z.lifted = a.lifted; z.got = a.got; z.out = a.out; if (GUARDS.length) z.men.set(a.men); return z; }
+  function copyTo(a, z) { z.b.set(a.b); z.dead.set(a.dead); z.stun.set(a.stun); z.rest.set(a.rest); z.chest = a.chest; z.face = a.face; z.uface = a.uface; z.turn = a.turn; z.lifted = a.lifted; z.got = a.got; z.out = a.out; if (GUARDS.length) z.men.set(a.men); return z; }
   const clone = g => copyTo(g, fresh());
   /** Would piece p, on the chest's square s, be carrying it? Not an enemy on the chest's own square, and never the Dragon. */
   const holds = (p, s) => p > 0 && (p <= 3 || p !== DRA && s !== HOME);
@@ -200,7 +217,8 @@ export const Dungeon = (() => {
   const ALLWALK = 127 << 14 | 3 << 21;
   // A move is one number: from, to, square in between (127 = none), what it is, and the way it ends up facing.
   const enc = (f, t, m, k, d) => f | t << 7 | m << 14 | k << 21 | d << 23;
-  const dec = m => ({ from: m & 127, to: m >> 7 & 127, mid: (m >> 14 & 127) === 127 ? -1 : m >> 14 & 127, kind: m >> 21 & 3, dir: m >> 23 & 7 });
+  const isBurst = m => (m >> 21 & 3) === LIFT && (m & 127) === (m >> 7 & 127);
+  const dec = m => ({ from: m & 127, to: m >> 7 & 127, mid: (m >> 14 & 127) === 127 ? -1 : m >> 14 & 127, kind: isBurst(m) ? BURST : m >> 21 & 3, dir: m >> 23 & 7 });
 
   /** Is square t closed? A locked door, the cell behind it, the way out while somebody is still locked in, and to enemies whatever no hero has picked up yet. */
   function closed(g, hero, t) {
@@ -227,7 +245,7 @@ export const Dungeon = (() => {
     return true;
   }
   function movesFrom(g, s, out, capsOnly) {
-    const p = g.b[s], hero = p <= 3, k = kindOf(p), n = near[s];
+    const p = g.b[s], hero = p <= 3, k = kindOf(p), n = near[s]; if (g.stun[s]) return;
     if (p === WAR && ARMS >= 0 && !has(g, ARMS)) { // no sword yet: up to two steps, and he takes nobody
       if (capsOnly) return;
       for (let d = 0; d < 8; d++) if (land(g, true, n[d], d) === 1) out.push(enc(s, n[d], 127, MOVE, d));
@@ -303,14 +321,19 @@ export const Dungeon = (() => {
       }
     }
   }
+  /** The enemies a hero on square s would stun with its power, ready or not. */
+  const lights = (g, s) => { const w = g.b[s] <= 3 && power[g.b[s]]; return w ? cells.filter(t => g.b[t] > 3 && view[s][t] <= w.range) : []; };
+  /** The move for using the power of the hero on s, or 0 while it can't: still recharging, hands full, or nobody to hit. */
+  const burst = (g, s) => !blind && g.b[s] && g.b[s] <= 3 && power[g.b[s]] && !g.rest[g.b[s]] && g.chest !== s && lights(g, s).length ? enc(s, s, 127, LIFT, 0) : 0;
   function moves(g, capsOnly) {
     const out = [], hero = g.turn === 0;
     if (GUARDS.length && !hero) { if (!capsOnly || GUARDS.some((_, i) => g.men[i * 6] >= 0 && g.men[i * 6 + 2] === CHASE)) out.push(ALLWALK); return out; }
     for (const s of cells) { const p = g.b[s]; if (p && (p <= 3) === hero) movesFrom(g, s, out, capsOnly); }
+    if (hero && !capsOnly && power.length) for (const s of cells) { const m = burst(g, s); if (m) out.push(m); }
     if ((!out.length || GUARDS.length) && !capsOnly) out.push(ALLWALK);
     return out;
   }
-  const fall = (g, t) => { const p = g.b[t]; if (p) { g.dead[t] = RAISE[p]; g.b[t] = 0; } };
+  const fall = (g, t) => { const p = g.b[t]; if (p) { g.dead[t] = RAISE[p]; g.b[t] = g.stun[t] = 0; } };
   /** What the quest has coming the first time the chest is lifted, on its square or the nearest free one. */
   function arrive(g) {
     const e = now.quest.onLift; if (!e) return; const spot = e.at[0] * WIDE + e.at[1]; let best = -1;
@@ -322,6 +345,7 @@ export const Dungeon = (() => {
     const f = m & 127, t = m >> 7 & 127, mid = m >> 14 & 127, k = m >> 21 & 3, d = m >> 23 & 7, p = g.b[f];
     const took = GUARDS.length && g.turn === 0 && k === MOVE && (g.b[t] > 3 || mid !== 127 && g.b[mid] > 3); // a sword fight is loud, an arrow isn't
     if (k === WAIT) { if (GUARDS.length && g.turn) rounds(g); }
+    else if (isBurst(m)) { const w = power[p]; for (const s of lights(g, f)) g.stun[s] = w.turns; g.rest[p] = w.recharge + 1; } // the turn it's used on doesn't count
     else if (k === SHOOT) fall(g, t);
     else if (k === LIFT) { g.b[t] = g.dead[t]; g.dead[t] = 0; if (g.b[t] === UWAR) g.uface = 4; }
     else {
@@ -342,6 +366,7 @@ export const Dungeon = (() => {
     // lifted: 0 until a hero has the chest, then it counts the enemies' turns until the guest of honour turns up.
     if (!g.lifted) { if (g.chest !== HOME) g.lifted = 1; }
     else if (g.turn === 1 && g.lifted <= (now.quest.onLift?.after ?? 0) && ++g.lifted > now.quest.onLift.after) arrive(g);
+    if (g.turn === 1 && power.length) { for (const s of cells) if (g.stun[s]) g.stun[s]--; for (let p = 1; p <= 3; p++) if (g.rest[p]) g.rest[p]--; }
     g.turn ^= 1; return g;
   }
   /** The squares an Assassin's move goes through, start and end included. A strike only keeps its second square. */
@@ -372,6 +397,7 @@ export const Dungeon = (() => {
   function hash(g) {
     h1 = (g.turn ? 12345 : 0) ^ g.lifted * 777777 ^ g.got * 1234567 ^ g.out * 7654321; h2 = g.turn ? 54321 : 0; let z;
     for (const s of cells) { const p = g.b[s], q = g.dead[s]; if (p) { z = Z[s * 30 + (p === BOW ? 28 : p)]; h1 ^= z[0]; h2 ^= z[1]; } if (q) { z = Z[s * 30 + 12 + q]; h1 ^= z[0]; h2 ^= z[1]; } }
+    if (power.length) { for (const s of cells) if (g.stun[s]) { z = Z[s * 30 + 28]; h1 = Math.imul(h1 ^ z[0], g.stun[s] * 2 + 1); h2 ^= z[1] >>> g.stun[s]; } for (let p = 1; p <= 3; p++) { h1 ^= g.rest[p] * 7919 * p; h2 ^= g.rest[p] * 104729 * p; } }
     if (GUARDS.length) for (let i = 0; i < GUARDS.length * 6; i++) { h1 = Math.imul(h1 ^ g.men[i] + 7, 16777619); h2 = Math.imul(h2 ^ g.men[i] + 3, 1566083941); }
     z = Z[Math.max(0, g.chest) * 30]; h1 ^= z[0]; h2 ^= z[1]; z = Z[g.face * 30 + 26]; h1 ^= z[0]; h2 ^= z[1]; z = Z[g.uface * 30 + 27]; h1 ^= z[0]; h2 ^= z[1];
   }
@@ -385,14 +411,15 @@ export const Dungeon = (() => {
   // How well the enemies play. depth: turns looked ahead. slack: how much worse than the best a move may be.
   // ass: how many turns the Assassin looks ahead, on his own (see plot). Without it he slips like the rest.
   // cover: his friends step in when leaving him alone would cost this much more.
-  const LEVELS = { easy: { depth: 2, slack: 140 }, normal: { depth: 2, slack: 40, ass: 5, assMs: 1500 }, hard: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } };
+  const LEVELS = { easy: { depth: 2, slack: 140 }, normal: { depth: 2, slack: 40, ass: 5, assMs: 1500 }, hard: { depth: 2, slack: 0, ass: 5, assMs: 2000, cover: 250 },
+    impossible: { depth: 4, slack: 0, ms: 2000, ass: 5, assMs: 2000, cover: 150 } };
   /** How good the position is for the heroes. */
   function score(g) {
     if (ESCAPE) return scoreEscape(g);
     let v = 0, n = 0, nearHero = 30, nearFoe = 30; const c = g.chest, bc = g.b[c], held = carrier(g);
-    for (const s of cells) {
+    for (const s of cells) { // a hero whose power is ready is worth 25 more
       const p = g.b[s]; if (!p) continue; v += p > 3 ? WORTH[p] * w.kill : WORTH[p];
-      if (p <= 3) { heroAt[n++] = s; if (dist[s][c] < nearHero) nearHero = dist[s][c]; } else if (dist[s][c] < nearFoe) nearFoe = dist[s][c];
+      if (p <= 3) { if (power[p] && !g.rest[p] && !blind) v += 25; heroAt[n++] = s; if (dist[s][c] < nearHero) nearHero = dist[s][c]; } else if (dist[s][c] < nearFoe) nearFoe = dist[s][c];
     }
     v += w.few[n]; if (now.quest.onLift && g.lifted <= now.quest.onLift.after) v += WORTH[LETTER[now.quest.onLift.piece]]; // it's coming, so lifting the chest isn't worse for it
     const far = dDoor[c], way = dDoor[HOME], out = held >= 0 && bc <= 3; // far: steps from the chest to the door
@@ -518,7 +545,11 @@ export const Dungeon = (() => {
     return then && best.value + then.value > cover ? best : mate;
   }
   /** Could the enemies have played m here, on this level? The same thinking as plot, with every choice it leaves open. */
-  function might(g, m, { ass, assMs, cover, ms, ...how }, avoid) {
+  function might(g, m, how, avoid) {
+    if (could(g, m, how, avoid)) return true; if (!power.length) return false;
+    blind = true; try { return could(g, m, how, avoid); } finally { blind = false; } // a raid begun before its heroes had powers: those enemies didn't reckon with them
+  }
+  function could(g, m, { ass, assMs, cover, ms, ...how }, avoid) {
     const all = new Set(), his = x => kindOf(g.b[x & 127]) === ASS && g.b[x & 127] > 3; think(g, { ...how, avoid, all }); if (all.has(m)) return true;
     if (!ass || !cells.some(s => kindOf(g.b[s]) === ASS && g.b[s])) return false;
     if ([...all].some(his)) { think(g, { ...how, avoid, all, skip: his }); if (all.has(m)) return true; }
@@ -542,7 +573,7 @@ export const Dungeon = (() => {
     return plot(g, LEVELS[level], avoid)?.move ?? null;
   }
   const key = g => { hash(g); return h1 + "," + h2; };
-  return { DR, DC, WIDE, N, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, MOVE, SHOOT, LIFT, WAIT, kindOf,
-    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
-    get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s] };
+  return { DR, DC, WIDE, N, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, MOVE, SHOOT, LIFT, WAIT, BURST, kindOf,
+    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
+    get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], sees: (s, t) => view[s]?.[t] ?? 99 };
 })();

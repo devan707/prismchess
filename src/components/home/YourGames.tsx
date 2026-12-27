@@ -58,7 +58,7 @@ export function YourGames({ matches, recent, signedIn }: { matches: Match[]; rec
   const alone = count === 1;
   return (
     <Section title="Your games" to={signedIn ? "/multiplayer" : undefined}>
-      <Row>
+      <Row wide={alone ? undefined : "lg:grid-cols-6"}>
         {going.map(({ m, line, mine }) => (
           <Link
             key={m.id}
