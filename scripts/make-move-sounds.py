@@ -23,10 +23,12 @@ def gust(rnd, seconds, low, high, peak=0.4):
 def step_stone(rnd):
     """A block of stone set down: a low thump, a knock you hear on a phone too, then grit."""
     out = quiet(0.5)
-    add(out, ring(105, 0.055, bend=-260), 0, 1.0)
-    add(out, knock(rnd, 2.2), 0, 0.75)
+    add(out, ring(120, 0.045, bend=-260), 0, 0.45)
+    for f, d, g in ((330, 0.045, 0.9), (505, 0.032, 0.7), (870, 0.018, 0.45)):
+        add(out, ring(f, d), 0, g)
+    add(out, knock(rnd, 0.5), 0, 0.5)
     n = int(RATE * 0.2)
-    add(out, noise(rnd, 0.2, 180, 1300) * np.exp(-np.arange(n) / n * 5), 0, 0.55)
+    add(out, noise(rnd, 0.2, 260, 1500) * np.exp(-np.arange(n) / n * 5), 0, 0.8)
     for _ in range(16):
         at = 0.03 + min(0.25, rnd.exponential(0.07))
         grit = noise(rnd, 0.006, 700, 3600) * np.linspace(1, 0, int(RATE * 0.006)) ** 2
