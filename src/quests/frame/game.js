@@ -51,11 +51,12 @@ function replay(list) {
 // ---- Drawing ----
 const at = s => ({ left: s % 11 * CELL + "%", top: (s / 11 | 0) * CELL + "%" });
 const isStone = (r, c) => QUEST.map[r]?.[c] === "#", onMap = (r, c) => (QUEST.map[r]?.[c] ?? " ") !== " ";
+const inRoom = (r, c) => !!QUEST.rooms?.some(q => r >= q.from[0] && r <= q.to[0] && c >= q.from[1] && c <= q.to[1]);
 function drawFloor() {
   let h = "";
   for (let r = 0; r < 11; r++) for (let c = 0; c < 11; c++) {
     const s = r * 11 + c, k = `--k:${20 + (r * 7 + c * 13) % 5 * 15}%`;
-    if (D.isOpen(s)) { h += `<button class="sq ${s === D.DOOR ? "door" : (r + c) % 2 ? "light" : "dark"}${s === D.HOME ? " home" : ""}" data-s="${s}"></button>`; continue; }
+    if (D.isOpen(s)) { h += `<button class="sq ${s === D.DOOR ? "door" : (r + c) % 2 ? "light" : "dark"}${s === D.HOME ? " home" : ""}${inRoom(r, c) ? " cell" : ""}" data-s="${s}"></button>`; continue; }
     if (onMap(r, c)) { h += `<button class="sq ${isStone(r, c - 1) || isStone(r, c + 1) ? "wall" : "dark pillar"}" style="${k}" data-stone aria-label="Stone"></button>`; continue; }
     const beside = [-1, 0, 1].some(a => [-1, 0, 1].some(b => onMap(r + a, c + b)));
     h += `<div class="${beside ? "rock" : ""}${beside && (s === D.DOOR - 1 || s === D.DOOR + 1) ? " flame" : ""}" style="position:relative;${k}"></div>`;
@@ -64,7 +65,7 @@ function drawFloor() {
 }
 /** The cells: a wall above and below, bars along the front, with a gap for the door. */
 function bars() {
-  let h = ""; const inside = (r, c) => QUEST.rooms.some(q => r >= q.from[0] && r <= q.to[0] && c >= q.from[1] && c <= q.to[1]), put = (cls, r, c) => { h += `<b class="edge ${cls}" style="left:${c * CELL}%;top:${r * CELL}%"></b>`; };
+  let h = ""; const inside = inRoom, put = (cls, r, c) => { h += `<b class="edge ${cls}" style="left:${c * CELL}%;top:${r * CELL}%"></b>`; };
   for (const { from, to, door } of QUEST.rooms ?? []) {
     for (let c = from[1]; c <= to[1]; c++) { put("flat", from[0], c); if (!inside(to[0] + 1, c)) put("flat", to[0] + 1, c); }
     for (let r = from[0]; r <= to[0]; r++) for (const [c, x] of [[from[1] - 1, from[1]], [to[1] + 1, to[1] + 1]]) if (D.isOpen(r * 11 + c) && !(r === door[0] && Math.abs(c - door[1]) === 1)) put("up", r, x);
@@ -126,7 +127,7 @@ function draw() {
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", level === "hard" && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? FIRST], carrying = p && held === me;
   const pic = p ? PIC[p] : looking ?? FIRST, short = ESCAPE && p === D.WAR && !armed(V) ? w.bare : ESCAPE && p > 3 && !V.lifted && w.quiet || w.short;
-  $("info").innerHTML = `${face(pic) || "<span></span>"}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
+  $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${p > 7 ? "Raised " : ""}${w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
   $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news;
 }
@@ -140,7 +141,7 @@ function idleEscape() {
   if (!got("opens")) return `${clock}Pick up the loose bar to open your lock`;
   if (!got("frees")) return got("arms") ? "Now free the Archer. Step on his door" : "Get your sword or free the Archer. You choose";
   if (G.lifted) return stage() === 2 ? "Something is coming. Get to the gate!" : "Stay close, and get to the gate!";
-  return got("arms") ? "Get you both out of the gate" : "Get you both out, or get your sword first";
+  return got("arms") ? "Get both of you out of the gate" : "Get both of you out, or get your sword first";
 }
 const idle = () => { if (ESCAPE) return idleEscape(); const c = D.carrier(G), wyrm = D.cells.some(s => G.b[s] === D.DRA); if (c >= 0) return G.b[c] <= 3 ? `Your ${nameOf(G.b[c])} has the chest. ${stage() === 2 ? "Something is coming" : wyrm ? "Get past the dragon!" : "Back to the door!"}` : `The ${nameOf(G.b[c])} is carrying the chest back`; return G.chest !== D.HOME ? "The chest is on the floor. Get it first!" : past.length ? "Your turn" : CLOCK[level] ? `You have ${CLOCK[level] / 60} minutes. Get the chest and bring it back` : "Get the chest and bring it back to the door"; };
 
