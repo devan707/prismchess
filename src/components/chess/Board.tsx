@@ -45,11 +45,14 @@ interface BoardProps {
   allowEnemyInspect?: boolean;
   /** When false, hides the legal-move dots for your own selected piece. */
   showHints?: boolean;
-  /** The piece in hand when the board first shows, so a lesson can point at its moves. */
+  /** The piece in hand when the board first shows, so a lesson can point at its moves.
+   *  Another square later on puts the piece there in hand. */
   startWith?: Square;
+  /** A lesson that waits for the second of two steps: the piece can't stay where it is. */
+  noStay?: boolean;
 }
 
-export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore, startWith }: BoardProps) {
+export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore, startWith, noStay }: BoardProps) {
   const { board: theme, capture } = useLooks();
   const fx = useMoveFx(state, quiet, capture);
   const [selected, setSelected] = useState<Square | null>(startWith ?? null);
@@ -75,6 +78,11 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     return () => setSelected((s) => (s?.r === ph.r && s.c === ph.c ? null : s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.pendingHand?.r, state.pendingHand?.c]);
+
+  useEffect(() => {
+    if (startWith) setSelected(startWith);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWith?.r, startWith?.c]);
 
   // A piece in hand when the turn ends, or when they step back through the game: now it's to look at.
   useEffect(() => {
@@ -264,7 +272,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   const pendingHand = state.pendingHand ?? null;
   const owesStep = !!pendingHand && state.turn === humanColor && !disabled;
-  const staying = useMemo(() => owesStep && mayStay(state), [owesStep, state]);
+  const staying = useMemo(() => owesStep && !noStay && mayStay(state), [owesStep, noStay, state]);
   // Said when they tap somewhere else, or once by itself if they wait a while.
   const saidStep = useRef(false);
   const sayStep = () => {
