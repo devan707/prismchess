@@ -214,6 +214,23 @@ const SLOW = `<script>(() => {
 })()</script>`;
 // Names every square for a browser that is driven by words. On after /try?squares=1, for that browser only.
 const SQUARES = `<script>setInterval(()=>{for(const g of document.querySelectorAll("div.isolate.grid")){const n=(g.style.gridTemplateColumns.match(/\\d+/)||[0])[0]|0,k=[...g.children].slice(0);if(!n)continue;const rows=(g.style.gridTemplateRows.match(/\\d+/)||[0])[0]|0;k.slice(0,n*rows).forEach((e,i)=>{if(!e.title)e.title="at "+"abcdefghijklmnop"[i%n]+(rows-Math.floor(i/n))})}},300)</script>`;
+// Fingers for a browser that has none. On after /try?fingers=1, for that browser only. One command a line, x and y from 0 to 1 over the 3D board:
+// down id x y | go id x y ms | up id | tap x y | pinch x y from to ms | wheel x y delta times ctrl
+const FINGERS = `<div style="position:fixed;z-index:2147483001;left:0;top:18px;display:flex"><input id="fg-in" aria-label="Finger commands" style="width:130px;color:#000;background:#fff;font-size:11px"><button id="fg-go" style="background:#fff;color:#000;font-size:11px">Do it</button></div><div id="fg-say" role="note" style="position:fixed;z-index:2147483001;left:0;top:40px;font:10px monospace;color:#ff0;background:#000a;pointer-events:none"></div><script>(()=>{
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),cv=()=>document.querySelector("canvas[aria-label^='The game on a 3D']"),at={};
+const old=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(i){try{old.call(this,i)}catch{}};
+let stopped=0,sent=0;
+const fire=(type,id,x,y,kind="touch")=>{const c=cv(),b=c.getBoundingClientRect();at[id]=[x,y];sent++;const e=new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:100+id,pointerType:kind,button:type==="pointermove"?-1:0,isPrimary:id===1,clientX:b.left+x*b.width,clientY:b.top+y*b.height});c.dispatchEvent(e)};
+const go=async(ids,to,ms)=>{const from=ids.map(i=>at[i]),n=Math.max(1,Math.round(ms/16));for(let k=1;k<=n;k++){ids.forEach((i,j)=>fire("pointermove",i,from[j][0]+(to[j][0]-from[j][0])*k/n,from[j][1]+(to[j][1]-from[j][1])*k/n));await wait(16)}};
+const run=async t=>{for(const line of t.split(";")){const [w,...r]=line.trim().split(/\\s+/),n=r.map(Number);
+if(w==="down")fire("pointerdown",n[0],n[1],n[2]);if(w==="up")fire("pointerup",n[0],...at[n[0]]);if(w==="go")await go([n[0]],[[n[1],n[2]]],n[3]||200);
+if(w==="tap"){fire("pointerdown",1,n[0],n[1]);await wait(40);fire("pointerup",1,n[0],n[1])}
+if(w==="click"){fire("pointerdown",1,n[0],n[1],"mouse");await wait(40);fire("pointerup",1,n[0],n[1],"mouse")}
+if(w==="wait")await wait(n[0]);
+if(w==="pinch"){const [x,y,a,b,ms]=n;fire("pointerdown",1,x-a/2,y);await wait(30);fire("pointerdown",2,x+a/2,y);await go([1,2],[[x-b/2,y],[x+b/2,y]],ms||400);fire("pointerup",2,...at[2]);await wait(40);await go([1],[[at[1][0]+.06,at[1][1]+.03]],60);fire("pointerup",1,...at[1])}
+if(w==="wheel"){const b=cv().getBoundingClientRect();for(let i=0;i<(n[3]||1);i++){const e=new WheelEvent("wheel",{bubbles:true,cancelable:true,deltaY:n[2],ctrlKey:!!n[4],clientX:b.left+n[0]*b.width,clientY:b.top+n[1]*b.height});cv().dispatchEvent(e);stopped+=e.defaultPrevented;await wait(30)}}}
+await wait(500);const v=visualViewport;document.getElementById("fg-say").textContent="events "+sent+", wheel kept from the page "+stopped+", page zoom "+v.scale+", scroll "+scrollY+"/"+(document.documentElement.scrollHeight-innerHeight)+", done "+(++done)};let done=0;
+document.getElementById("fg-go").onclick=()=>run(document.getElementById("fg-in").value)})()</script>`;
 const BANNER = `<div style="position:fixed;z-index:2147483000;left:0;right:0;top:0;pointer-events:none;text-align:center;font:600 11px system-ui"><a href="/try" style="pointer-events:auto;background:#7c3aed;color:#fff;padding:1px 10px;border-radius:0 0 8px 8px;text-decoration:none">Test copy: one tap to start</a></div>`;
 
 // One tap to become a made-up player, so nobody has to type a password on a phone.
@@ -245,15 +262,9 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/", "New: the light and dark switch", "The sun or moon at the top of Home, on a phone and on a computer. One tap switches."],
-  ["/sheet?w=1440&h=900&z=0.66&p=/,/lobby,/v/menagerie-8,/create", "On your phone? Start here", "Four pages as a computer shows them, shrunk to fit your screen. Give them a few seconds."],
-  ["/players?as=1&to=/", "1. Home", "On a computer: the menu is on top, and the games fill the page."],
-  ["/players?as=out&to=/", "2. Home for a first visit", "The words and Play stand beside the moving board."],
-  ["/players?as=1&to=/lobby", "3. Play", "Open challenges beside Classic Chess, and every signature game at once."],
-  ["/players?as=1&to=/v/menagerie-8", "4. A game's page", "A large board on the left, everything else beside it."],
-  ["/players?as=1&to=/start?game=builtin:menagerie-8", "5. Starting a game", "The choices on the left, looks and Play beside them."],
-  ["/players?as=1&to=/create", "6. Create", "All the templates in one view."],
-  ["/players?as=1&to=/discover", "7. Community", "Feed, Games, Pieces and Forum."],
+  ["/try?g=3d", "1. Pinch the 3D board", "Two fingers closer or back out, and both together to slide along. On a computer, turn the wheel."],
+  ["/try?g=3dtake", "2. A big capture", "Pinch in first, then tap your Rook next to the King, and take the Queen."],
+  ["/try?g=3dmate", "3. One move from checkmate", "Pinch in first, then take the Rook to the last row."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
@@ -410,6 +421,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/try" && u.searchParams.get("fingers")) return new Response("ok", { headers: { "set-cookie": "fingers=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
     if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "Dragon Duel", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wDb1", "bKg8", "bPa7", "bDb8"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "Dragon Duel" } });
@@ -459,7 +471,7 @@ Bun.serve<WsData>({
     const slow = u.searchParams.get("slow") ?? (/slow=(\d)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "0");
     if (slow === "1") return new HTMLRewriter().on("body", { element(el) { el.append(BANNER + SLOW, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
     const named = (req.headers.get("cookie") ?? "").includes("squares=1");
-    return new HTMLRewriter().on("body", { element(el) { el.append(named ? BANNER + SQUARES : BANNER, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+    return new HTMLRewriter().on("body", { element(el) { el.append((named ? BANNER + SQUARES : BANNER) + ((req.headers.get("cookie") ?? "").includes("fingers=1") ? FINGERS : ""), { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
   },
   websocket: {
     open(ws) { sockets.add(ws); },
