@@ -246,12 +246,12 @@ const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alie
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
   ["/players?as=2&to=/pieces/new", "1. Make a piece with a power", "Step 3 has the hop and the far end. Step 5 is the power. You're signed in as a made-up player."],
-  ["/try?g=blood", "2. Red Lion", "Once a game, it takes any piece but a king. Tap it, then Take a piece."],
-  ["/try?g=cannon", "3. Old Cannon", "Once a game, it brings back any piece you've lost. Lose your Queen first: take on d8."],
-  ["/try?g=summon", "4. Caller", "Every 5 turns, it summons a Pawn or a Knight. The number on it counts down."],
-  ["/try?g=queen", "5. Queen Finder", "Every 2 turns, it brings back a Queen. Lose your Queen first: take on d7."],
-  ["/try?g=roo", "6. Hopper", "It hops 2 squares when a piece is in front, takes diagonally, and turns into a Knight or a Bishop."],
-  ["/try?g=powers", "7. All five in one game", "Against the computer, on Medium."],
+  ["/players?as=2&to=/try?g=blood", "2. Red Lion", "Once a game, it takes any piece but a king. Tap it, then Take a piece."],
+  ["/players?as=2&to=/try?g=cannon", "3. Old Cannon", "Once a game, it brings back any piece you've lost. Lose your Queen first: take on d8."],
+  ["/players?as=2&to=/try?g=summon", "4. Caller", "Every 5 turns, it summons a Pawn or a Knight. The number on it counts down."],
+  ["/players?as=2&to=/try?g=queen", "5. Queen Finder", "Every 2 turns, it brings back a Queen. Lose your Queen first: take on d7."],
+  ["/players?as=2&to=/try?g=roo", "6. Hopper", "It hops 2 squares when a piece is in front, takes diagonally, and turns into a Knight or a Bishop."],
+  ["/players?as=2&to=/try?g=powers", "7. All five in one game", "Against the computer, on Medium."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
