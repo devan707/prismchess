@@ -41,6 +41,14 @@ export interface Board3D {
   readonly top: number;
   readonly view: [number, number];
   turn(turn: number, tilt: number, soft?: boolean): void;
+  /** Look `by` times closer (less than 1: further off), while what is under one point of the
+   *  picture goes to the other, from 0 to 1 across and down. Never further off than the whole board. */
+  pinch(by: number, x0: number, y0: number, x1?: number, y1?: number): void;
+  /** The whole board again, from the same side. */
+  whole(): void;
+  /** Closer than the whole board. */
+  readonly closer: boolean;
+  /** Back to the player's own side, with the whole board. */
   straighten(): void;
   size(width: number, height: number): void;
   stats(): { ms: number; worst: number; ratio: number; triangles: number; calls: number };
