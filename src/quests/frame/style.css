@@ -168,13 +168,20 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .night .was{background:#8fd3ff3d}
 .night .sq.light{background-image:linear-gradient(#080719a8,#080719a8),url(img/night-light.webp)}.night .sq.dark{background-image:linear-gradient(#080719a8,#080719a8),url(img/night-dark.webp)}
 .night .sq.light.cell{background-image:linear-gradient(#060413c4,#060413c4),url(img/night-light.webp)}.night .sq.dark.cell{background-image:linear-gradient(#060413c4,#060413c4),url(img/night-dark.webp)}
-.night .sq.light.lamplit{background-image:linear-gradient(#e0a03c66,#e0a03c66),url(img/night-light.webp)}.night .sq.dark.lamplit{background-image:linear-gradient(#c98a2c66,#c98a2c66),url(img/night-dark.webp)}
-.lit{box-shadow:inset 0 0 0 1px #ffd97a73}.cones{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.cones g path{fill:url(#glow);stroke:none;opacity:.8}.cones g .hot{opacity:1}
+.night .sq.light.lamplit{background-image:linear-gradient(#0b0a1c8c,#4a350e59),url(img/night-light.webp)}.night .sq.dark.lamplit{background-image:linear-gradient(#0b0a1c8c,#4a350e59),url(img/night-dark.webp)}
+.lit{box-shadow:inset 0 0 0 1px #ffd97a8c}.cones{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.cones g path{fill:url(#glow);stroke:none}.cones g .hot{opacity:1}
 .cones .seek{fill:none;stroke:#bcd8ff;stroke-width:.05;stroke-dasharray:.14 .1}
-#men .lamp{position:absolute;z-index:4;width:40%;height:48%;translate:-50% -50%;overflow:visible;filter:drop-shadow(0 0 5px #ffc545)}.lamp .iron{fill:#d79a3c;stroke:#14100a;stroke-width:1.2}.lamp .ring{fill:none;stroke:#d79a3c;stroke-width:1.8}.lamp .fire{fill:#fff2b8;stroke:#14100a;stroke-width:1.2}
+#men .lamp{position:absolute;z-index:4;width:40%;height:48%;translate:-50% -50%;overflow:visible;filter:drop-shadow(0 0 5px #ffc545)}.lamp .iron{fill:#d79a3c;stroke:#14100a;stroke-width:1.2}.lamp .ring{fill:none;stroke:#d79a3c;stroke-width:1.8}.lamp .glass{fill:#ffe9a0;stroke:#14100a;stroke-width:1.2}.lamp .flame{fill:#ff8a1f;stroke:none}
 .shine .lit{background:#ffe07a80;animation:glow 1.6s ease-in-out infinite}
 .next{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}.next path{fill:#fff;stroke:#14121f;stroke-width:.05;stroke-linejoin:round}
 #men .mark{position:absolute;z-index:5;top:-20%;right:-16%;width:52%;height:52%;overflow:visible;color:#1b1407;stroke-width:3}#men .mark circle{fill:#ffd452;stroke:#14121f;stroke-width:1.6}#men .mark text{font:800 13.5px system-ui,sans-serif;text-anchor:middle;fill:currentColor;stroke:none}#men .mark.lost circle{fill:#cfe2ff}#men .mark.hot{color:#fff}#men .mark.hot circle{fill:#ff4b3a}
 #bar .corner[hidden]{display:none}#bar:has(#wait){grid-template-columns:.7fr 1fr 1fr 1fr}#bar:has(#wait) button.corner{gap:6px;padding:0 4px}#wait svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-height:640px){#bar{padding-top:9px}#bar .corner{min-height:46px}}
 @media (max-height:480px) and (orientation:landscape){#bar{grid-column:1;grid-template-columns:repeat(4,1fr)}#scene.title .cast.cells,#scene.mission .cast.cells{display:none}#scene.mission .face{display:none}#scene.painted .face{max-height:58dvh;width:auto}}
+/* The painted opening */
+#scene.opening{background:#000;padding:0;animation:none}#scene.opening .film{position:relative;width:min(100vw,66.7dvh);aspect-ratio:2/3;overflow:hidden}
+#scene.opening .film img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;will-change:transform,opacity}
+#scene.opening .film:after{content:"";position:absolute;inset:58% 0 0;background:linear-gradient(#0000,#000c 62%,#000e)}#scene.opening .film i{position:absolute;inset:0;background:#000c;opacity:0;z-index:1}
+#scene.opening .film p{position:absolute;inset:auto 6% 7%;z-index:1;max-width:none;margin:0 auto;font:700 clamp(20px,6vw,30px)/1.3 Cinzel,Georgia,serif;color:#f6e8c8;text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0;animation:none}
+#scene.opening h2{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;opacity:0;font-size:clamp(36px,11vw,58px)}
+#scene.opening [data-skip]{position:absolute;right:14px;top:14px;z-index:3;width:auto;min-width:84px;margin:0;background:#0009;color:#fff}
