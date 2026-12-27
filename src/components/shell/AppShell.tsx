@@ -11,6 +11,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { cn } from "@/lib/utils";
 import { BottomTabs } from "./BottomTabs";
 import { BAR, PageBar } from "./PageBar";
+import { ThemeSwitch } from "./ThemeChoice";
 
 const WIDTHS = { narrow: "max-w-xl", normal: "max-w-3xl", wide: "max-w-5xl", full: "max-w-7xl" };
 
@@ -28,6 +29,8 @@ interface AppShellProps {
   width?: keyof typeof WIDTHS;
   /** The large Play button above the tabs. */
   showPlayCta?: boolean;
+  /** The dark and light switch in the top bar. Home has it; the full choice is on More and the profile. */
+  themeSwitch?: boolean;
   /** Asks a player to finish their account or about news. Only on the tab pages,
    *  unless told otherwise. */
   prompts?: boolean;
@@ -36,7 +39,7 @@ interface AppShellProps {
 
 /** The frame around every screen except a running game: a bar at the top, the
  *  page, and the five tabs. */
-export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, prompts = !back, className }: AppShellProps) {
+export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, themeSwitch = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
   return (
     <div className="min-h-dvh text-foreground [--bar:calc(3.5rem+env(safe-area-inset-top))]">
@@ -53,6 +56,7 @@ export function AppShell({ children, title, back, intro, actions, width = "norma
               <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className="h-auto w-32 min-w-0 sm:w-48 [:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125" />
             </Link>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              {themeSwitch && <ThemeSwitch />}
               <NotificationsBell />
               <AdminBadge />
               <UserMenu />
