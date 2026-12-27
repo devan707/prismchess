@@ -49,7 +49,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
           </h1>
           <Prism light={light} />
         </header>
-        <div className="relative z-10 grow [container-type:inline-size]">
+        <div className="relative z-10 -mt-px grow [container-type:inline-size]">
           {/* Under a short map on a tall screen, the country just goes on. */}
           <div aria-hidden className="absolute inset-0 bg-repeat-y" style={{ backgroundImage: `url(${realm.country})`, backgroundSize: "100% auto", backgroundPosition: `left top ${w(-((((2 - map.rows) % 16) + 16) % 16) * RH)}` }} />
           <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(#1f2640,rgb(31_38_64/0.62)_45%,transparent)]" />
