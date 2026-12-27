@@ -23,6 +23,8 @@ import type { ChessSetup } from "@/lib/chess-setup";
 import {
   FIRST_LOOKS, firstBoard, firstGame, gameNameOf, loadFirstPiece, newFirstPiece, pieceDef, pieceName, saveFirstPiece, skipLessons, type FirstPiece,
 } from "@/lib/first-piece";
+import { keepFirstPiece } from "@/lib/keep-first-piece";
+import { did } from "@/lib/levels";
 import { rememberMade } from "@/lib/make-draft";
 import { putOnBoard, startOf } from "@/lib/playable";
 import { savedAsMine } from "@/lib/share-ask";
@@ -214,6 +216,8 @@ function PlayWithIt({ piece, change, go, onSkip }: StepProps) {
       // Back from the game shows what they made, not this lesson.
       await navigate({ to: "/learn", search: { step: 4 }, replace: true });
       startSaved(g, navigate);
+      // The game doesn't wait for this. If it fails, it goes the next time they open the app.
+      void keepFirstPiece().then((kept) => { if (kept) did("You made a piece"); }).catch(() => {});
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     }
@@ -258,7 +262,7 @@ function Made({ piece, game }: { piece: FirstPiece; game: SavedGame }) {
           <div className="space-y-2 text-center">
             <div aria-hidden className="mx-auto flex w-36 justify-center rounded-lg bg-piece-tile py-2 text-[7rem]"><PieceById id={def.id} color="w" def={def} /></div>
             <h1 className="font-display text-2xl font-bold text-balance [overflow-wrap:anywhere]">You made {def.name}</h1>
-            <p className="px-3 text-sm text-muted-foreground text-balance">It's kept on this device, in {game.name}. You'll find it under Create.</p>
+            <p className="px-3 text-sm text-muted-foreground text-balance">{piece.kept ? `It's saved to your account, and ${game.name} is on this device. You'll find both under Create.` : `It's kept on this device, in ${game.name}. You'll find it under Create.`}</p>
           </div>
           <section className="space-y-2">
             <h2 className="title-section">Change something else</h2>

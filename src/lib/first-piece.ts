@@ -21,6 +21,8 @@ export interface FirstPiece {
   savedId?: string;
   /** They skipped the lessons, so nothing offers them again. Help still has them. */
   skipped?: boolean;
+  /** It's on the player's account too. */
+  kept?: boolean;
 }
 
 const KEY = "learn:first-piece";
