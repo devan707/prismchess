@@ -21,7 +21,8 @@ async function music(stage, again) {
     gain.gain.setTargetAtTime(loud(want), room.currentTime, want === 1 ? 1.2 : .25); if (want < 3) music.next = tapes[want + 1] ??= fetch(HOST.music[want + 1]).then(r => r.arrayBuffer()).then(b => room.decodeAudioData(b));
   } catch { tapes[stage] = undefined; playing = null; }
 }
-const LENGTH = [0, 64, 43.6363, 36.923];
+/** How many seconds each loop lasts. A quest with its own music says so itself. */
+const LENGTH = [0, ...(DUNGEONS.find(q => q.id === HOST.quest)?.loops ?? [64, 43.6363, 36.923])];
 document.addEventListener("visibilitychange", () => music(SOUND.stage, true));
 
 // ---- Scenes ----

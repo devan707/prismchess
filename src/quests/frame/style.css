@@ -224,12 +224,14 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .road #men .foe[data-p]:before{content:"";position:absolute;inset:-10%;z-index:-1;border-radius:50%;background:radial-gradient(#cfe4f080,#0000 68%)}.road #men .foe.low[data-p]:before{inset:-22%;background:radial-gradient(#ff4d3dcc,#ff2a1a00 68%)}
 #men .left>img{transform:scaleX(-1)}#men .comes{animation:in .3s both}#men .low>img{scale:1.06 .94;translate:0 3%}
 #men .prey:before{content:"";position:absolute;inset:-6%;border-radius:50%;box-shadow:0 0 0 3px #ff5a45,0 0 12px 4px #ff3b26;animation:breathe 1s ease-in-out infinite}
-#men .fallen>img{transition:transform .3s cubic-bezier(.4,0,1,.6),filter .3s;transform:rotate(82deg) translate(6%,4%);filter:brightness(.6)!important}#men .fallen:after,#men .fallen:before,#men .fallen .arcs{display:none}
 #men .ping:before{content:"";position:absolute;inset:-20%;border-radius:50%;border:3px solid #ffe39a;animation:pinged .5s ease-out both}@keyframes pinged{from{scale:.5;opacity:1}to{scale:1.5;opacity:0}}
 /* Who's outside the view */
 .edge-of{position:absolute;z-index:6;left:50%;translate:-50% 0;display:flex;align-items:center;gap:3px;height:28px;padding:0 12px;border-radius:14px;border:1px solid #ffffff40;background:#0a171ae6;color:#fff;font:700 15px/1 system-ui,sans-serif}.edge-of[hidden]{display:none}.edge-of img{width:22px;height:22px;object-fit:contain}.edge-of svg{width:18px;height:18px}#up{top:-17px}#down{bottom:-17px}.edge-of.hot{border-color:#ff5a45;box-shadow:0 0 10px #ff3b26}
 #power.pass{background:linear-gradient(#ffd98a,#f0a03c);color:#1b1206;border-color:#ffe7b0}
 #board:after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;background:#02060a;opacity:0;transition:opacity .5s}.dark #board:after{opacity:.82}.flash #board:after{background:#f4fbff;opacity:.35;transition:opacity .12s}
+/* The first torch is out: black, and their eyes */
+.blackout{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;stroke:none;overflow:visible;animation:dusk .45s both}.blackout rect{fill:#010305;opacity:.985}.board-dark .edge-of{display:none}.blackout g{opacity:0;animation:dusk .25s both}.blackout path{fill:#ff3b26;filter:drop-shadow(0 0 .12px #ff3b26)}.blackout.over{opacity:0;transition:opacity .18s}@keyframes dusk{from{opacity:0}to{opacity:1}}
+#men .found{animation:found .5s cubic-bezier(.3,1.6,.6,1) both}@keyframes found{from{opacity:0;scale:.2}}
 #scene .wizard{background:radial-gradient(#dff4ffcc,#8ecbff55 40%,#0000 68%)}
 .learning #men .thing.shield:not(.dim),.learning #men .thing.torch:not(.dim){z-index:4}
 .road:has(#toast.on) #say{opacity:0}

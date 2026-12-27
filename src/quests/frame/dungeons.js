@@ -33,22 +33,23 @@
 // More parts, first used in The Road:
 //   wide     how many squares wide the drawing is. A quest that says so can be as tall as it likes, and the view follows the heroes.
 //   T tree  R rock  K wagon   block everybody, like stone.   ~  water: nobody walks on it, arrows and light go over it.
-//   =        a broken bridge. It's whole again once the first hero has fallen, see hunt.
-//   t        a torch beside the road (up to 30). Whoever steps on it lights it. It lights his square and the 8 around it. No hound goes in there
+//   =        a broken bridge. It's whole again once the first torch has gone out, see hunt.
+//   t        a torch that lies there from the start. u: one that only shows once the first has gone out. Up to 30 together. Whoever steps on it lights it. It lights his square and the 8 around it. No hound goes in there
 //            or takes anybody there, and one that's caught in it backs away. Whoever carries it goes one square any way, like a king,
 //            and can't shoot, burst or use his shield. Instead of moving he can hand it to the hero beside him. h: a hound that's there from the start.
+//   held     on a thing: the letter of the enemy who has it. He stands on its square, and it's yours to pick up once he's gone.
 //   gives    on a thing, "shield": the Warrior has no shield until he steps on it. by: the letter of the only hero who can pick it up. extra: you can win without it. got: what it says then.
 //   hunt     a pack that comes after you. Every hound comes one square closer on every enemy turn. Near enough, it crouches, and the turn after it jumps
-//            at whoever is still in reach outside the light. So nothing here is left to chance. The first hero they get isn't lost: `joins` comes out beside
-//            him with a burst of light, he gets back up, the bridge is whole, one torch burns like new, and from then on whoever falls ends the quest.
+//            at whoever is still in reach outside the light. So nothing here is left to chance. Whoever they get ends the quest. When the first torch goes out it's dark for
+//            a moment, and then `joins` comes out beside whoever held it with a burst of light: the bridge is whole and the other torches show up.
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
-//      fuel   how many turns a torch burns. after: how many the one with the Wizard's fire burns, left out: the same.
+//      fuel   how many turns a torch burns.
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
-//      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once.
-//      shore  this many steps from the far bank, or fewer, and the whole pack closes in: one more every turn, up to `most` at once, until the first hero falls.
+//      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once. then, most: the same two after the Wizard's light.
 //      stay   how many hounds stay after the Wizard's light, stunned for `daze` turns. The others run off.
 //   first    under levels: the board for the first steps.
+//   loops    how many seconds each of its three pieces of music lasts, when it has its own (TUNES in page.ts).
 const cells = (left, right, rows) => rows.flatMap((r) => [
   { from: [r, left], to: [r + 1, left + 1], door: [r + 1, left + 1] },
   { from: [r, right], to: [r + 1, right + 1], door: [r + 1, right] },
@@ -289,19 +290,20 @@ export const DUNGEONS = [
     id: "the-road",
     name: "The Road",
     look: "night road",
+    loops: [49.0909, 19.2857, 43.6363],
     goal: "everyone",
     wide: 7,
     // Every word of the story is here and in `words` below, so it can change without touching the game.
     story: {
-      aim: "Keep moving. Get across the river.",
+      aim: "One torch. Many hounds. Keep moving.",
       heading: "Your quest",
-      mission: ["You got out of the castle, and now the Lich King's hounds are after you.", "They fear fire. There are torches along the road, but none of them burns for long.", "Your shield is on a wagon near the river."],
-      light: ["The Wizard", "His light stops the hounds and mends the bridge. Now get all three of you across."],
+      mission: ["You got out of the castle, and now the hounds are after you.", "They fear fire, and you have only one torch. Get as far as you can before it goes out.", "One of the guards who locked you up has your shield. Take it back."],
+      light: ["The Wizard", "His light stuns the hounds, shows you more torches and mends the bridge. Now get all three of you across."], next: "Run! Get to the next torch",
       out: "You're all across!", caught: "The hounds got you",
       wonHead: "You all got across", lostHead: "The hounds got you",
       won: "The river is between you and the hounds, and now there are three of you.",
       late: "The hounds closed in.",
-      lost: "The Wizard's bridge goes dark.",
+      lost: "The Wizard's bridge goes dark.", early: "Stay close to the torch.",
     },
     powers: { Z: { name: "Burst of light", call: "Burst", range: 4, turns: 2, recharge: 6, first: 0 } },
     // Easy's road, with every number of the hunt. Medium and Hard have their own below.
@@ -311,24 +313,27 @@ export const DUNGEONS = [
       "~~=~~~~",
       "~~=~~~~",
       "......T",
-      "T..R...",
-      "t......",
-      "...T..t",
-      ".....SK",
+      "T....R.",
+      "TT.TTTT",
+      "T.S...u",
+      "......K",
       "T.....K",
-      "..T....",
-      "t.....t",
-      "T..R...",
-      "....T..",
-      ".t...t.",
-      "......T",
-      "..T....",
+      "u.R....",
+      "TTTT.TT",
+      "TTTT.TT",
+      ".....u.",
+      "T......",
+      "...R..T",
+      "TT.TTTT",
+      "TT.TTTT",
+      ".......",
+      "T.....T",
       "...t...",
       "..W.A..",
       "T.....T",
     ],
-    things: [{ on: "S", is: "shield", gives: "shield", by: "W", extra: true, got: "Your shield! It points the way you step" }],
-    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 20, reach: 2, far: 9, start: 8, every: 8, cap: 4, stay: 2, daze: 3, shore: 5, most: 10 },
+    things: [{ on: "S", is: "shield", gives: "shield", by: "W", held: "s", extra: true, got: "Your shield! It points the way you step" }],
+    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 18, reach: 2, far: 9, start: 4, every: 4, cap: 4, stay: 2, daze: 4, then: 7, most: 3 },
     levels: {
       normal: {
         map: [
@@ -337,23 +342,28 @@ export const DUNGEONS = [
           "~~~~=~~",
           "~~~~=~~",
           "T......",
-          "...R..T",
-          "......t",
-          "t..T...",
-          "KS.....",
+          ".R....T",
+          "TTTT.TT",
+          "TTTT.TT",
+          "..u.S..",
+          "K......",
           "K.....T",
-          "....T..",
-          "t.....t",
-          "...R..T",
-          "..T....",
-          ".t...t.",
-          "T......",
-          "....T..",
+          "...R...",
+          "TT.TTTT",
+          "TT.TTTT",
+          "TT.TTTT",
+          ".u.....",
+          "......T",
+          "T..R...",
+          "TTTT.TT",
+          "TTTT.TT",
+          "......h",
+          "T.....T",
           "...t...",
           "..A.W..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 16, reach: 2, far: 9, start: 3, every: 4, cap: 7, stay: 2, daze: 3, shore: 5, most: 10 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 14, reach: 2, far: 9, start: 3, every: 3, cap: 6, stay: 2, daze: 3, then: 5, most: 6 },
       },
       hard: {
         map: [
@@ -362,23 +372,29 @@ export const DUNGEONS = [
           "~~=~~~~",
           "~~=~~~~",
           "......T",
-          "T..R...",
-          "t......",
-          "...T...",
-          ".....SK",
+          "T....R.",
+          "TT.TTTT",
+          "TT.TTTT",
+          "TT.TTTT",
+          ".RS.u..",
+          "......K",
           "T.....K",
-          "..T....",
-          "......t",
-          "T..R...",
-          "....T..",
-          ".t.....",
-          "......T",
-          "..T....",
+          "...R...",
+          "TTTT.TT",
+          "TTTT.TT",
+          "TTTT.TT",
+          "......u",
+          "T......",
+          "...R..T",
+          "TT.TTTT",
+          "TT.TTTT",
+          "h......",
+          "T.....h",
           "...t...",
           "..W.A..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 10, reach: 2, far: 9, start: 3, every: 3, cap: 7, stay: 2, daze: 3, shore: 5, most: 10 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 11, reach: 2, far: 9, start: 2, every: 2, cap: 7, stay: 2, daze: 3, then: 3, most: 6 },
       },
       first: {
         map: [
@@ -395,16 +411,16 @@ export const DUNGEONS = [
           "..W.A..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 12, reach: 2, far: 9, start: 99, every: 99, cap: 7, stay: 2, daze: 3, shore: 5, most: 10 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 12, reach: 2, far: 9, start: 99, every: 99, cap: 7, stay: 2, daze: 3, then: 99, most: 8 },
       },
     },
     clock: 8 * 60,
     prizes: { easy: "Bronze shield", normal: "Silver shield", hard: "Gold shield" },
-    tell: { easy: "Torches burn 20 turns. Unlimited take backs.", normal: "Torches burn 16 turns, and twice the hounds. 2 take backs.", hard: "Fewer torches, 10 turns each. 8 minute clock, no take backs." },
+    tell: { easy: "A torch burns 18 turns. Unlimited take backs.", normal: "A torch burns 14 turns, and more hounds come. 2 take backs.", hard: "Fewer torches, 11 turns each. 8 minute clock, no take backs." },
     menu: {
-      easy: "On Easy a torch burns for 20 turns, and you can take back as often as you like.",
-      normal: "On Medium a torch burns for 16 turns, and hounds come twice as fast. You get 2 take backs a game.",
-      hard: "On Hard there are fewer torches, and each one burns for only 10 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
+      easy: "On Easy a torch burns for 18 turns, and you can take back as often as you like.",
+      normal: "On Medium a torch burns for 14 turns, and more hounds come. You get 2 take backs a game.",
+      hard: "On Hard there are fewer torches, and each one burns for only 11 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
     },
     // The first steps, on the board called first above.
     intro: [
@@ -413,23 +429,25 @@ export const DUNGEONS = [
       { on: "hound", say: "A hound! Crouched, it's ready to jump" },
       { on: "go", by: "W", at: [9, 2], say: "Step closer, and the light drives it back" },
       { on: "go", by: "A", at: [7, 1], say: "Now your Archer. Shoot it, 3 squares away" },
-      { on: "shield", say: "Your shield. He needs it on the bridge" },
+      { on: "shield", say: "This guard has your shield. Get beside him" },
       { on: "bridge", say: "The bridge is broken. Someone will come" },
     ],
     guide: [
       "You move one hero, or wait. Then every hound comes one square closer.",
       "A hound that gets near you crouches, and its eyes turn red. On its next turn it jumps at a hero up to 2 squares away.",
       "Step on a torch to light it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around him.",
-      "The number on a torch is how many turns it still burns. So don't stand still, and plan your way to the next one.",
+      "You start with one torch, and its number is how many turns it still burns. When it goes out, the Wizard comes with a flash of light. Then there are more torches ahead, so the further you got, the better.",
       "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. He can't shoot or use his shield. Handing the torch to the hero beside him takes a turn.",
-      "Your shield is on the wagon near the river. Only the Warrior can carry it, and you need it on the bridge.",
-      "The bridge is broken, and once you get to it, the whole pack closes in. When a hound gets a hero for the first time, the Wizard comes. His light gets your hero back on his feet and mends the bridge. From then on, if anyone is caught, it's over.",
+      "A guard on the road has your shield, and you need it on the bridge. He turns to whoever is nearest and strikes the three red squares in front of him. Torchlight doesn't stop him.",
+      "The shield covers his front, so one of you draws his eye while another takes him from the side or from behind. If it isn't the Warrior who takes him, the Warrior still has to pick up the shield.",
+      "In some places the only way through is the road, one behind the other. Work out who goes first, who carries the torch and who goes last.",
+      "If a hound gets anyone, it's over. The bridge is broken until the Wizard comes and mends it.",
       "Get all three across. A Crossbowman shoots down the bridge at the first one in his way. The Warrior's shield stops him, so let the Warrior go first, without a torch.",
       "The bridge is the Wizard's light, so he crosses last.",
     ],
-    who: ["war", "arc", "wiz", "hound", "bow", "torch", "shield", "door"],
+    who: ["war", "arc", "wiz", "hound", "ske", "bow", "torch", "shield", "door"],
     words: {
-      war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", bare: "Up to 2 steps a turn. His shield is on the wagon.", lines: [
+      war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", bare: "Up to 2 steps a turn. A guard has his shield.", lines: [
         "He takes up to 2 steps each turn, 1 square at a time in any direction. He can take an enemy on either step.",
         "Tap a square 2 steps away to go there at once. Or go 1 step, then choose the second, or tap him again to stay there.",
         "Once he has his shield, it points the way he last stepped. No hound or arrow gets past it from the front or from either front corner.",
@@ -446,6 +464,11 @@ export const DUNGEONS = [
         "On his bridge he can also go 1 square at a time.",
         "The bridge is his light, so he has to cross last.",
         "With a torch in his hand he goes 1 square a turn, and his staff stays dark."] },
+      ske: { name: "Guard", short: "He has your shield. He strikes the 3 squares in front of him.", lines: [
+        "He took the shield when he threw your Warrior in the cell. He stands on the road and never leaves his square.",
+        "Every turn he turns to whoever is nearest. If somebody already stands on one of the three squares in front of him, he strikes. A torch doesn't stop him.",
+        "The shield covers those three squares, against swords and arrows. Take him from the side or from behind.",
+        "The Wizard's light stuns him, and then the shield is down."] },
       bow: { name: "Crossbowman", short: "Shoots down the bridge at the first one in his way.", lines: [
         "He stands on the far bank and never leaves it. Every turn he shoots the first hero on the bridge, or right in front of it.",
         "The Warrior's shield stops him, for everyone behind it too.",
@@ -468,7 +491,7 @@ export const DUNGEONS = [
       stone: { name: "Tree or rock", short: "Nobody gets through. It stops arrows too.", lines: [
         "Nobody can walk through trees, rocks or the wagon. Hounds have to go around them too.",
         "They stop arrows and the Wizard's light."] },
-      shield: { name: "Your shield", short: "The Warrior picks it up by stepping on it.", lines: [
+      shield: { name: "Your shield", short: "It's yours again. The Warrior has to step on it.", lines: [
         "Only the Warrior can pick it up. That ends his turn.",
         "It stops hounds and the Crossbowman's arrows from the front, but not while he carries a torch. Without it, the bridge is very hard to cross."] },
     },
