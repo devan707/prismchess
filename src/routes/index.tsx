@@ -5,9 +5,9 @@ import { GameCover } from "@/components/GameCover";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
 import { ComeBack } from "@/components/home/ComeBack";
 import { Doors } from "@/components/home/Doors";
-import { Forum } from "@/components/home/Forum";
 import { GetStarted } from "@/components/home/GetStarted";
 import { HeroClip } from "@/components/home/HeroClip";
+import { Latest } from "@/components/home/Latest";
 import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
 import { NewGames } from "@/components/home/NewGames";
@@ -144,11 +144,11 @@ function Home() {
           {newHere && <FirstPieceCard />}
           {spotlight}
           {players}
+          <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
           <GetStarted progress={mine?.progress ?? null} loading={!known} />
           <AddToHomeScreenCard />
-          <Forum />
           {known && <People people={people} />}
           {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
           <Featured title={next.isNew || special ? "Try something new" : "Featured game"} game={next.game} />
@@ -172,7 +172,7 @@ function Home() {
           {players}
           <WhatsNewCard />
           {!special && <Featured title="Featured game" game={next.game} />}
-          <Forum />
+          <Latest />
           {signature}
           {soon}
         </div>
