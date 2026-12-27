@@ -4,7 +4,8 @@ import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
 import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, type Chapter } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, taleAfter, type Chapter } from "@/quests/realms";
+import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
 const ids = QUESTS.map((q) => q.id);
@@ -107,5 +108,51 @@ test("a realm can be liked and talked about like a quest, and leads to its map",
     expect(oursOf(r.id)).toEqual({ id: r.id, name: r.name, description: r.line });
     expect(pageOf(builtinPost(r))).toBe(`/realms/${r.id}`);
     expect([...BUILTIN_GAMES, ...QUESTS].some((g) => g.id === r.id)).toBe(false); // one id, one thing
+  }
+});
+
+test("some story lies between two quests, comes up once the one before it is won, and holds nothing up", () => {
+  const r = REALMS[0], { tales, stops, legs } = mapOf(r);
+  for (const t of tales) {
+    const to = stops.findIndex((s) => s.quest === t.before), from = stops[to - 1];
+    expect(taleAfter(r, t.tale)?.id).toBe(from.quest);
+    expect(waitsFor(r, t.before, [from.quest])).toBeUndefined();
+    expect(t.row).toBeGreaterThan(from.row);
+    expect(t.row).toBeLessThan(stops[to].row);
+    // Beside the path, never on it.
+    for (const [c, row] of legs[to - 1]) if (Math.abs(row - t.row) < 3) expect(Math.abs(c - t.col)).toBeGreaterThanOrEqual(2);
+  }
+  for (const t of [...tales.map((x) => x.tale), r.beginning!]) expect((TALES as Record<string, { cards: unknown[] }>)[t].cards.length).toBeGreaterThan(0);
+});
+
+test("every story card has a painting that's in the game, short words, and somebody known to say them", () => {
+  const files = new Set(readdirSync("src/quests/frame/img").map((f) => f.replace(/\.\w+$/, "")));
+  for (const p of Object.values(PAINTED)) expect(files.has(p.file)).toBe(true);
+  const cards: Card[] = [];
+  const dig = (x: unknown): void => {
+    if (Array.isArray(x)) return x.forEach(dig);
+    if (!x || typeof x !== "object") return;
+    if ("lines" in x) return void cards.push(x as Card);
+    Object.values(x).forEach(dig);
+  };
+  dig(TALES);
+  expect(cards.length).toBeGreaterThan(20);
+  for (const c of cards) {
+    if (c.pic) expect(PAINTED[c.pic]).toBeTruthy();
+    for (const [who, say = ""] of c.lines) {
+      expect(who === SCENE || who === QUIET || who in SPEAKERS).toBe(true);
+      expect(say.length).toBeLessThan(75);
+      expect(say).not.toMatch(/[—–]|prince\b/);
+    }
+  }
+});
+
+test("a fallen hero never speaks, and a tale still has something to show", () => {
+  const raid = TALES["dungeon-raid"] as { king: unknown }, gate = TALES["the-gate"] as { won: unknown };
+  const heroes = ["princess", "warrior", "wizard"];
+  for (const tale of [raid.king, gate.won]) for (let n = 0; n < 7; n++) {
+    const gone = heroes.filter((_, i) => n & (1 << i)), cards = cardsFor(tale, gone);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const c of cards) for (const [who] of c.lines) expect(gone).not.toContain(who);
   }
 });

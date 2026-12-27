@@ -1,9 +1,10 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import beginning from "@/assets/realms/beginning.webp";
 import fogPicture from "@/assets/realms/fog.webp";
 import prismDark from "@/assets/realms/prism-dark.webp";
 import prismLit from "@/assets/realms/prism-lit.webp";
-import { Check, Lock, MessageSquare } from "@/components/icons";
+import { Check, Lock, MessageSquare, Play } from "@/components/icons";
 import { BackArrow } from "@/components/shell/PageBar";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { HeartButton } from "@/components/social/SocialRow";
@@ -14,11 +15,17 @@ import { openComments, usePost } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 import { useQuestProgress } from "@/quests/progress";
 import { LEVEL_NAMES, LEVELS, questOf, type Level } from "@/quests/quests";
-import { COLS, isOpen, lightOf, mapOf, questsIn, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
+import { COLS, isOpen, lightOf, mapOf, questsIn, taleAfter, taleSeen, rememberSeen, TILT, waitsFor, type Realm, type Square } from "@/quests/realms";
+
+const MapTale = lazy(() => import("./MapTale"));
 
 // The map measures itself in cqw, a hundredth of its own width, so it looks the same on every screen.
 const U = 100 / COLS; // a square's width
 const RH = U * TILT; // and how tall it looks
+/** What a place on the map is called, under its picture. */
+const NAMED = "absolute z-[3] -translate-x-1/2 whitespace-nowrap pb-2 pt-1 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10]";
+const NAME = "block font-display text-[clamp(14px,4.4cqw,18px)] font-bold leading-tight";
+const MAIN = "prism-main on-dark pointer-events-auto flex h-full w-full items-center justify-center rounded-sm px-3 font-display text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
 /** The hardest level won, if any. */
 const bestOf = (levels: Level[] = []): Level | undefined => LEVELS.filter((l) => levels.includes(l)).at(-1);
 const w = (n: number) => `${+n.toFixed(3)}cqw`;
@@ -30,14 +37,22 @@ export function RealmMap({ realm }: { realm: Realm }) {
   const moves = useAnimations();
   const won = questsIn(realm).filter((q) => progress?.won[q.id]?.length).map((q) => q.id);
   const waits = (quest: string) => (progress?.sure ? waitsFor(realm, quest, won, progress.begun) : undefined);
-  const next = progress && map.stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
+  // Some story comes up on its own once, on the way to the quest it leads to. It can be seen again any time.
+  const [telling, setTelling] = useState<string>();
+  const heard = (tale: string) => { const q = taleAfter(realm, tale); return !q || !progress?.sure || won.includes(q.id) ? undefined : q; };
+  const ahead = progress && map.stops.find((s) => !won.includes(s.quest) && !waits(s.quest))?.quest;
+  const tale = progress && map.tales.find((t) => t.before === ahead && !heard(t.tale) && !taleSeen(t.tale));
+  const next = tale ? undefined : ahead;
   const light = lightOf(realm, won);
 
   // A long map opens where the story goes on, or at its end. A short one only moves if that's out of sight.
-  const spot = useRef<HTMLAnchorElement>(null);
+  const spot = useRef<HTMLElement>(null);
+  const at = (here: boolean) => (here ? (e: HTMLElement | null) => { spot.current = e; } : undefined);
   const known = !!progress;
   useEffect(() => { if (known) spot.current?.scrollIntoView({ block: document.documentElement.scrollHeight > innerHeight * 1.5 ? "center" : "nearest" }); }, [known]);
-  const here = next ?? map.stops.at(-1)?.quest;
+  const here = tale?.tale ?? next ?? map.stops.at(-1)?.quest;
+
+  const more = map.fog.at(-1)?.name;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#0c1113] text-[#f3f5f8] [color-scheme:dark]">
@@ -74,7 +89,7 @@ export function RealmMap({ realm }: { realm: Realm }) {
                 // Still there to see, in the dark. The words under it say what opens it.
                 if (waits(s.quest)) return <img key={s.quest} src={src} alt="" draggable={false} width={600} height={Math.round(600 * tall)} className="absolute z-[1] h-auto brightness-[0.42] saturate-[0.35]" style={place} />;
                 return (
-                  <Link key={s.quest} ref={s.quest === here ? spot : undefined} to="/quests/$id" params={{ id: s.quest }}
+                  <Link key={s.quest} ref={at(s.quest === here)} to="/quests/$id" params={{ id: s.quest }}
                     aria-label={`${quest.name}${best ? `, won on ${LEVEL_NAMES[best]}` : ""}`}
                     className="group absolute z-[1] block scroll-mb-44 scroll-mt-20 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     style={place}>
@@ -83,21 +98,57 @@ export function RealmMap({ realm }: { realm: Realm }) {
                   </Link>
                 );
               })}
+              {map.tales.map((t) => {
+                const { src, wide, tall, foot } = t.picture, first = heard(t.tale), size = { width: 340, height: Math.round(340 * tall) };
+                const place = { left: w((t.col + 0.5 - wide / 2) * U), width: w(wide * U), bottom: w((t.row + 1) * RH - 1.5 - (1 - foot) * wide * tall * U) };
+                if (first) return <img key={t.tale} src={src} alt="" draggable={false} {...size} className="absolute z-[1] h-auto brightness-[0.42] saturate-[0.35]" style={place} />;
+                return (
+                  <button key={t.tale} ref={at(t.tale === here)} onClick={() => setTelling(t.tale)} aria-label={t.name} style={place}
+                    className="group absolute z-[1] block scroll-mb-44 scroll-mt-20 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    <img src={src} alt="" draggable={false} {...size}
+                      className={cn("block h-auto w-full transition group-hover:brightness-110 group-active:brightness-90", t === tale && "realm-next", t === tale && moves && "realm-breathes")} />
+                  </button>
+                );
+              })}
+              {realm.beginning && map.stops[0] && (
+                <button onClick={() => setTelling(realm.beginning)} aria-label="How it began"
+                  className="group absolute z-[3] flex flex-col items-center gap-1.5 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10] focus-visible:outline-none"
+                  style={{ left: w((map.stops[0].col < COLS / 2 ? 4.6 : 0.4) * U), width: w(3 * U), top: `calc(100% - ${w((map.stops[0].row + 2.6) * RH)})` }}>
+                  <span className="relative block w-3/5 overflow-hidden rounded-full border-2 border-[#d9c48e] shadow-[0_3px_14px_#000a] group-focus-visible:ring-2 group-focus-visible:ring-white">
+                    <img src={beginning} alt="" draggable={false} width={240} height={240} className="block h-auto w-full transition group-hover:brightness-110" />
+                    <span className="absolute inset-0 grid place-items-center bg-black/25"><Play aria-hidden className="h-1/3 w-1/3 fill-white text-white drop-shadow-[0_1px_4px_#000]" /></span>
+                  </span>
+                  <span className="whitespace-nowrap font-display text-[clamp(13px,3.9cqw,16px)] font-bold leading-tight">How it began</span>
+                </button>
+              )}
               {map.fog.map((f) => <Fog key={f.from} {...f} moves={moves} />)}
+              {map.fog.map((f) => f.name && (
+                <div key={f.name} className={cn(NAMED, "left-1/2 text-[#c3ccd6]")} style={{ bottom: w(((f.from + f.to) / 2) * RH) }}>
+                  <span className={NAME}>{f.name}</span>
+                  <span className="mt-0.5 block text-[13px] leading-tight">Still to come</span>
+                </div>
+              ))}
+              {map.tales.map((t) => {
+                const first = heard(t.tale), look = { left: w((t.col + 0.5) * U), top: `calc(100% - ${w(t.row * RH)})` };
+                return first ? (
+                  <div key={t.tale} className={cn(NAMED, "text-[#c3ccd6]")} style={look}>
+                    <span className={NAME}>{t.name}</span>
+                  </div>
+                ) : <button key={t.tale} tabIndex={-1} aria-hidden onClick={() => setTelling(t.tale)} className={NAMED} style={look}><span className={NAME}>{t.name}</span></button>;
+              })}
               {map.stops.map((s) => {
                 const best = bestOf(progress?.won[s.quest]), first = waits(s.quest);
-                const look = "absolute z-[3] -translate-x-1/2 whitespace-nowrap pb-2 pt-1 text-center [text-shadow:0_1px_3px_#000,0_0_12px_#070a10,0_0_22px_#070a10]";
                 const place = { left: w((s.col + 0.5) * U), top: `calc(100% - ${w(s.row * RH)})` };
-                const name = <span className="block font-display text-[clamp(14px,4.4cqw,18px)] font-bold leading-tight">{questOf(s.quest)!.name}</span>;
+                const name = <span className={NAME}>{questOf(s.quest)!.name}</span>;
                 if (first) return (
-                  <div key={s.quest} className={cn(look, "text-[#c3ccd6]")} style={place}>
+                  <div key={s.quest} className={cn(NAMED, "text-[#c3ccd6]")} style={place}>
                     {name}
                     <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-tight"><Lock className="h-4 w-4" /> Win {first.name} first</span>
                   </div>
                 );
                 // The picture's link says all this already, so the name is only one more place to tap.
                 return (
-                  <Link key={s.quest} to="/quests/$id" params={{ id: s.quest }} tabIndex={-1} aria-hidden className={look} style={place}>
+                  <Link key={s.quest} to="/quests/$id" params={{ id: s.quest }} tabIndex={-1} aria-hidden className={NAMED} style={place}>
                     {name}
                     {best && <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-tight text-[#dfe5ec]"><Check className="h-4 w-4 text-[#a9dfc0]" /> Won on {LEVEL_NAMES[best]}</span>}
                   </Link>
@@ -109,15 +160,18 @@ export function RealmMap({ realm }: { realm: Realm }) {
       </div>
       <div className="pointer-events-none sticky bottom-0 z-20 -mt-24 bg-[linear-gradient(transparent,rgb(12_17_19/0.92)_55%,#0c1113)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-10">
         <div className="mx-auto flex h-13 max-w-[448px] items-center justify-center">
-          {next ? (
-            <Link to="/quests/$id" params={{ id: next }} className="prism-main on-dark pointer-events-auto flex h-full w-full items-center justify-center rounded-sm px-3 font-display text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          {tale ? (
+            <button onClick={() => setTelling(tale.tale)} className={MAIN}>Go to {tale.name.replace(/^The /, "the ")}</button>
+          ) : next ? (
+            <Link to="/quests/$id" params={{ id: next }} className={MAIN}>
               {progress?.begun.includes(next) ? "Carry on" : "Play"} {questOf(next)!.name}
             </Link>
           ) : progress && (
-            <p className="text-[15px] text-[#b8c2cf]">{isOpen(realm) ? "More quests are on the way" : "You won every quest"}</p>
+            <p className="text-[15px] text-[#b8c2cf]">{more ? `${more} is still to come` : isOpen(realm) ? "More quests are on the way" : "You won every quest"}</p>
           )}
         </div>
       </div>
+      {telling && <Suspense><MapTale key={telling} id={telling} onDone={() => { rememberSeen(telling); setTelling(undefined); }} /></Suspense>}
     </div>
   );
 }

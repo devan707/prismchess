@@ -353,12 +353,12 @@ export const Dungeon = (() => {
     g.host[at] = s; g.host[at + UP] = 0; g.host[at + STILL] = 1; g.host[at + COUNT] = Math.max(1, RISE.down - RISE.sooner * g.host[at + FALLS]++);
   }
   /** The Archer's square, or -1. */
-  const prince = g => cells.find(s => g.b[s] === ARC) ?? -1;
+  const princess = g => cells.find(s => g.b[s] === ARC) ?? -1;
   /** How many soldiers could take the hero on h right now. They strike slantwise. */
   function strikers(g, h) { let n = 0; for (let d = 1; d < 8; d += 2) { const s = near[h][d]; if (s >= 0 && g.b[s] > 3 && !g.stun[s] && !shielded(g, h, d)) n++; } return n; }
-  /** What the soldiers like about a position: heroes to strike, being near the Archer, and the squares around him and the gate covered. */
+  /** What the soldiers like about a position: heroes to strike, being near the Archer, and the squares around her and the gate covered. */
   function eager(g) {
-    const A = prince(g), close = dDoor[A], n = strikers(g, A); let v = n ? 34 + 6 * n : 0;
+    const A = princess(g), close = dDoor[A], n = strikers(g, A); let v = n ? 34 + 6 * n : 0;
     for (const s of cells) {
       const p = g.b[s]; if (!p || p === ARC) continue; if (p <= 3) { if (strikers(g, s)) v += lies(g, s) ? 26 : 16; continue; }
       const post = g.host[standing(g, s) * 6 + POST]; v -= post < 0 ? 2.4 * gap(s, A) : .8 * gap(s, A) + .6 * dDoor[s]; if (lies(g, s)) v -= 6;
@@ -389,7 +389,7 @@ export const Dungeon = (() => {
       if (g.host[at + STILL]) g.host[at + STILL] = 0; else if (g.host[at + COUNT]) g.host[at + COUNT]--;
       if (!g.host[at + COUNT] && !g.b[s]) { g.host[at + UP] = 1; g.b[s] = SKE; told?.push(["up", s, i < now.host.length ? 0 : i === now.host.length ? WAR : WIZ]); }
     }
-    if (dDoor[prince(g)] === 1) { T[HELD]++; told?.push(["gate", T[HELD]]); } T[TURNS]++;
+    if (dDoor[princess(g)] === 1) { T[HELD]++; told?.push(["gate", T[HELD]]); } T[TURNS]++;
     return told;
   }
 
@@ -600,7 +600,7 @@ export const Dungeon = (() => {
   /** 1 the heroes won, -1 they lost, 0 still going. */
   function over(g) {
     if (ESCAPE) { // nobody is left behind: one hero lost and it's over
-      if (RISE) return prince(g) < 0 ? -1 : g.tale[HELD] >= RISE.hold ? 1 : 0; if (g.out === ALL) return 1; if (HUNT) { let on = g.out; for (const s of cells) if (g.b[s] && g.b[s] <= 3) on |= 1 << g.b[s]; const crew = g.tale[ACT] < 2 ? CREW : ALL; return (on & crew) === crew ? 0 : -1; } let here = g.out, crew = CREW; for (const s of cells) if (g.b[s] && g.b[s] <= 3) here |= 1 << g.b[s];
+      if (RISE) return princess(g) < 0 ? -1 : g.tale[HELD] >= RISE.hold ? 1 : 0; if (g.out === ALL) return 1; if (HUNT) { let on = g.out; for (const s of cells) if (g.b[s] && g.b[s] <= 3) on |= 1 << g.b[s]; const crew = g.tale[ACT] < 2 ? CREW : ALL; return (on & crew) === crew ? 0 : -1; } let here = g.out, crew = CREW; for (const s of cells) if (g.b[s] && g.b[s] <= 3) here |= 1 << g.b[s];
       for (let i = 0; i < THINGS.length; i++) if (THINGS[i].frees && has(g, i)) crew |= 1 << LETTER[THINGS[i].frees];
       return (here & crew) === crew ? 0 : -1;
     }

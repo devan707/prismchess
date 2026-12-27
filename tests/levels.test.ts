@@ -28,7 +28,7 @@ test("the game and the database give the same badges for the same things", () =>
 });
 
 test("every badge is known to the database, once, with a picture that exists", () => {
-  const all = sql + readFileSync("supabase/migrations/20261225190000_badges.sql", "utf8") + readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8") + readFileSync("supabase/migrations/20261228010000_the_escape.sql", "utf8") + readFileSync("supabase/migrations/20261228020000_crystal_chest.sql", "utf8") + readFileSync("supabase/migrations/20261228030000_the_road.sql", "utf8");
+  const all = sql + readFileSync("supabase/migrations/20261225190000_badges.sql", "utf8") + readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8") + readFileSync("supabase/migrations/20261228010000_the_escape.sql", "utf8") + readFileSync("supabase/migrations/20261228020000_crystal_chest.sql", "utf8") + readFileSync("supabase/migrations/20261228060000_the_road.sql", "utf8") + readFileSync("supabase/migrations/20261228080000_the_gate.sql", "utf8");
   for (const b of BADGES) expect(all).toContain(`('${b.id}'`);
   expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
   expect(existsSync("src/assets/badges/secret.webp")).toBe(true);

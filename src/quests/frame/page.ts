@@ -4,6 +4,9 @@ import game from "./game.js?raw";
 import land from "./land.js?raw";
 import scenes from "./scenes.js?raw";
 import style from "./style.css?raw";
+import tale from "./tale.js?raw";
+import taleStyle from "./tale.css?raw";
+import tales from "./tales.js?raw";
 import words from "./words.js?raw";
 import { FONTS } from "@/lib/fonts";
 
@@ -14,6 +17,8 @@ const byName = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
 const art = byName(import.meta.glob<string>("./img/*.webp", { eager: true, query: "?url&no-inline", import: "default" }));
 const music = byName(import.meta.glob<string>("./music/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
+/** In the story the Archer is the princess, with a piece of her own. */
+const PRINCESS = Object.fromEntries(Object.entries({ arc: "princess", "big-arc": "big-princess", uarc: "uprincess" }).flatMap(([k, own]) => (art[own] ? [[k, art[own]]] : [])));
 /** The sounds only a quest makes. */
 const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
 /** Which three loops a quest plays (music/<name>-1 to -3). How long they are is `loops` in dungeons.js. */
@@ -39,20 +44,22 @@ export interface QuestHost {
   won: string[];
   /** The picture of each level's chest. */
   chests: Record<string, string>;
+  /** With its story cards (tales.js). Dungeon Raid only has them for somebody who came to it through the story. */
+  tale: boolean;
 }
 
-const script = (code: string) => code.replace(/^export /gm, "");
+const script = (code: string) => code.replace(/^import .*$/gm, "").replace(/^export /gm, "");
 
 /** In the background, so the board never freezes while the enemies think. */
 const WORKER = `${script(engine)}
 self.onmessage = e => self.postMessage({ id: e.data.id, move: Dungeon.answer(e.data.quest, e.data.moves, e.data.level) });`;
 
 export function questPage(host: QuestHost): string {
-  const all = { ...host, art, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
+  const all = { ...host, art: host.tale ? { ...art, ...PRINCESS } : art, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
-  const css = style.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
-  const code = [front, engine, dungeons, words, land, scenes, game].map(script).join("\n");
+  const css = `${style}\n${taleStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
+  const code = [front, engine, dungeons, words, land, tales, tale, scenes, game].map(script).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

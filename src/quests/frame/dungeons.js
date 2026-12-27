@@ -27,7 +27,8 @@
 //   loud     on a thing: it makes a noise, and the nearest guard comes. A sword fight does too. An arrow doesn't.
 //   beam     on a guard: the Crossbowman who never leaves his post. His light is one long line. He aims at whoever ends a turn in it, and shoots if they end the next one there too.
 //   levels   a level's own drawing and guards, in place of the ones above.
-//   faces    the painted portraits for the story: when it opens, once he has his sword, once somebody is free (img/face-*.webp).
+//   faces    the painted portraits for the story: when it opens, and once he has his sword (img/face-*.webp). Its story cards are in tales.js.
+//   told     in a quest that also stands on its own: the lines of `story` that read differently for somebody who comes to it through the story.
 //   shield   false: the Warrior doesn't have his shield here.
 //
 // More parts, first used in The Road:
@@ -91,6 +92,10 @@ export const DUNGEONS = [
       won: "The door slams shut behind you.",
       late: "The door closed with you still inside.",
       lost: "Three more helmets for the Lich King's wall.",
+    },
+    told: {
+      mission: ["The gate is behind you. The chest is at the far end of this dungeon.", "Find it, and bring it back here to the door."],
+      won: "The Prism of Light is yours.",
     },
     // The short intro on the board, see lesson() in game.js. on: what lights up. say: before the tap.
     // then: after a piece is tapped and its squares show. A step without it goes on with the tap.
@@ -191,7 +196,7 @@ export const DUNGEONS = [
       { on: "k", is: "cell", frees: "A", cell: "c" },
     ],
     clock: 6 * 60,
-    faces: { mission: "captive", armed: "sword", freed: "archer" },
+    faces: { mission: "captive", armed: "sword" },
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     // What it says under each level, and in the menu.
     tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards who run after you. 6 minute clock, no take backs." },
@@ -205,17 +210,17 @@ export const DUNGEONS = [
       heading: "Your quest",
       mission: ["You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Archer, and get both of you out of the gate."],
       armed: ["You have your sword", "Now you can attack. Come at the guards from the side."],
-      freed: ["The Archer is free", "His arrows make no noise. Now get your sword, and get out together."],
-      freedLast: ["The Archer is free", "You have your sword. Now get out together."],
-      won: "The Lich King is already on the road, with the treasure and your shield.",
+      freed: "The Archer is free. Her arrows make no noise",
+      freedLast: "The Archer is free. Now get out together",
+      won: "The castle is behind you.",
       late: "The gate is locked for the night.",
       lost: "They put you both back in your cells.",
     },
     // The painted opening, once for every player, and again from How to play. at: seconds. from, to: where the camera looks on the 1080x1350 picture, and how close.
     opening: { title: 14.6, end: 17.2, shots: [
-      { pic: "1-castle", at: 0, from: [540, 675, 1.02], to: [543, 560, 1.17], say: "The Lich King took the castle in the night." },
-      { pic: "2-capture", at: 3.7, from: [540, 640, 1.2], to: [540, 690, 1.03], say: "You are the Warrior who stood in his way." },
-      { pic: "3-cell", at: 7.4, from: [520, 700, 1.02], to: [560, 650, 1.19], say: "At dawn, you join his army of the dead." },
+      { pic: "1-castle", at: 0, from: [540, 675, 1.02], to: [543, 560, 1.17], say: "The castle fell in a single night." },
+      { pic: "2-capture", at: 3.7, from: [540, 640, 1.2], to: [540, 690, 1.03], say: "You are the Warrior who tried to hold it." },
+      { pic: "3-cell", at: 7.4, from: [520, 700, 1.02], to: [560, 650, 1.19], say: "At dawn, you join the army of the dead." },
       { pic: "4-loose-bar", at: 11.1, from: [560, 690, 1.03], to: [600, 640, 1.2], say: "But one bar is loose." },
     ] },
     // go: a real turn, played on the Easy board, which is the same every time. rest: turns go by until no guard is after you.
@@ -253,9 +258,9 @@ export const DUNGEONS = [
         "Tap a square 2 steps away to go there at once. Or go 1 step, then choose the second, or tap him again to stay there.",
         "His shield is gone, so he can be taken from any side."] },
       arc: { name: "Archer", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
-        "He goes 1 square in any direction, and can capture that way.",
-        "He can also jump 2 squares forward, back or sideways, but he can't capture that way.",
-        "Instead of moving, he can shoot a guard 2 or 3 squares away diagonally. He stays where he is, and nobody hears it.",
+        "She goes 1 square in any direction, and can capture that way.",
+        "She can also jump 2 squares forward, back or sideways, but she can't capture that way.",
+        "Instead of moving, she can shoot a guard 2 or 3 squares away diagonally. She stays where she is, and nobody hears it.",
         "The arrow flies over other pieces, but walls, bars and a shield held his way stop it."] },
       ske: { name: "Skeleton guard", short: "Walks his round. He sees only what his lantern lights up.", hunt: "He sees you. He takes you from 1 square away, diagonally.", search: "He can't see you. He goes to where he saw or heard you last, looks around and gives up.", lines: [
         "He walks the same round over and over, one step a turn. He sees only what his lantern lights up.",
@@ -292,8 +297,8 @@ export const DUNGEONS = [
         "Step on it to pick it up. That ends your turn, and then you can open the Archer's cell.",
         "Guards leave it where it is."] },
       cell: { name: "The Archer's cell", short: "Find the key, then step on this door to free the Archer.", lines: [
-        "It's locked until you have the key. Then step on the door and the Archer is free. That ends your turn, and he joins you.",
-        "Guards can't take him while he's locked in."] },
+        "It's locked until you have the key. Then step on the door and the Archer is free. That ends your turn, and she joins you.",
+        "Guards can't take her while she's locked in."] },
     },
   },
   {
@@ -308,8 +313,7 @@ export const DUNGEONS = [
       aim: "One torch. Many hounds. Make every turn count.",
       heading: "Your quest",
       mission: ["You got out of the castle, and now the hounds are after you.", "They fear fire, but your torch won't burn for long. Get to the next one before it goes out.", "And your shield is still missing."],
-      light: ["The Wizard", "His light stuns the hounds, lights the torches and mends the bridge."], next: "Run! Get to the next torch", again: "Your torch burns again. Run!", dead: "The wind blew it out",
-      spot: ["\u201cThat's my shield!\u201d", "\u201cHe took it when he threw me in that cell. I'm getting it back.\u201d"],
+      next: "His light mended the bridge. Run for the next torch!", again: "Your torch burns again, and the bridge is whole. Run!", dead: "The wind blew it out",
       out: "You're all across!", caught: "The hounds got you",
       wonHead: "You all got across", lostHead: "The hounds got you",
       won: "The river is between you and the hounds, and now there are three of you.",
@@ -454,9 +458,9 @@ export const DUNGEONS = [
     guide: [
       "You move one hero, or wait. Then every hound comes one square closer.",
       "A hound that gets near you crouches, and its eyes turn red. On its next turn it jumps at a hero up to 2 squares away.",
-      "Step on a burning torch to take it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around him.",
+      "Step on a burning torch to take it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around.",
       "You start with one burning torch, and its number is how many turns it has left. Get both of you to the next one before it goes out.",
-      "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. He can't shoot or use his shield. Handing the torch to the hero beside him takes a turn.",
+      "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Archer can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn.",
       "A guard on the road has your shield, and you need it on the bridge. Kill him to get it back. He turns to whoever is nearest and strikes the three red squares in front of him. Torchlight doesn't stop him.",
       "The shield covers his front, so one of you draws his eye while another takes him from the side or from behind.",
       "In some places the only way through is the road, one behind the other. Work out who goes first, who carries the torch and who goes last.",
@@ -476,11 +480,11 @@ export const DUNGEONS = [
         "A hound that jumps into the shield is stunned for 2 turns.",
         "With a torch in his hand he goes 1 square a turn, and the shield is down."] },
       arc: { name: "Archer", short: "Steps 1 or jumps 2. Shoots diagonally, 2 or 3 squares away.", lines: [
-        "He goes 1 square in any direction, and can take an enemy that way.",
-        "He can also jump 2 squares forward, back or sideways, but he can't take anyone that way.",
-        "Instead of moving, he can shoot an enemy 2 or 3 squares away diagonally. He stays where he is.",
+        "She goes 1 square in any direction, and can take an enemy that way.",
+        "She can also jump 2 squares forward, back or sideways, but she can't take anyone that way.",
+        "Instead of moving, she can shoot an enemy 2 or 3 squares away diagonally. She stays where she is.",
         "The arrow flies over other pieces and over the river. Trees and rocks stop it.",
-        "With a torch in his hand he goes 1 square a turn, and he can't shoot."] },
+        "With a torch in her hand she goes 1 square a turn, and she can't shoot."] },
       wiz: { name: "Wizard", short: "Any distance diagonally, or straight in jumps of 2.", lines: [
         "He goes any distance diagonally. In a straight line he lands only on every second square, and jumps over the ones in between.",
         "On his bridge he can also go 1 square at a time.",
@@ -502,11 +506,11 @@ export const DUNGEONS = [
         "The shield stops it too, and that stuns it for 2 turns.",
         "Any of your heroes can take it. If you get far enough away, it loses you."] },
       torch: { name: "Torch", short: "Step on it to take it. No hound goes into its light.", cold: "The wind blew it out.", held: "The number is how many turns it still burns.", lines: [
-        "Any hero takes a burning torch by stepping on it. That ends his turn, and from then on he carries it.",
-        "It lights his square and every square around it. No hound goes in there or takes anybody there.",
-        "The number is how many turns it still burns. When it's out, he moves the way he always does again.",
+        "Any hero takes a burning torch by stepping on it. That ends your turn, and from then on that hero carries it.",
+        "It lights that square and every square around it. No hound goes in there or takes anybody there.",
+        "The number is how many turns it still burns. When it's out, the hero moves the usual way again.",
         "Whoever carries it goes 1 square a turn, any way, and can take an enemy that way.",
-        "Instead of moving, he can hand it to a hero right beside him who has none."] },
+        "Instead of moving, a hero can hand it to another one right beside, who has none."] },
       door: { name: "The bridge", short: "It's broken. Nobody gets across yet.", mended: "Get all three across. The Wizard goes last.", lines: [
         "It's the only way over the river, and it's broken in the middle.",
         "A Crossbowman on the far bank shoots at whoever steps on it. The Warrior's shield stops him."], later: [
@@ -529,10 +533,10 @@ export const DUNGEONS = [
     story: {
       aim: "They won't stay down.",
       heading: "Your quest",
-      mission: ["The king went into the dungeon with his soldiers, and none of them came back out.", "The dark wizard turned them. Your Warrior knows every one of these men, and now they guard the gate.", "It opens only for the king's son, your Archer. Get him there, and keep him safe while it opens."],
+      mission: ["The dead guard the way into the mountain.", "Whoever falls here gets up again, unless somebody stands on the bones.", "Get your Archer to the gate, and keep her safe while it opens."],
       out: "The gate is open!", caught: "They have your Archer",
       wonHead: "The gate is open", lostHead: "They have your Archer",
-      won: "The king is somewhere down there.",
+      won: "The way into the mountain is open.",
       late: "There were too many of them, and none of them got tired.",
       lost: "Nobody else can open the gate.",
     },
@@ -618,7 +622,7 @@ export const DUNGEONS = [
       { on: "go", by: "A", at: [1, 6], say: "Now your Archer. Shoot this one from here" },
       { on: "free", say: "Nobody's on him, so he's up in 5 turns" },
       { on: "go", by: "A", at: [1, 4], say: "Get your Archer in front of the gate" },
-      { on: "gate", say: "It opens in 2 more turns. Keep him safe" },
+      { on: "gate", say: "It opens in 2 more turns. Keep her safe" },
       { on: "hero", say: "A hero who falls gets up too, against you" },
     ],
     guide: [
@@ -628,7 +632,7 @@ export const DUNGEONS = [
       "Your Warrior and your Wizard land on whoever they take, so they can hold him down right away. An arrow leaves the bones free, so the count starts.",
       "A soldier who falls again gets up a turn sooner than the last time.",
       "It goes for your heroes too. If your Warrior or your Wizard falls, he gets up as one of them, unless somebody stands on his bones.",
-      "Your Archer opens the gate. End your turn with him on one of the three stone squares in front of it, 3 times in all, or 4 on Hard. They don't have to be in a row.",
+      "Your Archer opens the gate. End your turn with her on one of the three stone squares in front of it, 3 times in all, or 4 on Hard. They don't have to be in a row.",
       "Each time, the bars go up a little and a lamp lights up. When they're all lit, you've won.",
       "If they take your Archer, it's over.",
       "The soldiers near the gate don't go far from it. The others come for your Archer.",
@@ -643,18 +647,17 @@ export const DUNGEONS = [
         "The gold arc is his shield. It points the way he last stepped, and no soldier can take him from the front or from either front corner.",
         "To turn around on the spot, step out and back.",
         "If he falls, he gets up as one of them, unless somebody stands on his bones."] },
-      arc: { name: "Archer", short: "The king's son. Get him to the gate, and don't lose him.", lines: [
-        "He goes 1 square in any direction, and can take a soldier that way.",
-        "He can also jump 2 squares forward, back or sideways, but he can't take anyone that way.",
-        "Instead of moving, he can shoot a soldier 2 or 3 squares away diagonally. He stays where he is, so nobody holds that one down.",
-        "The gate opens only for him. If he's taken, it's over."] },
+      arc: { name: "Archer", short: "The king's daughter. Get her to the gate, and don't lose her.", lines: [
+        "She goes 1 square in any direction, and can take a soldier that way.",
+        "She can also jump 2 squares forward, back or sideways, but she can't take anyone that way.",
+        "Instead of moving, she can shoot a soldier 2 or 3 squares away diagonally. She stays where she is, so nobody holds that one down.",
+        "Only she can open the gate. If she's taken, it's over."] },
       wiz: { name: "Wizard", short: "Any distance diagonally, or straight in jumps of 2.", lines: [
         "He goes any distance diagonally.",
         "He also goes any distance in a straight line, but he lands only on every second square and jumps over the ones in between.",
         "He never leaves the color he started on.",
         "If he falls, he gets up as one of them, unless somebody stands on his bones."] },
       ske: { name: "Soldier", short: "Steps 1 square straight. Takes 1 square diagonally.", lines: [
-        "He was one of the king's men, until the dark wizard turned him.",
         "He steps 1 square forward, back or sideways, and takes a hero 1 square away diagonally.",
         "When he falls he leaves bones, and gets up again after 5 turns. Each time he falls it's a turn less.",
         "The ones at the gate never go far from it. The others come for your Archer."],
@@ -665,7 +668,7 @@ export const DUNGEONS = [
         "If you see your Warrior or your Wizard faintly behind the bones, they're his. He gets up against you."] },
       door: { name: "The gate", short: "Your Archer opens it from the stone squares, 3 turns in all.", hard: "Your Archer opens it from the stone squares, 4 turns in all.", lines: [
         "It opens a little each time your Archer ends your turn on one of the three stone squares in front of it, and is still there after the soldiers move.",
-        "It takes 3 turns in all, or 4 on Hard. If he has to step away, it stays as far open as it is.",
+        "It takes 3 turns in all, or 4 on Hard. If she has to step away, it stays as far open as it is.",
         "Nobody else can open it."] },
       stone: { name: "Rock", short: "Nobody gets through. It stops arrows and light too.", lines: [
         "Nobody can walk through rocks or the cliff.",

@@ -3,10 +3,13 @@ import bell from "@/assets/badges/bell.svg";
 import krampus from "@/assets/badges/krampus.svg";
 import crystalChest from "@/assets/badges/crystal-chest.webp";
 import goldChest from "@/assets/badges/gold-chest.webp";
+import bronzeHelm from "@/assets/badges/bronze-helm.webp";
 import bronzeKey from "@/assets/badges/bronze-key.webp";
 import bronzeShield from "@/assets/badges/bronze-shield.webp";
+import silverHelm from "@/assets/badges/silver-helm.webp";
 import silverKey from "@/assets/badges/silver-key.webp";
 import silverShield from "@/assets/badges/silver-shield.webp";
+import goldHelm from "@/assets/badges/gold-helm.webp";
 import goldKey from "@/assets/badges/gold-key.webp";
 import goldShield from "@/assets/badges/gold-shield.webp";
 import santa from "@/assets/badges/santa.svg";
@@ -91,6 +94,9 @@ export const BADGES: Badge[] = [
   { id: "the-road-easy", name: "Bronze shield", called: "the bronze shield", line: "The Road, Easy", picture: bronzeShield, ...chest },
   { id: "the-road-normal", name: "Silver shield", called: "the silver shield", line: "The Road, Medium", picture: silverShield, ...chest },
   { id: "the-road-hard", name: "Gold shield", called: "the gold shield", line: "The Road, Hard", picture: goldShield, ...chest },
+  { id: "the-gate-easy", name: "Bronze helm", called: "the bronze helm", line: "The Gate, Easy", picture: bronzeHelm, ...chest },
+  { id: "the-gate-normal", name: "Silver helm", called: "the silver helm", line: "The Gate, Medium", picture: silverHelm, ...chest },
+  { id: "the-gate-hard", name: "Gold helm", called: "the gold helm", line: "The Gate, Hard", picture: goldHelm, ...chest },
   { id: "dungeon-raid-easy", name: "Wood chest", called: "the wood chest", line: "Dungeon Raid, Easy", picture: woodChest, ...chest },
   { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest, ...chest },
   { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest, ...chest },

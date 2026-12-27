@@ -1,5 +1,8 @@
 // The screen: the board, taps, the enemies' turns, and the cards that explain things.
-const D = Dungeon, $ = id => document.getElementById(id), QUEST = DUNGEONS.find(q => q.id === HOST.quest), WIDE = QUEST.wide ?? 11, CELL = 100 / WIDE;
+/** A quest that's part of the story reads differently there, see told in dungeons.js. */
+function asTold(q) { return HOST.tale && q.told ? { ...q, story: { ...q.story, ...q.told } } : q; }
+const TALE = HOST.tale ? TALES[HOST.quest] : null;
+const D = Dungeon, $ = id => document.getElementById(id), QUEST = asTold(DUNGEONS.find(q => q.id === HOST.quest)), WIDE = QUEST.wide ?? 11, CELL = 100 / WIDE;
 const PIC = ["", "war", "arc", "wiz", "ske", "nec", "ass", "lich", "uwar", "uarc", "uwiz", "uske", "uass", "dra", "bow", "hound"];
 // ESCAPE: everybody has to get out, there is no chest (see goal in dungeons.js). RUN: what one game of this quest is called.
 // RISE: whoever falls gets up again, and the Archer opens the gate (see goal "gate" in dungeons.js).
@@ -65,7 +68,7 @@ let beat = performance.now(); setInterval(() => {
 }, 100);
 // ---- Keeping the game: the moves so far are the whole game ----
 const SAVE = HOST.save, drawing = () => { const q = FLOOR(); return q.map.join("|") + (RISE ? JSON.stringify([q.rise, q.powers]) : ESCAPE ? JSON.stringify([q.things, q.rooms, q.guards, q.sight, q.quits, q.relief, q.reach, q.raised, q.trails, q.pace, ...(q.hunt ? [q.hunt, q.powers] : [])]) : ""); };
-const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, drawing: drawing(), past, level, used, left: Number.isFinite(left) ? left : null, over: !!done() })); } catch {} };
+const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v: 2, drawing: drawing(), past, level, used, left: Number.isFinite(left) ? left : null, over: !!done(), ...(TALE ? { cards: [...heardOf] } : {}) })); } catch {} };
 function saved() { let s = null; try { s = JSON.parse(localStorage.getItem(SAVE)); } catch {} return s; }
 /** Play a list of moves from the start, stopping at any that isn't allowed. */
 function replay(list) {
@@ -288,7 +291,20 @@ function draw() {
   drawPower(me); $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news === idle() && tellPower() || news;
 }
-let news = "", spotted = false; // has the Warrior seen who has his shield?
+let news = "";
+/** The story cards of this game: the ones it has had, the ones a turn brought that are still to come, and when the last one was. */
+let heardOf = new Set(), due = [], lastCard = -9;
+/** Who has fallen, as the cards call them. */
+const lostOnes = () => ["warrior", "princess", "wizard"].filter((_, i) => !(G.out >> i + 1 & 1) && !D.cells.some(s => G.b[s] === i + 1));
+/** Cards are never two turns in a row, so this is false right after some. */
+const breath = () => past.length - lastCard >= 4;
+async function story(id, everybody) {
+  heardOf.add(id); due = due.filter(x => x !== id); const cards = cardsFor(TALE?.[id], everybody ? [] : lostOnes()); keep();
+  if (cards.length) { lastCard = past.length; await cardScene(cards); }
+}
+const wants = id => { if (TALE?.[id] && !heardOf.has(id) && !due.includes(id)) due.push(id); };
+/** The Lich King has moved, or one of you is near him. */
+const meetsKing = () => { const L = D.cells.find(s => G.b[s] === D.LICH), row = QUEST.map.findIndex(r => r.includes("L")), home = row * WIDE + (QUEST.map[row]?.indexOf("L") ?? 0); return L !== undefined && (L !== home || D.cells.some(s => G.b[s] && G.b[s] <= 3 && D.dist[L][s] <= 4)); };
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
 /** The first torch is nearly out. */
 const dying = V => [1, 2, 3].some(p => D.lamp(V, p) > 0 && D.lamp(V, p) <= 4);
@@ -339,7 +355,7 @@ function idleEscape() {
   const key = has("key");
   if (!has("bar")) return `${clock}Take the loose bar in your cell`;
   if (!has("lock")) return "Pry your door open when the moment is right";
-  if (!got("frees")) return key ? got("arms") ? "Now free the Archer. Step on his door" : "You have the key. The Archer first, or your sword?" : got("arms") ? "Now get the key to the Archer's cell" : "Your sword first, or the key?";
+  if (!got("frees")) return key ? got("arms") ? "Now free the Archer. Step on her door" : "You have the key. The Archer first, or your sword?" : got("arms") ? "Now get the key to the Archer's cell" : "Your sword first, or the key?";
   if (!got("arms")) return "Now get your sword. The gate won't open without it";
   return "Get both of you out of the gate";
 }
@@ -422,16 +438,22 @@ async function commit(n) {
   if (HUNT && !pack && m.kind === D.MOVE && D.TORCHES.includes(m.to) && D.doused(G, G.b[m.to])) toast(SAY.dead);
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
-    if (t?.frees) { draw(); await wait(200); await freedScene(QUEST, PIC[G.b[t.cell]], D.THINGS.every((_, i) => D.has(G, i))); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); await armedScene(QUEST); } else if (t) { hear("sparkle"); toast(t.got ? t.got : t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
+    if (t?.frees) { hear("sparkle"); toast(D.THINGS.every((_, i) => D.has(G, i)) ? SAY.freedLast : SAY.freed); wants("freed"); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); lastCard = past.length; await armedScene(QUEST); } else if (t) { hear("sparkle"); toast(t.got ? t.got : t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
   }
   if (!PATROL && now === 2 && before === 1 || !PATROL && now === 3 && before < 3) { // a new stage of the story
     draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === D.DRA); if (now === 3 && guest) guest.style.visibility = "hidden";
-    await wait(250); if (now === 2) await liftedScene(QUEST); else { await landedScene(QUEST); if (guest) { guest.style.visibility = ""; guest.classList.add("lands"); hear("capture"); await wait(550); } }
+    lastCard = past.length; await wait(250); if (now === 2) await liftedScene(QUEST); else { await landedScene(QUEST); if (guest) { guest.style.visibility = ""; guest.classList.add("lands"); hear("capture"); await wait(550); } }
   }
   const lit = pack?.find(x => x[0] === "light"); if (lit) await lightCame(lit);
-  if (HUNT && pack && SAY.spot && !spotted && !lesson && mended(G) && !D.over(G) && D.keeper(G) && D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= (D.tale(G).turn - D.tale(G).light >= 4 ? 5 : 3))) { spotted = true; draw(); look(D.KEEP); ping(D.KEEP); await wait(900); await spotScene(QUEST, img("ske") + shieldArc(2)); }
+  if (dead?.some(x => x[0] === "up" && !x[2])) wants("risen");
+  if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= (D.tale(G).turn - D.tale(G).light >= 4 ? 5 : 3))) { draw(); look(D.KEEP); ping(D.KEEP); await wait(900); wants("shield"); }
+  if (TALE?.king && !G.turn && meetsKing()) wants("king");
+  if (due.length && !G.turn && !lesson && !D.over(G) && breath()) { // the turn is over, and what brought the card is on the board
+    const id = due[0]; draw(); await wait(id === "late" ? 300 : 650); if (mine !== run) return; await story(id); if (mine !== run) return;
+    if (id === "late") toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
+  }
   busy = false; draw();
-  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? SAY.out ?? (ESCAPE ? "You're both out!" : "You're out!") : SAY.caught ? SAY.caught : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); return ending(end, pack ? (pack.find(x => x[3] === "took")?.[0] ?? "guard").replace("strike", "guard") : told?.some(t => t[3] === 2), pack?.find(x => x[3] === "took")?.[2]); }
+  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? SAY.out ?? (ESCAPE ? "You're both out!" : "You're out!") : SAY.caught ? SAY.caught : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); if (mine !== run) return; if (end > 0 && TALE?.won) { await wait(500); await story("won", !TALE.won.without); if (mine !== run) return; } return ending(end, pack ? (pack.find(x => x[3] === "took")?.[0] ?? "guard").replace("strike", "guard") : told?.some(t => t[3] === 2), pack?.find(x => x[3] === "took")?.[2]); }
   if (G.turn === 1) foes(); else { const all = D.moves(G); if (all.length === 1 && D.dec(all[0]).kind === D.WAIT) commit(all[0]); }
 }
 
@@ -514,7 +536,7 @@ async function lightCame([, held, wiz, stay, gone]) {
   for (const s of [...stay, ...gone]) for (const a of man(s)?.getAnimations() ?? []) a.cancel();
   app.classList.remove("board-dark"); app.classList.add("flash"); night.classList.add("over"); hear("lightning", .6); dog("hound-yelp", .5);
   for (const s of gone) { const el = man(s), [x, y] = mid(s), [a, b] = mid(held), l = Math.hypot(x - a, y - b) || 1; el?.classList.remove("low"); el?.querySelector(".eyes")?.remove(); if (el?.animate && !calm) el.animate([{ translate: "0 0", opacity: 1 }, { translate: `${(x - a) / l * 420}% ${(y - b) / l * 420}%`, opacity: 0 }], { duration: 800, easing: "ease-in", fill: "forwards" }); }
-  if (!calm) await wait(330); await burstShow(wiz); night.remove(); bloom.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); await lightScene(QUEST); toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
+  if (!calm) await wait(330); await burstShow(wiz); night.remove(); bloom.remove(); draw(); app.classList.remove("flash"); const fires = [...$("men").querySelectorAll("[data-thing=torch]")].reverse(); fires.forEach((f, i) => { f.style.animationDelay = `${i * 260}ms`; f.classList.add("found"); }); await wait(300 + fires.length * 260); wants("late");
   try { localStorage.setItem(`${SAVE}:met`, +(localStorage.getItem(`${SAVE}:met`) ?? 0) + 1); } catch {}
 }
 /** Somebody comes in by the gate to take over a round. */
@@ -600,7 +622,7 @@ const close = () => { $("over").innerHTML = ""; send({ open: false }); };
 $("over").addEventListener("click", e => {
   if (e.target === $("over")) { if (!$("over").querySelector(".end")) close(); return; } const b = e.target.closest("[data-do]"); if (!b) return; const [a, v] = b.dataset.do.split(":");
   if (a === "close") close(); if (a === "new") { close(); fresh(); } if (a === "back") { close(); takeBack(); } if (a === "card") card(v, true); if (a === "guide") guide(); if (a === "intro") { close(); startLesson(); } if (a === "film") { close(); watchOpening(); } if (a === "menu") menu();
-  if (a === "level") { if ((CLOCK[v] || PATROL) && v !== level && past.length) { if (!done()) return fromStart(v); if (PATROL) { close(); level = v; return fresh(); } } setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "share") send({ share: level }); if (a === "like") send({ like: true }); if (a === "talk") send({ talk: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
+  if (a === "level") { if ((CLOCK[v] || PATROL) && v !== level && past.length) { if (!done()) return fromStart(v); if (PATROL) { close(); level = v; return fresh(); } } setLevel(v); menu(); } if (a === "over") { close(); level = v; fresh(); } if (a === "sound") { SOUND.open = true; send({ sound: true }); } if (a === "badge") send({ badge: true }); if (a === "on") send({ on: true }); if (a === "share") send({ share: level }); if (a === "like") send({ like: true }); if (a === "talk") send({ talk: true }); if (a === "again") { prize = { state: "saving" }; showPrize(); send({ again: true }); }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("over").querySelector(".end")) close(); });
 const NAME = { easy: "Easy", normal: "Medium", hard: "Hard", impossible: "Impossible" }, CHEST = QUEST.prizes ?? { easy: "Wood chest", normal: "Silver chest", hard: "Gold chest", impossible: "Crystal chest" };
@@ -645,8 +667,8 @@ function card(kind, fromGuide) {
 function ending(won, shot, where = -1) {
   const short = fell => { const [n, who] = [...D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => [D.dist[D.NEXT]?.[s] ?? 0, nameOf(G.b[s])]), ...where >= 0 ? [[D.dist[D.NEXT]?.[where] ?? 0, fell]] : []].sort((a, b) => b[0] - a[0])[0] ?? [0, ""]; return n > 1 && D.torch(G, D.NEXT) + D.blown(G, D.NEXT) >= 0 ? `Your ${who} was still ${n} squares from the next torch.` : ""; }; // how far they got
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), stands = RISE && [D.WAR, D.WIZ].every(p => D.cells.some(s => G.b[s] === p)), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", lost = RISE ? `They took him on turn ${t}. ${SAY.lost}` : ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
-  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${SAY.wonHead ? SAY.wonHead : ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${stands ? "All three of you made it." : ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div><button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
+  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", lost = RISE ? `They took her on turn ${t}. ${SAY.lost}` : ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
+  sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${SAY.wonHead ? SAY.wonHead : ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${stands ? "All three of you made it." : ESCAPE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div>${TALE ? `<button class="btn main" data-do="on">Go on with the story</button>` : ""}<button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
     : `${img(HUNT ? shot === "bolt" ? "bow" : shot === "guard" ? "ske" : "hound" : ESCAPE ? shot ? PIC[D.BOW] : "ske" : "chest")}<h2>${late ? "Time's up" : SAY.lostHead ? SAY.lostHead : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
   $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="rate" role="group" aria-label="Rate ${QUEST.name}"><span>What did you think?</span>${prisms()}</div><div class="word"><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
 }
@@ -727,7 +749,7 @@ async function learn(s) {
   }
   if (IS[now.on](s)) { sel = s; draw(); }
 }
-function fresh() { prize = null; spotted = false; run++; asked++; busy = false; sel = -1; step = null; trail = []; path = null; looking = null; used = 0; wind(); glide.jump = true; seenAt = ""; replay([]); news = idle(); keep(); draw(); }
+function fresh() { prize = null; heardOf = new Set(); due = []; lastCard = -9; run++; asked++; busy = false; sel = -1; step = null; trail = []; path = null; looking = null; used = 0; wind(); glide.jump = true; seenAt = ""; replay([]); news = idle(); keep(); draw(); }
 
 // ---- Talking with the app around it ----
 function send(message) { parent.postMessage({ quest: QUEST.id, ...message }, window.origin); }
@@ -751,5 +773,5 @@ if (ESCAPE) { const bar = document.createElement("div"); bar.id = "bar"; bar.app
   if (PATROL) { const w = document.createElement("button"); w.id = "wait"; w.className = "corner"; w.innerHTML = `<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg><span>Wait</span>`; w.onclick = pause; $("foes").closest(".corner").hidden = !HUNT; $("danger").hidden = HUNT; $("back").before(w); } } // the board fills its corners here
 document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro
-{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : "easy"; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing() && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); } replay(same ? s.past : []); news = idle(); draw();
+{ const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : "easy"; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing() && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); heardOf = new Set(s.cards ?? []); } replay(same ? s.past : []); news = idle(); draw();
   if (done()) fresh(); else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }
