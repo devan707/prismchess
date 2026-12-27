@@ -743,6 +743,7 @@ function drawLesson() {
   $("say").textContent = ""; $("men").classList.toggle("shows", shows);
   for (const e of $("men").children) e.classList.toggle("dim", !(HUNT && e.classList.contains("nightfall")) && !(e.classList.contains("cones") && ["light", "enemy"].includes(now.on)) && !shows && !turn && !(e.dataset.p ? about.some(k => IS[k === "light" ? "enemy" : k](+e.dataset.p)) : now.on === "chest" && "loot" in e.dataset || about.includes(e.dataset.thing) || now.on === "free" && e.classList.contains("bones") && !e.classList.contains("held")));
   const shine = now.on === "light" || turn && !HUNT; $("floor").classList.toggle("shine", shine);
+  if (now.on === "go" && sel >= 0 && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (!IS.go(+b.dataset.s)) for (const u of b.querySelectorAll("u")) u.remove(); // only the square that's meant, so there's one thing to tap
   if (!now.then && now.on !== "light" && !busy) for (const b of $("floor").querySelectorAll("[data-s]")) if (about.some(k => IS[k](+b.dataset.s))) b.insertAdjacentHTML("beforeend", `<i class="here"></i>`);
   const last = lesson.at === QUEST.intro.length - 1, go = shows || !now.then && now.on !== "go" && !(now.on === "rest" && (now.more || busy || D.GUARDS.some((_, i) => after(i))));
   $("lesson").innerHTML = `<p role="status">${shows ? now.then : own.at(-1).say}</p><div><span aria-label="Step ${own.length} of ${all.length}">${all.map((_, i) => `<b${i < own.length ? ` class="on"` : ""}></b>`).join("")}</span>
