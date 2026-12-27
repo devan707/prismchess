@@ -157,7 +157,7 @@ export const TALES = {
       { pic: "long-5", at: 21, from: [540, 627.2, 1.0907], to: [540, 576, 1.1987], say: "The king trusted his brother to guard it." },
     ] },
     cards: [
-      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."], ["king", "Then ride with me, brother. We have a dragon to kill."], ["brother", "I'll bring the dark one. They belong together."]] },
+      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."], ["king", "Then ride with me, brother. We have a dragon to slay."], ["brother", "I'll bring the dark one. They belong together."]] },
       { pic: "yard", lines: [[QUIET]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
       { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },
