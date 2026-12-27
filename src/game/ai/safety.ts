@@ -55,7 +55,7 @@ function moveMaterialGain(state: GameState, m: Move): { gain: number; royalCaptu
     const cdef = state.registry[m.captured.id];
     if (cdef?.royal) royalCapture = true;
   }
-  if (m.kind === "archerShoot") {
+  if (m.kind === "archerShoot" || m.kind === "powerTake") {
     // Archer doesn't move — the shot is a free material gain.
     if (m.captured) gain = valueFor(m.captured.id, state.registry[m.captured.id]);
   } else if (m.juggTrampled && m.juggTrampled.length) {

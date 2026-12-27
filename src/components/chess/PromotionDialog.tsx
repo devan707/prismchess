@@ -8,17 +8,19 @@ interface Props {
   color: Color;
   options: PieceId[];
   registry: Record<PieceId, PieceDef>;
+  /** What is being chosen, when it isn't what a pawn becomes. */
+  title?: string;
   onChoose: (p: PieceId) => void;
   /** Closing the box puts the pawn back, since nothing has been played yet. */
   onCancel: () => void;
 }
 
-export function PromotionDialog({ open, color, options, registry, onChoose, onCancel }: Props) {
+export function PromotionDialog({ open, color, options, registry, title = "Promote pawn", onChoose, onCancel }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-display">Promote pawn</DialogTitle>
+          <DialogTitle className="font-display">{title}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-wrap justify-center gap-3 py-2">
           {options.map((id) => (

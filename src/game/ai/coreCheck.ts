@@ -240,7 +240,7 @@ const TEST_PIECES: PieceDef[] = [
 /** Gives some of the pieces a power, and lets some turn into others on the far side. */
 function withPowers(pieces: PieceDef[]): PieceDef[] {
   const some = (from: PieceId[]) => from.filter(() => rnd() < 0.3);
-  const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
+  const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "M", "T", "H", "Z", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
   return pieces.map((p) => {
     if (p.special || rnd() < 0.5) return p;
     const does = pick(Object.keys(POWERS) as PowerAction[]);

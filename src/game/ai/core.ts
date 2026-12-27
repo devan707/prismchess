@@ -484,7 +484,8 @@ export class Rules {
       turns: null,
       power: null,
       multi: false,
-      value: Math.round(getPiecePoints(id, def) * 100),
+      // The search weighs the power by itself, since it can be ready or used up.
+      value: Math.round(getPiecePoints(id, def.power ? { ...def, power: undefined } : def) * 100),
     };
     this.typeIndex.set(id, this.types.length);
     this.types.push(t);
@@ -1779,12 +1780,13 @@ export class Position {
         code = this.bd[s];
       n = this.genPiece(s, code, R.types[typeOf(code)], out, n, onlyLoud);
     }
-    if (R.hasPower) n = this.genPowers(out, n, onlyLoud);
+    // Left out of the quick look at captures: `Brain` counts what a ready power is worth instead.
+    if (R.hasPower && !onlyLoud) n = this.genPowers(out, n);
     if (!onlyLoud) n = this.genDrops(out, n);
     return n;
   }
 
-  private genPowers(out: Int32Array, n: number, loud: boolean): number {
+  private genPowers(out: Int32Array, n: number): number {
     const R = this.R,
       us = this.stm,
       bd = this.bd,
@@ -1803,8 +1805,9 @@ export class Position {
         }
         continue;
       }
-      if (loud) continue;
       for (const type of power.types) {
+        // A maker can allow more than anyone could look through.
+        if (n + reach.length > out.length) return n;
         if (power.kind === K_PRETURN && this.lost[us * 64 + type] <= 0) continue;
         const B = R.types[type];
         const walks = B.special === S_PAWN || B.special === S_SHIFTER || !!B.turns;

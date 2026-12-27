@@ -25,14 +25,19 @@ export const SELF = "self";
 
 interface ActionInfo {
   kind: MoveKind;
-  /** On the button and in the piece maker. */
+  /** In the piece maker. */
   label: string;
+  /** On the button beside the piece. */
+  button: string;
+  /** Beside its name, in a word or two. */
+  short: string;
   /** With the pieces it is about, as in "take any piece" or "bring back a Queen". */
   verb: string;
   /** What it does when it names no pieces. */
   any: string;
-  /** What the board is waiting for once the power is picked. */
+  /** What the board is waiting for once the power is picked, and what it says with nowhere to go. */
   ask: string;
+  none: string;
   /** Puts a piece on an empty square, where the others act on a piece. */
   brings: boolean;
   starts: Omit<Power, "does">;
@@ -42,27 +47,36 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
   take: {
     kind: "powerTake",
     label: "Take a piece",
+    button: "Take a piece",
+    short: "Takes",
     verb: "take",
     any: "any piece",
-    ask: "Tap a piece to take",
+    ask: "Tap a piece to take it.",
+    none: "There's nothing in reach to take right now.",
     brings: false,
     starts: { reach: "anywhere", every: 0 },
   },
   return: {
     kind: "powerReturn",
     label: "Bring back a lost piece",
+    button: "Bring one back",
+    short: "Brings back",
     verb: "bring back",
     any: "any piece you've lost",
-    ask: "Tap a square to bring a piece back",
+    ask: "Tap a square to bring a piece back.",
+    none: "There's no lost piece to bring back here right now.",
     brings: true,
     starts: { reach: "next", every: 0 },
   },
   summon: {
     kind: "powerSummon",
     label: "Summon a new piece",
+    button: "Summon",
+    short: "Summons",
     verb: "summon",
     any: "a piece",
-    ask: "Tap a square to summon a piece",
+    ask: "Tap a square to summon a piece there.",
+    none: "There's no free square in reach right now.",
     brings: true,
     starts: { reach: "next", every: 5, pieces: ["P"] },
   },
@@ -94,6 +108,13 @@ export const MAX_EVERY = 29;
 
 export const everyLabel = (every: number) =>
   every === 0 ? "Once a game" : every === 1 ? "Every turn" : `Every ${every} turns`;
+
+/** A power as saved with a piece, or nothing when it isn't one the rules know. */
+export function knownPower(p: Power | undefined): Power | undefined {
+  const fine = !!p && p.does in POWERS && p.reach in REACHES && Number.isInteger(p.every) && p.every >= 0 && p.every <= MAX_EVERY
+    && (p.pieces === undefined ? p.does !== "summon" : Array.isArray(p.pieces) && p.pieces.length <= 40);
+  return fine ? p : undefined;
+}
 
 const POWER_KINDS = new Set<MoveKind | undefined>(Object.values(POWERS).map((p) => p.kind));
 export const isPowerMove = (m: Pick<Move, "kind">) => POWER_KINDS.has(m.kind);
@@ -135,8 +156,8 @@ export const withWait = (piece: Piece, wait: number): Piece => {
 };
 
 /** Its power as it stands now, in a few words. Null when it has none left to speak of. */
-export function readyLine(piece: Piece, registry: GameState["registry"]): string | null {
-  if (!registry[piece.id]?.power) return null;
+export function readyLine(piece: Piece, def: PieceDef | undefined): string | null {
+  if (!def?.power) return null;
   if (piece.raisedOnce) return "No power, because it was brought in";
   if (!piece.wait) return "Power ready";
   if (piece.wait < 0) return "Power used";
