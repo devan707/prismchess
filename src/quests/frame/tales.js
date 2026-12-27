@@ -9,7 +9,8 @@
 export const SCENE = "*", QUIET = "";
 export const SPEAKERS = { princess: "Princess", warrior: "Warrior", wizard: "Wizard", king: "The king", queen: "The queen", brother: "The king's brother" };
 
-/** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350). */
+/** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350).
+ *  takes: how long the camera needs for it, in ms, on a card with no words. It fades in slowly then, and the next card comes just before it's there. */
 export const PAINTED = {
   // Close, because there's a sword at the bottom of it and the Warrior may not have found his yet.
   freed: { file: "tale-escape-princess-freed", from: [540, 480, 1.3], to: [540, 460, 1.4] },
@@ -56,7 +57,8 @@ export const PAINTED = {
   noon: { file: "tale-begin-1-window" },
   // The princess hears it from the doorway: it's her who remembers this.
   study: { file: "tale-look-room" },
-  // The courtyard, one pair at a time, so it's clear who is spoken to.
+  // The courtyard: everybody first, moving in on the king and queen, who come next. Then one pair at a time, so it's clear who is spoken to.
+  yard: { file: "tale-begin-3-courtyard", from: [540, 660, 1.02], to: [300, 470, 1.5], takes: 3600 },
   "yard-queen": { file: "tale-begin-3a-queen", from: [530, 620, 1.04], to: [520, 540, 1.14] },
   "yard-princess": { file: "tale-begin-3b-princess", from: [580, 620, 1.06], to: [640, 520, 1.18] },
   "yard-warrior": { file: "tale-begin-3c-warrior", from: [500, 620, 1.04], to: [540, 520, 1.14] },
@@ -155,11 +157,12 @@ export const TALES = {
       { pic: "long-5", at: 21, from: [540, 627.2, 1.0907], to: [540, 576, 1.1987], say: "The king trusted his brother to guard it." },
     ] },
     cards: [
-      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },
+      { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."], ["king", "Then ride with me, brother. We have a dragon to kill."], ["brother", "I'll bring the dark one. They belong together."]] },
+      { pic: "yard", lines: [[QUIET]] },
       { pic: "yard-queen", lines: [["queen", "Come home before dark."]] },
       { pic: "yard-princess", lines: [["king", "Daughter, stay by your mother."]] },
       { pic: "yard-warrior", lines: [["king", "Warrior, keep them both safe."], ["warrior", "With my life, my king."]] },
-      { pic: "yard-ride", lines: [["king", "Ride with me, brother. We have a dragon to kill."], ["brother", "I'll bring the dark one. They belong together."]] },
+      { pic: "yard-ride", lines: [["king", "To the mountain."]] },
     ],
   },
   campfire: {

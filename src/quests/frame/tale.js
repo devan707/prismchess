@@ -24,10 +24,10 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     const end = () => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(); };
     const paint = (name, was) => {
       const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
-      const old = [...pics.children], img = document.createElement("img"), slow = was !== past; img.alt = ""; img.src = src; if (past) img.className = "st-past"; pics.append(img);
+      const old = [...pics.children], img = document.createElement("img"), slow = was !== past || p.takes; img.alt = ""; img.src = src; if (past) img.className = "st-past"; pics.append(img);
       const from = p.from ?? [540, 675, 1.02], to = p.to ?? [540, 640, 1.12];
       if (calm || !img.animate) { img.style.transform = FRAMED(from); for (const o of old) o.remove(); return; }
-      img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: 14000, easing: "ease-out", fill: "both" });
+      img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: p.takes ?? 14000, easing: p.takes ? "ease-in-out" : "ease-out", fill: "both" });
       if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: slow ? 1300 : 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
     };
     const step = () => {
@@ -39,7 +39,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
       if (card.title) add("h2", card.title); if (SPEAKERS[who]) add("b", SPEAKERS[who]); if (say) add("p", say);
       if (!calm && words.animate && !quiet) words.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
       next.setAttribute("aria-label", last ? "Go on" : "Next"); if (sound) hear(sound);
-      if (quiet) timer = setTimeout(step, last && card.pic ? 2600 : 1900);
+      if (quiet) timer = setTimeout(step, painted(card.pic).takes ? painted(card.pic).takes - 300 : last && card.pic ? 2600 : 1900);
     };
     /** A tap that comes with the last one doesn't throw away a line nobody has read. */
     const go = () => { if (Date.now() - since > 260) step(); };
