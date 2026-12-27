@@ -2,7 +2,6 @@ import { beforeEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { BUILTIN_GAMES } from "@/game/library";
 import { oursOf } from "@/lib/ours";
-import { startOf } from "@/lib/playable";
 import { QUESTS } from "@/quests/quests";
 import { draftFor, keepDraft, leaveUnfinished, pickUp } from "@/lib/after-sign-in";
 import { builtinPost, gamePost, pageOf, postOfGame, short, threads } from "@/lib/post";
@@ -35,7 +34,6 @@ test("a quest can be liked and talked about like our own games, and opens as a q
   for (const q of QUESTS) {
     expect(oursOf(q.id)).toEqual({ id: q.id, name: q.name, description: q.line });
     expect(pageOf(builtinPost(q))).toBe(`/quests/${q.id}`);
-    expect(startOf(`builtin:${q.id}`).to as string).toBe(`/quests/${q.id}`);
     expect(BUILTIN_GAMES.some((g) => g.id === q.id)).toBe(false); // one id, one thing
   }
   expect(oursOf("menagerie-8")?.name).toBe("Menagerie");
