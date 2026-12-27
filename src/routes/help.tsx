@@ -98,7 +98,7 @@ function HelpPage() {
               Prism Chess lets you play chess variants: the built-in games, and ones you make yourself.
             </p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>The first time you open a game, a tutorial pops up explaining its pieces and rules.</li>
+              <li>The first time you open a game, it shows you its pieces and rules.</li>
               <li>Tap any piece during a game to see where it can go and what it does. Moves, looks and sound are under <strong>Options</strong>.</li>
               <li>Tap <strong>Create</strong> to make your own game. Start from standard chess, change a piece or two, name it and play.</li>
               <li>You can replay any tutorial here at any time.</li>
