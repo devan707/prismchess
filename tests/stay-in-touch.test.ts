@@ -32,7 +32,10 @@ test("a no goes with the account, a yes only with the device", () => {
 test("notifications come after setup and new terms, and never two boxes in one visit", () => {
   expect(whoseTurn({ notify: true, terms: true }, nobody)).toBe("terms");
   expect(whoseTurn({ notify: true, setup: true }, nobody)).toBe("setup");
-  expect(whoseTurn({ notify: true, intro: true, news: true }, nobody)).toBe("notify");
+  expect(whoseTurn({ notify: true, news: true }, nobody)).toBe("notify");
+  // The welcome letter belongs to the first game they just finished.
+  expect(whoseTurn({ notify: true, intro: true, news: true }, nobody)).toBe("intro");
+  expect(whoseTurn({ notify: true, intro: null }, nobody)).toBeNull();
   expect(whoseTurn({ notify: null, news: true, install: true }, nobody)).toBeNull();
   expect(whoseTurn({ notify: true, install: true }, { box: true, card: false })).toBe("install");
 });
