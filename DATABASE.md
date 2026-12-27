@@ -27,6 +27,8 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
 - `piece_likes`, `piece_ability_requests` — engagement / requests.
 - `published_games` — shareable variant designs. Has `design_json`,
   comment count, like count, slug.
+- `game_opponents` — the trained computer opponent that ships with a game.
+  One row per game. Readable with the game, writable only by its author.
 - `game_likes`, `game_comments`, `variant_plays`, `variant_stats` (view) —
   engagement.
 
