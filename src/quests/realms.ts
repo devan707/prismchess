@@ -2,7 +2,7 @@ import cover from "@/assets/realms/dark-prism.webp";
 import country from "@/assets/realms/country.webp";
 import dungeonRaid from "@/assets/realms/dungeon-raid.webp";
 import theEscape from "@/assets/realms/the-escape.webp";
-import { questOf, type Quest } from "./quests";
+import { questOf, QUESTS, type Quest } from "./quests";
 
 // A realm is a story told in several quests, and its map is worked out from the list below alone.
 // Add a quest, take one out or change the order, and the path, the fog and the length follow.
@@ -34,7 +34,7 @@ export type Chapter =
 export interface Realm {
   id: string;
   name: string;
-  /** One sentence, for a shared link. */
+  /** One sentence, for its card and a shared link. */
   line: string;
   /** The picture on its card. */
   cover: string;
@@ -87,12 +87,8 @@ export function closedBy(quest: string, won: readonly string[], begun: readonly 
   return shut && all.every((x) => x.first) ? { realm: shut.realm, first: shut.first! } : undefined;
 }
 
-/** The quests with a card of their own on the Play page: the free ones, and any that's in no realm. The rest are on their map. */
-export const onTheirOwn = (quests: readonly Quest[]): Quest[] =>
-  quests.filter((q) => {
-    const places = REALMS.flatMap((r) => r.story.filter((c) => "quest" in c)).filter((c) => c.quest === q.id);
-    return !places.length || places.some((c) => c.free);
-  });
+/** What has a card on the Play page: each realm with its quests after it, as the story goes, then the quests in no realm. */
+export const cardsInOrder = (): (Realm | Quest)[] => [...new Set([...REALMS.flatMap((r) => [r, ...questsIn(r)]), ...QUESTS])];
 
 export const COLS = 8;
 /** How tall a square looks for its width, seen from the map's height. */
