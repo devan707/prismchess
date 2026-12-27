@@ -244,12 +244,12 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
-const END = "/try?g=mate";
+const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
   [`/players?as=5&to=${END}`, "1. Rate a game", "One move from the end. Take the Queen to g7, then tap the prisms. Try five, then try one."],
   [`/players?as=fresh&to=${END}`, "2. A new player's first game", "Queen to g7. Rating comes first, then a symbol to pick. Your letter opens when they leave."],
   [`/players?as=out&to=${END}`, "3. Without an account", "Queen to g7. Tapping a prism asks them to sign in, and keeps what they tapped."],
-  ["/players?as=2&to=/g/the-knight-before-christmas-test", "4. The maker of that game", "The bell tells them. What went wrong shows on the page, without a name. Do 1 first."],
+  ["/players?as=b&to=/g/siege-at-dawn-b1", "4. The maker of that game", "Do 1 first. The bell tells them, and what went wrong shows further down the page, without a name."],
   ["/raid", "5. The end of Dungeon Raid", "Move the hero with the chest onto the door."],
   ["/players?as=out&to=/", "6. A first visit", "Home as someone new sees it: the clip, then the lessons."],
 ];
@@ -315,7 +315,7 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
   }
   else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
   if (s && n !== "mail") kept.delete(s.user.id);
-  if (s && (u.searchParams.get("to") ?? "").includes("g=mate")) {
+  if (s && (u.searchParams.get("to") ?? "").includes("g=end")) {
     await sql`delete from public.game_ratings where user_id = ${s.user.id}`;
     await sql`delete from public.game_comments where author_id = ${s.user.id} and created_at > ${born}`;
   }
@@ -422,6 +422,7 @@ Bun.serve<WsData>({
     }
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
+    if (u.pathname === "/try" && u.searchParams.get("g") === "end") return begin({ ...ready.mate, name: "Siege at Dawn", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wXc4", "wPa2", "bKg8", "bPa7", "bXc6"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "published:00000000-0000-4000-8000-00000000e001", name: "Siege at Dawn" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "Dragon Duel", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wDb1", "bKg8", "bPa7", "bDb8"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "Dragon Duel" } });
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && (n <= 7 || n === 9) ? attempt(n) : tries(); }
