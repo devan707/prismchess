@@ -244,16 +244,16 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
+const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=2&to=/pieces/new", "1. Make a piece with a power", "Step 5 is the power, with all nine and Something else. You're signed in as a made-up player."],
-  ["/players?as=2&to=/try?g=blast", "2. Powder Keg", "Blows up once a game, with every piece next to it. Yours too, but never a King."],
-  ["/players?as=2&to=/try?g=shield", "3. Guardian", "Shields itself or a piece next to it, so nothing can take it for two turns."],
-  ["/players?as=2&to=/try?g=freeze", "4. Frost Owl", "Freezes an enemy piece up to 3 squares away for two turns."],
-  ["/players?as=2&to=/try?g=turn", "5. Charmer", "Once a game, it turns an enemy piece next to it to your side."],
-  ["/players?as=2&to=/try?g=swap", "6. Trickster", "Swaps places with any of your pieces."],
-  ["/players?as=2&to=/try?g=teleport", "7. Blink", "Teleports to any empty square."],
-  ["/players?as=2&to=/try?g=six", "8. All six in one game", "Both sides have them. Against the computer, on Medium."],
+  ["/try?g=editor", "1. Make a board with your own shape", "Choose a size, then press Cut out squares and tap the board. Press Play when you like it."],
+  ["/try?g=shaped", "2. Start from a shape that's already cut", "The same page, with a lake in the middle."],
+  ["/try?g=lake", "3. Play Lake Crossing", "Against the computer. Sliding pieces stop at the water, Dragons fly over it."],
+  ["/try?g=hour", "4. Play Hourglass", "Normal chess pieces on a board that gets narrow in the middle."],
+  ["/try?g=bigger", "5. Play on 16 by 16", "The largest size. The squares are small on a phone, so see if you can still tap them."],
+  ["/start?m=go&g=lake&two=1", "6. Online, both players side by side", "For a computer."],
 ];
+const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
 async function levels(u: URL): Promise<Response> {
@@ -286,12 +286,13 @@ async function startAt(u: URL): Promise<Response> {
 // The live site sweeps every 5 minutes. Here too, sooner, while someone is using it.
 setInterval(() => { if (Date.now() - lastUse < 6e5) void app.fetch(new Request(`http://127.0.0.1:${PORT}/api/public/hooks/cleanup-stale-challenges`, { method: "POST" }), process.env, {}).catch(() => {}); }, Number(process.env.SWEEP_MS) || 6e4);
 // The note about the copied piece comes once a device, so this forgets it was seen.
-const editor = () => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");location.replace("/sandbox?open=blank")</script>`);
+const editor = (shaped = false) => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");${shaped ? `sessionStorage.setItem("designer:work",JSON.stringify(${safe({ name: "Lake Crossing", description: "A lake in the middle splits the board.", design: ready.lake.design, unsaved: true })}));location.replace("/sandbox?open=work")` : 'location.replace("/sandbox")'}</script>`);
 async function players(u: URL): Promise<Response> {
-  const n = u.searchParams.get("as");
+  const fresh = u.searchParams.get("as") === "fresh", still = u.searchParams.get("still") === "1";
+  const n = fresh ? "a" : u.searchParams.get("as");
   if (n === null) {
     const link = (who: string, name: string, what: string) => `<a class="b" href="/players?as=${who}">${name}<br><small>${what}</small></a>`;
-    return page(`<h1>Test copy: piece powers</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
+    return page(`<h1>Test copy: levels and badges</h1><p>Everyone here is made up, and nothing touches the live game. Pick who to be:</p>
 ${link("1", "Test Player", "has a game under way, a friend request and a published game")}
 ${link("2", "Mossy Rook", "the other side of that game, for a second phone or browser")}
 ${link("9", "Test Boss", "also sees the staff pages, under More")}
@@ -314,14 +315,25 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
   }
   else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
   if (s && n !== "mail") kept.delete(s.user.id);
+  if (s && (u.searchParams.get("to") ?? "").includes("g=end")) {
+    await sql`delete from public.game_ratings where user_id = ${s.user.id}`;
+    await sql`delete from public.game_comments where author_id = ${s.user.id} and created_at > ${born}`;
+  }
   // Ivy and Basil start over, so each reminder can be seen as often as wanted. Only this copy's made-up data.
   if (n === "a" && s) {
     const id = s.user.id;
     for (const [table, column] of [["solo_games", "user_id"], ["custom_pieces", "author_id"], ["forum_replies", "author_id"], ["forum_topics", "author_id"]]) await sql`delete from ${sql("public." + table)} where ${sql(column)} = ${id}`;
     await sql`update public.profiles set avatar = null, avatar_url = null where id = ${id}`;
+    // Their badges and points too, so what they earn here is news again.
+    await sql`delete from public.player_badges where user_id = ${id}`;
+    await sql`update public.player_levels set points = 0, level = 1, sources = '{}', sets = '{}' where user_id = ${id}`;
+    await sql`select public.refresh_player(${id}, 0, true)`;
+    await sql`update public.player_levels set told = sources, told_level = level where user_id = ${id}`;
   }
+  // A brand new account: joined a minute ago, never greeted.
+  if (fresh && s) await sql`update public.profiles set welcomed_at = null, created_at = now() - interval '1 minute' where id = ${s.user.id}`;
   if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
-  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);localStorage.removeItem("piece-draft:new");for(const x of Object.keys(localStorage))if(x.startsWith("pc:askedToNotify")||x.startsWith("pc:closedReminders"))localStorage.removeItem(x);${s && /^[1-35-9]$/.test(n) ? `localStorage.setItem("pc:askedToNotify:${s.user.id}","1");` : ""}${n === "back" ? 'const w=new Set(JSON.parse(localStorage.getItem("tutorials:seen")||"[]"));w.add("intro");localStorage.setItem("tutorials:seen",JSON.stringify([...w]));' : ""}${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/?=:-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
+  return page(`<p>One moment…</p><script>const k="sb-"+location.hostname.split(".")[0]+"-auth-token"+(/^side-\\d$/.test(window.name)?"-"+window.name:"");${n === "out" ? "localStorage.clear();" : fresh ? "localStorage.clear();" : /^[ab]$/.test(n) ? 'const t=localStorage.getItem("play:theme");localStorage.clear();localStorage.setItem("tutorials:seen",\'["intro"]\');if(t)localStorage.setItem("play:theme",t);' : ""}sessionStorage.clear();localStorage.removeItem(k);${still ? 'localStorage.setItem("play:animations","0");' : ""}for(const x of Object.keys(localStorage))if(x.startsWith("pc:askedToNotify")||x.startsWith("pc:closedReminders"))localStorage.removeItem(x);${s && /^[1-35-9]$/.test(n) ? `localStorage.setItem("pc:askedToNotify:${s.user.id}","1");` : ""}${n === "back" ? 'const w=new Set(JSON.parse(localStorage.getItem("tutorials:seen")||"[]"));w.add("intro");localStorage.setItem("tutorials:seen",JSON.stringify([...w]));' : ""}${s ? `localStorage.setItem(k,${JSON.stringify(JSON.stringify(s))});` : ""}location.replace(${JSON.stringify(n === "new" || n === "mail" ? "/onboarding" : /^\/[\w/?=:-]*$/.test(u.searchParams.get("to") ?? "") && !u.searchParams.get("to")!.startsWith("//") ? u.searchParams.get("to") : "/")})</script>`);
 }
 
 // What this browser keeps: whether the notification worker registers, and how long pages and files stay stored, here and on the live game.
@@ -409,8 +421,21 @@ Bun.serve<WsData>({
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/newraid") return page(`<p>One moment…</p><script>localStorage.removeItem("pc:quest:dungeon-raid");localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
+    if (u.pathname === "/counts") {
+      const rows = await sql`select b.id as name, play_count, like_count, comment_count, rating_count, rating_sum, (select count(*) from public.builtin_likes l where l.builtin_id = b.id)::int likes, (select count(*) from public.game_comments c where c.builtin_id = b.id)::int comments, (select count(*) from public.game_ratings r where r.builtin_id = b.id)::int rated from public.builtin_games b
+        union all select g.name, play_count, like_count, comment_count, rating_count, rating_sum, (select count(*) from public.game_likes l where l.game_id = g.id)::int, (select count(*) from public.game_comments c where c.game_id = g.id)::int, (select count(*) from public.game_ratings r where r.game_id = g.id)::int from public.published_games g order by 1`;
+      const makers = await sql`select p.username, l.plays, l.points, (select count(*) from public.notifications n where n.user_id = p.id and n.kind = 'made_played')::int told from public.player_levels l join public.profiles p on p.id = l.user_id order by 1`;
+      return page(`<h1>Every number</h1><p>On the card, with the real one behind it in brackets. Some made-up games start with large numbers, to see how those look.</p><table cellpadding=4>${rows.map((r: any) => `<tr><td>${r.name}<td>plays ${r.play_count}<td>likes ${r.like_count} (${r.likes})<td>comments ${r.comment_count} (${r.comments})<td>ratings ${r.rating_count} (${r.rated})`).join("")}</table><p>Makers: ${makers.map((m: any) => `${m.username} plays ${m.plays}, points ${m.points}, notices ${m.told}`).join("; ")}</p>`);
+    }
+    if (u.pathname === "/raid") {
+      await sql`delete from public.game_ratings where user_id = ${madeUp("1")}`;
+      return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,drawing:"     C     |    sLs    |   .#.#.   |  .s.n.s.  | .#.....#a |....###....| .s....... |  .#...#.  |   .....   |    AWZ    |     D     ",past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
+    }
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
+    if (u.pathname === "/try" && u.searchParams.get("g") === "shaped") return editor(true);
+    if (u.pathname === "/try" && u.searchParams.get("g") === "end") return begin({ ...ready.mate, name: "Siege at Dawn", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wXc4", "wPa2", "bKg8", "bPa7", "bXc6"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "published:00000000-0000-4000-8000-00000000e001", name: "Siege at Dawn" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "Dragon Duel", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wDb1", "bKg8", "bPa7", "bDb8"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "Dragon Duel" } });
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
     if (u.pathname === "/try") { const n = Number(u.searchParams.get("n")); return n >= 1 && (n <= 7 || n === 9) ? attempt(n) : tries(); }
