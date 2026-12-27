@@ -416,7 +416,7 @@ export const DUNGEONS = [
     },
     clock: 8 * 60,
     prizes: { easy: "Bronze shield", normal: "Silver shield", hard: "Gold shield" },
-    tell: { easy: "A torch burns 18 turns. Unlimited take backs.", normal: "A torch burns 14 turns, and more hounds come. 2 take backs.", hard: "Fewer torches, 11 turns each. 8 minute clock, no take backs." },
+    tell: { easy: "18 turns a torch. Unlimited take backs.", normal: "14 turns a torch, and more hounds. 2 take backs.", hard: "Fewer torches, 11 turns each. 8 minute clock, no take backs." },
     menu: {
       easy: "On Easy a torch burns for 18 turns, and you can take back as often as you like.",
       normal: "On Medium a torch burns for 14 turns, and more hounds come. You get 2 take backs a game.",
