@@ -546,7 +546,7 @@ test("the first steps on the road play out the way they say", () => {
   goes(g, on(9, 3), on(9, 2)); enemies(g); expect(hound()).toEqual({ s: on(7, 1), low: false }); goes(g, on(10, 4), on(7, 1)); expect(D.tale(g).took).toBe(1);
 });
 
-// ── The Gate: whoever falls gets up again, and the gate opens slowly ────────
+// ── The Gate: whoever falls gets up again, and every hero pulls a chain ──────
 const gate = DUNGEONS.find((d) => d.id === "the-gate")! as any;
 const gates = gated as Record<Level, number[]>;
 const sq = (r: number, c: number) => r * 9 + c;
@@ -555,6 +555,7 @@ const field = (soldiers: [number, number][] = [], rise = {}) => ({
   ...gate, levels: undefined, rise: { ...gate.rise, slips: 0, leash: 0, ...rise },
   map: ["####D####", ...Array.from({ length: 9 }, (_, r) => [..."........."].map((_, c) => (soldiers.some(([a, b]) => a === r + 1 && b === c) ? "g" : r === 8 && c > 2 && c < 6 ? "WAZ"[c - 3] : ".")).join(""))],
 });
+const PULLED = (...p: number[]) => p.reduce((n, x) => n | (1 << x), 0);
 const put = (g: any, p: number, s: number) => { const f = D.cells.find((c: number) => g.b[c] === p); g.b[f] = 0; g.b[s] = p; };
 const does = (g: any, from: number, dest: number) => D.play(g, D.moves(g).find((m: number) => D.dec(m).from === from && D.dec(m).to === dest));
 const theirs = (g: any) => { const told = D.march(D.clone(g), []); D.play(g, D.moves(g)[0]); return told; };
@@ -584,24 +585,28 @@ test("a hero on the bones stops the number, and it goes on once he leaves", () =
   expect(heap(g)).toEqual([[sq(4, 4), 5, true, 0]]); does(g, sq(4, 4), sq(6, 4)); theirs(g); expect(heap(g)).toEqual([[sq(4, 4), 5, false, 0]]); rests(g); expect(heap(g)[0][1]).toBe(4);
 });
 
-test("a hero who falls gets up as one of them, unless a friend stands on him", () => {
-  for (const held of [false, true]) {
-    const g = D.start(field([[4, 4]])); put(g, D.WIZ, sq(5, 5)); expect(D.threats(g).has(sq(5, 5))).toBe(true);
-    expect(rests(g)).toContainEqual(["take", sq(4, 4), sq(5, 5), D.WIZ]); expect(D.over(g)).toBe(0); expect(D.bones(g).find((b: any) => b.who).n).toBe(5);
-    g.b[sq(5, 5)] = 0; g.host[0] = sq(1, 0); g.b[sq(1, 0)] = D.SKE; if (held) put(g, D.WAR, sq(5, 5)); for (let i = 0; i < 5; i++) rests(g);
-    expect(D.was(g, sq(5, 5))).toBe(held ? 0 : D.WIZ); expect(g.b[sq(5, 5)]).toBe(held ? D.WAR : D.SKE);
+test("a hero who falls with the chain pulled gets up as one of them, unless a friend stands there", () => {
+  for (const p of [D.WAR, D.ARC, D.WIZ]) for (const held of [false, true]) {
+    const g = D.start(field([[4, 4]])); g.tale[0] = PULLED(p); g.face = 4; put(g, p, sq(5, 5)); expect(D.threats(g).has(sq(5, 5))).toBe(true);
+    expect(rests(g)).toContainEqual(["take", sq(4, 4), sq(5, 5), p]); expect(D.over(g)).toBe(0); expect(D.bones(g).find((b: any) => b.who)).toMatchObject({ n: 5, who: p });
+    const friend = p === D.WAR ? D.ARC : D.WAR; g.b[sq(5, 5)] = 0; g.host[0] = sq(1, 0); g.b[sq(1, 0)] = D.SKE; if (held) put(g, friend, sq(5, 5)); for (let i = 0; i < 5; i++) rests(g);
+    expect(D.was(g, sq(5, 5))).toBe(held ? 0 : p); expect(g.b[sq(5, 5)]).toBe(held ? friend : D.SKE);
   }
 });
 
-test("the Warrior's shield stops a strike from the front, and it's over when the Archer is taken", () => {
+test("the Warrior's shield stops a strike from the front, and it's over when a hero falls before pulling", () => {
   for (const [face, safe] of [[0, true], [1, true], [4, false]] as const) { const g = D.start(field([[4, 4]])); put(g, D.WAR, sq(5, 3)); g.face = face; expect(D.threats(g).size).toBe(safe ? 0 : 1); }
-  const g = D.start(field([[4, 4]])); put(g, D.ARC, sq(5, 3)); rests(g); expect(D.over(g)).toBe(-1);
+  for (const p of [D.WAR, D.ARC, D.WIZ]) { const g = D.start(field([[4, 4]])); g.tale[0] = PULLED(...[D.WAR, D.ARC, D.WIZ].filter((x) => x !== p)); g.face = 4; put(g, p, sq(5, 3)); rests(g); expect(D.over(g)).toBe(-1); }
 });
 
-test("the gate opens a little for each turn the Archer ends in front of it, and it doesn't matter if he steps away", () => {
+test("each hero pulls one chain, it stays pulled, and the third one opens the gate", () => {
   const g = D.start(field()); put(g, D.ARC, sq(1, 3)); expect(D.isOpen(D.DOOR)).toBe(true); expect(D.moves(g).some((m: number) => D.dec(m).to === D.DOOR)).toBe(false);
-  expect(rests(g)).toContainEqual(["gate", 1]); does(g, sq(1, 3), sq(2, 3)); expect(theirs(g)).toEqual([]); does(g, sq(2, 3), sq(1, 4)); theirs(g); expect([D.held(g), D.over(g)]).toEqual([2, 0]); rests(g); expect(D.over(g)).toBe(1);
-  const h = D.start(field()); put(h, D.WAR, sq(1, 4)); rests(h); expect(D.held(h)).toBe(0);
+  expect(rests(g)).toEqual([["pull", sq(1, 3), D.ARC]]); expect(rests(g)).toEqual([]); does(g, sq(1, 3), sq(2, 3)); expect(theirs(g)).toEqual([]); expect([D.held(g), D.pulled(g, D.ARC), D.pulled(g, D.WAR), D.over(g)]).toEqual([1, true, false, 0]);
+  put(g, D.WAR, sq(1, 4)); rests(g); expect([D.held(g), D.over(g)]).toEqual([2, 0]); g.b[sq(2, 3)] = 0; expect(D.over(g)).toBe(0); put(g, D.WIZ, sq(1, 5)); expect(rests(g)).toContainEqual(["pull", sq(1, 5), D.WIZ]); expect(D.over(g)).toBe(1);
+});
+
+test("a hero who is taken in front of the gate hasn't pulled", () => {
+  const g = D.start(field([[2, 4]])); put(g, D.ARC, sq(1, 3)); const told = rests(g); expect(told.at(-1)).toEqual(["take", sq(2, 4), sq(1, 3), D.ARC]); expect([D.held(g), D.over(g)]).toEqual([0, -1]);
 });
 
 test("on Hard two different soldiers move, and the burst stops them but not the bones", () => {
@@ -611,9 +616,10 @@ test("on Hard two different soldiers move, and the burst stops them but not the 
 
 test("the first steps at the gate play out the way they say", () => {
   const g = D.start(gate, "first"); does(g, sq(5, 2), sq(4, 2)); theirs(g); expect(heap(g)).toEqual([[sq(4, 2), 5, true, 0]]);
-  does(g, sq(3, 4), sq(1, 6)); theirs(g); expect(heap(g).filter((b: any) => !b[2])).toEqual([[sq(1, 6), 5, false, 0]]); does(g, sq(3, 4), sq(1, 4)); theirs(g); expect(gate.rise.hold - D.held(g)).toBe(2);
+  does(g, sq(3, 4), sq(1, 6)); theirs(g); expect(heap(g).filter((b: any) => !b[2])).toEqual([[sq(1, 6), 5, false, 0]]); does(g, sq(3, 4), sq(1, 4)); theirs(g); expect([D.held(g), D.pulled(g, D.ARC)]).toEqual([1, true]);
 });
 
-test("the gate's story names nobody the heroes haven't met", () => {
+test("the gate's story names nobody the heroes haven't met, and leaves what they find out there to its cards", () => {
+  expect(JSON.stringify([gate.story, gate.words, gate.guide])).not.toMatch(/king's (own )?(men|son)|dark wizard/i);
   expect(JSON.stringify([gate.story, gate.words, gate.guide, gate.intro, gate.menu, gate.tell])).not.toMatch(/lich|necromancer|—|–/i);
 });
