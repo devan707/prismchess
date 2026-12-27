@@ -245,7 +245,7 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=2&to=/pieces/new", "1. Design a piece", "Pick a piece in the Start from row, change it, and save it. You're signed in as a made-up player."],
+  ["/players?as=2&to=/pieces/new", "1. Design a piece", "Pick a piece in the Start from row and change it. Step 6 has the sounds: tap one to hear it. You're signed in as a made-up player."],
   ["/players?as=out&to=/create", "2. Create, as a first-time visitor", "Tap Design a piece. The lessons are at the top."],
   ["/players?as=out&to=/learn", "3. The first lessons", "Unchanged. Skip them halfway, and your Knight comes along to Design a piece."],
 ];
