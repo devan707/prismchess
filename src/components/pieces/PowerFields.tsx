@@ -86,7 +86,7 @@ export function PowerStep({ step, value, onChange, asking, onAsking, children }:
             </NativeSelect>
           </div>
           {asking && children}
-          {value && POWERS[value.does].note && <p className="text-xs text-muted-foreground">{POWERS[value.does].note}</p>}
+          {value && POWERS[value.does].note && <p className="text-xs text-muted-foreground">{value.does === "shield" && "It can shield itself too. "}{POWERS[value.does].note}</p>}
           {value && picksPieces(value.does) && <PieceChips
             key={value.does}
             label="Which pieces"
