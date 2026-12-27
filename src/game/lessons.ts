@@ -60,11 +60,11 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
   },
   V: {
     title: "Twin Towers slide in pairs.",
-    line: "Tap the glowing square. The other Tower takes the Queen.",
-    note: "They stay across from each other, as in a mirror.",
+    line: "Tap the glowing square.",
+    note: "The other Tower slides too, and takes the Queen.",
     board: { rows: 5, cols: 6, pieces: [["w", "V", 0, 1], ["w", "V", 0, 4], ["b", "Q", 3, 4]], from: { r: 0, c: 1 }, to: { r: 3, c: 1 } },
     doneTitle: "The other Tower took the Queen.",
-    doneLine: "You move one, and the other can do the taking.",
+    doneLine: "They always stay across from each other, as in a mirror.",
   },
   pair: {
     title: "Take one of a pair and you get both.",
