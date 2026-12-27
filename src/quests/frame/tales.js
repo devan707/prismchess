@@ -118,7 +118,7 @@ export const TALES = {
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },
       { pic: "study", lines: [["king", "Then I'll bring it back. Send for the Wizard, brother."], ["brother", "My raven leaves tonight."]] },
-      { pic: "courtyard", lines: [["queen", "Come home before dark."], ["king", "If I don't come back, it's up to you two."]] },
+      { pic: "courtyard", lines: [["queen", "Come home before dark."], ["king", "Daughter, stay by your mother."], ["king", "Warrior, keep them both safe."]] },
       { pic: "ride", lines: [[QUIET]] },
     ],
   },

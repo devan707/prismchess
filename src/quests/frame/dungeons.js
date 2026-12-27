@@ -96,6 +96,7 @@ export const DUNGEONS = [
     told: {
       mission: ["The gate is behind you. The chest is at the far end of this dungeon.", "Find it, and bring it back here to the door."],
       won: "The Prism of Light is yours.",
+      on: "Back to the map", // the last level so far
     },
     // The short intro on the board, see lesson() in game.js. on: what lights up. say: before the tap.
     // then: after a piece is tapped and its squares show. A step without it goes on with the tap.
