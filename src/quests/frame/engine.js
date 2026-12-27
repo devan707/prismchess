@@ -20,8 +20,8 @@ export const Dungeon = (() => {
   // A quest whose goal is "everyone" has no chest: every hero has to go out of the door. It may also have things that
   // change once a hero stands on them (see things in dungeons.js), and guards who keep quiet until the first of them falls.
   // THING: which thing lies here. SHUT: which thing opens this square. ARMS: the thing the Warrior needs before he can
-  // attack. FREES: the things that free somebody. CREW, ALL: the heroes there at the start, and with everybody freed, one bit each.
-  let ESCAPE = false, THINGS = [], THING, SHUT, ARMS = -1, FREES = 0, CREW = 0, ALL = 0, FOES = 0, WALK = [];
+  // attack. FREES: the things that free somebody. NEED: what has to be done before the way out opens. CREW, ALL: the heroes there at the start, and with everybody freed, one bit each.
+  let ESCAPE = false, THINGS = [], THING, SHUT, ARMS = -1, FREES = 0, NEED = 0, CREW = 0, ALL = 0, FOES = 0, WALK = [];
   const has = (g, i) => (g.got >> i & 1) === 1, guest = q => q.onLift ?? q.onAlarm;
   /** Read a quest's drawing: the walls, the walking distances, the door, the chest and who stands where. */
   function load(quest) {
@@ -49,7 +49,7 @@ export const Dungeon = (() => {
     ESCAPE = quest.goal === "everyone"; THING = new Int8Array(N).fill(-1); SHUT = new Int8Array(N).fill(-1); FREES = CREW = FOES = 0;
     THINGS = (quest.things ?? []).map(t => ({ ...t, s: spots[t.on][0], cell: t.frees ? spots[t.cell][0] : -1 })); ARMS = THINGS.findIndex(t => t.arms);
     WALK = (quest.walk ?? []).map(([r, c]) => r * WIDE + c); for (const [, p] of men) if (p <= 3) CREW |= 1 << p; else FOES++;
-    ALL = CREW; THINGS.forEach((t, i) => { THING[t.s] = i; for (const s of spots[t.opens] ?? []) SHUT[s] = i; if (t.frees) { SHUT[t.cell] = i; FREES |= 1 << i; ALL |= 1 << LETTER[t.frees]; } });
+    ALL = CREW; NEED = 0; THINGS.forEach((t, i) => { THING[t.s] = i; if (!t.extra) NEED |= 1 << i; for (const s of spots[t.opens] ?? []) SHUT[s] = i; if (t.frees) { SHUT[t.cell] = i; FREES |= 1 << i; ALL |= 1 << LETTER[t.frees]; } });
   }
 
   const fresh = () => ({ b: new Uint8Array(N), dead: new Uint8Array(N), chest: 0, face: 0, uface: 4, turn: 0, lifted: 0, got: 0, out: 0 });
@@ -77,7 +77,7 @@ export const Dungeon = (() => {
   /** Is square t closed? A locked door, the cell behind it, the way out while somebody is still locked in, and to enemies whatever no hero has picked up yet. */
   function closed(g, hero, t) {
     if (SHUT[t] >= 0 && !has(g, SHUT[t])) return true; if (!hero) return THING[t] >= 0 && !has(g, THING[t]);
-    return t === DOOR && (g.got & FREES) !== FREES;
+    return t === DOOR && (g.got & NEED) !== NEED;
   }
   /** Picking something up, freeing somebody and going out each end the turn. */
   const stops = (g, t) => ESCAPE && (t === DOOR || THING[t] >= 0 && !has(g, THING[t]));
@@ -292,15 +292,21 @@ export const Dungeon = (() => {
   }
   /** The same where everybody has to get out: how far each hero still has to go, and once the alarm rings, how close the enemies are. */
   function scoreEscape(g) {
-    let v = 0, n = 0, far = 0, next = -1; for (let i = 0; i < THINGS.length; i++) if (has(g, i)) v += 60; else if ((THINGS[i].frees || THINGS[i].opens) && next < 0) next = i;
+    let v = 0, n = 0, far = 0; for (let i = 0; i < THINGS.length; i++) if (has(g, i)) v += 60;
     for (const s of cells) {
       const p = g.b[s]; if (!p) continue; if (p > 3) { v += WORTH[p] * w.kill; continue; }
-      heroAt[n++] = s; if (dDoor[s] > far) far = dDoor[s]; v -= (next < 0 ? dDoor[s] : dist[THINGS[next].s][s] + dDoor[THINGS[next].s]) * 22;
+      heroAt[n++] = s; if (dDoor[s] > far) far = dDoor[s]; v -= (p === WAR ? trek(g, s) : dDoor[s]) * 22;
     }
     for (let p = 1; p <= 3; p++) if (g.out >> p & 1) v += 260;
     for (let i = 0; i < THINGS.length; i++) if (THINGS[i].frees && !has(g, i)) v -= (dDoor[THINGS[i].cell] + 2) * 22;
     if (g.lifted) for (const s of cells) if (g.b[s] > 3) { let d = 30; for (let i = 0; i < n; i++) if (dist[s][heroAt[i]] < d) d = dist[s][heroAt[i]]; v += d * w.hunt; if (dDoor[s] <= far) v -= 14; }
     return v;
+  }
+  /** The steps to the way out past everything that still has to be done, in the shorter order. What opens a lock comes first. */
+  function trek(g, s) {
+    let n = 0, a = -1, z = -1; for (let i = 0; i < THINGS.length; i++) { if (has(g, i) || !(NEED >> i & 1)) continue; const t = THINGS[i].s; if (THINGS[i].opens) { n += dist[t][s]; s = t; } else if (a < 0) a = t; else z = t; }
+    if (a < 0) return n + dDoor[s]; if (z < 0) return n + dist[a][s] + dDoor[a];
+    return n + dist[a][z] + Math.min(dist[a][s] + dDoor[z], dist[z][s] + dDoor[a]);
   }
   const cuts = [];
   /** What the Assassin's place is worth to the heroes: he likes to be just out of reach, beside a friend, with a strike ready. */

@@ -85,13 +85,14 @@ export const DUNGEONS = [
     ],
     walk: [[4, 3], [4, 4], [4, 5], [4, 6], [5, 6], [6, 6], [7, 6], [8, 6], [8, 5], [8, 4], [8, 3], [7, 3], [6, 3], [5, 3]],
     onAlarm: { piece: "a", at: [1, 5], after: 5 },
-    clock: 3 * 60,
+    clock: 4 * 60,
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
       heading: "Your quest",
       mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose.", "Get your sword, free the Archer, and get both of you out of the gate."],
-      freed: ["The Archer is free", "Now you're two. Get out together."],
+      freed: ["The Archer is free", "Now you're two. Get your sword, and get out together."],
+      freedLast: ["The Archer is free", "You have your sword. Now get out together."],
       alarm: ["The alarm is ringing", "Every guard is after you now."],
       landed: ["The Assassin is here", "He strikes from the shadows. Stay close to each other."],
       won: "The Lich King is already on the road, with the treasure and your shield.",
@@ -108,7 +109,7 @@ export const DUNGEONS = [
     guide: [
       "You move one hero, then one enemy moves. Get both heroes out of the gate to win. If either one is taken, it's over.",
       "Pull the loose bar in your cell first. It opens your lock.",
-      "Your sword and the Archer are in cells up the corridor. You choose which comes first.",
+      "Your sword and the Archer are in cells up the corridor. The gate only opens once you have both, and you choose which comes first.",
       "Without his sword the Warrior can walk, but he can't attack. He has no shield here, so he can be taken from any side.",
       "One guard walks the dashed line. The others stand still, but each of them takes a hero who ends a turn where he can reach.",
       "The first guard who falls rings the alarm. Then they all hunt you, and something worse comes through the gate.",
@@ -141,9 +142,9 @@ export const DUNGEONS = [
         "To strike, he takes 3 quick steps and captures on the third. They can't go in one straight line or turn back sharply.",
         "He can't pass a square next to one of your heroes, except the hero he's striking. So heroes near each other protect one another.",
         "He can't take a hero right next to him, so close in on him."] },
-      door: { name: "The gate", short: "Get both heroes out here to win. It opens once the Archer is free.", lines: [
+      door: { name: "The gate", short: "Get both heroes out here to win. It opens once you have your sword and the Archer.", lines: [
         "Both heroes have to go out here. The first one out is safe and waits for the other.",
-        "You can't leave while the Archer is locked in.",
+        "You can't leave without your sword, or while the Archer is locked in.",
         "Enemies can't stand here."] },
       stone: { name: "Wall", short: "Nobody walks through it. It stops arrows and bolts too.", lines: [
         "Nobody can walk through a wall or through bars. The way into a cell is its door.",
