@@ -245,13 +245,14 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=2&to=/pieces/new", "1. Make a piece with a power", "Step 3 has the hop and the far end. Step 5 is the power. You're signed in as a made-up player."],
-  ["/players?as=2&to=/try?g=blood", "2. Red Lion", "Once a game, it takes any piece but a king. Tap it, then Take a piece."],
-  ["/players?as=2&to=/try?g=cannon", "3. Old Cannon", "Once a game, it brings back any piece you've lost. Lose your Queen first: take on d8."],
-  ["/players?as=2&to=/try?g=summon", "4. Caller", "Every 5 turns, it summons a Pawn or a Knight. The number on it counts down."],
-  ["/players?as=2&to=/try?g=queen", "5. Queen Finder", "Every 2 turns, it brings back a Queen. Lose your Queen first: take on d7."],
-  ["/players?as=2&to=/try?g=roo", "6. Hopper", "It hops 2 squares when a piece is in front, takes diagonally, and turns into a Knight or a Bishop."],
-  ["/players?as=2&to=/try?g=powers", "7. All five in one game", "Against the computer, on Medium."],
+  ["/players?as=2&to=/pieces/new", "1. Make a piece with a power", "Step 5 is the power, with all nine and Something else. You're signed in as a made-up player."],
+  ["/players?as=2&to=/try?g=blast", "2. Powder Keg", "Blows up once a game, with every piece next to it. Yours too, but never a King."],
+  ["/players?as=2&to=/try?g=shield", "3. Guardian", "Shields itself or a piece next to it, so nothing can take it for two turns."],
+  ["/players?as=2&to=/try?g=freeze", "4. Frost Owl", "Freezes an enemy piece up to 3 squares away for two turns."],
+  ["/players?as=2&to=/try?g=turn", "5. Charmer", "Once a game, it turns an enemy piece next to it to your side."],
+  ["/players?as=2&to=/try?g=swap", "6. Trickster", "Swaps places with any of your pieces."],
+  ["/players?as=2&to=/try?g=teleport", "7. Blink", "Teleports to any empty square."],
+  ["/players?as=2&to=/try?g=six", "8. All six in one game", "Both sides have them. Against the computer, on Medium."],
 ];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
