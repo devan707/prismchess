@@ -30,14 +30,14 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
     line: "Tap the red target to hit the black piece.",
     note: "The arrow flies over your own piece.",
     board: { rows: 5, cols: 5, pieces: [["w", "A", 1, 1], ["w", "S", 2, 2], ["b", "S", 3, 3]], from: { r: 1, c: 1 }, to: { r: 3, c: 3 } },
-    doneTitle: "A hit, and it never left its square.",
+    doneTitle: "A hit, and it stayed where it was.",
     doneLine: "It shoots 2 or 3 squares away, diagonally.",
   },
   Z: {
     title: "The Assassin takes on its third step.",
-    line: "Its first two squares must be empty. Go round the pawn and take the Archer.",
+    line: "It needs two empty squares on the way. Go round the pawn and take the Archer.",
     board: { rows: 5, cols: 5, pieces: [["w", "Z", 0, 2], ["b", "S", 2, 2], ["b", "A", 3, 2]], from: { r: 0, c: 2 }, to: { r: 3, c: 2 } },
-    doneTitle: "Round the pawn, and gone.",
+    doneTitle: "It went round the pawn.",
     doneLine: "It always takes 3 steps, never in one straight line.",
   },
   S: {
