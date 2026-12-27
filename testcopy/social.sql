@@ -50,3 +50,6 @@ INSERT INTO public.matches (host_id, guest_id, design, design_name, time_control
          CASE s WHEN 'finished' THEN 'w' END, CASE s WHEN 'finished' THEN 'resign' END, CASE s WHEN 'finished' THEN now() - interval '20 hours' END
   FROM public.published_games, unnest(ARRAY['active', 'finished']) s WHERE slug = 'castle-siege-jqopj';
 UPDATE public.published_games SET design = jsonb_set(design, '{reserves,b}', '{"X": 3}') WHERE slug = 'castle-siege-jqopj' AND design->'reserves' = '{"b": {}, "w": {"X": 3}}';
+-- Ratings on the Christmas game, so its score shows, and one private note for its maker.
+INSERT INTO public.game_ratings (game_id, user_id, prisms) SELECT '00000000-0000-4000-8000-00000000e00c', ('00000000-0000-4000-8000-00000000000' || n)::uuid, CASE n WHEN 4 THEN 4 ELSE 5 END FROM unnest(ARRAY[3,4,6,7]) n;
+INSERT INTO public.game_ratings (game_id, user_id, prisms, why, note) VALUES ('00000000-0000-4000-8000-00000000e00c', '00000000-0000-4000-8000-000000000008', 2, 'unclear', 'I never found out what the candy canes do.');

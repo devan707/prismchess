@@ -244,14 +244,16 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
+const END = "/try?g=mate";
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=out&to=/", "1. A first visit", "Home as someone new sees it: the clip, then the lessons. No letter."],
-  ["/players?as=out&to=/try?n=6", "2. Finish a first game", "One move from the end. Take the Queen to g7, then tap Leave. Your letter opens."],
-  ["/players?as=fresh&to=/", "3. Just signed up, nothing played", "Home for a brand new account. The lessons are near the top, and there's no letter yet."],
-  ["/players?as=fresh&to=/try?n=6", "4. The same account finishes a game", "Queen to g7, then Leave. The letter opens once."],
-  ["/players?as=2&to=/", "5. Someone who already plays", "Their Home stays as it is: no clip and no letter."],
-  ["/players?as=out&still=1&to=/", "6. With animations off", "The small board stands still where the clip would be."],
+  [`/players?as=5&to=${END}`, "1. Rate a game", "One move from the end. Take the Queen to g7, then tap the prisms. Try five, then try one."],
+  [`/players?as=fresh&to=${END}`, "2. A new player's first game", "Queen to g7. Rating comes first, then a symbol to pick. Your letter opens when they leave."],
+  [`/players?as=out&to=${END}`, "3. Without an account", "Queen to g7. Tapping a prism asks them to sign in, and keeps what they tapped."],
+  ["/players?as=2&to=/g/the-knight-before-christmas-test", "4. The maker of that game", "The bell tells them. What went wrong shows on the page, without a name. Do 1 first."],
+  ["/raid", "5. The end of Dungeon Raid", "Move the hero with the chest onto the door."],
+  ["/players?as=out&to=/", "6. A first visit", "Home as someone new sees it: the clip, then the lessons."],
 ];
+const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
 async function levels(u: URL): Promise<Response> {
@@ -313,6 +315,10 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
   }
   else if (/^[1-9ab]$/.test(n)) { const id = `00000000-0000-4000-8000-00000000000${n}`; const [row] = await sql`select email from auth.users where id = ${id}`; if (row) s = session(id, row.email); }
   if (s && n !== "mail") kept.delete(s.user.id);
+  if (s && (u.searchParams.get("to") ?? "").includes("g=mate")) {
+    await sql`delete from public.game_ratings where user_id = ${s.user.id}`;
+    await sql`delete from public.game_comments where author_id = ${s.user.id} and created_at > ${born}`;
+  }
   // Ivy and Basil start over, so each reminder can be seen as often as wanted. Only this copy's made-up data.
   if (n === "a" && s) {
     const id = s.user.id;
@@ -410,6 +416,10 @@ Bun.serve<WsData>({
     if (u.pathname === "/levels") return levels(u);
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
     if (u.pathname === "/players") return players(u);
+    if (u.pathname === "/raid") {
+      await sql`delete from public.game_ratings where user_id = ${madeUp("1")}`;
+      return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
+    }
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
     if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "Dragon Duel", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wDb1", "bKg8", "bPa7", "bDb8"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "Dragon Duel" } });
