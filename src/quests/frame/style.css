@@ -244,8 +244,8 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .field{background:radial-gradient(90% 50% at 50% 0,#33415f,#0000),linear-gradient(#171d2c,#0a0d15) fixed}
 .field #board{--w:min(100cqw - 12px,max((100cqh - 12px)*var(--wide)/var(--rows),330px));box-shadow:0 0 0 5px #343c52,0 0 0 6.5px #090c14,0 10px 30px #000a}
 .field #info,.field #lesson{background:#141a28e6}.field button.corner{background:#171e2e}.field #danger[aria-pressed=true]{background:oklch(.42 .15 25)}
-.land .bars{transform:translateY(calc(var(--open,0)*-30px));transition:transform .7s cubic-bezier(.5,0,.3,1)}.land .spill{opacity:calc(.12 + var(--open,0)*.88);transition:opacity .7s}.land .chain{transition:transform .6s cubic-bezier(.4,0,.3,1.4)}.land .chain image{filter:grayscale(1) brightness(.72)}.land .chain.on{transform:translateY(5px)}.land .chain.on image{filter:none}.land .chain.on .ring{stroke:#ffd86b;stroke-width:2.6;filter:drop-shadow(0 0 3px #ffcf66)}
-/* A hero whose chain is pulled carries a small gold ring */
+.land .bars{transform:translateY(calc(var(--open,0)*-30px));transition:transform .7s cubic-bezier(.5,0,.3,1)}.land .spill{opacity:calc(.12 + var(--open,0)*.88);transition:opacity .7s}.land .chain{transition:transform .6s cubic-bezier(.4,0,.3,1.4)}.land .chain .by{opacity:0;transition:opacity .4s}.land .chain.on{transform:translateY(5px)}.land .chain.on .by{opacity:1}.land .chain.on .handle{opacity:0}.land .chain.on .ring{filter:drop-shadow(0 0 3px #ffcf66)}
+/* A hero who has pulled a chain carries a small gold ring */
 #men .freed:after{content:"";position:absolute;z-index:4;left:-2%;top:-2%;width:26%;aspect-ratio:1;border-radius:50%;border:2.5px solid #ffd86b;background:#141a28;box-shadow:0 0 0 1.5px #0a0d15,0 0 6px #ffcf66}
 .creaks #board{animation:quake .12s 4}
 .field #men .foe[data-p]:before{inset:-6%;background:radial-gradient(#dfe8ff66,#0000 68%)}

@@ -513,7 +513,7 @@ export const DUNGEONS = [
     story: {
       aim: "They won't stay down.",
       heading: "Your quest",
-      mission: ["The king rode to this mountain, and he never came back.", "Soldiers stand in front of the gate. They're dead, and they won't stay down.", "The gate hangs on three chains, one for each of you. Pull all three, and you're in."],
+      mission: ["The king rode to this mountain, and he never came back.", "Soldiers stand in front of the gate. They're dead, and they won't stay down.", "The gate hangs on three chains. Each of you has to pull one, and you're in."],
       out: "The gate is open!", caught: "The gate stays shut",
       wonHead: "The gate is open", lostHead: "The gate stays shut",
       won: "The king is somewhere down there.",
@@ -602,8 +602,8 @@ export const DUNGEONS = [
       { on: "go", by: "A", at: [1, 6], say: "Now your Archer. Shoot this one from here" },
       { on: "free", say: "Nobody's on him, so he's up in 5 turns" },
       { on: "go", by: "A", at: [1, 4], say: "Get her to the gate, on a stone square" },
-      { on: "gate", say: "She pulled her chain, and it stays pulled" },
-      { on: "hero", say: "The other two have to pull theirs as well" },
+      { on: "gate", say: "She pulled a chain, and it stays pulled" },
+      { on: "hero", say: "The other two have to pull one as well" },
       { on: "hero", say: "If one falls before that, you've lost" },
     ],
     guide: [
@@ -612,46 +612,46 @@ export const DUNGEONS = [
       "While one of your heroes stands on the bones, the number stands still and he stays down. Everybody can walk over bones.",
       "Your Warrior and your Wizard land on whoever they take, so they can hold him down right away. An arrow leaves the bones free, so the count starts.",
       "A soldier who falls again gets up a turn sooner than the last time.",
-      "The gate hangs on three chains, one for your Warrior, one for your Archer and one for your Wizard. You need all three.",
-      "To pull a chain, end your turn with that hero on one of the three stone squares in front of the gate. If they're still there after the soldiers move, the chain is pulled.",
-      "A pulled chain stays pulled. The hero gets a gold ring, and can hold somebody down or clear the way for the others.",
-      "If a hero falls before pulling their chain, it's over.",
+      "The gate hangs on three chains. Your Warrior, your Archer and your Wizard each have to pull one, and it doesn't matter who pulls which.",
+      "To pull a chain, end your turn with that hero on one of the three stone squares in front of the gate. If they're still there after the soldiers move, they've pulled one.",
+      "A pulled chain stays pulled, and shows who pulled it. That hero gets a gold ring, and can hold somebody down or clear the way for the others.",
+      "If a hero falls before pulling a chain, it's over.",
       "If a hero falls after that, the chain stays pulled, but they get up as one of the soldiers, unless somebody stands on the bones.",
-      "The soldiers near the gate don't go far from it. The others come for whoever still has a chain to pull.",
+      "The soldiers near the gate don't go far from it. The others come for whoever still has to pull a chain.",
       "The Wizard's burst of light stops soldiers who are standing. It doesn't stop the count on bones.",
       "A ring or a dot in red means somebody could be taken right after that move. Tap a soldier to see where he can strike.",
     ],
     who: ["war", "arc", "wiz", "ske", "bones", "door"],
     words: {
-      war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", freed: "His chain is pulled. Now he can hold the dead down.", lines: [
+      war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", freed: "He's pulled a chain. Now he can hold the dead down.", lines: [
         "He takes up to 2 steps each turn, 1 square at a time in any direction. He can take a soldier on either step.",
         "He lands on whoever he takes, so he can stay there and hold him down.",
         "The gold arc is his shield. It points the way he last stepped, and no soldier can take him from the front or from either front corner.",
         "To turn around on the spot, step out and back.",
-        "He has a chain to pull at the gate. If he falls before that, it's over. If he falls later, he gets up as one of them, unless somebody stands on his bones."] },
-      arc: { name: "Archer", short: "The king's daughter. 1 square, a jump of 2, or an arrow.", freed: "Her chain is pulled. Now she can clear the way.", lines: [
+        "He has to pull a chain at the gate. If he falls before that, it's over. If he falls later, he gets up as one of them, unless somebody stands on his bones."] },
+      arc: { name: "Archer", short: "The king's daughter. 1 square, a jump of 2, or an arrow.", freed: "She's pulled a chain. Now she can clear the way.", lines: [
         "She goes 1 square in any direction, and can take a soldier that way.",
         "She can also jump 2 squares forward, back or sideways, but she can't take anyone that way.",
         "Instead of moving, she can shoot a soldier 2 or 3 squares away diagonally. She stays where she is, so nobody holds that one down.",
-        "She has a chain to pull at the gate. If she falls before that, it's over. If she falls later, she gets up as one of them, unless somebody stands on her bones."] },
-      wiz: { name: "Wizard", short: "Any distance diagonally, or straight in jumps of 2.", freed: "His chain is pulled. Now he can help the others.", lines: [
+        "She has to pull a chain at the gate. If she falls before that, it's over. If she falls later, she gets up as one of them, unless somebody stands on her bones."] },
+      wiz: { name: "Wizard", short: "Any distance diagonally, or straight in jumps of 2.", freed: "He's pulled a chain. Now he can help the others.", lines: [
         "He goes any distance diagonally.",
         "He also goes any distance in a straight line, but he lands only on every second square and jumps over the ones in between.",
         "He never leaves the color he started on.",
-        "He has a chain to pull at the gate. If he falls before that, it's over. If he falls later, he gets up as one of them, unless somebody stands on his bones."] },
+        "He has to pull a chain at the gate. If he falls before that, it's over. If he falls later, he gets up as one of them, unless somebody stands on his bones."] },
       ske: { name: "Soldier", short: "Steps 1 square straight. Takes 1 square diagonally.", lines: [
         "He's dead, and he won't stay down.",
         "He steps 1 square forward, back or sideways, and takes a hero 1 square away diagonally.",
         "When he falls he leaves bones, and gets up again after 5 turns. Each time he falls it's a turn less.",
-        "The ones at the gate never go far from it. The others come for whoever still has a chain to pull."],
+        "The ones at the gate never go far from it. The others come for whoever still has to pull a chain."],
         turned: { short: "One of them now, and moves the way they do." } },
       bones: { name: "Bones", short: "He's up again when the number runs out. Stand on him to stop it.", lines: [
         "The number is how many moves you have before he gets up. On a blue number a hero is standing on him, and it doesn't go down.",
         "Anybody can walk over bones or stand on them. If a soldier stands there, the one below has to wait.",
         "If you see one of your heroes faintly behind the bones, that's who lies there, and who gets up against you."] },
-      door: { name: "The gate", short: "Three chains, one for each hero. Pull yours from a stone square.", lines: [
-        "It hangs on three chains, and each one has a hero's picture on it.",
-        "End your turn with a hero on one of the three stone squares in front of it. If they're still there after the soldiers move, their chain is pulled, and it stays pulled.",
+      door: { name: "The gate", short: "Three chains. Each hero has to pull one from a stone square.", lines: [
+        "It hangs on three chains, and each hero has to pull one. It doesn't matter who pulls which.",
+        "End your turn with a hero on one of the three stone squares in front of it. If they're still there after the soldiers move, they've pulled a chain. It stays pulled, and shows who pulled it.",
         "Any of the three squares will do. Your Wizard has to come to one of his own color.",
         "Once all three are pulled, you're in. It doesn't matter who's still standing."] },
       stone: { name: "Rock", short: "Nobody gets through. It stops arrows and light too.", lines: [

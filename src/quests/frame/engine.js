@@ -307,12 +307,12 @@ export const Dungeon = (() => {
   // turn somebody fell, or the turn a hero got off him. A soldier who falls again gets up sooner. Bones are in nobody's way.
   // The soldiers choose where they go, by rules without any dice: the same moves from you always get the same answer. So
   // their whole turn is one move, and a win is checked by playing it over.
-  // The gate hangs on three chains, one for each hero. A hero pulls his by ending your turn right in front of the gate and
+  // The gate hangs on three chains, and every hero has to pull one, any one, by ending your turn right in front of the gate and
   // still being there after the soldiers. It stays pulled, whatever happens to him then. Three chains and you've won; a hero
   // who falls before he has pulled his, and it's over.
   // Six numbers a body in g.host: its square (-1 while a hero is still himself), 1 standing or 0 bones, the number on the
   // bones, 1 if it doesn't count this turn, how often he fell, and the square he guards, or -1. First the soldiers in the
-  // order of the drawing, then the Warrior, the Archer and the Wizard. g.tale: the chains that are pulled, one bit a hero, and all your turns.
+  // order of the drawing, then the Warrior, the Archer and the Wizard. g.tale: who has pulled a chain and which one, and all your turns.
   const CROWD = 16, UP = 1, COUNT = 2, STILL = 3, FALLS = 4, POST = 5, HELD = 0, TURNS = 1;
   const bodies = () => now.host.length + 3, slot = p => now.host.length + p - 1;
   /** Which hero body i was: 1 to 3, or 0 for a soldier. */
@@ -330,15 +330,19 @@ export const Dungeon = (() => {
     const p = g.b[s], i = p <= 3 ? slot(p) : standing(g, s); if (i < 0) return; const at = i * 6;
     g.host[at] = s; g.host[at + UP] = 0; g.host[at + STILL] = 1; g.host[at + COUNT] = Math.max(1, RISE.down - RISE.sooner * g.host[at + FALLS]++);
   }
-  /** Has hero p (1 to 3) pulled his chain? */
+  /** Has hero p (1 to 3) pulled a chain? Any of the three will do. */
   const pulled = (g, p) => (g.tale[HELD] >> p & 1) === 1;
+  /** Which of the three chains hero p pulled, 0 to 2 from the left, or -1. Only the picture needs it. */
+  const chain = (g, p) => pulled(g, p) ? g.tale[HELD] >> 2 + p * 2 & 3 : -1;
+  /** Hero p pulls the chain above him, or the nearest one that still hangs. */
+  function pulls(g, p, s) { const c = s % WIDE - DOOR % WIDE + 1, gone = [WAR, ARC, WIZ].map(q => chain(g, q)), i = [0, 1, 2].filter(k => !gone.includes(k)).sort((a, b) => Math.abs(a - c) - Math.abs(b - c))[0]; g.tale[HELD] |= 1 << p | i << 2 + p * 2; }
   /** Your heroes' squares. The ones who still have to pull come first. */
   const team = g => cells.filter(s => g.b[s] && g.b[s] <= 3).sort((a, b) => pulled(g, g.b[a]) - pulled(g, g.b[b]));
-  /** Has somebody fallen whose chain isn't pulled? Then it never opens. */
+  /** Has somebody fallen who hadn't pulled yet? Then it never opens. */
   const lost = g => [WAR, ARC, WIZ].some(p => !pulled(g, p) && !cells.some(s => g.b[s] === p));
   /** How many soldiers could take the hero on h right now. They strike slantwise. */
   function strikers(g, h) { let n = 0; for (let d = 1; d < 8; d += 2) { const s = near[h][d]; if (s >= 0 && g.b[s] > 3 && !g.stun[s] && !shielded(g, h, d)) n++; } return n; }
-  /** What the soldiers like about a position: heroes to strike, above all one whose chain isn't pulled, being near your heroes, and the squares around them and the gate covered. */
+  /** What the soldiers like about a position: heroes to strike, above all one who still has to pull, being near your heroes, and the squares around them and the gate covered. */
   function eager(g) {
     const H = team(g), need = H.filter(h => !pulled(g, g.b[h])), close = Math.min(...need.map(h => dDoor[h]), 30); let v = 0;
     for (const h of H) { const n = strikers(g, h); if (n) v += pulled(g, g.b[h]) ? lies(g, h) ? 26 : 14 : 34 + 6 * n; }
@@ -355,7 +359,7 @@ export const Dungeon = (() => {
     for (let d = 0; d < 8; d++) { const t = near[s][d], x = land(g, false, t, d); if (d & 1 ? x === 2 : x === 1 && (post < 0 || gap(t, post) <= RISE.leash || gap(t, post) < gap(s, post))) out.push(t); }
     return out;
   }
-  /** The soldiers' whole turn, played on g. Says what happened, in order, for the screen: step [from, to], take [from, to, whom], up [square, who he was], pull [square, whose chain it was]. */
+  /** The soldiers' whole turn, played on g. Says what happened, in order, for the screen: step [from, to], take [from, to, whom], up [square, who he was], pull [square, who, which chain]. */
   function march(g, told = null) {
     const T = g.tale, gone = new Set(); let seed = (T[TURNS] + 1) * 7919; for (const s of cells) if (g.b[s] && g.b[s] <= 3) seed = Math.imul(seed ^ s * g.b[s], 16777619);
     const dice = () => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x6D2B79F5 | 0; return ((seed ^ seed >>> 13) >>> 0) / 4294967296; }; // no luck in it: the same position throws the same
@@ -372,7 +376,7 @@ export const Dungeon = (() => {
       if (g.host[at + STILL]) g.host[at + STILL] = 0; else if (g.host[at + COUNT]) g.host[at + COUNT]--;
       if (!g.host[at + COUNT] && !g.b[s]) { g.host[at + UP] = 1; g.b[s] = SKE; told?.push(["up", s, whose(i)]); }
     }
-    for (const s of cells) if (dDoor[s] === 1 && g.b[s] && g.b[s] <= 3 && !pulled(g, g.b[s])) { T[HELD] |= 1 << g.b[s]; told?.push(["pull", s, g.b[s]]); } T[TURNS]++;
+    for (const s of cells) if (dDoor[s] === 1 && g.b[s] && g.b[s] <= 3 && !pulled(g, g.b[s])) { pulls(g, g.b[s], s); told?.push(["pull", s, g.b[s], chain(g, g.b[s])]); } T[TURNS]++;
     return told;
   }
 
@@ -581,7 +585,7 @@ export const Dungeon = (() => {
   /** 1 the heroes won, -1 they lost, 0 still going. */
   function over(g) {
     if (ESCAPE) { // nobody is left behind: one hero lost and it's over
-      if (RISE) return g.tale[HELD] === ALL ? 1 : lost(g) ? -1 : 0; if (g.out === ALL) return 1; if (HUNT) { let on = g.out; for (const s of cells) if (g.b[s] && g.b[s] <= 3) on |= 1 << g.b[s]; const crew = g.tale[ACT] < 2 ? CREW : ALL; return (on & crew) === crew ? 0 : -1; } let here = g.out, crew = CREW; for (const s of cells) if (g.b[s] && g.b[s] <= 3) here |= 1 << g.b[s];
+      if (RISE) return (g.tale[HELD] & ALL) === ALL ? 1 : lost(g) ? -1 : 0; if (g.out === ALL) return 1; if (HUNT) { let on = g.out; for (const s of cells) if (g.b[s] && g.b[s] <= 3) on |= 1 << g.b[s]; const crew = g.tale[ACT] < 2 ? CREW : ALL; return (on & crew) === crew ? 0 : -1; } let here = g.out, crew = CREW; for (const s of cells) if (g.b[s] && g.b[s] <= 3) here |= 1 << g.b[s];
       for (let i = 0; i < THINGS.length; i++) if (THINGS[i].frees && has(g, i)) crew |= 1 << LETTER[THINGS[i].frees];
       return (here & crew) === crew ? 0 : -1;
     }
@@ -776,6 +780,6 @@ export const Dungeon = (() => {
   return { DR, DC, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, HOUND, MOVE, SHOOT, LIFT, WAIT, BURST, PASS, kindOf,
     load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
     get WIDE() { return WIDE; }, get ROWS() { return ROWS; }, get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], hunt, bolt, threats, spear, keeper, get KEEP() { return KEEP; }, watch4: g => HUNT ? g.tale[WATCH] : 0, leaps, bears, lamp, torch, lit, get HUNT() { return HUNT; }, get TORCHES() { return TORCHES; }, act: g => HUNT ? g.tale[ACT] : 0, tale: g => HUNT ? { act: g.tale[ACT], n: g.tale[N_], took: g.tale[TOOK], turn: g.tale[TURN], light: g.tale[LIGHT], fell: g.tale[FELL] } : null,
-    march, bones, was, strikers, strides, get RISE() { return RISE; }, pulled: (g, p) => RISE !== null && pulled(g, p), held: g => RISE ? [WAR, ARC, WIZ].filter(p => pulled(g, p)).length : 0,
+    march, bones, was, strikers, strides, get RISE() { return RISE; }, pulled: (g, p) => RISE !== null && pulled(g, p), chain, held: g => RISE ? [WAR, ARC, WIZ].filter(p => pulled(g, p)).length : 0,
     hounds: g => HUNT ? Array.from({ length: g.tale[N_] }, (_, i) => ({ s: g.pack[i * 2], low: !!g.pack[i * 2 + 1] })) : [], sees: (s, t) => view[s]?.[t] ?? 99 };
 })();
