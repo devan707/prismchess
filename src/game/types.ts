@@ -20,6 +20,10 @@ export interface Piece {
   /** For a piece with a power: how many of its owner's turns until it's ready, or -1 once it's
    *  used up for good. Left out while it's ready. See powers.ts. */
   wait?: number;
+  /** How many more of its owner's turns it can do nothing at all. Left out while it can. */
+  frozen?: number;
+  /** How many more of its owner's turns nothing can touch it. Left out while something can. */
+  shield?: number;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -129,7 +133,8 @@ export type MoveKind =
   | "juggShift" | "juggCharge" | "juggExit"
   | "castle" | "juggCastle" | "handPass" | "handDouble"
   | "shadowLink" | "twinLink"
-  | "powerTake" | "powerReturn" | "powerSummon";
+  | "powerTake" | "powerReturn" | "powerSummon"
+  | "powerSwap" | "powerTurn" | "powerTeleport" | "powerFreeze" | "powerShield" | "powerBlast";
 
 export interface Move {
   /** Null only for drops. */
@@ -166,6 +171,10 @@ export interface Move {
   partnerCaptured?: Piece | null;
   /** The piece a Portal traded places with. Filled in by `applyMove` in rules.ts, for the list of moves. */
   swappedWith?: Piece;
+  /** The piece that a power froze, shielded, turned or traded places with, as it stood before. */
+  target?: Piece;
+  /** Everything that went in a blast, the piece itself first. */
+  blown?: { square: Square; piece: Piece }[];
   /** The pieces a Prism turned to the other side as this move was played, on their new side.
    *  Filled in there as well. */
   turned?: { square: Square; piece: Piece }[];
