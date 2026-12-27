@@ -210,7 +210,7 @@ export const Dungeon = (() => {
   // and strikes who stands on one of the three squares in front of him. The shield covers those three. Torchlight doesn't stop him.
   // On the map t is the torch you start beside and u one further up the road, that burns too. NEXT is the first u.
   // The Wizard comes down the same road from the river, one square a turn from turn `walk` on (WALK is his square, 0 while he isn't there). He's no piece yet: nobody sees more than a
-  // shape in the dark, and nobody can take him. When he's within `meet` steps of a hero who still has light, the wind blows out every torch (WIND: 1 + the torches that lay beside the road).
+  // shape in the dark, and nobody can take him. Once every hero is within `save` squares of him, the wind blows out every torch (WIND: 1 + the torches that lay beside the road).
   // That, or the last torch burning out, makes it dark: more of the pack was there all along, and on the next turn they jump. His light saves whoever they jump at within `save` squares of him,
   // and nobody else. So how far up the road you got decides it. A torch that was blown out can still be picked up (its number is negative) and burns again in his light.
   const PACK = 16, ACT = 0, N_ = 1, TOOK = 2, TURN = 3, LIGHT = 4, FELL = 5, LAMP = 5, LEFT = 9, WATCH = 10, WIND = 11, WALK = 12; // LAMP + hero 1 to 3
@@ -267,13 +267,13 @@ export const Dungeon = (() => {
   const nigh = (g, s) => g.tale[WALK] > 0 && gap(g.tale[WALK], s) <= HUNT.save;
   /** The Wizard hasn't come, the first torch is gone and nobody has light. */
   const dark = g => HUNT !== null && g.tale[ACT] < 2 && !(g.tale[LEFT] & (1 << EARLY) - 1) && !(lamp(g, 1) || lamp(g, 2) || lamp(g, 3));
-  /** The Wizard's next step down the road: he comes in by the river and goes for the nearest hero, around whoever is in his way. */
+  /** The Wizard's next step down the road: he comes in by the river and goes for the nearest hero his light can't reach yet, around whoever is in his way and never into torchlight. */
   function stroll(g, told) {
     const T = g.tale, q = HUNT, was = T[WALK]; if (!q.walk || NEXT < 0 || T[ACT] > 1 || T[TURN] < q.walk) return;
-    const free = t => ground(g, t) && !RUINS[t] && !g.b[t] && THING[t] < 0 && !TORCHES.includes(t);
+    const free = t => ground(g, t) && !RUINS[t] && !g.b[t] && THING[t] < 0 && !TORCHES.includes(t) && !lit(g, t);
     if (!was) { T[WALK] = BANK; told?.push(["walk", -1, BANK]); return; }
-    const all = heroes(g), far = s => Math.min(...all.map(h => dist[h][s])), t = near[was].filter(free).sort((a, b) => far(a) - far(b) || gap(a, was) - gap(b, was))[0];
-    if (t !== undefined && far(was) > 2 && far(t) < far(was)) { T[WALK] = t; told?.push(["walk", was, t]); }
+    const all = heroes(g).filter(h => !nigh(g, h)), far = s => Math.min(...all.map(h => dist[h][s])), t = near[was].filter(free).sort((a, b) => far(a) - far(b) || gap(a, was) - gap(b, was))[0];
+    if (t !== undefined && all.length && far(t) < far(was)) { T[WALK] = t; told?.push(["walk", was, t]); }
   }
   /** A hound jumps at the hero on h, and then the light comes: the Wizard stands where he had walked to, the nearest hounds are stunned and the rest run off, and his light sets the other torches on fire. */
   function dawn(g, h, told) {
@@ -288,7 +288,7 @@ export const Dungeon = (() => {
     const T = g.tale, q = HUNT, act = T[ACT], calm = new Set(cells.filter(s => g.stun[s])), before = dark(g); for (const s of calm) g.stun[s]--; // whoever is stunned misses this turn
     for (let p = 1; p <= 3; p++) if (T[LAMP + p] > 0 && !--T[LAMP + p]) { const s = cells.find(s => g.b[s] === p); if (s !== undefined) told?.push(["out", p]); }
     stroll(g, told);
-    if (act < 2 && !T[WIND] && T[WALK] && !before && !dark(g) && heroes(g).some(s => dist[T[WALK]][s] <= q.meet)) { T[WIND] = 1 + T[LEFT]; T[LEFT] = 0; for (let p = 1; p <= 3; p++) if (T[LAMP + p]) { T[LAMP + p] = -T[LAMP + p]; told?.push(["out", p]); } told?.push(["wind"]); }
+    if (act < 2 && !T[WIND] && T[WALK] && !before && !dark(g) && heroes(g).every(s => nigh(g, s))) { T[WIND] = 1 + T[LEFT]; T[LEFT] = 0; for (let p = 1; p <= 3; p++) if (T[LAMP + p]) { T[LAMP + p] = -T[LAMP + p]; told?.push(["out", p]); } told?.push(["wind"]); }
     const fell = !before && dark(g); // the turn it goes dark nobody jumps yet: they close in
     if (!calm.has(DOOR)) { const t = bolt(g).at(-1) ?? -1; if (t >= 0 && g.b[t] && g.b[t] <= 3) { const hit = !fends(g, t, DOOR); told?.push(["bolt", DOOR, t, hit ? "took" : "blocked"]); if (hit) { g.b[t] = 0; return told; } } }
     if (keeper(g) && !calm.has(KEEP)) {

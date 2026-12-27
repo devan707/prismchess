@@ -41,7 +41,7 @@
 //   gives    on a thing, "shield": the Warrior has no shield until he steps on it. by: the letter of the only hero who can pick it up. extra: you can win without it. got: what it says then.
 //   hunt     a pack that comes after you. Every hound comes one square closer on every enemy turn. Near enough, it crouches, and the turn after it jumps
 //            at whoever is still in reach outside the light. So nothing here is left to chance. Whoever they get ends the quest. From turn `walk` on `joins` comes
-//            down the road from the river, one square a turn, a shape in the dark that nothing on the screen names. Within `meet` steps of a hero with light the wind blows out every torch.
+//            down the road from the river, one square a turn, a shape in the dark that nothing on the screen names. Once every hero is within `save` squares of him the wind blows out every torch.
 //            Then, or once the last torch has burned out, `ring` more hounds open their eyes around you, and on the next turn they jump. His light saves whoever they jump at within
 //            `save` squares of him: the bridge is whole and the torches burn. Whoever is further away from him is lost. So get far, fast. The next torch can really be taken, and gives you more time.
 //            It's a surprise, so nothing on the screen speaks of him before he has come once. Lines that do are called later, whoLater and laterCards.
@@ -340,7 +340,7 @@ export const DUNGEONS = [
       "T.....T",
     ],
     things: [{ on: "S", is: "shield", gives: "shield", by: "W", held: "s", extra: true, got: "Your shield is yours again! It points the way you step" }],
-    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 20, walk: 13, meet: 3, save: 3, ring: 6, reach: 2, far: 9, start: 5, every: 4, cap: 4, stay: 2, daze: 4, then: 6, most: 4 },
+    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 20, walk: 12, save: 4, ring: 6, reach: 2, far: 9, start: 5, every: 4, cap: 4, stay: 2, daze: 4, then: 6, most: 4 },
     levels: {
       normal: {
         map: [
@@ -373,7 +373,7 @@ export const DUNGEONS = [
           "..A.W..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 12, walk: 4, meet: 2, save: 2, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 15, walk: 5, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6 },
       },
       hard: {
         map: [
@@ -406,7 +406,7 @@ export const DUNGEONS = [
           "..W.A..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 11, walk: 2, meet: 2, save: 2, ring: 6, reach: 2, far: 9, start: 1, every: 1, cap: 10, stay: 3, daze: 3, then: 4, most: 6 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 13, walk: 3, save: 4, ring: 6, reach: 2, far: 9, start: 1, every: 1, cap: 10, stay: 3, daze: 3, then: 4, most: 6 },
       },
       first: {
         map: [
@@ -423,16 +423,16 @@ export const DUNGEONS = [
           "..W.A..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 12, meet: 4, save: 5, ring: 6, reach: 2, far: 9, start: 99, every: 99, cap: 7, stay: 2, daze: 3, then: 99, most: 8 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 12, save: 5, ring: 6, reach: 2, far: 9, start: 99, every: 99, cap: 7, stay: 2, daze: 3, then: 99, most: 8 },
       },
     },
     clock: 8 * 60,
     prizes: { easy: "Bronze shield", normal: "Silver shield", hard: "Gold shield" },
-    tell: { easy: "20 turns a torch. Unlimited take backs.", normal: "12 turns a torch, and more hounds. 2 take backs.", hard: "Fewer torches, 11 turns each. 8 minute clock, no take backs." },
+    tell: { easy: "20 turns a torch. Unlimited take backs.", normal: "15 turns a torch, and more hounds. 2 take backs.", hard: "Fewer torches, 13 turns each. 8 minute clock, no take backs." },
     menu: {
       easy: "On Easy a torch burns for 20 turns, and you can take back as often as you like.",
-      normal: "On Medium a torch burns for 12 turns, and more hounds come. You get 2 take backs a game.",
-      hard: "On Hard there are fewer torches, and each one burns for only 11 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
+      normal: "On Medium a torch burns for 15 turns, and more hounds come. You get 2 take backs a game.",
+      hard: "On Hard there are fewer torches, and each one burns for only 13 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
     },
     // The first steps, on the board called first above.
     intro: [
