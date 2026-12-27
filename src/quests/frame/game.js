@@ -109,8 +109,10 @@ const lantern = d => { const [y, x] = [[-1, 0], [0, 1], [1, 0], [0, -1]][d >> 1]
 /** The light his lantern throws: a triangle, cut off where he can't see. */
 function cone(V, i) {
   const s = V.men[i * 6], lit = D.light(V, i, []), slim = D.GUARDS[i].beam; if (s < 0 || !lit.length) return ""; const d = D.facing(V, i), x = s % 11 + .5, y = (s / 11 | 0) + .5, far = Math.max(...lit.map(t => Math.max(Math.abs((t / 11 | 0) + .5 - y), Math.abs(t % 11 + .5 - x)))) + .5, up = after2(V, i) && FLOOR().raised, w = slim ? .3 : up ? far : (far - 1) * far / Math.max(1, far - .5);
-  return `<clipPath id="lit${i}">${lit.map(t => `<path d="M${t % 11} ${t / 11 | 0}h1v1h-1z"/>`).join("")}<path d="M${s % 11} ${s / 11 | 0}h1v1h-1z"/></clipPath><g clip-path="url(#lit${i})"><path class="${slim ? "slim " : ""}${lost(V, i) ? "lost" : after2(V, i) ? "hot" : ""}" transform="translate(${x} ${y}) rotate(${(d >> 1) * 90})" d="M-.12-.1L${-w} ${-far}H${w}L.12-.1z"/></g>${slim && mood(V, i) === D.CHASE && !lost(V, i) ? `<path class="aim" d="M${x} ${y + .5}V${(V.men[i * 6 + 5] / 11 | 0) + .3}"/>` : ""}`;
+  return `<clipPath id="lit${i}">${lit.map(t => `<path d="M${t % 11} ${t / 11 | 0}h1v1h-1z"/>`).join("")}<path d="M${s % 11} ${s / 11 | 0}h1v1h-1z"/></clipPath><g clip-path="url(#lit${i})"><path class="${slim ? "slim " : ""}${lost(V, i) ? "lost" : after2(V, i) ? "hot" : ""}" transform="translate(${x} ${y}) rotate(${(d >> 1) * 90})" d="M-.12-.1L${-w} ${-far}H${w}L.12-.1z"/></g>${slim && mood(V, i) === D.CHASE && !lost(V, i) ? `<path class="aim" d="M${x} ${y + .5}V${((clear(V, i) ? V.men[i * 6 + 5] : Math.max(...lit)) / 11 | 0) + .3}"/>` : ""}`;
 }
+/** Nobody stands between the Crossbowman and the square he aims at. He acts before the other guards, so somebody in his way now is still there when he'd shoot. */
+const clear = (V, i) => D.light(V, i, []).includes(V.men[i * 6 + 5]);
 const after2 = (V, i) => mood(V, i) === D.NOTICED || mood(V, i) === D.CHASE;
 /** What the guards see now, and an arrow where each of them steps next. */
 function watched(V) {
@@ -256,7 +258,7 @@ function newcomer(i, s) { const e = document.createElement("div"); e.className =
 function heard(was, told, loud) {
   const now = D.GUARDS.map((_, i) => G.men[i * 6] < 0 ? -1 : lost(G, i) ? 9 : mood(G, i)), turned = m => now.some((x, i) => x === m && was[i] !== m);
   if (!told) { const i = now.findIndex((x, i) => x === D.NOTICED && was[i] !== x); if (i >= 0) toast(D.GUARDS[i].beam ? "The Crossbowman sees you" : G.men[i * 6 + 3] ? "A guard heard that" : "A guard saw you in his light"); else if (turned(9)) toast("You slipped out of his light"); else if (now.some((x, i) => x === D.CHASE && was[i] === 9)) toast("He found you again"); return ""; }
-  const aims = now.findIndex((x, i) => x === D.CHASE && D.GUARDS[i].beam); if (aims >= 0) return "He's aiming! Get out of his line"; if (turned(D.CHASE)) return "He's after you! Get out of his light"; if (told.some(t => t[3] === 3)) return "A new guard came in by the gate";
+  const aims = now.findIndex((x, i) => x === D.CHASE && D.GUARDS[i].beam); if (aims >= 0) return now.some((x, i) => x === D.CHASE && D.GUARDS[i].beam && clear(G, i)) ? "He's aiming! Get out of his line" : "He's aiming, but a guard is in his way"; if (turned(D.CHASE)) return "He's after you! Get out of his light"; if (told.some(t => t[3] === 3)) return "A new guard came in by the gate";
   if (now.includes(9) && !now.includes(D.CHASE) && !now.includes(D.NOTICED)) { const i = now.indexOf(9); const loud = D.THINGS.some((t, j) => t.loud && D.has(G, j) && G.men[i * 6 + 5] === t.s); return looks(G, i) ? `He's looking around. ${looks(G, i)} more turn${looks(G, i) > 1 ? "s" : ""}` : loud ? "A guard is coming to your cell. Get out and hide" : "He can't see you. He's going to where he saw you last"; }
   if (turned(D.BACK) && !now.some((_, i) => now[i] >= 0 && after(i))) return "He gave up. He's going back to his round"; return "";
 }

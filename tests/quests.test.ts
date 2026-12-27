@@ -304,6 +304,8 @@ test("the Crossbowman at the gate paces, aims for a turn at whoever ends one in 
 test("the pacing Crossbowman is on Medium and Hard, and Easy keeps the one who stands watch", () => {
   const beams = (level: string) => (D.start(escape, level), D.GUARDS.filter((w: any) => w.p === D.BOW).map((w: any) => !!w.beam));
   expect(LEVELS.map(beams)).toEqual([[false], [true], [true, true]]);
+  // They act before the other guards, so the screen can say when a guard stands in the way of a shot.
+  for (const level of LEVELS) { D.start(escape, level); const order = D.GUARDS.map((w: any) => !!w.beam); expect(order).toEqual([...order].sort((a: boolean, b: boolean) => Number(b) - Number(a))); }
   expect(Object.keys(escape.words.bow.beam).sort()).toEqual(["hunt", "lines", "search", "short"]);
 });
 
