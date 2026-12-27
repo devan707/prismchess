@@ -9,7 +9,7 @@ export const canRate = (p: Pick<Post, "kind" | "id">): boolean =>
   p.kind === "game" || (p.kind === "builtin" && p.id !== STANDARD_ID && (BUILTIN_GAMES.some((g) => g.id === p.id) || !!questOf(p.id)));
 
 /** What went wrong, for one or two prisms. The same ids are in the database. */
-export const WHY = { broken: "Something didn't work", unclear: "Hard to follow", hard: "Too hard", taste: "Not for me" } as const;
+export const WHY = { broken: "It didn't work", unclear: "Hard to follow", hard: "Too hard", taste: "Not for me" } as const;
 export type Why = keyof typeof WHY;
 export const NOTE_LENGTH = 500;
 

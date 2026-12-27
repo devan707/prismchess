@@ -5,13 +5,13 @@ import { Check } from "@/components/icons";
 import { PrismPicker } from "@/components/social/Prisms";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { animationsOn } from "@/fx/prefs";
 import { draftFor, keepDraft } from "@/lib/after-sign-in";
 import { did } from "@/lib/levels";
 import { postKey, type Post } from "@/lib/post";
 import { addComment, ratePost } from "@/lib/post.functions";
 import { askAfter, NOTE_LENGTH, scoreOf, WHY, type Score, type Why } from "@/lib/rating";
 import { canAct, setCounts } from "@/lib/social-store";
-import { cn } from "@/lib/utils";
 
 const problem = (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "That didn't work. Try again.");
 
@@ -40,6 +40,7 @@ export function RateGame({ post, rated, score, comments, maker, tapped, skip, on
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const saves = useRef(0);
+  const top = useRef<HTMLDivElement>(null);
   const key = postKey(post);
   const ask = askAfter(prisms);
   const which = { kind: post.kind, id: post.id };
@@ -70,6 +71,9 @@ export function RateGame({ post, rated, score, comments, maker, tapped, skip, on
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { const n = first.current; first.current = undefined; if (n) void rate(n); }, []);
 
+  // The question can be below the fold of the end box, so the rating moves up to make room.
+  useEffect(() => { if (step === "ask") top.current?.scrollIntoView({ block: "start", behavior: animationsOn() ? "smooth" : "auto" }); }, [step, ask.quiet]);
+
   const write = (t: string) => { setText(t); if (!ask.quiet) keepDraft(key, { text: t }); };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +97,7 @@ export function RateGame({ post, rated, score, comments, maker, tapped, skip, on
 
   const average = now && scoreOf(now);
   return (
-    <div className="space-y-1.5">
+    <div ref={top} className="scroll-mt-3 space-y-1.5">
       <p className="text-sm font-medium">{prisms ? `You gave it ${prisms} ${prisms === 1 ? "prism" : "prisms"}` : `How was ${post.name}?`}</p>
       <PrismPicker value={prisms} onPick={(n) => void rate(n)} name={post.name} disabled={busy} />
       {!!prisms && average && <p className="text-xs text-muted-foreground">Players give it {average} out of 5.</p>}
@@ -117,10 +121,11 @@ export function RateGame({ post, rated, score, comments, maker, tapped, skip, on
           />
           <p className="text-xs text-muted-foreground">
             {ask.quiet
-              ? `Only ${maker ? "its maker and the Prism Chess team" : "the Prism Chess team"} can read this. ${maker ? "Your name isn't on it." : ""}`
+              ? `Only ${maker ? "its maker and the Prism Chess team" : "the Prism Chess team"} can read this.${maker ? " Your name isn't on it." : ""}`
+              : !text.trim() ? "Anyone can read this."
               : <>Anyone can read this. Be kind, and leave out real names, schools, addresses and phone numbers. <HouseRulesLink /></>}
           </p>
-          <div className={cn("grid gap-2", "grid-cols-2")}>
+          <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="ghost" className="min-h-11" onClick={() => done("")}>Not now</Button>
             <Button type="submit" variant="secondary" className="min-h-11" disabled={busy || (!text.trim() && !(ask.quiet && why))}>{ask.quiet ? "Send" : "Post it"}</Button>
           </div>
