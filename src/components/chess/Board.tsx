@@ -11,7 +11,7 @@ import { FILES, findRoyals } from "@/game/board";
 import { lookAt } from "@/game/look";
 import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids } from "@/game/moves";
 import { powerReady, POWERS } from "@/game/powers";
-import { gapStyle, squareStyle, useLooks } from "@/looks/context";
+import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
 import { useMoveFx } from "@/fx/useMoveFx";
@@ -468,6 +468,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               className="relative flex items-center justify-center select-none cursor-pointer"
               style={{
                 ...squareStyle(theme, light),
+                ...(shaped ? edgeStyle(r, c, real, turned) : null),
                 fontSize: `${60 / cols}cqw`,
               }}
               onClick={() => handleSquareClick(sq)}

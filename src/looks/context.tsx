@@ -47,6 +47,15 @@ export function squareStyle(theme: BoardTheme, light: boolean): CSSProperties {
   };
 }
 
+/** On a board with squares cut out, a thin line along every side where the board ends, so its shape
+ *  stands out on a page of nearly the same color. */
+export function edgeStyle(r: number, c: number, real: (r: number, c: number) => boolean, turned = false): CSSProperties {
+  const up = turned ? -1 : 1;
+  const sides = [[up, 0, "0 1.5px"], [-up, 0, "0 -1.5px"], [0, -up, "1.5px 0"], [0, up, "-1.5px 0"]] as const;
+  const open = sides.filter(([dr, dc]) => !real(r + dr, c + dc)).map(([, , at]) => `inset ${at} oklch(0 0 0 / 0.5)`);
+  return open.length ? { boxShadow: open.join(", ") } : {};
+}
+
 /** A square that was cut out: the page shows through. Below another square, that one's edge shows. */
 export function gapStyle(under: boolean): CSSProperties {
   return under ? { background: "linear-gradient(to bottom, oklch(0 0 0 / 0.55), oklch(0 0 0 / 0.25) 14%, transparent 14%)" } : {};
