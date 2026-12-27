@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, test } from "bun:test";
 import { finishedFirstGame, noteFinished } from "../src/lib/recent-games";
 import { hasPlayedBefore, markTutorialSeen } from "../src/lib/tutorial-state";
 import { readFileSync, statSync } from "node:fs";
@@ -9,6 +9,9 @@ const store = {
   setItem: (k: string, v: string) => void kept.set(k, String(v)),
   removeItem: (k: string) => void kept.delete(k),
 };
+const before = ["localStorage", "sessionStorage", "window"].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
+// Other tests look at whether there is a window.
+afterAll(() => before.forEach(([k, was]) => { if (was) Object.defineProperty(globalThis, k, was); else delete (globalThis as Record<string, unknown>)[k]; }));
 beforeEach(() => {
   kept.clear();
   Object.assign(globalThis, { localStorage: store, sessionStorage: store, window: globalThis.window ?? globalThis });

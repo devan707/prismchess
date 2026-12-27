@@ -304,6 +304,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   // What was played, when it's a game everyone has. Its comments open in place of the end box.
   const [played] = useState(() => postOfGame(loadCurrentMeta()));
   const { sheet, sharing, mine: sharingMine, join } = useSocial();
+  // The game itself comes first at the end. What else there is to ask waits for it.
+  const [aboutGame, setAboutGame] = useState(false);
   const talking = !!(sheet || sharing || sharingMine || join);
   // Or a game they made themselves, which nobody else may have yet.
   const [ownGame] = useState(() => { const meta = loadCurrentMeta(); return meta ? mineOf({ ...meta, design, tutorial: meta.tutorial as never }) : null; });
@@ -312,7 +314,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
   useEffect(() => {
-    if (!terminal) { setShowEndModal(false); setEndSeen(false); return; }
+    if (!terminal) { setShowEndModal(false); setEndSeen(false); setAboutGame(false); return; }
     if (scenePlaying) return; // the 3D board is still showing how it ended
     const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
     return () => clearTimeout(t);
@@ -526,15 +528,15 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
               {present && <PresentCard present={present} onKept={badgeKept} className="scroll-mb-3" />}
-              {!present && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
-              {!present && askEmail && (
+              {started && <AfterGame post={played} skip={!present && !aboutGame && !!(firstGame || askEmail)} onDone={() => setAboutGame(true)} />}
+              {!present && aboutGame && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
+              {!present && aboutGame && askEmail && (
                 <div className="rounded-lg border p-3">
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              {started && <AfterGame post={played} />}
               {fromLessons && !present && <Button asChild variant="secondary" className="w-full"><Link to="/learn">See what you made</Link></Button>}
-              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && <ShareMineLine game={ownGame} />}
+              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && aboutGame && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">

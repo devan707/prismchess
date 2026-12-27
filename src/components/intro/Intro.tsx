@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { markWelcomed } from "@/lib/announcements.functions";
 import { loadFirstPiece } from "@/lib/first-piece";
 import { promptClosed, usePromptTurn } from "@/lib/prompt-turn";
+import { useSocial } from "@/lib/social-store";
 import { finishedFirstGame } from "@/lib/recent-games";
 import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { SETS } from "@/looks/catalog";
@@ -160,7 +161,9 @@ export function LetterAfterFirstGame() {
     })().catch(() => false).then((due) => { if (alive) setOpen(due); });
     return () => { alive = false; };
   }, []);
-  const show = usePromptTurn("intro", open);
+  // Back from signing in to keep a rating: that comes first, and then the letter.
+  const { rating } = useSocial();
+  const show = usePromptTurn("intro", rating && open ? null : open);
   if (!show) return null;
   return (
     <IntroDialog
