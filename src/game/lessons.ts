@@ -115,7 +115,7 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
     },
   },
   H: {
-    title: "The King's Hand takes two steps.",
+    title: "The King's Hand gets two steps a turn.",
     line: "Tap the glowing pawn.",
     thenLine: "Now tap the next one.",
     note: "It can take a piece on each step.",
@@ -153,7 +153,7 @@ export const PIECE_LESSONS: Record<string, PieceLesson> = {
     doneLine: "It works on enemy pieces too, so they can become yours.",
     round: {
       title: "Now you try: take both pawns.",
-      line: "Keep off the shimmering squares. Even passing over them counts.",
+      line: "Go around the rainbow squares, not over them.",
       board: { rows: 5, cols: 5, pieces: [["w", "Y", 2, 2], ["w", "Q", 0, 1], ["b", "S", 4, 1], ["b", "S", 4, 4]], from: { r: 0, c: 1 } },
       doneTitle: "You took both, and kept your Queen.",
       doneLine: "Nothing can take the Prism, and it never moves.",
