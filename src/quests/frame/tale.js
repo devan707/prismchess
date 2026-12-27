@@ -18,25 +18,26 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
     root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words" aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div><button class="st-skip">Skip</button></div>`;
     const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), next = box.querySelector(".st-next");
+    let past = false;
     let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
     const ahead = paintings(cards, art).map((src) => { const p = new Image(); p.src = src; return p; });
     const end = () => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(); };
-    const paint = (name) => {
+    const paint = (name, was) => {
       const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
-      const old = [...pics.children], img = document.createElement("img"); img.alt = ""; img.src = src; pics.append(img);
+      const old = [...pics.children], img = document.createElement("img"), slow = was !== past; img.alt = ""; img.src = src; if (past) img.className = "st-past"; pics.append(img);
       const from = p.from ?? [540, 675, 1.02], to = p.to ?? [540, 640, 1.12];
       if (calm || !img.animate) { img.style.transform = FRAMED(from); for (const o of old) o.remove(); return; }
       img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: 14000, easing: "ease-out", fill: "both" });
-      if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
+      if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: slow ? 1300 : 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
     };
     const step = () => {
       clearTimeout(timer); if (++at >= beats.length) return end(); since = Date.now();
-      const { card, line: [who, say, sound] } = beats[at]; if (card.pic) paint(card.pic);
+      const { card, line: [who, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
       const quiet = !say, last = at === beats.length - 1;
       words.innerHTML = ""; words.className = `st-words${who === SCENE ? " st-scene" : ""}${card.title ? " st-end" : ""}`;
       const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; words.append(e); };
       if (card.title) add("h2", card.title); if (SPEAKERS[who]) add("b", SPEAKERS[who]); if (say) add("p", say);
-      if (!calm && words.animate && !quiet) words.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: "ease-out" });
+      if (!calm && words.animate && !quiet) words.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
       next.setAttribute("aria-label", last ? "Go on" : "Next"); if (sound) hear(sound);
       if (quiet) timer = setTimeout(step, last && card.pic ? 2600 : 1900);
     };
