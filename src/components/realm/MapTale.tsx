@@ -5,7 +5,7 @@ import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { filmAsCards, playFilm, tellTale } from "@/quests/frame/tale.js";
 import { TALES, type MapTale as Tale } from "@/quests/frame/tales.js";
-import tape from "@/quests/frame/music/opening.mp3?url&no-inline";
+import tape from "@/quests/frame/music/beginning.mp3?url&no-inline";
 import "@/quests/frame/tale.css";
 
 const art = Object.fromEntries(

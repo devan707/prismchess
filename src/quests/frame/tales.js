@@ -10,36 +10,42 @@ export const SPEAKERS = { princess: "Princess", warrior: "Warrior", wizard: "Wiz
 
 /** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350). */
 export const PAINTED = {
-  fall: { file: "open-1-castle" },
-  freed: { file: "open-4-loose-bar" },
-  out: { file: "open-1-castle" },
-  run: { file: "open-1-castle", to: [540, 900, 1.35] },
-  road: { file: "open-1-castle", to: [540, 1000, 1.3] },
-  shield: { file: "face-spots" },
-  late: { file: "face-wizard" },
-  across: { file: "face-wizard" },
-  prisms: { file: "face-wizard" },
-  dragon: { file: "face-wizard" },
-  fire: { file: "face-wizard" },
-  close: { file: "face-wizard" },
-  wall: { file: "open-2-capture" },
-  embers: { file: "open-1-castle" },
-  mountain: { file: "open-1-castle" },
-  gate: { file: "face-wizard" },
-  risen: { file: "face-sword" },
-  opened: { file: "face-sword" },
-  dungeon: { file: "face-wizard" },
-  king: { file: "face-lich" },
-  chest: { file: "face-lich" },
-  castle: { file: "open-1-castle" },
-  noon: { file: "open-1-castle" },
-  study: { file: "open-1-castle" },
-  courtyard: { file: "open-1-castle" },
-  ride: { file: "open-1-castle" },
-  "long-1": { file: "open-1-castle" },
-  "long-2": { file: "open-1-castle" },
-  "long-3": { file: "open-1-castle" },
-  "long-4": { file: "open-1-castle" },
+  freed: { file: "tale-escape-princess-freed" },
+  out: { file: "tale-escape-end-1" },
+  run: { file: "tale-escape-end-2-hound", from: [540, 600, 1.02], to: [620, 520, 1.14] },
+  road: { file: "tale-road-start" },
+  shield: { file: "tale-road-shield", to: [640, 560, 1.16] },
+  late: { file: "tale-road-wizard", to: [560, 520, 1.14] },
+  across: { file: "tale-road-end" },
+  prisms: { file: "tale-begin-video-1-prisms", to: [540, 540, 1.14] },
+  dragon: { file: "tale-begin-video-3-dragon", to: [560, 520, 1.16] },
+  fire: { file: "tale-campfire-3-fire" },
+  close: { file: "tale-campfire-4-closer" },
+  wall: { file: "tale-campfire-5-wall", to: [540, 520, 1.2] },
+  embers: { file: "tale-campfire-6-embers" },
+  mountain: { file: "tale-campfire-7-mountain", to: [620, 560, 1.12] },
+  gate: { file: "tale-gate-start" },
+  risen: { file: "tale-gate-gets-up" },
+  // The same one, without the Warrior in it.
+  "risen-alone": { file: "tale-gate-gets-up", from: [760, 560, 1.6], to: [760, 540, 1.72] },
+  opened: { file: "tale-gate-end" },
+  dungeon: { file: "tale-raid-start" },
+  king: { file: "tale-raid-father", to: [540, 580, 1.1] },
+  chest: { file: "tale-raid-end" },
+  castle: { file: "tale-castle-to-be-continued" },
+  noon: { file: "tale-begin-1-window" },
+  study: { file: "tale-begin-2-brothers-room" },
+  courtyard: { file: "tale-begin-3-courtyard" },
+  ride: { file: "tale-begin-4-raven", from: [420, 620, 1.04], to: [660, 600, 1.18] },
+  "long-1": { file: "tale-begin-video-1-prisms" },
+  "long-2": { file: "tale-begin-video-2-day-and-night" },
+  "long-3": { file: "tale-begin-video-3-dragon" },
+  "long-4": { file: "tale-begin-video-4-gate" },
+  // On their own, for when somebody in the painting has fallen.
+  "the-princess": { file: "face-princess" },
+  "the-warrior": { file: "face-armed" },
+  "the-wizard": { file: "face-wizard" },
+  "the-king": { file: "face-lich" },
 };
 
 export const TALES = {
@@ -58,18 +64,26 @@ export const TALES = {
   },
   "the-gate": {
     start: [{ pic: "gate", lines: [["wizard", "The light is under that mountain."], ["princess", "And my father?"], [QUIET]] }],
-    risen: [{ pic: "risen", lines: [["warrior", "I know that man. I trained him."], ["wizard", "He can't rest. Hold him down."]] }],
-    won: { without: { "princess warrior": [{ pic: "opened", lines: [["wizard", "These are the king's men. All of them."]] }],
-      warrior: [{ pic: "opened", lines: [["princess", "These are my father's men. All of them."], ["princess", "Then where is he?"]] }] },
-      cards: [{ pic: "opened", lines: [["warrior", "These are the king's men. All of them."], ["princess", "Then where is he?"]] }] },
+    risen: {
+      without: { warrior: [{ pic: "risen-alone", lines: [["wizard", "He can't rest. Hold him down."]] }] },
+      cards: [{ pic: "risen", lines: [["warrior", "I know that man. I trained him."], ["wizard", "He can't rest. Hold him down."]] }],
+    },
+    won: {
+      without: {
+        "princess warrior": [{ pic: "the-wizard", lines: [["wizard", "These are the king's men. All of them."]] }],
+        warrior: [{ pic: "the-princess", lines: [["princess", "These are my father's men. All of them."], ["princess", "Then where is he?"]] }],
+        princess: [{ pic: "the-warrior", lines: [["warrior", "These are the king's men. All of them."], ["wizard", "Then where is he?"]] }],
+      },
+      cards: [{ pic: "opened", lines: [["warrior", "These are the king's men. All of them."], ["princess", "Then where is he?"]] }],
+    },
   },
   // Only for somebody who has won The Gate. Everybody else plays Dungeon Raid without a word of this.
   "dungeon-raid": {
     start: [{ pic: "dungeon", lines: [["wizard", "The Prism of Light is in the chest at the far end."], ["warrior", "And something is guarding it."]] }],
     king: {
       without: {
-        "princess wizard": [{ pic: "king", lines: [["warrior", "That's the king."]] }],
-        princess: [{ pic: "king", lines: [["warrior", "That's the king."], ["wizard", "He's been turned. The light can bring him back. Get to the chest."]] }],
+        "princess wizard": [{ pic: "the-king", lines: [["warrior", "That's the king."]] }],
+        princess: [{ pic: "the-king", lines: [["warrior", "That's the king."], ["wizard", "He's been turned. The light can bring him back. Get to the chest."]] }],
         wizard: [{ pic: "king", lines: [["princess", "Father?"], ["warrior", "He doesn't know you. Get to the chest."]] }],
       },
       cards: [{ pic: "king", lines: [["princess", "Father?"], ["wizard", "He's been turned. He doesn't know you."], ["princess", "Can you bring him back?"], ["wizard", "The light can. Get to the chest."]] }],
@@ -82,11 +96,11 @@ export const TALES = {
   // On the map, with no play. The first is there for whoever wants it, the second lies between The Road and The Gate.
   beginning: {
     name: "How it began",
-    film: { title: 19, end: 21.4, shots: [
-      { pic: "long-1", at: 0, from: [540, 675, 1.02], to: [540, 620, 1.15], say: "One prism gave light. The other took it." },
-      { pic: "long-2", at: 4.8, from: [540, 640, 1.16], to: [540, 690, 1.03], say: "Together, they made day and night." },
-      { pic: "long-3", at: 9.5, from: [500, 675, 1.03], to: [580, 640, 1.17], say: "Then a dragon stole the light." },
-      { pic: "long-4", at: 14.2, from: [540, 690, 1.02], to: [540, 640, 1.18], say: "Many went to bring it back. None returned." },
+    film: { title: 17.4, end: 20, shots: [
+      { pic: "long-1", at: 0, from: [540, 640, 1.02], to: [540, 520, 1.16], say: "One prism gave light. The other took it." },
+      { pic: "long-2", at: 4.4, from: [500, 620, 1.14], to: [580, 640, 1.02], say: "Together, they made day and night." },
+      { pic: "long-3", at: 8.8, from: [580, 700, 1.03], to: [560, 470, 1.2], say: "Then a dragon stole the light." },
+      { pic: "long-4", at: 13.2, from: [540, 690, 1.02], to: [540, 560, 1.2], say: "Many went to bring it back. None returned." },
     ] },
     cards: [
       { pic: "noon", lines: [["king", "The days are getting shorter."], ["brother", "They will, until both prisms are home."]] },
