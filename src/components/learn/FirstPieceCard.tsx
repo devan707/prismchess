@@ -10,7 +10,7 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 
 /** The way into the first lessons. It goes away once someone made a piece there, or has games of
  *  their own already. */
-export function FirstPieceCard() {
+export function FirstPieceCard({ from }: { from?: "create" }) {
   const [begun, setBegun] = useState<FirstPiece | null>(null);
   const [gone, setGone] = useState(false);
   useBeforePaint(() => {
@@ -21,7 +21,7 @@ export function FirstPieceCard() {
   if (gone) return null;
   const going = begun && begun.step > 1;
   return (
-    <Link to="/learn" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link to="/learn" search={from ? { from } : {}} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className="prism-edge flex items-center gap-3 p-3 transition hover:border-foreground/40">
         <img src={teapot} alt="" width={64} height={64} className="h-16 w-16 shrink-0 object-contain" />
         <span className="min-w-0 flex-1">

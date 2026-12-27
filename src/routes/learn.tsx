@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createFileRoute, useNavigate, useRouter, useCanGoBack } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
@@ -32,10 +32,14 @@ import { LIBRARY } from "@/looks/catalog";
 import { VariantLooks } from "@/looks/context";
 import type { PieceLook } from "@/looks/types";
 
-/** `game`: the short lesson of one of our games. `again`: the first three lessons from the start. */
+/** `game`: the short lesson of one of our games. `again`: the first three lessons from the start.
+ *  `step`: which of them is showing, so the phone's back button goes to the one before.
+ *  `from`: the page to leave for. */
 export const Route = createFileRoute("/learn")({
-  validateSearch: (s: Record<string, unknown>): { game?: string; again?: boolean } => ({
+  validateSearch: (s: Record<string, unknown>): { game?: string; again?: boolean; step?: number; from?: "create" } => ({
     ...(typeof s.game === "string" ? { game: s.game } : {}),
+    ...(s.from === "create" ? { from: "create" as const } : {}),
+    ...([1, 2, 3, 4].includes(Number(s.step)) ? { step: Number(s.step) } : {}),
     ...(s.again === true || s.again === "true" ? { again: true } : {}),
   }),
   head: () => ({
@@ -48,7 +52,7 @@ export const Route = createFileRoute("/learn")({
 });
 
 function LearnPage() {
-  const { game, again } = Route.useSearch();
+  const { game, again, step, from } = Route.useSearch();
   const navigate = useNavigate();
   const ours = game ? BUILTIN_GAMES.find((g) => g.id === game) : undefined;
   const lessons = ours && lessonFor(`builtin:${ours.id}`);
@@ -62,16 +66,14 @@ function LearnPage() {
       </VariantLooks>
     );
   }
-  return <FirstPieceLessons key={String(again)} again={!!again} />;
+  return <FirstPieceLessons again={!!again} step={step} from={from} />;
 }
 
 /** Easy and without a clock: this game is to see the new piece move. */
 const FIRST_SETUP: ChessSetup = { opponent: "computer", level: "easy", color: "w", minutes: null, increment: 0 };
 
-function FirstPieceLessons({ again }: { again: boolean }) {
+function FirstPieceLessons({ again, step, from }: { again: boolean; step?: number; from?: "create" }) {
   const navigate = useNavigate();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const [piece, setPiece] = useState<FirstPiece | null>(null);
   const [saved, setSaved] = useState<SavedGame | null>(null);
 
@@ -81,30 +83,40 @@ function FirstPieceLessons({ again }: { again: boolean }) {
     const game = there?.step === 4 ? loadSavedGames().find((g) => g.id === there.savedId) : undefined;
     setSaved(game ?? null);
     // A game they deleted since can't be shown again.
-    setPiece(there && (there.step < 4 || game) ? there : newFirstPiece());
-    if (again) void navigate({ to: "/learn", search: {}, replace: true });
+    const now = there && (there.step < 4 || game) ? there : newFirstPiece();
+    setPiece(now);
+    if (again) saveFirstPiece(now);
+    // Back on what they made from one of the lessons before it: there is nothing left to do there.
+    if (now.step === 4 && step && step < 4) void navigate({ to: "/", replace: true });
+    else if (again || !step) void navigate({ to: "/learn", search: { step: now.step, from }, replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [again]);
+  const showing = piece?.step === 4 ? 4 : Math.min(step ?? 1, piece?.step ?? 1);
+  useEffect(() => { window.scrollTo(0, 0); }, [showing]);
 
   const change = (patch: Partial<FirstPiece>) => {
     if (!piece) return;
     const next = { ...piece, ...patch };
     setPiece(next);
     saveFirstPiece(next);
-    if (patch.step) window.scrollTo(0, 0);
   };
-  const leave = () => { if (canGoBack) router.history.back(); else void navigate({ to: "/create" }); };
+  const go = (to: 1 | 2 | 3) => {
+    if (piece && to > piece.step) change({ step: to });
+    void navigate({ to: "/learn", search: { step: to, from } });
+  };
+  const leave = () => void navigate({ to: from ? "/create" : "/" });
 
   if (!piece) return <p role="status" className="py-24 text-center text-sm text-muted-foreground">Loading…</p>;
-  if (piece.step === 1) return <NewMove piece={piece} change={change} onSkip={leave} />;
-  if (piece.step === 2) return <MakeItYours piece={piece} change={change} onSkip={leave} />;
-  if (piece.step === 3) return <PlayWithIt piece={piece} change={change} onSkip={leave} />;
+  const at = { piece, change, go, onSkip: leave };
+  if (showing === 1) return <NewMove {...at} />;
+  if (showing === 2) return <MakeItYours {...at} />;
+  if (showing === 3) return <PlayWithIt {...at} />;
   return saved ? <Made piece={piece} game={saved} /> : null;
 }
 
-interface StepProps { piece: FirstPiece; change: (patch: Partial<FirstPiece>) => void; onSkip: () => void }
+interface StepProps { piece: FirstPiece; change: (patch: Partial<FirstPiece>) => void; go: (to: 1 | 2 | 3) => void; onSkip: () => void }
 
-function NewMove({ piece, change, onSkip }: StepProps) {
+function NewMove({ piece, change, go, onSkip }: StepProps) {
   const [took, setTook] = useState(false);
   const [other, setOther] = useState(false);
   const own = useMemo(() => [pieceDef(piece)], [piece]);
@@ -117,7 +129,7 @@ function NewMove({ piece, change, onSkip }: StepProps) {
     : touched ? "Tap Bishop too." : "Tap Bishop to teach it one more move.";
   return (
     <LessonFrame title="1. Give it a new move" at={1} of={3} onSkip={onSkip} say={say} line={line}
-      footer={took && <Button className={BIG} onClick={() => change({ step: 2 })}>Next</Button>}>
+      footer={took && <Button className={BIG} onClick={() => go(2)}>Next</Button>}>
       <DoBoard board={board} own={own} onDone={() => setTook(true)} onOther={() => setOther(true)} />
       {!took && <div className="px-1"><AlsoLike options={piece.options} onChange={(options) => { setOther(false); change({ options }); }} hint={reaches ? undefined : "B"} /></div>}
     </LessonFrame>
@@ -126,7 +138,7 @@ function NewMove({ piece, change, onSkip }: StepProps) {
 
 const lookKey = (l: PieceLook) => (l.from === "library" ? l.id : null);
 
-function MakeItYours({ piece, change, onSkip }: StepProps) {
+function MakeItYours({ piece, change, go, onSkip }: StepProps) {
   const [all, setAll] = useState(false);
   const now = lookKey(piece.look);
   // The look's own name, until they type one.
@@ -134,8 +146,8 @@ function MakeItYours({ piece, change, onSkip }: StepProps) {
   const typed = piece.name !== "" && !names.includes(piece.name);
   const pick = (look: PieceLook, name?: string) => change({ look, ...(typed || !name ? {} : { name }) });
   return (
-    <LessonFrame title="2. Make it yours" at={2} of={3} onSkip={onSkip} say="Give it a look and a name." line="It keeps the moves you gave it."
-      footer={<Button className={BIG} onClick={() => change({ step: 3 })}>Next</Button>}>
+    <LessonFrame title="2. Make it yours" at={2} of={3} onSkip={onSkip} onBack={() => go(1)} say="Give it a look and a name." line="It keeps the moves you gave it."
+      footer={<Button className={BIG} onClick={() => go(3)}>Next</Button>}>
       <div aria-hidden className="mx-auto flex w-36 justify-center rounded-lg bg-piece-tile py-2 text-[7rem]">
         <PieceById id={piece.id} color="w" def={pieceDef(piece)} />
       </div>
@@ -158,25 +170,27 @@ function MakeItYours({ piece, change, onSkip }: StepProps) {
   );
 }
 
-function PlayWithIt({ piece, change, onSkip }: StepProps) {
+function PlayWithIt({ piece, change, go, onSkip }: StepProps) {
   const navigate = useNavigate();
   const keep = useKeepGame();
   const { design, base } = useMemo(() => firstGame(piece), [piece]);
   const registry = useMemo(() => buildRegistry(design.customPieces), [design]);
-  const play = () => {
+  const play = async () => {
     try {
       const name = gameNameOf(piece);
       const g = keep.keepHere({ name, description: describeGame({ name: "Standard chess" }, design, base) }, design);
       rememberMade(g.id, STANDARD_ID);
       change({ step: 4, savedId: g.id });
+      // Back from the game shows what they made, not this lesson.
+      await navigate({ to: "/learn", search: { step: 4 }, replace: true });
       startSaved(g, navigate);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     }
   };
   return (
-    <LessonFrame title="3. Play with it" at={3} of={3} onSkip={onSkip} say="Your new piece replaces the Knights." line="On both sides, so it's fair."
-      footer={<><Button className={BIG} onClick={play}><Play aria-hidden /> Play it</Button><p className="text-center text-xs text-muted-foreground">Against the computer, on Easy.</p></>}>
+    <LessonFrame title="3. Play with it" at={3} of={3} onSkip={onSkip} onBack={() => go(2)} say="Your new piece replaces the Knights." line="On both sides, so it's fair."
+      footer={<><Button className={BIG} onClick={() => void play()}><Play aria-hidden /> Play it</Button><p className="text-center text-xs text-muted-foreground">Against the computer, on Easy.</p></>}>
       <div className="[&>.grid]:mx-auto"><DesignerBoard still design={design} registry={registry} selectedSquare={null} onSelectSquare={() => {}} /></div>
       <div className="space-y-1.5 px-1">
         <Label htmlFor="game-name">Name your game</Label>

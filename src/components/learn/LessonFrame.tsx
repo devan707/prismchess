@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
-import { BAR } from "@/components/shell/PageBar";
+import { BAR, BackArrow } from "@/components/shell/PageBar";
 import { Button } from "@/components/ui/button";
 
 /** One lesson on the whole screen: which one it is, what to do, and a way out that is always there. */
-export function LessonFrame({ title, at, of, skip = "Skip", onSkip, say, line, footer, children }: {
+export function LessonFrame({ title, at, of, skip = "Skip", onSkip, onBack, say, line, footer, children }: {
   title: string;
   /** Which one this is, from 1. */
   at: number;
   of: number;
   skip?: string;
   onSkip: () => void;
+  /** To the lesson before this one. */
+  onBack?: () => void;
   say: string;
   line: string;
   footer?: ReactNode;
@@ -18,7 +20,8 @@ export function LessonFrame({ title, at, of, skip = "Skip", onSkip, say, line, f
   return (
     <div className="flex min-h-dvh flex-col text-foreground">
       <header className={BAR}>
-        <div className="mx-auto flex h-14 max-w-md items-center gap-3 pl-4 pr-1">
+        <div className={`mx-auto flex h-14 max-w-md items-center gap-1 pr-1 ${onBack ? "pl-1" : "pl-4"}`}>
+          {onBack && <BackArrow onClick={onBack} />}
           <div className="min-w-0 flex-1 space-y-1.5">
             <h1 className="truncate font-display text-base font-bold leading-tight">{title}</h1>
             <div role="img" aria-label={`${at} of ${of}`} className="flex gap-1">

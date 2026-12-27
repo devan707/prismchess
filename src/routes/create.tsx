@@ -154,7 +154,7 @@ function Create() {
   return (
     <AppShell title="Create">
       <div className="space-y-6">
-        <FirstPieceCard />
+        <FirstPieceCard from="create" />
         <Templates />
 
         <section className="space-y-3">
