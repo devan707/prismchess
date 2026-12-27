@@ -25,7 +25,7 @@ export function OpenChallenges({ lobby }: { lobby: ReturnType<typeof useOpenChal
           <Button variant="outline" onClick={() => setPosting(true)}><Plus /> Post a challenge</Button>
         </Card>
       ) : (
-        <Row wide="lg:grid-cols-2">
+        <Row wide="xl:grid-cols-2">
           {open.slice(0, SHOWN).map((c) => (
             <Card key={c.id} className="flex w-72 shrink-0 snap-start overflow-hidden">
               <GameCover name={c.game} id={c.game} src={pictureOf(c.picture)} className="w-28 shrink-0" lines={3} />
