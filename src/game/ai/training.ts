@@ -1,0 +1,228 @@
+/** What practice taught the computer about each game, kept on this device. `practice-run.ts` fills it in. */
+import type { Design, PieceDef } from "../types";
+import { normalizeLearned, type Learned } from "./learned";
+import type { Replies } from "./losses";
+import { officialFor, type Official } from "./official";
+import type { Sample } from "./practice";
+import { edgeFrom, type Tally } from "./verdict";
+
+export interface Training {
+  /** The board it practiced on. Moving a piece starts the counts again, but keeps what was learned. */
+  board: string;
+  /** What practice has proven. Null until something has. */
+  learned: Learned | null;
+  /** How the version in use did against the one before it, in points out of 100. */
+  proof: { score: number; games: number } | null;
+  /** Times in a row that a new version was no better. */
+  misses: number;
+  sides: { w: number; b: number; d: number };
+  plies: number;
+  /** Practice games to learn from. */
+  samples: Sample[];
+  /** The new version being tested, if there is one. */
+  test: { learned: Learned; tally: Tally } | null;
+  /** Better moves for positions it lost from, and how many lost games they came from. */
+  replies: Replies;
+  losses: number;
+  /** How fast this device plays: games, and the seconds they took. */
+  speed: { games: number; seconds: number };
+  done: boolean;
+}
+
+const PREFIX = "menagerie.ai.training.v1:";
+
+export const freshTraining = (board: string): Training => ({
+  board,
+  learned: null,
+  proof: null,
+  misses: 0,
+  sides: { w: 0, b: 0, d: 0 },
+  plies: 0,
+  samples: [],
+  test: null,
+  replies: {},
+  losses: 0,
+  speed: { games: 0, seconds: 0 },
+  done: false,
+});
+
+/** The database keeps a design's fields in its own order, so they're put in one order first. */
+const inOrder = (_key: string, v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : v;
+
+/** Where every piece starts and how each one moves, as a short code. */
+export function boardCode(design: Design): string {
+  const rules = (design.customPieces ?? []).map((p: PieceDef) => [
+    p.id,
+    p.movement,
+    p.capture,
+    p.rangedCapture,
+    p.options,
+    p.special,
+    p.royal,
+    p.facesForward,
+    p.immobile,
+    ...(p.power || p.promotes ? [p.power, p.promotes] : []),
+  ]);
+  const text = JSON.stringify(
+    [
+      design.rows,
+      design.cols,
+      design.placements.map((p) => `${p.color}${p.pieceId}${p.r},${p.c}`).sort(),
+      design.reserves,
+      rules,
+    ],
+    inOrder,
+  );
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+function read(id: string): Training | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const x = JSON.parse(window.localStorage.getItem(PREFIX + id) ?? "null") as Training | null;
+    if (!x || typeof x.board !== "string") return null;
+    return {
+      ...freshTraining(x.board),
+      ...x,
+      learned: normalizeLearned(x.learned),
+      samples: Array.isArray(x.samples) ? x.samples : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveTraining(id: string, t: Training): void {
+  if (typeof window === "undefined") return;
+  const put = (x: Training) => window.localStorage.setItem(PREFIX + id, JSON.stringify(x));
+  try {
+    put(t);
+  } catch {
+    // No room for the games themselves, so keep what they taught.
+    try {
+      put({ ...t, samples: [] });
+    } catch {
+      /* storage is blocked: practice still counts until the page closes */
+    }
+  }
+}
+
+/** What's known about this game on this board. */
+export function loadTraining(id: string, design: Design): Training {
+  const board = boardCode(design);
+  const t = read(id);
+  if (!t) return freshTraining(board);
+  if (t.board === board) return t;
+  // Old positions can't come up on a changed board more than by chance, and those still count.
+  const { learned, proof, replies, losses } = t;
+  return { ...freshTraining(board), learned, proof, replies, losses };
+}
+
+/**
+ * What the computer uses in a game. A player's own copy comes first, then the
+ * opponent that shipped with the game, if it was trained on this very board.
+ */
+export function learnedFor(
+  id: string,
+  design?: Design,
+): Pick<Training, "learned" | "replies" | "losses"> {
+  const own = read(id);
+  const came = officialFor(id);
+  const official = came && (!design || came.board === boardCode(design)) ? came : null;
+  return {
+    learned: own?.learned ?? official?.learned ?? null,
+    replies: { ...official?.replies, ...own?.replies },
+    losses: own?.losses ?? 0,
+  };
+}
+
+/**
+ * Saving or sharing a game takes its training along. Saving over a game that has trained more
+ * on this same board keeps that training, and nothing learned from a lost game is dropped.
+ */
+export function copyTraining(from: string, to: string): void {
+  const t = read(from);
+  if (!t || !(t.learned || t.speed.games || t.losses)) return;
+  const there = read(to);
+  if (!there) return saveTraining(to, t);
+  const ahead =
+    there.board === t.board &&
+    (t.learned ? !!there.learned && there.speed.games > t.speed.games : !!there.learned);
+  saveTraining(to, {
+    ...(ahead ? there : t),
+    learned: ahead ? there.learned : (t.learned ?? there.learned),
+    proof: ahead ? there.proof : t.learned ? t.proof : there.proof,
+    replies: { ...there.replies, ...t.replies },
+    losses: Math.max(there.losses, t.losses),
+  });
+}
+
+export function forgetTraining(id: string): void {
+  try {
+    window.localStorage.removeItem(PREFIX + id);
+  } catch {
+    /* storage is blocked, so nothing was kept */
+  }
+}
+
+/** Drops practice, and keeps what it remembers from games people beat it in. */
+export function forgetPractice(id: string): void {
+  const t = read(id);
+  if (t) saveTraining(id, { ...freshTraining(t.board), replies: t.replies, losses: t.losses });
+}
+
+// ── In words ───────────────────────────────────────────────────────────────
+
+/** Whether one side has an edge, in a sentence. Says so when it can't tell yet. */
+export function edgeInWords(t: Training): string {
+  const e = edgeFrom(t.sides);
+  if (e.games < 60) return "Not enough games yet to say if one side has an edge.";
+  const white = Math.round(e.white * 100),
+    give = Math.max(1, Math.round(e.give * 100));
+  const range = `White scores ${white} out of 100, give or take ${give}.`;
+  if (e.white - e.give > 0.5) {
+    if (white >= 60) return `White has a real edge. ${range}`;
+    return `White does a little better, which is normal for the side that moves first. ${range}`;
+  }
+  if (e.white + e.give < 0.5) return `Black has an edge, even though White moves first. ${range}`;
+  return `Neither side has a clear edge. ${range}`;
+}
+
+/** What practice did for the computer, in a sentence. Empty while there's nothing to say. */
+export function resultInWords(t: Training): string {
+  if (t.learned && t.proof)
+    return `Yes. After practice it scored ${t.proof.score} out of 100 against how it played before, over ${t.proof.games} games. It plays that way from now on.`;
+  if (t.done)
+    return "No. What it learned didn't win more games, so it plays the way it did before. That's common on boards with mostly ordinary pieces.";
+  if (t.misses) return "Not yet. The first thing it tried didn't win more games, so it dropped it.";
+  return "";
+}
+
+/** How long games last and how often they are drawn. */
+export function lengthInWords(t: Training): string {
+  const e = edgeFrom(t.sides);
+  if (!e.games) return "";
+  const moves = Math.max(1, Math.round(t.plies / e.games / 2));
+  const draws = Math.round((100 * e.draws) / e.games);
+  return `Games last about ${moves} moves each, and ${draws} in 100 are draws.`;
+}
+
+const games = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "game" : "games"}`;
+
+/** Who a player is about to face, in a sentence or two. */
+export function opponentInWords(own: Training, official: Official | null): string {
+  const practiced = own.sides.w + own.sides.b + own.sides.d;
+  const first = own.learned
+    ? "This is your own copy, and it got better from practice."
+    : official?.learned
+      ? `It trained for this game over ${games(official.games)} against itself.`
+      : practiced
+        ? "It practiced this game, and plays best the way it always has."
+        : "It hasn't practiced this game yet.";
+  return own.losses ? `${first} It also learned from ${games(own.losses)} you won.` : first;
+}

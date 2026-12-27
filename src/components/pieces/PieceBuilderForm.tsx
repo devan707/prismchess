@@ -30,13 +30,17 @@ import {
   type StepDirRel,
 } from "@/game/customMovement";
 import { PieceReachPreview } from "./PieceReachPreview";
+import { FarSide, giftError, PowerStep } from "./PowerFields";
 import { PieceTestBoard } from "./PieceTestBoard";
 import { HowItMoves } from "./HowItMoves";
 import { AlsoLike, MAX_OPTIONS } from "./AlsoLike";
+import { StartFrom } from "./StartFrom";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
-import type { PieceDef } from "@/game/types";
+import type { Power } from "@/game/powers";
+import type { PieceDef, PieceId } from "@/game/types";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
+import { PieceSounds } from "@/components/fx/PieceSounds";
 import type { PieceFx } from "@/fx/types";
 import { estimatePiecePoints } from "@/game/pieceValue";
 import { did } from "@/lib/levels";
@@ -52,6 +56,7 @@ import { toast } from "sonner";
 import { ask } from "@/components/ui/ask";
 import { getAccountUser } from "@/lib/guest";
 import { dropPieceDraft, loadPieceDraft, pictureToText, savePieceDraft, textToPicture, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
+import { ownLook, ownMoves, startFields, startName, type PieceStart } from "@/lib/piece-start";
 import { signInTo } from "@/lib/redirect-after-auth";
 
 export interface PieceBuilderInitial {
@@ -81,7 +86,7 @@ const MAX_STEPS = 4;
 
 /** A way made of two or more steps goes a set distance and jumps over whatever is between. */
 const asPlayed = (o: MoveOption): MoveOption =>
-  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, exact: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
+  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, exact: undefined, over: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
 
 function buildPieceDef(opts: {
   id: string;
@@ -90,6 +95,8 @@ function buildPieceDef(opts: {
   emoji: string;
   options: MoveOption[];
   ranged: RangedAttack;
+  power?: Power;
+  promotes?: PieceId[];
   pointsOverride?: number;
 }): PieceDef | { error: string } {
   if (!opts.options.length) return { error: "Add at least one way to move." };
@@ -112,6 +119,8 @@ function buildPieceDef(opts: {
   if (opts.ranged.enabled && (ranged.spec.leaps?.length ?? 0) > 0) {
     def.rangedCapture = { spec: ranged.spec, timing: opts.ranged.timing };
   }
+  if (opts.power) def.power = opts.power;
+  if (opts.promotes?.length) def.promotes = opts.promotes;
   if (opts.pointsOverride != null) def.pointsOverride = opts.pointsOverride;
   // Persist the editable source for the ranged attack so re-editing later
   // can restore the exact direction/range bands. Ignored by the engine.
@@ -146,11 +155,11 @@ function summarizeOption(opt: MoveOption): string {
 
 const EMPTY: PieceFields = {
   name: "", description: "", emoji: "", iconMode: "library", options: [defaultOption()], ranged: defaultRangedAttack(),
-  overrideEnabled: false, overridePts: 3, abilityRequest: "",
+  overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "",
 };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
-  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.options, f.ranged, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
+  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.options, f.ranged, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture, f.power, f.promotes]);
 
 /** The form, filled in with what was left unsaved the last time. */
 export function PieceBuilderForm(props: Props) {
@@ -197,10 +206,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       : initDef?.rangedCapture
         ? { ...defaultRangedAttack(), enabled: true, timing: initDef.rangedCapture.timing }
         : defaultRangedAttack(),
+    power: initDef?.power,
+    promotes: initDef?.promotes,
     overrideEnabled: initDef?.pointsOverride != null,
     overridePts: initDef?.pointsOverride ?? 3,
     fx: initDef?.fx,
     abilityRequest: "",
+    start: seed ? undefined : "",
   }));
   const start = draft ?? opened;
   const [name, setName] = useState(start.name);
@@ -221,10 +233,21 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [chosen, setOptions] = useState<MoveOption[]>(start.options);
   const options = useMemo(() => chosen.map(asPlayed), [chosen]);
   const [ranged, setRanged] = useState<RangedAttack>(start.ranged);
+  const [power, setPower] = useState<Power | undefined>(start.power);
+  const [promotes, setPromotes] = useState<PieceId[] | undefined>(start.promotes);
   const [overrideEnabled, setOverrideEnabled] = useState(start.overrideEnabled);
   const [overridePts, setOverridePts] = useState<number>(start.overridePts);
   const [fx, setFx] = useState<PieceFx | undefined>(start.fx);
   const [abilityRequest, setAbilityRequest] = useState(start.abilityRequest);
+  // Asking for a power that isn't in the list. The same box, in that step instead of the last one.
+  const [askPower, setAskPower] = useState(false);
+  const requestBox = (props: { id?: string; placeholder: string; "aria-label"?: string }) => (
+    <>
+      <Textarea {...props} value={abilityRequest} onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))} maxLength={800} rows={3} />
+      <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
+    </>
+  );
+  const [madeFrom, setMadeFrom] = useState<PieceStart | undefined>(start.start);
   const [saving, setSaving] = useState(false);
   const save = useServerFn(savePiece);
   const update = useServerFn(updatePiece);
@@ -251,7 +274,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [resumed, setResumed] = useState(!!draft);
   const clean = useRef(snapshot(opened, false));
   const changed = useRef(false);
-  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, overrideEnabled, overridePts, fx, abilityRequest };
+  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, power, promotes, overrideEnabled, overridePts, fx, abilityRequest, start: madeFrom };
   const now = snapshot(fields, !!art);
   const [artText, setArtText] = useState<string | undefined>(draft?.picture);
   useEffect(() => {
@@ -291,10 +314,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     if (iconMode === "upload" && !picture) return "Add your picture, or pick a look from the library.";
     if (optionError) return optionError;
     if (compiledRanged.error) return compiledRanged.error;
-    return null;
-  }, [name, emoji, look, iconMode, picture, optionError, compiledRanged]);
+    return giftError(power, promotes);
+  }, [name, emoji, look, iconMode, picture, optionError, compiledRanged, power, promotes]);
 
   const previewDef: PieceDef = {
+    facesForward: true,
     id,
     fx,
     name: name || "New piece",
@@ -307,6 +331,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     rangedCapture: ranged.enabled && (compiledRanged.spec.leaps?.length ?? 0) > 0
       ? { spec: compiledRanged.spec, timing: ranged.timing }
       : undefined,
+    ...(power ? { power } : {}),
+    ...(promotes?.length ? { promotes } : {}),
   };
 
   const estimatedPts = useMemo(() => estimatePiecePoints(previewDef), [previewDef]);
@@ -371,10 +397,29 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const addOption = () => setOptions((arr) => [...arr, defaultOption()]);
   const removeOption = (idx: number) => setOptions((arr) => arr.filter((_, i) => i !== idx));
 
+  /** Fills in the moves and look of a normal piece. What the player made stays, unless they say so. */
+  const startFrom = async (next: PieceStart) => {
+    if (ownMoves(chosen) && !(await ask({
+      title: next ? `Start from the ${startName(next)}?` : "Start from blank?",
+      line: "The moves you set go away. Everything else you made stays.",
+      yes: "Replace my moves",
+      danger: true,
+    }))) return;
+    const filled = startFields(next);
+    setOptions(filled.options);
+    setPromotes(filled.promotes);
+    if (!ownLook({ look, emoji, iconMode }, madeFrom, !!picture)) {
+      setLook(filled.look);
+      setEmoji(filled.emoji);
+      setIconMode("library");
+    }
+    setMadeFrom(next);
+  };
+
   /** The piece as it goes into a game, without a picture that still has to be uploaded. */
   const finished = (): PieceDef | null => {
     const def = buildPieceDef({
-      id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged,
+      id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged, power, promotes,
       pointsOverride: overrideEnabled ? overridePts : undefined,
     });
     if ("error" in def) { toast.error(def.error); return null; }
@@ -471,10 +516,14 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         setIconMode(EMPTY.iconMode); setLook(undefined); setArt(null); setKept(null);
         setOptions(EMPTY.options);
         setRanged(EMPTY.ranged);
+        setPower(undefined);
+        setPromotes(undefined);
         setOverrideEnabled(EMPTY.overrideEnabled);
         setOverridePts(EMPTY.overridePts);
         setAbilityRequest(EMPTY.abilityRequest);
+        setAskPower(false);
         setFx(undefined);
+        setMadeFrom(EMPTY.start);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save the piece.");
@@ -517,6 +566,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             <Button size="sm" variant="ghost" className="min-h-11" onClick={() => void onStartOver()}>Start over</Button>
           </div>
         )}
+        {!seed && !onUse && <StartFrom value={madeFrom} onPick={(s) => void startFrom(s)} />}
+
         {/* Identity */}
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">1. Name</h2>
@@ -593,7 +644,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         <section className="prism-panel rounded-lg border p-4 space-y-3">
           <h2 className="title-section">{onUse ? 2 : 3}. How it moves</h2>
           <p className="text-xs text-muted-foreground">
-            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has three: one square forward, two on its first move, and a diagonal capture."}
+            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has four: one square forward, two on its first move, and a capture to each side."}
           </p>
           {onUse ? (
             <>
@@ -605,6 +656,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
               </details>
             </>
           ) : ways}
+          <FarSide value={promotes} onChange={setPromotes} />
         </section>
 
         {/* Ranged attack */}
@@ -725,22 +777,26 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           )}
         </section>
 
+        <PowerStep step={onUse ? 4 : 5} value={power} onChange={setPower} asking={askPower} onAsking={onUse ? undefined : setAskPower}>
+          <div>
+            <Label className="text-xs" htmlFor="power-request">What should it do?</Label>
+            {requestBox({ id: "power-request", placeholder: "It can move twice in one turn." })}
+            <p className="text-xs text-muted-foreground">
+              We read every one, and you can save the piece now. The answer comes to your messages here, and maybe by email.
+            </p>
+          </div>
+        </PowerStep>
+
         {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
+        {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}
 
         {/* Special request (ability or general) */}
-        {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">6. Ask for something new (optional)</h2>
+        {!onUse && !askPower && <section className="prism-panel rounded-lg border p-4 space-y-3">
+          <h2 className="title-section">8. Ask for something new (optional)</h2>
           <p className="text-xs text-muted-foreground">
-            A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
+            An animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
           </p>
-          <Textarea
-            value={abilityRequest}
-            onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))}
-            placeholder="Once per game, it brings back a pawn next to it."
-            maxLength={800}
-            rows={3}
-          />
-          <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
+          {requestBox({ "aria-label": "Ask for something new", placeholder: "It attacks with a swarm of bees." })}
         </section>}
       </div>
 
@@ -996,7 +1052,7 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             onChange={(e) => {
               const v = e.target.value;
               const distance = v === "unlimited" ? "unlimited" : Number(v);
-              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined });
+              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined, over: undefined });
             }}
           >
             <option value="1">1 square</option>
@@ -1010,7 +1066,7 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             <input
               type="checkbox"
               checked={step.jumps}
-              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined })}
+              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined, over: undefined })}
             />
             Jumps over pieces
           </label>
@@ -1030,6 +1086,16 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop after ${step.distance === 2 ? "1 square" : "1 or 2 squares"}.`}
           </p>
         </div>
+      )}
+      {!several && step.jumps && (step.distance === 2 || step.distance === 3) && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={!!step.over}
+            onChange={(e) => onChange({ over: e.target.checked || undefined })}
+          />
+          Only when there's a piece to jump over
+        </label>
       )}
     </div>
   );

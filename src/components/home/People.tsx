@@ -32,7 +32,7 @@ export function People({ people }: { people: Person[] }) {
   }
   return (
     <Section title="Players you know" to="/friends" more="Friends">
-      <Row>
+      <Row wide="lg:grid-cols-5">
         {people.slice(0, 8).map((p) => <PersonCard key={p.id} person={p} />)}
         <div className={CARD}>
           <Who name="Someone new" line={guestsOn ? "No account needed" : "Invite them by link"} face={<UserPlus className="h-4 w-4" />} />

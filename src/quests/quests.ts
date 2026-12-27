@@ -1,5 +1,7 @@
 import cover from "@/assets/quests/dungeon-raid.webp";
 import escapeCover from "@/assets/quests/the-escape.webp";
+import gateCover from "@/assets/quests/the-gate.webp";
+import roadCover from "@/assets/quests/the-road.webp";
 import { badgeOf, type Badge } from "@/lib/badges";
 import type { Sharing } from "@/lib/social-store";
 
@@ -7,9 +9,9 @@ import type { Sharing } from "@/lib/social-store";
 // A new one is a drawing in frame/dungeons.js, an entry here, and its badges.
 
 /** "normal" is Medium on the screen. The id stays, because raids and badges are kept under it. */
-export const LEVELS = ["easy", "normal", "hard"] as const;
+export const LEVELS = ["easy", "normal", "hard", "impossible"] as const;
 export type Level = (typeof LEVELS)[number];
-export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Medium", hard: "Hard" };
+export const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Medium", hard: "Hard", impossible: "Impossible" };
 
 export interface Quest {
   id: string;
@@ -21,6 +23,10 @@ export interface Quest {
   prize: string;
   /** The picture for a shared link, name included. */
   share: string;
+  /** The levels it has, easiest first. Easy, Medium and Hard when it doesn't say. */
+  levels?: readonly Level[];
+  /** It has story cards (frame/tales.js): always, or only for somebody who has won the quest named here. */
+  tale?: true | string;
 }
 
 export const QUESTS: Quest[] = [
@@ -31,6 +37,25 @@ export const QUESTS: Quest[] = [
     cover: escapeCover,
     prize: "key",
     share: "/covers/the-escape.jpg",
+    tale: true,
+  },
+  {
+    id: "the-road",
+    name: "The Road",
+    line: "The hounds are on your trail. Keep to the torchlight, and get everyone across the river.",
+    cover: roadCover,
+    prize: "shield",
+    share: "/covers/the-road.jpg",
+    tale: true,
+  },
+  {
+    id: "the-gate",
+    name: "The Gate",
+    line: "The dead guard the way into the mountain, and they won't stay down.",
+    cover: gateCover,
+    prize: "helm",
+    share: "/covers/the-gate.jpg",
+    tale: true,
   },
   {
     id: "dungeon-raid",
@@ -39,17 +64,34 @@ export const QUESTS: Quest[] = [
     cover,
     prize: "chest",
     share: "/covers/dungeon-raid.jpg",
+    levels: LEVELS,
+    // It was here before the story was, so it stays as it is for everybody who came straight to it.
+    tale: "the-gate",
   },
 ];
 
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id);
+/** The levels a quest has, easiest first. Not every quest has Impossible. */
+export const levelsOf = (quest: string): readonly Level[] => questOf(quest)?.levels ?? ["easy", "normal", "hard"];
 
 export const chestId = (quest: string, level: Level) => `${quest}-${level}`;
 export const chestOf = (quest: string, level: Level): Badge => badgeOf(chestId(quest, level))!;
 
 /** The levels of this quest behind these badge ids. */
 export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
-  LEVELS.filter((l) => badges.includes(chestId(quest, l)));
+  levelsOf(quest).filter((l) => badges.includes(chestId(quest, l)));
+
+const wonHere = (quest: string) => `pc:won:${quest}`;
+/** A win counts for the story right away on this device, whatever becomes of its badge. */
+export function rememberWon(quest: string) {
+  try { localStorage.setItem(wonHere(quest), "1"); } catch { /* storage blocked */ }
+}
+/** Does this player get the quest's story cards? */
+export function taleTold(quest: Quest, badges: readonly string[]): boolean {
+  if (typeof quest.tale !== "string") return !!quest.tale;
+  if (levelsWon(quest.tale, badges).length) return true;
+  try { return !!localStorage.getItem(wonHere(quest.tale)); } catch { return false; }
+}
 
 /** What the share box shows for a quest, or for a level somebody just won. It has no post, so the
  *  box leaves the forum out. */
@@ -63,12 +105,21 @@ export const sharingOf = (q: Quest, won?: Level): Sharing => ({
 // ── The raid somebody is in, kept on this device by the quest's page ────────
 export const savedAt = (quest: string) => `pc:quest:${quest}`;
 
+/** The level of a kept raid. Hard became Impossible when an easier Hard came, so a raid begun before
+ *  that (nothing under `v`) goes on as Impossible: the same enemies and the same clock. The page does this too. */
+function levelSaved(quest: string, s: { level?: Level; v?: number }): Level | null {
+  const has = levelsOf(quest);
+  if (s.level === "hard" && !s.v && has.includes("impossible")) return "impossible";
+  return s.level && has.includes(s.level) ? s.level : null;
+}
+
 /** The raid to carry on with: its level and the turn it's on. Null for one that hasn't begun or is over. */
 export function underway(quest: string): { level: Level; turn: number } | null {
   try {
     const s = JSON.parse(localStorage.getItem(savedAt(quest)) ?? "null");
-    if (!Array.isArray(s?.past) || !s.past.length || s.over || !LEVELS.includes(s.level)) return null;
-    return { level: s.level, turn: Math.floor(s.past.length / 2) + 1 };
+    if (!Array.isArray(s?.past) || !s.past.length || s.over) return null;
+    const level = levelSaved(quest, s);
+    return level && { level, turn: Math.floor(s.past.length / 2) + 1 };
   } catch {
     return null;
   }

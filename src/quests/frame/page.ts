@@ -1,8 +1,12 @@
 import dungeons from "./dungeons.js?raw";
 import engine from "./engine.js?raw";
 import game from "./game.js?raw";
+import land from "./land.js?raw";
 import scenes from "./scenes.js?raw";
 import style from "./style.css?raw";
+import tale from "./tale.js?raw";
+import taleStyle from "./tale.css?raw";
+import tales from "./tales.js?raw";
 import words from "./words.js?raw";
 import { FONTS } from "@/lib/fonts";
 
@@ -13,8 +17,14 @@ const byName = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
 const art = byName(import.meta.glob<string>("./img/*.webp", { eager: true, query: "?url&no-inline", import: "default" }));
 const music = byName(import.meta.glob<string>("./music/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
+/** In the story the Archer is the princess, with a piece of her own. */
+const PRINCESS = Object.fromEntries(Object.entries({ arc: "princess", "big-arc": "big-princess", uarc: "uprincess" }).flatMap(([k, own]) => (art[own] ? [[k, art[own]]] : [])));
+/** The sounds only a quest makes. */
+const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
+/** Which three loops a quest plays (music/<name>-1 to -3). How long they are is `loops` in dungeons.js. */
+const TUNES: Record<string, string> = { "the-road": "road" };
 const sfx = byName(
-  import.meta.glob<string>("../../assets/sfx/{capture,checkmate,explosion,fire-breath,hit-fire,launch-arrow,lightning,move,raise,sparkle}.mp3", { eager: true, query: "?url&no-inline", import: "default" }),
+  import.meta.glob<string>("../../assets/sfx/{capture,checkmate,explosion,fire-breath,hit-fire,launch-arrow,lightning,magic-burst,move,raise,sparkle}.mp3", { eager: true, query: "?url&no-inline", import: "default" }),
 );
 
 /** How loud each channel is, where 1 is how the quest was made to sound. */
@@ -28,24 +38,28 @@ export interface QuestHost {
   sound: QuestSound;
   /** No movement. */
   calm: boolean;
+  /** The levels this quest has, easiest first. */
+  levels: readonly string[];
   /** Levels already won. */
   won: string[];
   /** The picture of each level's chest. */
   chests: Record<string, string>;
+  /** With its story cards (tales.js). Dungeon Raid only has them for somebody who came to it through the story. */
+  tale: boolean;
 }
 
-const script = (code: string) => code.replace(/^export /gm, "");
+const script = (code: string) => code.replace(/^import .*$/gm, "").replace(/^export /gm, "");
 
 /** In the background, so the board never freezes while the enemies think. */
 const WORKER = `${script(engine)}
 self.onmessage = e => self.postMessage({ id: e.data.id, move: Dungeon.answer(e.data.quest, e.data.moves, e.data.level) });`;
 
 export function questPage(host: QuestHost): string {
-  const all = { ...host, art, sfx, music: ["", ...[1, 2, 3].map((n) => music[`suspense-${n}`])], engine: WORKER };
+  const all = { ...host, art: host.tale ? { ...art, ...PRINCESS } : art, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
-  const css = style.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
-  const code = [front, engine, dungeons, words, scenes, game].map(script).join("\n").replace("let v = 0, n = 0, far = 0;", "let v = 0, n = 0, far = 0; if (w.first >= 0 && !has(g, 0)) v -= 1500; if (w.first >= 0 && has(g, 0) && !has(g, w.first)) { const q = cells.find(s => g.b[s] === WAR) ?? -1; if (q >= 0) v -= 150 + (w.via >= 0 && !has(g, w.via) ? dist[THINGS[w.via].s][q] + dist[THINGS[w.first].s][THINGS[w.via].s] + 1 : dist[THINGS[w.first].s][q]) * 45; }") + AUTO;
+  const css = `${style}\n${taleStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
+  const code = [front, engine, dungeons, words, land, tales, tale, scenes, game].map(script).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -57,18 +71,6 @@ export function questPage(host: QuestHost): string {
 <body>${BODY.replace("$NAME", host.name)}<script>${code}</script></body>
 </html>`;
 }
-
-// Test copy only: ?auto=sword or ?auto=archer taps the board by itself, through the same taps a player makes.
-const AUTO = `
-{ const plan = new URLSearchParams(parent.location.search).get("auto");
-  if (plan && ESCAPE) { const seen = new Map(), T = QUEST.things, iS = T.findIndex(t => t.arms), iA = T.findIndex(t => t.frees), hit = s => document.querySelector('#floor [data-s="' + s + '"]').click();
-    let m = null, at = -1;
-    const go = async () => { for (;;) { await new Promise(r => setTimeout(r, 250));
-      if (busy || lesson || G.turn || done() || !$("scene").hidden || $("over").innerHTML) continue;
-      if (at !== past.length) { at = past.length; const k = D.key(G); seen.set(k, (seen.get(k) || 0) + 1);
-        m = D.dec(D.think(G, { depth: 3, slack: 0, avoid: seen, eyes: { ...D.W.hero, first: iS, via: plan === "archer" ? iA : -1 } }).move); }
-      if (step) hit(m.to); else if (sel !== m.from) hit(m.from); else hit(m.mid >= 0 ? m.mid : m.to);
-    } }; go(); } }`;
 
 const BODY = `<main id="app">
   <header>
@@ -86,7 +88,7 @@ const BODY = `<main id="app">
     <button class="corner bl" id="danger" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Danger</span></button>
     <button class="corner br" id="back"><svg viewBox="0 0 24 24"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg><span>Take back</span><em id="left"></em></button>
   </div></div>
-  <button id="info" aria-haspopup="dialog"></button>
+  <div id="foot"><button id="info" aria-haspopup="dialog"></button><button id="power" hidden></button></div>
   <div id="lesson" hidden></div>
 </main>
 <div id="scene" hidden></div>

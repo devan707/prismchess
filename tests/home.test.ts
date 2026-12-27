@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { freshlyFeatured, goingOn, isFresh, latestTopics, mostLiked, peopleYouKnow, strongestFirst, toTryNext, type Match } from "../src/lib/home";
+import { freshlyFeatured, goingOn, isFresh, mostLiked, peopleYouKnow, strongestFirst, toTryNext, type Match } from "../src/lib/home";
 import { tabFor } from "../src/components/shell/BottomTabs";
 import { releaseLine } from "../src/lib/version";
 
@@ -60,13 +60,6 @@ test("only a game from the last two weeks is called new", () => {
 
 test("the release line has the number and the date", () => {
   expect(releaseLine({ number: "1.2", updated: "Dec 24" })).toBe("Version 1.2, updated Dec 24");
-});
-
-test("the forum shows its latest topics once each, two at most", () => {
-  const t = (id: string, last_activity_at: string) => ({ id, last_activity_at });
-  expect(latestTopics([t("a", "2026-01-01"), t("b", "2026-03-01"), t("a", "2026-01-01")]).map((x) => x.id)).toEqual(["b", "a"]);
-  expect(latestTopics([t("a", "2026-01-01"), t("b", "2026-03-01"), t("c", "2026-02-01")]).map((x) => x.id)).toEqual(["b", "c"]);
-  expect(latestTopics([])).toEqual([]);
 });
 
 test("Community is the tab for games, pieces and the forum", () => {

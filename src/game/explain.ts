@@ -3,6 +3,7 @@
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
 import { isTrebuchet, promotionOptionsFor } from "./moves";
 import { buildRegistry, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
+import { knownPower, picksPieces, picksReach, POWERS, REACHES, SELF } from "./powers";
 import type { Design, GameState, MovementSpec, Offset, PieceDef, PieceId } from "./types";
 import { canCastle, canCastleJuggernaut } from "./castling";
 
@@ -69,6 +70,8 @@ interface Way {
   exact?: boolean;
   /** Jumps to exactly these distances. */
   jumps?: number[];
+  /** Jumps only over a piece. */
+  over?: boolean;
   /** Jumps so far straight, then so far to the side, whichever way. */
   bent?: [number, number];
   words?: string;
@@ -84,7 +87,8 @@ function sentence(w: Way, fixed: boolean): string {
     : `jumps in a long L: ${w.bent[0]} squares straight, then ${w.bent[1]} to the side`;
   if (w.dirs) {
     const to = towards(w.dirs, fixed);
-    how = w.jumps ? `jumps exactly ${squaresAway(w.jumps)} ${to}, over anything in between`
+    how = w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
+      : w.jumps ? `jumps exactly ${squaresAway(w.jumps)} ${to}, over anything in between`
       : w.far === "unlimited" ? `goes any distance ${to}`
       : w.far === 1 ? `goes 1 square ${to}`
       : w.exact ? `goes exactly ${count(w.far as number)} ${to}, only when nothing is in the way`
@@ -102,12 +106,12 @@ const sameDirs = (a: Way, b: Way) => a.dirs!.length === b.dirs!.length && a.dirs
 function join(ways: Way[]): Way[] {
   const out: Way[] = [];
   for (const w of ways) {
-    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && o.exact === w.exact && String(o.jumps) === String(w.jumps));
+    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && o.exact === w.exact && o.over === w.over && String(o.jumps) === String(w.jumps));
     if (same) same.dirs = [...new Set([...same.dirs!, ...w.dirs!])];
     else out.push({ ...w });
   }
   return out.filter((w, i) => {
-    const same = w.jumps && out.slice(0, i).find((o) => o.jumps && o.kind === w.kind && o.first === w.first && sameDirs(o, w));
+    const same = w.jumps && out.slice(0, i).find((o) => o.jumps && o.over === w.over && o.kind === w.kind && o.first === w.first && sameDirs(o, w));
     if (same) same.jumps = [...same.jumps!, ...w.jumps!].sort((a, b) => a - b);
     return !same;
   });
@@ -131,7 +135,7 @@ function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): 
   for (const o of spec.leaps ?? []) {
     const hit = along(o);
     if (hit) {
-      out.push(hit[1] > 1 ? { ...base, dirs: [hit[0]], jumps: [hit[1]] } : { ...base, dirs: [hit[0]], far: 1 });
+      out.push(hit[1] > 1 ? { ...base, dirs: [hit[0]], jumps: [hit[1]], ...(o.over ? { over: true } : {}) } : { ...base, dirs: [hit[0]], far: 1 });
     } else if (bent.has(key(o))) {
       const [a, b] = [Math.abs(o.dr), Math.abs(o.dc)].sort((x, y) => y - x);
       const all = allEight([a, b]);
@@ -164,7 +168,7 @@ function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
     const together = waysOfSpec({ leaps: specs.flatMap((c) => c.spec.leaps ?? []), slides: specs.flatMap((c) => c.spec.slides ?? []) }, opt.kind, first);
     if (together) {
       // In the order the maker put them.
-      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && String(x.dirs) === String(w.dirs)));
+      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && x.over === w.over && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && String(x.dirs) === String(w.dirs)));
       out.push(...together.map((w) => ({ w, at: at(w) })).sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at)).map((x) => x.w));
       continue;
     }
@@ -202,6 +206,29 @@ function shooting(def: PieceDef): string[] | null {
     `${n.length > 2 && n[0] === 1 && n.at(-1) === n.length ? `up to ${count(n.length)}` : squaresAway(n)} away ${towards(dirs, !def.facesForward)}`);
   const [does, it] = def.fx?.shot === "snowball" ? ["throw a snowball at", "the snowball"] : ["shoot", "the shot"];
   return [`Instead of moving, it can ${does} an enemy ${list(where)}. It stays where it is, and ${it} flies over other pieces.`];
+}
+
+/** "a Pawn or a Knight", for the pieces a player's piece can bring in or turn into. */
+export const aPiece = (ids: PieceId[]) => list(ids.map((id) => {
+  if (id === SELF) return "a copy of itself";
+  const name = PIECE_LIBRARY[id]?.name ?? "piece";
+  return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+}));
+
+/** What its power does, and what it becomes on the far side. */
+export function giftsInWords(def: PieceDef): string[] {
+  const out: string[] = [];
+  const p = knownPower(def.power);
+  if (p) {
+    const { verb, any, after, note } = POWERS[p.does];
+    const when = p.every === 0 ? "Once a game, instead of moving," : p.every === 1 ? "Instead of moving," : `Every ${p.every} turns, instead of moving,`;
+    const what = picksPieces(p.does) && p.pieces?.length ? aPiece(p.pieces) : any;
+    out.push(`${when} it can ${[verb, what, picksReach(p.does) && REACHES[p.reach].words, after].filter(Boolean).join(" ")}.`);
+    if (note) out.push(note);
+    if (p.pieces?.includes(SELF)) out.push("The copy has no power of its own.");
+  }
+  if (def.promotes?.length) out.push(`When it gets to the far side, it turns into ${aPiece(def.promotes)}.`);
+  return out;
 }
 
 function waysOf(def: PieceDef): Way[] | null {
@@ -252,7 +279,7 @@ export function inShort(def: PieceDef): string {
     const to = w.dirs && towards(w.dirs, !def.facesForward);
     const how = w.bent ? (isKnight(w) ? "jumps in an L" : "jumps in a long L")
       : !to ? "jumps along a path"
-      : w.jumps ? `jumps ${squaresAway(w.jumps)} ${to}`
+      : w.jumps ? `${w.over ? "hops" : "jumps"} ${squaresAway(w.jumps)} ${to}`
       : w.far === "unlimited" ? `any distance ${to}`
       : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
     return w.kind === "capture-only" ? `${how} to take` : how;
@@ -277,13 +304,14 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (def.special) return null;
   const ways = waysOf(def);
   const shots = shooting(def);
-  if (!ways || !shots || (!ways.length && !shots.length)) return null;
+  const gifts = giftsInWords(def);
+  if (!ways || !shots || (!ways.length && !shots.length && !gifts.length)) return null;
   const joined = join(ways);
   const lines = joined.map((w) => sentence(w, !def.facesForward));
   if (joined.some((w) => w.dirs && !w.jumps && !w.exact && w.far !== 1))
     lines.push(joined.some((w) => w.jumps || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
-  return [...lines, ...shots, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
+  return [...lines, ...shots, ...gifts, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
 }
 
 /** What any piece does, one idea on a line: ours as we wrote it, a player's worked out from its moves. */

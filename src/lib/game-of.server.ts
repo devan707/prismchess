@@ -60,18 +60,25 @@ export async function gamesOf(matches: { id: string; design_name: string; design
   return found;
 }
 
+/** Whose play an online game is: whoever of the two didn't make it, or for one of ours isn't staff.
+ *  A maker's own game with someone else is still a game someone played. */
+export const whoPlayed = (m: { host_id: string; guest_id: string | null }, own: ReadonlySet<string | null>): string =>
+  [m.guest_id, m.host_id].find((id): id is string => !!id && !own.has(id)) ?? m.host_id;
+
 /** An online game counts as one play, from its first move. */
 export async function countMatch(m: { host_id: string; guest_id: string | null; design_name: string; design: unknown }): Promise<void> {
   const from = await gameOf(m.design_name, m.design);
-  const pieces = [...new Set((m.design as Design).placements.map((p) => p.pieceId))].filter((id) => /^u:[a-z0-9]{1,20}$/.test(id)).slice(0, 40);
-  if (!from && !pieces.length) return;
-  // Whoever of the two didn't make it. A maker's own game with someone else is still a game someone played.
-  const player = [m.guest_id, m.host_id].find((id) => id && id !== from?.maker) ?? m.host_id;
-  const { error } = await db.rpc("count_play", {
-    _who: player, _player: player,
-    _game_id: from?.post.kind === "game" ? from.post.id : null,
-    _builtin_id: from?.post.kind === "builtin" ? from.post.id : null,
-    _piece_def_ids: pieces,
+  const pieceDefIds = [...new Set((m.design as Design).placements.map((p) => p.pieceId))].filter((id) => /^u:[a-z0-9]{1,20}$/.test(id)).slice(0, 40);
+  if (!from && !pieceDefIds.length) return;
+  const two = [m.host_id, ...(m.guest_id ? [m.guest_id] : [])];
+  const own = from?.maker ? [from.maker]
+    : from ? ((await db.from("user_roles").select("user_id").in("user_id", two).in("role", ["admin", "moderator"])).data ?? []).map((r) => r.user_id)
+    : ((await db.from("custom_pieces").select("author_id").in("def->>id", pieceDefIds)).data ?? []).map((p) => p.author_id);
+  const player = whoPlayed(m, new Set(own));
+  const { countPlay } = await import("./count-plays.server");
+  await countPlay({
+    who: player, player, pieceDefIds,
+    gameId: from?.post.kind === "game" ? from.post.id : null,
+    builtinId: from?.post.kind === "builtin" ? from.post.id : null,
   });
-  if (error) throw new Error(error.message);
 }

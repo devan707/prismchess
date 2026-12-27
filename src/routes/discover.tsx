@@ -38,7 +38,7 @@ function Community() {
   if (by) return <ByMaker by={by} />;
   if (show) return <Discover />;
   return (
-    <AppShell title="Community" intro="What players make, play and talk about.">
+    <AppShell title="Community" width="cards" intro="What players make, play and talk about.">
       <CommunityTabs at="feed" />
       <Feed first={first} />
     </AppShell>
@@ -58,7 +58,7 @@ function ByMaker({ by }: { by: string }) {
   const got = made && made !== "failed" ? made : null;
   const name = got ? (got.maker.display_name ?? got.maker.username) : "Player";
   return (
-    <AppShell title={name} back="/discover" intro={got ? "Everything they shared with everyone." : undefined}>
+    <AppShell title={name} back="/discover" width="cards" intro={got ? "Everything they shared with everyone." : undefined}>
       {made === undefined ? (
         <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
       ) : !got ? (
@@ -71,13 +71,13 @@ function ByMaker({ by }: { by: string }) {
           {got.games.length > 0 && (
             <section className="space-y-2">
               <h2 className="title-section">Games</h2>
-              <div className="grid gap-3 sm:grid-cols-2">{got.games.map((g) => <GameCard key={g.id} game={g} />)}</div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{got.games.map((g) => <GameCard key={g.id} game={g} />)}</div>
             </section>
           )}
           {got.pieces.length > 0 && (
             <section className="space-y-2">
               <h2 className="title-section">Pieces</h2>
-              <ul className="grid gap-3 sm:grid-cols-2">{got.pieces.map((p) => <PieceCard key={p.id} piece={p} />)}</ul>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{got.pieces.map((p) => <PieceCard key={p.id} piece={p} />)}</ul>
             </section>
           )}
           {visitor ? (
@@ -117,11 +117,11 @@ function Discover() {
     />
   );
   const grid = (games: SharedGame[]) => (
-    <div className="grid gap-3 sm:grid-cols-2">{games.map((g) => <GameCard key={g.id} game={g} staff={staff(g)} />)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{games.map((g) => <GameCard key={g.id} game={g} staff={staff(g)} />)}</div>
   );
 
   return (
-    <AppShell title="Community" intro="Games and pieces made by players, and the forum.">
+    <AppShell title="Community" width="cards" intro="Games and pieces made by players, and the forum.">
       <CommunityTabs at="games" />
 
       {failed ? (

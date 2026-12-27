@@ -4,11 +4,13 @@ import type { GameState, MoveTarget, Piece, PieceId, Square } from "@/game/types
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPose } from "./juggernautPose";
+import { PieceState, PowerSign, PowerSwitch } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { findRoyals } from "@/game/board";
 import { lookAt } from "@/game/look";
-import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, prismForbids } from "@/game/moves";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids } from "@/game/moves";
+import { powerReady, POWERS } from "@/game/powers";
 import { squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
@@ -16,6 +18,12 @@ import { useMoveFx } from "@/fx/useMoveFx";
 
 /** Why nothing moves, said once at a time. */
 export const ONLY_LOOKING = "only-looking";
+
+/** A power has marks of its own: a piece it works on, and an empty square it can go to or fill. */
+type Marked = MoveTarget["kind"] | "power" | "bring";
+
+/** Says what to tap once a piece's power is picked. */
+const POWER = "power";
 
 /** One toast, however often someone taps elsewhere between two steps. */
 const SECOND_STEP = "second-step";
@@ -29,7 +37,8 @@ interface BoardProps {
   /** No sounds: this is a second look at a game that has its own board. */
   quiet?: boolean;
   legalFor: (sq: Square | null) => MoveTarget[];
-  onMove: (from: Square, to: Square) => boolean;
+  /** With `power`, the piece uses its power there instead of moving. */
+  onMove: (from: Square, to: Square, power?: boolean) => boolean;
   /** Currently-selected drop piece (renders legal-drop indicators). */
   dropPiece?: PieceId | null;
   dropTargets?: Square[];
@@ -45,11 +54,14 @@ interface BoardProps {
   allowEnemyInspect?: boolean;
   /** When false, hides the legal-move dots for your own selected piece. */
   showHints?: boolean;
-  /** The piece in hand when the board first shows, so a lesson can point at its moves. */
+  /** The piece in hand when the board first shows, so a lesson can point at its moves.
+   *  Another square later on puts the piece there in hand. */
   startWith?: Square;
+  /** A lesson that waits for the second of two steps: the piece can't stay where it is. */
+  noStay?: boolean;
 }
 
-export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore, startWith }: BoardProps) {
+export function Board({ state, humanColor, bottom = humanColor, flipped, legalFor, onMove, dropPiece, dropTargets, onDrop, disabled, onSelectionChange, allowEnemyInspect, showHints = true, quiet, explore, startWith, noStay }: BoardProps) {
   const { board: theme, capture } = useLooks();
   const fx = useMoveFx(state, quiet, capture);
   const [selected, setSelected] = useState<Square | null>(startWith ?? null);
@@ -57,6 +69,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   // Set while the selected piece is only being looked at. It stays that way when the turn
   // comes, so a tap meant for looking is never a move.
   const [looked, setLooked] = useState<Piece | null>(null);
+  // The piece in hand is about to use its power, so the board shows that and not its moves.
+  const [powerOn, setPowerOn] = useState(false);
+  useEffect(() => { setPowerOn(false); toast.dismiss(POWER); }, [selected, state]);
   const looksOnly = !!disabled && explore !== undefined;
   const looking = !!selected && !!looked;
 
@@ -75,6 +90,11 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     return () => setSelected((s) => (s?.r === ph.r && s.c === ph.c ? null : s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.pendingHand?.r, state.pendingHand?.c]);
+
+  useEffect(() => {
+    if (startWith) setSelected(startWith);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWith?.r, startWith?.c]);
 
   // A piece in hand when the turn ends, or when they step back through the game: now it's to look at.
   useEffect(() => {
@@ -98,9 +118,25 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const selectedPieceForInspect = selected ? state.board[selected.r][selected.c] : null;
   const isEnemyInspect = !!selectedPieceForInspect && selectedPieceForInspect.color !== humanColor;
   const lookTargets = useMemo(() => (looked && selected ? lookAt(state, selected) : null), [state, selected, looked]);
-  const selectedTargets = lookTargets
+  const powerDef = selectedPieceForInspect && !disabled && !looking && !state.pendingHand && !isEnemyInspect
+    && selectedPieceForInspect.color === state.turn && powerReady(selectedPieceForInspect, state.registry)
+    ? state.registry[selectedPieceForInspect.id] : null;
+  const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
+    () => (powerDef && selected ? powerMovesFrom(state, selected).flatMap((m) =>
+      // Everything that a blast takes is marked, and any of those squares sets it off.
+      (m.blown ?? [{ square: m.to }]).map(({ square }) => ({ square, kind: m.captured || m.target || m.blown ? "power" as const : "bring" as const }))) : []),
+    [powerDef, selected, state],
+  );
+  const togglePower = () => {
+    if (!powerDef) return;
+    const { ask, none } = POWERS[powerDef.power!.does];
+    if (powerOn) toast.dismiss(POWER);
+    else toast.message(powerTargets.length ? ask : none, { id: POWER });
+    if (powerOn || powerTargets.length) setPowerOn(!powerOn);
+  };
+  const selectedTargets = powerOn ? powerTargets : lookTargets
     ?? (isEnemyInspect && selected ? moveTargetsFrom(state, selected, false) : legalFor(selected ?? dragFrom));
-  const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
+  const targetKindBySquare = new Map<string, Marked>(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const walkToo = new Map(selectedTargets.map((t) => [squareKey(t.square), t.walks]));
   const last = state.history[state.history.length - 1];
   const taken = new Set(state.taken?.map((t) => squareKey(t.square)));
@@ -264,7 +300,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   const pendingHand = state.pendingHand ?? null;
   const owesStep = !!pendingHand && state.turn === humanColor && !disabled;
-  const staying = useMemo(() => owesStep && mayStay(state), [owesStep, state]);
+  const staying = useMemo(() => owesStep && !noStay && mayStay(state), [owesStep, noStay, state]);
   // Said when they tap somewhere else, or once by itself if they wait a while.
   const saidStep = useRef(false);
   const sayStep = () => {
@@ -333,7 +369,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           if (ok) { setSelected(null); return; }
         }
       }
-      if (selected.r === sq.r && selected.c === sq.c) {
+      if (selected.r === sq.r && selected.c === sq.c && !(powerOn && targetKindBySquare.has(squareKey(sq)))) {
         setSelected(null);
         return;
       }
@@ -341,8 +377,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
       if (selectedPartner && selectedPartner.r === sq.r && selectedPartner.c === sq.c) {
         setSelected(sq); return;
       }
-      const ok = onMove(selected, sq);
+      const around = powerOn && POWERS[powerDef!.power!.does].on === "around";
+      const ok = onMove(selected, around && targetKindBySquare.has(squareKey(sq)) ? selected : sq, powerOn);
       if (ok) { setSelected(null); return; }
+      if (powerOn) { setPowerOn(false); toast.dismiss(POWER); return; }
       if (state.turn === humanColor && prismForbids(state, selected, sq)) {
         toast.message("Not allowed: the Prism would then change a piece's side and put your king in check.", { id: "prism-forbids" });
         return;
@@ -391,14 +429,15 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           //   RED ring   = an enemy it can take now (or that a Juggernaut would trample).
           //   PINK target = a shot could land here. It turns red with an enemy to hit.
           //           With a dot in it, the piece can also walk there.
-          //   PURPLE ring = a piece the Portal can trade places with.
-          let markerKind: MoveTarget["kind"] | null = null;
+          //   PURPLE ring = a piece the Portal can trade places with, or one a power works on.
+          //   PURPLE dot = an empty square where a power can bring in a piece, or take this one.
+          let markerKind: Marked | null = null;
           if (juggTrample) {
             markerKind = "capture";
           } else if (juggFoot) {
             markerKind = null; // juggernaut footprint paints its own overlay
           } else if (selectedPieceForInspect && selectedPieceForInspect.color === humanColor) {
-            if (showHints) markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
+            if (showHints || powerOn) markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
           } else if (isEnemyInspect) {
             markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
           }
@@ -496,7 +535,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 />
               )}
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
-              {markerKind === "swap" && <MoveMark kind="swap" />}
+              {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
+              {markerKind === "bring" && <MoveMark kind="bring" />}
+              {piece && <PowerSign piece={piece} registry={state.registry} />}
+              {piece && <PieceState piece={piece} />}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />
@@ -576,6 +618,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   return (
     <div className="relative w-full board-width">
       {grid}
+      {powerDef && <PowerSwitch def={powerDef} on={powerOn} onToggle={togglePower} />}
       <FxLayer runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} onDone={fx.done} />
     </div>
   );

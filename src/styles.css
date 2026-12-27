@@ -228,6 +228,30 @@
   background: var(--panel-light), var(--card);
 }
 
+/* A game's own page. A phone stacks it. A computer puts the board on the left, and
+   everything else beside it. The last row takes what the taller side needs, so
+   nothing on the right gets pulled apart. */
+@utility beside-board {
+  @variant lg {
+    display: grid;
+    grid-template: repeat(15, auto) 1fr / minmax(0, 1fr) minmax(0, 26rem);
+    column-gap: 2rem;
+    & > *,
+    & > .contents-of > * {
+      grid-column: 2;
+    }
+  }
+}
+@utility the-board {
+  @variant lg {
+    position: sticky;
+    top: 4.5rem;
+    grid-area: 1 / 1 / -1 / 2 !important;
+    align-self: start;
+    margin-top: 0 !important;
+  }
+}
+
 /* Titles. One size each, on every screen. The top bar carries a page's own name,
    so title-page is only for the five tabs. */
 @utility title-page {

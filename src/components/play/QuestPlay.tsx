@@ -12,10 +12,12 @@ import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
 import { builtinPost, postKey, short } from "@/lib/post";
-import { like, openComments, openShare, usePost, useSocial } from "@/lib/social-store";
+import { recordCreationPlays } from "@/lib/player-email.functions";
+import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { bringOldRaid, chestOf, LEVELS, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, levelsOf, levelsWon, rememberWon, sharingOf, savedAt, taleTold, type Level, type Quest } from "@/quests/quests";
+import { realmWith } from "@/quests/realms";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -23,9 +25,13 @@ interface Said {
   quest?: string;
   /** A sheet opened or closed. */
   open?: boolean;
+  /** The first move of a new raid. Not said again for one that's carried on. */
+  begun?: boolean;
   won?: { level: Level; moves: number[] };
   /** Try once more to keep the chest. */
   again?: boolean;
+  /** Tapped "Go on with the story" after a win. */
+  on?: boolean;
   /** Tapped "See my page", "Sign in or join" or "Finish my account". */
   badge?: boolean;
   /** Tapped the sound switch. */
@@ -35,6 +41,8 @@ interface Said {
   /** Tapped the heart or Comment at the end of a raid. */
   like?: boolean;
   talk?: boolean;
+  /** Tapped this many prisms there. */
+  rate?: number;
 }
 
 /** The app's sliders, against where they usually stand. */
@@ -59,13 +67,15 @@ export function QuestPlay({ quest }: { quest: Quest }) {
   useStillPage(true);
   // What lies over the quest: the share box, the comments, or the ask to sign in. Its clock waits.
   const social = useSocial();
-  const over = !!(social.sharing || social.sheet || social.join);
+  const over = !!(social.sharing || social.sheet || social.join || social.rating);
   useEffect(() => tell({ hold: over }), [over]);
   const post = useMemo(() => builtinPost(quest), [quest]);
   const { liked, ...counts } = usePost(post);
   const latest = useRef(counts);
   latest.current = counts;
   useEffect(() => tell({ liked }), [liked]);
+  const tapped = social.rating?.prisms;
+  useEffect(() => { if (tapped) tell({ rated: tapped }); }, [tapped]);
   // A notice about an answer leads here.
   const { hash } = useLocation();
   useEffect(() => { if (hash === "comments") openComments(post); }, [hash, post]);
@@ -90,7 +100,9 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         sound: sound(),
         calm: !animationsOn(),
         won: levelsWon(quest.id, [...badges, ...waiting]),
-        chests: Object.fromEntries(LEVELS.map((l) => [l, chestOf(quest.id, l).picture])),
+        tale: taleTold(quest, [...badges, ...waiting]),
+        levels: levelsOf(quest.id),
+        chests: Object.fromEntries(levelsOf(quest.id).map((l) => [l, chestOf(quest.id, l).picture])),
       });
       if (alive) setPage(html);
     })().catch(() => { if (alive) setFailed(true); });
@@ -115,14 +127,19 @@ export function QuestPlay({ quest }: { quest: Quest }) {
 
     const hear = (e: MessageEvent<Said>) => {
       if (!e.source || e.source !== frame.current?.contentWindow || e.data?.quest !== quest.id) return;
-      const { open, won, again, badge, sound: flip, share, like: heart, talk } = e.data;
+      const { open, begun, won, again, on, badge, sound: flip, share, like: heart, talk, rate } = e.data;
       if (typeof open === "boolean") setSheet(open);
+      if (begun) recordCreationPlays({ data: { pieceDefIds: [], gameId: null, builtinId: quest.id } }).catch(() => { /* best effort */ });
       if (flip) toggleSound();
-      if (share && LEVELS.includes(share)) openShare(sharingOf(quest, share));
+      if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
+      if (rate && [1, 2, 3, 4, 5].includes(rate)) void openRating(post, rate);
       if (badge) void navigate({ to: "/badge" });
-      if (won && LEVELS.includes(won.level) && Array.isArray(won.moves)) {
+      const realm = on && realmWith(quest.id);
+      if (realm) void navigate({ to: "/realms/$id", params: { id: realm.id } });
+      if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
+        rememberWon(quest.id);
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
         void keepIt(win.current, setWaitingWin(win.current));

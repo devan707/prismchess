@@ -2,6 +2,7 @@ import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./typ
 import { emptyBoard, findRoyals } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
+import { freshWait, lostPieces, withWait } from "./powers";
 import { isStandardChess } from "./standard";
 import { nobodyCanMate } from "./chess/material";
 
@@ -21,7 +22,7 @@ export function initialStateFromDesign(design: Design): GameState {
   for (const pl of design.placements) {
     if (pl.r < 0 || pl.r >= design.rows || pl.c < 0 || pl.c >= design.cols) continue;
     if (!registry[pl.pieceId]) continue;
-    board[pl.r][pl.c] = { id: pl.pieceId, color: pl.color };
+    board[pl.r][pl.c] = withWait({ id: pl.pieceId, color: pl.color }, freshWait(registry[pl.pieceId]));
     startingSet.add(pl.pieceId);
   }
   for (const color of ["w", "b"] as const) {
@@ -52,6 +53,7 @@ export function initialStateFromDesign(design: Design): GameState {
 
 /** Every piece that this move took, whichever way: a charge, a pair, a shot, in passing. */
 function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken[] {
+  if (move.blown) return move.blown;
   if (!move.captured && !move.partnerCaptured && !move.juggTrampled?.length) return [];
   const out: Taken[] = [];
   state.board.forEach((row, r) =>
@@ -128,7 +130,7 @@ export function positionKey(s: GameState): string {
           );
           if (!touched) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}`;
       })
       .join(","),
   );
@@ -139,7 +141,10 @@ export function positionKey(s: GameState): string {
       .sort()
       .join(","),
   );
-  return [s.turn, cells.join("/"), drops.join("|"), rights.join(" "), corpses.join(" "), canTakeInPassing(s)].join(";");
+  const key = [s.turn, cells.join("/"), drops.join("|"), rights.join(" "), corpses.join(" "), canTakeInPassing(s)].join(";");
+  // What a power could still bring back.
+  if (!board.some((row) => row.some((p) => p && registry[p.id]?.power?.does === "return"))) return key;
+  return `${key};${lostPieces(s, "w").map((p) => p.id).sort()}|${lostPieces(s, "b").map((p) => p.id).sort()}`;
 }
 
 /** The square, if a pawn really can capture in passing there right now. */

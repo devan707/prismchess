@@ -1,7 +1,10 @@
 import cover from "@/assets/realms/dark-prism.webp";
 import country from "@/assets/realms/country.webp";
 import dungeonRaid from "@/assets/realms/dungeon-raid.webp";
+import campfire from "@/assets/realms/campfire.webp";
 import theEscape from "@/assets/realms/the-escape.webp";
+import theGate from "@/assets/realms/the-gate.webp";
+import theRoad from "@/assets/realms/the-road.webp";
 import { questOf, QUESTS, type Quest } from "./quests";
 
 // A realm is a story told in several quests, and its map is worked out from the list below alone.
@@ -19,7 +22,7 @@ export interface MapPicture {
   foot: number;
 }
 
-/** A quest, or a stretch of the story that isn't told yet, which lies in fog. */
+/** A quest, some story between two of them, or a stretch that isn't told yet, which lies in fog. */
 export type Chapter =
   | {
       quest: string;
@@ -29,7 +32,15 @@ export type Chapter =
       /** Anyone can play it, whatever they've won. The others open one by one, each on a win in the one before. */
       free?: true;
     }
-  | { open: true };
+  | {
+      /** Story cards on their own, with nothing to play (frame/tales.js). They come up once the quest before is won, and never hold up the next. */
+      tale: string;
+      name: string;
+      picture: MapPicture;
+      col?: number;
+    }
+  /** Not told yet, so it lies in fog. A name shows in it, if it has one. */
+  | { open: true; name?: string };
 
 export interface Realm {
   id: string;
@@ -43,6 +54,8 @@ export interface Realm {
   /** The land under it all. It repeats every 16 rows. */
   country: string;
   story: Chapter[];
+  /** What came before the first quest, for whoever wants to know. Shown at the foot of the map. */
+  beginning?: string;
 }
 
 export const REALMS: Realm[] = [
@@ -53,24 +66,27 @@ export const REALMS: Realm[] = [
     cover,
     share: "/covers/dark-prism.jpg",
     country,
+    beginning: "beginning",
     story: [
       { quest: "the-escape", picture: { src: theEscape, wide: 3.6, tall: 578 / 612, foot: 0.965 } },
-      { open: true },
-      // Free for now: it came out first, and the quests that lead to it aren't made yet.
+      { quest: "the-road", picture: { src: theRoad, wide: 3.6, tall: 539 / 600, foot: 0.93 } },
+      { tale: "campfire", name: "The campfire", picture: { src: campfire, wide: 1.9, tall: 229 / 340, foot: 0.9 } },
+      { quest: "the-gate", picture: { src: theGate, wide: 3.8, tall: 505 / 620, foot: 0.965 } },
+      // Free: it came out first, before there was a story around it.
       { quest: "dungeon-raid", free: true, picture: { src: dungeonRaid, wide: 4.2, tall: 629 / 714, foot: 0.965 } },
+      { open: true, name: "The Castle" },
     ],
   },
 ];
-
-// Test copy only: step 5 locks Dungeon Raid, to see how that looks.
-if (typeof localStorage !== "undefined" && localStorage.getItem("copy:locked")) for (const c of REALMS[0].story) if ("quest" in c) delete c.free;
 
 export const realmOf = (id: string): Realm | undefined => REALMS.find((r) => r.id === id);
 
 /** The realm's quests in order. One that isn't in the game yet is left off the map. */
 export const questsIn = (realm: Pick<Realm, "story">): Quest[] => told(realm.story).flatMap((c) => ("quest" in c ? questOf(c.quest)! : []));
+/** The realm a quest belongs to, if any. */
+export const realmWith = (quest: string): Realm | undefined => REALMS.find((r) => questsIn(r).some((q) => q.id === quest));
 export const isOpen = (realm: Pick<Realm, "story">): boolean => realm.story.some((c) => "open" in c);
-const told = (story: Chapter[]) => story.filter((c) => "open" in c || !!questOf(c.quest));
+const told = (story: Chapter[]) => story.filter((c) => !("quest" in c) || !!questOf(c.quest));
 
 /** The quest to win before this one opens, on any level, or nothing if it's open. A free quest never
  *  holds up the next one, and what somebody has won or begun never closes on them again. */
@@ -90,6 +106,22 @@ export function closedBy(quest: string, won: readonly string[], begun: readonly 
   return shut && all.every((x) => x.first) ? { realm: shut.realm, first: shut.first! } : undefined;
 }
 
+/** The quest that brings a tale up: the last one before it. */
+export function taleAfter(realm: Pick<Realm, "story">, tale: string): Quest | undefined {
+  const story = told(realm.story), before = story.slice(0, story.findIndex((c) => "tale" in c && c.tale === tale));
+  const last = before.filter((c) => "quest" in c).at(-1);
+  return last && questOf(last.quest);
+}
+
+const seenAt = (tale: string) => `pc:tale:${tale}`;
+/** Has this story come up on this device already? */
+export function taleSeen(tale: string): boolean {
+  try { return !!localStorage.getItem(seenAt(tale)); } catch { return false; }
+}
+export function rememberSeen(tale: string) {
+  try { localStorage.setItem(seenAt(tale), "1"); } catch { /* storage blocked */ }
+}
+
 /** What has a card on the Play page: each realm with its quests after it, as the story goes, then the quests in no realm. */
 export const cardsInOrder = (): (Realm | Quest)[] => [...new Set([...REALMS.flatMap((r) => [r, ...questsIn(r)]), ...QUESTS])];
 
@@ -101,33 +133,40 @@ const FIRST = 3; // the first quest's row, counted from the bottom
 const APART = 7; // rows from one quest to the next
 const MISTY = 2; // and this many more with fog between them
 const ABOVE = 5; // rows over the last one, for its picture
+const TALES = 4; // rows more between two quests with some story between them
 
 export type Square = [col: number, row: number];
 export interface Stop { quest: string; picture: MapPicture; col: number; row: number }
+/** Some story beside the path, between two quests. */
+export interface Aside { tale: string; name: string; /** The quest it leads to. */ before: string; picture: MapPicture; col: number; row: number }
 export interface RealmMap {
   stops: Stop[];
+  tales: Aside[];
   /** From each quest's doorstep to the next one's: legs[0] leaves stops[0]. */
   legs: Square[][];
   /** Rows in fog. */
-  fog: { from: number; to: number }[];
+  fog: { from: number; to: number; name?: string }[];
   rows: number;
 }
 
 /** Where everything goes. */
 export function mapOf(realm: Pick<Realm, "story">): RealmMap {
-  const stops: Stop[] = [], fog: RealmMap["fog"] = [];
-  let misty = false;
+  const stops: Stop[] = [], fog: RealmMap["fog"] = [], tales: Aside[] = [];
+  let misty = false, name: string | undefined, aside: Extract<Chapter, { tale: string }> | undefined;
   for (const c of told(realm.story)) {
-    if ("open" in c) { misty = true; continue; }
+    if ("open" in c) { misty = true; name = c.name; continue; }
+    if ("tale" in c) { aside = c; continue; }
     const last = stops.at(-1);
-    const row = last ? last.row + APART + (misty ? MISTY : 0) : FIRST;
-    if (last && misty) fog.push({ from: last.row + 4.3, to: row - 1.6 });
+    const row = last ? last.row + APART + (misty ? MISTY : 0) + (aside ? TALES : 0) : FIRST;
+    if (last && misty) fog.push({ from: last.row + 4.3, to: row - 1.6, name });
+    // Level with the path, on the side of the quest it leads to.
+    if (last && aside) tales.push({ tale: aside.tale, name: aside.name, before: c.quest, picture: aside.picture, row: last.row + 5, col: aside.col ?? (last.col < COLS / 2 ? 5 : 1) });
     stops.push({ quest: c.quest, picture: c.picture, row, col: c.col ?? (stops.length % 2 ? 5 : 1) });
-    misty = false;
+    misty = false; name = aside = undefined;
   }
   const top = stops.at(-1)?.row ?? FIRST;
-  if (misty && stops.length) fog.push({ from: top + 4.3, to: top + APART });
-  return { stops, fog, legs: stops.slice(1).map((to, i) => walk(stops[i], to)), rows: top + ABOVE + (misty ? 3 : 0) };
+  if (misty && stops.length) fog.push({ from: top + 4.3, to: top + APART, name });
+  return { stops, tales, fog, legs: stops.slice(1).map((to, i) => walk(stops[i], to)), rows: top + ABOVE + (misty ? 3 : 0) };
 }
 
 /** A king's walk from one doorstep to the next. It goes up between the two quests, so it never

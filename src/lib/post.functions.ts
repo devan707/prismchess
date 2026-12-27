@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import type { Counts, Post } from "@/lib/post";
 import type { PublicProfile } from "@/lib/public-profiles.server";
+import { canRate, NOTE_LENGTH, WHY, type Score, type Why } from "@/lib/rating";
 
 const Id = z.string().uuid();
 const Which = z.discriminatedUnion("kind", [
@@ -51,9 +52,9 @@ export const mySocial = createServerFn({ method: "GET" })
 
 /** What players did with our own games, by id. */
 export const builtinCounts = createServerFn({ method: "GET" }).handler(async (): Promise<Record<string, Counts>> => {
-  const { data, error } = await (await visitor()).from("builtin_games").select("id, like_count, comment_count, play_count");
+  const { data, error } = await (await visitor()).from("builtin_games").select("id, like_count, comment_count, play_count, rating_count, rating_sum");
   if (error) throw new Error(error.message);
-  return Object.fromEntries((data ?? []).map((g) => [g.id, { likes: g.like_count, comments: g.comment_count, plays: g.play_count }]));
+  return Object.fromEntries((data ?? []).map((g) => [g.id, { likes: g.like_count, comments: g.comment_count, plays: g.play_count, score: { count: g.rating_count, sum: g.rating_sum } }]));
 });
 
 /** The post itself, for whoever is asking. A hidden one only for its maker and staff. Null when it's gone. */
@@ -62,16 +63,16 @@ async function postRow(which: Which, me: { id: string; staff: boolean } | null) 
   if (which.kind === "builtin") {
     const { oursOf } = await import("@/lib/ours");
     const ours = oursOf(which.id);
-    const { data: g } = await db.from("builtin_games").select("like_count, comment_count, play_count").eq("id", which.id).maybeSingle();
+    const { data: g } = await db.from("builtin_games").select("like_count, comment_count, play_count, rating_count, rating_sum").eq("id", which.id).maybeSingle();
     return ours && g ? { ...g, author_id: null, slug: ours.id, name: ours.name, comments_off: false, is_hidden: false, cover_url: null } : null;
   }
   const { data: g } = which.kind === "game"
-    ? await db.from("published_games").select("author_id, slug, name, like_count, comment_count, play_count, comments_off, is_hidden, cover_url").eq("id", which.id).maybeSingle()
+    ? await db.from("published_games").select("author_id, slug, name, like_count, comment_count, play_count, comments_off, is_hidden, cover_url, rating_count, rating_sum").eq("id", which.id).maybeSingle()
     : await db.from("custom_pieces").select("author_id, slug, name, like_count, comment_count, play_count, comments_off, is_hidden, visibility").eq("id", which.id).maybeSingle();
   if (!g) return null;
   const mine = !!me && (me.staff || me.id === g.author_id);
   if (("visibility" in g && g.visibility !== "public") || (g.is_hidden && !mine)) return null;
-  return { cover_url: null, ...g };
+  return { cover_url: null, rating_count: 0, rating_sum: 0, ...g };
 }
 
 async function whoAmI() {
@@ -121,18 +122,124 @@ export const readPost = createServerFn({ method: "POST" })
     };
   });
 
-/** The same for the game an online match was played with, when it still is one everyone can open. */
-export const postOfMatch = createServerFn({ method: "POST" })
+export interface GameOver {
+  post: Post;
+  counts: Counts;
+  off: boolean;
+  mine: boolean;
+  /** Null for what nobody rates, such as normal chess. */
+  score: Score | null;
+  /** What I gave it before. */
+  rated: number | null;
+  /** The newest comment by somebody else. */
+  latest: { id: string; body: string; created_at: string; maker: boolean; author: PublicProfile | null } | null;
+}
+
+/** All the end of a game shows about the game itself. Null for one that isn't shared, or isn't anymore. */
+export const gameOver = createServerFn({ method: "POST" })
+  .inputValidator((i: unknown) => z.union([z.object({ post: Which }), z.object({ matchId: Id })]).parse(i))
+  .handler(async ({ data }): Promise<GameOver | null> => {
+    const { signedInUserId } = await import("./signed-in-user.server");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const me = await signedInUserId();
+    let which: Which;
+    if ("matchId" in data) {
+      // Only the two who played it hear which game it was.
+      const { data: match } = await db.from("matches").select("design, design_name, host_id, guest_id").eq("id", data.matchId).maybeSingle();
+      if (!match || !me || (me !== match.host_id && me !== match.guest_id)) return null;
+      const { gameOf } = await import("./game-of.server");
+      const from = await gameOf(match.design_name, match.design);
+      if (!from) return null;
+      which = { kind: from.post.kind, id: from.post.id } as Which;
+    } else which = data.post;
+    const row = await postRow(which, null);
+    if (!row) return null;
+    const rates = canRate(which);
+    const col = COLUMN[which.kind];
+    const [mine, said, blocked] = await Promise.all([
+      rates && me ? db.from("game_ratings").select("prisms").eq(col as "game_id", which.id).eq("user_id", me).maybeSingle() : null,
+      row.comments_off ? null : (await visitor()).from("game_comments").select("id, body, created_at, author_id").eq(col, which.id).is("parent_id", null).order("created_at", { ascending: false }).limit(10),
+      me ? db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${me},blocked_id.eq.${me}`) : null,
+    ]);
+    const away = new Set([me, ...(blocked?.data ?? []).flatMap((b) => [b.blocker_id, b.blocked_id])]);
+    const newest = said?.data?.find((c) => !away.has(c.author_id));
+    const { publicProfiles } = await import("@/lib/public-profiles.server");
+    return {
+      post: { kind: which.kind, id: which.id, slug: row.slug, name: row.name },
+      counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count },
+      off: row.comments_off,
+      mine: !!row.author_id && row.author_id === me,
+      score: rates ? { count: row.rating_count, sum: row.rating_sum } : null,
+      rated: mine?.data?.prisms ?? null,
+      latest: newest ? {
+        id: newest.id, created_at: newest.created_at, maker: newest.author_id === row.author_id,
+        body: me ? newest.body : newest.body.replace(EMAIL, "[email]"),
+        author: (await publicProfiles([newest.author_id])).get(newest.author_id) ?? null,
+      } : null,
+    };
+  });
+
+/** Whether they played it: here, online, or on this connection before they signed in. A quest is
+ *  taken on trust: raids weren't counted at first. */
+async function played(which: Which, name: string, me: string): Promise<boolean> {
+  const { questOf } = await import("@/quests/quests");
+  if (which.kind === "builtin" && questOf(which.id)) return true;
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { visitorMark } = await import("./rate-limit.server");
+  const [counted, before, online] = await Promise.all([
+    db.from("variant_plays").select("plays").eq("variant_key", `${which.kind === "game" ? "published" : "builtin"}:${which.id}`).eq("user_id", me).limit(1),
+    db.from("rate_limits" as never).select("key").in("key", [`played:${which.id}:${me}`, `played:${which.id}:${visitorMark()}`]).limit(1),
+    db.from("matches").select("id").eq("design_name", name).eq("status", "finished").or(`host_id.eq.${me},guest_id.eq.${me}`).limit(1),
+  ]);
+  return [counted, before, online].some((r) => !!r.data?.length);
+}
+
+/** My rating, once per game. Rating again changes it. The words are for a low one. */
+export const ratePost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ matchId: Id }).parse(i))
-  .handler(async ({ data, context }): Promise<Awaited<ReturnType<typeof readPost>>> => {
-    // Only the two who played it can read it.
-    const { data: match } = await context.supabase.from("matches").select("design, design_name").eq("id", data.matchId).maybeSingle();
-    if (!match) return null;
-    const { gameOf } = await import("./game-of.server");
-    const from = await gameOf(match.design_name, match.design);
-    const row = from && await postRow({ kind: from.post.kind, id: from.post.id } as Which, null);
-    return row && from && { post: from.post, counts: { likes: row.like_count, comments: row.comment_count, plays: row.play_count }, off: row.comments_off, cover: from.cover, mine: row.author_id === context.userId };
+  .inputValidator((i: unknown) => z.object({
+    post: Which, prisms: z.number().int().min(1).max(5),
+    why: z.enum(Object.keys(WHY) as [Why, ...Why[]]).nullable().optional(), note: z.string().trim().max(NOTE_LENGTH).optional(),
+  }).parse(i))
+  .handler(async ({ data: { post, prisms, why, note }, context }): Promise<Score> => {
+    if (!canRate(post)) throw new Error("This one isn't rated.");
+    const { supabase, userId } = context;
+    const row = await postRow(post, null);
+    if (!row) throw new Error("This isn't here anymore.");
+    const col = COLUMN[post.kind] as "game_id";
+    const words = { prisms, ...(why !== undefined && { why }), ...(note !== undefined && { note }) };
+    const again = () => supabase.from("game_ratings").update(words).eq(col, post.id).eq("user_id", userId).select("id");
+    const changed = await again();
+    if (changed.error) throw say(changed.error);
+    const first = !changed.data.length;
+    if (first) {
+      if (!(await played(post, row.name, userId))) throw new Error("Play it first, then say how it was.");
+      const { error } = await supabase.from("game_ratings").insert({ [col]: post.id, user_id: userId, ...words } as never);
+      // Two taps at once: the second one changes the first.
+      if (error?.code === "23505") await again();
+      else if (error) throw say(error);
+    }
+    const { noticeRating } = await import("./made-notices.server");
+    await noticeRating(post, userId, { prisms, first, why: why ?? null, note: note ?? "" }).catch((e) => console.warn("[ratings] notice failed:", (e as Error).message));
+    const now = await postRow(post, null);
+    return { count: now?.rating_count ?? 0, sum: now?.rating_sum ?? 0 };
+  });
+
+export interface PrivateNote { id: string; why: Why | null; note: string; at: string }
+
+/** What players said went wrong with a game, newest first. For its maker and staff, and never who said it. */
+export const privateNotes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => Which.parse(i))
+  .handler(async ({ data: which }): Promise<PrivateNote[]> => {
+    if (which.kind === "piece") return [];
+    const me = await whoAmI();
+    const row = me && await postRow(which, me);
+    if (!row || !(me.staff || row.author_id === me.id)) return [];
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data } = await db.from("game_ratings").select("id, why, note, updated_at").eq(COLUMN[which.kind] as "game_id", which.id)
+      .or("why.not.is.null,note.neq.").order("updated_at", { ascending: false }).limit(50);
+    return (data ?? []).map((n) => ({ id: n.id, why: n.why as Why | null, note: n.note, at: n.updated_at }));
   });
 
 /** Sets my like, so asking twice changes nothing. Gives back the new number. */

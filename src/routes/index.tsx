@@ -5,9 +5,9 @@ import { GameCover } from "@/components/GameCover";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
 import { ComeBack } from "@/components/home/ComeBack";
 import { Doors } from "@/components/home/Doors";
-import { Forum } from "@/components/home/Forum";
 import { GetStarted } from "@/components/home/GetStarted";
-import { HeroBoard } from "@/components/home/HeroBoard";
+import { HeroClip } from "@/components/home/HeroClip";
+import { Latest } from "@/components/home/Latest";
 import { MadeByYou, type MyGame, type MyPiece } from "@/components/home/MadeByYou";
 import { People } from "@/components/home/People";
 import { NewGames } from "@/components/home/NewGames";
@@ -15,7 +15,6 @@ import { Row, Section } from "@/components/home/Section";
 import { YourGames } from "@/components/home/YourGames";
 import { Play } from "@/components/icons";
 import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
-import { FirstVisitIntro } from "@/components/intro/Intro";
 import { menuPicture } from "@/components/menuPicture";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { AppShell } from "@/components/shell/AppShell";
@@ -81,6 +80,7 @@ function Home() {
   const [noGames, setNoGames] = useState(false);
   const [mine, setMine] = useState<Mine | null>(null);
   const [account, setAccount] = useState<"unknown" | "none" | "guest" | "player">("unknown");
+  const [stepsShown, setStepsShown] = useState(false);
   useBeforePaint(() => setHere(lookHere()), []);
 
   useEffect(() => {
@@ -116,6 +116,10 @@ function Home() {
   // Don't tell someone to make a first piece while theirs are on the way.
   const known = account === "none" || mine !== null;
 
+  // An account with nothing in it yet is a newcomer too, so the lessons come first there. They ask
+  // for a first piece, so the empty "Made by you" doesn't have to.
+  const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
+
   // A shared game we just featured gets the big card, near the top, while it's new.
   const special = freshlyFeatured(discovery?.featured ?? []);
   const spotlight = special && <FeaturedShared game={special} />;
@@ -125,45 +129,53 @@ function Home() {
   const soon = <ComingSoon3D signedIn={account === "player"} />;
 
   return (
-    <AppShell showPlayCta>
-      <FirstVisitIntro />
+    <AppShell showPlayCta themeSwitch width="cards">
       {here.back ? (
         <div className="space-y-6">
           <h1 className="sr-only">Prism Chess</h1>
-          <WhatsNewCard />
+          {/* First until its steps are done or it's closed, whatever else has something to say. */}
+          <GetStarted progress={mine?.progress ?? null} loading={!known} signedIn={here.signedIn} onShow={setStepsShown} />
+          {/* Without news there is nothing in here on a phone, so it shouldn't leave a gap either. */}
+          <div className="max-lg:has-[>:only-child]:hidden lg:flex lg:gap-3 lg:[&>:first-child:not(:last-child)]:flex-1">
+            <WhatsNewCard />
+            <PlayButton className="w-80 only:mx-auto only:w-[28rem]" />
+          </div>
           {here.signedIn && !known
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
+          {/* Get started has the same lessons in it. */}
+          {newHere && !stepsShown && <FirstPieceCard />}
           {spotlight}
           {players}
+          <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
-          <GetStarted progress={mine?.progress ?? null} loading={!known} />
           <AddToHomeScreenCard />
-          <Forum />
           {known && <People people={people} />}
-          {known && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
+          {known && !newHere && <MadeByYou pieces={mine?.pieces ?? []} games={mine?.games ?? []} drafts={here.saved} />}
           <Featured title={next.isNew || special ? "Try something new" : "Featured game"} game={next.game} />
           {signature}
           {soon}
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="space-y-2.5">
-            <div className="space-y-1 px-1 text-center">
-              <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl">{SLOGAN}</h1>
-              <p className="text-sm text-muted-foreground text-balance sm:text-base">{SLOGAN_LINE}</p>
+          {/* On a computer the words and the first steps stand beside the moving board. */}
+          <div className="space-y-2.5 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-x-8 lg:gap-y-5 lg:space-y-0">
+            <div className="space-y-1 px-1 text-center lg:space-y-3 lg:text-left">
+              <h1 className="font-display text-2xl font-bold leading-tight text-balance sm:text-4xl lg:text-5xl">{SLOGAN}</h1>
+              <p className="text-sm text-muted-foreground text-balance sm:text-base lg:text-lg">{SLOGAN_LINE}</p>
             </div>
-            <HeroBoard />
-            <FirstPieceCard />
-            <Doors />
+            <PlayButton />
+            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-center"><HeroClip /></div>
+            <div className="empty:hidden"><FirstPieceCard /></div>
+            <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
           </div>
           {spotlight}
           {players}
           <WhatsNewCard />
           {!special && <Featured title="Featured game" game={next.game} />}
-          <Forum />
+          <Latest />
           {signature}
           {soon}
         </div>
@@ -172,26 +184,39 @@ function Home() {
   );
 }
 
+/** The way to Play on a computer, where the bar above the tabs isn't there. */
+function PlayButton({ className = "" }: { className?: string }) {
+  return (
+    <Link to="/lobby" className={`prism-main hidden min-h-14 items-center justify-center gap-2 rounded-sm lg:flex ${className}`}>
+      <Play className="h-6 w-6" />
+      <span className="font-display text-base font-bold uppercase tracking-[0.22em]">Play</span>
+    </Link>
+  );
+}
+
+/** A game with a card of its own. On a computer the picture is on the left and the rest beside it. */
+const FEATURED = "p-4 lg:grid lg:grid-cols-[26rem_minmax(0,1fr)] lg:grid-rows-[1fr_auto_1fr] lg:gap-x-6";
+
 function Featured({ title, game }: { title: string; game: GameType }) {
   return (
     <Section title={title}>
-      <Card className="p-4">
-        <div className="gap-4 sm:flex sm:items-center">
+      <Card className={FEATURED}>
+        <div className="gap-4 sm:flex sm:items-center lg:contents">
           <GameCover
             name={game.name}
             id={game.id}
             src={menuPicture(game.id)}
             position="object-bottom"
-            className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80"
+            className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80 lg:row-span-3 lg:w-full"
           />
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{game.description}</p>
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground lg:self-end lg:text-base">{game.description}</p>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex lg:mt-4">
           <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`builtin:${game.id}`)}><Play /> Play</Link></Button>
           <Button asChild variant="outline"><Link to="/v/$id" params={{ id: game.id }}>View</Link></Button>
           <InviteButton key={game.id} name={game.name} design={() => Promise.resolve(game.build())} size="default" />
         </div>
-        <SocialRow post={builtinPost(game)} className="-mx-2 -mb-3 mt-1" />
+        <SocialRow post={builtinPost(game)} className="-mx-2 -mb-3 mt-1 lg:self-start" />
       </Card>
     </Section>
   );
@@ -201,17 +226,17 @@ function Featured({ title, game }: { title: string; game: GameType }) {
 function FeaturedShared({ game: g }: { game: Discovery["featured"][number] }) {
   return (
     <Section title="Featured game">
-      <Card className="p-4">
-        <div className="gap-4 sm:flex sm:items-center">
-          <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80" />
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{g.description}</p>
+      <Card className={FEATURED}>
+        <div className="gap-4 sm:flex sm:items-center lg:contents">
+          <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80 lg:row-span-3 lg:w-full" />
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground lg:self-end lg:text-base">{g.description}</p>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex lg:mt-4">
           <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`published:${g.slug}`)}><Play /> Play</Link></Button>
           <Button asChild variant="outline"><Link to="/g/$slug" params={{ slug: g.slug }}>View</Link></Button>
           <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />
         </div>
-        <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} className="-mx-2 -mb-3 mt-1" />
+        <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} className="-mx-2 -mb-3 mt-1 lg:self-start" />
       </Card>
     </Section>
   );
@@ -222,7 +247,7 @@ function SignatureGames({ shared }: { shared: Discovery["featured"] }) {
   const tile = "w-44 shrink-0 snap-start sm:w-52";
   return (
     <Section title="Signature games" to="/lobby">
-      <Row>
+      <Row wide="lg:grid-cols-5">
         {shared.map((g) => (
           <div key={g.id} className={tile}>
             <GameTile id={`published:${g.slug}`} page={`/g/${g.slug}`} name={g.name} picture={g.cover_url} line={g.description}

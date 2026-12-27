@@ -4,15 +4,16 @@ import { useEffect, useSyncExternalStore } from "react";
  *  Only the first one that has something to say is shown.
  *
  *  - setup: finish the account
- *  - terms, notify, intro, announcement, news: boxes over the page
+ *  - terms, intro, notify, announcement, news: boxes over the page. Intro is the
+ *    welcome letter, right after a first game, so a question about notifications waits
  *  - answer: staff answered a message sent from this device without an account
  *  - moment: the one that fits what they just did (a first game, a first post)
  *  - comeback: someone played, liked or answered
- *  - start: the "Get started" card
+ *  - start: the "Get started" card. It's on top of Home either way; its turn only makes install wait
  *  - install: put the game on the home screen */
-export const PROMPT_ORDER = ["setup", "terms", "notify", "intro", "announcement", "news", "answer", "moment", "comeback", "start", "install"] as const;
+export const PROMPT_ORDER = ["setup", "terms", "intro", "notify", "announcement", "news", "answer", "moment", "comeback", "start", "install"] as const;
 export type Prompt = (typeof PROMPT_ORDER)[number];
-const BOXES: Prompt[] = ["terms", "notify", "intro", "announcement", "news"];
+const BOXES: Prompt[] = ["terms", "intro", "notify", "announcement", "news"];
 
 /** Null: still finding out, so whoever comes later waits. */
 export type Wants = boolean | null;
@@ -56,6 +57,13 @@ export function usePromptTurn(id: Prompt, want: Wants): boolean {
     return () => { delete wants[id]; decide(); };
   }, [id, want]);
   return useSyncExternalStore(subscribe, () => now === id, () => false) && want === true;
+}
+
+/** A whole first game lies between a box closed before it and the next one, so that one doesn't
+ *  have to wait for another visit. */
+export function boxMayAskAgain() {
+  try { sessionStorage.removeItem(BOX_KEY); } catch { /* storage blocked */ }
+  decide();
 }
 
 /** Call when a player closes or answers one. */

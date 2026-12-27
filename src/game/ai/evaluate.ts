@@ -1,7 +1,8 @@
-import type { Board, Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
+import type { Board, Color, GameState, Move, Piece, PieceDef, PieceId, Square } from "../types";
 import { isSquareAttacked, pseudoMovesFrom } from "../moves";
 import { getActivePlaybook } from "./playbook";
 import { getPiecePoints } from "../pieceValue";
+import { isPowerMove } from "../powers";
 
 
 
@@ -194,6 +195,7 @@ export function seeMove(state: GameState, m: Move): number {
       m.kind === "castle" || m.kind === "handPass") {
     return 0;
   }
+  if (isPowerMove(m)) return powerGain(state, m);
   const movingId = m.shapeshiftTo ?? m.promotion ?? m.piece.id;
   const movingVal = valueFor(movingId, state.registry[movingId]);
   const victimVal = m.captured ? valueFor(m.captured.id, state.registry[m.captured.id]) : 0;
@@ -208,6 +210,15 @@ export function seeMove(state: GameState, m: Move): number {
   board[m.to.r][m.to.c] = { id: movingId, color: m.piece.color };
   const ghost: GameState = { ...state, board };
   return seeSwapOff(ghost, m.to, m.piece.color, victimVal, movingVal);
+}
+
+/** What a power wins as it is used: a turned piece counts for both sides, and a blast costs what it
+ *  takes of your own. Nothing can answer it on the spot, since the piece stays where it is or is gone. */
+export function powerGain(state: GameState, m: Move): number {
+  const worth = (p: Piece) => valueFor(p.id, state.registry[p.id]);
+  if (m.kind === "powerTurn" && m.target) return 2 * worth(m.target);
+  if (m.blown) return m.blown.reduce((sum, { piece }) => sum + (piece.color === m.piece.color ? -1 : 1) * worth(piece), 0);
+  return m.captured ? worth(m.captured) : 0;
 }
 
 /**

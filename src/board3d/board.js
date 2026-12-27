@@ -947,6 +947,10 @@ export async function makeBoard(
     Hh = 0,
     yaw = 0,
     tilt = 0,
+    // how much of the board is in view: 1 all of it, less when someone looks closer. mid: how far the look has moved over the board
+    wide = 1,
+    midX = 0,
+    midZ = 0,
     uA = null,
     uP = null,
     fallDir = V(1, 0, 0),
@@ -2045,14 +2049,16 @@ export async function makeBoard(
   // ---------- cameras. home: the whole board, turned as far as the person turned it. shot: low and close, moving with the attack
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80),
     home = { p: V(), l: V(), f: 28 },
-    aimHome = () => {
+    LENS = Math.tan((28 * Math.PI) / 360),
+    // where the camera stands to hold the whole board. o: the spot on the board it looks at, R: how far off that is
+    stance = (yaw, tilt) => {
       const el = clamp(level() + tilt, LOW, HIGH),
         ca = Math.cos(yaw),
         sa = Math.sin(yaw),
         d = V(sa * Math.cos(el), Math.sin(el), ca * Math.cos(el)),
         r = V(ca, 0, -sa),
         u = V().crossVectors(d, r),
-        ty = Math.tan((28 * Math.PI) / 360) * 0.955,
+        ty = LENS * 0.955,
         tx = (ty * W) / Hh;
       let a = -99,
         b = -99,
@@ -2070,15 +2076,43 @@ export async function makeBoard(
           c = Math.max(c, h + ty * z);
           e = Math.max(e, -h + ty * z);
         }
-      const D = Math.max((a + b) / 2 / tx, (c + e) / 2 / ty);
-      home.f = 28;
+      const D = Math.max((a + b) / 2 / tx, (c + e) / 2 / ty),
+        p = V()
+          .addScaledVector(r, (a - b) / 2)
+          .addScaledVector(u, (c - e) / 2)
+          .addScaledVector(d, D),
+        R = p.y / d.y;
+      return { d, r, u, D, R, o: p.addScaledVector(d, -R) };
+    },
+    // closer: the camera comes nearer, but stays well above the tallest piece. From there on the lens does the rest
+    nearer = ({ R }, q) => {
+      const far = Math.max(R * q, Math.min(R, CLEAR));
+      return { far, lens: (LENS * R * q) / far };
+    },
+    aimHome = () => {
+      const F = stance(yaw, tilt),
+        { far, lens } = nearer(F, wide);
+      home.f = wide === 1 ? 28 : (Math.atan(lens) * 360) / Math.PI;
       home.p
-        .set(0, 0, 0)
-        .addScaledVector(r, (a - b) / 2)
-        .addScaledVector(u, (c - e) / 2)
-        .addScaledVector(d, D);
-      home.l.copy(home.p).addScaledVector(d, -D);
+        .copy(F.o)
+        .multiplyScalar(wide)
+        .add(vv.set(midX, 0, midZ))
+        .addScaledVector(F.d, far);
+      home.l.copy(home.p).addScaledVector(F.d, (-F.D * far) / F.R);
+    },
+    // the spot on the board under a point of the picture, with the look not moved. Never further off than a flat look over the table
+    under = (F, q, x, y) => {
+      const { far, lens } = nearer(F, q),
+        p = F.o.clone().multiplyScalar(q).addScaledVector(F.d, far),
+        v = F.d
+          .clone()
+          .negate()
+          .addScaledVector(F.r, ((x * 2 - 1) * lens * W) / Hh)
+          .addScaledVector(F.u, (1 - y * 2) * lens);
+      return p.addScaledVector(v, p.y / Math.max(0.1, -v.y));
     };
+  const CLEAR = 12, // the nearest the camera comes
+    closest = () => (W < Hh * 0.85 ? 1 / 3 : 1 / 2.4); // how much larger, before a king no longer fits
   const LOW = 0.3,
     HIGH = 1.566,
     level = () => (W < Hh * 0.85 ? 1.04 : W < Hh * 1.2 ? 0.94 : 0.8); // how far it tips: low over the table, straight from above
@@ -2203,7 +2237,13 @@ export async function makeBoard(
       glint = null;
       mo.pose(T);
     } else if (live2) ({ since, holding, lit } = pose());
-    const k2 = [W, Hh, yaw.toFixed(3), tilt.toFixed(3)] + "";
+    const k2 =
+      [
+        W,
+        Hh,
+        ...[yaw, tilt].map((n) => n.toFixed(3)),
+        ...[wide, midX, midZ].map((n) => n.toFixed(4)),
+      ] + "";
     if (k2 !== homeKey) {
       homeKey = k2;
       aimHome();
@@ -3045,21 +3085,36 @@ export async function makeBoard(
   };
   let dead = false,
     front = 0,
-    goal = [0, 0],
+    goal = [0, 0, 1, 0, 0], // yaw, tilt, wide, midX, midZ
     spin = 0,
     spun = 0;
   const swing = (now) => {
     spin = 0;
     const k = 1 - Math.exp(-Math.min(0.05, Math.max(0.001, (now - spun) / 1000)) * 20);
     spun = now;
-    const x = goal[0] - yaw,
-      y = goal[1] - tilt,
-      near = Math.abs(x) + Math.abs(y) < 0.0015;
-    yaw = near ? goal[0] : yaw + x * k;
-    tilt = near ? goal[1] : tilt + y * k;
+    const from = [yaw, tilt, wide, midX, midZ],
+      near = goal.reduce((sum, to, i) => sum + Math.abs(to - from[i]), 0) < 0.0015;
+    [yaw, tilt, wide, midX, midZ] = near ? goal : goal.map((to, i) => from[i] + (to - from[i]) * k);
     if (!raf) draw();
     if (!near) spin = requestAnimationFrame(swing);
     else if (!raf) still();
+  };
+  // look there: gliding, or at once
+  const look = (to, soft) => {
+    goal = to;
+    if (soft) {
+      if (!spin) {
+        stir();
+        spun = performance.now();
+        spin = requestAnimationFrame(swing);
+      }
+      return;
+    }
+    cancelAnimationFrame(spin);
+    spin = 0;
+    [yaw, tilt, wide, midX, midZ] = goal;
+    if (!raf) draw();
+    if (moving && !raf) still();
   };
   // the phone can take the picture away when it runs short: draw it again as soon as it comes back, a little lighter
   canvas.addEventListener?.("webglcontextlost", (e) => {
@@ -3123,7 +3178,7 @@ export async function makeBoard(
     // which way the player looks: 0 from White's side, half a turn from Black's
     front(a) {
       front = a;
-      api.turn(a, 0);
+      look([a, clamp(0, LOW - level(), HIGH - level()), 1, 0, 0]);
     },
     get turned() {
       return Math.abs(Math.sin((goal[0] - front) / 2)) * 2 + Math.abs(goal[1]) > 0.02;
@@ -3143,26 +3198,30 @@ export async function makeBoard(
       return { T, g, tm, kind };
     },
     straighten() {
-      api.turn(front + Math.round((goal[0] - front) / (2 * Math.PI)) * 2 * Math.PI, 0, true);
+      const a = front + Math.round((goal[0] - front) / (2 * Math.PI)) * 2 * Math.PI;
+      look([a, clamp(0, LOW - level(), HIGH - level()), 1, 0, 0], true);
     },
     turn(a, b, soft) {
-      goal = [a, clamp(b, LOW - level(), HIGH - level())];
-      if (soft) {
-        if (!spin) {
-          stir();
-          spun = performance.now();
-          spin = requestAnimationFrame(swing);
-        }
-        return;
-      }
-      cancelAnimationFrame(spin);
-      spin = 0;
-      [yaw, tilt] = goal;
-      if (!raf) draw();
-      if (moving && !raf) still();
+      look([a, clamp(b, LOW - level(), HIGH - level()), ...goal.slice(2)], soft);
+    },
+    // two fingers, or a wheel: `by` times larger, while what was under one point of the picture goes to the other (0 to 1)
+    pinch(by, x0, y0, x1 = x0, y1 = y0) {
+      if (!W) return;
+      const [a, b, q0, mx, mz] = goal,
+        F = stance(a, b),
+        q = clamp(q0 / by, closest(), 1),
+        room = EDGE * (1 - q), // the edge of the board is never further in than when all of it shows
+        p = under(F, q0, x0, y0).sub(under(F, q, x1, y1));
+      look([a, b, q, clamp(mx + p.x, -room, room), clamp(mz + p.z, -room, room)], true);
+    },
+    whole() {
+      look([goal[0], goal[1], 1, 0, 0], true);
+    },
+    get closer() {
+      return goal[2] < 0.98;
     },
     get view() {
-      return [...goal];
+      return [goal[0], goal[1]];
     },
     size(w, h) {
       if (!w || !h) return;

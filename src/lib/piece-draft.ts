@@ -1,5 +1,8 @@
 import type { PieceFx } from "@/fx/types";
 import type { MoveOption, RangedAttack } from "@/game/customMovement";
+import type { Power } from "@/game/powers";
+import type { PieceId } from "@/game/types";
+import type { PieceStart } from "@/lib/piece-start";
 import type { PieceLook } from "@/looks/types";
 
 /** What is filled in on the piece builder. */
@@ -11,10 +14,15 @@ export interface PieceFields {
   iconMode: "library" | "upload";
   options: MoveOption[];
   ranged: RangedAttack;
+  power?: Power;
+  /** What it turns into at the far end. */
+  promotes?: PieceId[];
   overrideEnabled: boolean;
   overridePts: number;
   fx?: PieceFx;
   abilityRequest: string;
+  /** The normal piece it was made from, or "" for none. Older drafts don't say. */
+  start?: PieceStart;
 }
 
 /** A piece someone hasn't saved yet, kept on this device while they work on it. One for a new

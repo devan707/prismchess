@@ -1,6 +1,10 @@
 import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { cloneBoard, findRoyals, inBoardBounds } from "./board";
 import { compileOption } from "./customMovement";
+import {
+  canBeBrought, freshWait, FROZEN_FOR, isPowerMove, lostPieces, POWERS, powerPieces, powerReady, REACHES, SHIELDED_FOR, turnOlder,
+  usedWait, withWait, worksOn,
+} from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
   return { rows: board.length, cols: board[0]?.length ?? 0 };
@@ -48,6 +52,13 @@ function isFixture(p: Piece | null, registry: Record<PieceId, PieceDef>): boolea
   return !!p && registry[p.id]?.special === "prism";
 }
 
+/** Whether a piece stands between the two ends of a straight jump. */
+function passesPiece(board: Board, from: Square, o: Offset): boolean {
+  const n = Math.max(Math.abs(o.dr), Math.abs(o.dc));
+  for (let s = 1; s < n; s++) if (board[from.r + (o.dr * s) / n][from.c + (o.dc * s) / n]) return true;
+  return false;
+}
+
 function emitFromSpec(
   board: Board,
   registry: Record<PieceId, PieceDef>,
@@ -80,6 +91,7 @@ function emitFromSpec(
       const r = from.r + o.dr;
       const c = from.c + o.dc;
       if (!inB(r, c)) continue;
+      if (o.over && !passesPiece(board, from, o)) continue;
       const t = board[r][c];
       if (accept({ r, c }, t)) out.push({ r, c });
     }
@@ -256,6 +268,18 @@ export function promotionOptionsFor(state: Pick<GameState, "registry" | "startin
   return out;
 }
 
+/** What a player-made piece may turn into on the far side. Empty for one that stays what it is. */
+export function turnsInto(def: PieceDef | undefined, registry: Record<PieceId, PieceDef>): PieceId[] {
+  return (def?.promotes ?? []).filter((id) => id !== def!.id && canBeBrought(registry[id]));
+}
+
+/** The row, or on a wide board the column, on the opponent's side. */
+function onFarSide(board: Board, sq: Square, color: Color): boolean {
+  const { rows, cols } = rowsCols(board);
+  const wide = cols > rows;
+  return (wide ? sq.c : sq.r) === (color === "w" ? (wide ? cols : rows) - 1 : 0);
+}
+
 /** Custom ranged capture (Archer-style): capture an enemy on a matching square
  *  without relocating. The shot flies over anything in between. A pawn can have
  *  one too, such as the Snowman's snowball. */
@@ -281,6 +305,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
   const def = state.registry[piece.id];
   if (!def) return [];
   if (def.immobile) return []; // barricade never moves
+  if (piece.frozen) return [];
 
   const moves: Move[] = [];
 
@@ -520,7 +545,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         }
         // Front-immune enemy (juggernaut / barricade) approached from its
         // front cannot be trampled — it blocks the shift entirely.
-        if (frontImmuneBlocker(occ, cell, from, state.registry, wide)) {
+        if (occ.shield || frontImmuneBlocker(occ, cell, from, state.registry, wide)) {
           blocked = true; break;
         }
         trampled.push(occ);
@@ -550,7 +575,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       const t1 = board[nF.r][nF.c];
       const t2 = board[nP.r][nP.c];
       const blocks = (t: Piece | null) =>
-        !!t && (t.color === piece.color || isBarricade(t, state.registry) || isFixture(t, state.registry));
+        !!t && (t.color === piece.color || !!t.shield || isBarricade(t, state.registry) || isFixture(t, state.registry));
       if (blocks(t1) || blocks(t2)) break;
       // Front-immune enemies (other juggernauts, barricades) approached from
       // their front cannot be trampled — the charge stops BEFORE that cell.
@@ -850,6 +875,11 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
 
 
   const wide = boardIsWide(board);
+  const promos = turnsInto(def, state.registry);
+  const push = (to: Square, captured: Piece | null) => {
+    if (promos.length && onFarSide(board, to, piece.color)) for (const promotion of promos) moves.push({ from, to, piece, captured, promotion });
+    else moves.push({ from, to, piece, captured });
+  };
   if (def.options && def.options.length > 0) {
     const onStartingSquare = !state.history.some(
       (m) =>
@@ -871,7 +901,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         const sig = `${k}|${isCap ? "c" : "m"}`;
         if (seen.has(sig)) continue;
         seen.add(sig);
-        moves.push({ from, to: t, piece, captured: isCap ? occ : null });
+        push(t, isCap ? occ : null);
       }
     }
   } else if (def.movement || def.capture) {
@@ -879,9 +909,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     const captureSpec = def.capture ? turnedToFace(def.capture, def, piece.color, wide) : moveSpec;
     const moveTargets = emitFromSpec(board, state.registry, from, piece, moveSpec, "move");
     const captureTargets = emitFromSpec(board, state.registry, from, piece, captureSpec, "capture");
-    for (const t of moveTargets) {
-      moves.push({ from, to: t, piece, captured: null });
-    }
+    for (const t of moveTargets) push(t, null);
     for (const t of captureTargets) {
       const occ = board[t.r][t.c];
       if (!occ) continue;
@@ -889,11 +917,9 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       if (targetIsBarricade) {
         // Friendly fire on barricades is allowed for pieces that can break
         // them (not pawns, not archers). Front-arc immunity is enforced later.
-        if (canDestroyBarricade(piece, state.registry)) {
-          moves.push({ from, to: t, piece, captured: occ });
-        }
+        if (canDestroyBarricade(piece, state.registry)) push(t, occ);
       } else if (occ.color !== piece.color) {
-        moves.push({ from, to: t, piece, captured: occ });
+        push(t, occ);
       }
     }
   }
@@ -974,7 +1000,7 @@ function generateCastles(state: GameState, from: Square, king: Piece): Move[] {
     while (r >= 0 && r < rows && c >= 0 && c < cols) {
       const t = board[r][c];
       if (t) {
-        if (t.color === king.color && t.id === "R") rookSq = { r, c };
+        if (t.color === king.color && t.id === "R" && !t.frozen) rookSq = { r, c };
         break;
       }
       r += o.dr;
@@ -1130,6 +1156,9 @@ function killMirrorTwin(b: Board, sq: Square, captured: Piece | null | undefined
   if (part) b[part.r][part.c] = null;
 }
 
+/** A shield stays on a piece that turns into another one. */
+const shieldOf = (p: Piece | null) => (p?.shield ? { shield: p.shield } : {});
+
 export function applyMoveToBoard(board: Board, move: Move): Board {
   const b = cloneBoard(board);
   if (move.kind === "handPass") {
@@ -1146,7 +1175,34 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
     killMirrorTwin(b, move.to, move.captured);
     return b;
   }
-  if (move.kind === "archerShoot") {
+  if (move.kind === "powerReturn" || move.kind === "powerSummon") {
+    // The piece with the power stays where it is.
+    b[move.to.r][move.to.c] = { id: move.resurrectPieceId!, color: move.piece.color, raisedOnce: true };
+    return b;
+  }
+  if (move.from && isPowerMove(move) && move.kind !== "powerTake") {
+    const { from, to } = move;
+    const user = b[from.r][from.c];
+    const there = b[to.r][to.c];
+    if (move.kind === "powerSwap") {
+      b[to.r][to.c] = user;
+      b[from.r][from.c] = there;
+    } else if (move.kind === "powerTeleport") {
+      b[to.r][to.c] = user;
+      b[from.r][from.c] = null;
+    } else if (move.kind === "powerBlast") {
+      for (const { square } of move.blown ?? []) b[square.r][square.c] = null;
+    } else if (there && move.kind === "powerTurn") {
+      b[to.r][to.c] = { id: there.id, color: move.piece.color, raisedOnce: true };
+    } else if (there && move.kind === "powerFreeze") {
+      b[to.r][to.c] = { ...there, frozen: FROZEN_FOR };
+    } else if (there && move.kind === "powerShield") {
+      // The turn it is given in counts as well.
+      b[to.r][to.c] = { ...there, shield: SHIELDED_FOR + 1 };
+    }
+    return b;
+  }
+  if (move.kind === "archerShoot" || move.kind === "powerTake") {
     // Archer/Trebuchet stays in place; target enemy is removed (true ranged attack).
     b[move.to.r][move.to.c] = null;
     // Ranged kill on a juggernaut destroys its partner half too.
@@ -1168,10 +1224,11 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
     return b;
   }
   if (move.kind === "castle" && move.from && move.rookFrom && move.rookTo) {
+    const shield = shieldOf(b[move.rookFrom.r][move.rookFrom.c]);
     b[move.from.r][move.from.c] = null;
     b[move.rookFrom.r][move.rookFrom.c] = null;
     b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color };
-    b[move.rookTo.r][move.rookTo.c] = { id: "R", color: move.piece.color };
+    b[move.rookTo.r][move.rookTo.c] = { id: "R", color: move.piece.color, ...shield };
     return b;
   }
   if (move.kind === "juggCastle" && move.from && move.juggFrom && move.juggTo) {
@@ -1183,7 +1240,7 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
   }
   if (move.kind === "portalSwap" && move.from) {
     const friendly = b[move.to.r][move.to.c];
-    b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color };
+    b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color, ...shieldOf(move.piece) };
     b[move.from.r][move.from.c] = friendly;
     return b;
   }
@@ -1275,9 +1332,9 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
   }
   let piece: Piece = move.piece;
   if (move.shapeshiftTo) {
-    piece = { id: move.shapeshiftTo, color: move.piece.color };
+    piece = { id: move.shapeshiftTo, color: move.piece.color, ...shieldOf(move.piece) };
   } else if (move.promotion) {
-    piece = { id: move.promotion, color: move.piece.color };
+    piece = { id: move.promotion, color: move.piece.color, ...shieldOf(move.piece) };
   }
   b[move.to.r][move.to.c] = piece;
   if (move.kind === "ep" && move.epCapture) {
@@ -1399,6 +1456,8 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
           if (m.kind === "resurrect" || m.kind === "necroRaise") continue;
           if (m.kind === "juggExit") continue;
           if (m.kind === "castle" || m.kind === "juggCastle") continue;
+          // A shield where the other half would land stops them both.
+          if (m.captured?.shield || m.partnerCaptured?.shield) continue;
           if (hasAura && prismStops(state, m, aura)) continue;
           return true;
         }
@@ -1415,9 +1474,56 @@ export function inCheck(state: GameState, color: Color): boolean {
   return royals.some((sq) => isSquareAttacked(state, sq, opp));
 }
 
+/** Take one piece off a list of captured ones: one that can come back, if there is one. */
+function dropLost(pool: Piece[], id: PieceId, color: Color, onlyFresh = false): boolean {
+  const is = (p: Piece) => p.id === id && p.color === color;
+  let at = pool.findIndex((p) => is(p) && !p.raisedOnce);
+  if (at < 0 && !onlyFresh) at = pool.findIndex(is);
+  if (at >= 0) pool.splice(at, 1);
+  return at >= 0;
+}
+
+/** Whether a piece in this game has a power, so that turns have to be counted. */
+const powered = new WeakMap<GameState["registry"], boolean>();
+function hasWaiting(state: GameState): boolean {
+  let on = powered.get(state.registry);
+  if (on === undefined) {
+    on = Object.values(state.registry).some((d) => d.power);
+    powered.set(state.registry, on);
+  }
+  return on;
+}
+
+/** A turn of the mover's is over: its pieces wait one turn less, and a used power starts waiting.
+ *  Mutates `board`, which is the position after the move and before the Prism. */
+function countTurn(state: GameState, move: Move, board: Board): void {
+  if (!endsTurn(state, move)) return;
+  board.forEach((row, r) =>
+    row.forEach((p, c) => {
+      if (p && p.color === state.turn) board[r][c] = turnOlder(p);
+    }),
+  );
+  if (isPowerMove(move) && move.from) {
+    const { r, c } = move.kind === "powerSwap" || move.kind === "powerTeleport" ? move.to : move.from;
+    const p = board[r][c];
+    // Nothing is left of one that blew up.
+    if (p) board[r][c] = withWait(p, usedWait(state.registry[p.id]));
+  } else if (move.kind === "drop" || move.promotion || move.shapeshiftTo) {
+    const p = board[move.to.r][move.to.c]!;
+    board[move.to.r][move.to.c] = withWait(p, freshWait(state.registry[p.id]));
+  }
+}
+
+/** The first step of a King's Hand, a Regent or a Lich King leaves the turn with the same player. */
+function endsTurn(state: GameState, move: Move): boolean {
+  const isHand = (move.piece.id === "H" || move.piece.id === "G" || move.piece.id === "L") && (move.kind === "normal" || move.kind === undefined);
+  return !isHand || !!state.pendingHand;
+}
+
 /** Apply a move to a full GameState (for "would this leave me in check" tests). */
 function applyMoveToState(state: GameState, move: Move): GameState {
   const board = applyMoveToBoard(state.board, move);
+  if (hasWaiting(state)) countTurn(state, move, board);
   const reserves = {
     w: { ...state.reserves.w },
     b: { ...state.reserves.b },
@@ -1426,7 +1532,7 @@ function applyMoveToState(state: GameState, move: Move): GameState {
     reserves[move.piece.color][move.dropPieceId] = Math.max(0, (reserves[move.piece.color][move.dropPieceId] ?? 0) - 1);
   }
   let captured = state.captured;
-  if (move.captured || move.partnerCaptured || move.kind === "resurrect" || move.kind === "necroRaise" || move.juggTrampled) {
+  if (move.captured || move.partnerCaptured || move.kind === "resurrect" || move.kind === "necroRaise" || move.kind === "powerReturn" || move.juggTrampled || move.blown) {
     const w = [...state.captured.w];
     const b = [...state.captured.b];
     const targetPool = state.turn === "w" ? w : b;
@@ -1466,9 +1572,14 @@ function applyMoveToState(state: GameState, move: Move): GameState {
       const owner = move.resurrectOriginalOwner;
       if (owner) {
         const pool = owner === "w" ? b : w; // captor pool
-        const idx = pool.findIndex((p) => p.id === move.resurrectPieceId && p.color === owner);
-        if (idx >= 0) pool.splice(idx, 1);
+        dropLost(pool, move.resurrectPieceId, owner);
       }
+    }
+    // What goes in a blast counts for the other side of each piece, its own included.
+    for (const { piece } of move.blown ?? []) (piece.color === "w" ? b : w).push(piece);
+    if (move.kind === "powerReturn") {
+      const own = move.piece.color;
+      if (!dropLost(own === "w" ? b : w, move.resurrectPieceId!, own, true)) dropLost(own === "w" ? w : b, move.resurrectPieceId!, own, true);
     }
     captured = { w, b };
   }
@@ -1493,6 +1604,8 @@ function applyMoveToState(state: GameState, move: Move): GameState {
       nextCorpses.push({ square: twinPart, pieceId: move.captured.id, originalOwner: move.captured.color });
     }
   }
+  for (const { square, piece } of move.blown ?? [])
+    if (!piece.raisedOnce) nextCorpses.push({ square, pieceId: piece.id, originalOwner: piece.color });
   // Linked-piece partner capture: record corpse at partnerTo.
   if (move.partnerCaptured && move.partnerTo && !move.partnerCaptured.raisedOnce) {
     nextCorpses.push({
@@ -1554,11 +1667,8 @@ function applyMoveToState(state: GameState, move: Move): GameState {
   // turn with the same player; the second (or a handPass) flips it. End-of-
   // turn effects (prism aura sweep, enPassant clearing) only run when the
   // turn actually flips.
-  const isHand = (move.piece.id === "H" || move.piece.id === "G" || move.piece.id === "L") && (move.kind === "normal" || move.kind === undefined);
-  const wasPending = !!state.pendingHand;
-  const isFirstHandMove = isHand && !wasPending;
-  const flipTurn = !isFirstHandMove;
-  const nextPendingHand = isFirstHandMove ? { r: move.to.r, c: move.to.c } : null;
+  const flipTurn = endsTurn(state, move);
+  const nextPendingHand = !flipTurn ? { r: move.to.r, c: move.to.c } : null;
   const next: GameState = {
     ...state,
     board,
@@ -1630,7 +1740,7 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
   // for KH in practice.
   if (move.from && move.kind !== "drop" && move.kind !== "portalSwap" &&
       move.kind !== "necroRaise" && move.kind !== "resurrect" &&
-      move.kind !== "handPass" &&
+      move.kind !== "handPass" && !isPowerMove(move) &&
       move.kind !== "juggShift" && move.kind !== "juggCharge" && move.kind !== "juggExit") {
     const dr = move.to.r - move.from.r;
     const dc = move.to.c - move.from.c;
@@ -1683,8 +1793,91 @@ export function mayStay(state: GameState): boolean {
   return !!state.pendingHand && legalMovesFrom(state, state.pendingHand).some((m) => m.kind === "handPass");
 }
 
+/** What goes when the piece blows up: itself, then everything beside it but Kings, Prisms and what
+ *  has a shield. The other half of a pair goes along, wherever it is. */
+function blastFrom(state: GameState, from: Square): { square: Square; piece: Piece }[] {
+  const { board, registry } = state;
+  const gone = new Map<string, { square: Square; piece: Piece }>();
+  const add = (square: Square | null) => {
+    const piece = square && board[square.r]?.[square.c];
+    if (piece) gone.set(`${square.r},${square.c}`, { square, piece });
+  };
+  add(from);
+  for (let r = from.r - 1; r <= from.r + 1; r++)
+    for (let c = from.c - 1; c <= from.c + 1; c++) {
+      const p = board[r]?.[c];
+      if (!p || (r === from.r && c === from.c) || p.shield || registry[p.id]?.royal || isFixture(p, registry)) continue;
+      const square = { r, c };
+      add(square);
+      add(mirrorTwinAt(board, square, p));
+      if (p.id === "J") add(findJuggPartner(board, square, p.color, registry));
+    }
+  return [...gone.values()];
+}
+
+/** What the piece can do with its power right now. These are moves like any other, but they threaten
+ *  nothing: a power can't take a king, so it never gives check by itself. */
+export function powerMovesFrom(state: GameState, from: Square): Move[] {
+  const { board, registry, turn } = state;
+  const piece = board[from.r]?.[from.c];
+  if (!piece || piece.color !== turn || state.pendingHand || !powerReady(piece, registry)) return [];
+  const def = registry[piece.id];
+  const { does, reach } = def.power!;
+  const { kind, brings, on, self } = POWERS[does];
+  if (on === "around") {
+    const m: Move = { from, to: from, piece, captured: null, kind, blown: blastFrom(state, from) };
+    return obeysRules(state, m) ? [m] : [];
+  }
+  const named = powerPieces(def);
+  const ids = !brings ? [] : [...new Set(does === "return" ? lostPieces(state, turn).map((p) => p.id) : named)]
+    .filter((id) => canBeBrought(registry[id]) && (!named || named.includes(id)));
+  if (brings && !ids.length) return [];
+  const out: Move[] = [];
+  const prism = hasPrism(state);
+  /** A pawn would be stuck there. */
+  const stuck = (id: PieceId, at: Square) => {
+    const d = registry[id];
+    return onFarSide(board, at, turn) && (d.special === "pawn" || d.special === "shapeshifter" || turnsInto(d, registry).length > 0);
+  };
+  board.forEach((row, r) =>
+    row.forEach((there, c) => {
+      const here = r === from.r && c === from.c;
+      if (here ? !self : !REACHES[reach].test(r - from.r, c - from.c)) return;
+      const to = { r, c };
+      if (on !== "empty") {
+        if (!there || (there.color === turn) !== (on === "own") || !worksOn(does, registry[there.id])) return;
+        // Nothing gets through a shield, and nobody is frozen or shielded twice at once.
+        if (there.shield && does !== "swap") return;
+        if (there.frozen && does === "freeze") return;
+        if (named && !named.includes(there.id)) return;
+        if (does === "turn" && stuck(there.id, to)) return;
+        if (does === "swap" && (stuck(there.id, from) || stuck(piece.id, to))) return;
+        const m: Move = { from, to, piece, captured: does === "take" ? there : null, kind, ...(does === "take" ? {} : { target: there }) };
+        if (obeysRules(state, m)) out.push(m);
+        return;
+      }
+      if (there) return;
+      if (!brings) {
+        const m: Move = { from, to, piece, captured: null, kind };
+        if (!stuck(piece.id, to) && obeysRules(state, m)) out.push(m);
+        return;
+      }
+      let safe: boolean | undefined;
+      for (const id of ids) {
+        if (stuck(id, to)) continue;
+        const m: Move = { from, to, piece, captured: null, kind, resurrectPieceId: id };
+        // Which piece blocks a line makes no difference, unless a Prism turns it round.
+        if (safe === undefined || prism) safe = obeysRules(state, m);
+        if (safe) out.push(m);
+      }
+    }),
+  );
+  return out;
+}
+
 export function legalMovesFrom(state: GameState, from: Square): Move[] {
   const out = safeMovesFrom(state, from);
+  out.push(...powerMovesFrom(state, from));
   const ph = state.pendingHand;
   if (out.length === 0 && ph && ph.r === from.r && ph.c === from.c) {
     // A first step is only allowed when the turn can still end well, so this is just for games
@@ -1699,6 +1892,8 @@ export function legalMovesFrom(state: GameState, from: Square): Move[] {
 
 /** Juggernauts and barricades can't be taken from the front, except by the few pieces that can. */
 function armourStops(state: GameState, m: Move): boolean {
+  // Nothing takes a piece with a shield.
+  if (m.captured?.shield || m.partnerCaptured?.shield || m.juggTrampled?.some((p) => p.shield)) return true;
   const wide = state.cols > state.rows;
   // Knights leap onto their target and treat juggernauts like ordinary
   // capturable pieces. Trebuchets also crack front armor.
@@ -1872,7 +2067,7 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   const onPendingHand = !!state.pendingHand && state.pendingHand.r === from.r && state.pendingHand.c === from.c;
   const useLegal = legal && piece.color === state.turn && (!state.pendingHand || onPendingHand);
   const moves = useLegal
-    ? legalMovesFrom(state, from)
+    ? legalMovesFrom(state, from).filter((m) => !isPowerMove(m))
     : pseudoMovesFrom(state, from).filter((m) => !armourStops(state, m));
   const targets = new Map<string, MoveTarget>();
   const rank: Record<MoveTarget["kind"], number> = {

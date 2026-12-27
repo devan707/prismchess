@@ -21,8 +21,10 @@ import { STANDARD_ID } from "@/game/standard";
 import { describeGame, NORMAL_MOVES } from "@/game/templates";
 import type { ChessSetup } from "@/lib/chess-setup";
 import {
-  FIRST_LOOKS, firstBoard, firstGame, gameNameOf, loadFirstPiece, newFirstPiece, pieceDef, pieceName, saveFirstPiece, type FirstPiece,
+  FIRST_LOOKS, firstBoard, firstGame, gameNameOf, loadFirstPiece, newFirstPiece, pieceDef, pieceName, saveFirstPiece, skipLessons, type FirstPiece,
 } from "@/lib/first-piece";
+import { keepFirstPiece } from "@/lib/keep-first-piece";
+import { did } from "@/lib/levels";
 import { rememberMade } from "@/lib/make-draft";
 import { putOnBoard, startOf } from "@/lib/playable";
 import { savedAsMine } from "@/lib/share-ask";
@@ -34,7 +36,7 @@ import type { PieceLook } from "@/looks/types";
 
 /** `game`: the short lesson of one of our games. `again`: the first three lessons from the start.
  *  `step`: which of them is showing, so the phone's back button goes to the one before.
- *  `from`: the page to leave for. */
+ *  `from`: the page they came from. */
 export const Route = createFileRoute("/learn")({
   validateSearch: (s: Record<string, unknown>): { game?: string; again?: boolean; step?: number; from?: "create" } => ({
     ...(typeof s.game === "string" ? { game: s.game } : {}),
@@ -80,12 +82,14 @@ function FirstPieceLessons({ again, step, from }: { again: boolean; step?: numbe
   // What this device knows, once the page is there.
   useEffect(() => {
     const there = again ? null : loadFirstPiece();
+    // Back from the piece builder, after skipping the lessons: past them, not into them again.
+    if (there?.skipped && step) return void navigate({ to: from ? "/create" : "/", replace: true });
     const game = there?.step === 4 ? loadSavedGames().find((g) => g.id === there.savedId) : undefined;
     setSaved(game ?? null);
     // A game they deleted since can't be shown again.
-    const now = there && (there.step < 4 || game) ? there : newFirstPiece();
+    const now = there && (there.step < 4 || game) ? { ...there, skipped: undefined } : newFirstPiece();
     setPiece(now);
-    if (again) saveFirstPiece(now);
+    if (again || there?.skipped) saveFirstPiece(now);
     // Back on what they made from one of the lessons before it: there is nothing left to do there.
     if (now.step === 4 && step && step < 4) void navigate({ to: "/", replace: true });
     else if (again || !step) void navigate({ to: "/learn", search: { step: now.step, from }, replace: true });
@@ -104,10 +108,14 @@ function FirstPieceLessons({ again, step, from }: { again: boolean; step?: numbe
     if (piece && to > piece.step) change({ step: to });
     void navigate({ to: "/learn", search: { step: to, from } });
   };
-  const leave = () => void navigate({ to: from ? "/create" : "/" });
+  // They came to make a piece, so skipping the lessons goes on to where pieces are made.
+  const skip = () => {
+    if (piece) skipLessons(piece);
+    void navigate({ to: "/pieces/new", replace: true });
+  };
 
   if (!piece) return <p role="status" className="py-24 text-center text-sm text-muted-foreground">Loading…</p>;
-  const at = { piece, change, go, onSkip: leave };
+  const at = { piece, change, go, onSkip: skip };
   if (showing === 1) return <NewMove {...at} />;
   if (showing === 2) return <MakeItYours {...at} />;
   if (showing === 3) return <PlayWithIt {...at} />;
@@ -208,6 +216,8 @@ function PlayWithIt({ piece, change, go, onSkip }: StepProps) {
       // Back from the game shows what they made, not this lesson.
       await navigate({ to: "/learn", search: { step: 4 }, replace: true });
       startSaved(g, navigate);
+      // The game doesn't wait for this. If it fails, it goes the next time they open the app.
+      void keepFirstPiece().then((kept) => { if (kept) did("You made a piece"); }).catch(() => {});
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
     }
@@ -252,7 +262,7 @@ function Made({ piece, game }: { piece: FirstPiece; game: SavedGame }) {
           <div className="space-y-2 text-center">
             <div aria-hidden className="mx-auto flex w-36 justify-center rounded-lg bg-piece-tile py-2 text-[7rem]"><PieceById id={def.id} color="w" def={def} /></div>
             <h1 className="font-display text-2xl font-bold text-balance [overflow-wrap:anywhere]">You made {def.name}</h1>
-            <p className="px-3 text-sm text-muted-foreground text-balance">It's kept on this device, in {game.name}. You'll find it under Create.</p>
+            <p className="px-3 text-sm text-muted-foreground text-balance">{piece.kept ? `It's saved to your account, and ${game.name} is on this device. You'll find both under Create.` : `It's kept on this device, in ${game.name}. You'll find it under Create.`}</p>
           </div>
           <section className="space-y-2">
             <h2 className="title-section">Change something else</h2>

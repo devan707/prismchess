@@ -2,7 +2,7 @@
 // The app's sound switch and sliders decide. HOST.sound: effects and music, 0 to 1 and beyond, where 1 is how loud they were made.
 const SOUND = { stage: 0, open: false, get on() { return HOST.sound.effects > 0 || HOST.sound.music > 0; } };
 const clips = {};
-function hear(name, vol = .55) { const v = Math.min(1, vol * HOST.sound.effects); if (!v) return; try { const a = clips[name] ??= new Audio(HOST.sfx[name]); a.currentTime = 0; a.volume = v; a.play()?.catch(() => {}); } catch {} }
+function hear(name, vol = .55, rate = 1) { const v = Math.min(1, vol * HOST.sound.effects); if (!v) return; try { const a = clips[name] ??= new Audio(HOST.sfx[name]); a.currentTime = 0; a.volume = v; a.preservesPitch = false; a.playbackRate = rate; a.play()?.catch(() => {}); } catch {} }
 
 // ---- Music: one loop for each stage. Each file has a quarter second extra at both ends,
 // so the loop joins up without a gap.
@@ -21,7 +21,8 @@ async function music(stage, again) {
     gain.gain.setTargetAtTime(loud(want), room.currentTime, want === 1 ? 1.2 : .25); if (want < 3) music.next = tapes[want + 1] ??= fetch(HOST.music[want + 1]).then(r => r.arrayBuffer()).then(b => room.decodeAudioData(b));
   } catch { tapes[stage] = undefined; playing = null; }
 }
-const LENGTH = [0, 64, 43.6363, 36.923];
+/** How many seconds each loop lasts. A quest with its own music says so itself. */
+const LENGTH = [0, ...(DUNGEONS.find(q => q.id === HOST.quest)?.loops ?? [64, 43.6363, 36.923])];
 document.addEventListener("visibilitychange", () => music(SOUND.stage, true));
 
 // ---- Scenes ----
@@ -39,13 +40,31 @@ const lines = (list, tag = "p") => list.map((l, i) => `<${tag} style="--i:${i}">
 const pic = (n, cls = "") => `<img src="${HOST.art["big-" + n]}" alt="" class="${cls}">`;
 /** The treasure is the chest of the level: what you carry out is what you win. */
 const loot = () => `chest-${level}`;
-const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war", "hero2")}${pic("wiz", "hero3")}</div>`;
+const cast = chest => `<div class="cast">${pic("lich", "boss")}${pic(chest, "gold")}${pic("arc", "hero1")}${pic("war-sword", "hero2")}${pic("wiz", "hero3")}</div>`;
+/** A painted portrait, for a quest that has them (see faces in dungeons.js). */
+const portrait = n => `<img class="face" src="${HOST.art["face-" + n]}" alt="">`;
+/** The painted opening of a quest that has one (see opening in dungeons.js). */
+let film = null; // the opening that's playing, so the app's sound switch reaches it
+const SHOTS = quest => quest.opening.shots.map(s => HOST.art["open-" + s.pic]);
+async function openingScene(quest) {
+  const s = document.getElementById("scene"); if (still || !s.animate) return; s.className = "telling"; s.hidden = false;
+  const tape = new Audio(HOST.music[4]); film = () => { tape.volume = Math.min(1, .8 * Math.max(HOST.sound.music, HOST.sound.effects)); }; film();
+  await playFilm(s, quest.opening, quest.name, { art: HOST.art, tape }); film = null; s.innerHTML = "";
+}
+/** Story cards over the board, see tales.js. */
+async function cardScene(cards) {
+  const s = document.getElementById("scene"); s.className = "telling"; s.hidden = false;
+  await tellTale(s, cards, { art: HOST.art, calm: still, hear: n => hear(n, .5) }); s.hidden = true; s.innerHTML = "";
+}
 /** Stage 1. The title first, since music needs a tap. Tapping a level is what goes on, so nobody gets one they didn't choose. Then the mission. */
-async function missionScene(quest, levels, pick) {
-  const cells = quest.goal === "everyone", people = c => cells ? `<div class="cast cells">${pic("cells")}</div>` : cast(c);
+async function missionScene(quest, levels, pick, fresh) {
+  if (fresh) for (const src of SHOTS(quest)) new Image().src = src;
+  const cells = quest.goal !== undefined, people = c => cells ? `<div class="cast cells">${pic(quest.rise ? "gate" : quest.hunt ? "road" : "cells")}</div>` : cast(c);
+  for (const n of Object.values(quest.faces ?? {})) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
+  if (TALE?.start) paintings(TALE.start, HOST.art).forEach(src => { new Image().src = src; });
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
-  pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4);
-  return scene(`${people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
+  pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); } if (TALE?.start) await cardScene(TALE.start);
+  return scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
 }
 /** Stage 2: the chest is lifted and the floor shakes. */
 function liftedScene(quest) {
@@ -57,20 +76,7 @@ function landedScene(quest) {
   hear("lightning", .6); setTimeout(() => { hear("explosion", .7); hear("fire-breath", .7); if (!still) document.getElementById("app").classList.add("quake"); }, still ? 0 : 820);
   return scene(`<div class="fire"></div><div class="dive">${pic("dra")}</div><h2>${quest.story.landed[0]}</h2><p>${quest.story.landed[1]}</p>`, "moment landed", 4200).then(() => document.getElementById("app").classList.remove("quake"));
 }
-/** Somebody was let out of a cell. `last`: that was all there was to do, so on to the gate. */
-function freedScene(quest, who, last) {
-  const [head, line] = last ? quest.story.freedLast : quest.story.freed;
-  hear("sparkle");
-  return scene(`<div class="beam">${pic(who)}</div><h2>${head}</h2><p>${line}</p>`, "moment lifted", 2800);
-}
-/** The first guard fell, and somebody rings the bell. */
-const BELL = `<svg class="bell" viewBox="0 0 100 100"><path d="M50 8a7 7 0 0 1 7 7v3c15 3 23 16 23 32 0 18 4 24 11 31H9c7-7 11-13 11-31 0-16 8-29 23-32v-3a7 7 0 0 1 7-7z" fill="#e9a93c" stroke="#3a2205" stroke-width="3"/><path d="M34 32c-5 8-6 17-6 28" stroke="#ffe7ae" stroke-width="4"/><path d="M40 84a10 10 0 0 0 20 0z" fill="#a96a17" stroke="#3a2205" stroke-width="3"/></svg>`;
-function alarmScene(quest) {
-  hear("lightning", .5); setTimeout(() => hear("explosion", .35), still ? 0 : 500);
-  return scene(`<div class="beam ring">${BELL}</div><h2>${quest.story.alarm[0]}</h2><p>${quest.story.alarm[1]}</p>`, "moment lifted alarm", 2800);
-}
-/** The one the alarm brought comes in. */
-function guestScene(quest, who) {
-  hear("lightning", .6); setTimeout(() => hear("raise", .7), still ? 0 : 700);
-  return scene(`<div class="dive">${`<img src="${HOST.art[who]}" alt="">`}</div><h2>${quest.story.landed[0]}</h2><p>${quest.story.landed[1]}</p>`, "moment landed night", 3800);
+/** He has his sword back. */
+function armedScene(quest) {
+  hear("sparkle"); return scene(`${portrait(quest.faces.armed)}<h2>${quest.story.armed[0]}</h2><p>${quest.story.armed[1]}</p>`, "moment painted", 3600);
 }

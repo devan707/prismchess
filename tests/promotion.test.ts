@@ -1,18 +1,19 @@
 import { expect, test } from "bun:test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { isChoice, moveFor } from "@/game/choose";
 import { BUILTIN_GAMES } from "@/game/library";
 import { legalMovesFrom, promotionOptionsFor } from "@/game/moves";
 import { initialStateFromDesign } from "@/game/rules";
 import type { Design } from "@/game/types";
-import { useGame } from "@/hooks/useGame";
 
-/** What the box offers in a game against the computer. */
+/** What the box offers once a pawn gets there: White's pawn, one step from the far row and nothing in its way. */
 function offered(design: Design): string[] {
-  let options: string[] = [];
-  const Game = () => { options = useGame({ humanColor: "w", difficulty: "easy", design }).promotionOptions; return null; };
-  renderToStaticMarkup(createElement(Game));
-  return options;
+  const s = initialStateFromDesign(design);
+  const wide = s.cols > s.rows;
+  const [from, to] = wide ? [{ r: 0, c: s.cols - 2 }, { r: 0, c: s.cols - 1 }] : [{ r: s.rows - 2, c: 0 }, { r: s.rows - 1, c: 0 }];
+  s.board[from.r][from.c] = { id: "P", color: "w" };
+  s.board[to.r][to.c] = null;
+  const asked = moveFor(s, from, to);
+  return asked && isChoice(asked) ? asked.options : [];
 }
 
 test("a game with only pawns and a king offers the usual pieces, and each one can be played", () => {
@@ -41,7 +42,7 @@ test("no built-in game opens an empty box, and the box offers what the rules all
 
 test("online games take the list from the rules too, and the box can be closed", async () => {
   const read = (file: string) => Bun.file(new URL(`../src/${file}`, import.meta.url)).text();
-  expect(await read("hooks/useMultiplayerGame.ts")).toContain("promotionOptionsFor({");
+  for (const hook of ["hooks/useGame.ts", "hooks/useMultiplayerGame.ts"]) expect(await read(hook)).toContain("moveFor(state, from, to, power, pick)");
   for (const page of ["routes/play.tsx", "routes/_authenticated/multiplayer.$matchId.tsx"]) {
     expect(await read(page)).toContain("onCancel={cancelPromotion}");
   }

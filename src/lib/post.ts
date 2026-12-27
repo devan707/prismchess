@@ -1,4 +1,5 @@
 import { STANDARD_ID } from "@/game/standard";
+import type { Score } from "@/lib/rating";
 import { questOf } from "@/quests/quests";
 import { realmOf } from "@/quests/realms";
 
@@ -12,7 +13,13 @@ export interface Post {
   name: string;
 }
 
-export interface Counts { likes: number; comments: number; plays: number }
+export interface Counts {
+  likes: number;
+  comments: number;
+  plays: number;
+  /** What players gave it. Pieces don't have one. */
+  score?: Score;
+}
 
 export const postKey = (p: Pick<Post, "kind" | "id">) => `${p.kind}:${p.id}`;
 

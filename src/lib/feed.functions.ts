@@ -44,7 +44,7 @@ export interface TopicItem extends Reacted {
   own_board: string | null;
 }
 export interface FeedGame {
-  id: string; slug: string; name: string; description: string; like_count: number; comment_count: number; play_count: number;
+  id: string; slug: string; name: string; description: string; like_count: number; comment_count: number; play_count: number; rating_count: number; rating_sum: number;
   comments_off: boolean; created_at: string; cover_url: string | null; rows: number | null; cols: number | null; author: PublicProfile | null;
 }
 export interface FeedPiece {
@@ -80,7 +80,7 @@ export const readFeed = createServerFn({ method: "POST" })
     const older = <Q extends { lt: (c: string, v: string) => Q }>(q: Q, column: string) => (data.before ? q.lt(column, data.before) : q);
 
     const TOPIC = "id, title, body, author_id, created_at, edited_at, last_activity_at, is_featured, reply_count, like_count, reaction_counts, pictures, shared_design_name, shared_game_id, shared_piece_id, shared_builtin_id, board:shared_position->meta";
-    const GAME = "id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols";
+    const GAME = "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, cover_url, rows:design->rows, cols:design->cols";
     const [topics, games, pieces, comments, blocks, pinned, featured] = await Promise.all([
       older(db.from("forum_topics").select(TOPIC).eq("is_hidden", false).eq("is_pinned", false)
         // News has its own section and its place on Home, so it never buries what players post.

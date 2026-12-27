@@ -1,7 +1,7 @@
 import type { SoundName } from "@/audio/sounds";
 import type { PieceDef } from "@/game/types";
 import sheetInfo from "@/assets/fx/sheets.json";
-import type { AttackFx, CaptureStyle, Exit, MoveSound } from "./types";
+import type { AttackFx, CaptureSound, CaptureStyle, Exit, MoveSound } from "./types";
 
 export type { Exit };
 
@@ -218,9 +218,48 @@ export function captureFx(def: FxPiece | undefined): AttackFx {
   return def?.special === "wizard" ? "burst" : "none";
 }
 
+interface PickedSound {
+  name: string;
+  sound: SoundName;
+  /** Heard as it touches down, like the usual tap. The others start as it leaves. */
+  lands?: boolean;
+}
+
+/** What the piece builder offers, in order. */
+export const MOVE_SOUNDS: Record<MoveSound, PickedSound> = {
+  stone: { name: "Heavy stone", sound: "step-stone", lands: true },
+  hop: { name: "Hop", sound: "hop" },
+  gallop: { name: "Gallop", sound: "gallop" },
+  wings: { name: "Wings", sound: "wings" },
+  shimmer: { name: "Magic shimmer", sound: "sparkle" },
+  jingle: { name: "Sleigh bells", sound: "jingle" },
+};
+export const CAPTURE_SOUNDS: Record<CaptureSound, PickedSound> = {
+  smash: { name: "Stone smash", sound: "hit-stone" },
+  blade: { name: "Blade", sound: "hit-blade" },
+  bite: { name: "Bite", sound: "chomp" },
+  thunder: { name: "Thunder", sound: "lightning" },
+  explosion: { name: "Explosion", sound: "explosion" },
+  fire: { name: "Fire", sound: "hit-fire" },
+  magic: { name: "Magic", sound: "hit-magic" },
+  glass: { name: "Breaking glass", sound: "shatter" },
+};
+/** A name we don't know is no pick at all. */
+const picked = (from: Record<string, PickedSound>, id: unknown): PickedSound | undefined =>
+  typeof id === "string" && Object.hasOwn(from, id) ? from[id] : undefined;
+
 /** What a piece sounds like as it moves, if its maker gave it a sound we know. */
-export const moveSound = (def: FxPiece | undefined): MoveSound | null =>
-  def?.fx?.move === "jingle" ? "jingle" : null;
+export const moveSound = (def: FxPiece | undefined) => picked(MOVE_SOUNDS, def?.fx?.move);
+
+/** What is heard when it captures, in place of the hit and of the captured piece leaving. */
+export const captureSound = (def: FxPiece | undefined) =>
+  picked(CAPTURE_SOUNDS, def?.fx?.captureSound)?.sound;
+
+/** What a capture by moving sounds like with no sound picked for it. */
+export function attackSound(def: FxPiece | undefined): SoundName {
+  const { hit, beam } = FX[captureFx(def)];
+  return hit?.sound ?? beam?.sound ?? "capture";
+}
 
 /** Every attack a piece can make. */
 function attacksOf(def: PieceDef): AttackFx[] {
@@ -256,8 +295,8 @@ export function soundsFor(def: PieceDef): SoundName[] {
   });
   const own = exitNeeds(chosenExit(def))?.sound;
   if (own) out.push(own);
-  const heard = moveSound(def);
-  if (heard) out.push(heard);
+  const picks = [moveSound(def)?.sound, captureSound(def)];
+  out.push(...picks.filter(there));
   if (def.special === "wizard") out.push("sparkle");
   if (def.special === "portal") out.push("portal");
   if (def.special === "necromancer") out.push("raise");

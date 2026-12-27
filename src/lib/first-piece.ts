@@ -1,8 +1,10 @@
-import type { MoveOption } from "@/game/customMovement";
+import { defaultRangedAttack, type MoveOption } from "@/game/customMovement";
 import type { LessonBoard } from "@/game/lessons";
+import { loadSavedGames } from "@/game/library";
 import { STANDARD_ID } from "@/game/standard";
 import { findTemplate, NORMAL_MOVES, swapPiece } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
+import { loadPieceDraft, savePieceDraft } from "@/lib/piece-draft";
 import type { PieceLook } from "@/looks/types";
 
 /** The piece someone makes in the first three lessons. It stays on this device, so leaving
@@ -17,6 +19,10 @@ export interface FirstPiece {
   gameName: string;
   /** The game it's in, saved on this device. */
   savedId?: string;
+  /** They skipped the lessons, so nothing offers them again. Help still has them. */
+  skipped?: boolean;
+  /** It's on the player's account too. */
+  kept?: boolean;
 }
 
 const KEY = "learn:first-piece";
@@ -41,6 +47,23 @@ export function loadFirstPiece(): FirstPiece | null {
 
 export function saveFirstPiece(f: FirstPiece) {
   try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* private mode: it lasts as long as the page */ }
+}
+
+/** Whether the lessons are still worth offering: not once someone made a piece there or skipped
+ *  them, or has games of their own already. */
+export const lessonsWait = (f = loadFirstPiece(), hasGames = loadSavedGames().length > 0) => (f ? f.step < 4 && !f.skipped : !hasGames);
+
+/** Out of the lessons and on to the piece builder. What they changed so far waits there,
+ *  unless another new piece already does. */
+export function skipLessons(f: FirstPiece) {
+  saveFirstPiece({ ...f, skipped: true });
+  const { options, look, name } = newFirstPiece();
+  const changed = JSON.stringify([f.options, f.look, f.name]) !== JSON.stringify([options, look, name]);
+  if (!changed || loadPieceDraft("new")) return;
+  savePieceDraft("new", {
+    name: pieceName(f), description: "", look: f.look, emoji: "", iconMode: "library", options: f.options, ranged: defaultRangedAttack(),
+    overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "N",
+  });
 }
 
 export const pieceName = (f: FirstPiece) => f.name.trim() || "My Knight";

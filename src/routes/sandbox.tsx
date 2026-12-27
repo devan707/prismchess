@@ -14,8 +14,10 @@ import {
   buildDefaultDesign,
   buildUserPresetPlacements,
   deleteUserPreset,
+  draftId,
   extractPresetFromDesign,
   loadUserPresets,
+  oldDraftId,
   PRESETS,
   saveCurrentMeta,
   saveDesign,
@@ -23,6 +25,12 @@ import {
   validateDesign,
   type UserPreset,
 } from "@/game/design";
+import { copyLessons, keepDraftLessons } from "@/game/ai/playbook";
+import { stopPractice } from "@/game/ai/practice-run";
+import { officialFrom } from "@/game/ai/official";
+import { boardCode, copyTraining, loadTraining } from "@/game/ai/training";
+import { shipGameOpponent } from "@/lib/opponent.functions";
+import { PracticePanel } from "@/components/designer/PracticePanel";
 import { askAfterSaving } from "@/components/designer/ShareAsk";
 import { ShareGame } from "@/components/designer/ShareGame";
 import { noteShared } from "@/game/library";
@@ -52,7 +60,7 @@ import { LOOKS_LINE, LooksPanel, type Audience } from "@/components/looks/LooksP
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariantLooks } from "@/looks/context";
 
-type Tab = "rules" | "looks" | "save";
+type Tab = "rules" | "looks" | "practice" | "save";
 
 /** What counts as the maker's work. The guide is written for them. */
 const snapshot = (name: string, description: string, design: Design) => JSON.stringify([name, description, design]);
@@ -90,6 +98,7 @@ function Sandbox() {
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
   const suggestDesc = useServerFn(suggestGameDescription);
+  const ship = useServerFn(shipGameOpponent);
   const keep = useKeepGame();
   const fetchMyGame = useServerFn(getMyPublishedGame);
   const fetchPublicGame = useServerFn(getPublishedGame);
@@ -405,11 +414,16 @@ function Sandbox() {
     }
   };
 
+  // Practice is about this exact board, and it stops when the player leaves the builder.
+  const board = boardCode(design);
+  useEffect(() => stopPractice, [board]);
+
   const startGame = async () => {
     if (validationError) { toast.error(validationError); return; }
     const name = saveName.trim() || `Custom ${design.rows}×${design.cols}`;
-    const id = `draft:${design.rows}x${design.cols}:${design.placements.length}`;
     saveDesign(design);
+    const id = draftId(design);
+    keepDraftLessons(oldDraftId(design), id, new Set(design.placements.map((p) => p.pieceId)));
     saveCurrentMeta({
       id,
       name,
@@ -444,6 +458,8 @@ function Sandbox() {
       setSaveName(name);
       setDescription(desc);
       nowKept(name, desc);
+      copyLessons(draftId(design), `saved:${game.id}`);
+      copyTraining(draftId(design), `saved:${game.id}`);
       toast.success(`Saved "${name}"`);
       if (await askAfterSaving({ ...words, design, tutorial, savedId: game.id, sharedId: publishedGameId ?? undefined })) void askShare();
     } catch (e) {
@@ -462,6 +478,8 @@ function Sandbox() {
     try {
       const res = await keep.share({ name, description: desc }, design, guide, { gameId: publishedGameId, remixedFromId });
       setPublishedGameId(res.id);
+      copyLessons(draftId(design), `published:${res.id}`);
+      copyTraining(draftId(design), `published:${res.id}`);
       if (savedId) noteShared(savedId, res.id);
       noteAnswer({ name, design, savedId }, "done");
       if (make) rememberMade(res.id, make);
@@ -472,6 +490,14 @@ function Sandbox() {
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
       toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
+      // What was trained here goes along with a new game. For a game that's already out, the
+      // maker decides that under Practice.
+      const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
+      if (trained?.learned) {
+        await ship({ data: { gameId: res.id, opponent: { ...trained } } }).catch(() => {
+          toast.message("The game is shared, but its trained opponent didn't go along. You can add it under Practice.");
+        });
+      }
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
       const gone = !!publishedGameId && SHARED_COPY_GONE.test(why);
@@ -547,6 +573,7 @@ function Sandbox() {
             <TabsList>
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="looks">Looks</TabsTrigger>
+              <TabsTrigger value="practice">Practice</TabsTrigger>
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">
@@ -653,6 +680,15 @@ function Sandbox() {
                   onArt: (art) => setDesign((d) => ({ ...d, art })),
                   pieces: piecesInGame,
                 }}
+              />
+            </TabsContent>
+            <TabsContent value="practice" className="mt-4">
+              <PracticePanel
+                id={draftId(design)}
+                design={design}
+                problem={validationError}
+                shipTo={publishedGameId ? { gameId: publishedGameId, name: saveName.trim() || "this game" } : null}
+                shipsOnShare={!publishedGameId}
               />
             </TabsContent>
             <TabsContent value="save" className="space-y-4">

@@ -4,7 +4,7 @@ import { Lock } from "@/components/icons";
 import { GameTile } from "@/components/play/GameTile";
 import { builtinPost, pageOf } from "@/lib/post";
 import { useQuestProgress, type QuestProgress } from "@/quests/progress";
-import { chestOf, LEVEL_NAMES, LEVELS, underway, type Quest } from "@/quests/quests";
+import { chestOf, LEVEL_NAMES, levelsOf, underway, type Quest } from "@/quests/quests";
 import { cardsInOrder, closedBy, questsIn, type Realm } from "@/quests/realms";
 
 /** One player against the computer, with something to win on each level. Every realm and every quest
@@ -39,7 +39,7 @@ function QuestTile({ quest, progress }: { quest: Quest; progress: QuestProgress 
   const first = progress?.sure ? closedBy(quest.id, won, progress.begun)?.first : undefined;
   // What's on this device is known once the page is up, and so is the progress.
   const raid = progress && underway(quest.id);
-  const got = LEVELS.filter((l) => progress?.won[quest.id]?.includes(l));
+  const got = levelsOf(quest.id).filter((l) => progress?.won[quest.id]?.includes(l));
   const post = builtinPost(quest);
   return (
     <GameTile id={quest.id} page={pageOf(post)} name={quest.name} picture={quest.cover} post={post} dim={!!first}
