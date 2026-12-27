@@ -54,7 +54,12 @@ function Side({ id, label, value, onChange }: { id: string; label: string; value
 export function BoardSizePicker({ rows, cols, onChange, cutting, onCutting, cut, onRestore }: Props) {
   return (
     <div className="prism-panel rounded-lg border p-3 space-y-3">
-      <h3 className="title-card">Board size</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="title-card">Board size</h3>
+        <Button variant={cutting ? "default" : "outline"} className="min-h-11" aria-pressed={cutting} onClick={() => onCutting(!cutting)}>
+          {cutting ? "Done" : "Cut out squares"}
+        </Button>
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {PRESETS.map(([r, c, label]) => {
           const active = r === rows && c === cols;
@@ -73,14 +78,11 @@ export function BoardSizePicker({ rows, cols, onChange, cutting, onCutting, cut,
           ? `More than ${EASY_WIDTH} columns makes small squares on a phone. More rows is fine.`
           : `From ${MIN_SIDE} to ${MAX_SIDE} each way.`}
       </p>
-      <div className="flex flex-wrap gap-2 border-t pt-3">
-        <Button variant={cutting ? "default" : "outline"} className="min-h-11 flex-1" aria-pressed={cutting} onClick={() => onCutting(!cutting)}>
-          {cutting ? "Done" : "Cut out squares"}
+      {cut > 0 && (
+        <Button variant="outline" className="min-h-11 w-full" onClick={onRestore}>
+          Bring back {cut === 1 ? "the square you cut out" : `all ${cut} squares you cut out`}
         </Button>
-        {cut > 0 && (
-          <Button variant="ghost" className="min-h-11" onClick={onRestore}>Bring back all {cut}</Button>
-        )}
-      </div>
+      )}
     </div>
   );
 }
