@@ -614,7 +614,7 @@ export const DUNGEONS = [
       { on: "go", by: "W", at: [4, 2], say: "Tap the Warrior, then the soldier. Standing on him keeps him down" },
       { on: "go", by: "A", at: [1, 6], say: "Shoot this one with your Archer. Nobody's on him, so he's up in 5 turns" },
       { on: "go", by: "A", at: [1, 4], say: "Get her to the gate. End your turn on a stone square to pull a chain" },
-      { on: ["gate", "hero"], say: "It stays pulled. The other two must pull one too, before anyone falls" },
+      { on: ["gate", "hero"], say: "It stays pulled. The other two must each pull one before they fall" },
     ],
     guide: [
       "You move one hero, or wait. Then one soldier moves. On Hard two of them move.",
