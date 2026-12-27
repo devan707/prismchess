@@ -88,6 +88,9 @@ function classicBackRank(cols: number): PieceId[] {
 }
 
 
+/** The same layout for a board that's wider than tall, where White starts at the left edge. */
+const sideways = (list: Placement[]) => list.map((p) => ({ ...p, r: p.c, c: p.r }));
+
 export const PRESETS: Preset[] = [
   {
     id: "classic",
@@ -156,6 +159,7 @@ export const PRESETS: Preset[] = [
     build: (rows, cols) => {
       // Designed for an 8×8 board. Fall back to classic-ish on smaller boards.
       if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
+      if (cols > rows) return sideways(PRESETS.find((p) => p.id === "menagerie")!.build(cols, rows));
       // Back rank (8-wide template): A D W Z _K W D A. _K is the side's royal:
       // Regent (G) for White, Lich King (L) for Black.
       const whiteTpl: PieceId[] = ["A", "D", "W", "Z", "G", "W", "D", "A"];
@@ -183,6 +187,7 @@ export const PRESETS: Preset[] = [
         // Fall back to classic if the board is too small to host the layout.
         return PRESETS[0].build(rows, cols);
       }
+      if (cols > rows) return sideways(PRESETS.find((p) => p.id === "grand-menagerie")!.build(cols, rows));
       // White rows 0..1 + one portal at center of own half; mirrored for black.
       // Row 0 — back rank:  J J A W D Q K H M Z J J
       //   Juggernauts on each flank, Archer on the queen wing.
@@ -192,19 +197,18 @@ export const PRESETS: Preset[] = [
       // Row 1 — shapeshifter pawns all the way across.
       // Portal (T) is placed centrally on each side, not on the back rank.
       const row0: PieceId[] = ["J", "J", "A", "W", "D", "Q", "K", "H", "M", "Z", "J", "J"];
-      const row1: PieceId[] = [
-        "S", "S", "S", "S", "S", "S", "S", "S", "S", "S", "S", "S",
-      ];
+      // On a board wider than 12 it stands in the middle, behind a full row of pawns.
+      const left = (cols - 12) >> 1, middle = (rows >> 1) - 1;
       const white: Placement[] = [];
-      row0.forEach((id, c) => white.push({ color: "w", pieceId: id, r: 0, c }));
-      row1.forEach((id, c) => white.push({ color: "w", pieceId: id, r: 1, c }));
+      row0.forEach((id, c) => white.push({ color: "w", pieceId: id, r: 0, c: left + c }));
+      for (let c = 0; c < cols; c++) white.push({ color: "w", pieceId: "S", r: 1, c });
       // Central portal on White's side; mirror() reflects it to Black's side.
-      white.push({ color: "w", pieceId: "T", r: 5, c: 6 });
+      white.push({ color: "w", pieceId: "T", r: middle, c: left + 6 });
       const placements = mirror(white, rows, cols);
       // Two Prisms on the centermost column on each side, opposite the portals,
       // so their auras blanket the central portal squares.
-      placements.push({ color: "w", pieceId: "Y", r: 5, c: 5 });
-      placements.push({ color: "b", pieceId: "Y", r: 6, c: 5 });
+      placements.push({ color: "w", pieceId: "Y", r: middle, c: left + 5 });
+      placements.push({ color: "b", pieceId: "Y", r: rows - 1 - middle, c: left + 5 });
       return placements;
     },
   },
@@ -213,7 +217,8 @@ export const PRESETS: Preset[] = [
     name: "House of Mirrors",
     description: "Classical chess with magical symmetry. Each side's Rooks become Twin Towers and Knights become Shadow Knights, and every linked pair moves together as one. Familiar opening theory, completely different coordination.",
     build: (rows, cols) => {
-      if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
+      // Pairs mirror left and right, so on a board played sideways they'd stand on the other side.
+      if (rows < 8 || cols < 8 || cols > rows) return PRESETS[0].build(rows, cols);
       // Back rank template (8-wide): V E B Q K B E V — Twin Towers on the corners,
       // Shadow Knights inside. Stretched symmetrically on wider boards.
       const back = centerBackRank(["V", "E", "B", "Q", "K", "B", "E", "V"], cols);

@@ -4,7 +4,7 @@ import { allLegalMoves, applyMoveToState, legalMovesFrom } from "../src/game/mov
 import { applyMove, gameStatus, initialStateFromDesign, startProblem } from "../src/game/rules";
 import { cutSquares, goneSquares, MAX_SIDE, sizeInWords, squaresProblem, withSquares } from "../src/game/squares";
 import { designProblem, refereeMove } from "../src/lib/match-rules";
-import { draftId, validateDesign } from "../src/game/design";
+import { draftId, PRESETS, validateDesign } from "../src/game/design";
 import { designKey } from "../src/game/design-key";
 import { boardCode } from "../src/game/ai/training";
 import { buildRegistry } from "../src/game/pieces";
@@ -142,6 +142,18 @@ describe("what is saved and sent", () => {
     expect(play("a3")).toBe(true);
     expect(play("a4")).toBe(false);
     expect(play("a8")).toBe(false);
+  });
+});
+
+describe("starting layouts on bigger boards", () => {
+  test("every one of them can be played, up to the largest size", () => {
+    for (const p of PRESETS) for (const [rows, cols] of [[12, 12], [13, 13], [16, 12], [12, 16], [16, 16]]) {
+      const placements = p.build(rows, cols);
+      if (!placements.length) continue;
+      const d: Design = { rows, cols, placements, reserves: { w: {}, b: {} }, customPieces: [] };
+      expect(`${p.id} ${rows}×${cols} ${validateDesign(d, buildRegistry([]))} ${startProblem(d)}`).toBe(`${p.id} ${rows}×${cols} null null`);
+      expect(new Set(placements.map((x) => `${x.r},${x.c}`)).size).toBe(placements.length);
+    }
   });
 });
 
