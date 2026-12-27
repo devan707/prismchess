@@ -90,7 +90,7 @@ export const DUNGEONS = [
     story: {
       aim: "Get your sword. Free the Archer. Get out.",
       heading: "Your quest",
-      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose.", "Get your sword, free the Archer, and get you both out of the gate."],
+      mission: ["The Lich King took your castle in the night. You woke up in a cell, without your sword or your shield.", "One bar in your cell is loose.", "Get your sword, free the Archer, and get both of you out of the gate."],
       freed: ["The Archer is free", "Now you're two. Get out together."],
       alarm: ["The alarm is ringing", "Every guard is after you now."],
       landed: ["The Assassin is here", "He strikes from the shadows. Stay close to each other."],
@@ -103,7 +103,7 @@ export const DUNGEONS = [
       { on: "sword", say: "Your sword. Without it, you can't attack" },
       { on: "cell", say: "The Archer. Reach this door to free him" },
       { on: "enemy", say: "Tap a guard to see where he can take you", then: "Don't end your turn on a red square" },
-      { on: "door", say: "Get you both out of this gate" },
+      { on: "door", say: "Get both of you out of this gate" },
     ],
     guide: [
       "You move one hero, then one enemy moves. Get both heroes out of the gate to win. If either one is taken, it's over.",

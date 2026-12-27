@@ -145,6 +145,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .night #board{width:min(100cqw - 12px,(100cqh - 12px)*8/11);aspect-ratio:8/11;box-shadow:0 0 0 6px #4f4c70,0 0 0 7.5px #0c0b1a,0 10px 30px #000a;overflow:hidden;border-radius:2px}
 .night #floor,.night #men{inset:0 auto 0 -12.5%;width:137.5%}
 .night .sq.light{background-image:url(img/night-light.webp)}.night .sq.dark{background-image:url(img/night-dark.webp)}
+.night .sq.light.cell{background-image:linear-gradient(#17112e6b,#17112e6b),url(img/night-light.webp)}.night .sq.dark.cell{background-image:linear-gradient(#0d091c73,#0d091c73),url(img/night-dark.webp)}
 .night .rock{visibility:hidden}
 .night .wall{background:linear-gradient(165deg,#aaa7c6,#75729a 60%,#575479);box-shadow:inset 0 2px 0 #e8e6f5,inset 0 -4px 0 #37344f}
 .night .wall:before{background:linear-gradient(#474463,#474463) 0 48%/100% 1.5px no-repeat,linear-gradient(#474463,#474463) var(--k) 0/1.5px 48% no-repeat,linear-gradient(#474463,#474463) calc(100% - var(--k)) 100%/1.5px 50% no-repeat}
