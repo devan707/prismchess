@@ -15,7 +15,7 @@ import { builtinPost, postKey, short } from "@/lib/post";
 import { like, openComments, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { bringOldRaid, chestOf, LEVELS, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
+import { bringOldRaid, chestOf, levelsOf, levelsWon, sharingOf, savedAt, type Level, type Quest } from "@/quests/quests";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
 /** What the quest's page may say. It only says it: what's true is checked here and on the server. */
@@ -89,7 +89,8 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         sound: sound(),
         calm: !animationsOn(),
         won: levelsWon(quest.id, [...badges, ...waiting]),
-        chests: Object.fromEntries(LEVELS.map((l) => [l, chestOf(quest.id, l).picture])),
+        levels: levelsOf(quest.id),
+        chests: Object.fromEntries(levelsOf(quest.id).map((l) => [l, chestOf(quest.id, l).picture])),
       });
       if (alive) setPage(html);
     })().catch(() => { if (alive) setFailed(true); });
@@ -117,11 +118,11 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       const { open, won, again, badge, sound: flip, share, like: heart, talk } = e.data;
       if (typeof open === "boolean") setSheet(open);
       if (flip) toggleSound();
-      if (share && LEVELS.includes(share)) openShare(sharingOf(quest, share));
+      if (share && levelsOf(quest.id).includes(share)) openShare(sharingOf(quest, share));
       if (heart) void like(post, latest.current);
       if (talk) openComments(post);
       if (badge) void navigate({ to: "/badge" });
-      if (won && LEVELS.includes(won.level) && Array.isArray(won.moves)) {
+      if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
         void keepIt(win.current, setWaitingWin(win.current));

@@ -1,6 +1,7 @@
 import type { Design } from "@/game/types";
 import bell from "@/assets/badges/bell.svg";
 import krampus from "@/assets/badges/krampus.svg";
+import crystalChest from "@/assets/badges/crystal-chest.webp";
 import goldChest from "@/assets/badges/gold-chest.webp";
 import santa from "@/assets/badges/santa.svg";
 import silverChest from "@/assets/badges/silver-chest.webp";
@@ -81,6 +82,7 @@ export const BADGES: Badge[] = [
   { id: "dungeon-raid-easy", name: "Wood chest", called: "the wood chest", line: "Dungeon Raid, Easy", picture: woodChest, ...chest },
   { id: "dungeon-raid-normal", name: "Silver chest", called: "the silver chest", line: "Dungeon Raid, Medium", picture: silverChest, ...chest },
   { id: "dungeon-raid-hard", name: "Gold chest", called: "the gold chest", line: "Dungeon Raid, Hard", picture: goldChest, ...chest },
+  { id: "dungeon-raid-impossible", name: "Crystal chest", called: "the crystal chest", line: "Dungeon Raid, Impossible", picture: crystalChest, ...chest },
   { id: "christmas-2026-santa", name: "Santa", called: "Santa", picture: santa, ...xmas },
   { id: "christmas-2026-krampus", name: "Krampus", called: "Krampus", picture: krampus, ...xmas },
   { id: "christmas-2026-bell", name: "Jingle bell", called: "the jingle bell", picture: bell, ...xmas },
