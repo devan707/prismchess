@@ -8,6 +8,7 @@ const art=Object.fromEntries([...files].map(n=>[n,b64(R+`img/${n}.webp`,'image/w
 const font=(n,w,f)=>`@font-face{font-family:${n};font-weight:${w};src:url(${b64(F+f,'font/ttf')})}`;
 fs.writeFileSync(process.argv[2]??'king.html',`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The king's fall</title><style>${font('Cinzel',700,'cinzel-latin-700-normal.ttf')}${font('Inter',600,'inter-latin-600-normal.ttf')}
 html,body{height:100%;margin:0;background:#05060c;color:#f3f5f8;font:600 18px/1.5 Inter,sans-serif}.end{min-height:100%;box-sizing:border-box;display:grid;place-content:center;gap:16px;text-align:center;padding:24px}.end button,.end a{font:inherit;color:#1b1407;background:#eebb55;border:0;border-radius:10px;padding:14px 22px;text-decoration:none}.end a{background:none;color:#9fb4cf}
+${/^svg\{.*\}$/m.exec(rd('style.css'))[0]}
 ${rd('tale.css')}</style></head><body><div id="r"></div><script>{const art=${JSON.stringify(art)},sound=${JSON.stringify(sound)};
 ${strip(rd('tales.js'))}
 ${strip(rd('tale.js'))}
