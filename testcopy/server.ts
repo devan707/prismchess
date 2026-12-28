@@ -300,7 +300,7 @@ async function google(u: URL): Promise<Response> {
 const maker = (g: string) => {
   if (g === "game") return begin(pieces.game as unknown as Ready);
   const d = (pieces.drafts as Record<string, unknown>)[g];
-  return page(`<p>One moment…</p><script>localStorage.setItem("pc:emailAsk","yes");${d ? `localStorage.setItem("piece-draft:new",JSON.stringify(${safe(d)}))` : 'localStorage.removeItem("piece-draft:new")'};location.replace("/pieces/new")</script>`);
+  return page(`<p>One moment…</p><script>localStorage.setItem("pc:emailAsk","yes");indexedDB.deleteDatabase("prism-drawings");${d ? `localStorage.setItem("piece-draft:new",JSON.stringify(${safe(d)}))` : 'localStorage.removeItem("piece-draft:new")'};location.replace("/pieces/new")</script>`);
 };
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. The Wizard here is a simple stand-in, and he always draws the same two pictures. The real ones answer on the live game. Tap the purple tab at the top to come back.</p>`);

@@ -539,7 +539,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     </div>
   );
   const wizardFirst = !seed && !onUse && !begun;
-  const price = guest === true ? (wizardTried() || onUse ? undefined : "Your first one is free.")
+  const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
     : chest ? `Each ask takes ${SHARDS.ask} shards. You have ${count(inChest(chest))}${onUse ? "" : `, and a drawing takes ${SHARDS.drawing}`}.` : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
