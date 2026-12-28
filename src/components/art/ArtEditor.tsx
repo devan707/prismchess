@@ -67,7 +67,7 @@ export function ArtPickButton({ kind, onDone, label, busy, variant = "outline", 
   );
 }
 
-function ArtEditor({ kind, source, onClose, onDone }: {
+export function ArtEditor({ kind, source, onClose, onDone }: {
   kind: ArtKind; source: HTMLCanvasElement; onClose: () => void; onDone: (art: EditedArt) => void;
 }) {
   const setup = SETUP[kind];
