@@ -22,10 +22,6 @@ export interface PieceFields {
   overridePts: number;
   fx?: PieceFx;
   abilityRequest: string;
-  /** The Wizard made it. Kept with the piece for the badges, and a visitor needs an account to go on with it. */
-  wizard?: boolean;
-  /** He drew its picture. */
-  drawn?: boolean;
   /** The normal piece it was started from. It looks like that one until a look is picked. */
   from?: string;
 }
@@ -76,28 +72,6 @@ export function savePieceDraft(key: string, draft: PieceDraft): boolean {
 export function dropPieceDraft(key: string) {
   try { localStorage.removeItem(PREFIX + key); } catch { /* private mode */ }
 }
-
-const THEN = "piece-then";
-const TRIED = "wizard-tried";
-const A_DAY = 86_400_000;
-
-/** What a visitor tapped when they were asked to sign up. It happens once they're back with an account. */
-export function rememberThen(what: string) {
-  try { localStorage.setItem(THEN, JSON.stringify({ what, at: Date.now() })); } catch { /* private mode */ }
-}
-export function takeThen(now = Date.now()): string | null {
-  try {
-    const t = JSON.parse(localStorage.getItem(THEN) ?? "null") as { what?: unknown; at?: unknown } | null;
-    localStorage.removeItem(THEN);
-    return t && typeof t.what === "string" && typeof t.at === "number" && now - t.at < A_DAY ? t.what : null;
-  } catch {
-    return null;
-  }
-}
-
-/** A visitor gets one piece from the Wizard. */
-export const wizardTried = () => { try { return !!localStorage.getItem(TRIED); } catch { return false; } };
-export const setWizardTried = () => { try { localStorage.setItem(TRIED, "1"); } catch { /* the server has a limit too */ } };
 
 export function pictureToText(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

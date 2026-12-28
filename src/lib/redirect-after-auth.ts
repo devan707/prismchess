@@ -24,8 +24,3 @@ export function withRedirect(target: string, redirect?: string | null): string {
 export function signInTo(path = window.location.pathname + window.location.search) {
   return { to: "/auth" as const, search: { redirect: path } as never };
 }
-
-/** The same, with "Create an account" open. */
-export function signUpTo(path = window.location.pathname + window.location.search) {
-  return { to: "/auth" as const, search: { redirect: path, join: true } as never };
-}
