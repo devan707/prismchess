@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import woodChest from "@/assets/badges/wood-chest.webp";
+import woodChest from "@/quests/frame/img/chest-easy.webp";
 import { Bar } from "@/components/levels/Bar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -43,7 +43,7 @@ export function ChestButton({ chest }: { chest: Chest | null }) {
         onClick={() => setOpen(true)}
         className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={woodChest} alt="" width={26} height={26} className="h-[1.625rem] w-[1.625rem]" /> {chest && count(inChest(chest))}
+        <img src={woodChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
       </button>
       {open && <ChestSheet chest={chest} onClose={() => setOpen(false)} />}
     </>
@@ -56,12 +56,11 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
   const [seen, setSeen] = useState<number | null>(null);
   useEffect(() => { if (!chest) look({}).then(setSeen).catch(() => {}); }, [chest, look]);
   const all = chest?.community ?? seen;
-  const full = chest && chest.daily >= chest.size;
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="bottom" onOpenAutoFocus={(e) => e.preventDefault()} className="mx-auto max-h-[90dvh] max-w-lg space-y-4 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-3.5">
-          <img src={woodChest} alt="" width={72} height={72} className="h-[4.5rem] w-[4.5rem] shrink-0" />
+          <img src={woodChest} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
           <div className="min-w-0 flex-1">
             <SheetTitle className="font-display text-xl font-bold">{chest ? "Your chest" : "The community chest"}</SheetTitle>
             {chest ? (
@@ -76,16 +75,16 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
         <SheetDescription className="text-[0.95rem] text-foreground/85">
           {!chest ? "Shards pay for the Wizard's magic. Everybody's chest fills up from this one, and it's filled up again every Monday."
             : all === 0 ? "The community chest is empty, so nothing fills up until Monday."
-            : `${full ? "It's full. What you use" : "It"} comes back tomorrow, out of the community chest.`}
+            : "It fills back up every day."}
         </SheetDescription>
 
         {chest && (
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
-            <Row name="Ask the Wizard" n={`${SHARDS.ask}`} />
-            <Row name="Have a picture drawn" n={`${SHARDS.drawing}`} />
-            <Row name="In the community chest" n={count(chest.community)} line="Everybody's shards come from here." />
+            <Row name="Ask the Wizard" n={SHARDS.ask} />
+            <Row name="Have a picture drawn" n={SHARDS.drawing} />
           </dl>
         )}
+        {chest && all !== 0 && <p className="text-[0.95rem] tabular-nums text-foreground/85">There are <strong className="text-foreground">{count(chest.community)}</strong> shards in the community chest. Everybody's chest fills up from it, and it's filled up again every Monday.</p>}
         {chest ? (
           <div className="space-y-2">
             <h3 className="font-sans text-sm font-semibold tracking-normal">Win extra shards in Dungeon Raid</h3>
@@ -103,9 +102,6 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
   );
 }
 
-const Row = ({ name, n, line }: { name: string; n: string; line?: string }) => (
-  <div className="flex items-center justify-between gap-3 py-2.5">
-    <dt>{name}{line && <span className="block text-sm text-muted-foreground">{line}</span>}</dt>
-    <dd className="font-semibold tabular-nums">{n}</dd>
-  </div>
+const Row = ({ name, n }: { name: string; n: number }) => (
+  <div className="flex items-center justify-between gap-3 py-2.5"><dt>{name}</dt><dd className="font-semibold tabular-nums">{n} shards</dd></div>
 );
