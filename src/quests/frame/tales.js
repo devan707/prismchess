@@ -12,7 +12,9 @@ export const SPEAKERS = { princess: "Princess", warrior: "Warrior", wizard: "Wiz
 const NEWCOMERS = { ...SPEAKERS, princess: "The princess", warrior: "The Warrior" };
 
 /** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350).
- *  takes: how long the camera needs for it, in ms, on a card with no words. It fades in slowly then, and the next card comes just before it's there. */
+ *  takes: how long the camera needs for it, in ms, on a card with no words. It fades in slowly then, and the next card comes just before it's there.
+ *  vivid: keeps its colors in a look back, because the light in it is what matters.
+ *  moves: what moves in it, see tale.js. under and grows: the painting it starts from and how the change spreads, for one that changes before your eyes. */
 export const PAINTED = {
   // Close, because there's a sword at the bottom of it and the Warrior may not have found his yet.
   freed: { file: "tale-escape-princess-freed", from: [540, 480, 1.3], to: [540, 460, 1.4] },
@@ -50,8 +52,10 @@ export const PAINTED = {
   "fallen-alone-after": { file: "tale-raid-fall-alone", from: [400, 470, 1.7], to: [400, 462, 1.75] },
   // At the mountain's gate, with his brother.
   "at-the-gate": { file: "tale-look-gate-1", to: [600, 600, 1.14] },
-  "in-the-dark": { file: "tale-look-gate-2", to: [551, 600, 1.12] },
-  "made-to-guard": { file: "tale-look-gate-3", from: [545, 700, 1.05], to: [550, 690, 1.18] },
+  "in-the-dark": { file: "tale-look-gate-2", to: [551, 600, 1.12], vivid: true, moves: "drains" },
+  // The Dark Prism closes over him by itself: his gray face first, then the skull grows across it.
+  "it-takes-him": { file: "tale-look-turning", under: "tale-look-turning-before", grows: "tale-look-turning-grows", from: [540, 600, 1.04], to: [540, 560, 1.22], takes: 5600, vivid: true, moves: "closes" },
+  "made-to-guard": { file: "tale-look-lich-king", from: [555, 640, 1.04], to: [540, 590, 1.15], vivid: true },
   chest: { file: "tale-raid-end" },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
@@ -78,12 +82,14 @@ export const PAINTED = {
 };
 
 const MASK = { pic: "mask", lines: [[QUIET]] };
-/** His last words, and between them what he remembers: the one card that shows what his brother did. here: the picture they're said over. */
+/** His last words, and between them what he remembers: the Dark Prism takes the light out of him and closes over him like a shell.
+ *  His brother never touches him. The skull breaks off when he falls. here: the picture they're said over. */
 const lastWords = (who, here) => [
-  { pic: here, lines: [who, ["king", "My brother planned it all."]] },
+  { pic: here, lines: [who, ["king", "My brother did this to me."]] },
   { past: true, pic: "at-the-gate", lines: [["king", "The light is under this mountain. Stay close."], ["brother", "I'm right behind you."]] },
-  { past: true, pic: "in-the-dark", lines: [["king", "Brother?"], ["brother", "You were never coming home."]] },
-  { past: true, pic: "made-to-guard", lines: [["brother", "Guard it for me."]] },
+  { past: true, pic: "in-the-dark", lines: [["king", "Brother?", "dusk"], ["brother", "You were never coming home."]] },
+  { past: true, pic: "it-takes-him", lines: [[QUIET]] },
+  { past: true, pic: "made-to-guard", lines: [["brother", "You serve me now. Guard the light."]] },
   { pic: `${here}-after`, lines: [["king", "He left me here to guard the one thing that can stop him. Take it to him."]] },
 ];
 const LAST_STAND = [[SCENE, "The Lich King comes after you."], [SCENE, "The light from the chest falls on him, and he goes down."]];

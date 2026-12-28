@@ -8,6 +8,7 @@ COPY . .
 ENV VITE_SUPABASE_URL=https://test-copy.invalid VITE_SUPABASE_PUBLISHABLE_KEY=test-copy VITE_SUPABASE_PROJECT_ID=test-copy
 RUN bunx tsc --noEmit 2>&1 | tail -20; test ${PIPESTATUS[0]} -eq 0 && echo TYPES-OK
 RUN rm -f .env && bun run build
+RUN bun build testcopy/reader.ts --target=bun --outfile=reader.js
 RUN bun test > /tmp/t.log 2>&1; grep -aE "\(fail\)|error:|Expected|Received" /tmp/t.log | head -40; tail -6 /tmp/t.log
 RUN bunx vite build --config testcopy/angles/vite.config.mjs || echo "no direction check page"
 
@@ -21,5 +22,6 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY supabase/migrations ./supabase/migrations
 COPY testcopy ./testcopy
+COPY --from=build /app/reader.js ./testcopy/reader.js
 ENTRYPOINT []
 CMD ["bash", "testcopy/start.sh"]

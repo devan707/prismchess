@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, toggleSound } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
 import { MessageSquare } from "@/components/icons";
@@ -12,6 +13,7 @@ import { animationsOn } from "@/fx/prefs";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { useStillPage } from "@/hooks/useStillPage";
 import { builtinPost, postKey, short } from "@/lib/post";
+import { RAID_SHARDS } from "@/lib/shards";
 import { recordCreationPlays } from "@/lib/player-email.functions";
 import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
@@ -119,7 +121,10 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       try {
         const now = await standing();
         if (now !== "ready") return prize(stored ? now : "blocked", w.level);
-        prize(await keepWin(w), w.level);
+        const kept = await keepWin(w);
+        prize(kept, w.level);
+        const inside = RAID_SHARDS.find((r) => r.badge === chestOf(w.quest, w.level).id)?.shards;
+        if (alive && kept === "kept" && inside) toast.message(`${inside} shards were inside`, { description: "They're for the Wizard. He makes chess pieces from your words." });
       } catch {
         prize("failed", w.level);
       }

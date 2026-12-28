@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { supabase } from "@/integrations/supabase/client";
 import { anyWaitingPick, badgeOf, setWaitingPick, type Badge } from "@/lib/badges";
+import { RAID_SHARDS } from "@/lib/shards";
 import { claimBadge } from "@/lib/badges.functions";
 import { keepWin } from "@/quests/keep";
 import { LEVELS } from "@/quests/quests";
@@ -62,6 +63,7 @@ function BadgePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tries]);
 
+  const inside = RAID_SHARDS.find((r) => r.badge === kept?.badge.id)?.shards;
   const myPage = name && (
     <Button asChild><Link to="/u/$username" params={{ username: name }}>See my page</Link></Button>
   );
@@ -82,6 +84,7 @@ function BadgePage() {
           <BadgePicture badge={kept.badge} className="mx-auto h-32 w-32" />
           <h2 className="mt-4 font-display text-2xl font-bold first-letter:uppercase">{kept.badge.called} is yours</h2>
           <p className="mt-1 text-sm text-muted-foreground">
+            {!kept.before && inside ? `${inside} shards for the Wizard were inside. ` : ""}
             {kept.before ? (kept.chest ? "You already had this one." : "You picked this one before, so it stays.") : "It shows on your page and by your name in the forum."}
           </p>
           <div className="mt-6 flex justify-center gap-2">
