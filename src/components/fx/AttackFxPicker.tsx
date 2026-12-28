@@ -47,8 +47,8 @@ export function AttackFxPicker({ value, onChange, piece }: Props) {
   const showing: CaptureKind = shoots ? kind : "capture";
 
   return (
-    <section className="prism-panel rounded-lg border p-4 space-y-3">
-      <h2 className="title-section">6. How it attacks (optional)</h2>
+    <section className="space-y-3">
+      <h2 className="title-card">How it attacks</h2>
       <p className="text-xs text-muted-foreground">
         Pick what plays when this piece captures. It only changes how the attack looks and sounds.
       </p>

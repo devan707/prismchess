@@ -143,7 +143,7 @@ function theTurn(states: GameState[], ply: number, from: number, me: Color, move
   const n = took.length - Math.floor(halves / 2);
   const most = Math.max(0, ...took.map((id) => worth(now, id) * (big(id) && halves > 1 ? 2 : 1)));
   const what = took.sort((a, b) => worth(now, b) - worth(now, a))[0];
-  const turned = move.kind === "powerTurn" && move.target ? [move.target] : now.history.slice(from, ply).flatMap((m) => m.turned ?? []).filter((t) => t.piece.color === me).map((t) => t.piece);
+  const turned = move.kind === "powerTurn" && move.target ? [move.target] : move.kind === "bite" && move.resurrectPieceId ? [{ id: move.resurrectPieceId, color: me }] : now.history.slice(from, ply).flatMap((m) => m.turned ?? []).filter((t) => t.piece.color === me).map((t) => t.piece);
   const joined = turned.map((p) => p.id).sort((a, b) => worth(now, b) - worth(now, a))[0];
 
   const why: Why | null = n >= 2 && most >= BIG ? { kind: "many", by, n }

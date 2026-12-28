@@ -56,7 +56,7 @@ function moveMaterialGain(state: GameState, m: Move): { gain: number; royalCaptu
     const cdef = state.registry[m.captured.id];
     if (cdef?.royal) royalCapture = true;
   }
-  if (isPowerMove(m)) {
+  if (isPowerMove(m) || m.kind === "volley" || m.kind === "bite") {
     gain = powerGain(state, m);
   } else if (m.kind === "archerShoot") {
     // Archer doesn't move — the shot is a free material gain.

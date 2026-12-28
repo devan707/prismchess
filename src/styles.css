@@ -54,6 +54,7 @@
   --color-board-capture: var(--board-capture);
   --color-board-shoot: var(--board-shoot);
   --color-board-magic: var(--board-magic);
+  --color-maker-word: var(--maker-word);
   --color-board-check: var(--board-check);
   --color-board-last: var(--board-last);
   --color-board-taken: var(--board-taken);
@@ -63,6 +64,8 @@
 }
 
 :root {
+  /* A word that can be changed, in a sentence of the piece maker. */
+  --maker-word: oklch(0.9 0.07 85);
   color-scheme: dark;
   --radius: 0.125rem;
   /* Near-black glass with thin steel edges. Color only marks what matters:
@@ -143,6 +146,7 @@
 
 :root.light {
   color-scheme: light;
+  --maker-word: oklch(0.45 0.13 55);
   --heart: oklch(0.56 0.19 12);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
