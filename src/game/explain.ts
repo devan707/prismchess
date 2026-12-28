@@ -2,8 +2,8 @@
  *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
 import { isTrebuchet, promotionOptionsFor } from "./moves";
-import { buildRegistry, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
-import { knownPower, picksPieces, picksReach, POWERS, REACHES, SELF } from "./powers";
+import { buildRegistry, nameOfPiece, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
+import { abilitiesOf, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
 import type { Design, GameState, MovementSpec, Offset, PieceDef, PieceId } from "./types";
 import { canCastle, canCastleJuggernaut } from "./castling";
 
@@ -51,7 +51,7 @@ function towards(dirs: Dir[], fixed = false): string {
   return list(out);
 }
 
-const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
+export const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
 const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side" };
 
 /** 1, 2, 5 as "1, 2 or 5", and 4, 5, 6 as "4 to 6". */
@@ -184,6 +184,12 @@ function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
   return out;
 }
 
+/** One way made of several steps, as a sentence. */
+export const pathInWords = (opt: MoveOption): string => {
+  const ways = waysOfOptions([opt], false);
+  return ways?.length ? join(ways).map((w) => sentence(w, false)).join(" ") : "It has a path of its own.";
+};
+
 function shooting(def: PieceDef): string[] | null {
   const leaps = def.rangedCapture?.spec.leaps ?? [];
   if (!leaps.length) return [];
@@ -211,24 +217,85 @@ function shooting(def: PieceDef): string[] | null {
 /** "a Pawn or a Knight", for the pieces a player's piece can bring in or turn into. */
 export const aPiece = (ids: PieceId[]) => list(ids.map((id) => {
   if (id === SELF) return "a copy of itself";
-  const name = PIECE_LIBRARY[id]?.name ?? "piece";
+  if (id === TOOK) return "that piece";
+  const name = nameOfPiece(id);
   return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
 }));
 
-/** What its power does, and what it becomes on the far side. */
-export function giftsInWords(def: PieceDef): string[] {
-  const out: string[] = [];
-  const p = knownPower(def.power);
-  if (p) {
-    const { verb, any, after, note } = POWERS[p.does];
-    const when = p.every === 0 ? "Once a game, instead of moving," : p.every === 1 ? "Instead of moving," : `Every ${p.every} turns, instead of moving,`;
-    const what = picksPieces(p.does) && p.pieces?.length ? aPiece(p.pieces) : any;
-    out.push(`${when} it can ${[verb, what, picksReach(p.does) && REACHES[p.reach].words, after].filter(Boolean).join(" ")}.`);
-    if (note) out.push(note);
-    if (p.pieces?.includes(SELF)) out.push("The copy has no power of its own.");
+const START_CASE = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** How often and when, up to "it can". */
+function whenOf(p: Power): string {
+  const often = p.times ? `${p.times === 2 ? "twice" : "three times"} a game, ` : p.every === 0 ? "once a game, " : p.every === 1 ? "" : `every ${p.every} turns, `;
+  return START_CASE(`${often}${p.when === "take" ? "when it takes a piece," : p.when === "before" ? "before it moves," : p.when === "after" ? "after it moves," : "instead of moving,"}`);
+}
+const WAY = { orth: "in a straight line", diag: "diagonally", all: "in any direction", fwd: "straight forward", fdiag: "diagonally forward", back: "straight back", bdiag: "diagonally back", side: "sideways", any: "" };
+function fireLines(p: Power): string[] {
+  const min = p.min ?? 1, max = p.max;
+  const far = p.dir === "any" ? "anywhere on the board"
+    : !max ? (min > 1 ? `${min} or more squares away` : "any distance away")
+    : min === max ? `${max === 1 ? "right next to it" : `exactly ${count(max)} away`}` : min === 1 ? `up to ${count(max)} away` : `${min} to ${max} squares away`;
+  const where = [far, WAY[p.dir!]].filter(Boolean).join(" ");
+  const what = p.hits === "line" ? "every enemy in the line at once" : p.hits === "blast" ? "an enemy and the enemies right beside it" : "an enemy";
+  const out = [`${whenOf(p)} it can hit ${what}, ${where}. It stays where it is.`];
+  if (p.dir !== "any" && (!max || max > 1)) out.push(p.blocked && p.hits !== "line" ? "Other pieces block it." : "It goes over other pieces.");
+  if (!isSteady(p)) out.push("A King is safe from that.");
+  return out;
+}
+
+/** What one ability does. */
+export function abilityInWords(p: Power): string[] {
+  const some = p.pieces?.length ? aPiece(p.pieces) : null;
+  if (!isAction(p)) {
+    const whose = p.whose === "both" ? "Pieces of both sides" : "Your own pieces";
+    switch (p.does) {
+      case "grow": return [`When it takes a piece, it turns into ${some}${p.pieces!.length > 1 ? ". The player picks" : ""}.`];
+      case "bite": return [
+        !some ? "A piece it takes joins its side instead of leaving the board. It stays where it is."
+          : `A piece it takes turns into ${some} on its side, and it stays where it is.`,
+        `${p.pieces?.includes(SELF) ? "The new one does the same. " : !some ? "It can't use a power any more. " : ""}A King can't be turned.`,
+      ];
+      case "leave": return [`When it's taken, it leaves ${some} behind.`];
+      case "along": return [`When it moves, ${some ?? "one of your pieces"} beside it comes along, if there's room.`];
+      case "mirror": return [`When it moves, ${some === "a copy of itself" ? "another one of its kind" : (some ?? "your piece")} on the mirrored square makes the same move in a mirror, if there's room.`];
+      case "boost": return [`${whose} beside it ${p.gain === "far" ? "shoot 1 square further" : p.gain === "shot" ? "can't be shot" : "can't be taken from the front"}. That doesn't help a King.`];
+      case "door": return ["Your own pieces go past it as if it wasn't there."];
+    }
+    return [];
   }
+  if (p.does === "fire") return fireLines(p);
+  if (p.does === "castle") {
+    const name = p.pieces?.length === 1 && p.pieces[0] !== SELF ? `the ${nameOfPiece(p.pieces[0])}` : "the other piece";
+    return [
+      `${whenOf(p)} it can go ${count(p.far!)} toward ${some ?? "one of your pieces"} ${p.beside ? "right beside it" : "in line with it"}, and ${name} lands on its other side.`,
+      `${p.beside ? "" : "Nothing may stand between them. "}${p.first ? "Neither may have moved before. " : ""}${p.bold ? "It can do that in danger." : "It can't do that in danger, or through it."}`,
+    ];
+  }
+  if (p.does === "throw")
+    return [`${whenOf(p)} it can throw ${some ?? "one of your pieces"} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
+  const { verb, any, after, note } = POWERS[(p as Action).does];
+  const what = p.does === "become" ? some! : p.does === "swap" && p.whose === "both" && !some ? "any piece" : picksPieces((p as Action).does) && some ? some : any;
+  const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && REACHES[p.reach].words, after].filter(Boolean).join(" ")}.`];
+  if (note) out.push(note);
+  if (p.pieces?.includes(SELF) && POWERS[(p as Action).does].brings) out.push("The copy has no power of its own.");
+  return out;
+}
+
+/** What its abilities do, and what it becomes on the far side. */
+export function giftsInWords(def: PieceDef): string[] {
+  const out = abilitiesOf(def).flatMap(abilityInWords).filter((line, i, all) => all.indexOf(line) === i);
   if (def.promotes?.length) out.push(`When it gets to the far side, it turns into ${aPiece(def.promotes)}.`);
   return out;
+}
+
+/** A player's own structure: what it does by standing there. */
+function structureInWords(def: PieceDef): string[] {
+  return [
+    "It never moves.",
+    ...(def.special === "prism" ? [def.turnsOnly === "foes" ? "A piece of the other side that stops beside it changes sides. A King doesn't." : "A piece that stops beside it changes sides, whoever it belongs to. A King doesn't."] : []),
+    ...giftsInWords(def),
+    ...(def.defaultReserve ? ["It waits beside the board. Putting it down is your turn, on any empty square."] : []),
+    def.special === "prism" || def.falls === "never" ? "Nothing can take it." : def.falls === "any" ? "It can be taken like any piece." : "It can be taken only from the side or from behind. A Knight can also do it from the front.",
+  ];
 }
 
 function waysOf(def: PieceDef): Way[] | null {
@@ -271,7 +338,13 @@ const LINE = 36;
  *  way to move, and "and more" when there are others. */
 export function inShort(def: PieceDef): string {
   if (PIECE_LIBRARY[def.id]) return SHORT[def.id] ?? def.name;
-  if (def.immobile) return "Never moves";
+  if (def.immobile) {
+    const p = abilitiesOf(def)[0];
+    return def.special === "prism" ? "Never moves, changes pieces' sides"
+      : p?.does === "boost" ? "Never moves, helps what's beside it"
+      : p?.does === "door" ? "Never moves, lets its own side past"
+      : p && isAction(p) ? `Never moves. ${POWERS[p.does].short}` : "Never moves";
+  }
   if (def.special === "pawn") return !def.rangedCapture ? SHORT.P : def.fx?.shot === "snowball" ? "A pawn that throws snowballs" : "A pawn that can also shoot";
   const ways = def.special ? null : waysOf(def);
   if (!ways?.length) return ways && def.rangedCapture ? "Stays put and shoots" : "Tap to see what it does";
@@ -295,7 +368,8 @@ const tight = (s: string) => s.replace("in a straight line", "straight").replace
  *  game's own pieces, which have their own text, and for anything these words can't
  *  describe exactly. */
 export function movesInWords(def: PieceDef | undefined): string[] | null {
-  if (!def || PIECE_LIBRARY[def.id] || def.immobile) return null;
+  if (!def || PIECE_LIBRARY[def.id]) return null;
+  if (def.immobile) return def.special && def.special !== "prism" ? null : structureInWords(def);
   // A pawn with a name of its own, and maybe a throw or a shot.
   if (def.special === "pawn") {
     const shots = shooting(def);

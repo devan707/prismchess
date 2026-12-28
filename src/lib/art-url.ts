@@ -29,7 +29,9 @@ const strayLook = (look: PieceLook | undefined): boolean =>
   look?.from === "upload" && (!isOwnArtUrl(look.white) || (look.black !== undefined && !isOwnArtUrl(look.black)));
 
 /** Drop any picture address that isn't ours from one piece. */
-export function cleanPieceArt<T extends Partial<PieceDef>>(def: T): T {
+export function cleanPieceArt<T extends Partial<PieceDef>>(piece: T): T {
+  // The pieces it brings along have pictures too.
+  const def = Array.isArray(piece.needs) ? { ...piece, needs: piece.needs.map((n) => cleanPieceArt(n)) } : piece;
   const badUrl = def.imageUrl !== undefined && !isOwnArtUrl(def.imageUrl);
   const badLook = strayLook(def.look);
   if (!badUrl && !badLook) return def;
