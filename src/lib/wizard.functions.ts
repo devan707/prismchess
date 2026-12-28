@@ -47,6 +47,9 @@ export const castSpell = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Cast> => {
     const key = process.env.LOVABLE_API_KEY;
     if (!key) return { ok: false };
+    const was = data.was as { structure: boolean; lines: Line[]; name?: string } | undefined;
+    // A way made of its own steps, or an older ability, isn't one of his sentences. Those stay with the plain reader, and cost nothing.
+    if (was?.lines.some((l) => l.k === "path" || l.k === "kept")) return { ok: false };
     let chest: Chest | undefined, back: (() => Promise<Chest | void>) | null = null;
     // The plain reader answers whenever he doesn't, so an ask that can't be paid or counted isn't made.
     const no = async (why?: NotCast): Promise<Cast> => {
@@ -70,7 +73,6 @@ export const castSpell = createServerFn({ method: "POST" })
       const { takeMakerAi } = await import("@/lib/maker-ai.server");
       const may = await takeMakerAi("wizard");
       if (may !== "ok") return no(may === "day" ? "resting" : undefined);
-      const was = data.was as { structure: boolean; lines: Line[]; name?: string } | undefined;
       const { text } = await generateText({
         model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system: rules(),
@@ -82,10 +84,12 @@ export const castSpell = createServerFn({ method: "POST" })
         abortSignal: AbortSignal.timeout(20_000),
       });
       const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-      const spell = checkSpell(JSON.parse(json));
-      // A way made of its own steps, or an older ability, isn't one of his sentences. Those stay with the plain reader.
-      const lost = was?.lines.some((l) => l.k === "path" || l.k === "kept");
-      return spell && !lost ? { ok: true, spell, ...(chest ? { chest } : {}) } : await no();
+      const spell = checkSpell(JSON.parse(json), was?.lines);
+      if (!spell) return await no();
+      // Nothing changed, so it costs nothing.
+      const plain = (lines: Line[]) => JSON.stringify(lines.map(({ k, v }) => [k, Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))]));
+      if (was && !spell.missing && (!spell.name || spell.name === was.name) && plain(spell.lines) === plain(was.lines)) chest = (await back().catch(() => undefined)) || chest;
+      return { ok: true, spell, ...(chest ? { chest } : {}) };
     } catch {
       return no();
     }
