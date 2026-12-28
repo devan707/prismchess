@@ -61,3 +61,18 @@ test("an answer from the AI is checked before it's a piece", () => {
   expect(problemWith(s.lines, false)).toBeNull();
   expect(vocabulary().length).toBeLessThan(16000);
 });
+
+test("a wall it builds or leaves is a Barricade", () => {
+  const leaves = readWish("a snail that leaves a wall behind when it is taken")!;
+  expect(leaves.lines.map((l) => plainLine(l))).toContain("When it's taken, it leaves a Barricade behind.");
+  const builds = readWish("a beaver that builds stone walls next to it")!;
+  expect(builds.lines.find((l) => l.k === "place")?.v.what).toBe("X");
+});
+
+test("a new name and a change in one go", () => {
+  const was = readWish("a snail that moves 1 square forward")!;
+  const now = readWish("call it Turbo Snail and let it freeze an enemy next to it every 4 turns", { ...was })!;
+  expect(now.name).toBe("Turbo Snail");
+  expect(now.lines.find((l) => l.k === "magic")?.v).toMatchObject({ does: "freeze", far: "next", often: "4" });
+  expect(readWish("name it Bob", { ...was })!.name).toBe("Bob");
+});

@@ -293,7 +293,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   // ── The Wizard ──
   const wish = async (text: string) => {
     if (begun && !onUse && DRAW.test(text)) {
-      setDrawing(text.replace(DRAW, "").trim());
+      const what = text.replace(DRAW, "").trim();
+      // "Draw it made of glass": what it is goes in front.
+      setDrawing(/^(?:an?|the|my)\b/i.test(what) ? what : [name.trim() || "A chess piece", what].join(" ").trim());
       setDrawOpen(true);
       setSaid(null);
       setSheet("look");
@@ -517,6 +519,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             onUndo={before ? () => { setF(before); setBefore(null); setSaid(null); } : undefined}
           />
         )}
+        {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
         <WizardLine onWish={(t) => void wish(t)} busy={busy} />
 
         {!structure && !said && (

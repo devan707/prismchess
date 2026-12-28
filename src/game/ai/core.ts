@@ -2917,7 +2917,7 @@ export class Position {
         if (this.castleSafe(k, a, them) && this.castleSafe(k, b, them)) out[n++] = mk(k, b, K_CASTLE);
       } else if (T.special === S_JUGG && !this.jMoved[us]) {
         const p = this.partner(q, us);
-        if (p !== q + d) continue;
+        if (p < 0 || p !== q + d) continue;
         const to = this.shift(k, 3 * dr, 3 * dc);
         if (to < 0 || (bd[to] && to !== q && to !== p)) continue;
         if (!checked) {
