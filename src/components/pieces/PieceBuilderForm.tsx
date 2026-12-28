@@ -541,9 +541,18 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 text-[0.95rem]"><Plus className="h-4 w-4" /> Something new</button>}
     </div>
   );
+  // TEST COPY ONLY: both wordings, to pick from.
+  const [says, setSays] = useState("starts");
+  useEffect(() => { setSays(localStorage.getItem("test:says") ?? "starts"); }, []);
   const startHeading = (
-    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="title-section block leading-tight">starts like a</span></h2>
+    <div className="flex items-end justify-between gap-2">
+      <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="title-section block leading-tight">{says} like a</span></h2>
+      <div role="group" aria-label="Test copy: which words?" className="flex gap-1 rounded-md bg-violet-700 p-1 text-xs text-white">
+        {["starts", "moves"].map((x) => <button key={x} type="button" aria-pressed={says === x} onClick={() => { setSays(x); localStorage.setItem("test:says", x); }} className={cn("min-h-9 cursor-pointer rounded px-2.5", says === x && "bg-white font-semibold text-violet-900")}>{x}</button>)}
+      </div>
+    </div>
   );
+  const startLine = says === "moves" && <p className="text-sm text-muted-foreground">Change anything next.</p>;
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
     : chest ? `Each ask takes ${SHARDS.ask} shards. You have ${count(inChest(chest))}${onUse ? "" : `, and a drawing takes ${SHARDS.drawing}`}.` : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
@@ -579,6 +588,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         <section className="space-y-2">
           {startHeading}
           {startRow((p) => { if (p !== SCRATCH) void startFrom(p); }, SCRATCH)}
+          {startLine}
           {howFar}
         </section>
       )}
@@ -644,6 +654,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           <section className="space-y-2">
             {startHeading}
             {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
+            {startLine}
             {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
           </section>
         )}
