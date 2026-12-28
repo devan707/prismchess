@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { IDEAS, ideaFor, someIdeas } from "@/game/ideas";
 import { allLegalMoves, legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "@/game/moves";
 import { applyMove } from "@/game/rules";
-import { PIECE_LIBRARY } from "@/game/pieces";
+import { buildRegistry, PIECE_LIBRARY } from "@/game/pieces";
 import { isAction, isSteady, knownPower } from "@/game/powers";
 import { build, isAbility, isWay, line, plainLine, problemWith, KIND, MAX_WAYS, ABILITY_KINDS, STRUCTURE_KINDS, partOf, setPart, type Line } from "@/game/sentences";
 import { sceneFor, standStill, tryState } from "@/game/tryout";
+import { cleanPieceArt } from "@/lib/art-url";
 import type { PieceDef } from "@/game/types";
 
 export const made = (lines: Line[], structure = false, name = "Thing"): PieceDef =>
@@ -85,4 +86,20 @@ test("every ability can be used on the board where it's tried, and the other sid
     expect(+black).toBeGreaterThan(0);
   }
   expect(cannot).toEqual([]);
+});
+
+test("a piece brings along the player's own pieces that it names, in every game it's in", () => {
+  const slug = made([line("own", { far: "3" })], false, "Slug");
+  const pal = { ...slug, id: "u:pal", name: "Pal", imageUrl: "https://elsewhere.example/x.png" };
+  const lines = [line("own", { dir: "fwd" }), line("change", { when: "end", into: "u:pal,Q" }), line("place", { what: "u:pal" })];
+  const def = { ...made(lines), needs: [pal] };
+  const reg = buildRegistry([def]);
+  expect(reg["u:pal"].name).toBe("Pal");
+  expect(plainLine(lines[1])).toBe("When it reaches the far end, it turns into a Pal or a Queen.");
+  expect(cleanPieceArt(def).needs![0].imageUrl).toBeUndefined();
+  const s = tryState(def);
+  const from = { r: 1, c: 3 };
+  expect(powerMovesFrom(s, from).some((m) => m.resurrectPieceId === "u:pal")).toBe(true);
+  // The game's own copy goes first.
+  expect(buildRegistry([def, { ...pal, name: "Newer" }])["u:pal"].name).toBe("Newer");
 });
