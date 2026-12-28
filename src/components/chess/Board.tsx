@@ -9,7 +9,7 @@ import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { FILES, findRoyals } from "@/game/board";
 import { lookAt } from "@/game/look";
-import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids } from "@/game/moves";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, tooLate } from "@/game/moves";
 import { abilitiesOf, isAction, POWERS, type Action } from "@/game/powers";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
@@ -121,8 +121,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const registry = state.registry;
   const abilities = useMemo(
     () => (selectedPieceForInspect && !disabled && !looking && !state.pendingHand && !isEnemyInspect && selectedPieceForInspect.color === state.turn
-      ? readyButtons(selectedPieceForInspect, registry) : []),
-    [selectedPieceForInspect, disabled, looking, state.pendingHand, isEnemyInspect, state.turn, registry],
+      ? readyButtons(selectedPieceForInspect, registry).filter(({ i }) => !tooLate(state, selected!, i)) : []),
+    [state, selected, selectedPieceForInspect, disabled, looking, state.pendingHand, isEnemyInspect, state.turn, registry],
   );
   // An ability that comes in the same turn as a move: which one it is, while the turn waits for it.
   const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 ? state.pendingUse! : null;
@@ -563,7 +563,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
               {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
               {markerKind === "bring" && <MoveMark kind="bring" />}
-              {piece && <PowerSign piece={piece} registry={state.registry} />}
+              {piece && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}
               {piece && <PieceState piece={piece} />}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"

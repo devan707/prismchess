@@ -1201,6 +1201,11 @@ function stuckAt(state: Pick<GameState, "board" | "registry">, id: PieceId, at: 
 }
 
 /** Whether nothing ever moved from or to a square. */
+/** Castling that needs both to have stayed, once this piece has moved: it never comes back. */
+export const tooLate = (state: GameState, sq: Square, i: number): boolean => {
+  const p = abilitiesOf(state.registry[state.board[sq.r]?.[sq.c]?.id ?? ""])[i];
+  return p?.does === "castle" && !!p.first && !untouched(state, sq);
+};
 const untouched = (state: GameState, sq: Square) => !state.history.some((m) => (m.from && same(m.from, sq)) || same(m.to, sq));
 
 /** The piece that moves along with one that goes `from` one square `to` another, and where it lands.

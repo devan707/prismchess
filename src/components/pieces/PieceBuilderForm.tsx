@@ -613,7 +613,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           </div>
         </details>
 
-        <div className={cn("sticky z-20 pt-1", onUse ? "bottom-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4")}>
+        {/* On a phone the board stays in view, so this one waits at the end. */}
+        <div className="z-20 pt-1 lg:sticky lg:bottom-4">
           <Button type="button" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
         </div>
       </div>

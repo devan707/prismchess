@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { IDEAS, ideaFor, someIdeas } from "@/game/ideas";
-import { allLegalMoves, legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "@/game/moves";
+import { allLegalMoves, legalMovesFrom, moveTargetsFrom, powerMovesFrom, tooLate } from "@/game/moves";
 import { applyMove } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY } from "@/game/pieces";
 import { isAction, isSteady, knownPower } from "@/game/powers";
@@ -112,4 +112,15 @@ test("with nothing open, the board shows where a piece goes as well as what it c
   expect(whole).toEqual(expect.arrayContaining([...move, ...fire]));
   expect(fire.length).toBeGreaterThan(0);
   expect(new Set(whole).size).toBe(whole.length);
+});
+
+test("castling that needs both to have stayed is gone once the piece has moved", () => {
+  const def = made([line("own"), line("team", { then: "castle", who: "R", often: "first" })]);
+  const s = tryState(def);
+  const me = s.board.flatMap((row, r) => row.flatMap((p, c) => (p?.id === def.id ? [{ r, c }] : [])))[0];
+  expect(tooLate(s, me, 0)).toBe(false);
+  const m = legalMovesFrom(s, me).find((x) => !x.kind)!;
+  const next = applyMove(s, m);
+  expect(tooLate(next, m.to, 0)).toBe(true);
+  expect(powerMovesFrom({ ...next, turn: "w" }, m.to, 0)).toEqual([]);
 });
