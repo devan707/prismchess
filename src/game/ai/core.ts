@@ -15,8 +15,8 @@ import type { Color, GameState, Move, MoveKind, MovementSpec, PieceDef, PieceId 
 import { compileOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import {
-  abilitiesOf, canBeBrought, canTeam, freshOf, FROZEN_FOR, isAction, isSteady, pieceIdsFrom, powerPieces, POWERS, REACHES, SHIELDED_FOR,
-  TOOK, traitOf, usedOf, worksOn, type Power,
+  abilitiesOf, canBeBrought, canTeam, FIRE_WAYS, freshOf, FROZEN_FOR, isAction, isSteady, pieceIdsFrom, powerPieces, POWERS, REACHES, SHIELDED_FOR,
+  TOOK, traitOf, usedOf, worksOn, type FireWay, type Power,
 } from "../powers";
 import { oneFurther, turnsInto } from "../moves";
 import { onFarSide, onPawnStart } from "../board";
@@ -465,7 +465,7 @@ export class Rules {
         reach.push(Int16Array.from(out));
       }
     const dirs = [0, 1].map((c) =>
-      power.dir === "any" ? [] : power.dir === "fwd" ? [this.around[c][3]] : [...(power.dir !== "diag" ? ORTH4 : []), ...(power.dir !== "orth" ? DIAG4 : [])],
+      power.dir === "any" ? [] : power.dir && power.dir in FIRE_WAYS ? FIRE_WAYS[power.dir as FireWay].map((k) => this.around[c][k]) : [...(power.dir !== "diag" ? ORTH4 : []), ...(power.dir !== "orth" ? DIAG4 : [])],
     ) as PowerType["dirs"];
     return {
       kind,

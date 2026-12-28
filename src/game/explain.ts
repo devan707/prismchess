@@ -51,7 +51,7 @@ function towards(dirs: Dir[], fixed = false): string {
   return list(out);
 }
 
-const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
+export const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
 const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side" };
 
 /** 1, 2, 5 as "1, 2 or 5", and 4, 5, 6 as "4 to 6". */
@@ -184,6 +184,12 @@ function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
   return out;
 }
 
+/** One way made of several steps, as a sentence. */
+export const pathInWords = (opt: MoveOption): string => {
+  const ways = waysOfOptions([opt], false);
+  return ways?.length ? join(ways).map((w) => sentence(w, false)).join(" ") : "It has a path of its own.";
+};
+
 function shooting(def: PieceDef): string[] | null {
   const leaps = def.rangedCapture?.spec.leaps ?? [];
   if (!leaps.length) return [];
@@ -222,7 +228,7 @@ function whenOf(p: Power): string {
   const often = p.times ? `${p.times === 2 ? "twice" : "three times"} a game, ` : p.every === 0 ? "once a game, " : p.every === 1 ? "" : `every ${p.every} turns, `;
   return START_CASE(`${often}${p.when === "take" ? "when it takes a piece," : p.when === "before" ? "before it moves," : p.when === "after" ? "after it moves," : "instead of moving,"}`);
 }
-const WAY = { orth: "in a straight line", diag: "diagonally", all: "in any direction", fwd: "straight forward", any: "" };
+const WAY = { orth: "in a straight line", diag: "diagonally", all: "in any direction", fwd: "straight forward", fdiag: "diagonally forward", back: "straight back", bdiag: "diagonally back", side: "sideways", any: "" };
 function fireLines(p: Power): string[] {
   const min = p.min ?? 1, max = p.max;
   const far = p.dir === "any" ? "anywhere on the board"

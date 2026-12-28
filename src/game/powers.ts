@@ -17,6 +17,8 @@ export type PowerAction =
   | "take" | "freeze" | "turn" | "blast" | "shield" | "swap" | "teleport" | "return" | "summon"
   | "fire" | "become" | "castle" | "throw";
 export type Trait = "grow" | "bite" | "leave" | "along" | "mirror" | "boost" | "door";
+/** Ways a fire goes that depend on where the other side is. */
+export type FireWay = "fwd" | "back" | "side" | "fdiag" | "bdiag";
 export type PowerReach = "next" | "near" | "line" | "anywhere";
 
 export interface Power {
@@ -33,7 +35,7 @@ export interface Power {
    *  after it moves. Then the turn has a second step, and nobody has to use it. */
   when?: "take" | "before" | "after";
   /** Fire: which way, from the side of the piece. "any" is anywhere on the board. */
-  dir?: "orth" | "diag" | "all" | "fwd" | "any";
+  dir?: "orth" | "diag" | "all" | FireWay | "any";
   /** Fire: from this many squares away, up to this many. No `max` is any distance. */
   min?: number;
   max?: number;
@@ -343,12 +345,15 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "castle": return whole(p.far, 1, 3) && !p.when ? p : undefined;
     case "throw": return whole(p.far, 1, 3) && !p.when ? p : undefined;
     case "fire":
-      return ["orth", "diag", "all", "fwd", "any"].includes(p.dir!) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line")
+      return ["orth", "diag", "all", "any", ...Object.keys(FIRE_WAYS)].includes(p.dir!) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line")
         && (p.min === undefined || whole(p.min, 1, MAX_RANGE)) && (p.max === undefined || whole(p.max, p.min ?? 1, MAX_RANGE)) ? p : undefined;
     case "boost": return ["far", "shot", "front"].includes(p.gain!) ? p : undefined;
     default: return p;
   }
 }
+/** Their places among the eight squares around a piece: left, right, behind, ahead, then the
+ *  corners, behind left, behind right, ahead left and ahead right. */
+export const FIRE_WAYS: Record<FireWay, number[]> = { fwd: [3], back: [2], side: [0, 1], fdiag: [6, 7], bdiag: [4, 5] };
 const WHENS = { take: 1, before: 1, after: 1 };
 
 const listed = new WeakMap<PieceDef, Power[]>();

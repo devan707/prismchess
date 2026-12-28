@@ -46,7 +46,7 @@ export const powerReach = (p: Action) =>
 /** The same for an attack: the ways it goes, how far, and how much it hits. */
 function fireReach(p: Power): number {
   const far = Math.min(8, p.max ?? 8), from = p.min ?? 1;
-  const ways = { fwd: 0.3, orth: 0.65, diag: 0.65, all: 0.9, any: 1 }[p.dir ?? "orth"];
+  const ways = { fwd: 0.3, back: 0.2, side: 0.4, fdiag: 0.45, bdiag: 0.35, orth: 0.65, diag: 0.65, all: 0.9, any: 1 }[p.dir ?? "orth"];
   const line = p.dir === "any" ? 1 : Math.min(1, 0.35 + 0.1 * (far - from + 1));
   return ways * line * (p.hits === "line" ? 1.35 : p.hits === "blast" ? 1.4 : 1);
 }

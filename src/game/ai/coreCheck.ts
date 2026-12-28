@@ -255,7 +255,7 @@ function anyAbility(some: PieceId[]): Power {
   const p: Power = { does, reach: pick(Object.keys(REACHES) as PowerReach[]), every: isTrait(does) ? 1 : every };
   if (!isTrait(does) && rnd() < 0.2) p.times = pick([2, 3]);
   if (does === "fire") {
-    Object.assign(p, { dir: pick(["orth", "diag", "all", "fwd", "any"]), hits: pick(["one", "line", "blast"]) });
+    Object.assign(p, { dir: pick(["orth", "diag", "all", "fwd", "any", "back", "side", "fdiag", "bdiag"]), hits: pick(["one", "line", "blast"]) });
     if (rnd() < 0.7) p.min = pick([1, 1, 2, 3]);
     if (rnd() < 0.7) p.max = (p.min ?? 1) + pick([0, 1, 2, 4]);
     if (rnd() < 0.4) p.blocked = true;

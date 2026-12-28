@@ -2,8 +2,8 @@ import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, P
 import { cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart } from "./board";
 import { compileOption } from "./customMovement";
 import {
-  abilitiesOf, canBeBrought, canTeam, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, POWERS, powerPieces, REACHES,
-  readyAt, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
+  abilitiesOf, canBeBrought, canTeam, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, FIRE_WAYS, POWERS, powerPieces, REACHES,
+  readyAt, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type FireWay, type Power,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -383,7 +383,7 @@ function firesFrom(state: GameState, from: Square, p: Power, i: number): Move[] 
     return out;
   }
   const max = p.max ? p.max + (strengthOf(state, from, "far") ? 1 : 0) : Math.max(board.length, board[0].length);
-  const dirs = p.dir === "fwd" ? [aheadOf(piece.color, wide)] : [...(p.dir !== "diag" ? STRAIGHT : []), ...(p.dir !== "orth" ? SLANTED : [])];
+  const dirs = p.dir! in FIRE_WAYS ? FIRE_WAYS[p.dir as FireWay].map((k) => aroundFor(piece.color, wide)[k]) : [...(p.dir !== "diag" ? STRAIGHT : []), ...(p.dir !== "orth" ? SLANTED : [])];
   for (const d of dirs) {
     const line: { to: Square; king: boolean; n: number }[] = [];
     for (let n = 1; n <= max; n++) {
