@@ -32,20 +32,20 @@ function Words({ words, part, open, onPart }: { words: Word[]; part: string | nu
     }
     const next = words[i + 1], after = typeof next === "string" ? /^[.,]+/.exec(next)?.[0] : undefined;
     out.push(
-      <Fragment key={i}>
+      <span key={i} className="whitespace-nowrap">
         <button
           type="button"
           aria-pressed={open && part === w.part}
           onClick={() => onPart(w.part)}
           className={cn(
-            "inline cursor-pointer rounded-sm box-decoration-clone px-0.5 py-1.5 text-left font-semibold leading-[1.75] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline max-w-full cursor-pointer whitespace-normal rounded-sm box-decoration-clone px-0.5 py-1.5 text-left font-semibold leading-[1.75] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             open && part === w.part ? "bg-foreground px-1.5 py-0.5 text-background" : "text-maker-word underline decoration-[1.5px] underline-offset-[5px] hover:text-foreground",
           )}
         >
           {first ? cap(w.words) : w.words}
         </button>
         {after}
-      </Fragment>,
+      </span>,
     );
   });
   return <p className="text-[1.05rem] leading-[1.75]">{out}</p>;
