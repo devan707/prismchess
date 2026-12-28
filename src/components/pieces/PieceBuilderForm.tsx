@@ -314,7 +314,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   // ── The Wizard ──
   const wish = async (text: string) => {
-    if (begun && onUse && DRAW.test(text)) {
+    if (onUse && DRAW.test(text)) {
       setSaid({ you: text, title: "I can't draw it in here", line: "Put it in your game first. Then tap the piece and pick a new look." });
       return;
     }
@@ -329,7 +329,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     }
     // A visitor gets one piece from him. Inside a game there's no account to come back with, so the plain reader does it.
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
-    const had = visitor && (begun || wizardTried());
+    const had = visitor && (begun || !!onUse || wizardTried());
     if (had && !onUse) { setGate({ then: `wish:${text}`, again: wizardTried() }); return; }
     setBusy(true);
     setOpen(null);
@@ -375,7 +375,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       const about = spell.ask && spell.lines[spell.ask.line];
       setSaid({
         you: text,
-        title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named || "piece"}`,
+        title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named.replace(/^my\s+/i, "") || "piece"}`,
         line: spell.missing ? (onUse ? "Here's the closest I can make." : "Here's the closest I can make. I'll pass your wish on when you save it.")
           : about ? `${plainLine(about, { name: named })} How long should it rest?`
           : until ? `${until}, so this is a simple guess. Tap any word to change it.`
