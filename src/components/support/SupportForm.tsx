@@ -22,7 +22,7 @@ interface Sent {
 }
 
 /** Reaches a person. Works with or without an account. */
-export function SupportForm() {
+export function SupportForm({ about }: { about?: Topic }) {
   const send = useServerFn(sendSupportMessage);
   const form = useRef<HTMLFormElement>(null);
   const thanks = useRef<HTMLDivElement>(null);
@@ -30,7 +30,7 @@ export function SupportForm() {
   const viewer = useForumViewer();
   const hasAccount = viewer === "player" || viewer === "setup";
   const [canKeep, setCanKeep] = useState(true);
-  const [topic, setTopic] = useState<Topic>("bug");
+  const [topic, setTopic] = useState<Topic>(about ?? "bug");
   const [message, setMessage] = useState("");
   const [replyEmail, setReplyEmail] = useState("");
   const [website, setWebsite] = useState("");
@@ -157,8 +157,15 @@ export function SupportForm() {
           required
           minLength={5}
           maxLength={3000}
-          placeholder="If something broke, tell us which game or piece and what you did."
+          placeholder={topic === "copyright" ? "What is your work, and where is the copy? Links help." : "If something broke, tell us which game or piece and what you did."}
         />
+        {topic === "copyright" && (
+          <p className="text-xs text-muted-foreground">
+            For a formal copyright notice, the{" "}
+            <Link to="/terms" hash="copyright" target="_blank" className="underline">Terms</Link> list what to put in it. We send
+            a formal notice on to the player who posted the copy.
+          </p>
+        )}
       </div>
 
       {mayPost && (

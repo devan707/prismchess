@@ -8,11 +8,12 @@ export const SUPPORT_TOPICS = [
   { value: "bug", label: "Something is broken" },
   { value: "idea", label: "I have an idea" },
   { value: "account", label: "My account or privacy" },
+  { value: "copyright", label: "Someone copied my work" },
   { value: "other", label: "Something else" },
 ] as const;
 
 const SupportInput = z.object({
-  topic: z.enum(["bug", "idea", "account", "other"]),
+  topic: z.enum(["bug", "idea", "account", "copyright", "other"]),
   message: z.string().trim().min(5, "Please tell us a little more.").max(3000),
   replyEmail: z.string().trim().email("That email doesn't look right.").max(254).or(z.literal("")).optional(),
   /** Hidden field. People never fill it in, form-filling bots do. */
