@@ -352,7 +352,7 @@ function idleHunt() {
   if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}The hounds are coming. Take the torch`;
   if (!mended(G)) {
     if (!most) return "Take the torch, or the hounds will get you";
-    return most <= 4 ? `Hurry up the road! Your torch goes out in ${turnsOf(most)}` : `Both of you, up the road! ${most} turns of light left`;
+    return most <= 4 ? `Hurry up the road! Your torch goes out in ${turnsOf(most)}` : `Both of you, up the road! ${Math.min(most, FLOOR().hunt.fuel)} turns of light left`;
   }
   const here = D.cells.filter(s => G.b[s] && G.b[s] <= 3), near = here.reduce((a, b) => far(D.keep(G), a) <= far(D.keep(G), b) ? a : b, here[0]), bank = Math.max(...here.map(s => D.dist[D.DOOR][s])) <= 8, left = D.TORCHES.some(t => D.torch(G, t) >= 0);
   if (here.length === 1) return "Now bring the Wizard across";
