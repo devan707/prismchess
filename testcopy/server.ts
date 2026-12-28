@@ -383,6 +383,34 @@ if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.hei
 if(!--left)document.title="Screens ready";next()};let next;const mine=new Promise(r=>next=r);turn=turn.then(()=>{f.src=p;return mine})});
 </script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
 
+// The AI limits: ?test=1 counts what gets through when many ask at once, ?set=wizard|day|month|open puts the game at one.
+async function limits(u: URL): Promise<Response> {
+  const clear = () => sql`delete from public.ai_use`;
+  const past = async () => { for (let i = 1; i <= 7; i++) await sql`insert into public.ai_use (what, day, uses) values ('drawing', (now() at time zone 'utc')::date - ${i}::int, 14)`; };
+  const ask = async (what: string, day: number, month: number | null, times: number) => {
+    const all = await Promise.all(Array.from({ length: times }, () => sql`select public.take_ai_use(${what}, ${day}::int, ${month}::int) as said`));
+    const n: Record<string, number> = {};
+    for (const [r] of all) n[r.said] = (n[r.said] ?? 0) + 1;
+    return n;
+  };
+  await clear();
+  if (u.searchParams.get("test")) {
+    const out: Record<string, unknown> = { drawingsInADay: await ask("drawing", 15, 100, 40), wizardInADay: await ask("wizard", 200, null, 260) };
+    await clear(); await past();
+    out.drawingsAfter98InTheWeek = await ask("drawing", 15, 100, 10);
+    await clear();
+    await sql`insert into public.ai_use (what, day, uses) values ('drawing', (now() at time zone 'utc')::date - 30, 100)`;
+    out.drawingsAfter100ThirtyDaysAgo = await ask("drawing", 15, 100, 3);
+    await clear();
+    return Response.json(out);
+  }
+  const set = u.searchParams.get("set");
+  if (set === "wizard") await sql`insert into public.ai_use (what, day, uses) values ('wizard', (now() at time zone 'utc')::date, 200)`;
+  if (set === "day") await sql`insert into public.ai_use (what, day, uses) values ('drawing', (now() at time zone 'utc')::date, 15)`;
+  if (set === "month") { await past(); await sql`insert into public.ai_use (what, day, uses) values ('drawing', (now() at time zone 'utc')::date, 2)`; }
+  return page(`<p>Set to: ${set === "wizard" || set === "day" || set === "month" ? set : "open"}</p>`);
+}
+
 function hear(ws: Pipe, raw: string) {
   let m = JSON.parse(raw);
   const array = (ws.data.array = Array.isArray(m));
@@ -465,6 +493,7 @@ Bun.serve<WsData>({
     if (u.pathname.startsWith("/test-covers/")) { const f = Bun.file(new URL(`./covers/${u.pathname.slice(13).replace(/[^\w.-]/g, "")}`, import.meta.url)); return (await f.exists()) ? new Response(f, { headers: { "cache-control": "public, max-age=3600" } }) : no("Not found", 404); }
     if (u.pathname === "/stored") return stored();
     if (u.pathname === "/sheet") return sheet(u);
+    if (u.pathname === "/limits") return limits(u);
     if (u.pathname === "/two") return two(u);
     if (u.pathname === "/two/cut") {
       const id = madeUp(/^[1-9]$/.exec(u.searchParams.get("n") ?? "")?.[0] ?? "0");
