@@ -138,6 +138,9 @@ export interface PieceDef {
   /** Manual override for point value (pawn units). Wins over the fixed
    *  table and the estimator when set. */
   pointsOverride?: number;
+  /** Players' own pieces that this one can turn into or put on the board, so they're there in every
+   *  game it's in. They have no `needs` of their own. */
+  needs?: PieceDef[];
 }
 
 export type MoveKind =

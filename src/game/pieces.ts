@@ -349,11 +349,17 @@ export function rememberNames(pieces: Pick<PieceDef, "id" | "name">[]): void {
   for (const p of pieces) if (p.name) called.set(p.id, p.name);
 }
 
+/** How many of other pieces one can bring along. */
+export const MAX_NEEDS = 12;
+
 /** Build a registry from the built-ins + user-defined pieces. */
 export function buildRegistry(custom: PieceDef[] = []): Record<PieceId, PieceDef> {
   const reg: Record<PieceId, PieceDef> = {};
   for (const id of ALL_BUILTIN_IDS) reg[id] = PIECE_LIBRARY[id];
-  rememberNames(custom);
-  for (const p of custom) reg[p.id] = p.power && !knownPower(p.power) ? { ...p, power: undefined } : p;
+  const known = (p: PieceDef) => (p.power && !knownPower(p.power) ? { ...p, power: undefined } : p);
+  // A piece in the game itself goes before the copy that another one brought along.
+  for (const p of custom) for (const need of Array.isArray(p.needs) ? p.needs.slice(0, MAX_NEEDS) : []) if (need?.id?.startsWith("u:")) reg[need.id] = known(need);
+  for (const p of custom) reg[p.id] = known(p);
+  rememberNames(Object.values(reg).filter((p) => !PIECE_LIBRARY[p.id]));
   return reg;
 }
