@@ -73,6 +73,7 @@ export function boardCode(design: Design): string {
       design.placements.map((p) => `${p.color}${p.pieceId}${p.r},${p.c}`).sort(),
       design.reserves,
       rules,
+      ...(design.squares?.length ? [design.squares] : []),
     ],
     inOrder,
   );

@@ -26,6 +26,8 @@ export function designKey(d: Design): string {
   return steady({
     size: [d.rows, d.cols],
     placements: d.placements.map((p) => steady(p)).sort(),
+    // Only when there are some, so the key of every other game stays what it was.
+    ...(d.squares?.length ? { squares: d.squares.map((s) => steady(s)).sort() } : {}),
     reserves: { w: held(d.reserves?.w), b: held(d.reserves?.b) },
     pieces: (d.customPieces ?? []).map((p) => steady(rules(p))).sort(),
   });

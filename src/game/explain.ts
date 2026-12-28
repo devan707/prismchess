@@ -347,6 +347,7 @@ export function rulesInWords(design: Design): string[] {
   if (w && w === b) out.push(`Trap the other side's ${name(w)} so it can't get away, and you win. That's checkmate.`);
   else if (w && b) out.push(`White's king is the ${name(w)}. Black's is the ${name(b)}. Trap the other side's so it can't get away, and you win. That's checkmate.`);
   out.push("If you can't move at all and your king isn't attacked, the game is a draw.");
+  if (design.squares?.length) out.push("Some squares are cut out of this board. No piece can stand there. A piece that slides stops at the gap, and a piece that jumps goes over it.");
   const jugg = canCastleJuggernaut(design);
   if (canCastle(design)) out.push("You can castle, as in normal chess.");
   else if (!jugg && design.placements.some((p) => p.pieceId === "K")) out.push("There's no castling in this game.");
@@ -356,7 +357,7 @@ export function rulesInWords(design: Design): string[] {
     .sort((a, b) => +(b === "P") - +(a === "P"));
   if (pawns.length) {
     const into = promotionOptionsFor({ registry, startingPieceIds: startingIds(design) }).map(name);
-    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach the far end turn into another piece: ${list(into)}.`);
+    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach ${design.squares?.length ? "the last square ahead of them" : "the far end"} turn into another piece: ${list(into)}.`);
   }
   for (const id of new Set([...Object.keys(design.reserves?.w ?? {}), ...Object.keys(design.reserves?.b ?? {})])) {
     const [w, b] = [design.reserves.w?.[id] ?? 0, design.reserves.b?.[id] ?? 0];

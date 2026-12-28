@@ -35,6 +35,8 @@ export interface Corpse {
   originalOwner: Color;
 }
 
+/** `null` is an empty square. A square that was cut out of the board reads as `undefined`, the same
+ *  as one past the edge, so `inBoardBounds` answers for both. */
 export type Board = (Piece | null)[][];
 
 export interface Square {
@@ -247,10 +249,21 @@ export interface Placement {
   color: Color;
 }
 
+/** What one square of a board is, when it isn't a plain one. A new kind of square gets a name here,
+ *  is read in `initialStateFromDesign`, and is checked in `squaresProblem`. See squares.ts. */
+export interface SquareRule {
+  r: number;
+  c: number;
+  /** "gone": cut out of the board. Nothing can stand on it or slide over it. */
+  is: "gone";
+}
+
 export interface Design {
   rows: number;
   cols: number;
   placements: Placement[];
+  /** Squares that aren't plain ones. Left out when there are none. */
+  squares?: SquareRule[];
   /** Starting reserves per side, by piece id. */
   reserves: { w: Reserves; b: Reserves };
   /** Pieces defined (or overridden) by the user, keyed by id. */

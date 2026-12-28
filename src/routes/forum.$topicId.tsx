@@ -40,7 +40,7 @@ export const Route = createFileRoute("/forum/$topicId")({
     const topic = loaderData?.page?.topic;
     if (!topic) return { meta: [{ title: "Forum · Prism Chess" }, ...(loaderData ? [{ name: "robots", content: "noindex" }] : [])] };
     const title = `${topic.title} · Prism Chess`;
-    const description = preview(topic.body, 160) || "A post in the Prism Chess forum.";
+    const description = preview(topic.body, 160) || (topic.board?.clip ? "Watch an awesome moment, and play the game yourself." : "A post in the Prism Chess forum.");
     return {
       meta: [
         { title },

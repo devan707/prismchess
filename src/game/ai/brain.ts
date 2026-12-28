@@ -133,7 +133,7 @@ export class Brain {
     this.pos = new Position(R);
     this.N = R.N;
     this.hist = new Int32Array(R.zCode * R.N);
-    const room = R.hasPower ? 1 << 14 : 2048;
+    const room = R.hasPower ? 1 << 14 : R.N > 144 ? 1 << 13 : 2048;
     for (let i = 0; i < MAX_PLY + 8; i++) {
       this.bufs.push(new Int32Array(room));
       this.scores.push(new Int32Array(room));
@@ -184,8 +184,13 @@ export class Brain {
     if (this.w.ownValues <= 0) return;
     const mean = (f: (s: number) => number) => {
       let x = 0;
-      for (let s = 0; s < R.N; s++) x += f(s);
-      return x / R.N;
+      let n = 0;
+      for (let s = 0; s < R.N; s++)
+        if (!R.gone[s]) {
+          x += f(s);
+          n++;
+        }
+      return x / n;
     };
     R.types.forEach((t, i) => {
       if (t.royal || t.immobile || t.def.special) return;
@@ -212,6 +217,8 @@ export class Brain {
 
   /** For a pawn of each color on each square: squares ahead, ahead on the next files, and beside or just behind. */
   private readonly ahead: Int16Array[][] = [[], []];
+  /** Squares left to run, or 31 when a gap in the board means it never gets there. */
+  private readonly left: number[][] = [[], []];
   private readonly beside: Int16Array[][] = [[], []];
   private readonly near: Int16Array[][] = [[], []];
   /** What a passed pawn is worth, by squares left to run. */
@@ -236,7 +243,9 @@ export class Brain {
             ? new Int16Array(0)
             : R.ray(r0 * cols + f0, R.wide ? 0 : d, R.wide ? d : 0, 99);
         };
-        this.ahead[c].push(ray(0));
+        const lane = ray(0);
+        this.ahead[c].push(lane);
+        this.left[c].push(R.farSide(lane.length ? lane[lane.length - 1] : s, c) ? lane.length : 31);
         this.beside[c].push(Int16Array.from([...ray(-1), ...ray(1)]));
         this.near[c].push(
           R.offsets(
@@ -264,9 +273,11 @@ export class Brain {
       for (const c of [0, 1]) {
         let mean = 0;
         const reach = new Float64Array(N);
+        const real = N - R.gone.reduce((a, b) => a + b, 0);
         for (let s = 0; s < N; s++) {
+          if (R.gone[s]) continue;
           reach[s] = this.reach(i, s, c);
-          mean += reach[s] / N;
+          mean += reach[s] / real;
         }
         const code = ((i + 1) << 1) | c;
         for (let s = 0; s < N; s++) {
@@ -285,7 +296,7 @@ export class Brain {
             m = adv === 0 ? 12 - midAcross * 14 : -adv * 14 - midAcross * 8;
             e = (midAcross + midAlong) * 22;
           } else if (this.pawnish[i]) {
-            const left = len - 1 - adv;
+            const left = R.hasGaps ? this.left[c][s] : len - 1 - adv;
             const run = Math.pow(0.62, left - 1);
             m = adv * 2 + midAcross * midAlong * 26 + 40 * run;
             e = adv * 4 + 95 * run;
@@ -297,7 +308,7 @@ export class Brain {
             m = (reach[s] - mean) * w.mobility + (adv === 0 ? -6 : 0);
             e = (reach[s] - mean) * w.mobility;
             if (t.turns) {
-              const run = Math.pow(0.62, len - 2 - adv);
+              const run = Math.pow(0.62, (R.hasGaps ? this.left[c][s] : len - 1 - adv) - 1);
               m += 40 * run;
               e += 95 * run;
             }
@@ -339,7 +350,7 @@ export class Brain {
     });
     this.guard = Object.entries(guard)
       .flatMap(([name, w]) => {
-        const m = /^([a-l])(\d{1,2})$/i.exec(name);
+        const m = /^([a-p])(\d{1,2})$/i.exec(name);
         if (!m || !w) return [];
         const c = m[1].toLowerCase().charCodeAt(0) - 97,
           r = Number(m[2]) - 1;
@@ -490,7 +501,7 @@ export class Brain {
             eg -= sg * 10 * w.pawnShape;
           }
           if (passed && this.bestPromo > 0) {
-            const b = this.runs[ahead.length];
+            const b = this.runs[this.left[c][s]];
             const blocked = ahead.length > 0 && bd[ahead[0]] !== 0;
             mg += sg * b * 0.4;
             eg += sg * b * (blocked ? 0.6 : 1);
@@ -605,7 +616,7 @@ export class Brain {
     this.killers.fill(0);
     for (let i = 0; i < this.hist.length; i++) this.hist[i] >>= 3;
 
-    const buf = new Int32Array(this.R.hasPower ? 1 << 15 : 4096),
+    const buf = new Int32Array(this.R.hasPower ? 1 << 15 : this.R.N > 144 ? 1 << 13 : 4096),
       n = this.trim(buf, P.gen(buf), P.royalAttacked(P.stm), 24);
     const roots: Array<{ m: number; score: number }> = [];
     this.drawn.clear();

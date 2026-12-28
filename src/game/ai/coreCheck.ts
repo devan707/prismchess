@@ -4,7 +4,7 @@
  *   bun src/game/ai/coreCheck.ts [seconds] [seed]
  *
  * Plays random games on the built-in games and on made-up boards full of
- * random pieces, and at every position compares the full list of legal moves,
+ * random pieces, some of them with squares cut out, and at every position compares the full list of legal moves,
  * the board after a move, whose turn it is, and check. Run it after any change
  * to `moves.ts`; it prints the first differences it finds and exits 1.
  */
@@ -13,6 +13,7 @@ import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
+import { MAX_SIDE } from "../squares";
 import type { MoveOption } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, isPowerMove, type PowerAction, type PowerReach } from "../powers";
 import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitOf, frozenOf, shieldOf } from "./core";
@@ -264,10 +265,17 @@ function withPowers(pieces: PieceDef[]): PieceDef[] {
 
 function randomDesign(): Design {
   const customPieces = rnd() < 0.6 ? withPowers(TEST_PIECES) : TEST_PIECES;
-  const rows = 3 + Math.floor(rnd() * 8),
-    cols = 3 + Math.floor(rnd() * 8);
+  const side = rnd() < 0.15 ? MAX_SIDE - 2 : 8;
+  const rows = 3 + Math.floor(rnd() * side),
+    cols = 3 + Math.floor(rnd() * side);
+  // Half the boards have squares cut out: a few, or as many as every third one.
+  const holes = rnd() < 0.5 ? 0 : rnd() * 0.35;
+  const squares: NonNullable<Design["squares"]> = [];
   const cells: Array<[number, number]> = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([r, c]);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      if (rnd() < holes && rows * cols - squares.length > 8) squares.push({ r, c, is: "gone" });
+      else cells.push([r, c]);
   const placements: Design["placements"] = [];
   const free = new Set(cells.map(([r, c]) => `${r},${c}`));
   const put = (pieceId: PieceId, color: "w" | "b", at?: [number, number]) => {
@@ -288,7 +296,7 @@ function randomDesign(): Design {
   const kinds = some.length ? some : pool;
   put(pick(["K", "K", "G", "L"]), "w");
   put(pick(["K", "K", "G", "L"]), "b");
-  const n = 2 + Math.floor(rnd() * Math.min(22, rows * cols * 0.5));
+  const n = 2 + Math.floor(rnd() * Math.min(22, cells.length * 0.5));
   for (let i = 0; i < n && free.size > 3; i++) {
     const id = pick(kinds),
       color = rnd() < 0.5 ? ("w" as const) : ("b" as const);
@@ -318,7 +326,7 @@ function randomDesign(): Design {
     reserves.w[pick(["N", "R", "P", "A"])] = 1;
     reserves.b.Q = 1;
   }
-  return { rows, cols, placements, reserves, customPieces };
+  return { rows, cols, placements, reserves, customPieces, ...(squares.length ? { squares } : {}) };
 }
 
 function snapshot(p: Position, R: Rules): string {
