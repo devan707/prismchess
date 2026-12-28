@@ -288,7 +288,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
     if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
-      title: from === SCRATCH ? "Start from a blank piece?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
+      title: from === SCRATCH ? "Start something new?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
@@ -530,21 +530,19 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   // ── The page ──
   const bar = useBar();
-  const startRow = (pick: (from: string) => void, on?: string, scratch = true) => (
-    <div role="group" aria-label={scratch ? "Start from" : "Moves like a"} className={cn("grid", scratch ? "grid-cols-7 gap-1 sm:gap-1.5" : "grid-cols-6 gap-1.5")}>
-      {scratch && (
-        <button type="button" aria-label="Start from a blank piece" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
-          <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm border border-dashed border-foreground/40"><Plus className="h-5 w-5" /></span>
-          Blank
-        </button>
-      )}
+  const startRow = (pick: (from: string) => void, on?: string, fresh = true) => (
+    <div role="group" aria-label={fresh ? "My custom piece starts like a" : "Moves like a"} className="grid grid-cols-6 gap-1.5">
       {STARTS.map(([p, called]) => (
         <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
           <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
           {called}
         </button>
       ))}
+      {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 text-[0.95rem]"><Plus className="h-4 w-4" /> Something new</button>}
     </div>
+  );
+  const startHeading = (
+    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="title-section block leading-tight">starts like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
     : chest ? `Each ask takes ${SHARDS.ask} shards. You have ${count(inChest(chest))}${onUse ? "" : `, and a drawing takes ${SHARDS.drawing}`}.` : undefined;
@@ -579,7 +577,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         </section>
       ) : (
         <section className="space-y-2">
-          <Heading title="Start from" line="then change anything" />
+          {startHeading}
           {startRow((p) => { if (p !== SCRATCH) void startFrom(p); }, SCRATCH)}
           {howFar}
         </section>
@@ -644,7 +642,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
         {!structure && !said && (
           <section className="space-y-2">
-            <Heading title="Start from" line="then change anything" />
+            {startHeading}
             {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
             {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
           </section>
@@ -807,10 +805,6 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     </div>
   );
 }
-
-const Heading = ({ title, line }: { title: string; line: string }) => (
-  <div className="flex items-baseline gap-2.5"><h2 className="title-card">{title}</h2><p className="text-sm text-muted-foreground">{line}</p></div>
-);
 
 /** The place in the page's top bar, once it's there. */
 function useBar(): HTMLElement | null {
