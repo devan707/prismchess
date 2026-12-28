@@ -9,7 +9,18 @@ const ONWARD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 
 /** A quest's own opening names its files by number (see opening in dungeons.js). */
 const painted = (pic) => PAINTED[pic] ?? { file: `open-${pic}` };
 /** The paintings some cards need, so they can be fetched ahead. */
-export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[painted(c.pic).file]).filter(Boolean))];
+export const paintings = (cards, art) => [...new Set(cards.flatMap((c) => { const p = c.pic && painted(c.pic); return p ? [p.file, p.under, p.grows] : []; }).map((f) => f && art[f]).filter(Boolean))];
+
+/** What moves in a painting that has `moves`, drawn over it in the painting's own 1080x1350. */
+const STREAMS = ["M352 512C400 432 470 540 548 528", "M346 548C410 500 460 556 550 552", "M372 752C392 640 474 690 552 590", "M330 700C360 560 480 640 548 574"];
+const MOVES = {
+  /** The light runs out of the king into the crystal, and he goes dark while it fills. */
+  drains: () => `<svg viewBox="0 0 1080 1350" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="st-dim"><stop offset=".35" stop-color="#04050c"/><stop offset="1" stop-color="#04050c" stop-opacity="0"/></radialGradient><radialGradient id="st-fill"><stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#ffc95a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb63a" stop-opacity="0"/></radialGradient></defs>
+    <ellipse class="st-dims" cx="270" cy="700" rx="330" ry="560" fill="url(#st-dim)"/><circle class="st-fills" cx="557" cy="548" r="150" fill="url(#st-fill)"/>
+    ${STREAMS.map((d, i) => `<g class="st-stream" style="--i:${i}"><path d="${d}" pathLength="100"/><path d="${d}" pathLength="100"/><circle r="6"><animateMotion dur="${1.5 + i * .2}s" begin="${i * .4}s" repeatCount="indefinite" path="${d}"/></circle></g>`).join("")}</svg>`,
+  /** The skull grows across his face, from the temple on. `grows` is a strip of masks, one for each step. */
+  closes: (p, art) => `<img class="st-grows" alt="" src="${art[p.file]}" style="--grows:url('${art[p.grows]}')">`,
+};
 
 /** Plays the cards one line at a time, a tap for each. Resolves when they're over, and says whether they were skipped.
  *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. names: what everybody is called. */
@@ -24,7 +35,9 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     const end = (skipped = false) => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(skipped); };
     const paint = (name, was) => {
       const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
-      const old = [...pics.children], img = document.createElement("img"), slow = was !== past || p.takes; img.alt = ""; img.src = src; if (past) img.className = "st-past"; pics.append(img);
+      const old = [...pics.children], slow = was !== past || p.takes, lives = p.moves && !calm; let img = document.createElement("img"); img.alt = ""; img.src = lives && p.under ? art[p.under] : src;
+      if (lives) { const all = document.createElement("div"); all.innerHTML = MOVES[p.moves](p, art); all.prepend(img); img = all; }
+      img.className = `${lives ? "st-live" : ""}${past ? " st-past" : ""}${p.vivid ? " st-vivid" : ""}`; pics.append(img);
       const from = p.from ?? [540, 675, 1.02], to = p.to ?? [540, 640, 1.12];
       if (calm || !img.animate) { img.style.transform = FRAMED(from); for (const o of old) o.remove(); return; }
       img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: p.takes ?? 14000, easing: p.takes ? "ease-in-out" : "ease-out", fill: "both" });
