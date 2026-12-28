@@ -101,3 +101,18 @@ test("the cheer is gone when it's taken off the board", () => {
   const stays = Number(/const STAYS = (\d+)/.exec(readFileSync("src/hooks/useMoments.ts", "utf8"))![1]);
   expect(readFileSync("src/styles.css", "utf8")).toContain(`animation: cheer ${stays / 1000}s`);
 });
+
+test("an awesome moment on a big board with squares cut out", () => {
+  const d = { ...design("wKa1 bKh8"), rows: 16, cols: 16, squares: [{ r: 13, c: 14, is: "gone" }, { r: 0, c: 5, is: "gone" }] } as Design;
+  d.placements = [
+    { pieceId: "K", color: "w", r: 0, c: 0 }, { pieceId: "P", color: "w", r: 11, c: 13 },
+    { pieceId: "K", color: "b", r: 15, c: 0 }, { pieceId: "Q", color: "b", r: 12, c: 14 },
+  ];
+  const take = allLegalMoves(initialStateFromDesign(d)).find((m) => m.to.r === 12 && m.to.c === 14)!;
+  const states = statesOf(d, [take]);
+  const it = judge(states)!;
+  expect(it.why).toEqual({ kind: "took", by: "P", what: "Q" });
+  expect(clipStart(states, it)).toBe(0);
+  // The gaps are still gaps in every board of the clip.
+  for (const s of states) expect([s.board[13][14], s.board[0][5]]).toEqual([undefined, undefined]);
+});
