@@ -24,11 +24,11 @@ const ELSE=[
  ['The Lich King falls, and only the Wizard is left',['dungeon-raid','fell'],['princess','warrior']],
  ['The Lich King is still standing when you reach the way out',['dungeon-raid','behind'],[]],
 ];
-const names=new Set(['open-1-castle','open-2-capture','open-3-cell','open-4-loose-bar','face-captive','face-sword','who-princess','who-king','who-warrior','who-brother']);for(const p of Object.values(PAINTED))names.add(p.file);
+const names=new Set(['open-1-castle','open-2-capture','open-3-cell','open-4-loose-bar','face-captive','face-sword','who-princess','who-king','who-warrior','who-brother']);for(const p of Object.values(PAINTED))for(const f of [p.file,p.under,p.grows])if(f)names.add(f);
 const art=Object.fromEntries([...names].map(n=>[n,b64(R+`img/${n}.webp`,'image/webp')]));
 art.yard=b64(new URL('./yard.webp',import.meta.url).pathname,'image/webp');
 const cover=Object.fromEntries(['the-escape','the-road','the-gate','dungeon-raid'].map(n=>[n,b64(R+`../../assets/quests/${n}.webp`,'image/webp')]));
-const tape={opening:b64(R+'music/opening.mp3','audio/mpeg'),beginning:b64(R+'music/beginning.mp3','audio/mpeg')},sound=Object.fromEntries(['hound-howl','memory'].map(n=>[n,b64(R+`sfx/${n}.mp3`,'audio/mpeg')]));
+const tape={opening:b64(R+'music/opening.mp3','audio/mpeg'),beginning:b64(R+'music/beginning.mp3','audio/mpeg')},sound=Object.fromEntries(['hound-howl','memory','dusk'].map(n=>[n,b64(R+`sfx/${n}.mp3`,'audio/mpeg')]));
 const strip=c=>c.replace(/^import .*$/gm,'').replace(/^export /gm,'');
 const page=fs.readFileSync(new URL('./page.html',import.meta.url),'utf8');
 const put={FONTS:`@font-face{font-family:Cinzel;font-weight:700;src:url(${b64(F+'cinzel-latin-700-normal.ttf','font/ttf')})}@font-face{font-family:Inter;font-weight:400;src:url(${b64(F+'inter-latin-400-normal.ttf','font/ttf')})}@font-face{font-family:Inter;font-weight:600;src:url(${b64(F+'inter-latin-600-normal.ttf','font/ttf')})}`,

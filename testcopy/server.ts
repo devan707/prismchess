@@ -254,6 +254,7 @@ const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
   ["/story", "Watch the whole story", "Every video and card in order, with a short line for each level in between. Nothing to play."],
   ["/dark?won=0", "Start from the beginning", "As a new player gets it: how it began, then the map. Everything you did here is forgotten."],
+  ["/king", "Only the king's look back", "NEW: how the Dark Prism turns him. Nothing to play, about ten taps."],
   ["/yard", "Only the practice yard", "The short scene as the Warrior, between the film and the window. It counts your taps at the end."],
   ["/realms/dark-prism", "Carry on", "The map with what you've won so far on this phone."],
   ["/dark?won=0&q=the-escape", "1. The Escape", "Straight into the first level."],
@@ -449,6 +450,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/dark") return dark(u);
     if (u.pathname === "/story") return new Response(Bun.file(new URL("./story.html", import.meta.url)), { headers: { "content-type": "text/html; charset=utf-8" } });
     if (u.pathname === "/yard") return new Response(Bun.file(new URL("./yard.html", import.meta.url)), { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (u.pathname === "/king") return new Response(Bun.file(new URL("./king.html", import.meta.url)), { headers: { "content-type": "text/html; charset=utf-8" } });
     if (u.pathname === "/newraid") return page(`<p>One moment…</p><script>localStorage.removeItem("pc:quest:dungeon-raid");localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
     if (u.pathname === "/counts") {
       const rows = await sql`select b.id as name, play_count, like_count, comment_count, rating_count, rating_sum, (select count(*) from public.builtin_likes l where l.builtin_id = b.id)::int likes, (select count(*) from public.game_comments c where c.builtin_id = b.id)::int comments, (select count(*) from public.game_ratings r where r.builtin_id = b.id)::int rated from public.builtin_games b
