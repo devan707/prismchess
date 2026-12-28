@@ -271,7 +271,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
     if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
-      title: from === SCRATCH ? "Start from scratch?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
+      title: from === SCRATCH ? "Start from a blank piece?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     set({ structure: false, from, lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
@@ -456,9 +456,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const startRow = (pick: (from: string) => void, on?: string, scratch = true) => (
     <div role="group" aria-label={scratch ? "Start from" : "Moves like a"} className={cn("grid", scratch ? "grid-cols-7 gap-1 sm:gap-1.5" : "grid-cols-6 gap-1.5")}>
       {scratch && (
-        <button type="button" aria-label="Start from scratch" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
+        <button type="button" aria-label="Start from a blank piece" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
           <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm border border-dashed border-foreground/40"><Plus className="h-5 w-5" /></span>
-          Scratch
+          Blank
         </button>
       )}
       {STARTS.map(([p, called]) => (
