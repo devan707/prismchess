@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 const { BADGES } = await import("../src/lib/badges");
-const { bringOldRaid, chestId, chestOf, LEVELS, levelsOf, levelsWon, QUESTS, savedAt, sharingOf, underway } = await import("../src/quests/quests");
+const { badgesHere, bringOldRaid, chestId, chestOf, LEVELS, levelsOf, levelsWon, QUESTS, rememberWon, savedAt, sharingOf, taleTold, underway } = await import("../src/quests/quests");
 const { dropWaitingWin, MOST_MOVES, setWaitingWin, waitingWins } = await import("../src/quests/wins");
 
 const raid = DUNGEONS[0];
@@ -707,4 +707,24 @@ test("The Escape's first steps are five, and what comes by itself has no words o
   for (const on of escape.intro.at(-1).on) expect(on === "door" || escape.things.some((t: any) => t.is === on)).toBe(true);
   expect(escape.guide.some((l: string) => l.includes("can't attack without your sword"))).toBe(true);
   expect(escape.guide.some((l: string) => l.includes("tapping him shows the whole round"))).toBe(true);
+});
+
+test("a device knows what was won on it, for when the account can't be reached", () => {
+  expect(badgesHere()).toEqual([]);
+  rememberWon("the-escape", "normal");
+  rememberWon("the-escape", "easy");
+  rememberWon("the-escape", "easy");
+  expect(badgesHere()).toEqual(["the-escape-easy", "the-escape-normal"]);
+  // Wins from before the levels were written down still count for the story.
+  kept.set("pc:won:the-gate", "1");
+  expect(badgesHere()).toEqual(["the-escape-easy", "the-escape-normal"]);
+  expect(taleTold(QUESTS.find((q) => q.id === "dungeon-raid")!, [])).toBe(true);
+});
+
+test("a win leads on with the story, and nothing on the win screen leads away from the game", () => {
+  const game = readFileSync("src/quests/frame/game.js", "utf8"), scenes = readFileSync("src/quests/frame/scenes.js", "utf8");
+  expect(game).not.toContain("See my page");
+  // Without an account the prize still needs one.
+  expect(game).toContain('data-do="badge">Sign in or join');
+  expect(scenes).toContain("data-on>");
 });

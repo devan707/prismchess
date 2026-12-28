@@ -707,7 +707,7 @@ let prize = null;
 function won() { prize = { state: "saving" }; send({ won: { level, moves: past } }); }
 const PRIZE = {
   saving: c => `<p>Checking your ${RUN}…</p>`,
-  kept: c => `<p><b>The ${c} is yours.</b> It's on your page and by your name in the forum.</p><button class="btn main" data-do="badge">See my page</button>`,
+  kept: c => `<p><b>The ${c} is yours.</b> It's on your page and by your name in the forum.</p>`,
   had: c => `<p>You already have the ${c}.</p>`,
   visitor: c => `<p><b>Sign in to keep the ${c}.</b> An account is free. It waits on this device until then.</p><button class="btn main" data-do="badge">Sign in or join</button>`,
   halfway: c => `<p><b>Finish your account to keep the ${c}.</b> Pick a player name and it's yours.</p><button class="btn main" data-do="badge">Finish my account</button>`,
