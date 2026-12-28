@@ -2,10 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Every account together, in a day, so a busy day can't use up the month's AI. */
-const PICTURES_A_DAY = 80;
 const WAIT_MS = 60_000;
 const NOT_NOW = "The Wizard can't draw right now. Your credit is still yours.";
+const RESTING = {
+  day: "The Wizard has drawn all he can today. Your credit is still yours. Try again tomorrow, or pick a look here.",
+  month: "The Wizard has drawn all he can for now. Your credit is still yours. Pick a look here, or use your own picture.",
+};
 
 const credits = async (what: "my_ai_credits" | "take_ai_credit" | "return_ai_credit", user: string): Promise<number> => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -54,11 +56,14 @@ export const drawPiece = createServerFn({ method: "POST" })
     if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", left: null };
     const left = await credits("take_ai_credit", context.userId);
     if (left < 0) return { ok: false, error: "You've used your free credits.", left: 0 };
-    let pictures: string[] = [];
+    let pictures: string[] = [], why = NOT_NOW;
     try {
-      const { withinLimit } = await import("@/lib/rate-limit.server");
+      const { takeMakerAi } = await import("@/lib/maker-ai.server");
       const key = process.env.LOVABLE_API_KEY;
-      if (key && (await withinLimit("piece-drawings", PICTURES_A_DAY, 86_400))) {
+      const may = key ? await takeMakerAi("drawing") : "unknown";
+      if (may === "day" || may === "month") why = RESTING[may];
+      // An ask that brought no picture still counts, because it may have cost something.
+      if (key && may === "ok") {
         const both = await Promise.allSettled([drawOne(key, data.text, 0), drawOne(key, data.text, 1)]);
         pictures = both.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
         for (const r of both) if (r.status === "rejected") console.warn("[wizard] drawing failed:", (r.reason as Error).message);
@@ -67,5 +72,5 @@ export const drawPiece = createServerFn({ method: "POST" })
       console.warn("[wizard] drawing failed:", (e as Error).message);
     }
     if (pictures.length) return { ok: true, pictures, left };
-    return { ok: false, error: NOT_NOW, left: await credits("return_ai_credit", context.userId) };
+    return { ok: false, error: why, left: await credits("return_ai_credit", context.userId) };
   });

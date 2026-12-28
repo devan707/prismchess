@@ -42,3 +42,38 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.my_ai_credits(uuid), public.take_ai_credit(uuid), public.return_ai_credit(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_ai_credits(uuid), public.take_ai_credit(uuid), public.return_ai_credit(uuid) TO service_role;
+
+-- What every player together asks of the AI in the piece maker, a day at a time, so it can't run up
+-- a bill. Its own table, because the one for form limits forgets what is older than two days.
+CREATE TABLE IF NOT EXISTS public.ai_use (
+  what text NOT NULL,
+  day date NOT NULL,
+  uses integer NOT NULL DEFAULT 0 CHECK (uses >= 0),
+  PRIMARY KEY (what, day)
+);
+ALTER TABLE public.ai_use ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.ai_use FROM anon, authenticated;
+GRANT ALL ON public.ai_use TO service_role;
+
+-- Counts one use, or says which limit is reached: 'day', or 'month' for the last 30 days.
+-- An ask that was turned away isn't counted.
+CREATE OR REPLACE FUNCTION public.take_ai_use(_what text, _day_max integer, _month_max integer DEFAULT NULL)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE
+  today date := (now() AT TIME ZONE 'utc')::date;
+  in_day integer;
+  in_month integer;
+BEGIN
+  -- One at a time, so two asks at once can't both take the last one.
+  PERFORM pg_advisory_xact_lock(hashtext('ai_use:' || _what));
+  SELECT COALESCE(sum(uses), 0), COALESCE(sum(uses) FILTER (WHERE day = today), 0) INTO in_month, in_day
+    FROM public.ai_use WHERE what = _what AND day > today - 30;
+  IF _month_max IS NOT NULL AND in_month >= _month_max THEN RETURN 'month'; END IF;
+  IF in_day >= _day_max THEN RETURN 'day'; END IF;
+  INSERT INTO public.ai_use AS u (what, day, uses) VALUES (_what, today, 1)
+    ON CONFLICT (what, day) DO UPDATE SET uses = u.uses + 1;
+  RETURN 'ok';
+END $$;
+
+REVOKE ALL ON FUNCTION public.take_ai_use(text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.take_ai_use(text, integer, integer) TO service_role;

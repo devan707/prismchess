@@ -306,13 +306,18 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     try {
       const idea = begun ? undefined : ideaFor(text);
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
+      let resting = false;
       if (!spell) {
         const was = begun ? { structure, lines, name } : undefined;
         try {
           const res = await cast({ data: { text, was } });
-          if (res.ok) spell = res.spell;
+          if (res.ok) spell = res.spell; else resting = !!res.resting;
         } catch { /* The plain reader has a go. */ }
         spell ??= readWish(text, was);
+      }
+      if (!spell && resting) {
+        setSaid({ you: text, title: "The Wizard is resting until tomorrow", line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just below." });
+        return;
       }
       if (!spell) {
         setSaid({ you: text, title: "I couldn't read that one", line: begun ? "Say it in other words, like \"freeze a piece beside it every 3 turns\"." : "Say what it does, like \"a spider that freezes pieces beside it\"." });
@@ -338,6 +343,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named || "piece"}`,
         line: spell.missing ? (onUse ? "Here's the closest I can make." : "Here's the closest I can make. I'll pass your wish on when you save it.")
           : about ? `${plainLine(about, { name: named })} How long should it rest?`
+          : resting ? "The Wizard is resting until tomorrow, so this is a simple guess. Tap any word to change it."
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined) : "Try it. Tap any word to change it, or tell me.",
         ask: spell.ask,
       });
