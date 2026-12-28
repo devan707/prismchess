@@ -1,0 +1,244 @@
+import { expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { DUNGEONS } from "../src/quests/frame/dungeons.js";
+import { BUILTIN_GAMES } from "@/game/library";
+import { oursOf } from "@/lib/ours";
+import { builtinPost, pageOf } from "@/lib/post";
+import { QUESTS } from "@/quests/quests";
+import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
+import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
+import { YARD } from "../src/quests/frame/yard.js";
+
+const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
+const ids = QUESTS.map((q) => q.id);
+/** A made-up story as long as wanted, going round the quests there are. */
+const story = (n: number, open: number[] = [], cols: (number | undefined)[] = []): Chapter[] =>
+  Array.from({ length: n }, (_, i) => [...(open.includes(i) ? [{ open: true } as const] : []), { quest: ids[i % ids.length], picture, col: cols[i] }]).flat().concat(open.includes(n) ? [{ open: true }] : []) as Chapter[];
+
+test("every realm has its quests, its own page and a picture to share", () => {
+  for (const r of REALMS) {
+    expect(questsIn(r).length).toBeGreaterThan(0);
+    expect(existsSync(`public${r.share}`)).toBe(true);
+    expect(r.cover && r.country).toBeTruthy();
+  }
+  // Nothing names a chapter that isn't in the game yet.
+  expect(questsIn(REALMS[0]).every((q) => ids.includes(q.id))).toBe(true);
+});
+
+test("a map grows with its list, and nothing leaves the country", () => {
+  let last = 0;
+  for (let n = 1; n <= 9; n++) {
+    const m = mapOf({ story: story(n) });
+    expect(m.stops.length).toBe(n);
+    expect(m.legs.length).toBe(n - 1);
+    expect(m.rows).toBeGreaterThan(last);
+    last = m.rows;
+    for (const [c, r] of m.legs.flat()) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThan(COLS); expect(r).toBeLessThan(m.rows); }
+  }
+});
+
+test("the path is a king's walk from door to door, wherever the quests stand", () => {
+  for (let a = 0; a < COLS; a++) for (let b = 0; b < COLS; b++) for (const open of [[], [1]]) {
+    const { stops, legs } = mapOf({ story: story(2, open, [a, b]) });
+    const walk = [[stops[0].col, stops[0].row], ...legs[0], [stops[1].col, stops[1].row]];
+    for (let i = 1; i < walk.length; i++) {
+      const across = Math.abs(walk[i][0] - walk[i - 1][0]), up = walk[i][1] - walk[i - 1][1];
+      expect(Math.max(across, Math.abs(up))).toBe(1);
+      expect(up).toBeGreaterThanOrEqual(0);
+    }
+    expect(new Set(walk.map(String)).size).toBe(walk.length);
+  }
+});
+
+test("fog lies where the story is open, between the quests and never over a door", () => {
+  const m = mapOf({ story: story(3, [2]) });
+  expect(m.fog.length).toBe(1);
+  expect(m.fog[0].from).toBeGreaterThan(m.stops[1].row);
+  expect(m.fog[0].to).toBeLessThan(m.stops[2].row);
+  expect(mapOf({ story: story(2, [2]) }).fog[0].from).toBeGreaterThan(mapOf({ story: story(2, [2]) }).stops[1].row);
+  expect(mapOf({ story: story(3) }).fog).toEqual([]);
+});
+
+test("a quest that isn't in the game yet is left out, and the rest closes up", () => {
+  const with_ = [...story(1), { quest: "not-yet", picture }, { open: true as const }, ...story(1)];
+  expect(mapOf({ story: with_ }).stops.length).toBe(2);
+  expect(mapOf({ story: with_ })).toEqual(mapOf({ story: [...story(1), { open: true }, ...story(1)] }));
+});
+
+test("the prism fills with every quest won, and never all the way while there's more to come", () => {
+  const closed = { story: story(1) }, open = { story: story(1, [1]) };
+  expect([lightOf(closed, []), lightOf(closed, [ids[0]])]).toEqual([0, 1]);
+  expect(isOpen(open)).toBe(true);
+  expect(lightOf(open, [ids[0]])).toBe(0.5);
+  expect(lightOf(open, ["someone-else"])).toBe(0);
+});
+
+test("quests open one by one, on a win in the one before, and a free one is open to all", () => {
+  const [a] = ids, b = ids[1] ?? "b";
+  const q = (quest: string, free?: true) => ({ quest, picture, free }) as Chapter;
+  if (ids[1]) {
+    const inOrder = { story: [q(a), { open: true } as const, q(b)] };
+    expect(waitsFor(inOrder, a, [])).toBeUndefined();
+    expect(waitsFor(inOrder, b, [])?.id).toBe(a);
+    expect(waitsFor(inOrder, b, [a])).toBeUndefined();
+    // What somebody won or began while it was free stays theirs.
+    expect(waitsFor(inOrder, b, [b])).toBeUndefined();
+    expect(waitsFor(inOrder, b, [], [b])).toBeUndefined();
+    expect(waitsFor({ story: [q(a), q(b, true)] }, b, [])).toBeUndefined();
+    // A free one doesn't hold up the next.
+    expect(waitsFor({ story: [q(a, true), q(b)] }, b, [])).toBeUndefined();
+  }
+  // One that isn't in the game yet can't hold anything up.
+  expect(waitsFor({ story: [q("not-yet"), q(a)] }, a, [])).toBeUndefined();
+});
+
+test("Dungeon Raid stays open to everyone", () => {
+  expect(closedBy("dungeon-raid", [])).toBeUndefined();
+});
+
+test("every realm and every quest has one card, a realm right before its first quest", () => {
+  const ids = cardsInOrder().map((c) => c.id);
+  expect([...ids].sort()).toEqual([...REALMS, ...QUESTS].map((x) => x.id).sort());
+  for (const r of REALMS) expect(ids[ids.indexOf(r.id) + 1]).toBe(questsIn(r)[0].id);
+});
+
+test("a realm can be liked and talked about like a quest, and leads to its map", () => {
+  const dir = "supabase/migrations";
+  const sql = readdirSync(dir).map((f) => readFileSync(`${dir}/${f}`, "utf8")).filter((s) => s.includes("INSERT INTO public.builtin_games")).join("\n");
+  for (const r of REALMS) {
+    expect(sql).toContain(`('${r.id}')`);
+    expect(oursOf(r.id)).toEqual({ id: r.id, name: r.name, description: r.line });
+    expect(pageOf(builtinPost(r))).toBe(`/realms/${r.id}`);
+    expect([...BUILTIN_GAMES, ...QUESTS].some((g) => g.id === r.id)).toBe(false); // one id, one thing
+  }
+});
+
+test("some story lies between two quests, comes up once the one before it is won, and holds nothing up", () => {
+  const r = REALMS[0], { tales, stops, legs } = mapOf(r);
+  for (const t of tales) {
+    const to = stops.findIndex((s) => s.quest === t.before), from = stops[to - 1];
+    expect(taleAfter(r, t.tale)?.id).toBe(from.quest);
+    expect(waitsFor(r, t.before, [from.quest])).toBeUndefined();
+    expect(t.row).toBeGreaterThan(from.row);
+    expect(t.row).toBeLessThan(stops[to].row);
+    // Beside the path, never on it.
+    for (const [c, row] of legs[to - 1]) if (Math.abs(row - t.row) < 3) expect(Math.abs(c - t.col)).toBeGreaterThanOrEqual(2);
+  }
+  for (const t of [...tales.map((x) => x.tale), r.beginning!]) expect((TALES as Record<string, { cards: unknown[] }>)[t].cards.length).toBeGreaterThan(0);
+});
+
+test("every story card has a painting that's in the game, short words, and somebody known to say them", () => {
+  const files = new Set(readdirSync("src/quests/frame/img").map((f) => f.replace(/\.\w+$/, "")));
+  for (const p of Object.values(PAINTED)) expect(files.has(p.file)).toBe(true);
+  const cards: Card[] = [];
+  const dig = (x: unknown): void => {
+    if (Array.isArray(x)) return x.forEach(dig);
+    if (!x || typeof x !== "object") return;
+    if ("lines" in x) return void cards.push(x as Card);
+    Object.values(x).forEach(dig);
+  };
+  dig(TALES);
+  expect(cards.length).toBeGreaterThan(20);
+  for (const c of cards) {
+    if (c.pic) expect(PAINTED[c.pic]).toBeTruthy();
+    for (const [who, say = ""] of c.lines) {
+      expect(who === SCENE || who === QUIET || who in SPEAKERS).toBe(true);
+      expect(say.length).toBeLessThan(75);
+      expect(say).not.toMatch(/[—–]|prince\b/);
+    }
+  }
+});
+
+test("a fallen hero never speaks, and a tale still has something to show", () => {
+  const raid = TALES["dungeon-raid"] as { fell: unknown }, gate = TALES["the-gate"] as { won: unknown };
+  const heroes = ["princess", "warrior", "wizard"];
+  for (const tale of [raid.fell, gate.won]) for (let n = 0; n < 7; n++) {
+    const gone = heroes.filter((_, i) => n & (1 << i)), cards = cardsFor(tale, gone);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const c of cards) for (const [who] of c.lines) expect(gone).not.toContain(who);
+  }
+});
+
+test("nobody in Dungeon Raid hints that the king could get back up or be saved", () => {
+  const { start, ...after } = TALES["dungeon-raid"] as Record<string, unknown>;
+  expect(JSON.stringify([start, after])).not.toMatch(/get(s)? back up|save him|free him|isn't dead|turned/i);
+});
+
+test("the beginning gives nobody a reason to doubt the king's brother", () => {
+  const { cards, film } = TALES.beginning, said = JSON.stringify([cards, film]);
+  expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
+  // He's trusted, and he rides along. The last card is the two of them riding out.
+  expect(said).toContain("The king trusted his brother to guard it.");
+  expect(cards.map((c) => c.pic)).toEqual(["noon", "yard", "yard-queen", "yard-princess", "yard-warrior", "yard-ride"]);
+  expect(cards.some((c) => c.past)).toBe(false);
+  // Before the goodbyes it's clear where they're going, and that both of them go.
+  expect(JSON.stringify(cards[0])).toMatch(/ride with me, brother.*dragon to slay.*I'll bring the dark one/);
+  // Between the beginning and the campfire nobody says a word against him either.
+  expect(JSON.stringify([TALES["the-escape"], TALES["the-road"]])).not.toMatch(/uncle|brother|raven/i);
+});
+
+test("a look back is told from now and comes back to now, and the king's is the same whoever is left", () => {
+  const fell = (TALES["dungeon-raid"] as { fell: { without: Record<string, Card[]>; cards: Card[] } }).fell, ways = [fell.cards, ...Object.values(fell.without)];
+  for (const cards of [TALES.campfire.cards, ...ways]) { expect(cards[0].past).toBeFalsy(); expect(cards.at(-1)!.past).toBeFalsy(); expect(cards.some((c) => c.past)).toBe(true); }
+  expect(new Set(ways.map((cards) => JSON.stringify(cards.filter((c) => c.past)))).size).toBe(1);
+  expect(ways.length).toBe(3);
+  expect(TALES.campfire.cards.find((c) => c.pic === "wall")!.past).toBe(true);
+});
+
+test("nothing tells who the Lich King is before he falls", () => {
+  const raid = TALES["dungeon-raid"] as { start: Card[] }, dungeon = DUNGEONS.find((d) => d.id === "dungeon-raid") as unknown as { told: unknown };
+  const before = JSON.stringify([TALES.beginning, TALES["the-escape"], TALES["the-road"], TALES.campfire, TALES["the-gate"], raid.start, dungeon.told]);
+  expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"still|"mask|raid-f|at-the-gate|in-the-dark|made-to-guard|coming home|Guard it for me/);
+  expect(JSON.stringify(raid.start.map((c) => c.lines))).not.toMatch(/king|father|majesty|brother|\bman\b/i);
+});
+
+test("a realm's story counts as begun from its own quests, not from one that can be played without it", () => {
+  const realm = REALMS.find((r) => r.id === "dark-prism")!;
+  expect(TALES[realm.beginning!]).toBeDefined();
+  expect(storyBegun(realm, [])).toBe(false);
+  expect(storyBegun(realm, ["dungeon-raid"], ["dungeon-raid"])).toBe(false);
+  expect(storyBegun(realm, ["the-escape"])).toBe(true);
+  expect(storyBegun(realm, [], ["the-escape"])).toBe(true);
+});
+
+test("a story that came up isn't told again in the same visit, even where the browser keeps nothing", () => {
+  expect(taleSeen("made-up")).toBe(false);
+  rememberSeen("made-up");
+  expect(taleSeen("made-up")).toBe(true);
+});
+
+test("the practice yard teaches the Warrior's taps with one thing to tap at a time, and nothing in it hints at what comes", () => {
+  const steps = TALES.beginning.yard!, taps = steps.filter((s) => "say" in s) as { say: string }[];
+  expect(taps.length).toBe(3);
+  for (const s of taps) { expect(s.say.length).toBeLessThan(50); expect(s.say).not.toMatch(/[—–.]$/); }
+  // The Warrior is the only one you play. Nobody walks onto somebody, or further than the Warrior goes in the levels.
+  const at = structuredClone(YARD);
+  const walk = (who: string, to: [number, number]) => {
+    expect(Math.max(Math.abs(to[0] - at[who][0]), Math.abs(to[1] - at[who][1]))).toBe(2);
+    for (const [other, there] of Object.entries(at)) if (other !== who) expect(String(there)).not.toBe(String(to));
+    at[who] = to;
+  };
+  for (const s of steps) {
+    if ("tap" in s) expect(s.tap).toBe("warrior");
+    if ("strike" in s) { expect(s.strike).toBe("king"); expect(Math.max(Math.abs(at.king[0] - at.warrior[0]), Math.abs(at.king[1] - at.warrior[1]))).toBe(1); }
+    if ("go" in s) walk("warrior", s.go);
+    if ("walks" in s) { expect(s.walks).toBe("king"); walk("king", s.to); }
+  }
+  // The king ends up beside his brother, whose window the first card is painted at.
+  expect(Math.abs(at.king[0] - at.brother[0]) + Math.abs(at.king[1] - at.brother[1])).toBe(1);
+  // The light goes after the joke and before somebody says how early it is, and the king goes to his brother when he's called.
+  const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "walks" in s ? "walks" : "")).filter(Boolean);
+  expect(said).toEqual(["Father, you let him win.", "Did I?", "dusk", "It's barely past noon.", "Brother, come and see this.", "walks"]);
+  // Everybody who speaks has a painted face, and is called what they are, there and on the cards that follow.
+  const names = TALES.beginning.names!;
+  for (const s of steps) if ("who" in s) expect(existsSync(new URL(`../src/quests/frame/img/who-${s.who}.webp`, import.meta.url))).toBe(true);
+  expect(["princess", "king", "warrior", "brother"].map((n) => names[n])).toEqual(["The princess", "The king", "The Warrior", "The king's brother"]);
+  expect(JSON.stringify(steps)).not.toMatch(/lich|mask|raven|dark prism|serve/i);
+});
+
+test("somebody who played the yard begins The Escape's practice with one tap less, and everybody else keeps the whole step", () => {
+  const first = (DUNGEONS as any[]).find((d) => d.id === "the-escape").intro[0];
+  expect(first.say).toMatch(/Tap him, then/);
+  expect(first.knew).toMatch(/^You're the Warrior\. Tap /);
+  expect(first.knew.length).toBeLessThanOrEqual(first.say.length);
+});

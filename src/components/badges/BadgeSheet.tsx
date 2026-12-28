@@ -6,6 +6,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@
 import { useBackCloses } from "@/hooks/useBackCloses";
 import type { Badge, BadgeGroup } from "@/lib/badges";
 import secret from "@/assets/badges/secret.webp";
+import { QUESTS } from "@/quests/quests";
 
 export interface OpenBadge {
   badge: Badge;
@@ -23,7 +24,7 @@ const WAY: Partial<Record<BadgeGroup, { to: string; label: string }>> = {
   Playing: { to: "/lobby", label: "Play a game" },
   Making: { to: "/create", label: "Make something" },
   Community: { to: "/discover", label: "Open Community" },
-  Quests: { to: "/quests/dungeon-raid", label: "Start the raid" },
+  Quests: { to: "/lobby", label: "Play a quest" },
   Limited: { to: "/lobby", label: "Play a game" },
   Secret: { to: "/lobby", label: "Play a game" },
 };
@@ -34,7 +35,8 @@ export function BadgeSheet({ open: it, onClose }: { open: OpenBadge | null; onCl
   useBackCloses(!!it, onClose);
   if (!it) return null;
   const { badge, have, progress, theirs } = it;
-  const way = badge.id === "found-a-bug" ? BUG : WAY[badge.group];
+  const quest = badge.group === "Quests" ? QUESTS.find((q) => badge.id.startsWith(`${q.id}-`)) : undefined;
+  const way = badge.id === "found-a-bug" ? BUG : quest ? { to: `/quests/${quest.id}`, label: `Play ${quest.name}` } : WAY[badge.group];
   const more = !have && !hidden(it) && progress && progress.goal > 1 ? progress : null;
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>

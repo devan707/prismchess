@@ -1,0 +1,81 @@
+import { PAINTED, SCENE, SPEAKERS } from "./tales.js";
+
+// Shows story cards and painted films, in a quest and on the map. It only needs an element to fill.
+// art: the address of a painting, by its file name. calm: nothing moves.
+
+/** Where the camera looks on a 1080x1350 painting: centre x and y, and how close. */
+const FRAMED = ([x, y, z]) => { const cap = (v) => Math.max(-.5 + .5 / z, Math.min(.5 - .5 / z, v)); return `scale(${z}) translate(${cap(.5 - x / 1080) * 100}%,${cap(.5 - y / 1350) * 100}%)`; };
+const ONWARD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7"/></svg>`;
+/** A quest's own opening names its files by number (see opening in dungeons.js). */
+const painted = (pic) => PAINTED[pic] ?? { file: `open-${pic}` };
+/** The paintings some cards need, so they can be fetched ahead. */
+export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[painted(c.pic).file]).filter(Boolean))];
+
+/** Plays the cards one line at a time, a tap for each. Resolves when they're over, and says whether they were skipped.
+ *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. names: what everybody is called. */
+export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0, names = SPEAKERS }) {
+  return new Promise((done) => {
+    const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
+    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words" aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div><button class="st-skip">Skip</button></div>`;
+    const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), next = box.querySelector(".st-next");
+    let past = false;
+    let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
+    const ahead = paintings(cards, art).map((src) => { const p = new Image(); p.src = src; return p; });
+    const end = (skipped = false) => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(skipped); };
+    const paint = (name, was) => {
+      const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
+      const old = [...pics.children], img = document.createElement("img"), slow = was !== past || p.takes; img.alt = ""; img.src = src; if (past) img.className = "st-past"; pics.append(img);
+      const from = p.from ?? [540, 675, 1.02], to = p.to ?? [540, 640, 1.12];
+      if (calm || !img.animate) { img.style.transform = FRAMED(from); for (const o of old) o.remove(); return; }
+      img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: p.takes ?? 14000, easing: p.takes ? "ease-in-out" : "ease-out", fill: "both" });
+      if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: slow ? 1300 : 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
+    };
+    const step = () => {
+      clearTimeout(timer); if (++at >= beats.length) return end(); since = Date.now();
+      const { card, line: [who, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
+      const quiet = !say, last = at === beats.length - 1;
+      words.innerHTML = ""; words.className = `st-words${who === SCENE ? " st-scene" : ""}${card.title ? " st-end" : ""}`;
+      const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; words.append(e); };
+      if (card.title) add("h2", card.title); if (names[who]) add("b", names[who]); if (say) add("p", say);
+      if (!calm && words.animate && !quiet) words.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
+      next.setAttribute("aria-label", last ? "Go on" : "Next"); if (sound) hear(sound);
+      if (quiet) timer = setTimeout(step, painted(card.pic).takes ? painted(card.pic).takes - 300 : last && card.pic ? 2600 : 1900);
+    };
+    /** A tap that comes with the last one doesn't throw away a line nobody has read. */
+    const go = () => { if (Date.now() - since > 260) step(); };
+    function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(true); } else if (e.key === "ArrowRight") go(); }
+    document.addEventListener("keydown", key, true);
+    box.onclick = (e) => (e.target.closest(".st-skip") ? end(true) : go());
+    steer?.(() => { if (at < 1) return false; at -= 2; step(); return true; });
+    step(); next.focus({ preventScroll: true });
+  });
+}
+
+/** A short painted film: pictures the camera drifts over, a line for each, then the name. Skip is there from the start.
+ *  It ends by itself, and waits while the page is out of sight. tape: its music, an Audio or nothing.
+ *  Says whether it was skipped. */
+export async function playFilm(root, film, name, { art, tape = null }) {
+  const src = (q) => art[painted(q.pic).file], ends = (i) => film.shots[i + 1]?.at ?? film.title;
+  root.innerHTML = `<div class="st st-film"><div class="st-reel">${film.shots.map(() => `<img alt="">`).join("")}<i></i>${film.shots.map(() => "<p></p>").join("")}<h2></h2></div><button class="st-skip">Skip</button></div>`;
+  const box = root.firstChild, reel = box.firstChild, pics = [...reel.querySelectorAll("img")], says = [...reel.querySelectorAll("p")], head = reel.querySelector("h2"), all = [];
+  film.shots.forEach((q, i) => { pics[i].src = src(q); says[i].textContent = q.say; }); head.textContent = name;
+  let over = false, skipped = false, done; const ended = new Promise((r) => (done = r));
+  const look = () => { for (const a of all) document.hidden ? a.pause() : a.play(); document.hidden ? tape?.pause() : tape?.play()?.catch(() => {}); };
+  const end = () => { if (over) return; over = true; tape?.pause(); document.removeEventListener("visibilitychange", look); done(); };
+  box.onclick = (e) => { if (e.target.closest(".st-skip")) { skipped = !over; end(); } };
+  await Promise.race([Promise.all(pics.slice(0, 2).map((p) => p.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 2500)), ended]);
+  if (over) return skipped;
+  const run = (el, frames, from, to, how = {}) => all.push(el.animate(frames, { delay: from * 1000, duration: (to - from) * 1000, fill: "both", ...how }));
+  film.shots.forEach((q, i) => {
+    run(pics[i], [{ transform: FRAMED(q.from) }, { transform: FRAMED(q.to) }], q.at, ends(i) + (i < film.shots.length - 1 ? .55 : film.end - film.title)); run(pics[i], [{ opacity: 0 }, { opacity: 1 }], q.at, q.at + (i ? .55 : .7));
+    run(says[i], [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .88 }, { opacity: 0 }], q.at + .45, ends(i) - .05);
+  });
+  for (const el of [reel.querySelector("i"), head]) run(el, [{ opacity: 0 }, { opacity: 1 }], film.title - .15, film.title + .2);
+  run(reel, [{ opacity: 1 }, { opacity: 0 }], film.end - .5, film.end, { fill: "forwards" }); all.at(-1).onfinish = end;
+  tape?.play()?.catch(() => {}); // a phone that wants a tap first leaves it silent
+  document.addEventListener("visibilitychange", look); await ended;
+  for (const a of all) a.cancel();
+  return skipped;
+}
+/** The same story as cards, for somebody who has motion turned off. */
+export const filmAsCards = (film) => film.shots.map((q) => ({ pic: q.pic, lines: [[SCENE, q.say]] }));
