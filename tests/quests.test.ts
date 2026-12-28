@@ -439,6 +439,40 @@ const goes = (g: any, from: number, t: number) => { const m = D.moves(g).find((x
 const enemies = (g: any) => { const told = D.hunt(D.clone(g), []); D.play(g, D.moves(g)[0]); return told; };
 const pass = (g: any) => { D.play(g, D.moves(g).at(-1)); return enemies(g); };
 
+/** The open road with brush across it and dry grass in front of that. The Warrior carries the torch, and the Archer is behind him. */
+const dryRoad = (hunt: object = {}) => ({ ...quietRoad({ flame: 2, ...hunt }), map: OPEN.map((l, r) => (r === 13 ? "bbbbbbb" : r === 14 ? "::...::" : r === 12 ? "......." : l)) });
+const withTorch = (war: number, arc: number, hunt?: object) => { const g = D.start(dryRoad(hunt)); D.play(g, D.moves(g).find((m: number) => D.dec(m).to === on(17, 3) && D.dec(m).from === heroOn(g, D.WAR) && D.dec(m).mid < 0)); enemies(g); stand(g, D.WAR, war); stand(g, D.ARC, arc); return g; };
+const light = (g: any, s: number) => { const m = D.moves(g).find((x: number) => D.kindles(g, x) && D.dec(x).to === s); expect(m).toBeDefined(); return D.play(g, m); };
+
+test("dry brush blocks everybody until a hero with a torch lights it from the square beside it", () => {
+  const g = withTorch(on(14, 3), on(16, 3)), tos = (from: number) => D.moves(g).filter((m: number) => D.dec(m).from === from);
+  expect(tos(on(14, 3)).filter((m: number) => D.kindles(g, m)).map((m: number) => D.dec(m).to).sort()).toEqual([on(13, 2), on(13, 3), on(13, 4)]);
+  expect(tos(on(16, 3)).some((m: number) => D.kindles(g, m) || D.dec(m).to < on(14, 0))).toBe(false); // no torch, and nobody gets through or shoots through
+  const was = D.clone(g); light(g, on(13, 3)); expect(D.burning(g, on(13, 3))).toBe(true); expect(D.burning(was, on(13, 3))).toBe(false); // a clone keeps its own fire
+  expect(D.lamp(g, D.WAR)).toBeGreaterThan(0); expect(heroOn(g, D.WAR)).toBe(on(14, 3)); // he stays where he is, and keeps the torch
+});
+
+test("the fire goes one square further every turn, shows what's next first, burns down, and then the way is open", () => {
+  const g = withTorch(on(14, 3), on(16, 3)); light(g, on(13, 3)); expect(enemies(g).find((x: any) => x[0] === "spread")[1]).toEqual([]);
+  for (let reach = 1; reach <= 3; reach++) { const next = D.catches(g); expect(next).toContain(on(13, 3 - reach)); expect(next).toContain(on(13, 3 + reach)); if (reach > 1) expect(next).toContain(on(14, 3 - reach)); const told = pass(g); expect(told.find((x: any) => x[0] === "spread")[1]).toEqual(next); }
+  expect(D.thicket(g, on(13, 3))).toBe(false); for (let i = 0; i < 4; i++) pass(g); expect(D.cells.some((s: number) => D.thicket(g, s) || D.burning(g, s))).toBe(false); goes(g, on(14, 3), on(13, 3));
+});
+
+test("whoever stands in dry grass when the fire comes is lost, and the board says so a turn before", () => {
+  const g = withTorch(on(14, 3), on(14, 1)); light(g, on(13, 2)); enemies(g); expect([...D.threats(g)]).toEqual([on(14, 1)]); expect(D.over(g)).toBe(0);
+  const told = pass(g); expect(told.at(-1)).toEqual(["burn", on(14, 1), on(14, 1), "took"]); expect(D.over(g)).toBe(-1);
+});
+
+test("hounds stay away from flames, and one that stands in burning grass is gone", () => {
+  const g = withTorch(on(14, 4), on(17, 6)); stand(g, D.HOUND, on(12, 2)); light(g, on(13, 3)); expect(D.lit(g, on(12, 2))).toBe(true); expect(D.lit(g, on(12, 1))).toBe(false); enemies(g); expect(D.hounds(g).every((x: any) => !D.lit(g, x.s))).toBe(true);
+  const z = withTorch(on(14, 3), on(17, 6)); light(z, on(13, 2)); enemies(z); stand(z, D.HOUND, on(14, 1)); expect(pass(z).some((x: any) => x[0] === "gone" && x[1] === on(14, 1))).toBe(true); expect(D.hounds(z).length).toBe(0);
+});
+
+test("only Medium has brush, all of the road is behind it, and its words are only shown where there's a flame", () => {
+  for (const level of THREE_ROADS) { D.start(road, level); const has = D.FLOOR.map.some((l: string) => /[b:]/.test(l)); expect(has).toBe(level === "normal"); expect(!!D.FLOOR.hunt.flame).toBe(has); if (has) expect(D.FLOOR.map).toContain("bbbbbbb"); }
+  expect(road.dry.who.every((k: string) => road.words[k])).toBe(true);
+});
+
 test("the server accepts a road that was really won, on each level, and no other", () => {
   for (const level of THREE_ROADS) {
     expect(roads[level].length).toBeLessThan(MOST_MOVES);

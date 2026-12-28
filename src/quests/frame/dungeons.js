@@ -38,6 +38,7 @@
 //   t        a torch that burns from the start. u: one further up the road. Up to 30 together. Whoever steps on it takes it. It lights his square and the 8 around it. No hound goes in there
 //            or takes anybody there, and one that's caught in it backs away. Whoever carries it goes one square any way, like a king,
 //            and can't shoot, burst or use his shield. Instead of moving he can hand it to the hero beside him. h: a hound that's there from the start.
+//   b        dry brush: it blocks everybody until whoever carries a torch lights it from the square beside it. :  dry grass: it burns too, and whoever stands in it then is lost. See hunt.flame.
 //   held     on a thing: the letter of the enemy who has it. He stands on its square, and whoever takes him gets it back.
 //   gives    on a thing, "shield": the Warrior has no shield until he steps on it. by: the letter of the only hero who can pick it up. extra: you can win without it. got: what it says then.
 //   hunt     a pack that comes after you. Every hound comes one square closer on every enemy turn. Near enough, it crouches, and the turn after it jumps
@@ -49,6 +50,7 @@
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
 //      fuel   how many turns a torch burns. after: the same once the Wizard's light has come.
+//      flame  how many turns brush and grass burn, on a map that has them. Every enemy turn the fire goes one square further.
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
 //      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once. then, most: the same two after the Wizard's light.
 //      stay   how many hounds stay after the Wizard's light, stunned for `daze` turns. The others run off.
@@ -375,16 +377,16 @@ export const DUNGEONS = [
           "T..R...",
           "TTTT.TT",
           "TTTT.TT",
-          "...u..h",
-          "T..R...",
-          ".......",
-          "h...R.h",
-          "T......",
-          "...t...",
+          "T..u...",
+          ".h...h.",
+          "bbbbbbb",
+          "::...::",
+          "T:R..:.",
+          "h..t..h",
           "..A.W..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 11, after: 15, walk: 1, wait: 14, halt: 4, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6, jailer: { pace: 1, wake: 2, whistle: 4, pack: 6, calm: 5 } },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, flame: 2, fuel: 12, after: 15, walk: 1, wait: 14, halt: 4, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6, jailer: { pace: 1, wake: 2, whistle: 4, pack: 6, calm: 5 } },
       },
       hard: {
         map: [
@@ -439,10 +441,10 @@ export const DUNGEONS = [
     },
     clock: 8 * 60,
     prizes: { easy: "Bronze shield", normal: "Silver shield", hard: "Gold shield" },
-    tell: { easy: "13 turns a torch. Unlimited take backs.", normal: "11 turns a torch, and more hounds. 2 take backs.", hard: "Fewer torches, 8 turns each. 8 minute clock, no take backs." },
+    tell: { easy: "13 turns a torch. Unlimited take backs.", normal: "12 turns a torch, more hounds, dry brush. 2 take backs.", hard: "Fewer torches, 8 turns each. 8 minute clock, no take backs." },
     menu: {
       easy: "On Easy your first torches burn for 13 turns, and you can take back as often as you like.",
-      normal: "On Medium your first torches burn for only 11 turns, and more hounds come. You get 2 take backs a game.",
+      normal: "On Medium your first torches burn for only 12 turns, more hounds come, and dry brush blocks the road. You get 2 take backs a game.",
       hard: "On Hard there are fewer torches, and the first ones burn for only 8 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
     },
     // The first steps, on the board called first above.
@@ -470,6 +472,9 @@ export const DUNGEONS = [
       "The bridge is the Wizard's light, so get all three across, and him last.",
     ],
     whoLater: ["wiz"],
+    dry: { who: ["brush", "grass"], guide: [ // only on a level whose hunt has a flame
+      "Dry brush blocks the road, for the hounds too. Stand beside it with a torch and tap it to set it on fire. That takes a turn.",
+      "The fire goes 1 square further every turn, through brush and dry grass. The squares that glow orange burn next, so don't be there. Once it has burned down, the way is open."] },
     who: ["war", "arc", "hound", "ske", "bow", "torch", "shield", "door"],
     words: {
       war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", bare: "Up to 2 steps a turn. The jailer has his shield.", lines: [
@@ -504,6 +509,17 @@ export const DUNGEONS = [
         "It never goes into the light of a torch, and it can't take anybody who stands in it. If the light reaches it, it backs away.",
         "The shield stops it too, and that stuns it for 2 turns.",
         "Any of your heroes can take it. If you get far enough away, it loses you."] },
+      brush: { name: "Dry brush", short: "Nobody gets through. Light it with a torch from the square beside it.", lines: [
+        "Nobody gets through dry brush, and no hound does either.",
+        "Stand beside it with a torch and tap it to set it on fire. That takes a turn.",
+        "The fire goes 1 square further every turn, through brush and dry grass. Where it has burned down, the way is open."] },
+      grass: { name: "Dry grass", short: "Walk through it, but get off when it glows orange. Then it burns.", lines: [
+        "Anybody can walk through dry grass.",
+        "When there's a fire on a square next to it, it glows orange and burns next turn. Whoever still stands there then is lost."] },
+      blaze: { name: "Fire", short: "Nobody gets through until it burns down. Squares that glow orange burn next.", lines: [
+        "Nobody gets through the flames, and no hound comes next to them.",
+        "It goes 1 square further every turn, through brush and dry grass. The squares that glow orange burn next.",
+        "A square burns down in 2 or 3 turns, and then the way is open."] },
       torch: { name: "Torch", short: "Step on it to take it. No hound goes into its light.", cold: "The wind blew it out.", held: "The number is how many turns it still burns.", burns: "Yours goes out in $N. The next one is up the road.", lines: [
         "Any hero takes a burning torch by stepping on it. That ends your turn, and from then on that hero carries it.",
         "It lights that square and every square around it. No hound goes in there or takes anybody there.",
