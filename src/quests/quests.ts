@@ -83,8 +83,20 @@ export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
 
 const wonHere = (quest: string) => `pc:won:${quest}`;
 /** A win counts for the story right away on this device, whatever becomes of its badge. */
-export function rememberWon(quest: string) {
-  try { localStorage.setItem(wonHere(quest), "1"); } catch { /* storage blocked */ }
+export function rememberWon(quest: string, level: Level) {
+  try {
+    const before = (localStorage.getItem(wonHere(quest)) ?? "").split(",");
+    localStorage.setItem(wonHere(quest), [...new Set([...before, level])].filter(Boolean).join());
+  } catch { /* storage blocked */ }
+}
+/** The badge ids this device saw being won, for when the account can't be reached. */
+export function badgesHere(): string[] {
+  try {
+    return QUESTS.flatMap((q) => {
+      const levels = (localStorage.getItem(wonHere(q.id)) ?? "").split(",");
+      return levelsOf(q.id).filter((l) => levels.includes(l)).map((l) => chestId(q.id, l));
+    });
+  } catch { return []; }
 }
 /** Does this player get the quest's story cards? */
 export function taleTold(quest: Quest, badges: readonly string[]): boolean {
