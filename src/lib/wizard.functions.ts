@@ -48,6 +48,9 @@ export const castSpell = createServerFn({ method: "POST" })
         prompt: `${was ? `The piece now: ${JSON.stringify({ name: was.name, structure: was.structure, lines: was.lines.map(({ k, v }) => ({ k, v })) })}\n` : ""}The player's wish: ${JSON.stringify(data.text)}`,
         maxOutputTokens: 1200,
         temperature: 0.3,
+        // The plain reader answers when he can't, so nobody waits long for that.
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(20_000),
       });
       const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
       const spell = checkSpell(JSON.parse(json));

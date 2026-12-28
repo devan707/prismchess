@@ -1777,7 +1777,8 @@ function followUp(state: GameState, m: Move, board: Board): number | undefined {
   const at = went ? m.to : m.from;
   const p = board[at.r]?.[at.c];
   if (!p || p.id !== m.piece.id || p.color !== m.piece.color || p.raisedOnce || p.frozen) return undefined;
-  const next: GameState = { ...state, board };
+  // What it just did counts, so a first move it still had is over.
+  const next: GameState = { ...state, board, history: [...state.history, m] };
   if (went && crossesAura(next, m)) return undefined;
   if (m.kind === "powerFire" && list[m.ability ?? 0]?.when === "before")
     return pseudoMovesFrom(next, at).some((x) => !x.kind && !armourStops(next, x)) ? -1 : undefined;

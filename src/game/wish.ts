@@ -89,6 +89,8 @@ const NAMES: [RegExp, string][] = [
   [/\bpawns?\b/, "P"], [/\bknights?\b|\bhorses?\b/, "N"], [/\bbishops?\b/, "B"], [/\brooks?\b/, "R"], [/\bqueens?\b/, "Q"],
   [/\barchers?\b/, "A"], [/\bdragons?\b/, "D"], [/\bbarricades?\b/, "X"], [/\bnecromancers?\b/, "M"], [/\bshape\s?shifters?\b/, "S"], [/\bassassins?\b/, "Z"],
 ];
+/** What it builds or leaves, in words for a Barricade. */
+const WALLS = /\b(walls?|barriers?|fences?|rocks?|boulders?|stones?|bricks?|roadblocks?)\b/;
 const LIKE: [RegExp, string][] = [[/\bkings?\b/, "K"], ...NAMES.slice(0, 5)];
 const NUMBER: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20 };
 const digits = (t: string) => t.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\b(?=\s+(more\s+|other\s+)?(squares?|spaces?|tiles?|turns?|moves|rounds?|times))/g, (w) => String(NUMBER[w]));
@@ -161,7 +163,7 @@ function abilityIn(said: string): Line | null {
   if (hits !== t || /\bleaves?\b.*\bbehind\b/.test(t)) {
     const from = pieceIn(hits.length > 4 ? hits : t);
     if (/\bblows? up|explod/.test(t)) return null;
-    return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? "P" });
+    return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P") });
   }
   if (/\bcastl(e|es|ing)\b/.test(t)) return line("team", { then: "castle", who: who || "R" });
   if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(3, squaresIn(t)?.[1] ?? 3)), often: often ?? "3" });
@@ -185,7 +187,8 @@ function abilityIn(said: string): Line | null {
   }
   if (/\b(makes?|creates?|spawns?|summons?|builds?|lays?|places?|puts?|drops?|calls?|gives? birth|duplicates?|clones?)\b/.test(t)) {
     const self = /\b(copy|copies|more|another|clone|itself|duplicates?|clones?|bab(y|ies))\b/.test(t);
-    if (who || self) return line("place", { from: "new", when, what: who || SELF, far: reachIn(t, "next"), often: every(who === "P" ? "5" : "10") });
+    const what = who || (self ? SELF : WALLS.test(t) ? "X" : "");
+    if (what) return line("place", { from: "new", when, what, far: reachIn(t, "next"), often: every(who === "P" ? "5" : "10") });
   }
   if (/\b(blows? (itself )?up|explod(e|es)|self.?destructs?|kamikaze)\b/.test(t)) return line("attack", { hit: "self", when, often: "0" });
   if (/\b(shoots?|fires?|hits?|strikes?|burns?|blasts?|zaps?|attacks?|snipes?|spits?|breath(es)?|destroys?|kills?|takes?|grabs?|captures?|lightning|bombs?|cannon|laser|arrows?|stings?|smash(es)?)\b/.test(t)) {
@@ -228,11 +231,12 @@ const CANT = /\b(push(es)?|pulls?|drags?|invisible|hides?|poisons?|heals?|extra 
 /** A wish in plain words, or null when none of it could be read. */
 export function readWish(text: string, was?: Was): Spell | null {
   const t = digits(` ${text.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
-  const name = was ? t.match(/\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*[.!]?\s*$/)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
+  const name = was ? t.match(/\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*(?:[.,!;]|\band\b|\bthen\b|$)/)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
   const missing = CANT.test(t) ? text.trim() : undefined;
   if (was) return change(t, was, name, missing);
 
-  const structure = STILL.test(t) && !/\b(moves?|jumps?|slides?|walks?)\b(?! (my|a|your|through|past|over it))/.test(t);
+  // What it is stands before "that": a snail that leaves a wall is a snail.
+  const structure = STILL.test(t.split(/\b(?:that|which|who|whose)\b/)[0]) && !/\b(moves?|jumps?|slides?|walks?)\b(?! (my|a|your|through|past|over it))/.test(t);
   if (structure) {
     const does = stillIn(t);
     if (does) return { name, structure: true, lines: whole([does], true), missing };
