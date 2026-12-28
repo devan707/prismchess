@@ -503,7 +503,7 @@ export const DUNGEONS = [
         "It never goes into the light of a torch, and it can't take anybody who stands in it. If the light reaches it, it backs away.",
         "The shield stops it too, and that stuns it for 2 turns.",
         "Any of your heroes can take it. If you get far enough away, it loses you."] },
-      torch: { name: "Torch", short: "Step on it to take it. No hound goes into its light.", cold: "The wind blew it out.", held: "The number is how many turns it still burns.", lines: [
+      torch: { name: "Torch", short: "Step on it to take it. No hound goes into its light.", cold: "The wind blew it out.", held: "The number is how many turns it still burns.", burns: "Yours goes out in $N. The next one is up the road.", lines: [
         "Any hero takes a burning torch by stepping on it. That ends your turn, and from then on that hero carries it.",
         "It lights that square and every square around it. No hound goes in there or takes anybody there.",
         "The number is how many turns it still burns. When it's out, the hero moves the usual way again.",

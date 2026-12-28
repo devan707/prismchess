@@ -290,7 +290,7 @@ function draw() {
   drawClock(); $("foes").textContent = HUNT ? D.tale(V).n : D.cells.filter(s => V.b[s] > 3).length; if (HUNT) { $("foes").nextElementSibling.textContent = D.tale(V).n === 1 ? "hound" : "hounds"; } if (QUEST.wide) follow();
   { const n = backsLeft(), few = Number.isFinite(n) && !step; $("back").disabled = !step && (!past.length || !n); $("back").classList.toggle("gone", !BACKS[level] && !step); $("left").textContent = few ? String(n) : ""; $("back").setAttribute("aria-label", few ? `Take back, ${n} left` : "Take back"); } $("danger").setAttribute("aria-pressed", danger); $("level").textContent = NAME[level];
   const p = me >= 0 ? V.b[me] : 0, w = p ? wordsFor(p) : WORDS[looking ?? FIRST], carrying = p && held === me, daze = p ? dazed(V, me) : 0;
-  const other = p > 3 && RISE && D.was(V, me), pic = p ? picAt(V, me) : looking ?? FIRST, short = other ? w.turned.short : !p && RISE && pic === "door" ? D.held(V) ? toPull(V).length ? `Still to pull: ${toPull(V).map(nameOf).join(" and ")}. End a turn on a stone square.` : "All three chains are pulled." : w.short : RISE && p && p <= 3 && D.pulled(V, p) ? w.freed : p === D.WAR && (ESCAPE && !armed(V) || HUNT && !D.bears(V)) ? w.bare : !p && crossable(V) && w.mended ? w.mended : !p && looking === "torch" && w.cold && D.wind(V) && !mended(V) ? w.cold : p === D.HOUND && D.hounds(V).find(x => x.s === me)?.low ? w.low : guardOn(V, me) >= 0 && lost(V, guardOn(V, me)) ? w.search : guardOn(V, me) >= 0 && after(guardOn(V, me)) ? w.hunt : w.short;
+  const other = p > 3 && RISE && D.was(V, me), pic = p ? picAt(V, me) : looking ?? FIRST, short = other ? w.turned.short : !p && RISE && pic === "door" ? D.held(V) ? toPull(V).length ? `Still to pull: ${toPull(V).map(nameOf).join(" and ")}. End a turn on a stone square.` : "All three chains are pulled." : w.short : RISE && p && p <= 3 && D.pulled(V, p) ? w.freed : p === D.WAR && (ESCAPE && !armed(V) || HUNT && !D.bears(V)) ? w.bare : !p && crossable(V) && w.mended ? w.mended : !p && looking === "torch" && w.cold && D.wind(V) && !mended(V) ? w.cold : !p && HUNT && pic === "torch" && w.burns && fuel(V) && D.TORCHES.some(t => D.torch(V, t) >= 0) ? w.burns.replace("$N", turnsOf(fuel(V))) : p === D.HOUND && D.hounds(V).find(x => x.s === me)?.low ? w.low : guardOn(V, me) >= 0 && lost(V, guardOn(V, me)) ? w.search : guardOn(V, me) >= 0 && after(guardOn(V, me)) ? w.hunt : w.short;
   $("info").innerHTML = `${face(pic) || (ESCAPE && pic === "door" ? `<span class="thingpic gate"></span>` : "<span></span>")}<div><b>${other ? "Turned " : p > 7 ? "Raised " : ""}${other ? nameOf(other) : w.name}${carrying ? " with the chest" : ""}</b><span>${carrying ? "1 square a turn, any way. No powers while its hands are full." : D.lamp(V, p) ? `1 square a turn. ${turnsOf(D.lamp(V, p))} of light.` : daze ? `Stunned for ${daze} more turn${daze === 1 ? "" : "s"}. You can still take it.` : short}</span></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>`;
   drawPower(me); $("info").dataset.card = p ? PIC[D.kindOf(p)] : looking ?? FIRST;
   if (lesson) return drawLesson(); music(stage()); if (!won && !busy) $("say").textContent = step ? "Second step, or tap the Warrior to stay" : news === idle() && (tellPower() || tellRounds()) || news;
@@ -309,6 +309,8 @@ async function story(id, everybody) {
 }
 const wants = id => { if (TALE?.[id] && !heardOf.has(id) && !due.includes(id)) due.push(id); };
 /** 1 on the way in, 2 with the chest lifted, 3 once the dragon is there, 0 when it's over. */
+/** How long the longest burning torch in anybody's hand still burns. */
+const fuel = V => Math.max(...[1, 2, 3].map(p => D.lamp(V, p)));
 /** The first torch is nearly out. */
 const dying = V => [1, 2, 3].some(p => D.lamp(V, p) > 0 && D.lamp(V, p) <= 4);
 /** The heroes who still have to pull a chain, and what's left to do in a few words. */
@@ -350,7 +352,7 @@ function idleHunt() {
   if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}The hounds are coming. Take the torch`;
   if (!mended(G)) {
     if (!most) return "Take the torch, or the hounds will get you";
-    return most <= 4 ? `Your torch goes out in ${turnsOf(most)}` : D.NEXT < 0 || D.torch(G, D.NEXT) < 0 ? "Keep going up the road" : "Get both of you to the next torch";
+    return most <= 4 ? `Hurry up the road! Your torch goes out in ${turnsOf(most)}` : `Both of you, up the road! ${most} turns of light left`;
   }
   const here = D.cells.filter(s => G.b[s] && G.b[s] <= 3), near = here.reduce((a, b) => far(D.keep(G), a) <= far(D.keep(G), b) ? a : b, here[0]), bank = Math.max(...here.map(s => D.dist[D.DOOR][s])) <= 8, left = D.TORCHES.some(t => D.torch(G, t) >= 0);
   if (here.length === 1) return "Now bring the Wizard across";
@@ -388,14 +390,14 @@ let seenAt = ""; function follow() {
 /** Before the first move: up the road to the next torch, and back. */
 async function peek() {
   if (!HUNT || lesson || past.length || D.NEXT < 0) return; const mine = run; await wait(500); if (mine !== run || past.length || lesson || sel >= 0) return;
-  $("say").textContent = "Get to the next torch"; look(D.NEXT); await wait(2000); if (mine !== run || past.length || lesson) return; seenAt = ""; follow(); $("say").textContent = news;
+  $("say").textContent = "Get up here before your torch burns out"; look(D.NEXT); await wait(2600); if (mine !== run || past.length || lesson) return; seenAt = ""; follow(); $("say").textContent = news;
 }
 /** At the top and the bottom edge: who's outside the view. A tap slides there. */
 function edges() {
   const v = $("view"), u = v.scrollHeight / ROWS(), V = shown(), lows = new Set(D.hounds(V).filter(x => x.low).map(x => x.s));
   for (const [id, out] of [["up", s => ((s / WIDE | 0) + .6) * u < v.scrollTop], ["down", s => ((s / WIDE | 0) + .4) * u > v.scrollTop + v.clientHeight]]) {
     const b = $(id), list = D.cells.filter(s => V.b[s] && s !== D.DOOR && s !== D.keep(V) && out(s)), jailer = D.keep(V) >= 0 && mended(V) && out(D.keep(V)), hounds = list.filter(s => RISE ? V.b[s] > 3 : V.b[s] === D.HOUND), men = list.filter(s => V.b[s] <= 3), fire = D.TORCHES.filter(s => D.torch(V, s) >= 0 && out(s)).sort((a, c) => id === "up" ? c - a : a - c)[0]; b.hidden = !list.length && fire === undefined && !jailer || !!lesson; if (b.hidden) { b.dataset.of = ""; continue; }
-    const html = men.map(s => img(PIC[V.b[s]])).join("") + (fire !== undefined ? THING.burning.replace("<svg", `<svg class="far-torch"`) : "") + (jailer ? img("ske") : "") + (hounds.length ? `${img(RISE ? "ske" : "hound")}<b>${hounds.length}</b>` : ""); b.classList.toggle("hot", hounds.some(s => lows.has(s))); b.dataset.s = men[0] ?? fire ?? (jailer ? D.keep(V) : hounds[0]);
+    const html = men.map(s => img(PIC[V.b[s]])).join("") + (fire !== undefined ? THING.burning.replace("<svg", `<svg class="far-torch"`) + (id === "up" && fire === D.NEXT && !mended(V) && !men.length ? "<span>Next torch</span>" : "") : "") + (jailer ? img("ske") : "") + (hounds.length ? `${img(RISE ? "ske" : "hound")}<b>${hounds.length}</b>` : ""); b.classList.toggle("hot", hounds.some(s => lows.has(s))); b.dataset.s = men[0] ?? fire ?? (jailer ? D.keep(V) : hounds[0]);
     if (b.dataset.of !== html) { b.dataset.of = html; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${id === "up" ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7"}"/></svg>${html}`; b.setAttribute("aria-label", `${men.length ? "A hero" : fire !== undefined ? "The next torch" : jailer ? "The jailer" : `${hounds.length} ${RISE ? "soldier" : "hound"}${hounds.length > 1 ? "s" : ""}`} further ${id}. Go there`); }
   }
 }

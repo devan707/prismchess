@@ -225,7 +225,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 #men .prey:before{content:"";position:absolute;inset:-6%;border-radius:50%;box-shadow:0 0 0 3px #ff5a45,0 0 12px 4px #ff3b26;animation:breathe 1s ease-in-out infinite}
 #men .ping:before{content:"";position:absolute;inset:-20%;border-radius:50%;border:3px solid #ffe39a;animation:pinged .5s ease-out both}@keyframes pinged{from{scale:.5;opacity:1}to{scale:1.5;opacity:0}}
 /* Who's outside the view */
-.edge-of{position:absolute;z-index:6;left:50%;translate:-50% 0;display:flex;align-items:center;gap:3px;height:28px;padding:0 12px;border-radius:14px;border:1px solid #ffffff40;background:#0a171ae6;color:#fff;font:700 15px/1 system-ui,sans-serif}.edge-of[hidden]{display:none}.edge-of img{width:22px;height:22px;object-fit:contain}.edge-of svg{width:18px;height:18px}.edge-of .far-torch{width:24px;height:24px}#up{top:-17px}#down{bottom:-17px}.edge-of.hot{border-color:#ff5a45;box-shadow:0 0 10px #ff3b26}
+.edge-of{position:absolute;z-index:6;left:50%;translate:-50% 0;display:flex;align-items:center;gap:3px;height:28px;padding:0 12px;border-radius:14px;border:1px solid #ffffff40;background:#0a171ae6;color:#fff;font:700 15px/1 system-ui,sans-serif}.edge-of[hidden]{display:none}.edge-of img{width:22px;height:22px;object-fit:contain}.edge-of svg{width:18px;height:18px}.edge-of .far-torch{width:24px;height:24px}.edge-of span{font-size:13px;font-weight:600}#up{top:-17px}#down{bottom:-17px}.edge-of.hot{border-color:#ff5a45;box-shadow:0 0 10px #ff3b26}
 #power.pass{background:linear-gradient(#ffd98a,#f0a03c);color:#1b1206;border-color:#ffe7b0}
 #board:after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;background:#02060a;opacity:0;transition:opacity .5s}.dark #board:after{opacity:.82}.flash #board:after{background:#f4fbff;opacity:.35;transition:opacity .12s}
 /* The first torch is out: black, and their eyes */
@@ -241,7 +241,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .road:has(#toast.on) #say{opacity:0}
 @media (max-height:640px){.road{--w:min(100cqw - 12px,(100cqh - 12px)*7/8.5)}}
 @media (max-height:620px){.road #scene.mission .cast.cells{width:21dvh}.road #scene.mission .tale{margin:14px 0 8px}}
-@media (max-height:480px) and (orientation:landscape){.road .cast.cells{display:none}.road #scene.mission .tale{margin:0 0 4px}.road #bar{align-items:end}.road{--w:min(100cqw - 12px,100cqh - 12px)}#up,#down{left:auto;right:calc(100% + 12px);translate:none}#up{top:52px}#down{bottom:6px}}
+@media (max-height:480px) and (orientation:landscape){.road .cast.cells{display:none}.road #scene.mission .tale{margin:0 0 4px}.road #bar{align-items:end}.road{--w:min(100cqw - 12px,100cqh - 12px)}#up,#down{left:auto;right:calc(100% + 12px);translate:none}.edge-of span{display:none}.road #say{padding-right:72px}#up{top:52px}#down{bottom:6px}}
 .road #bar{padding-top:16px}.road #bar:has(#wait){grid-template-columns:.6fr .9fr 1.35fr .9fr}
 
 /* ---- In front of the gate: the same kind of board, 9 squares wide. The whole field is on the screen, unless its squares would get smaller than a finger ---- */
