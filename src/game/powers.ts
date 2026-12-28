@@ -370,7 +370,11 @@ export function abilitiesOf(def: PieceDef | undefined): Power[] {
   }
   return list;
 }
-export const traitOf = (def: PieceDef | undefined, does: Trait) => abilitiesOf(def).find((p) => p.does === does);
+export function traitOf(def: PieceDef | undefined, does: Trait): Power | undefined {
+  // Asked for every piece on every move, and most pieces have none.
+  if (!def || (!def.power && !def.abilities?.length)) return undefined;
+  return abilitiesOf(def).find((p) => p.does === does);
+}
 
 /** An attack that is always ready and that the piece makes instead of moving. It counts as one of its
  *  moves, so it gives check and has no button. */

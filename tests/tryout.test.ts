@@ -5,7 +5,7 @@ import { applyMove } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY } from "@/game/pieces";
 import { isAction, isSteady, knownPower } from "@/game/powers";
 import { build, isAbility, isWay, line, plainLine, problemWith, KIND, MAX_WAYS, ABILITY_KINDS, STRUCTURE_KINDS, partOf, setPart, type Line } from "@/game/sentences";
-import { sceneFor, standStill, tryState } from "@/game/tryout";
+import { at, sceneFor, standStill, tryState } from "@/game/tryout";
 import { cleanPieceArt } from "@/lib/art-url";
 import type { PieceDef } from "@/game/types";
 
@@ -102,4 +102,14 @@ test("a piece brings along the player's own pieces that it names, in every game 
   expect(powerMovesFrom(s, from).some((m) => m.resurrectPieceId === "u:pal")).toBe(true);
   // The game's own copy goes first.
   expect(buildRegistry([def, { ...pal, name: "Newer" }])["u:pal"].name).toBe("Newer");
+});
+
+test("with nothing open, the board shows where a piece goes as well as what it can do", () => {
+  const lines = [line("own"), line("attack", { act: "moving", hits: "one", dir: "all", far: "3" })];
+  const def = made(lines);
+  const key = (m: { square: { r: number; c: number } }) => at(m.square);
+  const whole = sceneFor(def, lines, null).marks.map(key), move = sceneFor(def, lines, 0).marks.map(key), fire = sceneFor(def, lines, 1).marks.map(key);
+  expect(whole).toEqual(expect.arrayContaining([...move, ...fire]));
+  expect(fire.length).toBeGreaterThan(0);
+  expect(new Set(whole).size).toBe(whole.length);
 });

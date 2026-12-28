@@ -300,7 +300,7 @@ function addShots(state: GameState, from: Square, piece: Piece, def: PieceDef, m
     if (strengthOf(state, from, "far")) for (const off of oneFurther(leaps)) shoot(off, true);
   }
   // Attacks that never rest are moves like these.
-  abilitiesOf(def).forEach((p, i) => { if (isSteady(p)) moves.push(...firesFrom(state, from, p, i)); });
+  if (def.abilities?.length) abilitiesOf(def).forEach((p, i) => { if (isSteady(p)) moves.push(...firesFrom(state, from, p, i)); });
 }
 
 /** Whether a piece stands beside something that strengthens it that way. It never helps a King. */

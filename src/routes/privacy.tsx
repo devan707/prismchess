@@ -151,6 +151,11 @@ function PrivacyPage() {
             only the picture, not your name or anything about your account.
           </li>
           <li>
+            <strong>The Wizard:</strong> when you ask the Wizard for a piece or a picture, your
+            words and the piece go to an AI service reached through Lovable. We don&rsquo;t send
+            your name or anything about your account.
+          </li>
+          <li>
             <strong>Videos:</strong> a post can hold a YouTube video, and Home can play our
             trailer from YouTube. Nothing goes to YouTube until you press play. Then YouTube&rsquo;s own privacy policy applies to the video.
           </li>

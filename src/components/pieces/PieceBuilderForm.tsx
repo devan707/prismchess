@@ -38,6 +38,7 @@ import { signInTo } from "@/lib/redirect-after-auth";
 import { castSpell } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
+import { CreditCount, Drawing, useCredits } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
@@ -86,6 +87,8 @@ const LIMITS: Record<string, string> = {
 const STILL_LOOKS: Record<StructureKind, PieceLook> = {
   block: { from: "set", piece: "X" }, carry: { from: "set", piece: "T" }, flip: { from: "set", piece: "Y" }, boost: { from: "library", id: "medieval-and-war/watchtower" },
 };
+/** "Draw it made of glass" is about its picture, not about what it does. */
+const DRAW = /^(?!.*\b(?:enem\w*|closer|towards?|squares?|turns?)\b)\s*(?:please\s+)?(?:can you\s+)?(?:draw|paint|sketch)\s+(?:me\s+)?(?:it\b\s*(?:as\b)?|a picture of|this\b)?/i;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A look from the gallery that fits what it's called. */
@@ -251,6 +254,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [busy, setBusy] = useState(false);
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
   useEffect(() => { setIdeas(freshIdeas()); }, []);
+  const [credits, setCredits] = useCredits();
+  const [drawing, setDrawing] = useState("");
   const show = (what: string) => requestAnimationFrame(() => document.querySelector(what)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   const openAt = (i: number, part: string | null) => { setOpen(part === null ? null : { i, part }); setAdding(false); setAddingWay(false); if (part !== null) show("[data-open]"); };
   /** Changed by hand, so what the Wizard said last isn't about this any more. */
@@ -286,6 +291,12 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   // ── The Wizard ──
   const wish = async (text: string) => {
+    if (begun && !onUse && DRAW.test(text)) {
+      setDrawing(text.replace(DRAW, "").trim());
+      setSaid(null);
+      setSheet("look");
+      return;
+    }
     setBusy(true);
     setOpen(null);
     try {
@@ -435,8 +446,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   );
   const wizardFirst = !seed && !onUse && !begun;
 
+  const count = bar && !onUse && credits !== null && <CreditCount left={credits} />;
+
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
+      {count && createPortal(count, bar!)}
       {wizardFirst && <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} />}
       <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or build it yourself</h3>
       <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
@@ -475,7 +489,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   );
   return (
     <div className="lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-      {bar && !onUse && createPortal(<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button>, bar)}
+      {bar && !onUse && createPortal(<div className="flex items-center">{count}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       {/* The board stays in view while the words change. */}
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
         <div className="w-[min(60%,34dvh,17rem)] shrink-0 lg:w-full"><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
@@ -625,6 +639,14 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
                 Others see it once it passes a quick automatic check.
               </p>
             </div>
+            <Drawing
+              key={drawing}
+              words={drawing}
+              left={credits}
+              onLeft={setCredits}
+              onLeave={() => { keepDraft(artText); }}
+              onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload" }); }}
+            />
             <LookPicker value={iconMode === "library" ? look : null} onChange={(next) => set({ look: next, iconMode: "library" })} />
             <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />
           </div>
