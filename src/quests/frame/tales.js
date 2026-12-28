@@ -22,8 +22,6 @@ export const PAINTED = {
   shield: { file: "tale-road-shield", to: [640, 560, 1.16] },
   late: { file: "tale-road-wizard", to: [560, 520, 1.14] },
   across: { file: "tale-road-end" },
-  prisms: { file: "tale-begin-video-1-prisms", to: [540, 540, 1.14] },
-  dragon: { file: "tale-begin-video-3-dragon", to: [560, 520, 1.16] },
   fire: { file: "tale-campfire-3-fire" },
   close: { file: "tale-campfire-4-closer" },
   wall: { file: "tale-campfire-5-wall", to: [540, 520, 1.2] },
@@ -183,9 +181,8 @@ export const TALES = {
   campfire: {
     name: "The campfire",
     cards: [
-      { pic: "prisms", lines: [["wizard", "One prism gives light. The other takes it."], ["wizard", "Together, they made day and night."]] },
-      { pic: "dragon", lines: [["wizard", "Then a dragon stole the light."], ["princess", "My father rode out to bring it back."]] },
-      { pic: "fire", lines: [["princess", "My uncle was supposed to send his raven for you."]] },
+      // The prisms and the dragon were in the film at the beginning, so nobody tells it over.
+      { pic: "fire", lines: [["princess", "My father rode out to bring back the light."], ["princess", "My uncle was supposed to send his raven for you."]] },
       { past: true, pic: "study", lines: [["king", "You've kept the Dark Prism safe for years, brother."], ["king", "Now I'll bring back the light. The light needs a wizard too. Send for him."], ["brother", "My raven leaves tonight."]] },
       { past: true, pic: "ride", lines: [[QUIET]] },
       { past: true, pic: "hawk-near", lines: [["princess", "His raven never left."]] },
