@@ -6,17 +6,23 @@ import { Sparkles } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { drawPiece } from "@/lib/chest.functions";
+import { keepDrawn } from "@/lib/drawn-pictures";
 import { getAccountUser } from "@/lib/guest";
 import { openPicture } from "@/lib/image-edit";
 import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
 
 /** "Have it drawn": say what it looks like, get two pictures, and take one into the editor. */
-export function Drawing({ words, made, onMade, chest, onChest, onDone, onAccount }: {
+export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
   /** What the player asked the Wizard to draw, or nothing yet. */
   words: string;
   /** The pictures he made last. The page keeps them, so closing this doesn't lose what was paid for. */
   made: string[];
   onMade: (pictures: string[]) => void;
+  /** Which piece they're for, so they're still there after leaving the page. */
+  piece: string | null;
+  /** He's drawing. The page knows too, so closing this and opening it again can't pay twice. */
+  busy: boolean;
+  onBusy: (on: boolean) => void;
   chest: Chest | null;
   onChest: (chest: Chest) => void;
   onDone: (art: EditedArt) => void;
@@ -25,14 +31,13 @@ export function Drawing({ words, made, onMade, chest, onChest, onDone, onAccount
 }) {
   const draw = useServerFn(drawPiece);
   const [text, setText] = useState(words);
-  const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
   const none = !!chest && inChest(chest) < SHARDS.drawing;
 
   const go = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || none || text.trim().length < 2) return;
-    setBusy(true);
+    onBusy(true);
     try {
       if (!(await getAccountUser())) {
         onAccount(text.trim());
@@ -40,11 +45,15 @@ export function Drawing({ words, made, onMade, chest, onChest, onDone, onAccount
       }
       const res = await draw({ data: { text: text.trim() } });
       if (res.chest) onChest(res.chest);
-      if (res.ok) onMade(res.pictures); else toast.error(res.error);
+      if (res.ok) {
+        if (piece) await keepDrawn(piece, res.pictures);
+        onMade(res.pictures);
+        if (res.half) toast.message("Only one picture came out, so half your shards are back.");
+      } else toast.error(res.error);
     } catch {
       toast.error("We couldn't reach the Wizard. Try again in a moment.");
     } finally {
-      setBusy(false);
+      onBusy(false);
     }
   };
   const take = async (url: string) => {
@@ -74,7 +83,7 @@ export function Drawing({ words, made, onMade, chest, onChest, onDone, onAccount
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || text.trim().length < 2}>
           <Sparkles /> {busy ? "Drawing…" : none ? `It takes ${SHARDS.drawing} shards` : `${made.length ? "Draw two more" : "Draw it"} for ${SHARDS.drawing} shards`}
         </Button>
-        {chest && <p className="text-center text-sm tabular-nums text-muted-foreground">You have {count(inChest(chest))}.{none && " Your chest fills up again tomorrow."}</p>}
+        {chest && <p className="text-center text-sm tabular-nums text-muted-foreground">You have {count(inChest(chest))}.{none && (chest.community ? " Your chest fills up again tomorrow." : " The community chest is empty until Monday.")}</p>}
       </form>
       {source && <ArtEditor kind="piece" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>
