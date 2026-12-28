@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2p
 .scr h1{font-size:clamp(40px,12vw,56px);text-shadow:0 0 26px #eea64a99,0 2px 3px #000}.scr h2{font-size:34px}.scr h3{font-size:24px;margin:0 0 8px}
 .scr img{width:min(100%,400px);border-radius:14px;margin:0 0 24px;display:block}.scr img.face{width:auto;max-width:78%;max-height:44dvh;margin-bottom:20px}
 .scr p+p{margin-top:12px}.scr .aim{margin-top:10px;color:#d6dde6;font-size:19px}
-.play p{font-size:21px;line-height:1.42;text-wrap:balance}.yards{justify-content:safe center;padding-top:70px;line-height:1.35}.scr img.yard{width:auto;max-width:100%;max-height:42dvh;margin-bottom:16px;border-radius:8px}.yards .tag{margin-bottom:10px}.yards p+p{margin-top:9px}.says{font-weight:600}.says b{display:block;font:700 14px/1.3 Cinzel,Georgia,serif;letter-spacing:.08em;color:#f0cf86}
+.play p{font-size:21px;line-height:1.42;text-wrap:balance}.yards{justify-content:safe center;padding-top:70px;line-height:1.35}.scr img.yard{width:auto;max-width:100%;max-height:30dvh;margin-bottom:10px;border-radius:8px}.yards .tag{margin-bottom:10px}.yards p+p{margin-top:9px}.says{display:flex;align-items:center;gap:12px;width:min(100%,330px);margin-top:9px;text-align:left}.scr .says img{width:56px;height:64px;margin:0;object-fit:cover;border-radius:8px;border:1px solid #eebb5588}.says p{margin:0;font-weight:600}.says b{display:block;font:700 14px/1.3 Cinzel,Georgia,serif;letter-spacing:.05em;color:#f0cf86}.yards>p{margin-top:9px}
 .tag{color:#9fb4cf;font-weight:600;font-size:15px;margin-bottom:14px}
 .mission{justify-content:safe center}.mission ul{list-style:none;padding:16px 0 0;margin:20px 0 0;border-top:1px solid #ffffff26;width:100%;font-size:15px;line-height:1.4;color:#c3ccd6;display:grid;gap:7px}.mission ul b{color:#9fb4cf;font-weight:600}
 .on{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:calc(20px + env(safe-area-inset-bottom));height:52px;width:min(calc(100% - 40px),400px);border:0;border-radius:10px;background:#eebb55;color:#1b1407;font:700 17px/1 Inter,system-ui,sans-serif}
@@ -42,7 +42,7 @@ const cards=([a,b],gone=[])=>cardsFor(b?TALES[a][b]:TALES[a],gone);
 /** Ends whatever is on. */
 function clear(){run++;backLine=null;stage.querySelector('.st-skip')?.click();stage.innerHTML=''}
 const hear=n=>{const a=sound[n]&&new Audio(sound[n]);if(a){a.volume=.5;a.play().catch(()=>{})}};
-const tell=(list,from)=>tellTale(stage,list,{art,calm,hear,from,steer:b=>{backLine=b}});
+const tell=(list,from,names)=>tellTale(stage,list,{art,calm,hear,from,names,steer:b=>{backLine=b}});
 function screen(html,cls=''){stage.innerHTML=`<div class="scr ${cls}">${html}</div>`;return new Promise(r=>{stage.firstChild.onclick=e=>{r(e.target.closest('button')?.dataset.go)}})}
 const on=(t='Next')=>`<button class="on" data-go="on">${t}</button>`;
 const first=i=>line.findIndex(s=>s.part===i);
@@ -51,8 +51,8 @@ async function show(i,from){
   if(s.kind==='film'){
     if(calm)await tell(filmAsCards(s.film),from);
     else{const t=new Audio(tape[s.tape]);t.volume=.8;await playFilm(stage,s.film,s.name,{art,tape:t});t.pause()}
-  }else if(s.kind==='cards')await tell(cards(s.tale),from);
-  else if(s.kind==='yard')await screen(`<p class="tag">You play, as the Warrior</p><img class="yard" src="${art.yard}" alt="The castle's practice yard by day: the Warrior, the king on one knee, the princess with her bow and her hawk, and the king's brother in an open arch"><p>You spar with the king, and he goes down on one knee.</p><p class="says"><b>${SPEAKERS.princess}</b>${esc(s.who.princess)}</p><p>Then the light goes, hours too early.</p><p class="says"><b>${SPEAKERS.warrior}</b>${esc(s.who.warrior)}</p><p>The king walks to his brother.</p>${on()}`,'yards');
+  }else if(s.kind==='cards')await tell(cards(s.tale),from,TALES[s.tale[0]].names);
+  else if(s.kind==='yard'){const says=n=>`<div class="says"><img src="${art['who-'+n]}" alt=""><p><b>${TALES.beginning.names[n]}</b>${esc(s.who[n])}</p></div>`;await screen(`<p class="tag">You play, as the Warrior</p><img class="yard" src="${art.yard}" alt="The castle's practice yard by day: the Warrior, the king on one knee, the princess with her bow and her hawk, and the king's brother in an open arch"><p>You spar with the king, and he goes down on one knee.</p>${says('princess')}${says('king')}<p>Then the light goes, hours too early.</p>${says('warrior')}${says('brother')}<p>The king walks over to him.</p>${on()}`,'yards')}
   else if(s.kind==='level')await screen(`<img src="${cover[s.cover]}" alt=""><h2>${esc(s.name)}</h2><p class="aim">${esc(s.aim)}</p>${on()}`);
   else if(s.kind==='mission')await screen(`<p class="tag">${esc(s.name)}, before you play</p><h3>${esc(s.heading)}</h3>${s.lines.map(l=>`<p>${esc(l)}</p>`).join('')}${s.steps.length?`<ul><li><b>Then the level shows you how, step by step</b></li>${s.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}${on()}`,'mission');
   else await screen(`${s.face?`<img class="face" src="${art[s.face]}" alt="">`:''}${s.title?`<h3>${esc(s.title)}</h3>`:'<p class="tag">You play</p>'}<p>${esc(s.text)}</p>${on()}`,'play');

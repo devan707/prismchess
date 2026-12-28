@@ -8,6 +8,8 @@
 // When each one comes is in game.js (see story there) for the quests, and on the map for the other two.
 export const SCENE = "*", QUIET = "";
 export const SPEAKERS = { princess: "Princess", warrior: "Warrior", wizard: "Wizard", king: "The king", queen: "The queen", brother: "The king's brother" };
+/** At the beginning nobody has met them yet, so there they're called what they are. */
+const NEWCOMERS = { ...SPEAKERS, princess: "The princess", warrior: "The Warrior" };
 
 /** Each painting, by what it shows: its file in img/, and how it's framed (centre and closeness, from and to, on 1080x1350).
  *  takes: how long the camera needs for it, in ms, on a card with no words. It fades in slowly then, and the next card comes just before it's there. */
@@ -147,6 +149,7 @@ export const TALES = {
   // Nothing in the first may make the king's brother look bad: what he did comes out at the campfire.
   beginning: {
     name: "How it began",
+    names: NEWCOMERS,
     film: { title: 24.8, end: 27.4, shots: [
       { pic: "long-1", at: 0, from: [540, 640, 1.02], to: [540, 520, 1.16], say: "One prism gave light. The other took it." },
       { pic: "long-2", at: 4.4, from: [500, 620, 1.14], to: [580, 640, 1.02], say: "Together, they made day and night." },
@@ -162,8 +165,10 @@ export const TALES = {
       { go: [2, 2], say: "Tap the glowing square to move" },
       { strike: "king", say: "You're sparring with the king. Tap him to strike" },
       { who: "princess", line: "Father, you let him win." },
+      { who: "king", line: "Did I?" },
       { dusk: true },
       { who: "warrior", line: "It's barely past noon." },
+      { who: "brother", line: "Brother, come and see this." },
       { walks: "king", to: [1, 4] },
     ],
     cards: [

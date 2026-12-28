@@ -24,7 +24,7 @@ const ELSE=[
  ['The Lich King falls, and only the Wizard is left',['dungeon-raid','fell'],['princess','warrior']],
  ['The Lich King is still standing when you reach the way out',['dungeon-raid','behind'],[]],
 ];
-const names=new Set(['open-1-castle','open-2-capture','open-3-cell','open-4-loose-bar','face-captive','face-sword']);for(const p of Object.values(PAINTED))names.add(p.file);
+const names=new Set(['open-1-castle','open-2-capture','open-3-cell','open-4-loose-bar','face-captive','face-sword','who-princess','who-king','who-warrior','who-brother']);for(const p of Object.values(PAINTED))names.add(p.file);
 const art=Object.fromEntries([...names].map(n=>[n,b64(R+`img/${n}.webp`,'image/webp')]));
 art.yard=b64(new URL('./yard.webp',import.meta.url).pathname,'image/webp');
 const cover=Object.fromEntries(['the-escape','the-road','the-gate','dungeon-raid'].map(n=>[n,b64(R+`../../assets/quests/${n}.webp`,'image/webp')]));
