@@ -546,7 +546,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   useEffect(() => { setSays(localStorage.getItem("test:says") ?? "starts"); }, []);
   const startHeading = (
     <div className="flex items-end justify-between gap-2">
-      <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="title-section block leading-tight">{says} like a</span></h2>
+      <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">{says} like a</span></h2>
       <div role="group" aria-label="Test copy: which words?" className="flex gap-1 rounded-md bg-violet-700 p-1 text-xs text-white">
         {["starts", "moves"].map((x) => <button key={x} type="button" aria-pressed={says === x} onClick={() => { setSays(x); localStorage.setItem("test:says", x); }} className={cn("min-h-9 cursor-pointer rounded px-2.5", says === x && "bg-white font-semibold text-violet-900")}>{x}</button>)}
       </div>
