@@ -30,10 +30,12 @@ export function keepWin(win: Win): Promise<Kept> {
   return now;
 }
 
-/** The badge ids of whoever is signed in. */
+/** The badge ids of whoever is signed in. Throws when the account can't be reached. */
 export async function myBadges(): Promise<string[]> {
   const { data } = await supabase.auth.getSession();
   if (!data.session || data.session.user.is_anonymous) return [];
-  const { data: rows } = await supabase.from("player_badges").select("badge").eq("user_id", data.session.user.id);
-  return (rows ?? []).map((r) => r.badge);
+  const { data: rows, error } = await supabase.from("player_badges").select("badge").eq("user_id", data.session.user.id);
+  // Not the same as having none: whoever asks can go by what this device knows.
+  if (error) throw new Error(error.message);
+  return rows.map((r) => r.badge);
 }

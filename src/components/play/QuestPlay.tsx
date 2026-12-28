@@ -16,7 +16,7 @@ import { recordCreationPlays } from "@/lib/player-email.functions";
 import { like, openComments, openRating, openShare, usePost, useSocial } from "@/lib/social-store";
 import type { QuestSound } from "@/quests/frame/page";
 import { keepWin, myBadges, standing } from "@/quests/keep";
-import { bringOldRaid, chestOf, levelsOf, levelsWon, rememberWon, sharingOf, savedAt, taleTold, type Level, type Quest } from "@/quests/quests";
+import { badgesHere, bringOldRaid, chestOf, levelsOf, levelsWon, rememberWon, sharingOf, savedAt, taleTold, type Level, type Quest } from "@/quests/quests";
 import { realmWith } from "@/quests/realms";
 import { chestOfWin, MOST_MOVES, setWaitingWin, waitingWins, type Win } from "@/quests/wins";
 
@@ -90,7 +90,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       // Which chests someone has is nice to know, not worth waiting long for.
       const [{ questPage }, badges] = await Promise.all([
         import("@/quests/frame/page"),
-        Promise.race([myBadges().catch(() => []), new Promise<string[]>((r) => setTimeout(r, 1500, []))]),
+        Promise.race([myBadges().catch(badgesHere), new Promise<string[]>((r) => setTimeout(() => r(badgesHere()), 1500))]),
       ]);
       const waiting = waitingWins().map((w) => chestOfWin(w).id);
       const html = questPage({
@@ -139,7 +139,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
       const realm = on && realmWith(quest.id);
       if (realm) void navigate({ to: "/realms/$id", params: { id: realm.id } });
       if (won && levelsOf(quest.id).includes(won.level) && Array.isArray(won.moves)) {
-        rememberWon(quest.id);
+        rememberWon(quest.id, won.level);
         win.current = { quest: quest.id, level: won.level, moves: won.moves };
         if (won.moves.length > MOST_MOVES) return prize("refused", won.level);
         void keepIt(win.current, setWaitingWin(win.current));
