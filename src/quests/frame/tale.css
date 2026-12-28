@@ -1,0 +1,30 @@
+/* Story cards and painted films (tale.js), in a quest's frame and on the map. */
+.st{position:fixed;touch-action:none;inset:0;z-index:60;display:grid;place-items:center;background:#05060c;color:#f3f5f8;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:pointer;animation:st-in .35s both;text-align:center}
+@keyframes st-in{from{opacity:0}}
+/* It's dark already, and Skip stays where it is. */
+.st-dark>.st{animation:none}
+.st *{box-sizing:border-box}
+.st-frame,.st-reel{position:relative;width:min(100vw,66.7dvh);aspect-ratio:2/3;overflow:hidden}
+.st-pics,.st-pics img,.st-reel img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover}
+.st-frame:after,.st-reel:after{content:"";position:absolute;inset:48% 0 0;background:linear-gradient(#0000,#000b 45%,#000e 78%);pointer-events:none;transition:opacity .5s}
+/* Nothing to read, so nothing to darken. */
+.st-frame:not(:has(p,h2)):after{opacity:.35}
+/* A look back: the colors have faded, and its edges are lost in a pale haze. */
+.st-pics img.st-past{filter:sepia(.42) saturate(.62) brightness(1.1) contrast(.88)}
+.st-pics:after{content:"";position:absolute;inset:0;opacity:0;transition:opacity 1.1s;background:radial-gradient(ellipse 62% 56% at 50% 40%,#0000 38%,#d9cdb42e 66%,#d9cdb47a 100%);box-shadow:inset 0 0 70px 26px #e4d9c266;pointer-events:none}
+.st-back .st-pics:after{opacity:1}
+.st-words{position:absolute;z-index:2;inset:auto 7% 6.5%;min-height:27%;display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
+.st-words b{font:700 15px/1.2 Cinzel,Georgia,serif;letter-spacing:.08em;color:#f0cf86;text-shadow:0 1px 3px #000}
+.st-words p{margin:0;font:600 clamp(19px,5.3vw,25px)/1.36 Inter,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 14px #000;text-wrap:balance}
+.st-words.st-scene p{font-weight:500;font-style:italic;color:#d6dde6}
+.st-words.st-end{min-height:0;bottom:12%}.st-words h2{margin:0;font:700 clamp(34px,10.5vw,54px)/1.1 Cinzel,Georgia,serif;color:#f6e3b4;text-shadow:0 0 26px #eea64a99,0 2px 3px #000}
+.st-next{position:absolute;z-index:3;right:10px;bottom:10px;width:44px;height:44px;padding:0;border:0;background:none;color:#fff;display:grid;place-items:center;border-radius:50%;cursor:pointer}
+.st-next svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:st-nudge 1.5s ease-in-out infinite alternate}
+@keyframes st-nudge{from{opacity:.45;translate:-2px 0}to{opacity:1;translate:3px 0}}
+.st-skip{position:absolute;z-index:4;right:14px;top:calc(14px + env(safe-area-inset-top));min-width:84px;height:44px;padding:0 16px;border:1px solid #ffffff40;border-radius:12px;background:#0009;color:#fff;font:600 16px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.st-next:focus-visible,.st-skip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.st-film{background:#000;cursor:default}.st-reel img{opacity:0;will-change:transform,opacity}.st-reel i{position:absolute;inset:0;background:#000c;opacity:0;z-index:1}
+.st-reel p{position:absolute;inset:auto 6% 7%;z-index:1;max-width:none;margin:0 auto;font:700 clamp(20px,6vw,30px)/1.3 Cinzel,Georgia,serif;color:#f6e8c8;text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0;text-wrap:balance}
+.st-reel h2{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;opacity:0;font:700 clamp(36px,11vw,58px)/1.1 Cinzel,Georgia,serif;color:#f6e3b4;text-shadow:0 0 26px #eea64a99,0 2px 3px #000}
+@media (max-height:480px) and (orientation:landscape){.st-frame,.st-reel{width:min(100vw,150dvh);aspect-ratio:auto;height:100dvh}.st-words{min-height:36%;inset-inline:12%}}
+@media (prefers-reduced-motion:reduce){.st,.st-next svg{animation:none}}

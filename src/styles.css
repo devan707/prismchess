@@ -54,6 +54,7 @@
   --color-board-capture: var(--board-capture);
   --color-board-shoot: var(--board-shoot);
   --color-board-magic: var(--board-magic);
+  --color-maker-word: var(--maker-word);
   --color-board-check: var(--board-check);
   --color-board-last: var(--board-last);
   --color-board-taken: var(--board-taken);
@@ -63,6 +64,8 @@
 }
 
 :root {
+  /* A word that can be changed, in a sentence of the piece maker. */
+  --maker-word: oklch(0.9 0.07 85);
   color-scheme: dark;
   --radius: 0.125rem;
   /* Near-black glass with thin steel edges. Color only marks what matters:
@@ -143,6 +146,7 @@
 
 :root.light {
   color-scheme: light;
+  --maker-word: oklch(0.45 0.13 55);
   --heart: oklch(0.56 0.19 12);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
@@ -458,7 +462,7 @@
     transform: translateY(1px) scale(0.985);
     box-shadow: inset 0 3px 8px oklch(0 0 0 / 0.45);
   }
-  :root.light & {
+  :root.light &:not(.on-dark) {
     @apply prism-glass;
   }
 }
@@ -592,6 +596,16 @@
   50% { box-shadow: 0 0 0 5px var(--tap), 0 0 30px 10px color-mix(in oklab, var(--tap) 55%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .tap-me { animation: none; } }
+
+/* A realm's map. The quest to play next has light around it, fog slides sideways, and the
+   path's squares light up one after the other. The moving ones are only there with animations on. */
+.realm-next { filter: drop-shadow(0 0 5px #e4d8ff) drop-shadow(0 0 14px #cdbcff); }
+.realm-breathes { animation: realm-breathes 2.6s ease-in-out infinite; }
+@keyframes realm-breathes { 50% { filter: drop-shadow(0 0 3px #e4d8ff) drop-shadow(0 0 6px #cdbcff); } }
+.realm-drifts { animation: realm-drifts 110s linear infinite; }
+@keyframes realm-drifts { to { transform: translateX(-50%); } }
+.realm-lights { animation: realm-lights 420ms ease-out backwards; }
+@keyframes realm-lights { from { opacity: 0; transform: scale(0.8); } }
 
 /* The bell's number, once, when it goes up. */
 @keyframes bell-pop {

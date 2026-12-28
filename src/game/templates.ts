@@ -197,6 +197,9 @@ export function ownMovesFrom(slot: Slot): PieceDef {
     options: def.options ?? NORMAL_MOVES[def.id] ?? NORMAL_MOVES[like.id],
     rangedCapture: def.rangedCapture,
     ...(def.power ? { power: def.power } : {}),
+    ...(def.abilities?.length ? { abilities: def.abilities } : {}),
+    ...(def.falls ? { falls: def.falls } : {}),
+    ...(def.turnsOnly ? { turnsOnly: def.turnsOnly } : {}),
     // A Pawn still turns into something at the far end.
     ...(def.promotes || def.id === "P" ? { promotes: def.promotes ?? ["Q", "R", "B", "N"] } : {}),
     pointsOverride: def.pointsOverride,

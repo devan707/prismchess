@@ -326,7 +326,7 @@ export function useMultiplayerGame(opts: UseMultiplayerGameOpts) {
   );
 
   const tryMove = useCallback(
-    (from: Square, to: Square, power = false, pick?: PieceId) => {
+    (from: Square, to: Square, power?: number, pick?: PieceId) => {
       if (!amPlayer || terminal || match.status !== "active") return false;
       if (match.turn !== myColor) return false;
       const move = moveFor(state, from, to, power, pick);

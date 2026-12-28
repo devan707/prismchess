@@ -1,5 +1,5 @@
 import { Shield, Snowflake, Sparkles } from "@/components/icons";
-import { hasPower, POWERS } from "@/game/powers";
+import { abilitiesOf, buttonsOf, hasPower, isAction, isSteady, POWERS, readyAt, waitAt, type Action } from "@/game/powers";
 import type { GameState, Piece } from "@/game/types";
 import { cn } from "@/lib/utils";
 
@@ -8,15 +8,19 @@ const PURPLE = "var(--color-board-magic)";
 /** On a piece's corner: a purple star while its power is ready, and the turns to go while it isn't.
  *  Nothing once it's used up, or on a piece without one. */
 export function PowerSign({ piece, registry }: { piece: Piece; registry: GameState["registry"] }) {
-  if (!hasPower(piece, registry) || (piece.wait ?? 0) < 0) return null;
+  if (!hasPower(piece, registry)) return null;
+  // The one that's ready first. One with some of its uses left is ready as well.
+  const waits = abilitiesOf(registry[piece.id]).flatMap((p, i) => (isAction(p) && !isSteady(p) && waitAt(piece, i) !== -1 ? [Math.max(0, waitAt(piece, i))] : []));
+  if (!waits.length) return null;
+  const wait = Math.min(...waits);
   return (
     <span
       aria-hidden
-      data-power={piece.wait ?? 0}
+      data-power={wait}
       className="pointer-events-none absolute right-[3%] top-[3%] z-[15] flex h-[34%] min-h-3.5 w-[34%] min-w-3.5 items-center justify-center rounded-full font-bold leading-none text-white ring-1 ring-black/40"
-      style={{ background: piece.wait ? "rgb(40 32 52 / 0.92)" : PURPLE, fontSize: "max(9px, 0.42em)" }}
+      style={{ background: wait ? "rgb(40 32 52 / 0.92)" : PURPLE, fontSize: "max(9px, 0.42em)" }}
     >
-      {piece.wait ? piece.wait : <Sparkles className="h-[78%] w-[78%]" />}
+      {wait ? wait : <Sparkles className="h-[78%] w-[78%]" />}
     </span>
   );
 }
@@ -52,21 +56,42 @@ export function PieceState({ piece }: { piece: Piece }) {
   );
 }
 
-/** Under the board while a piece with a power is in hand: shows what the power can do, and goes
- *  back to the piece's moves. It has one place, so it never covers a square. */
-export function PowerSwitch({ def, on, onToggle }: { def: GameState["registry"][string]; on: boolean; onToggle: () => void }) {
+/** Under the board while a piece with abilities is in hand: one button for each that's ready, which
+ *  shows what it can do, and then one that goes back to the piece's moves. They have one place, so
+ *  they never cover a square. */
+export function PowerSwitch({ abilities, on, onPick }: { abilities: { power: Action; i: number }[]; on: number | null; onPick: (i: number) => void }) {
+  const shown = abilities.filter(({ i }) => on === null || on === i);
+  // Two that do the same thing are told apart by their number.
+  const label = ({ power }: { power: Action }, k: number) =>
+    shown.filter((a) => a.power.does === power.does).length > 1 ? `${POWERS[power.does].button} ${k + 1}` : POWERS[power.does].button;
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onToggle}
-      className={cn(
-        "absolute left-1/2 top-full z-30 flex h-10 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold shadow-lg ring-2 focus-visible:outline-none focus-visible:ring-ring",
-        on ? "bg-popover text-popover-foreground ring-[var(--color-board-magic)]" : "text-white ring-black/40",
-      )}
-      style={on ? undefined : { background: PURPLE }}
-    >
-      {on ? "Back to moves" : <><Sparkles className="h-4 w-4" /> {POWERS[def.power!.does].button}</>}
-    </button>
+    <div className="absolute left-1/2 top-full z-30 flex -translate-x-1/2 gap-1.5">
+      {shown.map((a, k) => (
+        <button
+          key={a.i}
+          type="button"
+          aria-pressed={on !== null}
+          onClick={() => onPick(a.i)}
+          className={cn(PILL, on !== null ? "bg-popover text-popover-foreground ring-[var(--color-board-magic)]" : "text-white ring-black/40", shown.length > 2 && "px-2 text-xs")}
+          style={on !== null ? undefined : { background: PURPLE }}
+        >
+          {on !== null ? "Back to moves" : <><Sparkles className="h-4 w-4" /> {label(a, k)}</>}
+        </button>
+      ))}
+    </div>
+  );
+}
+const PILL = "flex h-10 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-semibold shadow-lg ring-2 focus-visible:outline-none focus-visible:ring-ring";
+
+/** The abilities of a piece that can be used right now, as far as rests go. */
+export const readyButtons = (piece: Piece, registry: GameState["registry"]) =>
+  buttonsOf(registry[piece.id]).filter(({ i }) => readyAt(piece, i));
+
+/** In the same place, for an ability that comes after the move: nobody has to use it. */
+export function EndTurn({ onEnd }: { onEnd: () => void }) {
+  return (
+    <div className="absolute left-1/2 top-full z-30 -translate-x-1/2">
+      <button type="button" onClick={onEnd} className={cn(PILL, "bg-popover text-popover-foreground ring-[var(--color-board-magic)]")}>End your turn</button>
+    </div>
   );
 }
