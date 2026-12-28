@@ -7,10 +7,10 @@ const PURPLE = "var(--color-board-magic)";
 
 /** On a piece's corner: a purple star while its power is ready, and the turns to go while it isn't.
  *  Nothing once it's used up, or on a piece without one. */
-export function PowerSign({ piece, registry }: { piece: Piece; registry: GameState["registry"] }) {
+export function PowerSign({ piece, registry, gone }: { piece: Piece; registry: GameState["registry"]; /** Whether an ability can't come back, whatever it says about its rests. */ gone?: (i: number) => boolean }) {
   if (!hasPower(piece, registry)) return null;
   // The one that's ready first. One with some of its uses left is ready as well.
-  const waits = abilitiesOf(registry[piece.id]).flatMap((p, i) => (isAction(p) && !isSteady(p) && waitAt(piece, i) !== -1 ? [Math.max(0, waitAt(piece, i))] : []));
+  const waits = abilitiesOf(registry[piece.id]).flatMap((p, i) => (isAction(p) && !isSteady(p) && waitAt(piece, i) !== -1 && !gone?.(i) ? [Math.max(0, waitAt(piece, i))] : []));
   if (!waits.length) return null;
   const wait = Math.min(...waits);
   return (

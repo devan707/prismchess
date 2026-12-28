@@ -280,7 +280,8 @@ describe("the lower levels choose like a person", () => {
     const saves = (h: Habits) => times(hit, a, h, "f3e5");
     expect(saves(beginner)).toBeGreaterThan(0.9);
     expect(saves({ ...beginner, overlooks: 1 })).toBeLessThan(0.95);
-  });
+    // Hundreds of answers, which take a slow computer more than the usual five seconds.
+  }, 20_000);
   test("the same taste all game, another one next game", () => {
     const [one, two] = [newTaste(dice(5)), newTaste(dice(6))];
     expect(one("N", 45)).toBe(one("N", 45));

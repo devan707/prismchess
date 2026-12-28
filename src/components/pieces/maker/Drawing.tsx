@@ -35,7 +35,7 @@ export function CreditCount({ left }: { left: number }) {
   );
 }
 
-/** "Or have it drawn": say what it looks like, get two pictures, and take one into the editor. */
+/** "Have it drawn": say what it looks like, get two pictures, and take one into the editor. */
 export function Drawing({ words, left, onLeft, onDone, onLeave }: {
   /** What the player asked the Wizard to draw, or nothing yet. */
   words: string;
@@ -85,7 +85,7 @@ export function Drawing({ words, left, onLeft, onDone, onLeave }: {
   return (
     <section className="space-y-3 rounded-lg border p-3.5" id="have-it-drawn">
       <div>
-        <h2 className="text-[0.95rem] font-bold">Or have it drawn</h2>
+        <h2 className="text-[0.95rem] font-bold">What should it look like?</h2>
         <p className="text-sm text-muted-foreground">{made.length ? `Tap ${made.length > 1 ? "one" : "it"} to use it.` : "The Wizard makes two pictures to pick from."}</p>
       </div>
       {made.length > 0 && (

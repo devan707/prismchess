@@ -8,7 +8,7 @@ import { ArtStatusNote } from "@/components/art/ArtStatusNote";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
 import { PieceSounds } from "@/components/fx/PieceSounds";
-import { ChevronDown, Pencil, Play, Plus } from "@/components/icons";
+import { ChevronDown, Pencil, Play, Plus, Sparkles } from "@/components/icons";
 import { CHOICES, LookPicker } from "@/components/looks/LookPicker";
 import { FullScreen } from "@/components/make/FullScreen";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
@@ -256,6 +256,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   useEffect(() => { setIdeas(freshIdeas()); }, []);
   const [credits, setCredits] = useCredits();
   const [drawing, setDrawing] = useState("");
+  const [drawOpen, setDrawOpen] = useState(false);
   const show = (what: string) => requestAnimationFrame(() => document.querySelector(what)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   const openAt = (i: number, part: string | null) => { setOpen(part === null ? null : { i, part }); setAdding(false); setAddingWay(false); if (part !== null) show("[data-open]"); };
   /** Changed by hand, so what the Wizard said last isn't about this any more. */
@@ -293,6 +294,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const wish = async (text: string) => {
     if (begun && !onUse && DRAW.test(text)) {
       setDrawing(text.replace(DRAW, "").trim());
+      setDrawOpen(true);
       setSaid(null);
       setSheet("look");
       return;
@@ -613,7 +615,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           </div>
         </details>
 
-        <div className={cn("sticky z-20 pt-1", onUse ? "bottom-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4")}>
+        {/* On a phone the board stays in view, so this one waits at the end. */}
+        <div className="z-20 pt-1 lg:sticky lg:bottom-4">
           <Button type="button" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
         </div>
       </div>
@@ -631,22 +634,23 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
                   busy={saving}
                   onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload" }); }}
                 />
+                <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have it drawn</Button>
                 {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
               </div>
               {picture && !art && <ArtStatusNote status={artStatus} />}
-              <p className="text-xs text-muted-foreground">
-                Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games right away.
-                Others see it once it passes a quick automatic check.
-              </p>
-            </div>
-            <Drawing
+              {drawOpen && <Drawing
               key={drawing}
               words={drawing}
               left={credits}
               onLeft={setCredits}
               onLeave={() => { keepDraft(artText); }}
               onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload" }); }}
-            />
+              />}
+              <p className="text-xs text-muted-foreground">
+                Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games right away.
+                Others see it once it passes a quick automatic check.
+              </p>
+            </div>
             <LookPicker value={iconMode === "library" ? look : null} onChange={(next) => set({ look: next, iconMode: "library" })} />
             <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />
           </div>
