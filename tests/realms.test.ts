@@ -7,6 +7,7 @@ import { builtinPost, pageOf } from "@/lib/post";
 import { QUESTS } from "@/quests/quests";
 import { COLS, isOpen, lightOf, mapOf, cardsInOrder, questsIn, REALMS, waitsFor, closedBy, storyBegun, taleAfter, taleSeen, rememberSeen, type Chapter } from "@/quests/realms";
 import { cardsFor, PAINTED, QUIET, SCENE, SPEAKERS, TALES, type Card } from "../src/quests/frame/tales.js";
+import { paintings } from "../src/quests/frame/tale.js";
 import { YARD } from "../src/quests/frame/yard.js";
 
 const picture = { src: "x", wide: 4, tall: 1, foot: 0.96 };
@@ -129,7 +130,7 @@ test("some story lies between two quests, comes up once the one before it is won
 
 test("every story card has a painting that's in the game, short words, and somebody known to say them", () => {
   const files = new Set(readdirSync("src/quests/frame/img").map((f) => f.replace(/\.\w+$/, "")));
-  for (const p of Object.values(PAINTED)) expect(files.has(p.file)).toBe(true);
+  for (const p of Object.values(PAINTED)) for (const f of [p.file, p.under, p.grows]) if (f) expect(files.has(f)).toBe(true);
   const cards: Card[] = [];
   const dig = (x: unknown): void => {
     if (Array.isArray(x)) return x.forEach(dig);
@@ -185,10 +186,20 @@ test("a look back is told from now and comes back to now, and the king's is the 
   expect(TALES.campfire.cards.find((c) => c.pic === "wall")!.past).toBe(true);
 });
 
+test("in the king's look back the Dark Prism turns him, and what moves in it can be drawn", () => {
+  const cards = (TALES["dungeon-raid"] as { fell: { cards: Card[] } }).fell.cards.filter((c) => c.past);
+  expect(cards.map((c) => c.pic)).toEqual(["at-the-gate", "in-the-dark", "it-takes-him", "made-to-guard"]);
+  const drawn = Object.values(PAINTED).filter((p) => p.moves);
+  expect(drawn.map((p) => p.moves).sort()).toEqual(["closes", "drains"]);
+  const art = new Proxy({}, { get: (_, k) => `/${String(k)}` }) as Record<string, string>;
+  // Everything a card needs is fetched ahead, also the painting it starts from and the masks.
+  expect(paintings([cards[2]], art)).toEqual(["/tale-look-turning", "/tale-look-turning-before", "/tale-look-turning-grows"]);
+});
+
 test("nothing tells who the Lich King is before he falls", () => {
   const raid = TALES["dungeon-raid"] as { start: Card[] }, dungeon = DUNGEONS.find((d) => d.id === "dungeon-raid") as unknown as { told: unknown };
   const before = JSON.stringify([TALES.beginning, TALES["the-escape"], TALES["the-road"], TALES.campfire, TALES["the-gate"], raid.start, dungeon.told]);
-  expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"still|"mask|raid-f|at-the-gate|in-the-dark|made-to-guard|coming home|Guard it for me/);
+  expect(before).not.toMatch(/Lich|\bturned\b|"fallen|"still|"mask|raid-f|at-the-gate|in-the-dark|it-takes-him|made-to-guard|coming home|serve me|Guard the light/);
   expect(JSON.stringify(raid.start.map((c) => c.lines))).not.toMatch(/king|father|majesty|brother|\bman\b/i);
 });
 

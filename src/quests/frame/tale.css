@@ -10,7 +10,20 @@
 /* Nothing to read, so nothing to darken. */
 .st-frame:not(:has(p,h2)):after{opacity:.35}
 /* A look back: the colors have faded, and its edges are lost in a pale haze. */
-.st-pics img.st-past{filter:sepia(.42) saturate(.62) brightness(1.1) contrast(.88)}
+.st-pics .st-past{filter:sepia(.42) saturate(.62) brightness(1.1) contrast(.88)}
+/* What the light does is the point here, so the light keeps its color. */
+.st-pics .st-past.st-vivid{filter:saturate(.96) brightness(1.06)}
+/* A painting something moves in (MOVES in tale.js): the painting, and over it what moves, both under the same camera. */
+.st-live{position:absolute;inset:0}.st-live svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.st-stream{mix-blend-mode:screen}.st-stream path{fill:none;stroke:#ffbe4d59;stroke-width:17;stroke-linecap:round;stroke-dasharray:26 74;animation:st-runs 1.5s linear infinite;animation-delay:calc(var(--i)*-.4s)}
+.st-stream path+path{stroke:#ffe9ae;stroke-width:4.5}.st-stream circle{fill:#fff6d6}
+@keyframes st-runs{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.st-dims{opacity:.6;animation:st-in 7s ease-in both}.st-fills{mix-blend-mode:screen;animation:st-in 5s ease-in both,st-beats 1.1s 5s ease-in-out infinite alternate}
+@keyframes st-beats{to{opacity:.72}}
+/* The same box for the painting and its mask: 4 to 5, and as large as it takes to cover the frame. */
+.st-pics .st-live .st-grows,.st-pics .st-live:has(.st-grows) img{inset:0 auto auto 50%;width:120%;height:100%;translate:-50% 0}
+.st-grows{-webkit-mask:var(--grows) 0 0/2400% 100% no-repeat;mask:var(--grows) 0 0/2400% 100% no-repeat;animation:st-grows 2.9s 1.3s steps(23) both}
+@keyframes st-grows{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:100% 0;mask-position:100% 0}}
 .st-pics:after{content:"";position:absolute;inset:0;opacity:0;transition:opacity 1.1s;background:radial-gradient(ellipse 62% 56% at 50% 40%,#0000 38%,#d9cdb42e 66%,#d9cdb47a 100%);box-shadow:inset 0 0 70px 26px #e4d9c266;pointer-events:none}
 .st-back .st-pics:after{opacity:1}
 .st-words{position:absolute;z-index:2;inset:auto 7% 6.5%;min-height:27%;display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
@@ -26,5 +39,5 @@
 .st-film{background:#000;cursor:default}.st-reel img{opacity:0;will-change:transform,opacity}.st-reel i{position:absolute;inset:0;background:#000c;opacity:0;z-index:1}
 .st-reel p{position:absolute;inset:auto 6% 7%;z-index:1;max-width:none;margin:0 auto;font:700 clamp(20px,6vw,30px)/1.3 Cinzel,Georgia,serif;color:#f6e8c8;text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0;text-wrap:balance}
 .st-reel h2{position:absolute;inset:0;z-index:2;display:grid;place-items:center;margin:0;opacity:0;font:700 clamp(36px,11vw,58px)/1.1 Cinzel,Georgia,serif;color:#f6e3b4;text-shadow:0 0 26px #eea64a99,0 2px 3px #000}
-@media (max-height:480px) and (orientation:landscape){.st-frame,.st-reel{width:min(100vw,150dvh);aspect-ratio:auto;height:100dvh}.st-words{min-height:36%;inset-inline:12%}}
+@media (max-height:480px) and (orientation:landscape){.st-pics .st-live .st-grows,.st-pics .st-live:has(.st-grows) img{inset:50% auto auto 0;width:100%;height:auto;aspect-ratio:4/5;translate:0 -50%}.st-frame,.st-reel{width:min(100vw,150dvh);aspect-ratio:auto;height:100dvh}.st-words{min-height:36%;inset-inline:12%}}
 @media (prefers-reduced-motion:reduce){.st,.st-next svg{animation:none}}
