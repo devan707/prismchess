@@ -258,6 +258,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const [said, setSaid] = useState<Said | null>(null);
   const [before, setBefore] = useState<PieceFields | null>(null);
   const [busy, setBusy] = useState(false);
+  /** He was asked about a piece that was already there. */
+  const [asked, setAsked] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  /** His answer is at the top, on the page and inside a game. */
+  const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
   useEffect(() => { setIdeas(freshIdeas()); }, []);
   const { chest, setChest, guest } = useChest();
@@ -283,7 +288,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
     if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
-      title: from === SCRATCH ? "Start from scratch?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
+      title: from === SCRATCH ? "Start from a blank piece?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
@@ -316,6 +321,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const wish = async (text: string) => {
     if (onUse && DRAW.test(text)) {
       setSaid({ you: text, title: "I can't draw it in here", line: "Put it in your game first. Then tap the piece and pick a new look." });
+      setAsked(true);
+      toTop();
       return;
     }
     if (begun && !onUse && DRAW.test(text)) {
@@ -333,6 +340,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     if (had && !onUse) { setGate({ then: `wish:${text}`, again: wizardTried() }); return; }
     setBusy(true);
     setOpen(null);
+    if (begun) { setAsked(true); toTop(); }
     try {
       const idea = begun ? undefined : ideaFor(text);
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
@@ -348,7 +356,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       }
       const until = not === "resting" ? "The Wizard is resting until tomorrow" : not && (visitor || !community ? "The community chest is empty until Monday" : `The Wizard takes ${SHARDS.ask} shards, and your chest fills up tomorrow`);
       if (!spell && until) {
-        setSaid({ you: text, title: until, line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just below." });
+        setSaid({ you: text, title: until, line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just above." });
         return;
       }
       if (!spell) {
@@ -383,7 +391,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined) : "Try it. Tap any word to change it, or tell me.",
         ask: spell.ask,
       });
-      window.scrollTo({ top: 0, behavior: begun ? "smooth" : "auto" });
+      if (!begun) window.scrollTo({ top: 0 });
     } finally {
       setBusy(false);
     }
@@ -525,9 +533,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const startRow = (pick: (from: string) => void, on?: string, scratch = true) => (
     <div role="group" aria-label={scratch ? "Start from" : "Moves like a"} className={cn("grid", scratch ? "grid-cols-7 gap-1 sm:gap-1.5" : "grid-cols-6 gap-1.5")}>
       {scratch && (
-        <button type="button" aria-label="Start from scratch" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
+        <button type="button" aria-label="Start from a blank piece" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
           <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm border border-dashed border-foreground/40"><Plus className="h-5 w-5" /></span>
-          Scratch
+          Blank
         </button>
       )}
       {STARTS.map(([p, called]) => (
@@ -538,7 +546,6 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       ))}
     </div>
   );
-  const wizardFirst = !seed && !onUse && !begun;
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
     : chest ? `Each ask takes ${SHARDS.ask} shards. You have ${count(inChest(chest))}${onUse ? "" : `, and a drawing takes ${SHARDS.drawing}`}.` : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
@@ -558,8 +565,6 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
       {chestButton && createPortal(chestButton, bar!)}
-      {wizardFirst && <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />}
-      <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or build it yourself</h3>
       <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
         {([[false, "Character", { from: "set", piece: "N" }], [true, "Structure", STILL_LOOKS.boost]] as const).map(([still, called, its]) => (
           <button key={called} type="button" className="pick text-[0.95rem]" aria-pressed={structure === still} onClick={() => set({ structure: still })}>
@@ -579,9 +584,19 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           {howFar}
         </section>
       )}
+      {!onUse && (
+        <>
+          <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or let the Wizard make it</h3>
+          <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />
+        </>
+      )}
       {account}
     </div>
   );
+
+  // Building by hand comes first, and he waits under it. Once he has helped, he's by his answer on top.
+  const withHim = f.wizard || asked;
+  const tell = <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} /></div>;
 
   const card = (i: number): ReactNode => (
     <div key={i} data-then={`word:${i}`}><AbilityCard
@@ -596,7 +611,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     /></div>
   );
   return (
-    <div className="lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div ref={top} className="scroll-mt-40 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       {bar && !onUse && createPortal(<div className="flex items-center">{chestButton}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
       {/* The board stays in view while the words change. */}
@@ -625,7 +640,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           /></div>
         )}
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
-        <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} /></div>
+        {withHim && tell}
 
         {!structure && !said && (
           <section className="space-y-2">
@@ -675,6 +690,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         ) : abilities.length < MAX_ABILITIES && (
           <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
         ))}
+
+        {!withHim && tell}
 
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
 
