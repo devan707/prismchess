@@ -24,7 +24,7 @@ import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
 import { estimatePiecePoints } from "@/game/pieceValue";
 import { MAX_ABILITIES } from "@/game/powers";
 import {
-  build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
+  build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
   type AbilityKind, type Line, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
@@ -78,6 +78,8 @@ const snapshot = (f: PieceFields, picture: boolean) =>
   JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.structure, f.lines, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
 
 const STARTS = [["K", "King"], ["Q", "Queen"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"], ["P", "Pawn"]] as const;
+/** Starting from nothing. */
+const SCRATCH = "";
 /** What a piece that starts from this one can't do. En passant and being the king belong to the game's own. */
 const LIMITS: Record<string, string> = {
   K: "It's a normal piece, not your king. To let it castle, add Team up.",
@@ -219,7 +221,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const begun = lines.length > 0;
   const like = structure ? undefined : stillLike(lines);
   const does = lines.find((l) => (STRUCTURE_KINDS as string[]).includes(l.k))?.k as StructureKind | undefined;
-  const look: PieceLook | undefined = f.look ?? (emoji ? undefined : structure ? STILL_LOOKS[does ?? "boost"] : { from: "set", piece: f.from ?? like ?? "P" });
+  const look: PieceLook | undefined = f.look ?? (emoji ? undefined : structure ? STILL_LOOKS[does ?? "boost"] : { from: "set", piece: f.from || (f.from === SCRATCH ? "P" : like) || "P" });
   const def = useMemo<PieceDef>(() => {
     const built = build(lines, structure);
     const named = new Set(lines.flatMap((l) => Object.values(l.v).flatMap((v) => v.split(",")).concat(l.raw?.pieces ?? [])));
@@ -233,7 +235,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   }, [id, name, emoji, description, lines, structure, f.needs, fx, iconMode, picture, JSON.stringify(look)]);
   const guess = useMemo(() => (begun ? estimatePiecePoints(def) : 0), [def, begun]);
   const worth = f.overrideEnabled ? f.overridePts : guess;
-  const problem = begun ? problemWith(lines, structure) : null;
+  const problem = begun || seed ? problemWith(lines, structure) : null;
   const own: OwnPieces = {
     id,
     known: f.needs,
@@ -268,13 +270,20 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
-    if (ways.length && !like && !(await ask({
-      title: `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
+    if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
+      title: from === SCRATCH ? "Start from scratch?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
-    set({ structure: false, from, lines: [...START_WAYS[from], ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
+    set({ structure: false, from, lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
     setOpen(null); setSaid(null); setBefore(null);
     if (!begun) window.scrollTo({ top: 0 });
+  };
+  /** From scratch: how far it goes is the first word, and which way comes next. */
+  const firstWay = (far: string) => {
+    const l = setPart(newLine("own"), "far", far);
+    change([l, ...lines]);
+    if (!begun) set({ structure: false, from: SCRATCH });
+    openAt(0, l.k === "path" ? "steps" : far[0] === "L" ? null : "dir");
   };
   const addWay = (more: Line[]) => {
     const fresh = more.filter((l) => !lines.some((x) => same(x, l))).slice(0, MAX_WAYS - ways.length);
@@ -444,17 +453,35 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   // ── The page ──
   const bar = useBar();
-  const startRow = (pick: (from: string) => void, on?: string) => (
-    <div role="group" aria-label="Start from a piece" className="grid grid-cols-6 gap-1.5">
+  const startRow = (pick: (from: string) => void, on?: string, scratch = true) => (
+    <div role="group" aria-label={scratch ? "Start from" : "Moves like a"} className={cn("grid", scratch ? "grid-cols-7 gap-1 sm:gap-1.5" : "grid-cols-6 gap-1.5")}>
+      {scratch && (
+        <button type="button" aria-label="Start from scratch" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
+          <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm border border-dashed border-foreground/40"><Plus className="h-5 w-5" /></span>
+          Scratch
+        </button>
+      )}
       {STARTS.map(([p, called]) => (
         <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
-          <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
+          <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
           {called}
         </button>
       ))}
     </div>
   );
   const wizardFirst = !seed && !onUse && !begun;
+  /** With no way to move yet, how far it goes is the first thing to say. */
+  const howFar = (
+    <section className={cn(CARD, "space-y-2.5 pb-3.5")}>
+      <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How far does it move?</h2>
+      <div role="group" aria-label="How far does it move?" className="flex flex-wrap gap-2">
+        {partOf(newLine("own"), "far")!.options!.filter((o) => !o.more || o.value === "steps").map((o) => (
+          <button key={o.value} type="button" className="pick" onClick={() => firstWay(o.value)}>{o.label}</button>
+        ))}
+      </div>
+    </section>
+  );
+
 
   const count = bar && !onUse && credits !== null && <CreditCount left={credits} />;
 
@@ -477,8 +504,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         </section>
       ) : (
         <section className="space-y-2">
-          <Heading title="Start from a piece" line="then change anything" />
-          {startRow((p) => void startFrom(p))}
+          <Heading title="Start from" line="then change anything" />
+          {startRow((p) => { if (p !== SCRATCH) void startFrom(p); }, SCRATCH)}
+          {howFar}
         </section>
       )}
     </div>
@@ -531,12 +559,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         {!structure && !said && (
           <section className="space-y-2">
             <Heading title="Start from" line="then change anything" />
-            {startRow((p) => void startFrom(p), like)}
-            {like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
+            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
+            {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
           </section>
         )}
 
-        {!structure && (
+        {!structure && !ways.length && howFar}
+        {!structure && ways.length > 0 && (
           <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, open && isWay(lines[open.i]) && "prism-edge")}>
             <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How it moves</h2>
             <div className="divide-y [&>*+*]:mt-1 [&>*+*]:pt-1">
@@ -557,7 +586,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             {addingWay ? (
               <div className="mt-2 space-y-2 border-t pt-3">
                 <h3 className="font-sans text-sm font-semibold tracking-normal">It also moves like a</h3>
-                {startRow((p) => { addWay(START_WAYS[p]); })}
+                {startRow((p) => { addWay(START_WAYS[p]); }, undefined, false)}
                 <button type="button" className={QUIET} onClick={() => { const at = addWay([newLine("own", { far: "2" })]); setOpen({ i: at, part: "far" }); show("[data-open]"); }}>Something else</button>
               </div>
             ) : ways.length < MAX_WAYS && (
