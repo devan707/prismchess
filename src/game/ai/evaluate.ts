@@ -749,7 +749,7 @@ function shuffleTerm(state: GameState, color: Color): number {
 
 /** Convert "g12" → {r:11, c:6}. Returns null on parse failure / out of bounds. */
 function parseAlg(sq: string, rows: number, cols: number): { r: number; c: number } | null {
-  const m = /^([a-l])(\d{1,2})$/i.exec(sq);
+  const m = /^([a-p])(\d{1,2})$/i.exec(sq);
   if (!m) return null;
   const c = m[1].toLowerCase().charCodeAt(0) - 97;
   const r = parseInt(m[2], 10) - 1;

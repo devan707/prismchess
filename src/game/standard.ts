@@ -17,7 +17,7 @@ const none = (r?: Reserves) => !r || Object.values(r).every((n) => !n);
 
 /** Goes by the board itself. A name proves nothing, since players name their own games. */
 export function isStandardChess(d: Design | null | undefined): boolean {
-  if (!d || d.rows !== 8 || d.cols !== 8 || !Array.isArray(d.placements)) return false;
+  if (!d || d.rows !== 8 || d.cols !== 8 || d.squares?.length || !Array.isArray(d.placements)) return false;
   if (!none(d.reserves?.w) || !none(d.reserves?.b)) return false;
   // Someone's own version of a normal piece would play by other rules.
   if (d.customPieces?.some((p) => /^[KQRBNP]$/.test(p.id))) return false;

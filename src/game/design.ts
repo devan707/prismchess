@@ -1,6 +1,8 @@
 import type { ChessSetup } from "@/lib/chess-setup";
 import type { Design, PieceDef, PieceId, Placement, Reserves } from "./types";
 import { PIECE_LIBRARY } from "./pieces";
+import { onFarSide } from "./board";
+import { bareBoard } from "./squares";
 
 const STORAGE_KEY = "designer:current";
 const CUSTOM_PIECES_KEY = "designer:customPieces";
@@ -86,6 +88,9 @@ function classicBackRank(cols: number): PieceId[] {
 }
 
 
+/** The same layout for a board that's wider than tall, where White starts at the left edge. */
+const sideways = (list: Placement[]) => list.map((p) => ({ ...p, r: p.c, c: p.r }));
+
 export const PRESETS: Preset[] = [
   {
     id: "classic",
@@ -154,6 +159,7 @@ export const PRESETS: Preset[] = [
     build: (rows, cols) => {
       // Designed for an 8×8 board. Fall back to classic-ish on smaller boards.
       if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
+      if (cols > rows) return sideways(PRESETS.find((p) => p.id === "menagerie")!.build(cols, rows));
       // Back rank (8-wide template): A D W Z _K W D A. _K is the side's royal:
       // Regent (G) for White, Lich King (L) for Black.
       const whiteTpl: PieceId[] = ["A", "D", "W", "Z", "G", "W", "D", "A"];
@@ -181,6 +187,7 @@ export const PRESETS: Preset[] = [
         // Fall back to classic if the board is too small to host the layout.
         return PRESETS[0].build(rows, cols);
       }
+      if (cols > rows) return sideways(PRESETS.find((p) => p.id === "grand-menagerie")!.build(cols, rows));
       // White rows 0..1 + one portal at center of own half; mirrored for black.
       // Row 0 — back rank:  J J A W D Q K H M Z J J
       //   Juggernauts on each flank, Archer on the queen wing.
@@ -190,19 +197,18 @@ export const PRESETS: Preset[] = [
       // Row 1 — shapeshifter pawns all the way across.
       // Portal (T) is placed centrally on each side, not on the back rank.
       const row0: PieceId[] = ["J", "J", "A", "W", "D", "Q", "K", "H", "M", "Z", "J", "J"];
-      const row1: PieceId[] = [
-        "S", "S", "S", "S", "S", "S", "S", "S", "S", "S", "S", "S",
-      ];
+      // On a board wider than 12 it stands in the middle, behind a full row of pawns.
+      const left = (cols - 12) >> 1, middle = (rows >> 1) - 1;
       const white: Placement[] = [];
-      row0.forEach((id, c) => white.push({ color: "w", pieceId: id, r: 0, c }));
-      row1.forEach((id, c) => white.push({ color: "w", pieceId: id, r: 1, c }));
+      row0.forEach((id, c) => white.push({ color: "w", pieceId: id, r: 0, c: left + c }));
+      for (let c = 0; c < cols; c++) white.push({ color: "w", pieceId: "S", r: 1, c });
       // Central portal on White's side; mirror() reflects it to Black's side.
-      white.push({ color: "w", pieceId: "T", r: 5, c: 6 });
+      white.push({ color: "w", pieceId: "T", r: middle, c: left + 6 });
       const placements = mirror(white, rows, cols);
       // Two Prisms on the centermost column on each side, opposite the portals,
       // so their auras blanket the central portal squares.
-      placements.push({ color: "w", pieceId: "Y", r: 5, c: 5 });
-      placements.push({ color: "b", pieceId: "Y", r: 6, c: 5 });
+      placements.push({ color: "w", pieceId: "Y", r: middle, c: left + 5 });
+      placements.push({ color: "b", pieceId: "Y", r: rows - 1 - middle, c: left + 5 });
       return placements;
     },
   },
@@ -211,7 +217,8 @@ export const PRESETS: Preset[] = [
     name: "House of Mirrors",
     description: "Classical chess with magical symmetry. Each side's Rooks become Twin Towers and Knights become Shadow Knights, and every linked pair moves together as one. Familiar opening theory, completely different coordination.",
     build: (rows, cols) => {
-      if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
+      // Pairs mirror left and right, so on a board played sideways they'd stand on the other side.
+      if (rows < 8 || cols < 8 || cols > rows) return PRESETS[0].build(rows, cols);
       // Back rank template (8-wide): V E B Q K B E V — Twin Towers on the corners,
       // Shadow Knights inside. Stretched symmetrically on wider boards.
       const back = centerBackRank(["V", "E", "B", "Q", "K", "B", "E", "V"], cols);
@@ -274,21 +281,7 @@ export function loadDesign(): Design | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const d = JSON.parse(raw) as Design;
-    // Back-compat: fix stale prism coords from old saves.
-    if (d.rows === 12 && d.cols === 12) {
-      let changed = false;
-      const next = d.placements.map((p) => {
-        if (p.pieceId === "Y" && p.c === 7) { changed = true; return { ...p, c: 5 }; }
-        return p;
-      });
-      if (changed) {
-        const fixed = { ...d, placements: next };
-        try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(fixed)); } catch {}
-        return fixed;
-      }
-    }
-    return d;
+    return JSON.parse(raw) as Design;
   } catch { return null; }
 }
 
@@ -340,7 +333,7 @@ export function draftId(design: Design): string {
     .filter((d) => used.has(d.id))
     .sort((x, y) => (x.id < y.id ? -1 : 1))
     .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted, ...(d.power || d.promotes ? [d.power, d.promotes] : [])]);
-  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules]))}`;
+  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : [])]))}`;
 }
 
 /** What unsaved boards were remembered by before: many different games shared one. */
@@ -419,13 +412,11 @@ export function validateDesign(d: Design, registry: Record<PieceId, PieceDef>): 
   }
   if (royals.w !== 1) return "White must have exactly one royal piece (King).";
   if (royals.b !== 1) return "Black must have exactly one royal piece (King).";
+  const bare = bareBoard(d);
   for (const p of d.placements) {
     const def = registry[p.pieceId];
     if (def?.special === "pawn" || def?.special === "shapeshifter") {
-      const wide = d.cols > d.rows;
-      const promoLine = p.color === "w" ? (wide ? d.cols - 1 : d.rows - 1) : 0;
-      const coord = wide ? p.c : p.r;
-      if (coord === promoLine) return "A pawn cannot start on its promotion line.";
+      if (onFarSide(bare, p, p.color)) return d.squares?.length ? "A pawn can't start on the last square ahead of it." : "A pawn cannot start on its promotion line.";
     }
   }
   const offsets = juggPartnerCandidates(d.rows, d.cols);

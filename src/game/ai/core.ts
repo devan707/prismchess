@@ -16,6 +16,8 @@ import { compileOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import { canBeBrought, freshWait, FROZEN_FOR, pieceIdsFrom, powerPieces, POWERS, REACHES, SHIELDED_FOR, usedWait, worksOn } from "../powers";
 import { turnsInto } from "../moves";
+import { onFarSide, onPawnStart } from "../board";
+import type { Board } from "../types";
 
 // ── Move encoding: from | to<<8 | kind<<16 | aux<<21 ────────────────────
 export const K_NORMAL = 0,
@@ -241,6 +243,12 @@ const COMPASS: Array<[number, number]> = [
 /** Everything about a variant that never changes during a game. */
 export class Rules {
   readonly N: number;
+  /** 1 for a square that was cut out of the board. */
+  readonly gone: Uint8Array;
+  readonly hasGaps: boolean;
+  /** By color and square: the last one ahead of a pawn, and where it may take two squares. */
+  private readonly far: [Uint8Array, Uint8Array];
+  readonly start: [Uint8Array, Uint8Array];
   readonly types: PieceType[] = [];
   readonly typeIndex = new Map<PieceId, number>();
   readonly promos: number[] = [];
@@ -259,9 +267,12 @@ export class Rules {
   readonly zA: Int32Array;
   readonly zB: Int32Array;
   readonly zCode: number;
-  /** Where the slots for frozen and shielded pieces start. */
-  static readonly MARKS = 4096 + 144 * 32 + 2 * 64 * 12;
-  static readonly MISC = Rules.MARKS + 144 * 16;
+  /** Room in the hash tables: 144 squares, or 256 for a board larger than that. */
+  readonly room: number;
+  /** Where the slots for lost pieces start, then those for frozen and shielded ones, then for a second step. */
+  readonly LOST: number;
+  readonly MARKS: number;
+  readonly SECOND: number;
   readonly mA: Int32Array;
   readonly mB: Int32Array;
 
@@ -272,6 +283,26 @@ export class Rules {
   ) {
     this.N = rows * cols;
     this.wide = cols > rows;
+    this.room = this.N > 144 ? 256 : 144;
+    this.LOST = 4096 + this.room * 32;
+    this.MARKS = this.LOST + 2 * 64 * 12;
+    // On boards up to 144 squares this is the slot it has always been.
+    this.SECOND = this.N > 144 ? this.MARKS + this.room * 16 : 200;
+    this.gone = new Uint8Array(this.N);
+    this.far = [new Uint8Array(this.N), new Uint8Array(this.N)];
+    this.start = [new Uint8Array(this.N), new Uint8Array(this.N)];
+    for (let i = 0; i < this.N; i++) {
+      const sq = { r: (i / cols) | 0, c: i % cols };
+      if (state.board[sq.r][sq.c] === undefined) {
+        this.gone[i] = 1;
+        continue;
+      }
+      for (const [k, color] of (["w", "b"] as const).entries()) {
+        this.far[k][i] = +onFarSide(state.board as Board, sq, color);
+        this.start[k][i] = +onPawnStart(state.board as Board, sq, color);
+      }
+    }
+    this.hasGaps = this.gone.includes(1);
     const used = new Set<PieceId>(state.startingPieceIds ?? []);
     for (const row of state.board) for (const p of row) if (p) used.add(p.id);
     for (const c of ["w", "b"] as const)
@@ -306,9 +337,10 @@ export class Rules {
       this.zA[i] = rnd();
       this.zB[i] = rnd();
     }
-    this.mA = new Int32Array(Rules.MISC);
-    this.mB = new Int32Array(Rules.MISC);
-    for (let i = 0; i < Rules.MISC; i++) {
+    const misc = this.MARKS + this.room * 16 + (this.N > 144 ? this.room : 0);
+    this.mA = new Int32Array(misc);
+    this.mB = new Int32Array(misc);
+    for (let i = 0; i < misc; i++) {
       this.mA[i] = rnd();
       this.mB[i] = rnd();
     }
@@ -332,7 +364,7 @@ export class Rules {
       for (let q = 0; q < this.N; q++) {
         const dr = ((q / this.cols) | 0) - ((s / this.cols) | 0),
           dc = (q % this.cols) - (s % this.cols);
-        if (q !== s && REACHES[power.reach].test(dr, dc)) out.push(q);
+        if (q !== s && !this.gone[q] && REACHES[power.reach].test(dr, dc)) out.push(q);
       }
       reach.push(Int16Array.from(out));
     }
@@ -346,10 +378,9 @@ export class Rules {
     };
   }
 
-  /** The row, or column on a wide board, on the far side for `col`. */
+  /** The last square ahead for `col`: see `onFarSide` in board.ts. */
   farSide(s: number, col: number): boolean {
-    const x = this.wide ? s % this.cols : (s / this.cols) | 0;
-    return x === (col === 0 ? (this.wide ? this.cols : this.rows) - 1 : 0);
+    return this.far[col][s] === 1;
   }
 
   offsets(s: number, list: Array<[number, number]>): Int16Array {
@@ -359,16 +390,17 @@ export class Rules {
     for (const [dr, dc] of list) {
       const nr = r + dr,
         nc = c + dc;
-      if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) out.push(nr * this.cols + nc);
+      if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols && !this.gone[nr * this.cols + nc]) out.push(nr * this.cols + nc);
     }
     return Int16Array.from(out);
   }
 
-  ray(s: number, dr: number, dc: number, max: number): Int16Array {
+  /** Squares in a line, up to the edge or a gap. A jump goes `over` gaps. */
+  ray(s: number, dr: number, dc: number, max: number, over = false): Int16Array {
     const out: number[] = [];
     let r = ((s / this.cols) | 0) + dr,
       c = (s % this.cols) + dc;
-    while (r >= 0 && r < this.rows && c >= 0 && c < this.cols && out.length < max) {
+    while (r >= 0 && r < this.rows && c >= 0 && c < this.cols && out.length < max && (over || !this.gone[r * this.cols + c])) {
       out.push(r * this.cols + c);
       r += dr;
       c += dc;
@@ -393,8 +425,8 @@ export class Rules {
         (spec.leaps ?? []).flatMap((l) => {
           if (!l.over) return [];
           const n = Math.max(Math.abs(l.dr), Math.abs(l.dc));
-          const path = this.ray(s, l.dr / n, l.dc / n, n);
-          return path.length === n ? [path] : [];
+          const path = this.ray(s, l.dr / n, l.dc / n, n, true);
+          return path.length === n && !this.gone[path[n - 1]] ? [path] : [];
         }),
       );
       rays.push(
@@ -590,7 +622,11 @@ export class Rules {
           }
           break;
         case S_DRAGON:
-          for (const [dr, dc] of KING8) slide(s, dr, dc, 2);
+          for (const [dr, dc] of KING8) {
+            slide(s, dr, dc, 2);
+            // Its fire crosses a gap.
+            if (!this.offsets(s, [[dr, dc]]).length) leap(s, [[2 * dr, 2 * dc]]);
+          }
           break;
         case S_NECRO:
           leap(s, DIAG4);
@@ -666,7 +702,7 @@ export class Rules {
       const step = (r: number, c: number, i: number) => {
         const nr = r + COMPASS[i][0],
           nc = c + COMPASS[i][1];
-        return nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols ? nr * this.cols + nc : -1;
+        return nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols && !this.gone[nr * this.cols + nc] ? nr * this.cols + nc : -1;
       };
       for (let i = 0; i < 8; i++) {
         const a = step(r0, c0, i);
@@ -729,7 +765,7 @@ function promotionIds(state: GameState): PieceId[] {
 
 /** Can this core play the position exactly? If not, the older search is used. */
 export function coreSupports(state: GameState): boolean {
-  if (state.rows * state.cols > 144 || state.rows < 1) return false;
+  if (state.rows * state.cols > 256 || state.rows < 1) return false;
   const ids = new Set<PieceId>(state.startingPieceIds ?? []);
   for (const row of state.board) for (const p of row) if (p) ids.add(p.id);
   for (const c of ["w", "b"] as const)
@@ -919,7 +955,7 @@ export class Position {
     return this.ep < 0 ? 0 : 16 + this.ep;
   }
   private miscPending(): number {
-    return this.pending < 0 ? 0 : 200 + this.pending;
+    return this.pending < 0 ? 0 : this.R.SECOND + this.pending;
   }
   private xorMisc(i: number): void {
     if (i) {
@@ -938,13 +974,13 @@ export class Position {
 
   private xorWait(s: number, code: number): void {
     if (waitOf(code)) this.xorMisc(4096 + s * 32 + waitOf(code));
-    if (code >> FROZEN) this.xorMisc(Rules.MARKS + s * 16 + (code >> FROZEN));
+    if (code >> FROZEN) this.xorMisc(this.R.MARKS + s * 16 + (code >> FROZEN));
   }
   private addLost(color: number, t: number, by: number): void {
     // Pairs die two at a time and never come back, so there's nothing to count.
     if (!canBeBrought(this.R.types[t].def)) return;
     const i = color * 64 + t,
-      slot = 4096 + 144 * 32 + i * 12;
+      slot = this.R.LOST + i * 12;
     if (this.lost[i]) this.xorMisc(slot + Math.min(this.lost[i], 11));
     this.lost[i] += by;
     if (this.lost[i]) this.xorMisc(slot + Math.min(this.lost[i], 11));
@@ -1744,6 +1780,7 @@ export class Position {
 
   /** A charge halts before this square (own piece, Prism, front armour or a shield). */
   private juggStops(q: number, color: number): boolean {
+    if (this.R.gone[q]) return true;
     const t = this.bd[q];
     if (!t) return false;
     if ((t & 1) === color || t & SHIELD_BITS) return true;
@@ -1755,7 +1792,9 @@ export class Position {
     const cols = this.R.cols,
       r = ((s / cols) | 0) + dr,
       c = (s % cols) + dc;
-    return r < 0 || r >= this.R.rows || c < 0 || c >= cols ? -1 : r * cols + c;
+    if (r < 0 || r >= this.R.rows || c < 0 || c >= cols) return -1;
+    const to = r * cols + c;
+    return this.R.gone[to] ? -1 : to;
   }
 
   private linkPartner(from: number, code: number): number {
@@ -1771,6 +1810,7 @@ export class Position {
       pTo = this.mirror(to),
       us = code & 1,
       types = this.R.types;
+    if (this.R.gone[pTo]) return 0;
     const a = to === from || to === p ? 0 : bd[to];
     const b = pTo === to || pTo === from || pTo === p ? 0 : bd[pTo];
     // A shield on either square stops them both.
@@ -1787,12 +1827,6 @@ export class Position {
       b < this.R.N &&
       (this.R.wide ? ((a / cols) | 0) === ((b / cols) | 0) : a % cols === b % cols)
     );
-  }
-  private onStart(s: number, color: number): boolean {
-    const { wide, cols, rows } = this.R;
-    const x = wide ? s % cols : (s / cols) | 0,
-      len = wide ? cols : rows;
-    return x === (color === 0 ? 1 : len - 2);
   }
   private raisable(s: number): boolean {
     const cp = this.corpse[s];
@@ -1938,7 +1972,7 @@ export class Position {
       if (res[t] <= 0) continue;
       const behind = R.types[t].id === "X" ? (us === 0 ? -R.cols : R.cols) : 0;
       for (let s = 0; s < R.N; s++) {
-        if (bd[s]) continue;
+        if (bd[s] || R.gone[s]) continue;
         if (behind) {
           const b = s + behind;
           if (b < 0 || b >= R.N || !bd[b] || (bd[b] & 1) !== us) continue;
@@ -1975,18 +2009,18 @@ export class Position {
         const x = wide ? s % cols : (s / cols) | 0,
           nx = x + dir;
         if (nx < 0 || nx >= len) return this.genShots(s, T, us, out, n);
-        const last = nx === (us === 0 ? len - 1 : 0);
         const f1 = s + fwd;
-        if (!bd[f1]) {
-          if (last) {
+        if (!bd[f1] && !R.gone[f1]) {
+          if (R.farSide(f1, us)) {
             for (const p of R.promos) out[n++] = mk(s, f1, K_PROMO, p);
           } else if (!loud) out[n++] = mk(s, f1, K_NORMAL);
           if (
             !loud &&
-            x === (us === 0 ? 1 : len - 2) &&
+            R.start[us][s] &&
             nx + dir >= 0 &&
             nx + dir < len &&
-            !bd[f1 + fwd]
+            !bd[f1 + fwd] &&
+            !R.gone[f1 + fwd]
           )
             out[n++] = mk(s, f1 + fwd, K_DOUBLE);
         }
@@ -1997,7 +2031,7 @@ export class Position {
           if (t) {
             if (!canTake(to, t) || types[typeOf(t)].immobile) continue;
             if (T.special === S_SHIFTER) out[n++] = mk(s, to, K_SHAPE, typeOf(t));
-            else if (last) {
+            else if (R.farSide(to, us)) {
               for (const p of R.promos) out[n++] = mk(s, to, K_PROMO, p);
             } else out[n++] = mk(s, to, K_NORMAL);
           } else if (to === this.ep) {
@@ -2010,16 +2044,17 @@ export class Position {
         return this.genShots(s, T, us, out, n);
       }
       case S_DRAGON: {
-        if (!loud) for (let q = 0; q < R.N; q++) if (!bd[q]) out[n++] = mk(s, q, K_NORMAL);
+        if (!loud) for (let q = 0; q < R.N; q++) if (!bd[q] && !R.gone[q]) out[n++] = mk(s, q, K_NORMAL);
         for (const [dr, dc] of KING8) {
           const a = this.shift(s, dr, dc);
-          if (a < 0) continue;
-          const t = bd[a];
+          // Its fire crosses a gap, but not a piece.
+          if (a < 0 && !R.hasGaps) continue;
+          const t = a < 0 ? 0 : bd[a];
           if (t) {
             if (canTake(a, t)) out[n++] = mk(s, a, K_NORMAL);
             continue;
           }
-          const b = this.shift(a, dr, dc);
+          const b = this.shift(s, 2 * dr, 2 * dc);
           if (b >= 0 && bd[b] && canTake(b, bd[b])) out[n++] = mk(s, b, K_DRAGON);
         }
         return n;

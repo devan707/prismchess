@@ -67,7 +67,7 @@ export function normalizePlaybook(p: Partial<Playbook> | null | undefined): Play
   }
   if (p.squareDefenseBonuses && typeof p.squareDefenseBonuses === "object") {
     for (const [k, v] of Object.entries(p.squareDefenseBonuses)) {
-      if (typeof v === "number" && Number.isFinite(v) && /^[a-l]\d{1,2}$/i.test(k)) {
+      if (typeof v === "number" && Number.isFinite(v) && /^[a-p]\d{1,2}$/i.test(k)) {
         base.squareDefenseBonuses[k.toLowerCase()] = Math.max(-300, Math.min(300, v));
       }
     }

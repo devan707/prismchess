@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { buildRegistry } from "@/game/pieces";
+import { goneAt } from "@/game/squares";
 import type { BoardPicture } from "@/lib/player-page.functions";
 
 /** A small picture of a variant's starting position. */
@@ -11,16 +12,18 @@ export function BoardThumb({ design }: { design: BoardPicture }) {
     [design.placements],
   );
   const { rows, cols } = design;
+  const gone = goneAt(design);
   return (
     <div
       aria-hidden="true"
-      className="grid w-full overflow-hidden rounded-md border"
+      className={`grid w-full overflow-hidden rounded-md ${design.squares?.length ? "" : "border"}`}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows}`, containerType: "inline-size" }}
     >
       {Array.from({ length: rows * cols }, (_, i) => {
         // Row 0 is White's back row, so it goes at the bottom, as on the real board.
         const r = rows - 1 - Math.floor(i / cols);
         const c = i % cols;
+        if (gone(r, c)) return <div key={i} />;
         const cell = byCell.get(`${r},${c}`);
         return (
           <div
