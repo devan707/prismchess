@@ -5,6 +5,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SQL } from "bun";
 import games from "./games.json";
 import story from "./story.json";
+import moments from "./moments.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -244,6 +245,10 @@ const ready = games as unknown as Record<string, Ready>;
 const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 // Alien Invasion shows the tap hint, so it starts as if this browser had never opened a piece's card.
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
+// The rest of the live game's new things, to check they still work here.
+const near = (id: string, name: string, design: unknown): Ready => ({ ...ready.mate, name, design, meta: { ...ready.mate.meta, id, name } }) as Ready;
+ready.moment = near("published:00000000-0000-4000-8000-00000000e0aa", "Pawn and Queen", (moments as any).game);
+ready.ownmoment = near("draft:8x8:7", "My Queen Game", (moments as any).own);
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
 const STEPS: Array<[string, string, string]> = [
@@ -306,7 +311,7 @@ async function startAt(u: URL): Promise<Response> {
 // The live site sweeps every 5 minutes. Here too, sooner, while someone is using it.
 setInterval(() => { if (Date.now() - lastUse < 6e5) void app.fetch(new Request(`http://127.0.0.1:${PORT}/api/public/hooks/cleanup-stale-challenges`, { method: "POST" }), process.env, {}).catch(() => {}); }, Number(process.env.SWEEP_MS) || 6e4);
 // The note about the copied piece comes once a device, so this forgets it was seen.
-const editor = () => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");location.replace("/sandbox?open=blank")</script>`);
+const editor = (shaped = false) => page(`<p>One moment…</p><script>localStorage.removeItem("pc:mirrorExplained");localStorage.removeItem("designer:work");sessionStorage.removeItem("designer:work");${shaped ? `sessionStorage.setItem("designer:work",JSON.stringify(${safe({ name: "Lake Crossing", description: "A lake in the middle splits the board.", design: ready.lake.design, unsaved: true })}));location.replace("/sandbox?open=work")` : 'location.replace("/sandbox")'}</script>`);
 async function players(u: URL): Promise<Response> {
   const fresh = u.searchParams.get("as") === "fresh", still = u.searchParams.get("still") === "1";
   const n = fresh ? "a" : u.searchParams.get("as");
@@ -452,11 +457,14 @@ Bun.serve<WsData>({
       return page(`<h1>Every number</h1><p>On the card, with the real one behind it in brackets. Some made-up games start with large numbers, to see how those look.</p><table cellpadding=4>${rows.map((r: any) => `<tr><td>${r.name}<td>plays ${r.play_count}<td>likes ${r.like_count} (${r.likes})<td>comments ${r.comment_count} (${r.comments})<td>ratings ${r.rating_count} (${r.rated})`).join("")}</table><p>Makers: ${makers.map((m: any) => `${m.username} plays ${m.plays}, points ${m.points}, notices ${m.told}`).join("; ")}</p>`);
     }
     if (u.pathname === "/raid") {
+      // As it is on the live game today: no other quest won, no film seen.
+
       await sql`delete from public.game_ratings where user_id = ${madeUp("1")}`;
-      return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,drawing:"     C     |    sLs    |   .#.#.   |  .s.n.s.  | .#.....#a |....###....| .s....... |  .#...#.  |   .....   |    AWZ    |     D     ",past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
+      return page(`<p>One moment…</p><script>for(const k of Object.keys(localStorage))if(/^pc:(quest|won:|tale:)/.test(k))localStorage.removeItem(k);localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,drawing:"     C     |    sLs    |   .#.#.   |  .s.n.s.  | .#.....#a |....###....| .s....... |  .#...#.  |   .....   |    AWZ    |     D     ",past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
     }
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
+    if (u.pathname === "/try" && u.searchParams.get("g") === "shaped") return editor(true);
     if (u.pathname === "/try" && u.searchParams.get("g") === "end") return begin({ ...ready.mate, name: "Siege at Dawn", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wXc4", "wPa2", "bKg8", "bPa7", "bXc6"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "published:00000000-0000-4000-8000-00000000e001", name: "Siege at Dawn" } });
     if (u.pathname === "/try" && u.searchParams.get("g") === "own") return begin({ ...ready.mate, name: "Dragon Duel", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wDb1", "bKg8", "bPa7", "bDb8"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "draft:8x8:6", name: "Dragon Duel" } });
     if (u.pathname === "/try" && Object.hasOwn(ready, u.searchParams.get("g") ?? "")) return begin(ready[u.searchParams.get("g")!]);
