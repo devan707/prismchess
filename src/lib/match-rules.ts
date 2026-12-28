@@ -29,6 +29,7 @@ function choiceKey(m: Move): string {
     sq(m.partnerTo),
     sq(m.rookFrom),
     (m.juggTo ?? []).map(sq).join(";"),
+    m.ability ?? "",
   ].join("|");
 }
 

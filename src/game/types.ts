@@ -20,6 +20,9 @@ export interface Piece {
   /** For a piece with a power: how many of its owner's turns until it's ready, or -1 once it's
    *  used up for good. Left out while it's ready. See powers.ts. */
   wait?: number;
+  /** The same for its second and third ability. */
+  wait2?: number;
+  wait3?: number;
   /** How many more of its owner's turns it can do nothing at all. Left out while it can. */
   frozen?: number;
   /** How many more of its owner's turns nothing can touch it. Left out while something can. */
@@ -106,6 +109,14 @@ export interface PieceDef {
   facesForward?: true;
   /** Something it can do instead of moving, such as take any piece once a game. See powers.ts. */
   power?: import("./powers").Power;
+  /** What it can do besides moving, as the piece maker saves it now. See `abilitiesOf` in powers.ts,
+   *  which reads both. */
+  abilities?: import("./powers").Power[];
+  /** For a piece that never moves: how it can be taken. Left out: only from the side or behind, as
+   *  a Barricade. */
+  falls?: "any" | "never";
+  /** For a Prism of a player's own: it turns only the other side's pieces. */
+  turnsOnly?: "foes";
   /** On the far side of the board it turns into one of these, like a pawn. */
   promotes?: PieceId[];
   /** Special hand-coded behavior. */
@@ -136,7 +147,12 @@ export type MoveKind =
   | "castle" | "juggCastle" | "handPass" | "handDouble"
   | "shadowLink" | "twinLink"
   | "powerTake" | "powerReturn" | "powerSummon"
-  | "powerSwap" | "powerTurn" | "powerTeleport" | "powerFreeze" | "powerShield" | "powerBlast";
+  | "powerSwap" | "powerTurn" | "powerTeleport" | "powerFreeze" | "powerShield" | "powerBlast"
+  /** An attack that rests, and one that doesn't. */
+  | "powerFire" | "volley"
+  /** Turns into something by choice, and turns what it takes instead of going there. */
+  | "powerBecome" | "bite"
+  | "teamCastle" | "teamThrow";
 
 export interface Move {
   /** Null only for drops. */
@@ -175,7 +191,14 @@ export interface Move {
   swappedWith?: Piece;
   /** The piece that a power froze, shielded, turned or traded places with, as it stood before. */
   target?: Piece;
-  /** Everything that went in a blast, the piece itself first. */
+  /** Which of the piece's abilities was used: its place in `abilitiesOf`. */
+  ability?: number;
+  /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
+  mate?: { from: Square; to: Square };
+  /** What a taken piece leaves behind. */
+  leaves?: { square: Square; piece: Piece }[];
+  /** Everything that went in a blast, the piece itself first. With an attack, what it hit besides
+   *  the piece on `to`. */
   blown?: { square: Square; piece: Piece }[];
   /** The pieces a Prism turned to the other side as this move was played, on their new side.
    *  Filled in there as well. */
@@ -221,6 +244,9 @@ export interface GameState {
    *  King-step with that same piece (or pass if no legal step exists)
    *  before the turn flips. */
   pendingHand?: Square | null;
+  /** For a player's piece between two steps: which of its abilities may be used now, or -1 when it
+   *  may still move. Left out for a King's Hand. */
+  pendingUse?: number;
   /** Piece ids that appeared on the board OR in either side's starting
    *  reserves when the game began. Pawn promotion is restricted to this
    *  set, so you can only promote into pieces actually present in the

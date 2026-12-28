@@ -15,8 +15,8 @@ import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption } from "../customMovement";
-import { MAX_EVERY, POWERS, REACHES, SELF, isPowerMove, type PowerAction, type PowerReach } from "../powers";
-import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitOf, frozenOf, shieldOf } from "./core";
+import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
 let seed = Number(process.argv[3] ?? 1) | 0 || 1;
 const rnd = () => {
@@ -238,12 +238,51 @@ const TEST_PIECES: PieceDef[] = [
   },
 ];
 
+/** Things that never move, the way a player can make them. */
+const STRUCTURES: PieceDef[] = [
+  { id: "u:tower", name: "Tower", glyph: "t", immobile: true, falls: "any", abilities: [{ does: "boost", reach: "next", every: 1, gain: "far" }, { does: "boost", reach: "next", every: 1, gain: "shot", whose: "both" }] },
+  { id: "u:wall", name: "Wall", glyph: "w", immobile: true, abilities: [{ does: "boost", reach: "next", every: 1, gain: "front" }] },
+  { id: "u:gate", name: "Gate", glyph: "g", immobile: true, falls: "never", abilities: [{ does: "door", reach: "next", every: 1 }] },
+  { id: "u:gate2", name: "Gate", glyph: "g", immobile: true, abilities: [{ does: "door", reach: "next", every: 1 }, { does: "leave", reach: "next", every: 1, pieces: ["P"] }] },
+  { id: "u:ferry", name: "Ferry", glyph: "f", immobile: true, falls: "any", abilities: [{ does: "swap", reach: "near", every: 2, whose: "both" }] },
+  { id: "u:lamp", name: "Lamp", glyph: "l", immobile: true, falls: "never", special: "prism", turnsOnly: "foes" },
+];
+/** An ability with every setting picked at random. */
+function anyAbility(some: PieceId[]): Power {
+  const does = pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite"]) as Power["does"];
+  const named = some.length ? some : ["P"];
+  const every = pick([0, 1, 1, 1, 2, 3, 5]);
+  const p: Power = { does, reach: pick(Object.keys(REACHES) as PowerReach[]), every: isTrait(does) ? 1 : every };
+  if (!isTrait(does) && rnd() < 0.2) p.times = pick([2, 3]);
+  if (does === "fire") {
+    Object.assign(p, { dir: pick(["orth", "diag", "all", "fwd", "any"]), hits: pick(["one", "line", "blast"]) });
+    if (rnd() < 0.7) p.min = pick([1, 1, 2, 3]);
+    if (rnd() < 0.7) p.max = (p.min ?? 1) + pick([0, 1, 2, 4]);
+    if (rnd() < 0.4) p.blocked = true;
+    if (rnd() < 0.4) p.when = pick(["before", "after", "take"]);
+  } else if (!isTrait(does) && rnd() < 0.3) p.when = pick(["take", "after"]);
+  if (does === "castle" || does === "throw") {
+    p.far = pick([1, 2, 3]);
+    delete p.when;
+    if (rnd() < 0.5) p.beside = true;
+    if (rnd() < 0.5) p.first = true;
+    if (rnd() < 0.5) p.bold = true;
+  }
+  if (does === "swap" && rnd() < 0.3) p.whose = "both";
+  if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.3 ? { whose: "both" } : {}) });
+  if (["summon", "become", "leave"].includes(does) || rnd() < 0.3) p.pieces = [...named, ...(rnd() < 0.2 ? [SELF] : [])];
+  if (does === "grow") p.pieces = rnd() < 0.5 ? [TOOK] : [...named.slice(0, 2), ...(rnd() < 0.3 ? [TOOK] : [])];
+  if (does === "bite" && rnd() < 0.7) p.pieces = [rnd() < 0.5 ? SELF : named[0]];
+  return knownPower(p) ?? anyAbility(some);
+}
+
 /** Gives some of the pieces a power, and lets some turn into others on the far side. */
 function withPowers(pieces: PieceDef[]): PieceDef[] {
   const some = (from: PieceId[]) => from.filter(() => rnd() < 0.3);
   const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "M", "T", "H", "Z", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
   return pieces.map((p) => {
     if (p.special || rnd() < 0.5) return p;
+    if (rnd() < 0.7) return { ...p, abilities: Array.from({ length: pick([1, 1, 2, 3]) }, () => anyAbility(some(any))), ...(rnd() < 0.3 ? { promotes: some(any) } : {}) };
     const does = pick(Object.keys(POWERS) as PowerAction[]);
     const named = [...some(any), ...(rnd() < 0.3 ? [SELF] : [])];
     return {
@@ -264,7 +303,8 @@ function withPowers(pieces: PieceDef[]): PieceDef[] {
 }
 
 function randomDesign(): Design {
-  const customPieces = rnd() < 0.6 ? withPowers(TEST_PIECES) : TEST_PIECES;
+  const built = rnd() < 0.3;
+  const customPieces = [...(rnd() < 0.6 ? withPowers(TEST_PIECES) : TEST_PIECES), ...(built ? STRUCTURES : [])];
   const side = rnd() < 0.15 ? MAX_SIDE - 2 : 8;
   const rows = 3 + Math.floor(rnd() * side),
     cols = 3 + Math.floor(rnd() * side);
@@ -291,14 +331,16 @@ function randomDesign(): Design {
   const pool = [
     ...ALL_BUILTIN_IDS.filter((x) => !["K", "G", "L"].includes(x)),
     ...TEST_PIECES.map((p) => p.id),
+    ...(built ? [...STRUCTURES, ...STRUCTURES].map((p) => p.id) : []),
   ];
   const some = rnd() < 0.5 ? pool.filter(() => rnd() < 0.3) : pool;
   const kinds = some.length ? some : pool;
+  const gifted = customPieces.filter((p) => p.abilities && !p.immobile).map((p) => p.id);
   put(pick(["K", "K", "G", "L"]), "w");
   put(pick(["K", "K", "G", "L"]), "b");
   const n = 2 + Math.floor(rnd() * Math.min(22, cells.length * 0.5));
   for (let i = 0; i < n && free.size > 3; i++) {
-    const id = pick(kinds),
+    const id = gifted.length && rnd() < 0.5 ? pick(gifted) : pick(kinds),
       color = rnd() < 0.5 ? ("w" as const) : ("b" as const);
     const [r, c] = pick([...free])
       .split(",")
@@ -314,7 +356,7 @@ function randomDesign(): Design {
         put(id, color, [r, c]);
         put(id, color, [r, cols - 1 - c]);
       }
-    } else if (id === "Y" && placements.filter((p) => p.pieceId === "Y").length > 1) continue;
+    } else if ((id === "Y" || id === "u:lamp") && placements.filter((p) => p.pieceId === id).length > 1) continue;
     else put(id, color, [r, c]);
   }
   const reserves: Design["reserves"] = { w: {}, b: {} };
@@ -330,18 +372,18 @@ function randomDesign(): Design {
 }
 
 function snapshot(p: Position, R: Rules): string {
-  let out = `${p.stm}|${p.ep}|${p.pending}|`;
+  let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : waitOf(p.bd[s]) || ""}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
   return out;
 }
 function snapshotState(s: GameState): string {
   const sq = (x: { r: number; c: number } | null | undefined) => (x ? x.r * s.cols + x.c : -1);
-  let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|`;
+  let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
-      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : p.wait ? (p.wait < 0 ? 31 : p.wait) : ""}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
+      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
     }),
   );
   return out;
@@ -358,7 +400,7 @@ if (import.meta.main) {
   const fail = (what: string, s: GameState, detail: string) => {
     if (bad++ < 6)
       console.log(
-        `DIFF ${what} ${s.rows}x${s.cols} ply ${s.history.length}\n  ${detail}\n  ${snapshotState(s)}\n  last ${JSON.stringify(s.history.at(-1) ?? null)}`,
+        `DIFF ${what} ${s.rows}x${s.cols} ply ${s.history.length}\n  ${detail}\n  ${snapshotState(s)}\n  last ${JSON.stringify(s.history.at(-1) ?? null)}\n  ${[...new Set(s.board.flat().map((x) => x?.id ?? ""))].flatMap((id) => (s.registry[id]?.abilities || s.registry[id]?.power ? [`${id} ${JSON.stringify([s.registry[id].power, s.registry[id].abilities, s.registry[id].promotes])}`] : [])).join("\n  ")}`,
       );
   };
   while (Date.now() < until && bad < 200) {
@@ -411,8 +453,10 @@ if (import.meta.main) {
           c = got.get(moveKeyOf(m, R));
         if (c === undefined) continue;
         applied++;
-        if (isPowerMove(m)) used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        if (isPowerMove(m) || m.kind === "bite" || m.kind === "volley") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        for (const k of ["mate", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
         const next = applyMoveToState(s, m);
+        if (next.pendingUse !== undefined) used.halfway = (used.halfway ?? 0) + 1;
         p.make(c);
         if (snapshot(p, R) !== snapshotState(next))
           fail(
