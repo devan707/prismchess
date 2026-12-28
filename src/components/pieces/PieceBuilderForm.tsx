@@ -259,6 +259,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   useEffect(() => { setIdeas(freshIdeas()); }, []);
   const { chest, setChest, guest } = useChest();
   /** A visitor tapped something that needs an account: what happens once they have one. */
+  /** They were asked to sign up, and here they are. */
+  const [joined, setJoined] = useState(false);
   const [gate, setGate] = useState<{ then: string; again?: boolean } | null>(null);
   const [drawing, setDrawing] = useState("");
   const [drawings, setDrawings] = useState<string[]>([]);
@@ -481,7 +483,10 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   // Back with an account: what they tapped happens now.
   useEffect(() => {
     if (guest !== false || onUse || isEdit) return;
-    const [what, ...more] = (takeThen() ?? "").split(":"), rest = more.join(":");
+    const then = takeThen();
+    if (then === null) return;
+    setJoined(true);
+    const [what, ...more] = then.split(":"), rest = more.join(":");
     if (what === "wish") void wish(rest);
     else if (!begun) return;
     else if (what === "try" || what === "look") setSheet(what);
@@ -566,7 +571,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       <div className="min-w-0 space-y-3">
         {resumed && !said && (
           <div role="status" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{isEdit ? "Your last changes weren't saved. Here they are." : "You left this piece without saving it. Here it is."}</span>
+            <span>{joined ? `Here's your ${name.trim() || "piece"}, just as you left it.` : isEdit ? "Your last changes weren't saved. Here they are." : "You left this piece without saving it. Here it is."}</span>
             {!bar && <Button type="button" size="sm" variant="ghost" className="h-11 shrink-0" onClick={() => void onStartOver()}>Start over</Button>}
           </div>
         )}
