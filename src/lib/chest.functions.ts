@@ -56,7 +56,7 @@ async function drawOne(key: string, text: string, take: number): Promise<string 
 export const drawPiece = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200) }).parse(i))
-  .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; chest: Chest } | { ok: false; error: string; chest: Chest | null }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null }> => {
     if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", chest: null };
     const { giveBack, spend } = await import("@/lib/shards.server");
     const { paid, ...chest } = await spend(context.userId, SHARDS.drawing);
@@ -75,6 +75,11 @@ export const drawPiece = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[wizard] drawing failed:", (e as Error).message);
     }
-    if (pictures.length) return { ok: true, pictures, chest };
+    if (pictures.length > 1) return { ok: true, pictures, chest };
+    if (pictures.length) {
+      // Only one came out, so half of it goes back.
+      const back = SHARDS.drawing / 2, extra = Math.min(back, paid.extra);
+      return { ok: true, pictures, half: true, chest: await giveBack(context.userId, { extra, daily: back - extra }).catch(() => chest) };
+    }
     return { ok: false, error: why, chest: await giveBack(context.userId, paid) };
   });

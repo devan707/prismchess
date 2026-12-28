@@ -146,11 +146,15 @@ BEGIN
   RETURN chest || jsonb_build_object('daily', c.daily - d, 'extra', c.extra - (_shards - d), 'paid', jsonb_build_object('daily', d, 'extra', _shards - d));
 END $$;
 
--- Nothing came of it, so they go back where they came from.
+-- Nothing came of it, so they go back where they came from. When the chest was filled up for a new
+-- day in between, what doesn't fit goes back into the community chest.
 CREATE OR REPLACE FUNCTION public.return_shards(_user uuid, _daily integer, _extra integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE over integer;
 BEGIN
-  UPDATE public.chests SET daily = daily + GREATEST(_daily, 0), extra = extra + GREATEST(_extra, 0), used = GREATEST(used - GREATEST(_daily, 0) - GREATEST(_extra, 0), 0) WHERE user_id = _user;
+  SELECT GREATEST(daily + GREATEST(_daily, 0) - GREATEST(size, daily), 0) INTO over FROM public.chests WHERE user_id = _user FOR UPDATE;
+  PERFORM public.return_community_shards(over);
+  UPDATE public.chests SET daily = daily + GREATEST(_daily, 0) - over, extra = extra + GREATEST(_extra, 0), used = GREATEST(used - GREATEST(_daily, 0) - GREATEST(_extra, 0), 0) WHERE user_id = _user;
   RETURN public.open_chest(_user);
 END $$;
 

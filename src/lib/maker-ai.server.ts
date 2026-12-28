@@ -4,14 +4,17 @@
 
 /** Asks a day. All of them together can't cost more in a day than the community chest gets in a week. */
 export const MAKER_LIMITS = { wizard: 1000, drawing: 80 } as const;
+/** Asks in any 30 days. New accounts and raid packs get their shards even when the community chest is empty, so this is where it ends. */
+export const MAKER_MONTH = { wizard: 6000, drawing: 600 } as const;
 
 /** Counts one ask. Anything but "ok" means don't make it: the limit is reached, or it couldn't be counted. */
 export async function takeMakerAi(what: keyof typeof MAKER_LIMITS): Promise<"ok" | "day" | "unknown"> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.rpc("take_ai_use" as never, { _what: what, _day_max: MAKER_LIMITS[what], _month_max: null } as never);
+    const { data, error } = await supabaseAdmin.rpc("take_ai_use" as never, { _what: what, _day_max: MAKER_LIMITS[what], _month_max: MAKER_MONTH[what] } as never);
     const said = data as unknown;
-    return !error && (said === "ok" || said === "day") ? said : "unknown";
+    // The 30 days move along, so when they're full it opens a little again tomorrow, like a full day does.
+    return error ? "unknown" : said === "ok" ? "ok" : said === "day" || said === "month" ? "day" : "unknown";
   } catch {
     return "unknown";
   }

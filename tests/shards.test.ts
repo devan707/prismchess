@@ -1,7 +1,8 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAKER_LIMITS } from "../src/lib/maker-ai.server";
+import { MAKER_LIMITS, MAKER_MONTH } from "../src/lib/maker-ai.server";
 import { badgeOf } from "../src/lib/badges";
+import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { rememberThen, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
 import { RAID_SHARDS, SHARDS, wonLine } from "../src/lib/shards";
 
@@ -33,6 +34,16 @@ test("on the busiest day the AI costs about what the community chest gets in a w
   // Real prices in cents: half a cent an ask at most, 9.3 a drawing. 800 shards are a dollar.
   const day = MAKER_LIMITS.wizard * 0.5 + MAKER_LIMITS.drawing * 9.3;
   expect(day).toBeLessThanOrEqual((SHARDS.monday / 800) * 100);
+});
+
+test("in a month the AI can't cost more than about $90, whatever new accounts and raid packs bring", () => {
+  expect((MAKER_MONTH.wizard * 0.5 + MAKER_MONTH.drawing * 9.3) / 100).toBeLessThan(90);
+  expect(MAKER_MONTH.wizard).toBeGreaterThan(MAKER_LIMITS.wizard);
+});
+
+test("the pictures that are paid for stay, the new ones first", () => {
+  expect(withDrawn(["c", "d"], ["a", "b"])).toEqual(["c", "d", "a", "b"]);
+  expect(withDrawn(["c", "d"], ["1", "2", "3", "4", "5", "6"])).toHaveLength(KEEP_DRAWN);
 });
 
 test("only the server can open a chest", () => {
