@@ -183,6 +183,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 .night #toast{bottom:auto;top:51px} /* over the line above the board: your cell is at the bottom */
 .night #info,.night #lesson{background:#16152bd9}.night button.corner{background:#16152b}
 .cast.cells img{inset:0;width:100%;height:100%}#scene.title .cast.cells{width:min(74vw,320px,33dvh)}#scene.mission .cast.cells{width:min(62vw,280px,32dvh)}
+@media (max-height:640px){#scene.title:has([data-on]) .cast.cells{width:23dvh}}
 /* Painted portraits in the story: the face stays in view, the bottom fades into the dark */
 .face{display:block;flex:0 1 auto;min-height:0;width:min(100vw,480px);aspect-ratio:4/5;max-height:54dvh;object-fit:cover;object-position:50% 0;-webkit-mask:linear-gradient(#000 72%,#0000);mask:linear-gradient(#000 72%,#0000);animation:in 1s both}
 #scene.mission:has(.face){justify-content:flex-start;padding-top:0;background:#07080f}#scene.mission .face~.tale{margin-top:-14px;position:relative}#scene.painted{background:#05060cf2}#scene.painted .face{max-height:62dvh;margin-bottom:-26px}#scene.painted h2,#scene.painted p{position:relative}
