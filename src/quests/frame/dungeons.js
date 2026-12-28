@@ -313,12 +313,12 @@ export const DUNGEONS = [
       aim: "One torch. Many hounds. Make every turn count.",
       heading: "Your quest",
       mission: ["You got out of the castle, and now the hounds are after you.", "They fear fire, but your torch won't burn for long. Get to the next one before it goes out.", "And your shield is still missing."],
-      next: "His light mended the bridge. Run for the next torch!", again: "Your torch burns again, and the bridge is whole. Run!", dead: "The wind blew it out",
+      next: "Run for the next torch!", again: "Your torch burns again. Run!", bridge: "His light mended the bridge", dead: "The wind blew it out",
       out: "You're all across!", caught: "The hounds got you",
       wonHead: "You all got across", lostHead: "The hounds got you",
       won: "The river is between you and the hounds, and now there are three of you.",
       late: "The hounds closed in.",
-      lost: "The Wizard's bridge goes dark.",
+      lost: "The Wizard's bridge goes dark.", lostEarly: "The Wizard's light goes out.", // before they've seen the bridge
     },
     powers: { Z: { name: "Burst of light", call: "Burst", range: 4, turns: 2, recharge: 6, first: 0 } },
     // Easy's road, with every number of the hunt. Medium and Hard have their own below.
