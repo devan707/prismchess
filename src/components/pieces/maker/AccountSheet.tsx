@@ -17,13 +17,13 @@ export function AccountSheet({ name, picture, again, onGo, onClose }: {
   useBackCloses(true, onClose);
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" className="mx-auto max-w-lg space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:border-x">
+      <SheetContent side="bottom" onOpenAutoFocus={(e) => e.preventDefault()} className="mx-auto max-w-lg space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:border-x">
         <div className="flex items-center gap-3.5 pr-10">
           {picture && <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-piece-tile text-[2.4rem]">{picture}</span>}
           <div className="min-w-0">
             <SheetTitle className="font-display text-xl font-bold leading-tight">Sign up free to keep going</SheetTitle>
             <SheetDescription className="mt-1 text-[0.95rem]">
-              {again ? "That was your free try. An account gets you a chest of your own." : `${name || "Your piece"} waits right here for you.`}
+              {again ? "That was your free try. An account gets you a chest of your own." : `Your ${name || "piece"} waits right here.`}
             </SheetDescription>
           </div>
         </div>
