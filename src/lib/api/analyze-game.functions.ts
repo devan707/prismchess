@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+import { FILES } from "@/game/board";
 import { keepToFacts } from "@/game/ai/coach-facts";
 
 const FINISHED_ONLY = "These notes are for finished games. Come back when your online game is over.";
@@ -32,7 +33,7 @@ const InputSchema = z.object({
 
 function fmtSq(sq: { r: number; c: number } | null | undefined, _cols: number): string {
   if (!sq) return "*";
-  const file = "abcdefghijkl"[sq.c] ?? "?";
+  const file = FILES[sq.c] ?? "?";
   return `${file}${sq.r + 1}`;
 }
 

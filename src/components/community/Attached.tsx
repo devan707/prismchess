@@ -17,6 +17,7 @@ import { questOf } from "@/quests/quests";
 import { realmOf } from "@/quests/realms";
 import { boardRoom, OnSight, Room } from "./OnSight";
 import { LiveBoard, type CountsAs } from "./LiveBoard";
+import { MomentClip } from "./MomentClip";
 
 const PANEL = "overflow-hidden rounded-xl border";
 
@@ -113,6 +114,35 @@ function Fetched({ topicId, shape }: { topicId: string; shape: ReturnType<typeof
   const { got, again } = useFetched<BoardPost>(() => readBoard({ data: { topicId } }));
   if (got === null) return <Room shape={shape} />;
   return typeof got === "string" ? <Missing gone={got === "gone"} again={again} /> : <LiveBoard design={got.design} moves={got.moves} puzzle={got.meta.puzzle} />;
+}
+
+/** An awesome moment from a game they played, playing by itself, and one tap to play that game. */
+export function MomentInPost({ topicId, meta, card }: { topicId: string; meta: BoardMeta; card: SharedCard | null }) {
+  const shape = boardRoom(meta.rows, meta.cols);
+  return <OnSight shape={shape}><Clip topicId={topicId} meta={meta} card={card} shape={shape} /></OnSight>;
+}
+function Clip({ topicId, meta, card, shape }: { topicId: string; meta: BoardMeta; card: SharedCard | null; shape: ReturnType<typeof boardRoom> }) {
+  const navigate = useNavigate();
+  const { got, again } = useFetched<BoardPost>(() => readBoard({ data: { topicId } }));
+  if (got === null) return <Room shape={shape} />;
+  if (typeof got === "string") return <Missing gone={got === "gone"} again={again} />;
+  const name = card?.post.name ?? meta.name;
+  const own = () => {
+    const id = `topic:${topicId}`;
+    putOnBoard({ id, name, design: got.design });
+    void navigate(startOf(id));
+  };
+  return (
+    <div>
+      <MomentClip design={got.design} moves={got.moves} from={meta.clip!.from} side={meta.clip!.side} />
+      <div className="flex min-h-12 items-center justify-between gap-3 pt-2">
+        {card ? <Link {...({ to: pageOf(card.post) } as { to: "/" })} className="title-card min-w-0 truncate hover:underline">{name}</Link> : <p className="title-card min-w-0 truncate">{name}</p>}
+        {/* A shared game that was taken down since can't be played from here either. */}
+        {card ? <Button asChild className="shrink-0"><Link {...startOf(playId(card.post))}><Play /> Play this game</Link></Button>
+          : meta.own && <Button className="shrink-0" onClick={own}><Play /> Play this game</Button>}
+      </div>
+    </div>
+  );
 }
 
 /** A game of the writer's own that isn't shared: only players can open it. */

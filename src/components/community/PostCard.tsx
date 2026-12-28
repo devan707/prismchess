@@ -9,7 +9,7 @@ import { openShare } from "@/lib/social-store";
 import { when } from "@/lib/when";
 import { short } from "@/lib/post";
 import { videoIn } from "@/lib/post-media";
-import { BoardInPost, OwnGameInPost, SharedInPost } from "./Attached";
+import { BoardInPost, MomentInPost, OwnGameInPost, SharedInPost } from "./Attached";
 import { PostPictures, PostVideoPlayer } from "./PostMedia";
 import { PostMenu } from "./PostMenu";
 import { Reactions } from "./Reactions";
@@ -18,7 +18,7 @@ import type { ReactionCode } from "@/lib/reactions";
 /** What goes with a post: a board, a game or a piece. */
 export function WithPost({ topicId, card, board, own, joinTo }: { topicId: string; card: TopicItem["shared"]; board: TopicItem["board"]; own: string | null; joinTo?: string }) {
   const { href } = useLocation();
-  if (board && !(board.own && joinTo)) return <BoardInPost topicId={topicId} meta={board} />;
+  if (board && !(board.own && joinTo)) return board.clip ? <MomentInPost topicId={topicId} meta={board} card={card} /> : <BoardInPost topicId={topicId} meta={board} />;
   if (card) return <SharedInPost card={card} />;
   if (!own && !board) return null;
   return (
@@ -49,7 +49,7 @@ export function PostFoot({ post, title, replies, onTap, joinTo, here }: {
         {here
           ? <a href="#replies" aria-label={said} className="act">{inside}</a>
           : <Link to="/forum/$topicId" params={{ topicId: post.id }} hash="replies" aria-label={said} className="act">{inside}</Link>}
-        <button type="button" className="act" aria-label={`Share "${title}"`} onClick={() => openShare({ name: title, path: `/forum/${post.id}` })}><Share2 className="h-4 w-4" aria-hidden /></button>
+        <button type="button" className="act" aria-label={`Share "${title}"`} onClick={() => openShare({ name: title, path: `/forum/${post.id}`, text: `${title}. See it on Prism Chess` })}><Share2 className="h-4 w-4" aria-hidden /></button>
       </div>
     </div>
   );

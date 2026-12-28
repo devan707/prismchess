@@ -19,8 +19,25 @@ interface Design {
   reserves: { w: Reserves; b: Reserves }; // drop counts per piece id, per side
   customPieces: PieceDef[];           // user-defined pieces in this design
   art?: VariantArt;                   // set, board and looks (docs/looks.md)
+  squares?: SquareRule[];             // only the squares that aren't plain ones
 }
 ```
+
+Boards go from 3 to 16 squares each way (`src/game/squares.ts`). A square can have
+a rule of its own: `{ r, c, is: "gone" }` cuts it out of the board. A design with
+only plain squares has no `squares` at all, so older games keep their keys.
+
+On the board a cut-out square is `undefined`, the same as a square past the edge,
+and an empty one is `null`. So `inBoardBounds` answers for both, and code that
+looks for an empty square asks for `=== null`. JSON turns `undefined` into
+`null`: save the design, never a `GameState`'s board.
+
+- Slides stop at a gap. Jumps, shots and the Dragon's fire go over it.
+- Walks where every square counts (the Assassin, a two-step king, castling, an
+  exact distance, the Juggernaut) need all of them to be there.
+- A pawn is promoted on the last square there is ahead of it in its column (its
+  row on a wide board). A gap before that stops it for good.
+- Its first two squares are the second row, or the second square there is.
 
 `initialStateFromDesign(design)` produces a `GameState` ready for play.
 Built-in designs (standard chess, Menagerie, etc.) live in `src/game/library.ts`.

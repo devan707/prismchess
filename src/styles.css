@@ -345,6 +345,7 @@
 }
 @utility game-board {
   /* The space itself, and inside it the largest board of this shape (cols / rows) that fits. */
+  position: relative;
   container-type: size;
   --board: min(100cqw, 100cqh * var(--shape, 1), 44rem);
   display: grid;
@@ -632,6 +633,16 @@
   &:nth-child(2) { animation-delay: 70ms; }
   &:nth-child(3) { animation-delay: 140ms; }
 }
+
+/* "That was awesome!" over the board. It leaves by itself (see STAYS in hooks/useMoments.ts). */
+.cheer { animation: cheer 2.2s ease-out both; }
+@keyframes cheer {
+  0% { transform: scale(0.8); opacity: 0; }
+  9% { transform: scale(1.05); opacity: 1; }
+  15%, 86% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cheer { animation: none; } }
 
 @keyframes piece-slide {
   from { transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }

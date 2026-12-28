@@ -45,7 +45,9 @@ import { signInTo } from "@/lib/redirect-after-auth";
 import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
 import { list } from "@/game/explain";
-import { undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
+import { mirrorSquare, undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
+import { cutSquares, goneAt, goneSquares, sizeInWords, withSquares } from "@/game/squares";
+import { startProblem } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
 import { AppShell } from "@/components/shell/AppShell";
@@ -96,6 +98,10 @@ function Sandbox() {
   const [aiBusy, setAiBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
+  // While it's on, a tap on the board cuts a square out or brings it back.
+  const [cutting, setCutting] = useState(false);
+  // What stood on the squares cut out since then, so one tapped by mistake comes back with its piece.
+  const lifted = useRef(new Map<string, Placement>());
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
   const suggestDesc = useServerFn(suggestGameDescription);
   const ship = useServerFn(shipGameOpponent);
@@ -131,6 +137,8 @@ function Sandbox() {
   const open = (w: SandboxWork) => {
     setDesign(w.design);
     setMirrored([]);
+    setCutting(false);
+    lifted.current.clear();
     setSaveName(w.name);
     setDescription(w.description);
     setSavedId(w.savedId);
@@ -256,11 +264,38 @@ function Sandbox() {
   );
 
   const setSize = (rows: number, cols: number) => {
-    setDesign((d) => ({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }));
+    setDesign((d) => withSquares({ ...d, rows, cols, placements: d.placements.filter((p) => p.r < rows && p.c < cols) }, d.squares ?? []));
     setMirrored([]);
+    lifted.current.clear();
     setSelectedSquare(null);
   };
 
+
+  const changeCutting = (on: boolean) => {
+    setCutting(on);
+    setSelectedSquare(null);
+    setSelectedPiece(null);
+    lifted.current.clear();
+  };
+  /** Cuts squares out or brings them back. "Black mirrors White" does the same on the other side. */
+  const cut = (cells: Square[], gone: boolean) => {
+    const all = mirror ? [...cells, ...cells.map((s) => mirrorSquare(s, design.rows, design.cols))] : cells;
+    const on = (p: Square) => all.some((s) => s.r === p.r && s.c === p.c);
+    if (gone) for (const p of design.placements) if (on(p)) lifted.current.set(`${p.r},${p.c}`, p);
+    const back = gone ? [] : all.flatMap((s) => lifted.current.get(`${s.r},${s.c}`) ?? []);
+    for (const p of back) lifted.current.delete(`${p.r},${p.c}`);
+    setMirrored([]);
+    setDesign((d) => {
+      const next = cutSquares(d, all, gone);
+      const free = back.filter((p) => !next.placements.some((q) => q.r === p.r && q.c === p.c));
+      return free.length ? { ...next, placements: [...next.placements, ...free] } : next;
+    });
+  };
+  /** A starting layout skips the squares that aren't there. */
+  const onBoard = (d: Design, placements: Placement[]) => {
+    const gone = goneAt(d);
+    return placements.filter((p) => !gone(p.r, p.c));
+  };
 
   const [userPresets, setUserPresets] = useState<UserPreset[]>(() => {
     if (typeof window === "undefined") return [];
@@ -269,17 +304,18 @@ function Sandbox() {
 
   const applyPreset = (id: string) => {
     setMirrored([]);
+    lifted.current.clear();
     if (id.startsWith("user:")) {
       const uid = id.slice(5);
       const preset = userPresets.find((p) => p.id === uid);
       if (!preset) return;
-      setDesign((d) => ({ ...d, placements: buildUserPresetPlacements(preset, d.rows, d.cols) }));
+      setDesign((d) => ({ ...d, placements: onBoard(d, buildUserPresetPlacements(preset, d.rows, d.cols)) }));
       setSelectedSquare(null);
       return;
     }
     const preset = PRESETS.find((p) => p.id === id);
     if (!preset) return;
-    setDesign((d) => ({ ...d, placements: preset.build(d.rows, d.cols) }));
+    setDesign((d) => ({ ...d, placements: onBoard(d, preset.build(d.rows, d.cols)) }));
     setSelectedSquare(null);
   };
 
@@ -340,7 +376,7 @@ function Sandbox() {
 
   /** Every way to place, move or clear a piece ends here. */
   const writeAt = (sq: Square, pieceId: PieceId | null, color: Color) => {
-    const done = writeSquare(design.placements, design.rows, design.cols, sq, pieceId, color, mirror);
+    const done = writeSquare(design.placements, design.rows, design.cols, sq, pieceId, color, mirror, goneAt(design));
     if (!done) return void toast.error("No adjacent square available to pair the Juggernaut.");
     setPlacements(done.placements);
     const step = done.mirrored;
@@ -372,6 +408,7 @@ function Sandbox() {
   };
 
   const handleSelectPiece = (id: PieceId | "erase" | null) => {
+    if (id) setCutting(false);
     if (selectedSquare && id) {
       writeAt(selectedSquare, id === "erase" ? null : id, paletteColor);
       setSelectedSquare(null);
@@ -387,7 +424,7 @@ function Sandbox() {
     setSelectedSquare(null);
   };
 
-  const validationError = validateDesign(design, registry);
+  const validationError = useMemo(() => validateDesign(design, registry) ?? startProblem(design), [design, registry]);
 
   const handleAiDescription = async () => {
     if (validationError) { toast.error(validationError); return; }
@@ -520,6 +557,7 @@ function Sandbox() {
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
+          big={cutting}
           bar={
             <div className="flex items-center gap-2">
               <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name it" className="h-11 min-w-0 flex-1" />
@@ -536,6 +574,7 @@ function Sandbox() {
               design={design}
               registry={registry}
               onWrite={writeAt}
+              onCut={cutting ? cut : undefined}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
                 if (sq) setTab("rules");
@@ -560,8 +599,14 @@ function Sandbox() {
                   <Button size="sm" variant="ghost" onClick={() => setSelectedSquare(null)}>Cancel</Button>
                 </div>
               )}
+              {cutting && (
+                <div role="status" className="flex items-center justify-between gap-2 text-sm">
+                  <span>Tap a square to cut it out. Tap the gap to bring it back.</span>
+                  <Button className="min-h-11" onClick={() => changeCutting(false)}>Done</Button>
+                </div>
+              )}
               <MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} />
-              {validationError && (
+              {validationError && !cutting && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
                 </div>
@@ -569,7 +614,7 @@ function Sandbox() {
             </>
           }
         >
-          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+          <Tabs value={tab} onValueChange={(v) => { setTab(v as Tab); changeCutting(false); }}>
             <TabsList>
               <TabsTrigger value="rules">Rules</TabsTrigger>
               <TabsTrigger value="looks">Looks</TabsTrigger>
@@ -580,7 +625,7 @@ function Sandbox() {
               <p className="text-sm">Choose the board, the pieces and where they start.</p>
               <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
-                  {design.rows}×{design.cols}, {design.placements.length} pieces
+                  {sizeInWords(design)}, {design.placements.length} pieces
                 </span>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox checked={mirror} onCheckedChange={(v) => changeMirror(v === true)} />
@@ -589,7 +634,15 @@ function Sandbox() {
               </div>
               <div className="space-y-3">
                 <aside className="space-y-3">
-                  <BoardSizePicker rows={design.rows} cols={design.cols} onChange={setSize} />
+                  <BoardSizePicker
+                    rows={design.rows}
+                    cols={design.cols}
+                    onChange={setSize}
+                    cutting={cutting}
+                    onCutting={changeCutting}
+                    cut={goneSquares(design).length}
+                    onRestore={() => cut(goneSquares(design), false)}
+                  />
                   <PresetPicker
                     onApply={applyPreset}
                     userPresets={userPresets}
