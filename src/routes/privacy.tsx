@@ -165,6 +165,11 @@ function PrivacyPage() {
           </li>
         </ul>
         <p>
+          <strong>Copyright notices:</strong> if you send us a formal notice about copied work, or
+          ask for your post back after one, we send it to the other person, with your contact
+          details in it.
+        </p>
+        <p>
           We may disclose information if we believe in good faith that it is required by
           law, or to protect the rights, property, or safety of Prism Chess, our users, or
           others. If we are ever acquired or merge with another company, account data may

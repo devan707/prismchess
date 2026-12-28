@@ -49,12 +49,13 @@ function TermsPage() {
             <li><a href="#ownership" className="underline">Ownership of the platform</a></li>
             <li><a href="#acceptable-use" className="underline">Acceptable use</a></li>
             <li><a href="#fair-play" className="underline">Fair play</a></li>
+            <li><a href="#copyright" className="underline">Copied work</a></li>
             <li><a href="#termination" className="underline">Suspension &amp; termination</a></li>
             <li><a href="#disclaimers" className="underline">Disclaimers</a></li>
             <li><a href="#liability" className="underline">Limitation of liability</a></li>
             <li><a href="#indemnity" className="underline">Indemnity</a></li>
             <li><a href="#changes" className="underline">Changes to these Terms</a></li>
-            <li><a href="#contact" className="underline">Contact</a></li>
+            <li><a href="#contact" className="underline">Contact and which law applies</a></li>
           </ol>
         </nav>
 
@@ -120,7 +121,9 @@ function TermsPage() {
           logos, the curated catalog of signature variants and pieces, the matchmaking and
           rating systems, and all related materials, is and remains our property. Nothing
           in these Terms transfers any of that to you. You may not copy, redistribute, or
-          create derivative works of the platform itself except as expressly allowed.
+          create derivative works of the platform itself except as expressly allowed. The
+          game&rsquo;s code is open source, under the license that comes with it. The art,
+          story, music, name, and logo are not part of that license.
         </p>
 
         <h2 id="acceptable-use">5. Acceptable use</h2>
@@ -152,17 +155,68 @@ function TermsPage() {
           forfeited games, rating adjustments, suspension, or account termination.
         </p>
 
-        <h2 id="termination">7. Suspension &amp; termination</h2>
+        <h2 id="copyright">7. Copied work</h2>
+        <p>
+          <strong>If someone copied your work,</strong> tell us and we&rsquo;ll look into it.
+          Players can tap Report on the post, game, or piece. Anyone can{" "}
+          <Link to="/help" search={{ topic: "copyright" }} hash="contact" className="underline">write to us</Link>,
+          with or without an account. For a formal copyright notice, include:
+        </p>
+        <ul>
+          <li>What your work is, with a link if there is one.</li>
+          <li>A link to the copy on Prism Chess.</li>
+          <li>Your name, address, phone number, and email.</li>
+          <li>
+            These two sentences: &ldquo;I believe in good faith that the copyright owner, its
+            agent, or the law has not allowed this use. This notice is accurate and, under
+            penalty of perjury, I own the copyright or may act for the owner.&rdquo;
+          </li>
+          <li>Your full name, typed at the end as your signature.</li>
+        </ul>
+        <p>
+          When we get a notice with all of this, we promptly hide or remove the copy, tell the
+          player who posted it, and send them your notice. If you are under 18, ask a parent or
+          guardian to send it.
+        </p>
+        <p>
+          <strong>If we took down your post by mistake,</strong> write to us the same way and ask
+          for it back. Include:
+        </p>
+        <ul>
+          <li>What we took down and where it was.</li>
+          <li>Your name, address, and phone number.</li>
+          <li>
+            This sentence: &ldquo;Under penalty of perjury, I believe in good faith that this was
+            taken down by mistake or because it was mixed up with something else.&rdquo;
+          </li>
+          <li>
+            That you accept the federal court for the place where you live (or, outside the
+            United States, any federal court where Prism Chess can be found), and that you will
+            accept legal papers from the person who sent the notice or their agent.
+          </li>
+          <li>Your full name, typed at the end as your signature.</li>
+        </ul>
+        <p>
+          We send this to the person who reported you. Unless they tell us they have gone to
+          court, we put your post back 10 to 14 business days after we get your message.
+        </p>
+        <p>
+          <strong>We close the accounts of players who keep posting other people&rsquo;s work.</strong>{" "}
+          Please don&rsquo;t send false reports. Someone who lies in one may have to pay for the harm
+          it causes.
+        </p>
+
+        <h2 id="termination">8. Suspension &amp; termination</h2>
         <p>
           We may suspend or terminate your account, remove User Content, or restrict
           access to features at any time if we believe you have violated these Terms or if
-          we need to protect Prism Chess or its users. You may stop using Prism Chess and
-          delete your account at any time. Sections that by their nature should survive
+          we need to protect Prism Chess or its users. You may stop using Prism Chess at
+          any time, and ask us to delete your account. Sections that by their nature should survive
           termination (such as the license you grant, ownership, disclaimers, limitation
           of liability, and indemnity) will survive.
         </p>
 
-        <h2 id="disclaimers">8. Disclaimers</h2>
+        <h2 id="disclaimers">9. Disclaimers</h2>
         <p>
           Prism Chess is provided <strong>&ldquo;as is&rdquo; and &ldquo;as available&rdquo;</strong>
           without warranties of any kind, whether express or implied, including any implied
@@ -172,7 +226,7 @@ function TermsPage() {
           algorithmic output. Use of the service is at your own risk.
         </p>
 
-        <h2 id="liability">9. Limitation of liability</h2>
+        <h2 id="liability">10. Limitation of liability</h2>
         <p>
           To the maximum extent allowed by law, Prism Chess and its operators will not be
           liable for any indirect, incidental, special, consequential, exemplary, or
@@ -184,7 +238,7 @@ function TermsPage() {
           (b) US$50.
         </p>
 
-        <h2 id="indemnity">10. Indemnity</h2>
+        <h2 id="indemnity">11. Indemnity</h2>
         <p>
           You agree to defend, indemnify, and hold harmless Prism Chess, its operators,
           and their respective officers, employees, and agents from any claim, demand,
@@ -192,7 +246,7 @@ function TermsPage() {
           your User Content, your use of the service, or your violation of these Terms.
         </p>
 
-        <h2 id="changes">11. Changes to these Terms</h2>
+        <h2 id="changes">12. Changes to these Terms</h2>
         <p>
           We may update these Terms from time to time. When we make a material change we
           will update the &ldquo;Last updated&rdquo; date and the version number above, and
@@ -200,11 +254,15 @@ function TermsPage() {
           Chess after a change means you accept the updated Terms.
         </p>
 
-        <h2 id="contact">12. Contact</h2>
+        <h2 id="contact">13. Contact and which law applies</h2>
         <p>
           For questions about these Terms or to report a violation,{" "}
-          <Link to="/help" hash="contact" className="underline">write to us</Link>. Governing law and
-          jurisdiction will be specified once the operator has filled them in.
+          <Link to="/help" hash="contact" className="underline">write to us</Link>.
+        </p>
+        <p>
+          California law applies to these Terms. A lawsuit about them has to be filed in the state
+          or federal courts that serve Sonoma County, California, unless the law where you live
+          gives you the right to file somewhere else.
         </p>
 
         <hr className="my-8" />
