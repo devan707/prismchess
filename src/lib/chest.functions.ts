@@ -2,24 +2,28 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+import { SHARDS, type Chest } from "@/lib/shards";
+
 const WAIT_MS = 60_000;
-const NOT_NOW = "The Wizard can't draw right now. Your credit is still yours.";
-const RESTING = {
-  day: "The Wizard has drawn all he can today. Your credit is still yours. Try again tomorrow, or pick a look here.",
-  month: "The Wizard has drawn all he can for now. Your credit is still yours. Pick a look here, or use your own picture.",
-};
+const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
+const RESTING = "The Wizard has drawn all he can today. Your shards are back in your chest. Try again tomorrow, or pick a look here.";
 
-const credits = async (what: "my_ai_credits" | "take_ai_credit" | "return_ai_credit", user: string): Promise<number> => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.rpc(what as never, { _user: user } as never);
-  if (error) throw new Error(error.message);
-  return data as unknown as number;
-};
-
-/** The account's free AI credits. Null for a guest, who has none. */
-export const myCredits = createServerFn({ method: "GET" })
+/** The player's own chest. The first look each day fills it up. Null for a guest, who has none. */
+export const openChest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<number | null> => (context.claims.is_anonymous ? null : credits("my_ai_credits", context.userId)));
+  .handler(async ({ context }): Promise<Chest | null> => {
+    if (context.claims.is_anonymous) return null;
+    const { shards } = await import("@/lib/shards.server");
+    const chest = await shards<Chest>("open_chest", { _user: context.userId });
+    if (chest.won.length) await shards("chest_told", { _user: context.userId });
+    return chest;
+  });
+
+/** How full the community chest is. Everybody can see it. */
+export const communityChest = createServerFn({ method: "GET" }).handler(async (): Promise<number> => {
+  const { shards } = await import("@/lib/shards.server");
+  return shards<number>("community_shards");
+});
 
 const LOOK = [
   "Draw ONE chess piece figure for a chess game that children also play.",
@@ -47,22 +51,22 @@ async function drawOne(key: string, text: string, take: number): Promise<string 
   return url && /^data:image\/(png|jpeg|webp);base64,/.test(url) ? url : null;
 }
 
-/** Two pictures to pick from, for one credit. Nothing is kept here: the one they pick goes through
- *  the same editor and the same check as a picture of their own. */
+/** Two pictures to pick from. Nothing is kept here: the one they pick goes through the same editor
+ *  and the same check as a picture of their own. */
 export const drawPiece = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200) }).parse(i))
-  .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; left: number } | { ok: false; error: string; left: number | null }> => {
-    if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", left: null };
-    const left = await credits("take_ai_credit", context.userId);
-    if (left < 0) return { ok: false, error: "You've used your free credits.", left: 0 };
+  .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null }> => {
+    if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", chest: null };
+    const { giveBack, spend } = await import("@/lib/shards.server");
+    const { paid, ...chest } = await spend(context.userId, SHARDS.drawing);
+    if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
     let pictures: string[] = [], why = NOT_NOW;
     try {
       const { takeMakerAi } = await import("@/lib/maker-ai.server");
       const key = process.env.LOVABLE_API_KEY;
       const may = key ? await takeMakerAi("drawing") : "unknown";
-      if (may === "day" || may === "month") why = RESTING[may];
-      // An ask that brought no picture still counts, because it may have cost something.
+      if (may === "day") why = RESTING;
       if (key && may === "ok") {
         const both = await Promise.allSettled([drawOne(key, data.text, 0), drawOne(key, data.text, 1)]);
         pictures = both.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
@@ -71,6 +75,11 @@ export const drawPiece = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[wizard] drawing failed:", (e as Error).message);
     }
-    if (pictures.length) return { ok: true, pictures, left };
-    return { ok: false, error: why, left: await credits("return_ai_credit", context.userId) };
+    if (pictures.length > 1) return { ok: true, pictures, chest };
+    if (pictures.length) {
+      // Only one came out, so half of it goes back.
+      const back = SHARDS.drawing / 2, extra = Math.min(back, paid.extra);
+      return { ok: true, pictures, half: true, chest: await giveBack(context.userId, { extra, daily: back - extra }).catch(() => chest) };
+    }
+    return { ok: false, error: why, chest: await giveBack(context.userId, paid) };
   });

@@ -28,7 +28,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("signin");
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).has("join") ? "signup" : "signin"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,12 +120,9 @@ function AuthPage() {
   };
 
   const google = async () => {
-    if (tab === "signup") {
-      if (!canSignUp) return;
-      rememberSignupChoices(signupChoices());
-    } else {
-      forgetSignupChoices();
-    }
+    // A new player ticks the boxes on the setup page, unless they did here.
+    if (tab === "signup" && canSignUp) rememberSignupChoices(signupChoices());
+    else forgetSignupChoices();
     setBusy(true);
     const result = await lovable.auth.signInWithOAuth("google", {
       // Back to this page, which sends new players on to setup.
@@ -176,6 +173,13 @@ function AuthPage() {
             <TabsTrigger value="signin">Sign in</TabsTrigger>
             <TabsTrigger value="signup">Create an account</TabsTrigger>
           </TabsList>
+
+          {!forgot && (
+            <>
+              <Button variant="outline" className="mt-4 h-12 w-full text-base font-semibold" onClick={google} disabled={busy}>Continue with Google</Button>
+              <div className="my-4 flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with your email</div>
+            </>
+          )}
 
           <TabsContent value="signin">
             {forgot ? (
@@ -235,14 +239,6 @@ function AuthPage() {
             </form>
           </TabsContent>
         </Tabs>
-
-        <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-          <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
-        </div>
-
-        <Button variant="outline" className="w-full" onClick={google} disabled={busy || (tab === "signup" && !canSignUp)}>
-          Continue with Google
-        </Button>
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
           <Link to="/terms" className="underline">Terms</Link>

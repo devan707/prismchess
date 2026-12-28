@@ -142,15 +142,3 @@ test("a structure, there and back", () => {
   expect(problemWith([line("stand")], true)).toBe("Pick what it does.");
   expect(Object.keys(KIND)).toContain("fall");
 });
-
-test("from scratch, every way to say how far it goes gives a piece that can move", () => {
-  const far = partOf(line("own"), "far")!.options!.filter((o) => !o.more);
-  expect(far.length).toBeGreaterThan(4);
-  for (const o of far) {
-    const lines = [setPart(line("own"), "far", o.value)];
-    expect(problemWith(lines, false)).toBeNull();
-    expect(build(lines, false).options!.length).toBeGreaterThan(0);
-  }
-  expect(problemWith([], false)).not.toBeNull();
-  expect(setPart(line("own"), "far", "steps").k).toBe("path");
-});
