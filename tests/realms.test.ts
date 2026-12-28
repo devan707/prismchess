@@ -194,6 +194,8 @@ test("in the king's look back the Dark Prism turns him, and what moves in it can
   const art = new Proxy({}, { get: (_, k) => `/${String(k)}` }) as Record<string, string>;
   // Everything a card needs is fetched ahead, also the painting it starts from and the masks.
   expect(paintings([cards[2]], art)).toEqual(["/tale-look-turning", "/tale-look-turning-before", "/tale-look-turning-grows"]);
+  // The game draws an outline round every shape in an svg; the glow in a painting has none.
+  expect(readFileSync("src/quests/frame/tale.css", "utf8")).toMatch(/\.st-live svg\{[^}]*stroke:none/);
 });
 
 test("nothing tells who the Lich King is before he falls", () => {
