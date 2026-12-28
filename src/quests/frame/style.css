@@ -143,6 +143,7 @@ button.corner{min-height:62px;border-radius:8px;border:1px solid var(--edge);bac
 /* the levels on the first screen: tap one to go on */
 #scene.title .cast{width:min(66vw,290px,29dvh)}#scene.title h2{margin:22px 0 4px}
 #scene .aim{margin:0 0 16px;color:#cfd3d4}
+#scene [data-on]{max-width:400px;margin-bottom:12px}
 .picks{display:grid;gap:8px;width:100%;max-width:400px}
 .picks button{display:flex;align-items:center;gap:12px;min-height:68px;padding:6px 14px 6px 8px;border:1px solid #ffffff2b;border-radius:8px;background:#0d1214d9;color:#b9c0c3;text-align:left;font-size:14px;line-height:1.35}
 .picks button:active{background:#2a2110;border-color:#f0bd55}@media(hover:hover){.picks button:hover{border-color:#f0bd55}}
