@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { myBadges } from "./keep";
-import { bringOldRaid, levelsWon, QUESTS, underway, type Level } from "./quests";
+import { badgesHere, bringOldRaid, levelsWon, QUESTS, underway, type Level } from "./quests";
 import { waitingWins } from "./wins";
 
 export interface QuestProgress {
@@ -32,8 +32,8 @@ export function useQuestProgress(): QuestProgress | null {
     for (const q of QUESTS) bringOldRaid(q.id);
     const show = (badges: string[], sure = true) => { if (alive) setProgress(here(badges, sure)); };
     // A slow connection shows what this device knows first, and the rest when it comes.
-    const slow = setTimeout(show, 1500, [], false);
-    myBadges().then((b) => show(b), () => show([])).finally(() => clearTimeout(slow));
+    const slow = setTimeout(() => show(badgesHere(), false), 1500);
+    myBadges().then((b) => show(b), () => show(badgesHere())).finally(() => clearTimeout(slow));
     return () => { alive = false; clearTimeout(slow); };
   }, []);
   return progress;
