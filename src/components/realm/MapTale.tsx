@@ -25,7 +25,7 @@ import "@/quests/frame/yard.css";
 const SOUNDS: Record<string, string> = { memory, birds, clash, "clash-soft": clashSoft, dusk, "hit-arrow": hitArrow, "hit-stone": hitStone, "launch-arrow": launchArrow, move, "step-stone": stepStone };
 
 const art = Object.fromEntries(
-  Object.entries(import.meta.glob<string>("../../quests/frame/img/{open-*,face-*,tale-*,big-king,big-brother,big-hawk,big-princess,big-war-sword}.webp", { eager: true, query: "?url&no-inline", import: "default" }))
+  Object.entries(import.meta.glob<string>("../../quests/frame/img/{open-*,face-*,tale-*,big-king,big-brother,big-hawk,big-princess,big-war-sword,who-*}.webp", { eager: true, query: "?url&no-inline", import: "default" }))
     .map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]),
 );
 
@@ -49,7 +49,7 @@ export default function MapTale({ id, first = false, onDone }: { id: string; fir
     };
     const song = tale.film && !still ? tapeOf(tape, loud) : null;
     void (async () => {
-      const how = { art, calm: still, hear };
+      const how = { art, calm: still, hear, names: tale.names };
       let skipped = !!tale.film && (still ? await tellTale(box, filmAsCards(tale.film), how) : await playFilm(box, tale.film, "Dark Prism", { art, tape: song }));
       if (tale.yard && !gone && !skipped) {
         skipped = await playYard(box, tale.yard, how);

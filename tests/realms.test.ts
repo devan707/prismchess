@@ -226,10 +226,13 @@ test("the practice yard teaches the Warrior's taps with one thing to tap at a ti
   }
   // The king ends up beside his brother, whose window the first card is painted at.
   expect(Math.abs(at.king[0] - at.brother[0]) + Math.abs(at.king[1] - at.brother[1])).toBe(1);
-  // The light goes after the joke and before somebody says how early it is, and only then does the king go to his brother.
+  // The light goes after the joke and before somebody says how early it is, and the king goes to his brother when he's called.
   const said = steps.map((s) => ("line" in s ? s.line : "dusk" in s ? "dusk" : "walks" in s ? "walks" : "")).filter(Boolean);
-  expect(said).toEqual(["Father, you let him win.", "dusk", "It's barely past noon.", "walks"]);
-  for (const s of steps) if ("who" in s) expect(s.who in SPEAKERS).toBe(true);
+  expect(said).toEqual(["Father, you let him win.", "Did I?", "dusk", "It's barely past noon.", "Brother, come and see this.", "walks"]);
+  // Everybody who speaks has a painted face, and is called what they are, there and on the cards that follow.
+  const names = TALES.beginning.names!;
+  for (const s of steps) if ("who" in s) expect(existsSync(new URL(`../src/quests/frame/img/who-${s.who}.webp`, import.meta.url))).toBe(true);
+  expect(["princess", "king", "warrior", "brother"].map((n) => names[n])).toEqual(["The princess", "The king", "The Warrior", "The king's brother"]);
   expect(JSON.stringify(steps)).not.toMatch(/lich|mask|raven|dark prism|serve/i);
 });
 

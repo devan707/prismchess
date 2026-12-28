@@ -12,8 +12,8 @@ const painted = (pic) => PAINTED[pic] ?? { file: `open-${pic}` };
 export const paintings = (cards, art) => [...new Set(cards.map((c) => c.pic && art[painted(c.pic).file]).filter(Boolean))];
 
 /** Plays the cards one line at a time, a tap for each. Resolves when they're over, and says whether they were skipped.
- *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. */
-export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0 }) {
+ *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. names: what everybody is called. */
+export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0, names = SPEAKERS }) {
   return new Promise((done) => {
     const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
     root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words" aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div><button class="st-skip">Skip</button></div>`;
@@ -36,7 +36,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
       const quiet = !say, last = at === beats.length - 1;
       words.innerHTML = ""; words.className = `st-words${who === SCENE ? " st-scene" : ""}${card.title ? " st-end" : ""}`;
       const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; words.append(e); };
-      if (card.title) add("h2", card.title); if (SPEAKERS[who]) add("b", SPEAKERS[who]); if (say) add("p", say);
+      if (card.title) add("h2", card.title); if (names[who]) add("b", names[who]); if (say) add("p", say);
       if (!calm && words.animate && !quiet) words.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
       next.setAttribute("aria-label", last ? "Go on" : "Next"); if (sound) hear(sound);
       if (quiet) timer = setTimeout(step, painted(card.pic).takes ? painted(card.pic).takes - 300 : last && card.pic ? 2600 : 1900);
