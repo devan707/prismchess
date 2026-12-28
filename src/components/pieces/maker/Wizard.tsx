@@ -81,7 +81,7 @@ export function WizardLine({ onWish, busy }: { onWish: (text: string) => void; b
     <form onSubmit={send} className="flex gap-2">
       <label className="relative block flex-1">
         <img src={faceUrl} alt="" className="absolute left-1.5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-piece-tile object-contain p-0.5" />
-        <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label="Tell the Wizard what to change" placeholder="Tell the Wizard what to change" className="h-12 pl-[3.25rem] text-base md:text-base" />
+        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label="Tell the Wizard what to change" placeholder="Tell the Wizard what to change" className="h-12 pl-[3.25rem] text-base md:text-base" />
       </label>
       <Button type="submit" variant="outline" size="icon" className="h-12 w-12" aria-label="Send" disabled={busy || !text.trim()}><Send /></Button>
     </form>

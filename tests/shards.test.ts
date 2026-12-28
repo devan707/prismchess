@@ -1,0 +1,71 @@
+import { beforeEach, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { MAKER_LIMITS } from "../src/lib/maker-ai.server";
+import { badgeOf } from "../src/lib/badges";
+import { rememberThen, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
+import { RAID_SHARDS, SHARDS, wonLine } from "../src/lib/shards";
+
+const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
+const kept = new Map<string, string>();
+beforeEach(() => {
+  kept.clear();
+  (globalThis as any).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+});
+
+test("the game and the database agree on what a chest holds and what comes into it", () => {
+  expect(sql).toContain(`size integer NOT NULL DEFAULT ${SHARDS.chest}`);
+  expect(sql).toContain(`daily integer NOT NULL DEFAULT ${SHARDS.chest}`);
+  expect(sql).toContain(`take_community_shards(${SHARDS.chest})`);
+  expect(sql).toContain(`GREATEST(shards, ${SHARDS.monday})`);
+  expect(sql).toContain(`a.credits * ${SHARDS.drawing}`);
+  expect([...sql.matchAll(/\('(dungeon-raid-\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]])).toEqual(RAID_SHARDS.map((r) => [r.badge, r.shards]));
+});
+
+test("each raid pack goes with the badge of its level", () => {
+  for (const r of RAID_SHARDS) expect(badgeOf(r.badge)?.line).toBe(`Dungeon Raid, ${r.level}`);
+});
+
+test("a full chest is a drawing and a few asks", () => {
+  expect(Math.floor((SHARDS.chest - SHARDS.drawing) / SHARDS.ask)).toBe(5);
+});
+
+test("on the busiest day the AI costs about what the community chest gets in a week", () => {
+  // Real prices in cents: half a cent an ask at most, 9.3 a drawing. 800 shards are a dollar.
+  const day = MAKER_LIMITS.wizard * 0.5 + MAKER_LIMITS.drawing * 9.3;
+  expect(day).toBeLessThanOrEqual((SHARDS.monday / 800) * 100);
+});
+
+test("only the server can open a chest", () => {
+  for (const [, name] of sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w*(?:shards|chest)\w*)\(/g)) expect(sql).toContain(`'${name}(`);
+  for (const [, table] of sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.(\w+)/g)) {
+    expect(sql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY`);
+    expect(sql).toContain(`REVOKE ALL ON public.${table} FROM anon, authenticated`);
+  }
+});
+
+test("new shards are said once, with where they're from", () => {
+  expect(wonLine([])).toBeNull();
+  expect(wonLine([{ what: "dungeon-raid-normal", shards: 150 }, { what: "dungeon-raid-hard", shards: 250 }])).toEqual({ title: "400 extra shards are in your chest", line: "You won them in Dungeon Raid. They stay until you use them." });
+  expect(wonLine([{ what: "credits", shards: 720 }])!.line).toContain("free drawings");
+  expect(wonLine([{ what: "credits", shards: 800 }, { what: "dungeon-raid-hard", shards: 250 }])!.title).toBe("1,050 extra shards are in your chest");
+});
+
+test("what a visitor tapped waits a day, and happens once", () => {
+  rememberThen("word:0:far");
+  expect(takeThen()).toBe("word:0:far");
+  expect(takeThen()).toBeNull();
+  rememberThen("wish:a frog: it jumps");
+  expect(takeThen(Date.now() + 2 * 86_400_000)).toBeNull();
+  kept.set("piece-then", "not json");
+  expect(takeThen()).toBeNull();
+});
+
+test("a visitor's one try is remembered, and a browser that stores nothing still works", () => {
+  expect(wizardTried()).toBe(false);
+  setWizardTried();
+  expect(wizardTried()).toBe(true);
+  (globalThis as any).localStorage = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); }, removeItem() { throw new Error("no"); } };
+  setWizardTried(); rememberThen("try");
+  expect(wizardTried()).toBe(false);
+  expect(takeThen()).toBeNull();
+});
