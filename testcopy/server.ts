@@ -190,6 +190,12 @@ process.env.LOVABLE_API_KEY ??= "test-copy";
 const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(async (input: any, init?: any) => {
   if (!String(input?.url ?? input).startsWith("https://ai.gateway.lovable.dev/")) return realFetch(input, init);
+  // Nothing is really drawn here: two pictures made beforehand stand in, whatever is asked for.
+  if (String(init?.body ?? "").includes('"modalities":["image"')) {
+    const n = String(init.body).includes("clearly different") ? "rainDw" : "glassDw";
+    const b = Buffer.from(await Bun.file(`${import.meta.dir}/drawn/${n}.webp`).arrayBuffer()).toString("base64");
+    return Response.json({ choices: [{ message: { images: [{ image_url: { url: `data:image/webp;base64,${b}` } }] } }] });
+  }
   if (!String(init?.body ?? "").includes("Check this picture.")) return new Response("Off on the test copy", { status: 503 });
   return Response.json({ id: "x", object: "chat.completion", created: 1, model: "test", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "FINE" } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
 }, realFetch) as typeof fetch;
@@ -338,6 +344,8 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
     await sql`select public.refresh_player(${id}, 0, true)`;
     await sql`update public.player_levels set told = sources, told_level = level where user_id = ${id}`;
   }
+  // What this player earned before isn't news in front of the piece maker.
+  if (s && (u.searchParams.get("to") ?? "").includes("maker=")) await sql`update public.player_levels set told = sources, told_level = level where user_id = ${s.user.id}`;
   // A brand new account: joined a minute ago, never greeted.
   if (fresh && s) await sql`update public.profiles set welcomed_at = null, created_at = now() - interval '1 minute' where id = ${s.user.id}`;
   if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
@@ -363,13 +371,13 @@ const a=(()=>{const r=host.attachShadow({mode:"closed"});r.innerHTML='<style>#a{
 const q=new URLSearchParams(location.search),w=+(q.get("w")||390),h=+(q.get("h")||844),z=+(q.get("z")||1),tall=q.get("tall"),steps=q.getAll("click");
 if(q.get("theme"))localStorage.setItem("play:theme",q.get("theme"));
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));let left=0;
-(q.get("p")||"/").split(",").forEach((p,i)=>{left++;const d=document.createElement("div"),t=document.createElement("div"),b=document.createElement("div"),f=document.createElement("iframe");
+let turn=Promise.resolve();(q.get("p")||"/").split(",").forEach((one)=>{const [p,...own]=one.split("!");left++;const d=document.createElement("div"),t=document.createElement("div"),b=document.createElement("div"),f=document.createElement("iframe");
 t.textContent=p;t.style.cssText="width:"+w*z+"px;overflow:hidden;white-space:nowrap";f.width=w;f.height=h;f.style.transformOrigin="0 0";f.style.transform="scale("+z+")";b.style.cssText="overflow:hidden;width:"+w*z+"px;height:"+h*z+"px";b.append(f);d.append(t,b);a.append(d);
 f.onload=async()=>{const D=f.contentDocument;for(const x of D.querySelectorAll('a[href="/try"]'))x.parentElement.remove();await wait(3500);
-for(const s of steps){const box=[...D.querySelectorAll("[role=alertdialog],[role=dialog]")].pop()||D,all=[...box.querySelectorAll("button,a,[role=tab],[role=menuitem],summary")].filter(e=>e.offsetParent!==null||e.getClientRects().length),words=e=>((e.getAttribute("aria-label")||"")+" "+e.textContent).trim().toLowerCase(),hit=all.find(e=>e.textContent.trim().toLowerCase()===s.toLowerCase())||all.find(e=>words(e).includes(s.toLowerCase()));if(hit){for(const n of ["pointerdown","mousedown","pointerup","mouseup"])hit.dispatchEvent(new f.contentWindow.PointerEvent(n,{bubbles:true,button:0,pointerType:"mouse"}));hit.click();}else t.textContent+=" (no "+s+")";await wait(900)}
+for(const s of [...steps,...own]){const box=[...D.querySelectorAll("[role=alertdialog],[role=dialog]")].pop()||D,all=[...box.querySelectorAll("button,a,[role=tab],[role=menuitem],summary")].filter(e=>e.offsetParent!==null||e.getClientRects().length),words=e=>((e.getAttribute("aria-label")||"")+" "+e.textContent).trim().toLowerCase(),hit=all.find(e=>e.textContent.trim().toLowerCase()===s.toLowerCase())||all.find(e=>words(e).includes(s.toLowerCase()));if(hit){for(const n of ["pointerdown","mousedown","pointerup","mouseup"])hit.dispatchEvent(new f.contentWindow.PointerEvent(n,{bubbles:true,button:0,pointerType:"mouse"}));hit.click();}else t.textContent+=" (no "+s+")";await wait(900)}
 const over=D.documentElement.scrollWidth-w;if(over>0)t.textContent+=" TOO WIDE by "+over;
 if(tall){const H=Math.min(6000,Math.max(h,D.documentElement.scrollHeight));f.height=H;b.style.height=H*z+"px"}
-if(!--left)document.title="Screens ready"};f.src=p});
+if(!--left)document.title="Screens ready";next()};let next;const mine=new Promise(r=>next=r);turn=turn.then(()=>{f.src=p;return mine})});
 </script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
 
 function hear(ws: Pipe, raw: string) {
