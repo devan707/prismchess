@@ -542,7 +542,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     </div>
   );
   const startHeading = (
-    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="title-section block leading-tight">starts like a</span></h2>
+    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">starts like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
     : chest ? `Each ask takes ${SHARDS.ask} shards. You have ${count(inChest(chest))}${onUse ? "" : `, and a drawing takes ${SHARDS.drawing}`}.` : undefined;
