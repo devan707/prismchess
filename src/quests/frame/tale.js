@@ -17,7 +17,7 @@ const MOVES = {
   /** The light runs out of the king into the crystal, and he goes dark while it fills. Each streak is four, one in the other, so it ends thin. */
   drains: () => `<svg viewBox="0 0 1080 1350" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="st-dim"><stop offset=".35" stop-color="#04050c"/><stop offset="1" stop-color="#04050c" stop-opacity="0"/></radialGradient><radialGradient id="st-fill"><stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#ffc95a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb63a" stop-opacity="0"/></radialGradient></defs>
     <ellipse class="st-dims" cx="270" cy="700" rx="330" ry="560" fill="url(#st-dim)"/><circle class="st-fills" cx="557" cy="548" r="150" fill="url(#st-fill)"/>
-    ${STREAMS.map((d, i) => `<g class="st-stream" style="--i:${i}">${[[38, 22], [28, 13], [18, 7], [9, 3]].map(([long, wide]) => `<path d="${d}" pathLength="100" stroke-width="${wide}" stroke-dasharray="${long} ${100 - long}" style="--long:${long}"/>`).join("")}</g>`).join("")}</svg>`,
+    ${STREAMS.map((d, i) => `<g class="st-stream" style="--i:${i}">${[[48, 11, .13], [36, 6, .28], [24, 3.2, .55], [12, 2.2, 1]].map(([long, wide, bright]) => `<path d="${d}" pathLength="100" stroke-width="${wide}" stroke-opacity="${bright}" stroke-dasharray="${long} ${100 - long}" style="--long:${long}"/>`).join("")}</g>`).join("")}</svg>`,
   /** The skull grows across his face, from the temple on. `grows` is a strip of masks, one for each step. */
   closes: (p, art) => `<img class="st-grows" alt="" src="${art[p.file]}" style="--grows:url('${art[p.grows]}')">`,
 };
