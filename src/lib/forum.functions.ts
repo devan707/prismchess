@@ -297,15 +297,7 @@ export const createTopic = createServerFn({ method: "POST" })
         .eq("kind", "post").eq("target_id", context.userId).neq("status", "replaced");
       await showPostPictures(row.id);
     }
-    if (board) {
-      const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-      const { error: lost } = await db.from("forum_topics").update({ shared_position: board as unknown as Json }).eq("id", row.id);
-      // Without its board the post says nothing.
-      if (lost) {
-        await db.from("forum_topics").delete().eq("id", row.id);
-        throw new Error("Couldn't add that board. Try again.");
-      }
-    }
+    if (board) await (await import("./board-post.server")).keepBoard(row.id, board);
     return { id: row.id };
   });
 

@@ -51,10 +51,15 @@ import { usePresent } from "@/components/badges/usePresent";
 import { wasPlayed } from "@/lib/badges";
 import { FirstGame } from "@/components/prompts/FirstGame";
 import { AfterGame } from "@/components/social/AfterGame";
+import { MomentShared, ShareMoment, type Shown } from "@/components/social/ShareMoment";
+import { Cheer } from "@/components/chess/Cheer";
+import { useMoments } from "@/hooks/useMoments";
+import { clipStart, statesOf } from "@/game/moments";
+import { momentTitle } from "@/lib/moment-words";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { mineOf } from "@/lib/share-ask";
 import { postOfGame } from "@/lib/post";
-import { useSocial } from "@/lib/social-store";
+import { useSocial, useViewer } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -312,14 +317,31 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
   // Or a game they made themselves, which nobody else may have yet.
   const [ownGame] = useState(() => { const meta = loadCurrentMeta(); return meta ? mineOf({ ...meta, design, tutorial: meta.tutorial as never }) : null; });
 
+  // An awesome moment is cheered as it happens, and comes first in the end box, for someone who
+  // can post it. A game with both sides here isn't kept, so there's nothing to share.
+  const { cheer, hush, best } = useMoments(state, design, humanColor, !both);
+  const viewer = useViewer();
+  const [moment, setMoment] = useState<Shown | null>(null);
+  const [momentPost, setMomentPost] = useState<{ topicId: string; title: string } | null>(null);
+  const savedGame = useRef<Promise<string | null>>(Promise.resolve(null));
+
   // Delay the end-of-game modal so the player can see the final board.
   const [showEndModal, setShowEndModal] = useState(false);
   const [endSeen, setEndSeen] = useState(false);
   useEffect(() => {
-    if (!terminal) { setShowEndModal(false); setEndSeen(false); setAboutGame(false); return; }
+    if (!terminal) { setShowEndModal(false); setEndSeen(false); setAboutGame(false); setMoment(null); setMomentPost(null); return; }
     if (scenePlaying) return; // the 3D board is still showing how it ended
-    const t = setTimeout(() => { setShowEndModal(true); setEndSeen(true); }, 2200);
+    const t = setTimeout(() => {
+      const it = viewer === "player" && !endSeen ? best() : null;
+      if (it) {
+        const moves = state.history.slice(0, it.ply);
+        setMoment({ moment: it, design, moves, from: clipStart(statesOf(design, moves), it), side: humanColor, pieces: state.registry });
+      }
+      setShowEndModal(true);
+      setEndSeen(true);
+    }, 2200);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the game ends
   }, [terminal, scenePlaying]);
 
   // Home remembers what was played here.
@@ -376,11 +398,11 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
     const key = `${state.history.length}:${reason}:${result}`;
     if (savedKey === key) return;
     setSavedKey(key);
-    (async () => {
+    savedGame.current = (async () => {
       try {
         const { data: auth } = await supabase.auth.getUser();
-        if (!auth.user) return;
-        await recordSoloFn({
+        if (!auth.user) return null;
+        const { id } = await recordSoloFn({
           data: {
             designName: standard ? STANDARD_NAME : name.slice(0, 120),
             design: design as unknown as Record<string, unknown>,
@@ -392,8 +414,10 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
           },
         });
         did("You finished a game", setId.current);
+        return id;
       } catch {
         // Non-fatal; the player can still review the game.
+        return null;
       }
     })();
   }, [both, outcome, standard, name, state.history, design, difficulty, humanColor, recordSoloFn, savedKey]);
@@ -479,7 +503,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
         >
           {reservesFitBars(state) && <BarReserves state={displayedState} color={far} selectedDrop={both && state.turn === far ? selectedDrop : null} onSelectDrop={setSelectedDrop} disabled={!both || viewingPast || terminal || state.turn !== far} />}
         </PlayerStrip>
-        <div className="game-board" style={boardShape(state)}>
+        <div className="game-board" style={boardShape(state)} onPointerDown={cheer ? hush : undefined}>
+          <Cheer moment={cheer} state={state} top={(bottom === "w") !== flipped ? "b" : "w"} />
           <GameBoard
             standard={standard}
             game={board3d}
@@ -533,6 +558,15 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
         >
           <div role="dialog" aria-modal="true" aria-labelledby="game-over" className={`flex max-h-full w-full max-w-sm flex-col rounded-xl border bg-popover text-center text-popover-foreground shadow-2xl ${winner && (both || winner === humanColor) ? "prism-edge" : ""}`}>
             {/* On a short screen this part scrolls, and the buttons below stay in reach. */}
+            {moment ? (
+              <div className="min-h-0 touch-pan-y overflow-y-auto overscroll-contain p-4" onTouchMove={(e) => e.stopPropagation()}>
+                <ShareMoment
+                  titleId="game-over" it={moment} own={!played} result={`${statusLabel} ${endReason}`.trim()}
+                  game={() => savedGame.current.then((id) => (id ? { source: "solo" as const, id } : null))}
+                  onDone={(id) => { setMomentPost(id ? { topicId: id, title: momentTitle(moment.moment.why, moment.pieces, played?.name ?? null) } : null); setMoment(null); }}
+                />
+              </div>
+            ) : <>
             <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-xl" onTouchMove={(e) => e.stopPropagation()}>
             <ResultPicture outcome={winner === null ? "draw" : both || winner === humanColor ? "win" : "loss"} className="rounded-t-xl object-cover [@media(max-height:30rem)]:h-20" />
             <div className="space-y-3 p-5 pb-3">
@@ -540,6 +574,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 <h2 id="game-over" className="font-display text-2xl font-bold">{statusLabel}</h2>
                 {endReason && <p className="text-sm text-muted-foreground first-letter:uppercase">{endReason}</p>}
               </div>
+              {momentPost && <MomentShared {...momentPost} />}
               {present && <PresentCard present={present} onKept={badgeKept} className="scroll-mb-3" />}
               {started && <AfterGame post={played} skip={!present && !aboutGame && !!(firstGame || askEmail)} onDone={() => setAboutGame(true)} />}
               {!present && aboutGame && firstGame && <FirstGame progress={firstGame} onClose={() => { setFirstGame(null); void closeReminder("first-game"); }} />}
@@ -567,6 +602,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 <Button variant="outline" onClick={() => setShowEndModal(false)}>See the board</Button>
                 <Button variant="outline" onClick={handleQuit}>Leave</Button>
               </div>
+            </>}
           </div>
         </div>,
         overlayHost,
