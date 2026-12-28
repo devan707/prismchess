@@ -67,6 +67,8 @@ test("a wall it builds or leaves is a Barricade", () => {
   expect(leaves.lines.map((l) => plainLine(l))).toContain("When it's taken, it leaves a Barricade behind.");
   const builds = readWish("a beaver that builds stone walls next to it")!;
   expect(builds.lines.find((l) => l.k === "place")?.v.what).toBe("X");
+  const troll = readWish("a troll that moves 1 square and builds walls behind it")!;
+  expect(plainLine(troll.lines[0])).toBe("It moves or takes 1 square, any way.");
 });
 
 test("a new name and a change in one go", () => {
@@ -74,5 +76,8 @@ test("a new name and a change in one go", () => {
   const now = readWish("call it Turbo Snail and let it freeze an enemy next to it every 4 turns", { ...was })!;
   expect(now.name).toBe("Turbo Snail");
   expect(now.lines.find((l) => l.k === "magic")?.v).toMatchObject({ does: "freeze", far: "next", often: "4" });
+  const dragon = readWish("call it Frost Dragon and let it freeze an enemy next to it every 4 turns", { ...was })!;
+  expect(dragon.name).toBe("Frost Dragon");
+  expect(dragon.lines.map((l) => plainLine(l))).toContain("Instead of moving, it freezes an enemy for 2 turns, next to it, every 4 turns.");
   expect(readWish("name it Bob", { ...was })!.name).toBe("Bob");
 });

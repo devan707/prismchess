@@ -144,7 +144,7 @@ function waysIn(t: string): Line[] {
   }
   const go = t.match(/\b(moves?|slides?|jumps?|hops?|leaps?|walks?|runs?|steps?|crawls?|flies)\b(?! (?:beside|with|along|again))([^.,;]*)/);
   if (!go) return out;
-  const said = go[2].split(/\b(?:and (?:then )?(?:freez|shoot|fir|tak|turn|bring|swap|throw|can)|that|when)\b/)[0], n = squaresIn(said)?.[1], jump = /jump|hop|leap/.test(go[1]);
+  const said = go[2].split(/\b(?:and (?:then )?(?:freez|shoot|fir|tak|turn|bring|swap|throw|can|build|leav|mak|summon|put|plac|drop|call|spawn|lay)|that\b|when\b)/)[0], n = squaresIn(said)?.[1], jump = /jump|hop|leap/.test(go[1]);
   if (jump && /\b(over (a|another|other|its|my)|needs?)\b/.test(said) && !n) return [...START_WAYS.K, line("own", { far: "x2", jump: "need" })];
   const any = /\b(any distance|as far as|all the way|unlimited|whole)\b/.test(said) || (/slides?/.test(go[1]) && !n);
   const dir = wayIn(said, "");
@@ -228,12 +228,15 @@ export interface Was { structure: boolean; lines: Line[]; name?: string }
 
 const CANT = /\b(push(es)?|pulls?|drags?|invisible|hides?|poisons?|heals?|extra (turn|move)|(moves?|attacks?) (twice|again|2 times)|two turns|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
 
+const CALLED = /\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*(?:[.,!;]|\band\b|\bthen\b|$)/;
+
 /** A wish in plain words, or null when none of it could be read. */
 export function readWish(text: string, was?: Was): Spell | null {
   const t = digits(` ${text.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
-  const name = was ? t.match(/\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*(?:[.,!;]|\band\b|\bthen\b|$)/)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
+  const name = was ? t.match(CALLED)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
   const missing = CANT.test(t) ? text.trim() : undefined;
-  if (was) return change(t, was, name, missing);
+  // "Call it Frost Dragon and let it freeze an enemy": the name isn't about a Dragon.
+  if (was) return change(name ? t.replace(CALLED, " ") : t, was, name, missing);
 
   // What it is stands before "that": a snail that leaves a wall is a snail.
   const structure = STILL.test(t.split(/\b(?:that|which|who|whose)\b/)[0]) && !/\b(moves?|jumps?|slides?|walks?)\b(?! (my|a|your|through|past|over it))/.test(t);
