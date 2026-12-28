@@ -345,7 +345,10 @@ ${link("b", "Basil Stone", "someone commented on their game while they were away
     await sql`update public.player_levels set told = sources, told_level = level where user_id = ${id}`;
   }
   // What this player earned before isn't news in front of the piece maker.
-  if (s && (u.searchParams.get("to") ?? "").includes("maker=")) await sql`update public.player_levels set told = sources, told_level = level where user_id = ${s.user.id}`;
+  if (s && (u.searchParams.get("to") ?? "").includes("maker=")) {
+    await sql`select public.refresh_player(${s.user.id}, 0, true)`;
+    await sql`update public.player_levels set told = sources, told_level = level where user_id = ${s.user.id}`;
+  }
   // A brand new account: joined a minute ago, never greeted.
   if (fresh && s) await sql`update public.profiles set welcomed_at = null, created_at = now() - interval '1 minute' where id = ${s.user.id}`;
   if (n === "b" && s) await sql`update public.notifications set read_at = null, created_at = now() - interval '1 hour' where user_id = ${s.user.id} and kind = 'game_comment'`;
