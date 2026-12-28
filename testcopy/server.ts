@@ -3,6 +3,7 @@
 // the real site, and everything is wiped each time it restarts.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SQL } from "bun";
+import pieces from "./pieces.json";
 import games from "./games.json";
 
 const PORT = Number(process.env.PORT ?? 10000);
@@ -245,14 +246,21 @@ const safe = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
 const begin = (g: Ready) => page(`<p>One moment…</p><script>${g === ready.alien ? 'localStorage.removeItem("play:piece-hint");' : ""}${g.name === "Dragon Duel" ? 'localStorage.setItem("pc:emailAsk","yes");localStorage.removeItem("pc:shareAsks");' : ""}const m=${safe(g === ready.mate ? { ...g.meta, id: "published:00000000-0000-4000-8000-00000000e00c" } : g.meta)};const seen=JSON.parse(localStorage.getItem("tutorials:seen")||"[]");localStorage.setItem("tutorials:seen",JSON.stringify([...new Set([...seen,m.id])]));sessionStorage.setItem("designer:current",JSON.stringify(${safe(g.design)}));if(m.board3d){m.board3d="computer:"+Date.now();const o=JSON.parse(localStorage.getItem("play:game-boards")||"{}");o[m.board3d]="3d";localStorage.setItem("play:game-boards",JSON.stringify(o))}sessionStorage.setItem("designer:currentMeta",JSON.stringify(m));location.replace("/play")</script>`);
 // Games already at the moment worth looking at. /start?m=wait
 const END = "/try?g=end";
+const MAKER = (g: string) => `/players?as=1&to=/try?maker=${g}`;
 const STEPS: Array<[string, string, string]> = [
-  ["/players?as=1&to=/try?g=editor", "1. Make a board with your own shape", "Choose a size, then press Cut out squares and tap the board. Press Play when you like it."],
-  ["/players?as=1&to=/try?g=shaped", "2. Start from a shape that's already cut", "The same page, with a lake in the middle."],
-  ["/players?as=1&to=/try?g=lake", "3. Play Lake Crossing", "Against the computer. Sliding pieces stop at the water, Dragons fly over it."],
-  ["/players?as=1&to=/try?g=hour", "4. Play Hourglass", "Normal chess pieces on a board that gets narrow in the middle."],
-  ["/players?as=1&to=/try?g=bigger", "5. Play on 16 by 16", "The largest size. The squares are small on a phone, so see if you can still tap them."],
-  ["/start?m=go&g=lake&two=1", "6. Online, both players side by side", "For a computer."],
+  [MAKER("new"), "1. Make a new piece", "Tell the Wizard what you want, tap an idea, or build it yourself."],
+  [MAKER("dragon"), "2. A dragon that burns a whole line", "Tap any word to change it, then press Try it."],
+  [MAKER("king"), "3. A bear that castles", "Team up: two pieces move together. Tap the words to see the other ways."],
+  [MAKER("tower"), "4. A tower that helps your archers", "It doesn't move, and it waits beside the board."],
+  [MAKER("old"), "5. A piece made in today's builder", "It opens as sentences, with everything it had."],
+  ["/players?as=1&to=/try?maker=game", "6. Play a game with these pieces", "Against the computer, with a dragon, zombies, spiders, a catapult and towers."],
 ];
+// Every tap starts over: the piece that's open in the maker is this one, or none.
+const maker = (g: string) => {
+  if (g === "game") return begin(pieces.game as unknown as Ready);
+  const d = (pieces.drafts as Record<string, unknown>)[g];
+  return page(`<p>One moment…</p><script>localStorage.setItem("pc:emailAsk","yes");${d ? `localStorage.setItem("piece-draft:new",JSON.stringify(${safe(d)}))` : 'localStorage.removeItem("piece-draft:new")'};location.replace("/pieces/new")</script>`);
+};
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>One tap to start</h1><p>Everything here is made up, and nothing touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Each one starts over when you tap it, and what you made here is forgotten. Tap the purple tab at the top to come back.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
@@ -433,6 +441,7 @@ Bun.serve<WsData>({
       return page(`<p>One moment…</p><script>localStorage.setItem("pc:quest:dungeon-raid",JSON.stringify({v:2,drawing:"     C     |    sLs    |   .#.#.   |  .s.n.s.  | .#.....#a |....###....| .s....... |  .#...#.  |   .....   |    AWZ    |     D     ",past:${JSON.stringify(RAID)},level:"easy",used:0,left:null,over:false}));localStorage.setItem("pc:quest:dungeon-raid:intro","1");location.replace("/players?as=1&to=/quests/dungeon-raid")</script>`);
     }
     if (u.pathname === "/try" && u.searchParams.get("squares")) return new Response("ok", { headers: { "set-cookie": "squares=1; path=/" } });
+    if (u.pathname === "/try" && u.searchParams.get("maker")) return maker(u.searchParams.get("maker")!);
     if (u.pathname === "/try" && u.searchParams.get("g") === "editor") return editor();
     if (u.pathname === "/try" && u.searchParams.get("g") === "shaped") return editor(true);
     if (u.pathname === "/try" && u.searchParams.get("g") === "end") return begin({ ...ready.mate, name: "Siege at Dawn", design: { rows: 8, cols: 8, placements: ["wKf6", "wQg3", "wXc4", "wPa2", "bKg8", "bPa7", "bXc6"].map((p) => ({ color: p[0], pieceId: p[1], c: p.charCodeAt(2) - 97, r: Number(p[3]) - 1 })), reserves: { w: {}, b: {} }, customPieces: [] }, meta: { ...ready.mate.meta, id: "published:00000000-0000-4000-8000-00000000e001", name: "Siege at Dawn" } });
