@@ -431,6 +431,8 @@ const OPEN = ["  D    ", "~~=~~~~", "~~=~~~~", "~~=~~~~", "......T", "T..R...", 
 const quietRoad = (hunt: object = {}) => ({ ...road, map: OPEN, levels: undefined, hunt: { ...road.hunt, walk: 0, save: 99, start: 900, then: 900, ...hunt } });
 /** The same with the next torch much nearer. */
 const nearby = (save: number) => ({ ...quietRoad({ save }), map: OPEN.map((l, r) => (r === 14 ? ".u....." : l)) });
+/** Somebody took the torch that's close by, and by now it's out. */
+const without = (g: any) => { g.tale[9] &= ~(1 << D.TORCHES.indexOf(D.NEXT)); return g; };
 /** Puts a hero or an enemy down, before the first move. */
 function stand(g: any, p: number, s: number) { if (p <= 3) { const was = heroOn(g, p); if (was >= 0) g.b[was] = 0; } else if (p === D.HOUND) g.pack.set([s, 0], g.tale[1]++ * 2); g.b[s] = p; }
 const goes = (g: any, from: number, t: number) => { const m = D.moves(g).find((x: number) => D.dec(x).from === from && D.dec(x).to === t); expect(m).toBeDefined(); return D.play(g, m); };
@@ -474,34 +476,45 @@ test("all looks lost when the torches go out, and the Wizard comes only while a 
     for (const p of [D.WAR, D.ARC, D.WIZ]) expect(heroOn(g, p)).toBeGreaterThan(-1);
     const hounds = D.hounds(g); expect(hounds.length).toBeLessThanOrEqual(D.FLOOR.hunt.stay);
     for (const x of hounds) expect(g.stun[x.s]).toBe(D.FLOOR.hunt.daze);
-    for (const p of [1, 2, 3]) expect([0, D.FLOOR.hunt.fuel]).toContain(D.lamp(g, p)); expect(D.TORCHES.filter((t: number) => D.torch(g, t) >= 0).length).toBeGreaterThan(0);
+    for (const p of [1, 2, 3]) expect([0, D.FLOOR.hunt.after]).toContain(D.lamp(g, p)); expect(D.TORCHES.filter((t: number) => D.torch(g, t) >= 0).length).toBeGreaterThan(0);
   }
   const g = D.start(quietRoad()); stand(g, D.WAR, on(4, 2));
   expect(D.moves(g).some((m: number) => D.dec(m).to === on(3, 2))).toBe(false); // the bridge is broken before that
   // Three steps from the Wizard the wind blows them all out, and more of the pack was there all along. Nobody jumps yet.
-  const start = (war: number, arc: number) => { const f = D.start(nearby(4)); expect(D.NEXT).toBe(on(14, 1)); f.tale[9] &= ~1; f.tale[5 + D.WAR] = 9; stand(f, D.WAR, war); stand(f, D.ARC, arc); f.tale[12] = on(13, 2); goes(f, on(17, 1), on(16, 1)); return f; };
+  const start = (war: number, arc: number) => { const f = without(D.start(nearby(4))); expect(D.NEXT).toBe(on(14, 1)); f.tale[9] &= ~1; f.tale[5 + D.WAR] = 9; stand(f, D.WAR, war); stand(f, D.ARC, arc); f.tale[12] = on(13, 2); goes(f, on(17, 1), on(16, 1)); return f; };
   const good = start(on(17, 1), on(16, 3)), said = enemies(good); expect(said.slice(0, 2)).toEqual([["out", D.WAR], ["wind"]]); expect(said.filter((x: any) => x[0] === "eyes").length).toBe(6); expect(said.some((x: any) => x[0] === "leap")).toBe(false);
-  expect(D.dark(good)).toBe(true); expect(D.doused(good, D.WAR)).toBe(true); expect(D.blown(good, D.NEXT)).toBe(true); expect(D.threats(good).size).toBeGreaterThan(0);
+  expect(D.dark(good)).toBe(true); expect(D.doused(good, D.WAR)).toBe(true); expect(D.blown(good, on(11, 0))).toBe(true); expect(D.blown(good, D.NEXT)).toBe(false); expect(D.threats(good).size).toBeGreaterThan(0);
   for (const m of D.moves(good)) { const z = D.play(D.clone(good), m); expect(D.threats(z).size).toBeGreaterThan(0); } // there's no way out
   const saved = pass(good); expect(saved.at(-2)![3]).toBe("saved"); expect(saved.at(-1)![0]).toBe("light"); expect(D.act(good)).toBe(2); expect(D.over(good)).toBe(0); expect(D.torch(good, on(11, 0))).toBeGreaterThan(-1);
-  expect(D.lamp(good, D.WAR)).toBe(D.FLOOR.hunt.fuel); // what he held burns again
+  expect(D.lamp(good, D.WAR)).toBe(D.FLOOR.hunt.after); // what he held burns again
   // Too far from him nobody comes.
   const lost = start(on(17, 1), on(16, 3)); enemies(lost); lost.tale[12] = on(6, 5); expect(pass(lost).at(-1)![3]).toBe("took"); expect(D.over(lost)).toBe(-1);
 });
 
-test("the next torch can be taken: burning before the wind, cold after it, and then it burns in the Wizard's light", () => {
-  const reach = () => { const f = D.start(nearby(9)); f.tale[9] &= ~1; f.tale[5 + D.WAR] = 3; stand(f, D.WAR, on(16, 1)); stand(f, D.ARC, on(15, 2)); return f; };
-  const warm = reach(); goes(warm, on(15, 2), D.NEXT); expect(D.lamp(warm, D.ARC)).toBe(D.FLOOR.hunt.fuel + 1); expect(D.torch(warm, D.NEXT)).toBe(-1);
-  const cold = reach(); cold.tale[12] = on(12, 2); enemies((D.play(cold, D.moves(cold).find((m: number) => D.dec(m).kind === D.WAIT)), cold)); expect(D.dark(cold)).toBe(true); goes(cold, on(15, 2), D.NEXT); expect(D.lamp(cold, D.ARC)).toBe(0); expect(D.doused(cold, D.ARC)).toBe(true); expect(D.blown(cold, D.NEXT)).toBe(false);
-  enemies(cold); expect(D.act(cold)).toBe(2); expect(D.lamp(cold, D.ARC)).toBe(D.FLOOR.hunt.fuel);
+test("the torch close by comes first: while it lies there the Wizard saves nobody, and the arrow points at it", () => {
+  for (const level of THREE_ROADS) {
+    const g = D.start(road, level), q = D.FLOOR.hunt, me = heroOn(g, D.WAR); expect(D.onward(g)).toBe(D.NEXT); expect(q.after).toBeGreaterThan(q.fuel);
+    for (const t of D.TORCHES.slice(1)) if (t !== D.NEXT) expect(D.dist[me][t]).toBeGreaterThan(D.dist[me][D.NEXT] + 2);
+    expect(D.dist[me][D.NEXT]).toBeLessThan(q.fuel - 1); without(g); const then = D.onward(g); expect(then).not.toBe(D.NEXT); expect(D.dist[D.DOOR][then]).toBeLessThan(D.dist[D.DOOR][D.NEXT]);
+  }
+  const near = (take: boolean) => { const f = D.start(nearby(4)); if (take) without(f); f.tale[9] &= ~1; f.tale[5 + D.WAR] = 2; stand(f, D.WAR, on(16, 1)); stand(f, D.ARC, on(16, 3)); f.tale[12] = on(13, 2); return f; };
+  const early = near(false); expect(pass(early).some((x: any) => x[0] === "wind")).toBe(false); pass(early); expect(D.dark(early)).toBe(true); expect(pass(early).at(-1)![3]).toBe("took"); expect(D.over(early)).toBe(-1);
+  expect(pass(near(true)).some((x: any) => x[0] === "wind")).toBe(true);
+});
+
+test("a torch further up can be taken too: burning before the wind, cold after it, and then it burns in the Wizard's light", () => {
+  const reach = () => { const f = without(D.start(nearby(9))); f.tale[9] &= ~1; f.tale[5 + D.WAR] = 3; stand(f, D.WAR, on(14, 1)); stand(f, D.ARC, on(12, 1)); return f; }, far = on(11, 0);
+  const warm = reach(); goes(warm, on(12, 1), far); expect(D.lamp(warm, D.ARC)).toBe(D.FLOOR.hunt.fuel + 1); expect(D.torch(warm, far)).toBe(-1);
+  const cold = reach(); cold.tale[12] = on(10, 1); enemies((D.play(cold, D.moves(cold).find((m: number) => D.dec(m).kind === D.WAIT)), cold)); expect(D.dark(cold)).toBe(true); goes(cold, on(12, 1), far); expect(D.lamp(cold, D.ARC)).toBe(0); expect(D.doused(cold, D.ARC)).toBe(true); expect(D.blown(cold, far)).toBe(false);
+  enemies(cold); expect(D.act(cold)).toBe(2); expect(D.lamp(cold, D.ARC)).toBe(D.FLOOR.hunt.after);
 });
 
 test("the Wizard walks down the road, one free square a turn, and nobody can take him", () => {
   for (const level of THREE_ROADS) {
     const g = D.start(road, level), start = heroOn(g, D.WAR); let at = -1, steps = 0;
-    for (const p of [D.HOUND]) for (const x of D.hounds(g)) { g.b[x.s] = 0; } g.tale[1] = 0;
+    for (const p of [D.HOUND]) for (const x of D.hounds(g)) { g.b[x.s] = 0; } g.tale[1] = 0; pass(g); expect(D.dist[D.NEXT][D.walker(g)]).toBeGreaterThan(9); without(g);
     for (let i = 0; i < 24 && D.act(g) < 2 && !D.over(g); i++) { D.FLOOR.hunt; g.tale[5 + D.WAR] = 9; for (const x of D.hounds(g)) g.b[x.s] = 0; g.tale[1] = 0; const was = at; pass(g); at = D.walker(g); if (D.wind(g)) break; if (was >= 0 && at !== was) { steps++; expect(D.near[was]).toContain(at); expect(D.dist[start][at]).toBeLessThan(D.dist[start][was]); } if (at >= 0) expect(g.b[at]).toBe(0); }
-    expect(steps).toBeGreaterThan(8);
+    expect(steps).toBeGreaterThan(6); expect(D.dist[D.NEXT][at]).toBeGreaterThanOrEqual(D.FLOOR.hunt.halt);
   }
 });
 

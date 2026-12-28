@@ -44,11 +44,11 @@
 //            at whoever is still in reach outside the light. So nothing here is left to chance. Whoever they get ends the quest. From turn `walk` on `joins` comes
 //            down the road from the river, one square a turn, a shape in the dark that nothing on the screen names. Once every hero is within `save` squares of him the wind blows out every torch.
 //            Then, or once the last torch has burned out, `ring` more hounds open their eyes around you, and on the next turn they jump. His light saves whoever they jump at within
-//            `save` squares of him: the bridge is whole and the torches burn. Whoever is further away from him is lost. So get far, fast. The next torch can really be taken, and gives you more time.
+//            `save` squares of him: the bridge is whole and the torches burn. Whoever is further away from him is lost. So get far, fast. The first u, the nearest one, has to be taken before the first torch is out: while it still lies there he stays `wait` squares away from it and saves nobody. After that he comes no closer to where it lay than `halt` squares, so you go up to him.
 //            It's a surprise, so nothing on the screen speaks of him before he has come once. Lines that do are called later, whoLater and laterCards.
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
-//      fuel   how many turns a torch burns.
+//      fuel   how many turns a torch burns. after: the same once the Wizard's light has come.
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
 //      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once. then, most: the same two after the Wizard's light.
 //      stay   how many hounds stay after the Wizard's light, stunned for `daze` turns. The others run off.
@@ -341,7 +341,7 @@ export const DUNGEONS = [
       "...R..T",
       "TT.TTTT",
       "TT.TTTT",
-      ".......",
+      "....u..",
       "T...R..",
       ".h...h.",
       "..R...T",
@@ -351,7 +351,7 @@ export const DUNGEONS = [
       "T.....T",
     ],
     things: [{ on: "S", is: "shield", gives: "shield", by: "W", held: "s", extra: true, got: "Your shield is yours again! It points the way you step" }],
-    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 20, walk: 12, save: 4, ring: 6, reach: 2, far: 9, start: 5, every: 4, cap: 4, stay: 2, daze: 4, then: 6, most: 4, jailer: { pace: 2, wake: 4, whistle: 9, pack: 2, calm: 7 } },
+    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 13, after: 20, walk: 1, wait: 15, halt: 5, save: 4, ring: 6, reach: 2, far: 9, start: 5, every: 4, cap: 4, stay: 2, daze: 4, then: 6, most: 4, jailer: { pace: 2, wake: 4, whistle: 9, pack: 2, calm: 7 } },
     levels: {
       normal: {
         map: [
@@ -375,7 +375,7 @@ export const DUNGEONS = [
           "T..R...",
           "TTTT.TT",
           "TTTT.TT",
-          "......h",
+          "...u..h",
           "T..R...",
           ".......",
           "h...R.h",
@@ -384,7 +384,7 @@ export const DUNGEONS = [
           "..A.W..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 15, walk: 5, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6, jailer: { pace: 1, wake: 2, whistle: 4, pack: 6, calm: 5 } },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 11, after: 15, walk: 1, wait: 14, halt: 4, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6, jailer: { pace: 1, wake: 2, whistle: 4, pack: 6, calm: 5 } },
       },
       hard: {
         map: [
@@ -409,7 +409,7 @@ export const DUNGEONS = [
           "...R..T",
           "TT.TTTT",
           "TT.TTTT",
-          "h......",
+          "h...u..",
           "T..R..h",
           ".......",
           "h.R...h",
@@ -417,7 +417,7 @@ export const DUNGEONS = [
           "..W.A..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 13, walk: 3, save: 4, ring: 6, reach: 2, far: 9, start: 1, every: 1, cap: 10, stay: 3, daze: 3, then: 4, most: 6, jailer: { pace: 1, wake: 2, whistle: 5, pack: 6, calm: 5 } },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 8, after: 13, walk: 1, wait: 14, halt: 5, save: 4, ring: 6, reach: 2, far: 9, start: 1, every: 1, cap: 10, stay: 3, daze: 3, then: 4, most: 6, jailer: { pace: 1, wake: 2, whistle: 5, pack: 6, calm: 5 } },
       },
       first: {
         map: [
@@ -439,11 +439,11 @@ export const DUNGEONS = [
     },
     clock: 8 * 60,
     prizes: { easy: "Bronze shield", normal: "Silver shield", hard: "Gold shield" },
-    tell: { easy: "20 turns a torch. Unlimited take backs.", normal: "15 turns a torch, and more hounds. 2 take backs.", hard: "Fewer torches, 13 turns each. 8 minute clock, no take backs." },
+    tell: { easy: "13 turns a torch. Unlimited take backs.", normal: "11 turns a torch, and more hounds. 2 take backs.", hard: "Fewer torches, 8 turns each. 8 minute clock, no take backs." },
     menu: {
-      easy: "On Easy a torch burns for 20 turns, and you can take back as often as you like.",
-      normal: "On Medium a torch burns for 15 turns, and more hounds come. You get 2 take backs a game.",
-      hard: "On Hard there are fewer torches, and each one burns for only 13 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
+      easy: "On Easy your first torches burn for 13 turns, and you can take back as often as you like.",
+      normal: "On Medium your first torches burn for only 11 turns, and more hounds come. You get 2 take backs a game.",
+      hard: "On Hard there are fewer torches, and the first ones burn for only 8 turns. There are no take backs, and you have 8 minutes. The clock runs only on your turns.",
     },
     // The first steps, on the board called first above.
     intro: [
@@ -466,6 +466,7 @@ export const DUNGEONS = [
       "The way out is across the river. A Crossbowman shoots down the bridge at the first one in his way. The Warrior's shield stops him, so let the Warrior go first, without a torch.",
     ],
     later: [
+      "Torches burn longer once the Wizard has lit them: 20 turns on Easy, 15 on Medium and 13 on Hard.",
       "The bridge is the Wizard's light, so get all three across, and him last.",
     ],
     whoLater: ["wiz"],
