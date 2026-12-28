@@ -71,6 +71,9 @@ export function fmtMove(
   if (m.kind === "drop" && m.dropPieceId) extra += `[drop ${nameOf(m.dropPieceId)}]`;
   if (m.kind === "resurrect" && m.resurrectPieceId) extra += `[resurrect ${nameOf(m.resurrectPieceId)}]`;
   if (m.kind === "necroRaise" && m.resurrectPieceId) extra += `[necro-raise ${nameOf(m.resurrectPieceId)}]`;
+  if (m.kind === "bite" && m.resurrectPieceId) extra += `[turns it into ${nameOf(m.resurrectPieceId)}]`;
+  if (m.kind === "volley") extra += "[from where it stands]";
+  if (m.kind?.startsWith("team")) extra += `[${m.kind === "teamCastle" ? "castles" : "throws"}]`;
   if (m.kind?.startsWith("power")) extra += `[power${m.resurrectPieceId ? ` ${nameOf(m.resurrectPieceId)}` : ""}]`;
   if (m.kind === "juggCharge") extra += "[charge]";
   if (m.kind === "juggShift") extra += "[shift]";

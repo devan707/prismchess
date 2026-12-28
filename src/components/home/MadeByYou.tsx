@@ -36,11 +36,12 @@ export function MadeByYou({ pieces, games, drafts }: { pieces: MyPiece[]; games:
     ...pieces.map((p) => ({
       key: p.id, at: Date.parse(p.created_at),
       card: (
-        <Link key={p.id} to="/pieces/$slug" params={{ slug: p.slug }} className={CARD}>
+        // A piece only they can see has no page of its own: it opens where they can change it.
+        <Link key={p.id} to={p.visibility === "private" ? "/pieces/$slug/edit" : "/pieces/$slug"} params={{ slug: p.slug }} className={CARD}>
           <span className={PICTURE}>
             <PieceById id={(p.def as unknown as PieceDef).id} color="w" def={{ ...(p.def as unknown as PieceDef), ...(p.image_url ? { imageUrl: p.image_url } : {}) }} className="h-20 w-20" />
           </span>
-          <Words name={p.name} likes={p.like_count} />
+          {p.visibility === "private" ? <Words name={p.name} note="Just for you" /> : <Words name={p.name} likes={p.like_count} />}
         </Link>
       ),
     })),

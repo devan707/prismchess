@@ -11,10 +11,14 @@
  * The sign of a child's score depends on whether it did.
  */
 import type { GameState } from "../types";
-import { POWER_WORTH, powerReach, powerUses, TURNED } from "../pieceValue";
+import { POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
+import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
+  K_BITE,
   K_DROP,
+  K_PBECOME,
   K_PBLAST,
+  K_PFIRE,
   K_PRETURN,
   K_PROMO,
   K_PTAKE,
@@ -23,18 +27,19 @@ import {
   K_SHAPE,
   K_SHOOT,
   K_DRAGON,
+  K_VOLLEY,
   Position,
   RAISED,
   Rules,
   frozenOf,
   kindBrings,
-  mvAux,
   mvFrom,
   mvKind,
   mvTo,
+  mvType,
   shieldOf,
   typeOf,
-  waitOf,
+  waitIn,
 } from "./core";
 
 export const MATE = 100000;
@@ -208,7 +213,9 @@ export class Brain {
       });
       const a = take * 0.6 + go * 0.4;
       if (a <= 0) return;
-      const est = 60 * a + 0.9 * a * a;
+      // Things that happen by themselves show in none of its moves.
+      const extra = abilitiesOf(t.def).reduce((x, p) => x + (isTrait(p.does) ? traitPoints(t.def, p) * 100 : 0), 0);
+      const est = Math.max(50, 60 * a + 0.9 * a * a + extra);
       v[(i + 1) << 1] = v[((i + 1) << 1) | 1] = Math.round(
         t.value * (1 - this.w.ownValues) + est * this.w.ownValues,
       );
@@ -391,32 +398,43 @@ export class Brain {
     let sum = 0;
     for (let i = 0; i < P.count[c]; i++) {
       const code = bd[P.list[c][i]],
-        T = types[typeOf(code)],
-        power = T.power;
+        T = types[typeOf(code)];
       // Out of play for a while, or out of reach.
       if (frozenOf(code)) sum -= frozenOf(code) * (10 + P.value[code & 1023] * 0.06);
       if (shieldOf(code)) sum += shieldOf(code) * (4 + P.value[code & 1023] * 0.02);
-      if (!power || code & RAISED) continue;
-      const wait = waitOf(code),
-        every = T.def.power!.every;
-      if (every === 0 && wait) continue;
-      const flat = POWER_WORTH[T.def.power!.does];
-      let best = flat ? flat * 100 : 0;
-      // What it would win on the spot, in case nobody does anything about it.
-      if (power.kind === K_PBLAST && !wait) sum += Math.max(0, this.swing(P.list[c][i], c)) * 0.5;
-      if (power.kind === K_PTAKE || power.kind === K_PTURN || power.kind === K_PRETURN) {
-        const side = power.kind === K_PRETURN ? c : c ^ 1,
-          l = P.list[side];
-        for (let k = 0; k < P.count[side]; k++) {
-          const q = bd[l[k]];
-          if (power.ok[typeOf(q)] && P.value[q & 1023] > best) best = P.value[q & 1023];
+      if (code & RAISED) continue;
+      for (let j = 0; j < T.powers.length; j++) {
+        const power = T.powers[j];
+        if (!power || power.kind === K_VOLLEY) continue;
+        const p = power.p as Action,
+          wait = waitIn(code, j),
+          left = wait > 28 ? 32 - wait : 0;
+        // Used up for good, or with some of its uses left.
+        if (left === 1) continue;
+        const flat = POWER_WORTH[p.does];
+        let best = flat ? flat * 100 : 0;
+        // What it would win on the spot, in case nobody does anything about it.
+        if (power.kind === K_PBLAST && !wait) sum += Math.max(0, this.swing(P.list[c][i], c)) * 0.5;
+        if (power.kind === K_PTAKE || power.kind === K_PTURN || power.kind === K_PRETURN || power.kind === K_PFIRE) {
+          const side = power.kind === K_PRETURN ? c : c ^ 1,
+            l = P.list[side];
+          for (let k = 0; k < P.count[side]; k++) {
+            const q = bd[l[k]];
+            if (power.ok[typeOf(q)] && P.value[q & 1023] > best) best = P.value[q & 1023];
+          }
+          if (power.kind === K_PTURN) best *= TURNED;
         }
-        if (power.kind === K_PTURN) best *= TURNED;
+        if (power.kind === K_PRETURN) {
+          for (const ty of power.types) if (P.lost[c * 64 + ty] > 0) best = Math.max(best, P.value[(ty + 1) << 1]);
+        } else if (kindBrings(power.kind)) for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1]);
+        else if (power.kind === K_PBECOME) {
+          for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1] - P.value[code & 1023]);
+          sum += best * 0.5;
+          continue;
+        }
+        const uses = usesOf(p) * (left ? (left - 1) / p.times! : 1);
+        sum += best * powerReach(p) * uses + (p.every === 0 || p.times ? 0 : wait ? -4 * wait : 30);
       }
-      if (power.kind === K_PRETURN) {
-        for (const ty of power.types) if (P.lost[c * 64 + ty] > 0) best = Math.max(best, P.value[(ty + 1) << 1]);
-      } else if (kindBrings(power.kind)) for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1]);
-      sum += best * powerReach(T.def.power!) * powerUses(every) + (every === 0 ? 0 : wait ? -4 * wait : 30);
     }
     return sum;
   }
@@ -431,6 +449,7 @@ export class Brain {
   /** What a power wins that takes nothing in the usual way. */
   private wins(m: number, kind: number): number {
     if (kind === K_PTURN) return 2 * this.pos.value[this.pos.bd[mvTo(m)] & 1023];
+    if (kind === K_PBECOME) return this.pos.value[(mvType(m) + 1) << 1] - this.pos.value[this.pos.bd[mvFrom(m)] & 1023];
     return kind === K_PBLAST ? this.swing(mvFrom(m), this.pos.stm) : 0;
   }
 
@@ -680,7 +699,7 @@ export class Brain {
     let s = v
       ? P.value[v & 1023] - (P.bd[mvFrom(m)] ? P.value[P.bd[mvFrom(m)] & 1023] : 0) / 20
       : 0;
-    if (kind === K_PROMO || kindBrings(kind)) s += P.value[(mvAux(m) + 1) << 1];
+    if (kind === K_PROMO || kind === K_BITE || kindBrings(kind)) s += P.value[(mvType(m) + 1) << 1];
     return s + this.wins(m, kind);
   }
 
@@ -833,13 +852,13 @@ export class Brain {
       sc[i] = ms;
 
       const v = P.victim(m),
-        kind = (m >> 16) & 31;
+        kind = mvKind(m);
       if (v && (v & 1) !== us && R.types[typeOf(v)].royal) return MATE - ply;
       const wins = kind >= K_PTAKE ? this.wins(m, kind) : 0;
       const calm = !v && kind !== K_PROMO && kind !== K_RAISE && wins <= 0;
       if (calm && !pv && !check && !inPending && legal > 0 && best > -MATE_NEAR && !mateRange) {
         if (depth <= 4 && quiets > 5 + depth * depth * 2) continue;
-        const comes = kindBrings(kind) ? P.value[((m >> 21) + 1) << 1] : wins;
+        const comes = kindBrings(kind) ? P.value[(mvType(m) + 1) << 1] : wins;
         if (depth <= 3 && stat + comes + 90 + 110 * depth <= alpha) continue;
       }
       if (!P.make(m)) continue;
@@ -912,15 +931,15 @@ export class Brain {
     const best: Array<{ m: number; score: number }> = [];
     if (check)
       for (let i = 0; i < n; i++)
-        if (kindBrings((buf[i] >> 16) & 31)) top = Math.max(top, P.value[((buf[i] >> 21) + 1) << 1]);
+        if (kindBrings(mvKind(buf[i]))) top = Math.max(top, P.value[(mvType(buf[i]) + 1) << 1]);
     for (let i = 0; i < n; i++) {
       const m = buf[i];
-      if (!kindBrings((m >> 16) & 31)) {
+      if (!kindBrings(mvKind(m))) {
         buf[out++] = m;
         continue;
       }
       const to = (m >> 8) & 255,
-        code = (((m >> 21) + 1) << 1) | us;
+        code = ((mvType(m) + 1) << 1) | us;
       if (check) {
         if (P.value[code] === top) buf[out++] = m;
         continue;
@@ -934,7 +953,7 @@ export class Brain {
     }
     if (best.length > keep) {
       for (const b of best) {
-        const code = (((b.m >> 21) + 1) << 1) | us;
+        const code = ((mvType(b.m) + 1) << 1) | us;
         if (P.attacked((b.m >> 8) & 255, us ^ 1)) b.score -= P.value[code] * 0.8;
       }
       best.sort((a, b) => b.score - a.score);
@@ -945,8 +964,8 @@ export class Brain {
   }
 
   private histIndex(m: number, us: number): number {
-    const kind = (m >> 16) & 31;
-    const code = kind === K_DROP ? (((m >> 21) + 1) << 1) | us : this.pos.bd[m & 255] & 1023;
+    const kind = mvKind(m);
+    const code = kind === K_DROP ? ((mvType(m) + 1) << 1) | us : this.pos.bd[m & 255] & 1023;
     return code * this.N + ((m >> 8) & 255);
   }
 
@@ -962,7 +981,7 @@ export class Brain {
         continue;
       }
       const v = P.victim(m),
-        kind = (m >> 16) & 31;
+        kind = mvKind(m);
       if (v) {
         if (this.R.types[typeOf(v)].royal) {
           sc[i] = 1 << 30;
@@ -975,10 +994,10 @@ export class Brain {
         sc[i] = this.losing(m, v, kind)
           ? P.value[v & 1023] - 200000
           : (1 << 26) + P.value[v & 1023] * 16 - P.value[P.bd[m & 255] & 1023];
-      } else if (kind === K_PROMO) sc[i] = (1 << 25) + P.value[((m >> 21) + 1) << 1];
+      } else if (kind === K_PROMO) sc[i] = (1 << 25) + P.value[(mvType(m) + 1) << 1];
       else if (kind === K_RAISE) sc[i] = (1 << 24) + P.value[P.corpse[(m >> 8) & 255]];
-      else if (kindBrings(kind)) sc[i] = (1 << 24) + P.value[((m >> 21) + 1) << 1];
-      else if (kind === K_PTURN || kind === K_PBLAST) {
+      else if (kindBrings(kind)) sc[i] = (1 << 24) + P.value[(mvType(m) + 1) << 1];
+      else if (kind === K_PTURN || kind === K_PBLAST || kind === K_PBECOME) {
         const wins = this.wins(m, kind);
         sc[i] = wins > 0 ? (1 << 25) + wins : wins - 200000;
       }
@@ -990,7 +1009,7 @@ export class Brain {
 
   /** Taking something cheaper that is guarded. Shots stay out of reach, so they never lose. */
   private losing(m: number, v: number, kind: number): boolean {
-    if (kind === K_SHOOT || kind === K_DRAGON || kind === K_SHAPE || kind === K_PTAKE) return false;
+    if (kind === K_SHOOT || kind === K_DRAGON || kind === K_SHAPE || kind === K_PTAKE || kind === K_VOLLEY || kind === K_PFIRE || kind === K_BITE) return false;
     const P = this.pos,
       a = P.bd[m & 255] & 1023;
     if (P.value[a] <= P.value[v & 1023] + 30 || this.R.types[typeOf(a)].royal) return false;
@@ -1030,17 +1049,17 @@ export class Brain {
       buf[i] = m;
       sc[i] = ms;
       const v = P.victim(m),
-        kind = (m >> 16) & 31;
+        kind = mvKind(m);
       if (v && (v & 1) !== us && R.types[typeOf(v)].royal) return MATE - ply;
       if (!evade) {
         if (!v && kind !== K_PROMO && kind !== K_RAISE) continue;
         if (v && (v & 1) === us) continue;
         if (ms < 0) continue;
         let gain = v ? P.value[v & 1023] : 0;
-        if (kind === K_PROMO) gain += P.value[((m >> 21) + 1) << 1];
-        else if (kind === K_SHAPE) gain += Math.max(0, P.value[((m >> 21) + 1) << 1] - 100);
+        if (kind === K_PROMO || kind === K_BITE) gain += P.value[(mvType(m) + 1) << 1];
+        else if (kind === K_SHAPE) gain += Math.max(0, P.value[(mvType(m) + 1) << 1] - 100);
         else if (kind === K_RAISE) gain += P.value[P.corpse[(m >> 8) & 255]];
-        if (stat + gain + 180 <= alpha && !(v && R.types[typeOf(v)].power)) continue;
+        if (stat + gain + 180 <= alpha && !(v && R.types[typeOf(v)].gifted)) continue;
       }
       if (!P.make(m)) continue;
       this.depthInPos++;

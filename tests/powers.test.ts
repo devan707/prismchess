@@ -23,7 +23,7 @@ const design = (def: PieceDef, puts: Put[]): Design => ({
 const game = (def: PieceDef, puts: Put[]) => initialStateFromDesign(design(def, puts));
 const at = (r: number, c: number): Square => ({ r, c });
 const play = (s: GameState, from: Square, to: Square, power = false, pick?: PieceId) => {
-  const m = moveFor(s, from, to, power, pick);
+  const m = moveFor(s, from, to, power ? 0 : undefined, pick);
   if (!m || isChoice(m)) throw new Error(`no such move ${JSON.stringify([from, to, power, pick])}`);
   return applyMove(s, m);
 };
@@ -75,7 +75,7 @@ describe("bring back a lost piece", () => {
     s = play(s, at(7, 7), at(4, 7)); // takes the Queen
     s = play(s, at(0, 3), at(0, 4));
     s = play(s, at(7, 0), at(1, 0)); // and the Pawn
-    const asked = moveFor(s, at(3, 3), at(2, 3), true);
+    const asked = moveFor(s, at(3, 3), at(2, 3), 0);
     expect(asked && isChoice(asked) ? asked.options.sort() : null).toEqual(["P", "Q"]);
     expect(materialDiff(s, "w")).toBe(-10);
     s = play(s, at(3, 3), at(2, 3), true, "Q");
