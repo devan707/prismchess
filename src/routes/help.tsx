@@ -25,6 +25,8 @@ import { SupportForm } from "@/components/support/SupportForm";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const Route = createFileRoute("/help")({
+  // The terms and the report box open the form on "Someone copied my work".
+  validateSearch: (s: Record<string, unknown>): { topic?: "copyright" } => (s.topic === "copyright" ? { topic: "copyright" } : {}),
   head: () => ({
     meta: [
       { title: "Help · Prism Chess" },
@@ -42,6 +44,7 @@ interface Open {
 }
 
 function HelpPage() {
+  const { topic } = Route.useSearch();
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
 
@@ -112,7 +115,7 @@ function HelpPage() {
           <div className="prism-panel rounded-xl border p-4 text-sm space-y-3 text-foreground/90">
             <p>Found a bug, have an idea, or need help with your account? Write to us here. You don't need an account.</p>
             <DeviceAnswerList />
-            <SupportForm />
+            <SupportForm about={topic} />
             <p className="text-xs text-muted-foreground">
               Want something new for a piece you made? Use the special request box in the piece builder. For a new board or chess set, open Looks and tap Request a skin.
             </p>

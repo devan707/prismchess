@@ -52,6 +52,8 @@ export function AccountPrompts() {
   const settled = ready && (prompt === "news" || prompt === null);
   const touch = useStayInTouch("visit", settled, () => promptClosed("notify"));
   const [ageKnown, setAgeKnown] = useState(true);
+  /** Which terms they said yes to last. */
+  const [had, setHad] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +72,7 @@ export function AccountPrompts() {
         setPrompt("setup");
         if (firstTimeThisVisit(SENT_KEY)) navigate({ to: "/onboarding", search: { redirect: path } as never });
       } else if (profile.tos_version !== TOS_VERSION || profile.privacy_version !== PRIVACY_VERSION) {
+        setHad(profile.tos_version);
         if (firstTimeThisVisit(TERMS_KEY)) setPrompt("terms");
       } else if (!profile.email_choice_at && !shownThisVisit(TERMS_KEY)) {
         setAgeKnown(!!profile.age_confirmed);
@@ -90,7 +93,7 @@ export function AccountPrompts() {
   const news = usePromptTurn("news", wants("news"));
   const done = (p: "terms" | "news") => () => { promptClosed(p); setPrompt(null); };
 
-  if (terms) return <TermsUpdate onDone={done("terms")} />;
+  if (terms) return <TermsUpdate had={had} onDone={done("terms")} />;
   if (notify) return <StayInTouchBox touch={touch} />;
   if (news) return <NewsQuestion ageKnown={ageKnown} onDone={done("news")} />;
   if (!setup) return null;
@@ -105,7 +108,7 @@ export function AccountPrompts() {
 }
 
 /** Closing it without accepting is fine for now. It comes back on the next visit. */
-function TermsUpdate({ onDone }: { onDone: () => void }) {
+function TermsUpdate({ had, onDone }: { had: string | null; onDone: () => void }) {
   const accept = useServerFn(acceptTerms);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -131,7 +134,8 @@ function TermsUpdate({ onDone }: { onDone: () => void }) {
             You can read the{" "}
             <Link to="/terms" target="_blank" rel="noreferrer" className="underline">Terms</Link> and{" "}
             <Link to="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</Link>.
-            They now say we may email you about your account and your requests, that sexual content of any kind is not allowed, and that uploaded pictures are checked automatically.
+            They now say how to report copied work and what happens then, that we close the accounts of players who keep copying, and that California law applies.
+            {(had ?? "") < "2026-12-25" && " They also say we may email you about your account and your requests, that sexual content of any kind is not allowed, and that uploaded pictures are checked automatically."}
           </DialogDescription>
         </DialogHeader>
         {failed && <p role="alert" className="text-sm text-destructive">Couldn't save that. Please try again.</p>}
