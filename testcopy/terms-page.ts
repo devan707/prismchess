@@ -3,7 +3,7 @@ const A = "/help?topic=copyright#contact";
 const LOOK: Array<[string, string, string]> = [
   ["/terms#copyright", "Read the new Terms", "Opens at the new section, Copied work."],
   ["/players?as=2&to=/", "The notice players get", "Once, the next time they open the game. They tap Accept."],
-  ["/players?as=2&to=/g/ferret-frenzy-p4rnq", "Report a copied game", "Close the notice, then tap the flag next to the game's name."],
+  ["/players?as=2&to=/g/ferret-frenzy-p4rnq", "Report a copied game", "Tap the flag next to the game's name."],
   [A, "Write in without an account", "The support form, set to \"Someone copied my work\"."],
   ["/players?as=9&to=/admin/reports", "What you see", "A made-up report, with the new Hide it button."],
 ];
