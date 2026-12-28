@@ -1,6 +1,7 @@
-import { defaultRangedAttack, type MoveOption } from "@/game/customMovement";
+import type { MoveOption } from "@/game/customMovement";
 import type { LessonBoard } from "@/game/lessons";
 import { loadSavedGames } from "@/game/library";
+import { waysFrom } from "@/game/sentences";
 import { STANDARD_ID } from "@/game/standard";
 import { findTemplate, NORMAL_MOVES, swapPiece } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
@@ -61,8 +62,8 @@ export function skipLessons(f: FirstPiece) {
   const changed = JSON.stringify([f.options, f.look, f.name]) !== JSON.stringify([options, look, name]);
   if (!changed || loadPieceDraft("new")) return;
   savePieceDraft("new", {
-    name: pieceName(f), description: "", look: f.look, emoji: "", iconMode: "library", options: f.options, ranged: defaultRangedAttack(),
-    overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "N",
+    name: pieceName(f), description: "", look: f.look, emoji: "", iconMode: "library", structure: false, lines: waysFrom(f.options), needs: [],
+    overrideEnabled: false, overridePts: 3, abilityRequest: "", from: "N",
   });
 }
 

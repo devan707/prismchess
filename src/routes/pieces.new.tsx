@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { emailAskAudience } from "@/lib/email-ask";
 import { closeReminder, myProgress, reminderFits } from "@/lib/get-started";
-import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
+import { MAKER_BAR, PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
 import { AppShell } from "@/components/shell/AppShell";
 import { useState } from "react";
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/pieces/new")({
   head: () => ({
     meta: [
       { title: "Create a custom piece · Prism Chess" },
-      { name: "description", content: "Design a custom chess piece: define its movement step-by-step, pick an AI-generated icon, and save it to your library or publish to the community." },
+      { name: "description", content: "Design a custom chess piece: tell the Wizard what it should do or build it yourself, try it on a board, and keep it or share it." },
     ],
   }),
   component: NewPiece,
@@ -104,9 +104,8 @@ function NewPiece() {
       title={!template ? "New piece" : `${isRemix ? "Remix" : "Copy"} ${sourceName}`}
       back="/create"
       width="wide"
-      intro={template
-        ? "Saved as your own new piece. The original stays as it is."
-        : "Choose how it moves and how it looks. Keep it to yourself or share it."}
+      actions={<div id={MAKER_BAR} />}
+      intro={template && "Saved as your own new piece. The original stays as it is."}
     >
       {from && isLoading ? (
         <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>

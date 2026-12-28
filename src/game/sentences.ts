@@ -288,6 +288,8 @@ const TEAM: Record<string, Record<string, string>> = {
   mirror: { who: SELF },
 };
 
+export const TEAM_KINDS = Object.keys(TEAM);
+
 /** A new sentence, or one with these words. */
 export const line = (k: Exclude<LineKind, "path" | "kept">, v: Record<string, string> = {}): Line =>
   tidy({ k, v: { ...KIND[k].start, ...(k === "team" ? TEAM[v.then ?? "castle"] : {}), ...v } });
