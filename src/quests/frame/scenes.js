@@ -63,7 +63,11 @@ async function missionScene(quest, levels, pick, fresh) {
   for (const n of Object.values(quest.faces ?? {})) new Image().src = HOST.art["face-" + n]; // there by the time they're needed
   if (TALE?.start) paintings(TALE.start, HOST.art).forEach(src => { new Image().src = src; });
   const rows = `<div class="picks">${levels.map(l => `<button data-go="${l.id}"><img src="${cells ? HOST.chests[l.id] : HOST.art["big-chest-" + l.id]}" alt=""><span><b>${l.name}</b>${l.prize}. ${l.line}</span>${l.won ? "<em>Won</em>" : ""}</button>`).join("")}</div>`;
-  pick(await scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${rows}`, "title", 0)); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); } if (TALE?.start) await cardScene(TALE.start);
+  // Whoever has won already can go straight on, without playing it again.
+  const on = TALE && levels.some(l => l.won) ? `<button class="btn main" data-on>${quest.story.on ?? "Go on with the story"}</button>` : "";
+  const title = scene(`${people("chest-hard")}<h2>${quest.name}</h2><p class="aim">${quest.story.aim}</p>${on}${rows}`, "title", 0);
+  document.querySelector("#scene [data-on]")?.addEventListener("click", () => send({ on: true }));
+  pick(await title); hear("sparkle", .4); if (fresh) { await openingScene(quest); fresh(); } if (TALE?.start) await cardScene(TALE.start);
   return scene(`${quest.faces ? portrait(quest.faces.mission) : people(loot())}<div class="tale"><h3>${quest.story.heading ?? "Your mission"}</h3>${lines(quest.story.mission)}</div><button class="btn main" data-go="play">Begin</button><button class="btn" data-go="guide">How to play</button>`, "mission", 0);
 }
 /** Stage 2: the chest is lifted and the floor shakes. */

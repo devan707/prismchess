@@ -242,3 +242,10 @@ test("somebody who played the yard begins The Escape's practice with one tap les
   expect(first.knew).toMatch(/^You're the Warrior\. Tap /);
   expect(first.knew.length).toBeLessThanOrEqual(first.say.length);
 });
+
+test("the campfire doesn't tell the film from the beginning over", () => {
+  const said = JSON.stringify(TALES.campfire.cards);
+  expect(said).not.toMatch(/made day and night|dragon stole|begin-video/);
+  // Whoever skipped the beginning still hears why the king is away.
+  expect(TALES.campfire.cards[0].lines[0]).toEqual(["princess", "My father rode out to bring back the light."]);
+});
