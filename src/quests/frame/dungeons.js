@@ -52,6 +52,8 @@
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
 //      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once. then, most: the same two after the Wizard's light.
 //      stay   how many hounds stay after the Wizard's light, stunned for `daze` turns. The others run off.
+//      jailer after that light the guard with the shield leaves his square and comes for you, from turn `wake` on: a square every `pace` turns, toward whoever he reaches first. The shield covers his front even
+//             while he's stunned. Every `whistle` turns he calls another hound, up to `pack` at once, and nothing else brings any. When he falls they run, and for `calm` turns none come.
 //
 // Goal "gate", first used in The Gate: every hero has to pull a chain in front of the way out, and whoever falls gets up again.
 //   g        a Skeleton who stays near the square he starts on.
@@ -349,7 +351,7 @@ export const DUNGEONS = [
       "T.....T",
     ],
     things: [{ on: "S", is: "shield", gives: "shield", by: "W", held: "s", extra: true, got: "Your shield is yours again! It points the way you step" }],
-    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 20, walk: 12, save: 4, ring: 6, reach: 2, far: 9, start: 5, every: 4, cap: 4, stay: 2, daze: 4, then: 6, most: 4 },
+    hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 20, walk: 12, save: 4, ring: 6, reach: 2, far: 9, start: 5, every: 4, cap: 4, stay: 2, daze: 4, then: 6, most: 4, jailer: { pace: 2, wake: 4, whistle: 9, pack: 2, calm: 7 } },
     levels: {
       normal: {
         map: [
@@ -382,7 +384,7 @@ export const DUNGEONS = [
           "..A.W..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 15, walk: 5, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 15, walk: 5, save: 4, ring: 6, reach: 2, far: 9, start: 2, every: 2, cap: 9, stay: 3, daze: 3, then: 6, most: 6, jailer: { pace: 1, wake: 2, whistle: 4, pack: 6, calm: 5 } },
       },
       hard: {
         map: [
@@ -415,7 +417,7 @@ export const DUNGEONS = [
           "..W.A..",
           "T.....T",
         ],
-        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 13, walk: 3, save: 4, ring: 6, reach: 2, far: 9, start: 1, every: 1, cap: 10, stay: 3, daze: 3, then: 4, most: 6 },
+        hunt: { joins: "Z", last: "Z", ready: 0, bolt: 4, fuel: 13, walk: 3, save: 4, ring: 6, reach: 2, far: 9, start: 1, every: 1, cap: 10, stay: 3, daze: 3, then: 4, most: 6, jailer: { pace: 1, wake: 2, whistle: 5, pack: 6, calm: 5 } },
       },
       first: {
         map: [
@@ -448,7 +450,7 @@ export const DUNGEONS = [
       { on: "go", by: "W", at: [9, 3], say: "Tap the Warrior, then the torch. Its number is the turns it has left" },
       { on: "go", by: "W", at: [9, 2], say: "A hound, crouched to jump! Step closer, and your light drives it back" },
       { on: "go", by: "A", at: [7, 1], say: "Now your Archer. Shoot it, 3 squares away" },
-      { on: ["shield", "bridge"], say: "Get beside this guard for your shield. The bridge out is broken" },
+      { on: ["shield", "bridge"], say: "Get beside the jailer for your shield. The bridge out is broken" },
     ],
     guide: [
       "You move one hero, or wait. Then every hound comes one square closer.",
@@ -456,8 +458,9 @@ export const DUNGEONS = [
       "Step on a burning torch to take it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around.",
       "You start with one burning torch, and its number is how many turns it has left. Get both of you to the next one before it goes out.",
       "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Archer can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn.",
-      "A guard on the road has your shield, and you need it on the bridge. Kill him to get it back. He turns to whoever is nearest and strikes the three red squares in front of him. Torchlight doesn't stop him.",
-      "The shield covers his front, so one of you draws his eye while another takes him from the side or from behind.",
+      "The jailer has your shield, and you need it on the bridge. Further up he comes down the road at you, 1 square a turn, or every other turn on Easy. He turns to whoever is nearest and strikes the three red squares in front of him. Torchlight doesn't stop him.",
+      "The shield covers his front, even while he's stunned. So one of you draws his eye while another takes him from the side or from behind.",
+      "Every few turns he whistles, and another hound comes. Once he falls they all run off, and the Warrior has his shield back.",
       "In some places the only way through is the road, one behind the other. Work out who goes first, who carries the torch and who goes last.",
       "If a hound gets anyone, it's over.",
       "The way out is across the river. A Crossbowman shoots down the bridge at the first one in his way. The Warrior's shield stops him, so let the Warrior go first, without a torch.",
@@ -468,7 +471,7 @@ export const DUNGEONS = [
     whoLater: ["wiz"],
     who: ["war", "arc", "hound", "ske", "bow", "torch", "shield", "door"],
     words: {
-      war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", bare: "Up to 2 steps a turn. A guard has his shield.", lines: [
+      war: { name: "Warrior", short: "Up to 2 steps a turn. Nothing gets past the gold shield.", bare: "Up to 2 steps a turn. The jailer has his shield.", lines: [
         "He takes up to 2 steps each turn, 1 square at a time in any direction. He can take an enemy on either step.",
         "Tap a square 2 steps away to go there at once. Or go 1 step, then choose the second, or tap him again to stay there.",
         "Once he has his shield, it points the way he last stepped. No hound or arrow gets past it from the front or from either front corner.",
@@ -485,11 +488,11 @@ export const DUNGEONS = [
         "On his bridge he can also go 1 square at a time.",
         "The bridge is his light, so he has to cross last.",
         "With a torch in his hand he goes 1 square a turn, and his staff stays dark."] },
-      ske: { name: "Guard", short: "He has your shield. He strikes the 3 squares in front of him.", lines: [
-        "He took the shield when he threw your Warrior in the cell. He stands on the road and never leaves his square.",
+      ske: { name: "Jailer", short: "He comes at you with your shield. He strikes the 3 squares in front of him.", lines: [
+        "He took the shield when he threw your Warrior in the cell. Now he comes down the road for you, 1 square a turn. On Easy it's every other turn.",
         "Every turn he turns to whoever is nearest. If somebody already stands on one of the three squares in front of him, he strikes. A torch doesn't stop him.",
-        "The shield covers those three squares, against swords and arrows. Take him from the side or from behind.",
-        "Kill him, and the Warrior has his shield back."] },
+        "The shield covers those three squares, against swords and arrows, even while he's stunned. Take him from the side or from behind.",
+        "He whistles for more hounds. Kill him, and they all run off, and the Warrior has his shield back."] },
       bow: { name: "Crossbowman", short: "Shoots down the bridge at the first one in his way.", lines: [
         "He stands on the far bank and never leaves it. Every turn he shoots the first hero on the bridge, or right in front of it.",
         "The Warrior's shield stops him, for everyone behind it too.",
@@ -513,8 +516,8 @@ export const DUNGEONS = [
       stone: { name: "Tree or rock", short: "Nobody gets through. It stops arrows too.", lines: [
         "Nobody can walk through trees, rocks or the wagon. Hounds have to go around them too.",
         "They stop arrows."] },
-      shield: { name: "Your shield", short: "A guard has it. Kill him to get it back.", lines: [
-        "A guard carries it. As soon as one of you kills him, the Warrior has it back.",
+      shield: { name: "Your shield", short: "The jailer has it. Kill him to get it back.", lines: [
+        "The jailer carries it. As soon as one of you kills him, the Warrior has it back.",
         "It stops hounds and the Crossbowman's arrows from the front, but not while he carries a torch. Without it, the bridge is very hard to cross."] },
     },
   },

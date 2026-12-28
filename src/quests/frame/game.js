@@ -14,7 +14,7 @@ const PATROL = !!(QUEST.guards || QUEST.hunt || RISE), FLOOR = () => D.drawn(QUE
 const HUNT = !!QUEST.hunt, ROWS = () => QUEST.wide ? FLOOR().map.length : 11, VIEW = () => `0 0 ${WIDE} ${ROWS()}`, mended = V => HUNT && D.act(V) > 1, bears = V => QUEST.shield !== false && D.bears(V), SAY = QUEST.story;
 let board = null; // the first steps can be on another level's board
 /** The thing on square s that nobody has picked up yet, or null. */
-const thingAt = (g, s) => ESCAPE ? D.THINGS.find((t, i) => t.s === s && !D.has(g, i)) ?? null : null;
+const thingAt = (g, s) => ESCAPE ? D.THINGS.find((t, i) => t.s === s && !t.held && !D.has(g, i)) ?? null : null; // what a guard holds isn't on the road
 /** Somebody who fell: a skull on two crossed bones. */
 function BONES() { const one = a => `<g transform="rotate(${a} 20 27)"><rect x="4" y="24.500" width="32" height="5" rx="2.500"/>${[4.5, 35.5].map(x => `<circle cx="${x}" cy="24.600" r="3.300"/><circle cx="${x}" cy="29.400" r="3.300"/>`).join("")}</g>`; return `<svg viewBox="0 0 40 40"><g fill="#efeadb" stroke="#14171c" stroke-width="1.5">${one(20)}${one(-20)}<path d="M8.500 17a11.500 11.500 0 0 1 23 0c0 4.500-2.200 6.700-4.500 8v5.500H13V25c-2.300-1.300-4.500-3.500-4.500-8z"/></g><g fill="#14171c" stroke="none"><circle cx="15.500" cy="17.800" r="3.100"/><circle cx="24.500" cy="17.800" r="3.100"/><path d="M20 21.300l1.600 3h-3.200z"/></g><path d="M17 27v3.200M20 27v3.200M23 27v3.200" stroke="#14171c" stroke-width="1.2"/></svg>`; }
 const THING = {
@@ -239,7 +239,7 @@ function nightfall(V, quiet) {
 /** Every square where an enemy (or only the one you tapped) could take a hero on its next turn. Under an enemy: it could take back. */
 function risky(only = -1) {
   const V = shown(), out = new Set();
-  if (HUNT) { for (const x of D.hounds(V)) if ((only < 0 || x.s === only) && !V.stun[x.s]) for (const t of D.leaps(V, x.s)) out.add(t); if (only === D.DOOR) for (const t of D.bolt(V)) out.add(t); if (only === D.KEEP) for (const t of D.spear(V)) out.add(t); return out; }
+  if (HUNT) { for (const x of D.hounds(V)) if ((only < 0 || x.s === only) && !V.stun[x.s]) for (const t of D.leaps(V, x.s)) out.add(t); if (only === D.DOOR) for (const t of D.bolt(V)) out.add(t); if (only >= 0 && only === D.keep(V)) for (const t of D.spear(V)) out.add(t); return out; }
   if (RISE) { // they strike slantwise, one square. The Warrior is safe where his shield is
     for (const s of D.cells) if (V.b[s] > 3 && !V.stun[s] && (only < 0 || s === only)) for (let d = 1; d < 8; d += 2) { const t = D.near[s][d]; if (t >= 0 && t !== D.DOOR && !(V.b[t] === D.WAR && D.shielded(V, t, (d + 4) % 8))) out.add(t); }
     return out;
@@ -273,12 +273,12 @@ function draw() {
   for (const s of D.cells) {
     const p = V.b[s], pos = `style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%"`;
     if (!p && V.dead[s] && raiser && V.chest !== s) h += `<div class="ghost" ${pos}>${img(PIC[V.dead[s]])}</div>`;
-    const t = thingAt(V, s); if (t && !(t.held && p > 3)) h += `<div class="loot thing ${t.is}" data-thing="${t.is}" ${pos}>${THING[drawnAs(t.is)]}</div>`;
+    const t = thingAt(V, s); if (t) h += `<div class="loot thing ${t.is}" data-thing="${t.is}" ${pos}>${THING[drawnAs(t.is)]}</div>`;
     if (ESCAPE) for (const [i, q] of D.THINGS.entries()) if (!D.has(V, i)) { if (q.cell === s) h += `<div class="captive" data-thing="cell" ${pos}>${img(PIC[{ W: 1, A: 2, Z: 3 }[q.frees]])}</div>`; else if (q.opens && !t && FLOOR().map[s / WIDE | 0][s % WIDE] === q.opens) h += `<div class="thing" ${pos}>${THING.gate}</div>`; }
     if (!p && V.chest === s) h += `<div class="loot" data-loot ${pos}>${img("chest")}</div>`;
     if (HUNT && D.torch(V, s) >= 0) h += `<div class="loot thing torch" data-thing="torch" ${pos}>${THING.burning}</div>`; else if (cold(V, s)) h += `<div class="loot thing torch cold" data-thing="torch" ${pos}>${THING.torch}</div>`;
     if (!p) continue; const hound = p === D.HOUND ? D.hounds(V).find(x => x.s === s) : null, prey = hound ? D.cells.filter(t => V.b[t] && V.b[t] <= 3).sort((a, b) => far(a, s) - far(b, s))[0] ?? s : s, side = hound && !hound.low ? Math.sign(prey % WIDE - s % WIDE) || 1 : 0, burns = D.lamp(V, p);
-    const w = guardOn(V, s), shield = (p === D.WAR || p === D.UWAR) && held !== s && bears(V) && !burns ? shieldArc(p === D.WAR ? V.face : V.uface, p === D.WAR ? undefined : "#57d58a") : w >= 0 && FLOOR().shields?.includes("s") && p === D.SKE ? shieldArc(D.facing(V, w), "#c3cbe6") : HUNT && s === D.KEEP && D.keeper(V) ? shieldArc(D.watch4(V)) : "", own = D.powerOf(p), daze = dazed(V, s);
+    const w = guardOn(V, s), shield = (p === D.WAR || p === D.UWAR) && held !== s && bears(V) && !burns ? shieldArc(p === D.WAR ? V.face : V.uface, p === D.WAR ? undefined : "#57d58a") : w >= 0 && FLOOR().shields?.includes("s") && p === D.SKE ? shieldArc(D.facing(V, w), "#c3cbe6") : HUNT && s === D.keep(V) && (D.keeper(V) || FLOOR().hunt.jailer) ? shieldArc(D.watch4(V)) : "", own = D.powerOf(p), daze = dazed(V, s);
     h += `<div data-p="${s}" class="${p <= 3 ? "hero" : "foe"}${daze ? " dazed" : ""}${aim.has(s) ? " aim" : ""}${held === s ? " holds" : ""}${s === me ? " up" : ""}${hound ? (hound.low && !daze ? " low" : "") + (side < 0 ? " left" : "") : ""}${red.has(s) ? " prey" : ""}${burns && s % WIDE === WIDE - 1 ? " flip" : ""}${RISE && p <= 3 && D.bones(V).some(x => x.s === s) ? " atop" : ""}${RISE && p <= 3 && D.pulled(V, p) ? " freed" : ""}" ${pos}>${img(side ? "hound-side" : picAt(V, s))}${shield}${V.chest === s ? img("chest", "bag") : ""}${w >= 0 ? lantern(D.facing(V, w)) + sign(V, w) : ""}${burns ? flame(burns) : D.doused(V, p) ? THING.torch.replace("<svg", '<svg class="flame out"') : own ? staff(Math.min(V.rest[p], own.recharge), `gem${s}`) : ""}${daze ? `<b class="daze">${daze}</b>` : ""}${hound?.low && !daze ? EYES : ""}</div>`;
   }
   const walk = !step && guardOn(V, sel) >= 0 ? roundOf(guardOn(V, sel)) : null; if (W.next.length && !busy) h += `<svg class="next" viewBox="${VIEW()}">${W.next.map(arrow).join("")}</svg>`;
@@ -337,21 +337,21 @@ function idleGate() {
 const stage = () => done() ? 0 : RISE ? D.held(G) > 1 ? 3 : D.held(G) || [...D.threats(G)].length || D.bones(G).some(b => b.who) || D.cells.some(s => D.was(G, s)) ? 2 : 1 : HUNT ? mended(G) ? 3 : D.dark(G) ? 0 : dying(G) ? 2 : 1 : PATROL ? D.GUARDS.some((_, i) => G.men[i * 6] >= 0 && after(i)) ? 2 : 1 : !G.lifted ? 1 : G.lifted <= GUEST.after ? 2 : 3;
 /** The same on the run from a pack. */
 function idleHunt() {
-  const hit = [...D.threats(G)].map(s => nameOf(G.b[s])), low = D.hounds(G).some(x => x.low && !G.stun[x.s]), burns = [1, 2, 3].map(p => D.lamp(G, p)), most = Math.max(...burns);
+  const at = [...D.threats(G)], hit = at.map(s => nameOf(G.b[s])), low = D.hounds(G).some(x => x.low && !G.stun[x.s]), burns = [1, 2, 3].map(p => D.lamp(G, p)), most = Math.max(...burns);
   if (D.dark(G)) return hit.length > 1 ? "They're all around you" : hit.length ? `It's dark, and they have your ${hit[0]}` : "It's dark";
-  if (hit.length) return `Your ${hit[0]} is in danger! Move him, or get him into the light`;
+  if (hit.length) return D.spear(G).includes(at[0]) ? `The jailer can strike your ${hit[0]}! Move ${them(G.b[at[0]])}` : D.bolt(G).includes(at[0]) ? `The Crossbowman can shoot your ${hit[0]}` : `Your ${hit[0]} is in danger! Move ${them(G.b[at[0]])} or bring light`; // torchlight only stops the hounds
   if (!past.length) return `${CLOCK[level] ? `${CLOCK[level] / 60} minutes. ` : ""}The hounds are coming. Take the torch`;
   if (!mended(G)) {
     if (!most) return "Take the torch, or the hounds will get you";
     return most <= 4 ? `Your torch goes out in ${turnsOf(most)}` : D.NEXT < 0 || D.torch(G, D.NEXT) < 0 ? "Keep going up the road" : "Get both of you to the next torch";
   }
-  const here = D.cells.filter(s => G.b[s] && G.b[s] <= 3), bank = Math.max(...here.map(s => D.dist[D.DOOR][s])) <= 8, left = D.TORCHES.some(t => D.torch(G, t) >= 0);
+  const here = D.cells.filter(s => G.b[s] && G.b[s] <= 3), near = here.reduce((a, b) => far(D.keep(G), a) <= far(D.keep(G), b) ? a : b, here[0]), bank = Math.max(...here.map(s => D.dist[D.DOOR][s])) <= 8, left = D.TORCHES.some(t => D.torch(G, t) >= 0);
   if (here.length === 1) return "Now bring the Wizard across";
   if (bank && D.bears(G)) return G.b[D.DOOR] === D.BOW ? "Across the bridge! The shield first, the Wizard last" : "The Crossbowman is gone. Get across!";
   if (low) return "A hound is ready to jump. Stay out of the red";
   if (!most) return left ? "It's dark. Get to the next torch" : "No torches left. Run!";
   if (most <= 3) return `The torch goes out in ${turnsOf(most)}${left ? ". Where's the next one?" : ""}`;
-  return D.bears(G) ? "You have your shield. On to the bridge" : G.b[D.KEEP] === D.SKE ? "Keep moving. A guard has your shield" : "Your shield is on the road. Get the Warrior to it";
+  return D.bears(G) ? "You have your shield. On to the bridge" : D.keep(G) >= 0 ? far(D.keep(G), near) <= 4 ? "One of you draws him, another gets around him" : "The jailer has your shield, and he's coming" : "Your shield is on the road. Get the Warrior to it";
 }
 /** The same for a quest where everybody has to get out. */
 function idleEscape() {
@@ -386,9 +386,9 @@ async function peek() {
 function edges() {
   const v = $("view"), u = v.scrollHeight / ROWS(), V = shown(), lows = new Set(D.hounds(V).filter(x => x.low).map(x => x.s));
   for (const [id, out] of [["up", s => ((s / WIDE | 0) + .6) * u < v.scrollTop], ["down", s => ((s / WIDE | 0) + .4) * u > v.scrollTop + v.clientHeight]]) {
-    const b = $(id), list = D.cells.filter(s => V.b[s] && s !== D.DOOR && s !== (V.b[D.KEEP] === D.SKE ? D.KEEP : -1) && out(s)), hounds = list.filter(s => RISE ? V.b[s] > 3 : V.b[s] === D.HOUND), men = list.filter(s => V.b[s] <= 3), fire = D.TORCHES.filter(s => D.torch(V, s) >= 0 && out(s)).sort((a, c) => id === "up" ? c - a : a - c)[0]; b.hidden = !list.length && fire === undefined || !!lesson; if (b.hidden) { b.dataset.of = ""; continue; }
-    const html = men.map(s => img(PIC[V.b[s]])).join("") + (fire !== undefined ? THING.burning.replace("<svg", `<svg class="far-torch"`) : "") + (hounds.length ? `${img(RISE ? "ske" : "hound")}<b>${hounds.length}</b>` : ""); b.classList.toggle("hot", hounds.some(s => lows.has(s))); b.dataset.s = men[0] ?? fire ?? hounds[0];
-    if (b.dataset.of !== html) { b.dataset.of = html; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${id === "up" ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7"}"/></svg>${html}`; b.setAttribute("aria-label", `${men.length ? "A hero" : fire !== undefined ? "The next torch" : `${hounds.length} ${RISE ? "soldier" : "hound"}${hounds.length > 1 ? "s" : ""}`} further ${id}. Go there`); }
+    const b = $(id), list = D.cells.filter(s => V.b[s] && s !== D.DOOR && s !== D.keep(V) && out(s)), jailer = D.keep(V) >= 0 && mended(V) && out(D.keep(V)), hounds = list.filter(s => RISE ? V.b[s] > 3 : V.b[s] === D.HOUND), men = list.filter(s => V.b[s] <= 3), fire = D.TORCHES.filter(s => D.torch(V, s) >= 0 && out(s)).sort((a, c) => id === "up" ? c - a : a - c)[0]; b.hidden = !list.length && fire === undefined && !jailer || !!lesson; if (b.hidden) { b.dataset.of = ""; continue; }
+    const html = men.map(s => img(PIC[V.b[s]])).join("") + (fire !== undefined ? THING.burning.replace("<svg", `<svg class="far-torch"`) : "") + (jailer ? img("ske") : "") + (hounds.length ? `${img(RISE ? "ske" : "hound")}<b>${hounds.length}</b>` : ""); b.classList.toggle("hot", hounds.some(s => lows.has(s))); b.dataset.s = men[0] ?? fire ?? (jailer ? D.keep(V) : hounds[0]);
+    if (b.dataset.of !== html) { b.dataset.of = html; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${id === "up" ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7"}"/></svg>${html}`; b.setAttribute("aria-label", `${men.length ? "A hero" : fire !== undefined ? "The next torch" : jailer ? "The jailer" : `${hounds.length} ${RISE ? "soldier" : "hound"}${hounds.length > 1 ? "s" : ""}`} further ${id}. Go there`); }
   }
 }
 
@@ -452,14 +452,15 @@ async function commit(n) {
   }
   const lit = pack?.find(x => x[0] === "light"); if (lit) await lightCame(lit);
   if (dead?.some(x => x[0] === "up" && !x[2])) wants("risen");
-  if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= (D.tale(G).turn - D.tale(G).light >= 4 ? 5 : 3))) { draw(); look(D.KEEP); ping(D.KEEP); await wait(900); wants("shield"); }
+  if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && (D.keep(G) !== D.KEEP || D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= 3))) { draw(); look(D.keep(G)); ping(D.keep(G)); await wait(900); wants("shield"); }
+  else if (HUNT && pack?.some(x => x[0] === "march" && x[1] === D.KEEP) && !D.over(G)) { draw(); look(D.keep(G)); ping(D.keep(G)); toast("The jailer is coming for you"); await wait(1100); } // on later plays, without the card
   if (TALE?.fell && !lichStands()) wants("fell");
   if (due.length && !G.turn && !lesson && !D.over(G) && breath()) { // the turn is over, and what brought the card is on the board
     const id = due[0]; draw(); await wait(id === "late" ? 300 : 650); if (mine !== run) return; await story(id); if (mine !== run) return;
     if (id === "late") toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
   }
   busy = false; draw();
-  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? SAY.out ?? (ESCAPE ? "You're both out!" : "You're out!") : SAY.caught ? SAY.caught : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); if (mine !== run || !D.over(G)) return; /* the last turn was taken back meanwhile */ if (end > 0 && TALE?.won) { await wait(500); await story("won", !TALE.won.without); if (mine !== run) return; } return ending(end, pack ? (pack.find(x => x[3] === "took")?.[0] ?? "guard").replace("strike", "guard") : told?.some(t => t[3] === 2), pack?.find(x => x[3] === "took")?.[2]); }
+  const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? SAY.out ?? (ESCAPE ? "You're both out!" : "You're out!") : pack?.some(x => x[0] === "strike" && x[3] === "took") ? "The jailer got you" : SAY.caught ? SAY.caught : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); if (mine !== run || !D.over(G)) return; /* the last turn was taken back meanwhile */ if (end > 0 && TALE?.won) { await wait(500); await story("won", !TALE.won.without); if (mine !== run) return; } return ending(end, pack ? (pack.find(x => x[3] === "took")?.[0] ?? "guard").replace("strike", "guard") : told?.some(t => t[3] === 2), pack?.find(x => x[3] === "took")?.[2]); }
   if (G.turn === 1) foes(); else { const all = D.moves(G); if (all.length === 1 && D.dec(all[0]).kind === D.WAIT) commit(all[0]); }
 }
 
@@ -513,6 +514,9 @@ async function chase(told) {
     if (kind === "gone") { drop(from); continue; }
     if (kind === "come") { const e = document.createElement("div"); e.className = "foe comes"; e.dataset.p = from; e.innerHTML = img("hound-side"); Object.assign(e.style, at(from)); $("men").append(e); lastDog.pack == null ? howl() : dog("hound-bark", .3, 4, "pack", 20); await wait(60); continue; }
     if (kind === "crouch") { man(from)?.classList.add("low"); if (!told.some(x => x[0] === "leap")) lastDog.pack == null ? howl() : dog("hound-growl", .42, 8); continue; }
+    if (kind === "march") { const el = man(from), by = what ? man(to) : null; look(to); el?.classList.add("up"); await Promise.all([slide(el, from, to, 330), slide(by, to, from, 330)]); el?.classList.remove("up"); if (el) el.dataset.p = to; if (by) by.dataset.p = from; continue; }
+    if (kind === "whistle") { const el = man(from); ping(from); hear("jailer-whistle", .4, PITCH[dogs++ % PITCH.length] ** .4); if (el?.animate && !calm) el.animate([{ scale: 1 }, { scale: 1.14 }, { scale: 1 }], { duration: 420 }); await wait(420); continue; }
+    if (kind === "flee") { runOff(from); dog("hound-yelp", .45); await wait(500); continue; }
     if (kind === "light") return; if (kind === "turn") { hear("move", .4); continue; }
     if (kind === "bolt") await show({ kind: D.SHOOT, from, to, dir: 4, spares: true }, from);
     else { look(to); if (kind === "leap") dog("hound-snarl", .65); const el = man(from); if (el?.animate && !calm) { const x = (to % WIDE - from % WIDE) * 78, y = ((to / WIDE | 0) - (from / WIDE | 0)) * 78; el.classList.add("up"); if (what === "saved") { await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x * .55}% ${y * .55 - 34}%`, scale: 1.25 }], { duration: 300, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}); return; } await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x / 2}% ${y / 2 - 30}%`, scale: 1.2 }, { translate: `${x}% ${y}%`, scale: 1 }], { duration: 260, easing: "ease-in" }).finished.catch(() => {}); el.animate([{ translate: `${x}% ${y}%` }, { translate: "0 0" }], { duration: 220, easing: "ease-out" }); } }
@@ -520,11 +524,16 @@ async function chase(told) {
   }
   await quiet();
 }
+/** The hounds on these squares turn and run, away from the nearest hero and off the road. */
+function runOff(list) {
+  for (const s of list) { const el = man(s); if (!el) continue; el.removeAttribute("data-p"); el.classList.remove("low"); el.querySelector(".eyes")?.remove(); const h = D.cells.filter(t => G.b[t] && G.b[t] <= 3).sort((a, b) => far(a, s) - far(b, s))[0] ?? s, x = s % WIDE - h % WIDE, y = (s / WIDE | 0) - (h / WIDE | 0), l = Math.hypot(x, y) || 1; if (el.animate && !calm) el.animate([{ translate: "0 0", opacity: 1 }, { translate: `${x / l * 420}% ${y / l * 420}%`, opacity: 0 }], { duration: 800, easing: "ease-in", fill: "forwards" }); else el.remove(); }
+}
 /** The shield rings. */
 function ping(s) { const e = document.createElement("div"); e.className = "ping"; Object.assign(e.style, at(s)); $("men").append(e); setTimeout(() => e.remove(), 500); }
 /** What the pack just did, in one line. Danger comes first, and idle says that. */
 function barks(told) {
   const shield = told.find(x => x[3] === "blocked"); if (shield) return shield[0] === "bolt" ? "The shield stopped the arrow" : "It jumped into the shield. It's stunned for 2 turns"; if (D.threats(G).size) return "";
+  if (told.some(x => x[0] === "flee")) return "The jailer is gone, and his hounds ran off"; if (told.some(x => x[0] === "whistle")) return "He whistled. Another hound is coming";
   const out = told.find(x => x[0] === "out"); if (out) return `Your ${nameOf(out[1])}'s torch burned out`; return told.some(x => x[0] === "creep" && x[3]) ? "The hound backed away from the light" : "";
 }
 /** A pause that stays when motion is turned down: this light is worth waiting for. */
@@ -586,7 +595,7 @@ let refused = -1; function whyNot(s) {
   const V = shown(), from = step ? step.mid : sel, steps = step ? 1 : 2; if (sel < 0 || G.b[sel] !== D.WAR || !(V.b[s] > 3) || Math.max(Math.abs(s % WIDE - from % WIDE), Math.abs((s / WIDE | 0) - (from / WIDE | 0))) > steps || marks().has(s)) return "";
   const sword = ESCAPE ? D.THINGS.findIndex(t => t.arms) : -1; if (sword >= 0 && !D.has(G, sword)) return "He can't attack until he has his sword";
   if (HUNT && s === D.DOOR && !mended(V)) return "The bridge is broken";
-  if (HUNT && s === D.KEEP && D.keeper(V)) return "Your own shield stops you. Get beside him or behind him";
+  if (HUNT && s === D.keep(V) && (D.keeper(V) || FLOOR().hunt.jailer)) return "Your own shield stops you. Get beside him or behind him";
   if (D.dist[from][s] > steps) return "He's too many steps away. There's a wall between you";
   if (guardOn(V, s) >= 0 ? QUEST.shields?.includes(V.b[s] === D.BOW ? "x" : "s") : D.kindOf(V.b[s]) === D.WAR) return "His shield stops you from here. Get beside him or behind him";
   return "You can't reach him from here this turn";
@@ -673,9 +682,9 @@ function card(kind, fromGuide) {
 function ending(won, shot, where = -1) {
   const short = fell => { const [n, who] = [...D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => [D.dist[D.NEXT]?.[s] ?? 0, nameOf(G.b[s])]), ...where >= 0 ? [[D.dist[D.NEXT]?.[where] ?? 0, fell]] : []].sort((a, b) => b[0] - a[0])[0] ?? [0, ""]; return n > 1 && D.torch(G, D.NEXT) + D.blown(G, D.NEXT) >= 0 ? `Your ${who} was still ${n} squares from the next torch.` : ""; }; // how far they got
   const late = !D.over(G), spare = Number.isFinite(left) ? `, with ${mmss(left)} left` : "", t = Math.ceil(past.length / 2), stands = RISE && [D.WAR, D.ARC, D.WIZ].every(p => D.cells.some(s => G.b[s] === p)), alive = D.cells.filter(s => G.b[s] && G.b[s] <= 3).map(s => nameOf(G.b[s])), names = alive.length > 1 ? alive.slice(0, -1).join(", ") + " and " + alive.at(-1) : alive[0];
-  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", shut = RISE ? toPull(G).find(p => !D.cells.some(s => G.b[s] === p)) : 0, lost = RISE ? `They took your ${nameOf(shut || D.ARC)} on turn ${t}, before ${they(shut).toLowerCase()} could pull a chain. ${SAY.lost}` : ESCAPE ? `${shot === "guard" ? `The guard took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
+  const next = HOST.levels[HOST.levels.indexOf(level) + 1], gone = HUNT ? [1, 2, 3].find(p => !(G.out >> p & 1) && !D.cells.some(s => G.b[s] === p)) : 0, fell = gone ? nameOf(gone) : G.out >> D.WAR & 1 || D.cells.some(s => G.b[s] === D.WAR) ? "Archer" : "Warrior", shut = RISE ? toPull(G).find(p => !D.cells.some(s => G.b[s] === p)) : 0, lost = RISE ? `They took your ${nameOf(shut || D.ARC)} on turn ${t}, before ${they(shut).toLowerCase()} could pull a chain. ${SAY.lost}` : ESCAPE ? `${shot === "guard" ? `The ${HUNT ? "jailer" : "guard"} took your ${fell}` : shot === "leap" ? `A hound took your ${fell}` : shot ? `The Crossbowman shot your ${fell}` : `Your ${fell} was taken`} on turn ${t}. ${HUNT && !mended(G) ? short(fell) : QUEST.story.lost}` : `Your last hero fell on turn ${t}. ${QUEST.story.lost}`;
   sheet(won > 0 ? `<img src="${HOST.chests[level]}" alt=""><h2>${SAY.wonHead ? SAY.wonHead : ESCAPE ? "You both got out" : "You got out with the chest"}</h2><p>${t} turns on ${NAME[level]}${spare}. ${stands ? "All three of you made it." : ESCAPE && !RISE ? "" : alive.length === 3 ? "All three heroes made it." : `Still standing: ${names}.`} ${QUEST.story.won}</p><div id="prize" role="status"></div>${TALE ? `<button class="btn main" data-do="on">${QUEST.story.on ?? "Go on with the story"}</button>` : ""}<button class="btn" data-do="share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>${next ? `<button class="btn" data-do="over:${next}">Play ${NAME[next]} for the ${CHEST[next].toLowerCase()}</button>` : ""}<div class="two"><button class="btn" data-do="new">${next ? `Play ${NAME[level]} again` : "Play again"}</button><button class="btn" data-do="close">Look at the board</button></div>`
-    : `${img(HUNT ? shot === "bolt" ? "bow" : shot === "guard" ? "ske" : "hound" : ESCAPE ? shot ? PIC[D.BOW] : "ske" : "chest")}<h2>${late ? "Time's up" : SAY.lostHead ? SAY.lostHead : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
+    : `${img(HUNT ? shot === "bolt" ? "bow" : shot === "guard" ? "ske" : "hound" : ESCAPE ? shot ? PIC[D.BOW] : "ske" : "chest")}<h2>${late ? "Time's up" : HUNT && shot === "guard" ? "The jailer got you" : SAY.lostHead ? SAY.lostHead : ESCAPE ? "You were caught" : "The dungeon keeps its treasure"}</h2><p>${late ? `You ran out of time on turn ${Math.floor(past.length / 2) + 1}. ${QUEST.story.late}` : lost}</p>${backsLeft() ? `<button class="btn main" data-do="back">Take back the last turn${level === "normal" ? ` (${backsLeft()} left)` : ""}</button><button class="btn" data-do="new">Restart the level</button>` : `<button class="btn main" data-do="new">Restart the level</button><button class="btn" data-do="close">Look at the board</button>`}`, won > 0 ? "end" : "end lost"); showPrize();
   $("over").querySelector(".end").insertAdjacentHTML("beforeend", `<div class="rate" role="group" aria-label="Rate ${QUEST.name}"><span>What did you think?</span>${prisms()}</div><div class="word"><button data-do="like" aria-label="Like ${QUEST.name}"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button><button data-do="talk"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comment</button></div>`); showHeart();
 }
 /** One to five prisms. A tap opens the app's own box, which asks the rest. */
@@ -713,7 +722,7 @@ const OPENING = `${SAVE}:opening`, seenOpening = () => { try { return !!localSto
 /** The painted opening once more, over the board. */
 async function watchOpening() { if (busy) return; const s = $("scene"); held = true; drawClock(); const was = SOUND.stage; music(0); await openingScene(QUEST); s.hidden = true; held = false; drawClock(); music(was || stage()); }
 const INTRO = `${SAVE}:intro`, seenIntro = () => { try { return !!localStorage.getItem(INTRO) || knows; } catch { return knows; } };
-const IS = { bones: s => D.bones(G).some(b => b.s === s), free: s => D.bones(G).some(b => b.s === s && !b.held), gate: s => step1(s), hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, bridge: s => { const m = FLOOR().map, r = s / WIDE | 0; return m[r][s % WIDE] === "=" && m[r + 1][s % WIDE] !== "="; }, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", shield: s => thingAt(G, s)?.is === "shield", torch: s => D.torch(G, s) >= 0, lamp: s => D.lamp(G, G.b[s]) > 0, hound: s => G.b[s] === D.HOUND, light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)), go: s => s === (sel >= 0 ? target() : mover()), rest: () => false };
+const IS = { bones: s => D.bones(G).some(b => b.s === s), free: s => D.bones(G).some(b => b.s === s && !b.held), gate: s => step1(s), hero: s => G.b[s] > 0 && G.b[s] <= 3, enemy: s => G.b[s] > 3, chest: s => s === G.chest, door: s => s === D.DOOR, bridge: s => { const m = FLOOR().map, r = s / WIDE | 0; return m[r][s % WIDE] === "=" && m[r + 1][s % WIDE] !== "="; }, sword: s => thingAt(G, s)?.is === "sword", key: s => thingAt(G, s)?.is === "key", cell: s => thingAt(G, s)?.is === "cell", shield: s => thingAt(G, s)?.is === "shield" || HUNT && s === D.keep(G), torch: s => D.torch(G, s) >= 0, lamp: s => D.lamp(G, G.b[s]) > 0, hound: s => G.b[s] === D.HOUND, light: s => D.GUARDS.some((_, i) => D.light(G, i, []).includes(s)), go: s => s === (sel >= 0 ? target() : mover()), rest: () => false };
 /** Played the practice yard at the beginning of the story, so tapping somebody and then a square is nothing new. */
 const learnedInYard = () => { try { return !!localStorage.getItem("pc:tale:yard"); } catch { return false; } };
 const target = () => { const [r, c] = QUEST.intro[lesson.at].at; return r * WIDE + c; };
