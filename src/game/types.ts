@@ -189,7 +189,7 @@ export interface Move {
   partnerCaptured?: Piece | null;
   /** The piece a Portal traded places with. Filled in by `applyMove` in rules.ts, for the list of moves. */
   swappedWith?: Piece;
-  /** The piece that a power froze, shielded, turned or traded places with, as it stood before. */
+  /** The piece that a power froze, shielded, turned, threw or traded places with, as it stood before. */
   target?: Piece;
   /** Which of the piece's abilities was used: its place in `abilitiesOf`. */
   ability?: number;

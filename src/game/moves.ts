@@ -2075,7 +2075,7 @@ const afterLine = (state: GameState) => {
 /** What to do after the first step of a piece that takes two. Null when no one is between steps. */
 export function secondStepLine(state: GameState): string | null {
   if (!state.pendingHand) return null;
-  if (state.pendingUse !== undefined) return state.pendingUse < 0 ? "Now move it, or tap it to stay" : `${afterLine(state)}, or tap the piece to end your turn`;
+  if (state.pendingUse !== undefined) return state.pendingUse < 0 ? "Now move it, or tap it to stay" : `${afterLine(state)}, or end your turn`;
   if (!mayStay(state)) return "Take a second step";
   return legalMovesFrom(state, state.pendingHand).length > 1 ? "Step again, or tap the piece to stay" : "Tap the piece to stay";
 }
@@ -2235,7 +2235,7 @@ function throwsFrom(state: GameState, from: Square, p: Power, i: number): Move[]
     for (let n = 1; n <= (p.far ?? 3); n++) {
       const to = plus(at, d, n);
       if (board[to.r]?.[to.c] !== null || stuckAt(state, mate.id, to, piece.color)) continue;
-      out.push({ from, to, piece, captured: null, kind: "teamThrow", ability: i, mate: { from: at, to } });
+      out.push({ from, to, piece, captured: null, target: mate, kind: "teamThrow", ability: i, mate: { from: at, to } });
     }
   }
   return out;
@@ -2360,7 +2360,9 @@ function obeysRules(state: GameState, m: Move): boolean {
     return (!prism && !inCheck(halfway, state.turn)) || safeMovesFrom(halfway, m.to).length > 0;
   }
   const preFlipBoard = applyMoveToBoard(state.board, m);
-  if (inCheck({ ...state, board: preFlipBoard }, state.turn)) return false;
+  // An enemy that changed places isn't on the square it started on any more.
+  const history = m.kind === "powerSwap" && m.target?.color !== state.turn ? [...state.history, m] : state.history;
+  if (inCheck({ ...state, board: preFlipBoard, history }, state.turn)) return false;
   // The Prism changes pieces as the turn ends, and one of them may then attack the own king.
   if (prism && (isFirstStep
     ? !safeMovesFrom(played(state, m), m.to).length

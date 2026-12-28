@@ -341,10 +341,19 @@ export const STANDARD_PIECE_IDS: PieceId[] = ["K", "Q", "R", "B", "N", "P"];
 export const BUILTIN_CUSTOM_IDS: PieceId[] = ["H", "G", "L", "A", "D", "X", "T", "M", "S", "J", "Z", "W", "Y", "E", "V"];
 export const ALL_BUILTIN_IDS: PieceId[] = [...STANDARD_PIECE_IDS, ...BUILTIN_CUSTOM_IDS];
 
+/** What players call their pieces, for a sentence about a piece that names another one. */
+const called = new Map<PieceId, string>();
+export const nameOfPiece = (id: PieceId) => PIECE_LIBRARY[id]?.name ?? called.get(id) ?? "piece";
+export function rememberNames(pieces: Pick<PieceDef, "id" | "name">[]): void {
+  if (called.size > 5000) called.clear();
+  for (const p of pieces) if (p.name) called.set(p.id, p.name);
+}
+
 /** Build a registry from the built-ins + user-defined pieces. */
 export function buildRegistry(custom: PieceDef[] = []): Record<PieceId, PieceDef> {
   const reg: Record<PieceId, PieceDef> = {};
   for (const id of ALL_BUILTIN_IDS) reg[id] = PIECE_LIBRARY[id];
+  rememberNames(custom);
   for (const p of custom) reg[p.id] = p.power && !knownPower(p.power) ? { ...p, power: undefined } : p;
   return reg;
 }

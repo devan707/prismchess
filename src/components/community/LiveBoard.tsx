@@ -89,7 +89,7 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
       recordCreationPlays({ data: { pieceDefIds, gameId: countsAs?.gameId ?? null, builtinId: countsAs?.builtinId ?? null } }).catch(() => {});
     }
   };
-  const move = (from: Square, to: Square, power = false, pick?: PieceId) => {
+  const move = (from: Square, to: Square, power?: number, pick?: PieceId) => {
     const m = mine && moveFor(state, from, to, power, pick);
     if (!m) return false;
     if (isChoice(m)) setPromoting(m);

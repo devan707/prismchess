@@ -1,12 +1,13 @@
 import { legalMovesFrom, turnsInto } from "./moves";
-import { isPowerMove, POWERS } from "./powers";
+import { abilitiesOf, isAction, isPowerMove, POWERS } from "./powers";
 import type { GameState, Move, PieceId, Square } from "./types";
 
 /** A tap that still needs an answer: which piece to turn into, or which one to bring in. */
 export interface Choice {
   from: Square;
   to: Square;
-  power: boolean;
+  /** Which of the piece's abilities it's for, by its place in `abilitiesOf`. Left out for a move. */
+  power?: number;
   options: PieceId[];
 }
 
@@ -15,23 +16,26 @@ export const choiceTitle = (state: GameState, c: Pick<Choice, "from" | "power"> 
   const piece = c && state.board[c.from.r]?.[c.from.c];
   if (!piece || !c) return undefined;
   const def = state.registry[piece.id];
-  if (c.power) return `Which piece to ${POWERS[def.power!.does].verb}?`;
+  const p = c.power === undefined ? undefined : abilitiesOf(def)[c.power];
+  if (p && isAction(p) && p.does !== "become") return `Which piece to ${POWERS[p.does].verb}?`;
   return def?.special ? undefined : "What does it turn into?";
 };
 
-const madeOf = (m: Move) => m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : undefined);
+const madeOf = (m: Move) => m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo);
 
 /** The move that goes from one square to the other, or what to ask first. Null when there is none.
- *  With `power`, it's what the piece's power does there instead of where the piece can go. */
-export function moveFor(state: GameState, from: Square, to: Square, power = false, pick?: PieceId): Move | Choice | null {
-  const can = legalMovesFrom(state, from).filter(
-    (m) => m.to.r === to.r && m.to.c === to.c && m.kind !== "resurrect" && isPowerMove(m) === power,
+ *  With `power`, it's what that ability of the piece does there instead of where the piece can go. */
+export function moveFor(state: GameState, from: Square, to: Square, power?: number, pick?: PieceId): Move | Choice | null {
+  const there = legalMovesFrom(state, from).filter(
+    (m) => m.to.r === to.r && m.to.c === to.c && m.kind !== "resurrect" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
   );
+  // A piece that can both go there and shoot there goes.
+  const can = there.filter((m) => m.kind === there[0].kind);
   if (pick) return can.find((m) => madeOf(m) === pick) ?? null;
   const options = can.flatMap((m) => madeOf(m) ?? []);
   // A pawn always asks. Anything else doesn't when there's nothing to choose.
-  const asks = options.length > 1 || (options.length === 1 && !power && !turnsInto(state.registry[can[0].piece.id], state.registry).length);
-  return asks ? { from, to, power, options } : (can[0] ?? null);
+  const asks = options.length > 1 || (can[0]?.promotion !== undefined && power === undefined && !turnsInto(state.registry[can[0].piece.id], state.registry).length);
+  return asks ? { from, to, ...(power === undefined ? {} : { power }), options } : (can[0] ?? null);
 }
 
 export const isChoice = (x: Move | Choice): x is Choice => "options" in x;
