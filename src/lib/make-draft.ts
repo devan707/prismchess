@@ -16,7 +16,9 @@ export interface MakeDraft {
   /** The Wizard helped with it. A visitor needs an account to go on with what he made. */
   wizard?: boolean;
   /** What he said last. */
-  said?: { you?: string; title: string; line?: string };
+  said?: { you?: string; title: string; line?: string; missing?: string };
+  /** The game as the Wizard left it, when he changed one of ours. Pieces changed after that are put back to his. */
+  base?: Design;
   /** Saved or shared as it stands, so the template starts clean next time. */
   kept?: boolean;
 }
@@ -41,6 +43,13 @@ export function saveDraft(template: string, draft: MakeDraft): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether this much more fits on the device. */
+export function roomFor(characters: number): boolean {
+  const k = `${PREFIX}room`;
+  try { localStorage.setItem(k, "x".repeat(characters)); return true; } catch { return false; }
+  finally { try { localStorage.removeItem(k); } catch { /* private mode */ } }
 }
 
 export function dropDraft(template: string) {

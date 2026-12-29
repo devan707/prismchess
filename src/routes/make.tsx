@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
@@ -31,12 +32,13 @@ import { gameProblem } from "@/game/game-wish";
 import { buildRegistry } from "@/game/pieces";
 import { STANDARD_ID } from "@/game/standard";
 import {
-  describeGame, findTemplate, isOwn, lostCastling, onlyUsedLooks, ownBase, putBack, slotsOf, swapPiece, type Slot, type Template,
+  describeGame, findTemplate, isOwn, keepOwn, lostCastling, onlyUsedLooks, ownBase, putBack, slotsOf, swapPiece, type Slot, type Template,
 } from "@/game/templates";
 import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
-import { dropDraft, loadDraft, rememberMade, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { dropDraft, loadDraft, rememberMade, roomFor, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { sendSupportMessage } from "@/lib/support.functions";
 import { rememberThen, takeThen } from "@/lib/piece-draft";
 import { startOf } from "@/lib/playable";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
@@ -68,6 +70,11 @@ function fresh(template: Template): MakeDraft {
   return own ? { name: own.name, about: own.about, design: template.build(), wizard: true } : { name: "", design: template.build() };
 }
 
+/** What a change of his may take on the device. */
+const ROOM = 40_000;
+/** The pieces to put back to. Pictures of their own stay with the game itself. */
+const bareBase = (d: Design): Design => ({ ...d, art: undefined, customPieces: d.customPieces.map(({ imageUrl: _i, ...p }) => p) });
+
 function MakePage() {
   const { template: id, piece, step } = Route.useSearch();
   const [start, setStart] = useState<{ template: Template; draft: MakeDraft } | "gone" | null>(null);
@@ -93,8 +100,8 @@ function MakePage() {
 /** Standard chess, or any other template, changed one kind of piece at a time. */
 function Make({ template, draft: first, piece, step }: { template: Template; draft: MakeDraft; piece?: PieceId; step?: "moves" }) {
   const navigate = useNavigate();
-  const base = useMemo(() => template.build(), [template]);
   const [draft, setDraft] = useState(first);
+  const base = useMemo(() => draft.base ?? template.build(), [template, draft.base]);
   // Writing the guide takes a moment, and what happened meanwhile has to stay.
   const latest = useRef(first);
   const [open, setOpen] = useState<PieceId | null>(piece ?? null);
@@ -121,15 +128,41 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const tell = async (text: string) => {
     if (wizard.guest ?? !(await getAccountUser().catch(() => null))) return setGate(`wish:${text}`);
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    if (!roomFor(ROOM)) return toast.error("There's no room left on this device to keep another change. Delete a game you don't need first.");
     const was = latest.current, { game, said } = await wizard.wish(text, { design: was.design, name, about: was.about });
-    if (!game) return change({ said });
-    // With anything changed by hand while he was thinking.
-    setBefore(latest.current);
-    change({ design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said, guide: undefined });
+    if (!game) { if (here.current) change({ said }); return; }
+    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
+    if (!here.current) {
+      // They left the page. It goes where they'd look for it, unless that has changed meanwhile.
+      if (JSON.stringify(loadDraft(template.id)?.design) === JSON.stringify(was.design)) saveDraft(template.id, made);
+      else {
+        const id = keepOwn({ name: made.name, about: made.about, design: made.design });
+        if (id) saveDraft(id, { name: made.name, about: made.about, design: made.design, wizard: true, said });
+      }
+      toast.message(`The Wizard changed ${made.name}`, { description: "It waits on Create." });
+      return;
+    }
+    setBefore(was);
+    put(made);
   };
-  const undo = () => { if (before) change({ ...before, wizard: before.wizard, said: undefined, guide: before.guide }); setBefore(null); };
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  /** All of it back as it was, with nothing of his left in it. */
+  const undo = () => { if (before) put({ ...before, said: undefined, kept: false }); setBefore(null); };
+  /** What he can't do yet goes to the people who make the game. */
+  const send = useServerFn(sendSupportMessage);
+  const [sent, setSent] = useState<string | null>(null);
+  const [opened] = useState(() => Date.now());
+  const askFor = async () => {
+    const missing = latest.current.said?.missing;
+    if (!missing || sent === missing) return;
+    try {
+      await send({ data: { topic: "idea", message: `Something the Wizard can't do yet, for the game "${name}": ${missing}`, openMs: Date.now() - opened } });
+      setSent(missing);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't send that. Please try again."); }
+  };
   // A visitor sees all of the game he made, and any tap on it asks for an account.
-  const locked = wizard.guest === true && !!draft.wizard;
+  const locked = wizard.guest === true && !!draft.wizard && isOwn(template.id);
   const stop = (e: MouseEvent) => {
     const at = locked && (e.target as Element).closest?.("button, a, input, textarea, label, [data-then]");
     if (!at) return;
@@ -150,8 +183,8 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wizard.guest]);
 
-  const change = (patch: Partial<MakeDraft>) => {
-    const next = { ...latest.current, kept: false, ...patch };
+  const change = (patch: Partial<MakeDraft>) => put({ ...latest.current, kept: false, ...patch });
+  const put = (next: MakeDraft) => {
     latest.current = next;
     setDraft(next);
     if (!saveDraft(template.id, next)) toast.error("There's no room left on this device to keep your changes. Try fewer pictures of your own.");
@@ -161,6 +194,8 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     const tidy = tidyArt(art);
     const { art: _old, ...rest } = design;
     change({ design: tidy ? { ...rest, art: tidy } : rest });
+    // What he did can be undone until something else is changed.
+    setBefore(null);
   };
   const setLook = (id: PieceId, look: PieceLook | null) => {
     const { [id]: _old, ...looks } = design.art?.looks ?? {};
@@ -234,9 +269,11 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   };
   const startOver = async () => {
     if (!(await ask({ title: "Start over?", line: "Your changes on this page go away. Games you saved or shared stay.", yes: "Start over", danger: true }))) return;
-    dropDraft(template.id);
-    latest.current = fresh(template);
-    setDraft(latest.current);
+    const clean = fresh(template);
+    // A game of the Wizard's has no other place it can be found.
+    if (isOwn(template.id)) saveDraft(template.id, clean); else dropDraft(template.id);
+    latest.current = clean;
+    setDraft(clean);
     setBefore(null);
   };
 
@@ -249,7 +286,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           rows={design.rows}
           cols={design.cols}
           bar={
-            <Input aria-label="Name of your game" value={draft.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} placeholder="Name your game" className="h-11" />
+            <Input aria-label="Name of your game" value={draft.name} maxLength={80} onChange={(e) => { change({ name: e.target.value }); setBefore(null); }} placeholder="Name your game" className="h-11" />
           }
           board={
             <div data-then={locked ? "" : undefined}><DesignerBoard
@@ -262,11 +299,11 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           }
           note={problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
         >
-          <div ref={top} className="scroll-mt-[55svh] space-y-6 beside:scroll-mt-20">
+          <div ref={top} inert={wizard.busy || undefined} className="scroll-mt-[55svh] space-y-6 beside:scroll-mt-20">
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onUndo={before ? undo : undefined} />}
+                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onUndo={before ? undo : undefined} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}

@@ -29,6 +29,7 @@ import {
   type AbilityKind, type Line, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
+import { pictureWish } from "@/game/spell-extras";
 import { readWish, type Spell } from "@/game/wish";
 import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
 import { getAccountUser } from "@/lib/guest";
@@ -95,8 +96,6 @@ const LIMITS: Record<string, string> = {
 const STILL_LOOKS: Record<StructureKind, PieceLook> = {
   block: { from: "set", piece: "X" }, carry: { from: "set", piece: "T" }, flip: { from: "set", piece: "Y" }, boost: { from: "library", id: "medieval-and-war/watchtower" },
 };
-/** "Draw it made of glass" is about its picture, not about what it does. */
-const DRAW = /^(?!.*\b(?:enem\w*|closer|towards?|squares?|turns?)\b)\s*(?:please\s+)?(?:can you\s+)?(?:draw|paint|sketch)\s+(?:me\s+)?(?:it\b\s*(?:as\b)?|a picture of|this\b)?/i;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The form, filled in with what was left unsaved the last time. */
@@ -319,18 +318,21 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
   };
 
   // ── The Wizard ──
+  /** "Draw it made of glass": what it is goes in front. */
+  const askDrawing = (what: string) => {
+    setDrawing(/^(?:an?|the|my)\b/i.test(what) || what.split(/\s+/).length > 5 ? what : /^(?:made|with|in|as|like)\b/i.test(what) ? `${name.trim() || "A chess piece"} ${what}` : `A ${what}`);
+    setDrawOpen(true);
+  };
   const wish = async (text: string) => {
-    if (onUse && DRAW.test(text)) {
+    const looksLike = pictureWish(text);
+    if (onUse && looksLike !== null) {
       setSaid({ you: text, title: "I can't draw it in here", line: "Put it in your game first. Then tap the piece and pick a new look." });
       setAsked(true);
       toTop();
       return;
     }
-    if (begun && !onUse && DRAW.test(text)) {
-      const what = text.replace(DRAW, "").trim();
-      // "Draw it made of glass": what it is goes in front.
-      setDrawing(/^(?:an?|the|my)\b/i.test(what) ? what : [name.trim() || "A chess piece", what].join(" ").trim());
-      setDrawOpen(true);
+    if (begun && !onUse && looksLike !== null) {
+      if (looksLike) askDrawing(looksLike);
       setSaid(null);
       setSheet("look");
       return;
@@ -348,9 +350,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       // A simple guess of ours isn't his, so it isn't a visitor's free try either.
       let his = !!idea, not: NotCast | undefined, community = chest?.community;
       if (!spell) {
-        const was = begun ? { structure, lines, name } : undefined;
+        const was = begun ? { structure, lines, name, ...(fx ? { fx } : {}) } : undefined;
         if (!had) try {
-          const res = await cast({ data: { text, was } });
+          const res = await cast({ data: { text, was: was as never } });
           if (res.chest) { setChest(res.chest); community = res.chest.community; }
           if (res.ok) { spell = res.spell; his = true; } else not = res.why;
         } catch { /* The plain reader has a go. */ }
@@ -362,11 +364,12 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         return;
       }
       if (!spell) {
-        setSaid({ you: text, title: "I couldn't read that one", line: begun ? "Say it in other words, like \"freeze a piece beside it every 3 turns\"." : "Say what it does, like \"a spider that freezes pieces beside it\"." });
+        setSaid({ you: text, title: "I couldn't read that one", ...(begun && !onUse ? { missing: text } : {}), line: begun ? "Say it in other words, like \"freeze a piece beside it every 3 turns\"." : "Say what it does, like \"a spider that freezes pieces beside it\"." });
         return;
       }
-      const unchanged = begun && same(spell.lines, lines);
-      if (begun && unchanged && !spell.missing && (!spell.name || spell.name === name)) {
+      const unchanged = begun && same(spell.lines, lines), newLook = begun ? lookFor(spell.look) : undefined;
+      const dressed = !!(newLook || spell.draw || (spell.fx && !same({ ...fx, ...spell.fx }, fx)));
+      if (begun && unchanged && !dressed && !spell.missing && (!spell.name || spell.name === name)) {
         setSaid({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Tap a word to change it, or tell me what's different." });
         return;
       }
@@ -374,11 +377,10 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       const named = spell.name && (!name || begun) ? spell.name : name;
       set({
         structure: spell.structure, lines: spell.lines, name: named,
-        ...(begun ? {} : { look: idea?.look ?? lookFor(spell.name) }),
+        ...(begun ? (newLook ? { look: newLook, iconMode: "library" as const } : {}) : { look: idea?.look ?? (spell.draw ? undefined : lookFor(spell.look)) ?? lookFor(spell.name) ?? lookFor(spell.look) }),
+        ...(spell.fx ? { fx: { ...fx, ...spell.fx } } : {}),
         // Inside a game a visitor only gets the plain reader, and nothing there asks for an account.
         ...(onUse || !his ? {} : { wizard: true }),
-        // What he can't make yet goes along when the piece is saved, as one of the player's own requests.
-        ...(spell.missing && !f.abilityRequest.includes(spell.missing) ? { abilityRequest: [f.abilityRequest, spell.missing].filter(Boolean).join("\n").slice(0, 800) } : {}),
       });
       if (visitor && !onUse && his) setWizardTried();
       const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
@@ -386,11 +388,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       setSaid({
         you: text,
         title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named.replace(/^my\s+/i, "") || "piece"}`,
-        line: spell.missing ? (onUse ? "Here's the closest I can make." : "Here's the closest I can make. I'll pass your wish on when you save it.")
+        ...(spell.missing && !onUse ? { missing: spell.missing } : {}),
+        ...(spell.draw && !onUse ? { draw: spell.draw } : {}),
+        line: spell.missing ? `Here's the closest I can make. What's missing: ${spell.missing.replace(/[.\s]+$/, "")}.`
           : about ? `${plainLine(about, { name: named })} ${partOf(about, spell.ask!.part)?.ask ?? ""}`.trim()
           : until ? `${until}, so this is a simple guess. Tap any word to change it.`
           : had ? "That's a simple guess. With a free account the Wizard does it himself."
-          : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined)
+          : begun ? (changedLine ? plainLine(changedLine, { name: named }) : newLook ? "It has a new look." : spell.fx && dressed ? "Tap Try it to see it." : undefined)
           : visitor && his ? "With a free account you can try it, change it and keep it." : "Try it. Tap any word to change it, or tell me.",
         ask: spell.ask,
       });
@@ -442,6 +446,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         fd.set("kind", "piece");
         fd.set("targetId", row.id);
         fd.set("file", art.blob, "piece.png");
+        if (f.drawn) fd.set("drawn", "1");
         try {
           const res = await uploadPicture({ data: fd });
           made.imageUrl = res.url;
@@ -640,11 +645,17 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
           </div>
         )}
         {said && (
-          <div data-then={locked && said.ask ? `word:${said.ask.line}:${said.ask.part}` : undefined}><Speech
+          <div data-then={!locked ? undefined : said.draw ? `draw:${said.draw}` : said.ask ? `word:${said.ask.line}:${said.ask.part}` : undefined}><Speech
             said={said}
             lines={lines}
             onAnswer={(i, part, v) => set({ lines: lines.map((x, k) => (k === i ? setPart(x, part, v) : x)) })}
             onUndo={before ? () => { setF(before); setBefore(null); setSaid(null); } : undefined}
+            onDraw={() => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
+            onAsk={() => {
+              const more = said.missing;
+              if (more && !f.abilityRequest.includes(more)) set({ abilityRequest: [f.abilityRequest, more].filter(Boolean).join("\n").slice(0, 800) });
+            }}
+            asked={!!said.missing && f.abilityRequest.includes(said.missing) ? "It goes to the maker of Prism Chess when you save your piece." : undefined}
           /></div>
         )}
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}

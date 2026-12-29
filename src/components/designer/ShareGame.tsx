@@ -10,6 +10,9 @@ import { pieceLines } from "@/game/explain";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { buildBaseTutorial, fitGuide, type GameTutorial, type TutorialSlide } from "@/game/tutorials";
 import type { Design } from "@/game/types";
+import { toast } from "sonner";
+import { usePaid } from "@/components/pieces/maker/Paid";
+import { SHARDS, type Chest } from "@/lib/shards";
 import type { useKeepGame } from "./useKeepGame";
 
 interface Props {
@@ -29,18 +32,19 @@ interface Props {
 }
 
 /** The last look before a game goes to everyone: what it says about itself, and the
- *  guide new players get. The first version is written for the maker, who can change it. */
+ *  guide new players get. It starts with what the pieces say. The maker can change it, or have it written. */
 export function ShareGame({ open, onOpenChange, name, about, onAbout, design, guide, onGuide, write, updating, busy, onShare }: Props) {
   const [writing, setWriting] = useState(false);
   const turn = useRef(0);
   const plain = (text: string) => buildBaseTutorial({ name, description: text.trim(), design });
-  const start = async () => {
+  const start = async (onChest: (c: Chest) => void) => {
     const mine = ++turn.current;
     setWriting(true);
     const made = await write({ name, description: about.trim() }, design);
-    if (mine !== turn.current) return;
-    onGuide(made);
-    setWriting(false);
+    if (made.chest) onChest(made.chest);
+    // Closed meanwhile. What was paid for is still theirs.
+    if (made.guide) onGuide(made.guide); else if (mine === turn.current) toast.error(made.error);
+    if (mine === turn.current) setWriting(false);
   };
   // The first page starts as these words, and follows them until the maker rewrites it.
   const describe = (text: string) => {
@@ -48,10 +52,9 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
     const [first, ...rest] = guide?.slides ?? [];
     if (guide && first && first.body === plain(about).slides[0].body) onGuide({ ...guide, slides: [{ ...first, body: plain(text).slides[0].body }, ...rest] });
   };
-  // Written once, when the box opens. After that only when the maker asks for it.
+  // The plain guide is there from the start.
   useEffect(() => {
-    // With nothing said about the game yet, the plain guide is the start.
-    if (open && !guide) { if (about.trim()) void start(); else onGuide(plain("")); }
+    if (open && !guide) onGuide(plain(about));
     if (!open) { turn.current++; setWriting(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -69,9 +72,9 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
           <Label htmlFor="about">What's it about?</Label>
           <Textarea id="about" value={about} onChange={(e) => describe(e.target.value)} maxLength={2000} rows={3} placeholder="What's different from normal chess?" />
         </div>
-        <GuideEditor design={design} guide={guide} onGuide={onGuide} writing={writing} onWrite={async () => {
+        <GuideEditor design={design} guide={guide} onGuide={onGuide} writing={writing} onWrite={async (onChest) => {
           if (guide?.generatedBy === "maker" && !(await ask({ title: "Write it again?", line: "This replaces the guide, with the words you changed.", yes: "Write it again", danger: true }))) return;
-          void start();
+          void start(onChest);
         }} canWrite={!!about.trim()} />
         <Button onClick={onShare} disabled={busy || writing || !guide || !about.trim()}>
           <Share2 /> {busy ? "One moment…" : updating ? "Update it for everyone" : "Share with everyone"}
@@ -83,9 +86,10 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
 
 /** Every page of the guide, each one a tap away from being changed. */
 function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
-  design: Design; guide: GameTutorial | undefined; onGuide: (g: GameTutorial) => void; writing: boolean; onWrite: () => void; canWrite: boolean;
+  design: Design; guide: GameTutorial | undefined; onGuide: (g: GameTutorial) => void; writing: boolean; onWrite: (onChest: (c: Chest) => void) => void; canWrite: boolean;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
+  const paid = usePaid(SHARDS.guide, "The Wizard can write the guide for you.");
   const slides = guide ? fitGuide(guide, design).slides : [];
   const change = (i: number, patch: Partial<TutorialSlide>) =>
     onGuide({ slides: slides.map((s, n) => (n === i ? { ...s, ...patch } : s)), generatedBy: "maker" });
@@ -99,7 +103,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
         </p>
       </div>
       {writing ? (
-        <p role="status" className="py-4 text-center text-sm text-muted-foreground">Writing a first version…</p>
+        <p role="status" className="py-4 text-center text-sm text-muted-foreground">Writing it…</p>
       ) : (
         <ol className="divide-y rounded-md border">
           {slides.map((s, i) => {
@@ -140,9 +144,11 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
           })}
         </ol>
       )}
-      <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={writing || !canWrite} onClick={onWrite}>
-        <Wand2 /> {guide ? "Write it again for me" : "Write it for me"}
+      <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={writing || !canWrite || paid.short} onClick={() => { if (paid.begin()) onWrite(paid.setChest); }}>
+        <Wand2 /> {guide?.generatedBy === "ai" ? "Write it again for me" : "Write it for me"}
       </Button>
+      {paid.note && <p className="px-3 text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+      {paid.sheet}
     </section>
   );
 }

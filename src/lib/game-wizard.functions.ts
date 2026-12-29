@@ -46,10 +46,8 @@ export const castGame = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GameCast> => {
     const was = data.was as { design: Design; name: string; about?: string } | undefined;
     const { askWizard } = await import("@/lib/wizard-ask.server");
-    const { LIBRARY } = await import("@/looks/catalog");
-    // Many are there twice, seen from another side.
-    const names = Object.values(LIBRARY).map((l) => l.name), pictures = names.filter((n) => !names.some((o) => o !== n && n.startsWith(`${o} `))).join(", ");
-    const res = await askWizard<unknown>(rules(pictures), async (say) => {
+    const { pictures } = await import("@/lib/pictures.server");
+    const res = await askWizard<unknown>(rules(pictures()), async (say) => {
       const now = was && JSON.stringify(gameAsAnswer(was.design, was.name, was.about)), others = was && alsoOn(was.design);
       const wish = `${others ? `Also on this board:\n${others}\n` : ""}${now ? `The game now: ${now}\n` : ""}The player's wish for a game: ${JSON.stringify(data.text)}`;
       let answer = await say(wish), read = checkGame(answer, was?.design);

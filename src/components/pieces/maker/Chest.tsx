@@ -12,10 +12,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { signUpTo } from "@/lib/redirect-after-auth";
 import { count, inChest, RAID_SHARDS, SHARDS, wonLine, type Chest } from "@/lib/shards";
 
+/** Everything on the page that shows the chest, so that they all change together. */
+const showing = new Set<(c: Chest | null) => void>();
+const setChest = (c: Chest | null) => showing.forEach((set) => set(c));
+
 /** The player's chest, and whether there's no account to have one. Both null while it isn't known. */
 export function useChest() {
   const open = useServerFn(openChest);
-  const [chest, setChest] = useState<Chest | null>(null);
+  const [chest, set] = useState<Chest | null>(null);
+  useEffect(() => { showing.add(set); return () => { showing.delete(set); }; }, []);
   const [guest, setGuest] = useState<boolean | null>(null);
   const look = useCallback(async () => {
     try {
@@ -75,12 +80,12 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
                 <p className="text-[0.95rem] tabular-nums"><strong>{count(chest.daily)}</strong> of {count(chest.size)} shards for today</p>
                 <Bar part={chest.daily / chest.size} label="Shards for today" className="mt-1.5" />
               </>
-            ) : <p className="text-[0.95rem] tabular-nums">{all === null ? "Shards of light for the Wizard" : <><strong>{count(all)}</strong> shards in it now</>}</p>}
+            ) : <p className="text-[0.95rem] tabular-nums">{all === null ? "Shards of light" : <><strong>{count(all)}</strong> shards in it now</>}</p>}
           </div>
         </div>
         {chest && chest.extra > 0 && <p className="text-[0.95rem] tabular-nums"><strong>+ {count(chest.extra)}</strong> extra shards. They stay until you use them.</p>}
         <SheetDescription className="text-[0.95rem] text-foreground/85">
-          Shards pay for the Wizard's magic. What you make by hand is always free. {!chest ? "Everybody's chest fills up from this one, and it's filled up again every Monday."
+          Shards pay for what the AI makes for you. What you make by hand is always free. {!chest ? "Everybody's chest fills up from this one, and it's filled up again every Monday."
             : all === 0 ? "The community chest is empty, so nothing fills up until Monday."
             : "Your chest fills back up every day."}
         </SheetDescription>
@@ -89,6 +94,8 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
             <Row name="Ask the Wizard" n={SHARDS.ask} />
             <Row name="Have a picture drawn" n={SHARDS.drawing} />
+            <Row name="Ask the coach about a game" n={SHARDS.coach} />
+            <Row name="Have a game's guide written" n={SHARDS.guide} />
           </dl>
         )}
         {chest && all !== 0 && <p className="text-[0.95rem] tabular-nums text-foreground/85">There are <strong className="text-foreground">{count(chest.community)}</strong> shards in the community chest. Everybody's chest fills up from it, and it's filled up again every Monday.</p>}

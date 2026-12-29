@@ -27,6 +27,10 @@ export interface Said {
   line?: string;
   /** The one thing he asks: a word of a sentence, and what it could be. */
   ask?: { line: number; part: string; values: string[] };
+  /** What he couldn't do, in the player's words. They can send it on as a request. */
+  missing?: string;
+  /** What they want it to look like, when the gallery has nothing close. */
+  draw?: string;
 }
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
@@ -95,7 +99,12 @@ export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => 
 }
 
 /** What he says about it, in one or two short lines. */
-export function Speech({ said, lines, onAnswer, onUndo }: { said: Said; lines?: Line[]; onAnswer?: (line: number, part: string, value: string) => void; onUndo?: () => void }) {
+export function Speech({ said, lines, onAnswer, onUndo, onDraw, onAsk, asked }: {
+  said: Said; lines?: Line[]; onAnswer?: (line: number, part: string, value: string) => void; onUndo?: () => void;
+  onDraw?: () => void;
+  /** Sends what's missing on. `asked` is what's said once they did. */
+  onAsk?: () => void; asked?: string;
+}) {
   const l = said.ask && lines?.[said.ask.line], info = l && partOf(l, said.ask!.part);
   return (
     <div role="status" className="space-y-2">
@@ -108,6 +117,12 @@ export function Speech({ said, lines, onAnswer, onUndo }: { said: Said; lines?: 
         </div>
         {onUndo && <button type="button" onClick={onUndo} className="act -my-1 ml-auto shrink-0 underline underline-offset-4">Undo</button>}
       </div>
+      {((said.missing && onAsk) || (said.draw && onDraw)) && (
+        <div className="flex flex-wrap items-center gap-2 pl-[3.125rem]">
+          {said.draw && onDraw && <Button type="button" variant="outline" className="min-h-11" onClick={onDraw}>Draw it for me</Button>}
+          {said.missing && onAsk && (asked ? <p className="text-sm text-muted-foreground">{asked}</p> : <Button type="button" variant="outline" className="min-h-11" onClick={onAsk}>Ask for it to be added</Button>)}
+        </div>
+      )}
       {info?.options && onAnswer && (
         <div role="group" aria-label={said.line ?? said.title} className="flex flex-wrap gap-2 pl-[3.125rem]">
           {said.ask!.values.map((v) => {

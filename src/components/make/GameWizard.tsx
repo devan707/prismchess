@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -14,7 +14,7 @@ import { dropOwn, isOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
 import { getAccountUser } from "@/lib/guest";
-import { dropDraft, openDrafts, saveDraft } from "@/lib/make-draft";
+import { dropDraft, openDrafts, roomFor, saveDraft } from "@/lib/make-draft";
 import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-draft";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { count, inChest, notNow, SHARDS } from "@/lib/shards";
@@ -31,7 +31,9 @@ function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}, pick
   };
 }
 /** What he needs to know of a game. Its pictures stay here. */
-const bare = (d: Design) => ({ ...d, customPieces: d.customPieces.map(({ imageUrl: _i, look: _l, fx: _f, needs: _n, ...rest }) => rest) });
+const bare = ({ art: _a, ...d }: Design) => ({ ...d, customPieces: d.customPieces.map(({ imageUrl: _i, look: _l, needs: _n, ...rest }) => rest) });
+/** What a game takes on the device, twice over: as it was made, and as they change it. */
+const GAME_ROOM = 60_000;
 const plain = (d: Design) => JSON.stringify(gameAsAnswer(d, ""));
 
 /** Asking him for a game, or for a change to one. The game is null when there's only something to say. */
@@ -42,30 +44,35 @@ export function useGameWizard() {
 
   const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said }> => {
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
+    if (was && was.design.cols > was.design.rows) return { game: null, said: { you: text, title: "I can't change a wide board yet", line: "This one is wider than it's tall. You can change it yourself: tap a piece, or open the full editor." } };
     setBusy(true);
     try {
       const idea = was ? undefined : gameIdeaFor(text);
-      let answer: unknown = idea?.answer, not: NotCast | undefined, community = chest?.community;
+      let lost = false, answer: unknown = idea?.answer, not: NotCast | undefined, community = chest?.community;
       if (!idea) try {
         const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never } });
         if (res.chest) { setChest(res.chest); community = res.chest.community; }
         if (res.ok) answer = JSON.parse(res.answer); else not = res.why;
-      } catch { /* said below */ }
+      } catch {
+        // No word from him: he may have made it, and then it was paid for. So nothing is said about that.
+        lost = true;
+        void look();
+      }
       const read = answer === undefined ? "" : checkGame(answer, was?.design);
       if (typeof read === "string") {
         const until = notNow(not, visitor, community);
+        if (lost) return { game: null, said: { you: text, title: "The answer didn't come through", line: "Check your connection, then ask me again." } };
         return { game: null, said: { you: text, title: until ?? "I couldn't make that one", line: until
           ? (was ? "You can still change it yourself. Tap a piece." : "You can still start with a template, just above.")
           : `${not || answer !== undefined || visitor ? "" : "It cost you nothing. "}Say it in other words, like "chess with dragons instead of rooks".` } };
       }
       const same = !!was && plain(read.design) === plain(was.design);
       if (same && !read.missing && read.name === was.name) return { game: null, said: { you: text, title: "That's how it is now", line: "Tell me what's different, or tap a piece to change it." } };
-      if (visitor && !was) setGameTried();
       const game = { ...read, design: dress(read.design, was?.design, idea?.looks, looksPicked(answer)) };
       return { game, said: {
-        you: text,
+        you: text, ...(read.missing ? { missing: read.missing } : {}),
         title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
-        line: [read.missing ? "Here's the closest I can make." : "", read.about ?? "", visitor || was ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
+        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", read.about ?? "", visitor || was ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
       } };
     } finally {
       setBusy(false);
@@ -91,6 +98,8 @@ export function GameWizard() {
   const [gate, setGate] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [going, setGoing] = useState<[string, string][]>([]);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const look = () => setGoing(Object.entries(openDrafts()).filter(([id]) => isOwn(id)).sort(([a], [b]) => (a < b ? 1 : -1)));
   useEffect(() => { setIdeas(freshGameIdeas()); setTried(gameTried()); look(); }, []);
 
@@ -98,11 +107,19 @@ export function GameWizard() {
     // A visitor gets one game from him.
     if (gameTried() && (guest ?? !(await getAccountUser().catch(() => null)))) return setGate(text);
     setSaid(null);
+    // Looked at before he's paid, and not after.
+    if (!roomFor(GAME_ROOM)) return setSaid({ you: text, title: "There's no room left on this device", line: "Delete a game you don't need, then ask me again." });
     const { game, said: now } = await wish(text);
     if (!game) return setSaid(now);
     const { name, about, design } = game, id = keepOwn({ name, about, design });
-    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now })) return void toast.error("There's no room left on this device for another game. Delete one you don't need.");
-    void navigate({ to: "/make", search: { template: id } });
+    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now })) {
+      if (id) dropOwn(id);
+      return void toast.error("There's no room left on this device for another game. Delete one you don't need.");
+    }
+    if (guest !== false && !(await getAccountUser().catch(() => null))) setGameTried();
+    const open = () => void navigate({ to: "/make", search: { template: id } });
+    // They went on to something else meanwhile. It waits on Create.
+    if (here.current) open(); else toast.message(`The Wizard made ${name}`, { duration: 10_000, action: { label: "Open it", onClick: open } });
   };
   // Back with an account: he makes what they asked for.
   useEffect(() => {
