@@ -32,6 +32,8 @@ export interface Piece {
   face?: number;
   /** Which square of a piece on more than one square this is: see big.ts. Left out for any other piece. */
   part?: number;
+  /** Its armor broke, on every side and for good. Left out for any other piece. */
+  cracked?: true;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -177,6 +179,8 @@ export type MoveKind =
   | "teamCastle" | "teamThrow"
   /** Turns to face another way (`face`) where it stands. */
   | "rotate"
+  /** Attacks from where it stands to break the armor of what's on `to`, and takes nothing: see `cracks`. */
+  | "crack"
   /** Lands behind the enemy it takes, which stood on `epCapture`. */
   | "jumpTake";
 
@@ -233,6 +237,8 @@ export interface Move {
   cells?: Square[];
   /** What else it landed on, besides `captured`. */
   took?: { square: Square; piece: Piece }[];
+  /** The pieces whose armor breaks with this attack, in place of being taken. */
+  cracks?: { square: Square; piece: Piece }[];
   /** The way a piece faces after this move: the one that moved or turned, or the one that changed sides. Left
    *  out for whatever always faces the other side. */
   face?: number;

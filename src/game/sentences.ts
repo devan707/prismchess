@@ -166,8 +166,10 @@ const squaresOpt = (far: string): Opt => { const n = +far.replace("x", ""); retu
 const armorPart = (v: Line["v"]): PartInfo | undefined => {
   if (v.gain === "far") return undefined;
   const now = v.sides ?? "", sides: readonly Side[] = sidesOf({ gain: v.gain as Power["gain"], ...(now ? { sides: now } : {}) }), words = sidesInWords(sides).trim() || "from any side";
-  return { ask: "From which sides?", sides: v.gain === "front" ? 3 : 4, options: [o(now, words, words)] };
+  return { ask: "From which sides?", sides: v.gain === "front" && v.strong !== "once" ? 3 : 4, options: [o(now, words, words)] };
 };
+/** Only its own armor can break, and only where it can't be taken. */
+const canBreak = (v: Line["v"]) => v.gain === "front" && v.who === "self";
 const armorOpts = [o("front", "can't be taken", "Can't be taken"), o("shot", "can't be shot", "Can't be shot")];
 /** The sides a line of armor is set to. */
 export const armoredSides = (l: Line): readonly Side[] => sidesOf({ gain: l.v.gain as Power["gain"], ...(l.v.sides ? { sides: l.v.sides } : {}) });
@@ -343,10 +345,11 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   },
   guard: {
     name: "Armor", line: "Safe from the sides you pick, or from shots", first: "gain",
-    start: { who: "self", gain: "front" },
-    say: (v, open) => ["who", " ", "gain", ...armorSay(v, open), "."],
+    start: { who: "self", gain: "front", strong: "holds" },
+    say: (v, open) => ["who", " ", "gain", ...armorSay(v, open), ...(canBreak(v) && (open || v.strong === "once") ? [". Its armor ", "strong"] : []), "."],
     part: (part, v) => ({
       sides: armorPart(v),
+      strong: canBreak(v) ? { ask: "How strong is it?", options: [o("holds", "never breaks", "Never breaks"), o("once", "breaks after one hit, and that hit takes nothing", "Breaks after one hit")] } : undefined,
       gain: { ask: "What does it do?", options: [
         ...armorOpts,
         ...(v.who === "self" ? [] : [o("far", "shoot 1 square further", "Shoot 1 further")]),
@@ -439,7 +442,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay" }, guard: { strong: "holds" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -491,7 +494,8 @@ export function tidy(l: Line): Line {
   if (l.k === "attack" && v.when === "hit" && v.hit !== "taker") v.hit = "self";
   if (l.k === "attack" && v.when !== "hit" && v.hit === "taker") v.hit = "one";
   if (l.k === "guard" || l.k === "boost") {
-    const sides = v.sides ? sidesText(v.gain, sidesIn(v.sides)) : undefined;
+    if (l.k === "guard") { if (canBreak(v)) v.strong ??= "holds"; else delete v.strong; }
+    const sides = v.sides ? sidesText(v.gain, sidesIn(v.sides), v.strong === "once") : undefined;
     if (sides) v.sides = sides; else delete v.sides;
   }
   if (l.k === "stand" && v.n === "on") { v.from = "on"; v.n = "2"; }
@@ -665,7 +669,7 @@ export function powerFrom(l: Line): Power | undefined {
       return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), ...(v.far === "each" ? { reach: "next", ...ring(v) } : reach(v.far)), ...rest(v), ...when(v), ...(v.with === "yes" && canGift(v) ? { gifts: true as const } : {}) };
     case "magic":
       return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), ...reach(v.far), ...rest(v), ...when(v), ...((v.does === "freeze" || v.does === "shield") && v.turns && v.turns !== "2" ? { turns: +v.turns } : {}) };
-    case "guard": return { does: "boost", ...STILL, ...(v.who === "mine" ? {} : { whose: v.who as "self" | "both" }), gain: v.gain as Power["gain"], ...armorSides(v) };
+    case "guard": return { does: "boost", ...STILL, ...(v.who === "mine" ? {} : { whose: v.who as "self" | "both" }), gain: v.gain as Power["gain"], ...armorSides(v), ...(canBreak(v) && v.strong === "once" ? { breaks: true as const } : {}) };
     case "again": return { does: "again", reach: "next", ...rest(v), ...when(v), ...(v.next === "take" ? { only: "take" as const } : {}) };
     case "team":
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
@@ -812,7 +816,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "along":
       case "mirror": return line("team", { then: p.does, who, ...(p.all ? { many: "all" } : {}), ...(p.near ? { room: "near" } : {}) });
       case "door": return line("block", { who: "foes" });
-      case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) }) : line("boost", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) });
+      case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain!, ...(p.breaks ? { strong: "once" } : {}), ...(p.sides ? { sides: p.sides } : {}) }) : line("boost", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) });
     }
   })();
   return made && samePower(powerFrom(made), p) ? made : { k: "kept", v: {}, raw: p };

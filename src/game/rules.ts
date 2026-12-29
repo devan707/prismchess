@@ -1,7 +1,7 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
 import { joinBodies } from "./big";
 import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
-import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
+import { allLegalMoves, applyMoveToState, hasGone, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
 import { buildRegistry } from "./pieces";
 import { abilitiesOf, freshPiece, lostPieces } from "./powers";
 import { crowned, ruledWinner, rulesAtStart, type RuledEnd } from "./game-rules";
@@ -114,7 +114,7 @@ export function positionKey(s: GameState): string {
 
   const wide = SIDEWAYS;
   for (const color of ["w", "b"] as Color[]) {
-    if (history.some((m) => m.piece.color === color && m.piece.id === "K")) continue;
+    if (history.some((m) => m.piece.color === color && m.piece.id === "K" && hasGone(m))) continue;
     const juggMoved = history.some((m) => m.piece.color === color && m.piece.id === "J");
     for (const k of findRoyals(s, color)) {
       if (board[k.r][k.c]!.id !== "K") continue;
@@ -122,7 +122,7 @@ export function positionKey(s: GameState): string {
       for (const { r, c, p } of lane) {
         if (p?.color !== color) continue;
         const rook = p.id === "R" &&
-          !history.some((m) => m.piece.id === "R" && m.piece.color === color && m.from?.r === r && m.from.c === c);
+          !history.some((m) => m.piece.id === "R" && m.piece.color === color && hasGone(m) && m.from?.r === r && m.from.c === c);
         if (rook || (p.id === "J" && !juggMoved)) rights.push(`${r},${c}`);
       }
     }
@@ -136,7 +136,7 @@ export function positionKey(s: GameState): string {
         if (castles || registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
           if (untouched(s, { r, c })) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}${p.face !== undefined ? `>${p.face}` : ""}${p.part ? `#${p.part}` : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}${p.face !== undefined ? `>${p.face}` : ""}${p.part ? `#${p.part}` : ""}${p.cracked ? "%" : ""}`;
       })
       .join(","),
   );

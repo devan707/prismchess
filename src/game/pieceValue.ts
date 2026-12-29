@@ -115,7 +115,7 @@ export function traitPoints(def: PieceDef, p: Power): number {
     case "dash": return Math.max(0.5, (waysWorth(p.options!) * usesOf(p)) / powerUses(1));
     case "boost": {
       const usual = p.gain === "front" ? 1 : p.gain === "shot" ? 4 : 0;
-      return (p.whose === "self" ? 0.7 : 1.5) * (usual ? (1 + sidesOf(p).length) / (1 + usual) : 1);
+      return (p.whose === "self" ? 0.7 : 1.5) * (usual ? (1 + sidesOf(p).length) / (1 + usual) : 1) * (p.breaks ? 0.7 : 1);
     }
     case "burst": return p.hits === "one" ? 1 : 1.5;
     case "again": return (p.only ? 0.35 : 0.9) * usesOf(p);
