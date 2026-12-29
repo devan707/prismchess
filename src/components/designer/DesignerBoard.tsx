@@ -1,10 +1,12 @@
+import { useRef } from "react";
 import type { Color, Design, PieceDef, PieceId, Placement, Square } from "@/game/types";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
 import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
 import { juggernautPose } from "@/components/chess/juggernautPose";
 import { juggernautPairs } from "@/game/juggernautPairs";
-import { squareStyle, useLooks } from "@/looks/context";
+import { goneAt } from "@/game/squares";
+import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 
 interface Props {
   design: Design;
@@ -15,11 +17,36 @@ interface Props {
   onSelectSquare: (sq: Square | null) => void;
   /** Pieces can be tapped but not dragged. */
   still?: boolean;
+  /** Set while the maker cuts squares out: a tap or a stroke over the board does that and nothing else. */
+  onCut?: (cells: Square[], gone: boolean) => void;
 }
 
-export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSelectSquare, still }: Props) {
+export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSelectSquare, still, onCut }: Props) {
   const { board: theme } = useLooks();
   const { rows, cols } = design;
+  const gone = goneAt(design);
+  const shaped = !!design.squares?.length;
+  const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
+  // A stroke does one thing: it cuts, or it brings back, as its first square did.
+  const stroke = useRef<{ gone: boolean; r: number; c: number } | null>(null);
+  const cutUnder = (e: React.PointerEvent<HTMLDivElement>, start: boolean) => {
+    if (!onCut || (!start && !stroke.current)) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const c = Math.floor(((e.clientX - box.left) / box.width) * cols);
+    const r = rows - 1 - Math.floor(((e.clientY - box.top) / box.height) * rows);
+    if (!(r >= 0 && r < rows && c >= 0 && c < cols)) return;
+    const from = start ? { gone: !gone(r, c), r, c } : stroke.current!;
+    if (!start && from.r === r && from.c === c) return;
+    stroke.current = { gone: from.gone, r, c };
+    // A quick finger skips squares, so everything on the way counts too.
+    const far = Math.max(Math.abs(r - from.r), Math.abs(c - from.c), 1);
+    const cells: Square[] = [];
+    for (let k = start ? 0 : 1; k <= (start ? 0 : far); k++) {
+      const sq = { r: Math.round(from.r + ((r - from.r) * k) / far), c: Math.round(from.c + ((c - from.c) * k) / far) };
+      if (gone(sq.r, sq.c) !== from.gone) cells.push(sq);
+    }
+    if (cells.length) onCut(cells, from.gone);
+  };
   const grid: (Placement | null)[][] = Array.from({ length: rows }, () => Array(cols).fill(null));
   for (const p of design.placements) {
     if (p.r >= 0 && p.r < rows && p.c >= 0 && p.c < cols) grid[p.r][p.c] = p;
@@ -52,7 +79,12 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
 
   return (
     <div
-      className="grid w-full max-w-[min(92vw,640px)] rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border"
+      data-board
+      className={`grid w-full max-w-[min(92vw,640px)] overflow-hidden ${shaped ? "rounded-lg" : "rounded-2xl shadow-2xl ring-1 ring-border"} ${onCut ? "touch-none select-none" : ""}`}
+      onPointerDown={(e) => { if (onCut) { e.currentTarget.setPointerCapture(e.pointerId); cutUnder(e, true); } }}
+      onPointerMove={(e) => cutUnder(e, false)}
+      onPointerUp={() => { stroke.current = null; }}
+      onPointerCancel={() => { stroke.current = null; }}
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -63,6 +95,12 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
     >
       {rowOrder.map((r) =>
         colOrder.map((c) => {
+          if (gone(r, c)) {
+            // While cutting, a dashed square shows where one can come back.
+            return onCut
+              ? <div key={`${r}-${c}`} className="border border-dashed border-muted-foreground/50" />
+              : <div key={`${r}-${c}`} style={gapStyle(real(r + 1, c))} />;
+          }
           const light = (r + c) % 2 === 1;
           const placement = grid[r][c];
           const def = placement ? (registry[placement.pieceId] ?? PIECE_LIBRARY[placement.pieceId]) : undefined;
@@ -72,14 +110,14 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
             <div
               key={`${r}-${c}`}
               className={`relative flex items-center justify-center select-none cursor-pointer ${isSelected ? "ring-2 ring-inset ring-primary z-10" : ""}`}
-              style={squareStyle(theme, light)}
+              style={{ ...squareStyle(theme, light), ...(shaped && !isSelected ? edgeStyle(r, c, real) : null) }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, { r, c })}
-              onClick={() => handleClick({ r, c })}
+              onClick={onCut ? undefined : () => handleClick({ r, c })}
             >
               {placement && def && (
                 <span
-                  draggable={!still}
+                  draggable={!still && !onCut}
                   onDragStart={(e) => {
                     e.dataTransfer.setData("application/x-piece", `${placement.pieceId}|${placement.color}`);
                     e.dataTransfer.effectAllowed = "move";

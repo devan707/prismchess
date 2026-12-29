@@ -64,6 +64,8 @@ export function boardCode(design: Design): string {
     p.royal,
     p.facesForward,
     p.immobile,
+    ...(p.power || p.promotes ? [p.power, p.promotes] : []),
+    ...(p.abilities?.length || p.falls || p.turnsOnly ? [p.abilities, p.falls, p.turnsOnly] : []),
   ]);
   const text = JSON.stringify(
     [
@@ -72,6 +74,7 @@ export function boardCode(design: Design): string {
       design.placements.map((p) => `${p.color}${p.pieceId}${p.r},${p.c}`).sort(),
       design.reserves,
       rules,
+      ...(design.squares?.length ? [design.squares] : []),
     ],
     inOrder,
   );

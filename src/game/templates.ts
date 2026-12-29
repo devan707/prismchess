@@ -196,6 +196,12 @@ export function ownMovesFrom(slot: Slot): PieceDef {
     fx: def.fx,
     options: def.options ?? NORMAL_MOVES[def.id] ?? NORMAL_MOVES[like.id],
     rangedCapture: def.rangedCapture,
+    ...(def.power ? { power: def.power } : {}),
+    ...(def.abilities?.length ? { abilities: def.abilities } : {}),
+    ...(def.falls ? { falls: def.falls } : {}),
+    ...(def.turnsOnly ? { turnsOnly: def.turnsOnly } : {}),
+    // A Pawn still turns into something at the far end.
+    ...(def.promotes || def.id === "P" ? { promotes: def.promotes ?? ["Q", "R", "B", "N"] } : {}),
     pointsOverride: def.pointsOverride,
     ...("__rangedSource" in def ? { __rangedSource: def.__rangedSource } : {}),
   } as PieceDef;
@@ -208,7 +214,7 @@ export const lostCastling = (design: Design, base: Design) => canCastle(base) &&
 
 /** Pawns that no longer turn into another piece at the far end. */
 export const lostPromotion = (slot: Slot) =>
-  slot.was.some((d) => PAWNS.includes(d.id)) && !PAWNS.includes(slot.id);
+  slot.was.some((d) => PAWNS.includes(d.id)) && !PAWNS.includes(slot.id) && !slot.def.promotes?.length;
 
 const several = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 

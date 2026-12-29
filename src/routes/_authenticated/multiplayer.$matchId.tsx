@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
 import { PageBar } from "@/components/shell/PageBar";
 import { ask, askText } from "@/components/ui/ask";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultPicture } from "@/components/chess/ResultPicture";
 import { Board } from "@/components/chess/Board";
@@ -14,6 +15,7 @@ import { EndTool, type Way } from "@/components/chess/EndTool";
 import { LastMoves, LastMovesSwitch } from "@/components/chess/LastMoves";
 import { TapHint, usePieceHint } from "@/hooks/usePieceHint";
 import { GameReview } from "@/components/chess/review/GameReview";
+import { choiceTitle } from "@/game/choose";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { MoveHistory } from "@/components/chess/MoveHistory";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
@@ -43,6 +45,11 @@ import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
 import { FirstGame } from "@/components/prompts/FirstGame";
 import { AfterGame } from "@/components/social/AfterGame";
+import { MomentShared, ShareMoment, type Shown } from "@/components/social/ShareMoment";
+import { useMoments } from "@/hooks/useMoments";
+import { clipStart, statesOf } from "@/game/moments";
+import { momentTitle } from "@/lib/moment-words";
+import { mayShareMoment } from "@/lib/moments.functions";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { hostedGame } from "@/lib/share-ask";
 import { YourMove } from "@/components/prompts/YourMove";
@@ -226,7 +233,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const {
     match, state, status, terminal, myColor, amPlayer, letGo, events, catchUp, cutOff,
     tryMove, tryDrop, legalFor, legalDropSquares, selectedDrop, setSelectedDrop,
-    pendingPromotion, promotionOptions, confirmPromotion, cancelPromotion,
+    pendingPromotion, confirmPromotion, cancelPromotion,
     incomingDrawOffer, myPendingDrawOffer, drawDeclined, sendDrawOffer, respondToDraw,
     incomingRematchOffer, myPendingRematchOffer, rematchNewMatchId, rematchDeclined,
     sendRematchOffer, respondToRematch,
@@ -401,6 +408,25 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   const firstGame = useReminder("first-game", finished && !playingAsGuest);
   // Rating the game comes before that.
   const [aboutGame, setAboutGame] = useState(false);
+  // An awesome moment comes before both, when the game ended while they were here. Until it's over
+  // nothing is said about one: it would tell them how good a move was. Undefined while looking.
+  const { best } = useMoments(state, match.design, myColor, amPlayer && !playingAsGuest);
+  const [moment, setMoment] = useState<(Shown & { own: boolean }) | null | undefined>(initialMatch.status === "finished" || playingAsGuest ? null : undefined);
+  const [momentPost, setMomentPost] = useState<{ topicId: string; title: string } | null>(null);
+  const lookBack = useRef<() => Promise<void>>(async () => {});
+  lookBack.current = async () => {
+    const it = best();
+    const may = it && await mayShareMoment({ data: { source: "multiplayer", id: matchId } }).catch(() => null);
+    if (!it || !may) return setMoment(null);
+    const moves = state.history.slice(0, it.ply);
+    setMoment({ moment: it, design: match.design, moves, from: clipStart(statesOf(match.design, moves), it), side: myColor, pieces: state.registry, own: may.own });
+  };
+  useEffect(() => {
+    if (!finished || moment !== undefined) return;
+    const t = setTimeout(() => void lookBack.current(), 1500); // the last move is still arriving
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the game ends
+  }, [finished]);
 
   // Ratings are only for finished games: during play they would be cheating.
   const standard = useMemo(() => isStandardChess(match.design), [match.design]);
@@ -646,7 +672,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             humanColor={amPlayer ? myColor : "w"}
             flipped={flipped}
             legalFor={legalFor}
-            onMove={(f, t) => tryMove(f, t)}
+            onMove={tryMove}
             dropPiece={selectedDrop}
             dropTargets={selectedDrop ? legalDropSquares(selectedDrop) : []}
             onDrop={(id, to) => tryDrop(id, to)}
@@ -677,6 +703,22 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
             />
           )}
         </PlayerStrip>
+
+        {/* Over the page, like the end of a game against the computer: how it ended is further down. */}
+        {moment && (
+          <Dialog open onOpenChange={(open) => { if (!open) setMoment(null); }}>
+            <DialogContent aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()} className="max-w-sm p-4 sm:p-4">
+              <DialogTitle className="sr-only">An awesome moment</DialogTitle>
+              <ShareMoment
+                it={moment} own={moment.own} result={banner} game={async () => ({ source: "multiplayer", id: matchId })}
+                onDone={(id) => {
+                  if (id) { setMomentPost({ topicId: id, title: momentTitle(moment.moment.why, moment.pieces, null) }); toast.success("Your moment is in the feed."); }
+                  setMoment(null);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
 
         {match.status === "finished" && (
           <div className={`w-full board-width prism-panel overflow-hidden rounded-xl border text-center ${match.result === myColor ? "prism-edge" : ""}`}>
@@ -738,8 +780,9 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               <Button variant="outline" className="flex-1" onClick={() => navigate({ to: playingAsGuest ? "/" : "/multiplayer" })}>{playingAsGuest ? "See the games" : "Other games"}</Button>
             </div>
             {/* A guest is asked about an account below, and one thing at a time. */}
-            {amPlayer && !playingAsGuest && state.history.length > 0 && <AfterGame matchId={matchId} skip={!present && !aboutGame && !!firstGame.progress} onDone={() => setAboutGame(true)} />}
-            {amPlayer && !playingAsGuest && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
+            {momentPost && <MomentShared {...momentPost} />}
+            {amPlayer && !playingAsGuest && moment === null && state.history.length > 0 && <AfterGame matchId={matchId} skip={!present && !aboutGame && !!firstGame.progress} onDone={() => setAboutGame(true)} />}
+            {amPlayer && !playingAsGuest && moment === null && state.history.length > 0 && !present && !firstGame.progress && <ShareMineLine game={ownGame} />}
             </div>
           </div>
         )}
@@ -774,7 +817,8 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
       {pendingPromotion && (
         <PromotionDialog
           open
-          options={promotionOptions}
+          options={pendingPromotion.options}
+          title={choiceTitle(state, pendingPromotion)}
           registry={state.registry}
           color={myColor}
           onChoose={(p) => { confirmPromotion(p); cancelPromotion(); }}

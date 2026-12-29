@@ -5,6 +5,7 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
+import { isPowerMove } from "@/game/powers";
 import {
   captureFx,
   captureSound,
@@ -130,13 +131,68 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   const thud = lost.length ? captureSound(def) : undefined;
   let leaving: Exit | undefined;
 
-  if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
+  if (move.kind === "powerTake") {
+    // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
+    const pick = def?.fx?.shot ? shotFx(def) : "lightning";
+    const how = pickOr(FX[pick].exit);
+    if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
+  } else if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
     if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
-  } else if (move.kind === "portalSwap") {
+  } else if (move.kind === "powerFire" || move.kind === "volley") {
+    // One shot flies, and everything else it hits goes as it lands.
+    const pick = shotFx(def);
+    const how = pickOr(FX[pick].exit);
+    const own = lost.filter((l) => same(l.at, to) || (l.also && same(l.also, to)));
+    const lands = attack(plan, pick, from, to, own, how, thud);
+    leaving = how;
+    for (const l of lost) {
+      if (own.includes(l)) continue;
+      const late = lands + 40 * Math.hypot(l.at.r - to.r, l.at.c - to.c);
+      if (FX[pick].hit) plan.cues.push(sprite(FX[pick].hit!.sheet, l.at, Math.max(0, late - FX[pick].hit!.gone)));
+      leave(plan, [l], how, from, Math.max(1, late));
+    }
+  } else if (move.kind === "bite") {
+    const pick = def?.fx?.capture && def.fx.capture !== "none" ? captureFx(def) : "bolt";
+    const lands = attack(plan, pick, from, to, [], undefined, thud);
+    plan.motion[squareKey(from)] ??= { kind: "toss", delay: 0, ms: 240 };
+    for (const l of lost) plan.cues.push({ t: "ghost", ...l, ms: Math.max(1, lands), shrink: true });
+    plan.motion[squareKey(to)] = { kind: "grow", delay: lands, ms: 220 };
+  } else if (move.kind === "powerBecome") {
+    plan.cues.push(sprite("sparkle", to), { t: "ghost", piece: move.piece, at: to, ms: 220, shrink: true });
+    plan.sounds.push({ name: "sparkle", delay: 0 });
+    plan.motion[squareKey(to)] = { kind: "grow", delay: 200, ms: 240 };
+  } else if (move.kind === "teamCastle" && move.mate) {
+    const ms = slideMs(from, to);
+    plan.motion[squareKey(to)] = { kind: "slide", from, delay: 0, ms };
+    plan.sounds.push({ name: "move", delay: touch(ms) });
+  } else if (move.kind === "teamThrow" && move.mate) {
+    plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: 260 };
+    plan.motion[squareKey(to)] = { kind: "leap", from: move.mate.from, delay: 80, ms: 420 };
+    plan.sounds.push({ name: "move", delay: 400 });
+  } else if (move.kind === "portalSwap" || move.kind === "powerSwap" || move.kind === "powerTeleport") {
     swap(plan, prev, from, to);
-  } else if (move.kind === "necroRaise" || move.kind === "resurrect") {
+  } else if (move.kind === "powerFreeze") {
+    attack(plan, "ice", from, to, [], undefined, "frost");
+  } else if (move.kind === "powerTurn") {
+    // It stands there as it was until the magic reaches it.
+    const lands = attack(plan, "bolt", from, to, [], undefined, undefined);
+    if (move.target) plan.cues.push({ t: "ghost", piece: move.target, at: to, ms: lands, shrink: true });
+    plan.motion[squareKey(to)] = { kind: "grow", delay: lands, ms: 220 };
+  } else if (move.kind === "powerShield") {
+    plan.cues.push(sprite("sparkle", to));
+    plan.sounds.push({ name: "sparkle", delay: 0 });
+  } else if (move.kind === "powerBlast") {
+    leaving = pickOr("shatter");
+    const own = lost.filter((l) => same(l.at, from));
+    attack(plan, "explosion", from, from, own, leaving, thud);
+    for (const l of lost) {
+      if (same(l.at, from)) continue;
+      plan.cues.push(sprite("explosion", l.at, 90));
+      leave(plan, [l], leaving, from, 90 + FX.explosion.hit!.gone);
+    }
+  } else if (move.kind === "necroRaise" || move.kind === "resurrect" || isPowerMove(move)) {
     plan.sounds.push({ name: "raise", delay: 0 });
     plan.cues.push(sprite("raise", to));
     plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };
@@ -185,6 +241,16 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
       if (own && !own.lands) plan.sounds.push({ name: own.sound, delay: sets });
       else if (!takes) plan.sounds.push({ name: own?.sound ?? "move", delay: down });
     }
+  }
+
+  // A piece that goes along sets off with it, and what a taken piece leaves comes last.
+  if (move.mate && move.kind !== "teamThrow") {
+    const own = plan.motion[squareKey(to)];
+    plan.motion[squareKey(move.mate.to)] = { kind: "slide", from: move.mate.from, delay: own?.delay ?? 0, ms: slideMs(move.mate.from, move.mate.to) };
+  }
+  for (const { square } of move.leaves ?? []) {
+    const clear = Math.max(0, ...plan.cues.filter((c) => c.t === "ghost").map((c) => c.ms));
+    plan.motion[squareKey(square)] = { kind: "rise", delay: clear + 160, ms: 380 };
   }
 
   const gone = plan.cues.find((c) => c.t === "exit");
@@ -389,10 +455,10 @@ function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
       const was = at(prev, sq);
       if (!was) continue;
       const now = at(next, sq);
-      const hit =
+      const hit = move.blown?.some((b) => same(b.square, sq)) || (move.kind !== "powerBlast" && (
         (!!move.captured && move.kind !== "ep" && same(sq, move.to)) ||
         (!!move.partnerCaptured && !!move.partnerTo && same(sq, move.partnerTo)) ||
-        (was.color !== mine && (!now || (now.id !== was.id && now.color === mine)));
+        (was.color !== mine && (!now || (now.id !== was.id && now.color === mine)))));
       if (!hit) continue;
       // Two halves of a Juggernaut are one drawing.
       if (next.registry[was.id]?.special === "juggernaut") {

@@ -19,7 +19,7 @@ export function houseRules(checks: Pick<typeof CHECKS, "pictures" | "reports"> =
   return [
     { title: "Be kind.", text: "Argue about chess, not about people." },
     { title: "Keep it clean.", text: "Some players are kids. No sexual content, no hate, no slurs, nothing cruel." },
-    { title: "Share your own work.", text: "Post art and ideas you made or have the right to use. If you remix someone's game, credit them." },
+    { title: "Share your own work.", text: "Post art and ideas you made or have the right to use. Characters from movies, books and other games usually belong to someone else. If you remix someone's game, credit them." },
     { title: "Play fair.", text: "Don't use a chess engine against other people." },
     { title: "No spam.", text: "There are daily limits. You won't notice them unless you're a bot." },
     { title: "See something bad?", text: report.filter(Boolean).join(" ") },

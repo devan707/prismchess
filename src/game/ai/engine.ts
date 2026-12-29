@@ -76,7 +76,8 @@ export function requestMove(
     return Promise.resolve(chooseMove(state, difficulty));
   }
   const id = nextId++;
-  const safeState = JSON.parse(JSON.stringify(state)) as GameState;
+  // The board goes as it is: written out as text, a square that was cut out would come back as an empty one.
+  const safeState = { ...JSON.parse(JSON.stringify({ ...state, board: [] })), board: state.board } as GameState;
   const msg: WorkerRequest = {
     type: "search",
     id,

@@ -1,9 +1,11 @@
 import { STANDARD_ID } from "@/game/standard";
+import type { Score } from "@/lib/rating";
 import { questOf } from "@/quests/quests";
+import { realmOf } from "@/quests/realms";
 
 /** A game or piece as a post: something players like, talk about, play and share. */
 export interface Post {
-  /** A game or piece a player shared, or one of ours: a built-in game or a quest. */
+  /** A game or piece a player shared, or one of ours: a built-in game, a quest or a realm. */
   kind: "game" | "piece" | "builtin";
   id: string;
   /** Its name in an address. For one of ours that's its id. */
@@ -11,13 +13,19 @@ export interface Post {
   name: string;
 }
 
-export interface Counts { likes: number; comments: number; plays: number }
+export interface Counts {
+  likes: number;
+  comments: number;
+  plays: number;
+  /** What players gave it. Pieces don't have one. */
+  score?: Score;
+}
 
 export const postKey = (p: Pick<Post, "kind" | "id">) => `${p.kind}:${p.id}`;
 
 /** Its own page, with the comments. */
 export const pageOf = (p: Pick<Post, "kind" | "slug">) =>
-  p.kind === "game" ? `/g/${p.slug}` : p.kind === "piece" ? `/pieces/${p.slug}` : p.slug === STANDARD_ID ? "/chess" : `/${questOf(p.slug) ? "quests" : "v"}/${p.slug}`;
+  p.kind === "game" ? `/g/${p.slug}` : p.kind === "piece" ? `/pieces/${p.slug}` : p.slug === STANDARD_ID ? "/chess" : `/${questOf(p.slug) ? "quests" : realmOf(p.slug) ? "realms" : "v"}/${p.slug}`;
 
 export const gamePost = (g: { id: string; slug: string; name: string }): Post => ({ kind: "game", id: g.id, slug: g.slug, name: g.name });
 export const piecePost = (p: { id: string; slug: string; name: string }): Post => ({ kind: "piece", id: p.id, slug: p.slug, name: p.name });

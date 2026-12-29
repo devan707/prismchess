@@ -11,6 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { pageOf } from "@/lib/post";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Emailed } from "@/lib/player-message.server";
 
 type Ctx = { supabase: any; userId: string };
 
@@ -468,28 +469,30 @@ export const adminGetStats = createServerFn({ method: "GET" })
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "finished").gte("finished_at", since7),
-      sb.from("variant_play_stats").select("variant_key, total_plays").order("total_plays", { ascending: false }).limit(10),
+      // A game with a card shows the number on its card. The rest is what players tried on their own.
+      Promise.all([
+        sb.from("builtin_games").select("id, play_count").gt("play_count", 0),
+        sb.from("published_games").select("id, name, play_count").gt("play_count", 0).order("play_count", { ascending: false }).limit(10),
+        sb.from("variant_play_stats").select("variant_key, total_plays").not("variant_key", "like", "builtin:%").not("variant_key", "like", "published:%").order("total_plays", { ascending: false }).limit(10),
+      ]),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
     ]);
-    // A play is counted under a key: "builtin:mini-6", "published:<id>", "saved:<id>",
-    // "draft:8x8:32" for one tried from Create, or a bare id.
-    const { BUILTIN_GAMES } = await import("@/game/library");
-    const played: { variant_key: string | null; total_plays: number | null }[] = topVariants.data ?? [];
-    const idOf = (key: string | null) => (key ?? "").split(":").pop() ?? "";
-    const ids = played.map((v) => idOf(v.variant_key)).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-    const shared = ids.length ? (await sb.from("published_games").select("id, name").in("id", ids)).data ?? [] : [] as { id: string; name: string }[];
-    const nameOf = (key: string | null) => {
-      const id = idOf(key);
-      return shared.find((g: { id: string; name: string }) => g.id === id)?.name
-        ?? BUILTIN_GAMES.find((g) => g.id === id)?.name
-        ?? (key?.startsWith("draft:") ? `Unfinished ${key.split(":")[1]?.replace("x", "×")} games` : key?.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(id) ? "A game no longer shared" : id);
-    };
+    // Those are kept under a key: "saved:<id>", "draft:8x8:32" for one tried from Create, or a bare id.
+    const { oursOf } = await import("@/lib/ours");
+    const [ours, shared, tried] = topVariants;
+    const nameOf = (key: string) =>
+      key.startsWith("draft:") ? `Unfinished ${key.split(":")[1]?.replace("x", "×")} games` : key.startsWith("saved:") ? "A player's own game" : /^[0-9a-f-]{36}$/i.test(key) ? "A game no longer shared" : key;
+    const played = [
+      ...(ours.data ?? []).map((g) => ({ key: `builtin:${g.id}`, name: oursOf(g.id)?.name ?? g.id, plays: g.play_count })),
+      ...(shared.data ?? []).map((g) => ({ key: `published:${g.id}`, name: g.name, plays: g.play_count })),
+      ...((tried.data ?? []) as { variant_key: string | null; total_plays: number | null }[]).map((v) => ({ key: v.variant_key ?? "", name: nameOf(v.variant_key ?? ""), plays: v.total_plays ?? 0 })),
+    ].sort((a, b) => b.plays - a.plays).slice(0, 10);
     return {
       users: users.count ?? 0,
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,
-      topVariants: played.map((v) => ({ key: v.variant_key ?? "", name: nameOf(v.variant_key), plays: v.total_plays ?? 0 })),
+      topVariants: played,
       topPieces: topPieces.data ?? [],
     };
   });
@@ -560,24 +563,27 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     // Players never see admin_note itself. They get it as a message they can
     // answer, and in full under their bell.
+    let emailed: Emailed | null = null;
     if (data.adminNote) {
-      const { messagePlayer } = await import("./player-message.server");
+      const { messagePlayer, emailAnswer } = await import("./player-message.server");
       const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
       const piece = request.piece as { name: string; slug: string } | null;
+      const title = piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request";
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",
-        title: piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request",
+        title,
         body: data.adminNote,
         link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
       });
       if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
+      emailed = await emailAnswer({ subject: title, body: data.adminNote, threadId }, request.author_id);
     }
     await log(context, "ability_request.resolve", "ability_request", data.requestId, {
       status: data.status,
       adminNote: data.adminNote ?? null,
     });
-    return { ok: true };
+    return { ok: true, emailed };
   });
 
 // ─── Content library (pieces & variants) ───────────────────────────────────

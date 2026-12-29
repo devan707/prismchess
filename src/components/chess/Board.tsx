@@ -1,21 +1,29 @@
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GameState, MoveTarget, Piece, PieceId, Square } from "@/game/types";
+import type { GameState, Move, MoveTarget, Piece, PieceId, Square } from "@/game/types";
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPose } from "./juggernautPose";
+import { EndTurn, PieceState, PowerSign, PowerSwitch, readyButtons } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
-import { findRoyals } from "@/game/board";
+import { FILES, findRoyals } from "@/game/board";
 import { lookAt } from "@/game/look";
-import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, prismForbids } from "@/game/moves";
-import { squareStyle, useLooks } from "@/looks/context";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, tooLate } from "@/game/moves";
+import { abilitiesOf, isAction, POWERS, type Action } from "@/game/powers";
+import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
 import { useMoveFx } from "@/fx/useMoveFx";
 
 /** Why nothing moves, said once at a time. */
 export const ONLY_LOOKING = "only-looking";
+
+/** A power has marks of its own: a piece it works on, and an empty square it can go to or fill. */
+type Marked = MoveTarget["kind"] | "power" | "bring";
+
+/** Says what to tap once a piece's power is picked. */
+const POWER = "power";
 
 /** One toast, however often someone taps elsewhere between two steps. */
 const SECOND_STEP = "second-step";
@@ -29,7 +37,8 @@ interface BoardProps {
   /** No sounds: this is a second look at a game that has its own board. */
   quiet?: boolean;
   legalFor: (sq: Square | null) => MoveTarget[];
-  onMove: (from: Square, to: Square) => boolean;
+  /** With `power`, the piece uses that ability there instead of moving: its place in `abilitiesOf`. */
+  onMove: (from: Square, to: Square, power?: number) => boolean;
   /** Currently-selected drop piece (renders legal-drop indicators). */
   dropPiece?: PieceId | null;
   dropTargets?: Square[];
@@ -60,6 +69,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   // Set while the selected piece is only being looked at. It stays that way when the turn
   // comes, so a tap meant for looking is never a move.
   const [looked, setLooked] = useState<Piece | null>(null);
+  // The piece in hand is about to use this ability, so the board shows that and not its moves.
+  const [powerOn, setPowerOn] = useState<number | null>(null);
+  useEffect(() => { setPowerOn(null); toast.dismiss(POWER); }, [selected, state]);
   const looksOnly = !!disabled && explore !== undefined;
   const looking = !!selected && !!looked;
 
@@ -106,9 +118,35 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const selectedPieceForInspect = selected ? state.board[selected.r][selected.c] : null;
   const isEnemyInspect = !!selectedPieceForInspect && selectedPieceForInspect.color !== humanColor;
   const lookTargets = useMemo(() => (looked && selected ? lookAt(state, selected) : null), [state, selected, looked]);
-  const selectedTargets = lookTargets
+  const registry = state.registry;
+  const abilities = useMemo(
+    () => (selectedPieceForInspect && !disabled && !looking && !state.pendingHand && !isEnemyInspect && selectedPieceForInspect.color === state.turn
+      ? readyButtons(selectedPieceForInspect, registry).filter(({ i }) => !tooLate(state, selected!, i)) : []),
+    [state, selected, selectedPieceForInspect, disabled, looking, state.pendingHand, isEnemyInspect, state.turn, registry],
+  );
+  // An ability that comes in the same turn as a move: which one it is, while the turn waits for it.
+  const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 ? state.pendingUse! : null;
+  const marksFor = (moves: Move[]) => moves.flatMap((m) =>
+    // Everything that a blast takes is marked, and any of those squares sets it off.
+    (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }]).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
+  const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
+    () => (usesNow !== null ? marksFor(legalMovesFrom(state, state.pendingHand!).filter((m) => m.kind !== "handPass"))
+      : powerOn !== null && selected ? marksFor(powerMovesFrom(state, selected, powerOn)) : []),
+    [powerOn, usesNow, selected, state],
+  );
+  const abilityOf = (sq: Square | null, i: number | null) => (sq && i !== null ? abilitiesOf(registry[state.board[sq.r]?.[sq.c]?.id ?? ""])[i] as Action | undefined : undefined);
+  const pickPower = (i: number) => {
+    if (powerOn !== null) { toast.dismiss(POWER); setPowerOn(null); return; }
+    const moves = powerMovesFrom(state, selected!, i);
+    const { ask, none, on } = POWERS[abilityOf(selected, i)!.does];
+    // Nothing to tap when the only question is what it turns into.
+    if (on === "itself" && moves.length > 1) { if (onMove(selected!, selected!, i)) setSelected(null); return; }
+    toast.message(moves.length ? ask : none, { id: POWER });
+    if (moves.length) setPowerOn(i);
+  };
+  const selectedTargets = powerOn !== null || (usesNow !== null && !looked) ? powerTargets : lookTargets
     ?? (isEnemyInspect && selected ? moveTargetsFrom(state, selected, false) : legalFor(selected ?? dragFrom));
-  const targetKindBySquare = new Map(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
+  const targetKindBySquare = new Map<string, Marked>(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const walkToo = new Map(selectedTargets.map((t) => [squareKey(t.square), t.walks]));
   const last = state.history[state.history.length - 1];
   const taken = new Set(state.taken?.map((t) => squareKey(t.square)));
@@ -263,6 +301,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const nr = r + dr, nc = c + dc;
           if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
           const o = state.board[nr][nc];
+          if (o === undefined) continue; // cut out of the board
           if (o && state.registry[o.id]?.special === "prism") continue;
           prismAura.add(`${nr},${nc}`);
         }
@@ -277,7 +316,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const saidStep = useRef(false);
   const sayStep = () => {
     saidStep.current = true;
-    toast.message(staying ? "Make your second move, or tap the same square to stay." : "Make your second move.", { id: SECOND_STEP });
+    const use = abilityOf(pendingHand, usesNow);
+    toast.message(use && isAction(use) ? `${POWERS[use.does].ask.replace(/\.$/, "")}, or end your turn.`
+      : staying ? "Make your second move, or tap the same square to stay." : "Make your second move.", { id: SECOND_STEP });
   };
   const latestSay = useRef(sayStep);
   latestSay.current = sayStep;
@@ -302,6 +343,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     }
   };
 
+  /** A blast starts from the piece itself, whichever of its squares they tap. */
+  const squareOf = (from: Square, i: number, sq: Square) =>
+    POWERS[abilityOf(from, i)!.does].on === "around" && targetKindBySquare.has(squareKey(sq)) ? from : sq;
+
   const handleSquareClick = (sq: Square) => {
     if (disabled) {
       if (looksOnly) look(sq);
@@ -318,7 +363,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     }
     if (owesStep) {
       // The turn isn't over, so nothing else can move. Its own square means staying there.
-      if (onMove(pendingHand, sq)) {
+      const stays = pendingHand.r === sq.r && pendingHand.c === sq.c;
+      const does = usesNow !== null && targetKindBySquare.has(squareKey(sq));
+      if (does ? onMove(pendingHand, squareOf(pendingHand, usesNow!, sq), usesNow!) : (usesNow === null || stays) && onMove(pendingHand, sq)) {
         setSelected(null);
       } else {
         setSelected({ ...pendingHand });
@@ -341,7 +388,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           if (ok) { setSelected(null); return; }
         }
       }
-      if (selected.r === sq.r && selected.c === sq.c) {
+      if (selected.r === sq.r && selected.c === sq.c && !(powerOn !== null && targetKindBySquare.has(squareKey(sq)))) {
         setSelected(null);
         return;
       }
@@ -349,8 +396,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
       if (selectedPartner && selectedPartner.r === sq.r && selectedPartner.c === sq.c) {
         setSelected(sq); return;
       }
-      const ok = onMove(selected, sq);
+      const ok = powerOn === null ? onMove(selected, sq) : onMove(selected, squareOf(selected, powerOn, sq), powerOn);
       if (ok) { setSelected(null); return; }
+      if (powerOn !== null) { setPowerOn(null); toast.dismiss(POWER); return; }
       if (state.turn === humanColor && prismForbids(state, selected, sq)) {
         toast.message("Not allowed: the Prism would then change a piece's side and put your king in check.", { id: "prism-forbids" });
         return;
@@ -367,11 +415,17 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   };
 
+  // A square that was cut out of the board isn't there at all: nothing to see, nothing to tap.
+  const real = (r: number, c: number) => state.board[r]?.[c] !== undefined;
+  const shaped = state.board.some((row) => row.includes(undefined as never));
+  // The edge a color sits at, where the letters and numbers go: on the first square that's there.
+  const nearest = (list: number[], at: number, there: (i: number) => boolean) => (bottom === "w" ? list : list.slice().reverse()).find(there) === at;
+
   // Aspect ratio: cols / rows
   const grid = (
     <div
       data-looking={looking || undefined}
-      className="relative isolate grid w-full rounded-2xl overflow-hidden shadow-2xl ring-1 ring-border data-[looking]:[&>div>svg]:opacity-60"
+      className={`relative isolate grid w-full overflow-hidden data-[looking]:[&>div>svg]:opacity-60 ${shaped ? "rounded-lg" : "rounded-2xl shadow-2xl ring-1 ring-border"}`}
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -382,6 +436,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     >
       {displayRows.map((r) =>
         displayCols.map((c) => {
+          if (!real(r, c)) return <div key={`${r}-${c}`} aria-hidden style={gapStyle(real(turned ? r - 1 : r + 1, c))} />;
           const sq: Square = { r, c };
           const piece = state.board[r][c];
           const def = piece ? state.registry[piece.id] : undefined;
@@ -399,14 +454,15 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           //   RED ring   = an enemy it can take now (or that a Juggernaut would trample).
           //   PINK target = a shot could land here. It turns red with an enemy to hit.
           //           With a dot in it, the piece can also walk there.
-          //   PURPLE ring = a piece the Portal can trade places with.
-          let markerKind: MoveTarget["kind"] | null = null;
+          //   PURPLE ring = a piece the Portal can trade places with, or one a power works on.
+          //   PURPLE dot = an empty square where a power can bring in a piece, or take this one.
+          let markerKind: Marked | null = null;
           if (juggTrample) {
             markerKind = "capture";
           } else if (juggFoot) {
             markerKind = null; // juggernaut footprint paints its own overlay
           } else if (selectedPieceForInspect && selectedPieceForInspect.color === humanColor) {
-            if (showHints) markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
+            if (showHints || powerOn !== null || usesNow !== null) markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
           } else if (isEnemyInspect) {
             markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
           }
@@ -418,9 +474,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const isLast = last && (last.from && last.from.r === r && last.from.c === c) || (last && last.to.r === r && last.to.c === c);
           const isCheck = checkSquares.some((k) => k.r === r && k.c === c);
 
-          const showFile = (bottom === "w" ? r === 0 : r === rows - 1);
-          const showRank = (bottom === "w" ? c === 0 : c === cols - 1);
-          const fileLabel = "abcdefghijkl"[c];
+          const showFile = nearest(rowIndices, r, (i) => real(i, c));
+          const showRank = nearest(colIndices, c, (i) => real(r, i));
+          const fileLabel = FILES[c];
           const rankLabel = String(r + 1);
 
           return (
@@ -429,6 +485,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               className="relative flex items-center justify-center select-none cursor-pointer"
               style={{
                 ...squareStyle(theme, light),
+                ...(shaped ? edgeStyle(r, c, real, turned) : null),
                 fontSize: `${60 / cols}cqw`,
               }}
               onClick={() => handleSquareClick(sq)}
@@ -504,7 +561,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 />
               )}
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
-              {markerKind === "swap" && <MoveMark kind="swap" />}
+              {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
+              {markerKind === "bring" && <MoveMark kind="bring" />}
+              {piece && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}
+              {piece && <PieceState piece={piece} />}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
                   style={{ borderColor: "var(--color-board-legal)", boxShadow: "inset 0 0 0 2px var(--color-board-legal)" }} />
@@ -584,6 +644,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   return (
     <div className="relative w-full board-width">
       {grid}
+      {abilities.length > 0 && <PowerSwitch abilities={abilities} on={powerOn} onPick={pickPower} />}
+      {owesStep && usesNow !== null && <EndTurn onEnd={() => { if (onMove(pendingHand!, pendingHand!)) setSelected(null); }} />}
       <FxLayer runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} onDone={fx.done} />
     </div>
   );

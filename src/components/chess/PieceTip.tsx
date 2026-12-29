@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { Info } from "@/components/icons";
+import { Info, Sparkles } from "@/components/icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { HowItMoves } from "@/components/pieces/HowItMoves";
 import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
 import { inShort } from "@/game/explain";
+import { abilitiesOf, isAction, isSteady, POWERS, readyLine } from "@/game/powers";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Piece, PieceDef } from "@/game/types";
 import { getPiecePoints } from "@/game/pieceValue";
@@ -17,8 +18,15 @@ import { PieceById } from "./PieceGlyph";
 
 /** The one thing about it that no move shows: it shoots, or it works some magic. */
 function Gift({ id, def }: { id: string; def: PieceDef }) {
+  const does = [...new Set(abilitiesOf(def).flatMap((p) => (isAction(p) && !isSteady(p) ? [POWERS[p.does].short] : [])))];
+  if (does.length)
+    return (
+      <span className="flex items-center gap-1 font-normal">
+        <Sparkles aria-hidden className="h-4 w-4 text-[var(--color-board-magic)]" /> {does.join(", ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
+      </span>
+    );
   const diagram = PIECE_LIBRARY[id] ? buildDiagram(id) : null;
-  const shoots = diagram ? diagram.markers.some((m) => m.type === "s") : !!def.rangedCapture?.spec.leaps?.length;
+  const shoots = diagram ? diagram.markers.some((m) => m.type === "s") : !!def.rangedCapture?.spec.leaps?.length || abilitiesOf(def).some(isSteady);
   if (!shoots && !diagram?.magic) return null;
   return (
     <span className="flex items-center gap-1 font-normal">
@@ -38,6 +46,7 @@ function PieceCard({ piece, def, extra, className }: { piece: Piece; def: PieceD
   const worth = worthOf(piece, def);
   // The maker's own words. Ours are the lines.
   const story = PIECE_LIBRARY[piece.id] ? null : def.description;
+  const ready = readyLine(piece, def);
   return (
     <div className={cn("space-y-3", className)}>
       {PIECE_LIBRARY[piece.id] && buildDiagram(piece.id) ? (
@@ -47,6 +56,7 @@ function PieceCard({ piece, def, extra, className }: { piece: Piece; def: PieceD
           <PieceReachPreview def={def} size={9} />
         </div>
       )}
+      {ready && <p className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles aria-hidden className="h-4 w-4 text-[var(--color-board-magic)]" /> {ready}</p>}
       <HowItMoves def={def} extra={extra} />
       {story && <p className="text-sm">{story}</p>}
       {worth && <p className="text-sm">Worth {worth}.</p>}
@@ -104,7 +114,7 @@ export function PieceTip({
               <Gift id={piece.id} def={def} />
               {worth && !hint && <span className="font-normal text-muted-foreground">{worth}</span>}
             </span>
-            <span className="block truncate text-xs leading-4 text-muted-foreground">{inShort(def)}</span>
+            <span className="block truncate text-xs leading-4 text-muted-foreground">{readyLine(piece, def) ?? inShort(def)}</span>
           </span>
           {/* "Tap for more" gets the room that the piece leaves: all of it, only "more", or none. */}
           <span className={cn("flex h-7 min-w-7 flex-wrap items-center gap-x-1 overflow-hidden", hint ? "flex-1 flex-row-reverse" : "shrink-0")}>

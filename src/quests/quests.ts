@@ -1,4 +1,7 @@
 import cover from "@/assets/quests/dungeon-raid.webp";
+import escapeCover from "@/assets/quests/the-escape.webp";
+import gateCover from "@/assets/quests/the-gate.webp";
+import roadCover from "@/assets/quests/the-road.webp";
 import { badgeOf, type Badge } from "@/lib/badges";
 import type { Sharing } from "@/lib/social-store";
 
@@ -16,20 +19,54 @@ export interface Quest {
   /** One or two short sentences for its card. */
   line: string;
   cover: string;
+  /** What there is to win on each level, in one word. */
+  prize: string;
   /** The picture for a shared link, name included. */
   share: string;
   /** The levels it has, easiest first. Easy, Medium and Hard when it doesn't say. */
   levels?: readonly Level[];
+  /** It has story cards (frame/tales.js): always, or only for somebody who has won the quest named here. */
+  tale?: true | string;
 }
 
 export const QUESTS: Quest[] = [
+  {
+    id: "the-escape",
+    name: "The Escape",
+    line: "You wake up in a cell. Get your sword, free the Archer and get out.",
+    cover: escapeCover,
+    prize: "key",
+    share: "/covers/the-escape.jpg",
+    tale: true,
+  },
+  {
+    id: "the-road",
+    name: "The Road",
+    line: "The hounds are on your trail. Keep to the torchlight, and get everyone across the river.",
+    cover: roadCover,
+    prize: "shield",
+    share: "/covers/the-road.jpg",
+    tale: true,
+  },
+  {
+    id: "the-gate",
+    name: "The Gate",
+    line: "The dead guard the way into the mountain, and they won't stay down.",
+    cover: gateCover,
+    prize: "helm",
+    share: "/covers/the-gate.jpg",
+    tale: true,
+  },
   {
     id: "dungeon-raid",
     name: "Dungeon Raid",
     line: "Three heroes, one treasure. Steal it from the Lich King and get out alive.",
     cover,
+    prize: "chest",
     share: "/covers/dungeon-raid.jpg",
     levels: LEVELS,
+    // It was here before the story was, so it stays as it is for everybody who came straight to it.
+    tale: "the-gate",
   },
 ];
 
@@ -43,6 +80,30 @@ export const chestOf = (quest: string, level: Level): Badge => badgeOf(chestId(q
 /** The levels of this quest behind these badge ids. */
 export const levelsWon = (quest: string, badges: readonly string[]): Level[] =>
   levelsOf(quest).filter((l) => badges.includes(chestId(quest, l)));
+
+const wonHere = (quest: string) => `pc:won:${quest}`;
+/** A win counts for the story right away on this device, whatever becomes of its badge. */
+export function rememberWon(quest: string, level: Level) {
+  try {
+    const before = (localStorage.getItem(wonHere(quest)) ?? "").split(",");
+    localStorage.setItem(wonHere(quest), [...new Set([...before, level])].filter(Boolean).join());
+  } catch { /* storage blocked */ }
+}
+/** The badge ids this device saw being won, for when the account can't be reached. */
+export function badgesHere(): string[] {
+  try {
+    return QUESTS.flatMap((q) => {
+      const levels = (localStorage.getItem(wonHere(q.id)) ?? "").split(",");
+      return levelsOf(q.id).filter((l) => levels.includes(l)).map((l) => chestId(q.id, l));
+    });
+  } catch { return []; }
+}
+/** Does this player get the quest's story cards? */
+export function taleTold(quest: Quest, badges: readonly string[]): boolean {
+  if (typeof quest.tale !== "string") return !!quest.tale;
+  if (levelsWon(quest.tale, badges).length) return true;
+  try { return !!localStorage.getItem(wonHere(quest.tale)); } catch { return false; }
+}
 
 /** What the share box shows for a quest, or for a level somebody just won. It has no post, so the
  *  box leaves the forum out. */

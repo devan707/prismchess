@@ -7,7 +7,8 @@
  */
 import { FILES } from "../board";
 import { describePiece } from "../describe-piece";
-import { pieceLines } from "../explain";
+import { list, pieceLines } from "../explain";
+import { POWERS, powerOfMove } from "../powers";
 import type { Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
 import type { LookBack, Moment } from "./look-back";
 
@@ -29,11 +30,25 @@ export function sayMove(m: Move, registry: Registry): string {
   if (m.kind === "portalSwap") return `${from} swaps with the piece on ${at(m.to)}`;
   if (m.kind === "resurrect" || m.kind === "necroRaise")
     return `${from} raises a ${name(m.resurrectPieceId)} on ${at(m.to)}`;
+  const also = `${m.mate ? `, and the piece beside it goes from ${at(m.mate.from)} to ${at(m.mate.to)}` : ""}${m.leaves?.length ? `, which leaves a ${name(m.leaves[0].piece.id)} on ${at(m.leaves[0].square)}` : ""}`;
+  const hits = m.blown && m.kind !== "powerBlast" ? `, and ${list(m.blown.map((b) => `the ${name(b.piece.id)}`), "and")} as well` : "";
+  if (m.kind === "volley" || m.kind === "powerFire") return `${from} hits the ${name(m.captured?.id)} on ${at(m.to)}${hits}${also}`;
+  if (m.kind === "bite") return `${from} turns the ${name(m.captured?.id)} on ${at(m.to)} into a ${name(m.resurrectPieceId)} on its side`;
+  if (m.kind === "powerBecome") return `${from} turns into a ${name(m.promotion)}`;
+  if (m.kind === "teamCastle") return `${from} castles to ${at(m.to)}, with the piece from ${at(m.mate!.from)} on ${at(m.mate!.to)}`;
+  if (m.kind === "teamThrow") return `${from} throws the piece on ${at(m.mate!.from)} to ${at(m.to)}`;
+  const power = powerOfMove(m);
+  if (power === "blast") {
+    const lost = m.blown!.slice(1).map((b) => `the ${sideName(b.piece.color)} ${name(b.piece.id)}`);
+    return `${from} blows itself up${lost.length ? `, taking ${list(lost, "and")} along` : ""}`;
+  }
+  if (power === "teleport") return `${from} teleports to ${at(m.to)}`;
+  if (power) return `${from} uses its power to ${POWERS[power].verb} a ${name((m.captured ?? m.target)?.id ?? m.resurrectPieceId)} on ${at(m.to)}`;
   if (m.kind === "handPass") return `${who} stays on ${at(m.to)}`;
   const trampled = m.juggTrampled?.length
     ? `, trampling ${m.juggTrampled.map((p) => `the ${name(p.id)}`).join(" and ")}`
     : "";
-  return `${from} to ${at(m.to)}${took}${trampled}${m.promotion ? `, becoming a ${name(m.promotion)}` : ""}`;
+  return `${from} to ${at(m.to)}${took}${trampled}${m.promotion ? `, becoming a ${name(m.promotion)}` : ""}${m.shapeshiftTo ? `, turning into a ${name(m.shapeshiftTo)}` : ""}${also}`;
 }
 
 const outOf100 = (x: number) => Math.round(x * 100);
@@ -41,7 +56,7 @@ const outOf100 = (x: number) => Math.round(x * 100);
 /** How each piece in the game moves, for the coach. */
 export function piecesInWords(state: GameState): string {
   const ids = new Set(state.startingPieceIds ?? []);
-  for (const m of state.history) if (m.promotion) ids.add(m.promotion);
+  for (const m of state.history) for (const id of [m.promotion, m.resurrectPieceId, m.shapeshiftTo, ...(m.leaves ?? []).map((l) => l.piece.id)]) if (id) ids.add(id);
   return [...ids]
     .map((id) => state.registry[id])
     .filter((d): d is PieceDef => !!d)
@@ -113,9 +128,9 @@ export function plainReview(look: LookBack, state: GameState, human: Color): str
   return out.join("\n\n");
 }
 
-const SQUARE = /\b([a-l](?:1[0-2]|[1-9]))\b/g;
+const SQUARE = /\b([a-p](?:1[0-6]|[1-9]))\b/g;
 const JOURNEY =
-  /\b([a-l](?:1[0-2]|[1-9]))\b\s*(?:→|->|-|to|x|takes)\s*(?:the\s+\w+\s+on\s+)?\b([a-l](?:1[0-2]|[1-9]))\b/gi;
+  /\b([a-p](?:1[0-6]|[1-9]))\b\s*(?:→|->|-|to|x|takes)\s*(?:the\s+\w+\s+on\s+)?\b([a-p](?:1[0-6]|[1-9]))\b/gi;
 /** Claims nothing here can prove. */
 const TOO_SURE =
   /\b(balanced|unbeatable|perfect(?:ly)? play|solved|guarantee[ds]?|always wins?|always loses?|forced (?:win|loss|mate|checkmate))\b/i;

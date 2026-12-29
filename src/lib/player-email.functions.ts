@@ -27,14 +27,14 @@ export const joinEmailList = createServerFn({ method: "POST" })
       throw new Error("Please try again later.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { emailIsConfigured, emailLinkToken, sendEmail, APP_URL } = await import("./email.server");
+    const { newsEmailIsConfigured, emailLinkToken, sendEmail, APP_URL } = await import("./email.server");
     const { data: row, error } = await supabaseAdmin
       .from("email_subscribers")
       .upsert({ email: data.email }, { onConflict: "email" })
       .select("id, confirmed_at, unsubscribed_at")
       .single();
     if (error) throw new Error("Couldn't save that. Please try again.");
-    if (!emailIsConfigured()) return { sent: false };
+    if (!newsEmailIsConfigured()) return { sent: false };
     // Already on the list: say the same thing, so the form can't be used to look people up.
     if (row.confirmed_at && !row.unsubscribed_at) return { sent: true };
     try {
@@ -60,7 +60,7 @@ export const followEmailLink = createServerFn({ method: "POST" })
     return { action: await applyEmailLink(data.token) };
   });
 
-/** Counts a new game toward the makers of the public pieces and game in it.
+/** Counts a new game, or a raid in a quest, toward its card and the makers of what's in it.
  *  Works signed out too, since most games are played that way. */
 export const recordCreationPlays = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
@@ -76,28 +76,9 @@ export const recordCreationPlays = createServerFn({ method: "POST" })
     if (data.pieceDefIds.length === 0 && !data.gameId && !data.builtinId) return { ok: true };
     const { visitorMark, withinVisitorLimit } = await import("./rate-limit.server");
     if (!(await withinVisitorLimit("plays", 30, 3600))) return { ok: true };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { signedInUserId } = await import("./signed-in-user.server");
+    const { countPlay } = await import("./count-plays.server");
     const player = await signedInUserId();
-    // The number on the cards.
-    const { data: makers, error: counted } = await supabaseAdmin.rpc("count_play_for_makers", {
-      _who: player ?? visitorMark(), _player: player, _game_id: data.gameId, _builtin_id: data.builtinId ?? null, _piece_def_ids: data.pieceDefIds,
-    });
-    if (counted) console.warn("[plays] not counted:", counted.message);
-    if (makers?.length) {
-      const { refreshMaker } = await import("./levels.server");
-      for (const m of makers) {
-        const { error: untold } = await supabaseAdmin.rpc("notice_plays", { _maker: m.maker, _kind: m.kind, _name: m.name, _link: m.link });
-        if (untold) console.warn("[plays] notice failed:", untold.message);
-        await refreshMaker(m.maker).catch((e) => console.warn("[levels] not counted:", (e as Error).message));
-      }
-    }
-    if (data.pieceDefIds.length === 0 && !data.gameId) return { ok: true };
-    const { error } = await supabaseAdmin.rpc("record_creation_plays", {
-      _piece_def_ids: data.pieceDefIds,
-      _game_id: data.gameId,
-      _player: player,
-    });
-    if (error) throw new Error(error.message);
+    await countPlay({ who: player ?? visitorMark(), player, gameId: data.gameId, builtinId: data.builtinId ?? null, pieceDefIds: data.pieceDefIds });
     return { ok: true };
   });

@@ -1,11 +1,17 @@
 # Test copy only. Builds the game and runs it with made-up data. Not used by the real site.
 FROM oven/bun:1-debian AS build
 WORKDIR /app
+SHELL ["/bin/bash", "-c"]
 COPY package.json bun.lock ./
 RUN sed -i -E 's#"https://europe-west[0-9]-npm\.pkg\.dev/[^"]*"#""#' bun.lock && bun install --frozen-lockfile || bun install
 COPY . .
 ENV VITE_SUPABASE_URL=https://test-copy.invalid VITE_SUPABASE_PUBLISHABLE_KEY=test-copy VITE_SUPABASE_PROJECT_ID=test-copy
-RUN rm -f .env && bunx tsc --noEmit && bun test 2>&1 | tail -15; rm -f .env && bun run build
+RUN bunx tsc --noEmit 2>&1 | tail -20; test ${PIPESTATUS[0]} -eq 0 && echo TYPES-OK
+RUN rm -f .env && bun run build
+RUN bun test > /tmp/t.log 2>&1; grep -aE "\(fail\)|error:|Expected|Received" /tmp/t.log | head -40; tail -6 /tmp/t.log
+RUN REPO=/app FONTS=/app/testcopy/story/fonts/ bun testcopy/story/build.mjs /app/story.html
+RUN REPO=/app FONTS=/app/testcopy/story/fonts/ bun testcopy/story/yard.mjs /app/yard.html
+RUN REPO=/app FONTS=/app/testcopy/story/fonts/ bun testcopy/story/king.mjs /app/king.html
 RUN bunx vite build --config testcopy/angles/vite.config.mjs || echo "no direction check page"
 
 FROM postgrest/postgrest:v12.2.3 AS rest
@@ -18,5 +24,8 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY supabase/migrations ./supabase/migrations
 COPY testcopy ./testcopy
+COPY --from=build /app/story.html ./testcopy/story.html
+COPY --from=build /app/yard.html ./testcopy/yard.html
+COPY --from=build /app/king.html ./testcopy/king.html
 ENTRYPOINT []
 CMD ["bash", "testcopy/start.sh"]

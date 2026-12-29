@@ -23,13 +23,14 @@ const COLOR = {
 const line = (px: number) => `clamp(1.5px, calc(var(--square, 60px) * ${px / 40}), ${px}px)`;
 const INSET = "min(4px, calc(var(--square, 60px) * 0.1))";
 
-export type MoveMarkKind = "move" | "attack" | "capture" | "swap";
+export type MoveMarkKind = "move" | "attack" | "capture" | "swap" | "bring";
 
-/** A dot where it can go, a ring round what it can take or trade places with.
+/** A dot where it can go, a ring round what it can take or trade places with. Purple is magic: a
+ *  ring round a piece it works on, and a dot where it can put one.
  *  Dots are thin rings where someone only looks. */
 export function MoveMark({ kind, looking, className }: { kind: MoveMarkKind; looking?: boolean; className?: string }) {
-  const dot = kind === "move" || kind === "attack";
-  const color = kind === "swap" ? COLOR.magic : COLOR[kind];
+  const dot = kind === "move" || kind === "attack" || kind === "bring";
+  const color = kind === "swap" || kind === "bring" ? COLOR.magic : COLOR[kind];
   const edge = (px: number) => `inset 0 0 0 ${line(px)} ${color}`;
   const style: CSSProperties = dot
     ? { width: "max(30%, 6px)", height: "max(30%, 6px)", ...(looking ? { boxShadow: edge(2) } : { background: color }) }

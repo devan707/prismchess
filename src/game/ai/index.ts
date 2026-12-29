@@ -91,7 +91,7 @@ function moveScore(state: GameState, m: Move): number {
   if (m.captured) s += valueFor(m.captured.id, state.registry[m.captured.id]) + pb.aggressionBonus;
   if (m.promotion) s += valueFor(m.promotion, state.registry[m.promotion]) - 100;
   if (m.shapeshiftTo) s += valueFor(m.shapeshiftTo, state.registry[m.shapeshiftTo]) - 140;
-  if ((m.kind === "resurrect" || m.kind === "necroRaise") && m.resurrectPieceId) {
+  if (m.resurrectPieceId) {
     const v = valueFor(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
     const ownBonus =
       m.kind === "necroRaise" && m.resurrectOriginalOwner && m.resurrectOriginalOwner !== m.piece.color ? 1.25 : 1.0;

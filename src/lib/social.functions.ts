@@ -292,10 +292,16 @@ export const sendDm = createServerFn({ method: "POST" })
         url: `/messages/${data.threadId}`,
         tag: `dm:${data.threadId}`,
       });
-      const { bellAboutMessage } = await import("./player-message.server");
-      await bellAboutMessage(recipient, data.threadId, senderName).catch((e) =>
-        console.warn("[dm] bell notice failed:", (e as Error).message),
-      );
+      const { bellAboutMessage, emailAboutMessage } = await import("./player-message.server");
+      const rang = await bellAboutMessage(recipient, data.threadId, senderName).catch((e) => {
+        console.warn("[dm] bell notice failed:", (e as Error).message);
+        return false;
+      });
+      // As with the bell: one email per conversation until it's read.
+      if (rang) {
+        const { afterAnswer } = await import("./after-answer.server");
+        afterAnswer("dm email", emailAboutMessage(recipient, context.userId, { id: inserted.id, threadId: data.threadId }));
+      }
     }
 
     return inserted;
@@ -305,12 +311,17 @@ export const markDmRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ threadId: UuidSchema }).parse(i))
   .handler(async ({ data, context }) => {
-    await context.supabase
+    const { data: read } = await context.supabase
       .from("dm_messages")
       .update({ read_at: new Date().toISOString() })
       .eq("thread_id", data.threadId)
       .neq("sender_id", context.userId)
-      .is("read_at", null);
+      .is("read_at", null)
+      .select("id, created_at");
+    if (read?.length) {
+      const [{ messagesWereRead }, { afterAnswer }] = await Promise.all([import("./player-message.server"), import("./after-answer.server")]);
+      afterAnswer("dm email", messagesWereRead(read));
+    }
     // Reading the conversation answers its bell notice too.
     await context.supabase
       .from("notifications")
@@ -543,7 +554,7 @@ export const listDiscoveryGames = createServerFn({ method: "GET" })
     const supa = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
-    const cols = "id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, design, cover_url";
+    const cols = "id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, design, cover_url";
     const [newestRes, popularRes, archiveRes, featuredRes] = await Promise.all([
       supa.from("published_games").select(cols).eq("is_hidden", false).order("created_at", { ascending: false }).limit(10),
       supa.from("published_games").select(cols).eq("is_hidden", false).order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(10),
@@ -591,7 +602,7 @@ export const listByMaker = createServerFn({ method: "GET" })
     const maker = found && (await publicProfiles([found.id])).get(found.id);
     if (!maker) return null;
     const [games, pieces] = await Promise.all([
-      db.from("published_games").select("id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, design, cover_url")
+      db.from("published_games").select("id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, design, cover_url")
         .eq("author_id", maker.id).eq("is_hidden", false).order("created_at", { ascending: false }).limit(60),
       db.from("custom_pieces").select("id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, movement_summary")
         .eq("author_id", maker.id).eq("visibility", "public").eq("is_hidden", false).order("created_at", { ascending: false }).limit(60),
@@ -647,7 +658,7 @@ export const listMyPublishedGames = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, cover_url")
+      .select("id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, cover_url")
       .eq("author_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -691,7 +702,7 @@ export const listMyLikedGames = createServerFn({ method: "GET" })
     if (ids.length === 0) return [];
     const { data: games, error: gamesErr } = await context.supabase
       .from("published_games")
-      .select("id, slug, name, description, like_count, comment_count, play_count, comments_off, created_at, author_id, is_hidden, cover_url")
+      .select("id, slug, name, description, like_count, comment_count, play_count, rating_count, rating_sum, comments_off, created_at, author_id, is_hidden, cover_url")
       .in("id", ids);
     if (gamesErr) throw new Error(gamesErr.message);
     const visible = (games ?? []).filter((g) => !g.is_hidden);

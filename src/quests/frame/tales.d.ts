@@ -1,0 +1,15 @@
+/** Who says it, what they say, and a sound that comes with it. */
+export type Line = [who: string, say?: string, sound?: string];
+export interface Card { pic?: string; lines: Line[]; title?: string; past?: boolean }
+type View = [x: number, y: number, close: number];
+export interface Film { title: number; end: number; shots: { pic: string; at: number; from: View; to: View; say: string }[] }
+/** One step of the practice yard: a tap on somebody, a walk to a square, a strike, a line somebody says, somebody walking by himself, or the light going. */
+export type YardStep = { tap: string; say: string } | { go: [row: number, col: number]; say: string } | { strike: string; say: string } | { who: string; line: string } | { walks: string; to: [row: number, col: number] } | { dusk: true };
+/** Some story on the map. names: what its speakers are called, when it isn't SPEAKERS. yard: a little to play between its film and its cards, see yard.js. */
+export interface MapTale { name: string; names?: Record<string, string>; film?: Film; yard?: YardStep[]; cards: Card[] }
+export const SCENE: string;
+export const QUIET: string;
+export const SPEAKERS: Record<string, string>;
+export const PAINTED: Record<string, { file: string; from?: View; to?: View; takes?: number; vivid?: boolean; moves?: "drains" | "closes"; under?: string; grows?: string }>;
+export const TALES: { beginning: MapTale; campfire: MapTale } & Record<string, unknown>;
+export function cardsFor(tale: unknown, gone?: string[]): Card[];

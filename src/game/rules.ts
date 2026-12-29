@@ -1,7 +1,9 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
-import { emptyBoard, findRoyals } from "./board";
+import { findRoyals, inBoardBounds } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
+import { abilitiesOf, freshPiece, lostPieces } from "./powers";
+import { bareBoard } from "./squares";
 import { isStandardChess } from "./standard";
 import { nobodyCanMate } from "./chess/material";
 
@@ -16,12 +18,12 @@ export type GameStatus =
 
 export function initialStateFromDesign(design: Design): GameState {
   const registry = buildRegistry(design.customPieces);
-  const board = emptyBoard(design.rows, design.cols);
+  const board = bareBoard(design);
   const startingSet = new Set<string>();
   for (const pl of design.placements) {
-    if (pl.r < 0 || pl.r >= design.rows || pl.c < 0 || pl.c >= design.cols) continue;
+    if (!inBoardBounds(board, pl)) continue;
     if (!registry[pl.pieceId]) continue;
-    board[pl.r][pl.c] = { id: pl.pieceId, color: pl.color };
+    board[pl.r][pl.c] = freshPiece({ id: pl.pieceId, color: pl.color }, registry[pl.pieceId]);
     startingSet.add(pl.pieceId);
   }
   for (const color of ["w", "b"] as const) {
@@ -52,6 +54,7 @@ export function initialStateFromDesign(design: Design): GameState {
 
 /** Every piece that this move took, whichever way: a charge, a pair, a shot, in passing. */
 function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken[] {
+  if (move.blown && !move.captured) return move.blown;
   if (!move.captured && !move.partnerCaptured && !move.juggTrampled?.length) return [];
   const out: Taken[] = [];
   state.board.forEach((row, r) =>
@@ -118,17 +121,19 @@ export function positionKey(s: GameState): string {
       }
     }
   }
+  // An ability to castle that needs both pieces to have stayed where they began.
+  const castles = board.some((row) => row.some((p) => p && abilitiesOf(registry[p.id]).some((a) => a.does === "castle" && a.first)));
   const cells = board.map((row, r) =>
     row
       .map((p, c) => {
         if (!p) return "";
-        if (registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
+        if (castles || registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
           const touched = history.some(
             (m) => (m.from?.r === r && m.from.c === c) || (m.to.r === r && m.to.c === c),
           );
           if (!touched) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}`;
       })
       .join(","),
   );
@@ -139,7 +144,10 @@ export function positionKey(s: GameState): string {
       .sort()
       .join(","),
   );
-  return [s.turn, cells.join("/"), drops.join("|"), rights.join(" "), corpses.join(" "), canTakeInPassing(s)].join(";");
+  const key = [s.turn, cells.join("/"), drops.join("|"), rights.join(" "), corpses.join(" "), canTakeInPassing(s)].join(";");
+  // What a power could still bring back.
+  if (!board.some((row) => row.some((p) => p && abilitiesOf(registry[p.id]).some((a) => a.does === "return")))) return key;
+  return `${key};${lostPieces(s, "w").map((p) => p.id).sort()}|${lostPieces(s, "b").map((p) => p.id).sort()}`;
 }
 
 /** The square, if a pawn really can capture in passing there right now. */
@@ -244,4 +252,15 @@ export function gameStatus(state: GameState): GameStatus {
   const draw = drawReason(state);
   if (draw) return { kind: "draw", reason: draw };
   return { kind: "playing", check };
+}
+
+/** Why a board can't be played as it stands, although every piece is allowed: somebody is stuck
+ *  from the start. That happens easily on a board with squares cut out. */
+export function startProblem(design: Design): string | null {
+  const start = initialStateFromDesign(design);
+  const moves = allLegalMoves(start);
+  if (!moves.length) return inCheck(start, "w") ? "White is in checkmate before the first move." : "White has no move to start with. Give its pieces some room.";
+  // One first move that the other side can answer is enough.
+  if (moves.some((m) => gameStatus(applyMove(start, m)).kind !== "stalemate")) return null;
+  return "Black can't move after White's first move. Give its pieces some room.";
 }

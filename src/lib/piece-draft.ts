@@ -1,6 +1,8 @@
 import type { PieceFx } from "@/fx/types";
-import type { MoveOption, RangedAttack } from "@/game/customMovement";
-import type { PieceStart } from "@/lib/piece-start";
+import { compileRangedAttack, type MoveOption, type RangedAttack } from "@/game/customMovement";
+import type { Power } from "@/game/powers";
+import { linesOf, type Line } from "@/game/sentences";
+import type { PieceDef, PieceId } from "@/game/types";
 import type { PieceLook } from "@/looks/types";
 
 /** What is filled in on the piece builder. */
@@ -10,14 +12,18 @@ export interface PieceFields {
   look?: PieceLook;
   emoji: string;
   iconMode: "library" | "upload";
-  options: MoveOption[];
-  ranged: RangedAttack;
+  /** It doesn't move. */
+  structure: boolean;
+  /** How it moves and what it can do, a sentence for each. */
+  lines: Line[];
+  /** The player's own pieces that a sentence names. */
+  needs: PieceDef[];
   overrideEnabled: boolean;
   overridePts: number;
   fx?: PieceFx;
   abilityRequest: string;
-  /** The normal piece it was made from, or "" for none. Older drafts don't say. */
-  start?: PieceStart;
+  /** The normal piece it was started from. It looks like that one until a look is picked. */
+  from?: string;
 }
 
 /** A piece someone hasn't saved yet, kept on this device while they work on it. One for a new
@@ -27,12 +33,27 @@ export interface PieceDraft extends PieceFields {
   picture?: string;
 }
 
+/** What a draft had before the piece maker wrote in sentences. */
+interface OlderDraft extends Omit<PieceDraft, "lines" | "structure" | "needs"> {
+  options: MoveOption[];
+  ranged?: RangedAttack;
+  power?: Power;
+  promotes?: PieceId[];
+  start?: string;
+}
+
 const PREFIX = "piece-draft:";
 
 export function loadPieceDraft(key: string): PieceDraft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(PREFIX + key) ?? "null") as PieceDraft | null;
-    return d && Array.isArray(d.options) && d.options.length > 0 && !!d.ranged ? d : null;
+    const d = JSON.parse(localStorage.getItem(PREFIX + key) ?? "null") as PieceDraft | OlderDraft | null;
+    if (!d) return null;
+    if ("lines" in d) return Array.isArray(d.lines) ? { ...d, structure: !!d.structure, needs: Array.isArray(d.needs) ? d.needs : [] } : null;
+    if (!Array.isArray(d.options) || !d.options.length) return null;
+    const { options, ranged, power, promotes, start, ...rest } = d;
+    const shots = ranged?.enabled ? compileRangedAttack(ranged).spec : undefined;
+    const def = { options, ...(power ? { power } : {}), ...(promotes?.length ? { promotes } : {}), ...(shots?.leaps?.length ? { rangedCapture: { spec: shots, timing: "replace" } } : {}) } as PieceDef;
+    return { ...rest, ...linesOf(def), needs: [], ...(start ? { from: start } : {}) };
   } catch {
     return null;
   }

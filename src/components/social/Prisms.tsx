@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { scoreOf, type Score } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
 /** Five prisms, one for each part of the light. */
@@ -34,5 +35,17 @@ export function PrismPicker({ value, onPick, name, disabled }: { value: number; 
         );
       })}
     </div>
+  );
+}
+
+/** What players gave a game on average, small, for its card. Nothing until enough of them rated it. */
+export function ScoreMark({ score, className }: { score?: Score; className?: string }) {
+  const average = score && scoreOf(score);
+  if (!average) return null;
+  return (
+    <span role="img" aria-label={`Rated ${average} out of 5 by ${score.count} players`} className={cn("inline-flex items-center gap-1 text-sm tabular-nums text-muted-foreground", className)}>
+      <Prism lit className="h-3.5 w-3.5" />
+      <span><span className="text-foreground">{average}</span>/5</span>
+    </span>
   );
 }

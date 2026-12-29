@@ -8,6 +8,7 @@
  * search converts to centipawns by multiplying by 100.
  */
 import type { Color, GameState, PieceDef, PieceId } from "./types";
+import { abilitiesOf, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -36,6 +37,66 @@ export const FIXED_PIECE_POINTS: Record<string, number> = {
 /** Pieces excluded from the material differential (royals + indestructible fixture). */
 export const ROYAL_OR_FIXTURE_IDS = new Set<PieceId>(["K", "G", "L", "Y"]);
 
+/** How much of a power's best use a piece gets out of its reach. What it brings lands beside it as well as anywhere. */
+const IN_REACH = { next: 0.35, near: 0.6, line: 0.7, anywhere: 1 };
+export const powerReach = (p: Action) =>
+  p.does === "fire" ? fireReach(p)
+    : POWERS[p.does].on === "around" || POWERS[p.does].on === "itself" || POWERS[p.does].on === "way" ? 1
+    : POWERS[p.does].brings ? (p.reach === "next" ? 0.9 : 1) : IN_REACH[p.reach];
+/** The same for an attack: the ways it goes, how far, and how much it hits. */
+function fireReach(p: Power): number {
+  const far = Math.min(8, p.max ?? 8), from = p.min ?? 1;
+  const ways = { fwd: 0.3, back: 0.2, side: 0.4, fdiag: 0.45, bdiag: 0.35, orth: 0.65, diag: 0.65, all: 0.9, any: 1 }[p.dir ?? "orth"];
+  const line = p.dir === "any" ? 1 : Math.min(1, 0.35 + 0.1 * (far - from + 1));
+  return ways * line * (p.hits === "line" ? 1.35 : p.hits === "blast" ? 1.4 : 1);
+}
+/** One good use, in points, of the powers whose use doesn't depend on what they hit. The others are
+ *  worth what they take or bring, and a turned piece counts for both sides. */
+export const POWER_WORTH: Partial<Record<PowerAction, number>> = { freeze: 2, teleport: 1.5, shield: 1.2, swap: 0.8, blast: 2, castle: 0.7, throw: 0.8 };
+export const TURNED = 1.8;
+/** How many good uses to count on. Once a game counts for half, because it waits for its moment. */
+export const powerUses = (every: number) => (every === 0 ? 0.5 : 0.4 + 3.9 / (every + 0.5));
+/** The same, with the uses that only a few times a game brings, and those that don't cost the move. */
+export const usesOf = (p: Power) =>
+  (p.times ? 0.5 * p.times : powerUses(p.every)) * (p.when === "take" ? 0.6 : p.when ? 1.25 : 1);
+
+const plain = (def: PieceDef): PieceDef => ({ ...def, power: undefined, abilities: undefined });
+/** What a piece is worth that an ability names. */
+const named = (def: PieceDef, id: PieceId) => (id === def.id ? estimatePiecePoints(plain(def)) : (FIXED_PIECE_POINTS[id] ?? 3));
+
+/** What a power adds to a piece's worth. */
+export function powerPoints(def: PieceDef): number {
+  let sum = 0;
+  for (const p of abilitiesOf(def)) sum += isAction(p) ? (isSteady(p) ? 2.5 * powerReach(p) : actionPoints(def, p)) : traitPoints(def, p);
+  return sum;
+}
+function actionPoints(def: PieceDef, p: Action): number {
+  const flat = POWER_WORTH[p.does];
+  if (flat) return flat * powerReach(p) * usesOf(p);
+  const best = powerPieces(def, p)?.map((id) => named(def, id));
+  // It turns into the best of them once, and is that from then on.
+  if (p.does === "become") return 0.7 * Math.max(0, Math.max(0, ...best!) - named(def, def.id));
+  return (best ? Math.max(0, ...best) : p.does === "fire" ? 5 : 7) * (p.does === "turn" ? TURNED : 1) * powerReach(p) * usesOf(p);
+}
+/** What something that happens by itself adds. Turning into less than it was takes a little off. */
+export function traitPoints(def: PieceDef, p: Power): number {
+  const ids = powerPieces(def, p) ?? [];
+  const best = (took: number) => Math.max(0, ...ids.map((id) => (id === TOOK ? took : named(def, id))));
+  switch (p.does) {
+    case "grow": {
+      const own = named(def, def.id);
+      return Math.max(-0.4 * own, 0.5 * (best(3) - own));
+    }
+    case "bite": return 0.5 * (ids.length ? best(3) : 3);
+    case "leave": return 0.8 * best(3);
+    case "boost": return 1.5;
+    case "along":
+    case "mirror":
+    case "door": return 0.5;
+    default: return 0;
+  }
+}
+
 /**
  * Heuristic worth for a custom (user-defined) piece. Calibrated so a knight-
  * shaped def lands near 3 and a queen-shaped def near 9. Clamped 0.5..14,
@@ -44,7 +105,7 @@ export const ROYAL_OR_FIXTURE_IDS = new Set<PieceId>(["K", "G", "L", "Y"]);
 export function estimatePiecePoints(def: PieceDef): number {
   if (def.special === "prism") return 0;
   if (def.royal) return 12;
-  if (def.immobile && !def.special) return 1;
+  if (def.immobile && !def.special) return Math.min(14, Math.round(2 * (1 + powerPoints(def))) / 2);
   let est = 0.5;
 
   if (def.options && def.options.length > 0) {
@@ -63,6 +124,7 @@ export function estimatePiecePoints(def: PieceDef): number {
       const exact = s.exact && !s.jumps && opt.steps.length === 1;
       const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
       let optScore = dirCount * (s.distance === "unlimited" ? 1.1 : 0.35 * distScore);
+      if (s.over && s.jumps && opt.steps.length === 1) optScore *= 0.5;
       if (opt.kind === "capture-only") optScore *= 0.5;
       if (opt.kind === "move-only") optScore *= 0.85;
       if (opt.condition === "from-starting-square") optScore *= 0.25;
@@ -89,6 +151,8 @@ export function estimatePiecePoints(def: PieceDef): number {
     default: break;
   }
   if (def.rangedCapture) est += 1.5;
+  if (def.promotes?.length) est += 0.5;
+  est += powerPoints(def);
   if (est < 0.5) est = 0.5;
   if (est > 14) est = 14;
   return Math.round(est * 2) / 2;
@@ -108,7 +172,7 @@ export function getPiecePoints(id: PieceId, def?: PieceDef): number {
 /**
  * Material differential from `color`'s perspective. Positive = `color` is
  * ahead. Royals + indestructible fixtures are excluded. A promotion counts for
- * what the pawn became, so in normal chess this is always the difference
+ * what the pawn became, a summoned piece for what it is and a turned one for both sides, so in normal chess this is always the difference
  * between the pieces on the board.
  */
 export function materialDiff(state: GameState, color: Color): number {
@@ -125,6 +189,27 @@ export function materialDiff(state: GameState, color: Color): number {
     theirs += getPiecePoints(p.id, state.registry[p.id]);
   }
   for (const m of state.history) {
+    if (m.kind === "powerSummon" && m.resurrectPieceId) {
+      const came = getPiecePoints(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
+      if (m.piece.color === color) mine += came;
+      else theirs += came;
+    }
+    if (m.kind === "powerTurn" && m.target) {
+      const both = 2 * getPiecePoints(m.target.id, state.registry[m.target.id]);
+      if (m.piece.color === color) mine += both;
+      else theirs += both;
+    }
+    // A bitten piece was counted as taken. What it became is new.
+    if (m.kind === "bite" && m.resurrectPieceId) {
+      const came = getPiecePoints(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
+      if (m.piece.color === color) mine += came;
+      else theirs += came;
+    }
+    for (const { piece: p } of m.leaves ?? []) {
+      const left = getPiecePoints(p.id, state.registry[p.id]);
+      if (p.color === color) mine += left;
+      else theirs += left;
+    }
     if (!m.promotion) continue;
     const gain =
       getPiecePoints(m.promotion, state.registry[m.promotion]) -

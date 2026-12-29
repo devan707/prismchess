@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+import { FILES } from "@/game/board";
 import { keepToFacts } from "@/game/ai/coach-facts";
 
 const FINISHED_ONLY = "These notes are for finished games. Come back when your online game is over.";
@@ -32,7 +33,7 @@ const InputSchema = z.object({
 
 function fmtSq(sq: { r: number; c: number } | null | undefined, _cols: number): string {
   if (!sq) return "*";
-  const file = "abcdefghijkl"[sq.c] ?? "?";
+  const file = FILES[sq.c] ?? "?";
   return `${file}${sq.r + 1}`;
 }
 
@@ -70,6 +71,10 @@ export function fmtMove(
   if (m.kind === "drop" && m.dropPieceId) extra += `[drop ${nameOf(m.dropPieceId)}]`;
   if (m.kind === "resurrect" && m.resurrectPieceId) extra += `[resurrect ${nameOf(m.resurrectPieceId)}]`;
   if (m.kind === "necroRaise" && m.resurrectPieceId) extra += `[necro-raise ${nameOf(m.resurrectPieceId)}]`;
+  if (m.kind === "bite" && m.resurrectPieceId) extra += `[turns it into ${nameOf(m.resurrectPieceId)}]`;
+  if (m.kind === "volley") extra += "[from where it stands]";
+  if (m.kind?.startsWith("team")) extra += `[${m.kind === "teamCastle" ? "castles" : "throws"}]`;
+  if (m.kind?.startsWith("power")) extra += `[power${m.resurrectPieceId ? ` ${nameOf(m.resurrectPieceId)}` : ""}]`;
   if (m.kind === "juggCharge") extra += "[charge]";
   if (m.kind === "juggShift") extra += "[shift]";
   if (m.juggTrampled?.length) extra += `[trample ${m.juggTrampled.map((t) => nameOf(t.id)).join(",")}]`;

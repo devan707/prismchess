@@ -1,61 +1,49 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
-import { Input, NativeSelect } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  ABSOLUTE_DIR_OPTIONS,
-  RELATIVE_DIR_OPTIONS,
-  RANGED_TIMING_OPTIONS,
-  OPTION_KIND_OPTIONS,
-  CONDITION_OPTIONS,
-  RANGED_MAX_DISTANCE,
-  MAX_RANGED_OPTIONS,
-  compileOption,
-  compileRangedAttack,
-  defaultStep,
-  defaultOption,
-  defaultRangedAttack,
-  defaultRangedAttackOption,
-  type MoveOption,
-  type MoveOptionKind,
-  type MoveCondition,
-  type MoveStep,
-  type RangedAttack,
-  type RangedAttackOption,
-  type RangedTiming,
-  type StepDirAbs,
-  type StepDirRel,
-} from "@/game/customMovement";
-import { PieceReachPreview } from "./PieceReachPreview";
-import { PieceTestBoard } from "./PieceTestBoard";
-import { HowItMoves } from "./HowItMoves";
-import { AlsoLike, MAX_OPTIONS } from "./AlsoLike";
-import { StartFrom } from "./StartFrom";
-import { PieceById } from "@/components/chess/PieceGlyph";
-import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
-import type { PieceDef } from "@/game/types";
-import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
-import { PieceSounds } from "@/components/fx/PieceSounds";
-import type { PieceFx } from "@/fx/types";
-import { estimatePiecePoints } from "@/game/pieceValue";
-import { did } from "@/lib/levels";
-import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
-import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
+import { toast } from "sonner";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
 import { ArtStatusNote } from "@/components/art/ArtStatusNote";
+import { PieceById } from "@/components/chess/PieceGlyph";
+import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
+import { PieceSounds } from "@/components/fx/PieceSounds";
+import { ChevronDown, Pencil, Play, Plus, Sparkles } from "@/components/icons";
+import { CHOICES, LookPicker } from "@/components/looks/LookPicker";
+import { FullScreen } from "@/components/make/FullScreen";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
-import { LookPicker } from "@/components/looks/LookPicker";
-import type { PieceLook } from "@/looks/types";
-import { Images, Plus, Sparkles, Trash2, Upload } from "@/components/icons";
-import { toast } from "sonner";
 import { ask } from "@/components/ui/ask";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import type { PieceFx } from "@/fx/types";
+import { ideaFor } from "@/game/ideas";
+import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
+import { estimatePiecePoints } from "@/game/pieceValue";
+import { MAX_ABILITIES } from "@/game/powers";
+import {
+  build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
+  type AbilityKind, type Line, type StructureKind,
+} from "@/game/sentences";
+import type { PieceDef } from "@/game/types";
+import { readWish, type Spell } from "@/game/wish";
+import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
 import { getAccountUser } from "@/lib/guest";
+import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, savePieceDraft, textToPicture, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
-import { ownLook, ownMoves, startFields, startName, type PieceStart } from "@/lib/piece-start";
+import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo } from "@/lib/redirect-after-auth";
+import { castSpell } from "@/lib/wizard.functions";
+import { cn } from "@/lib/utils";
+import type { PieceLook } from "@/looks/types";
+import { CreditCount, Drawing, useCredits } from "./maker/Drawing";
+import type { OwnPieces } from "./maker/PieceChoice";
+import { AbilityCard, CARD, KindPicker, QUIET, Way } from "./maker/Sentence";
+import { SceneBoard } from "./maker/SceneBoard";
+import { TryPiece } from "./maker/TryPiece";
+import { freshIdeas, Speech, WizardCard, WizardLine, type Said } from "./maker/Wizard";
 
 export interface PieceBuilderInitial {
   pieceId: string;
@@ -80,80 +68,40 @@ interface Props {
   onUse?: (def: PieceDef) => void;
 }
 
-const MAX_STEPS = 4;
+/** Where the page keeps "Start over", at the end of its top bar. */
+export const MAKER_BAR = "piece-maker-bar";
 
-/** A way made of two or more steps goes a set distance and jumps over whatever is between. */
-const asPlayed = (o: MoveOption): MoveOption =>
-  o.steps.length > 1 ? { ...o, steps: o.steps.map((s) => ({ ...s, jumps: true, exact: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) } : o;
-
-function buildPieceDef(opts: {
-  id: string;
-  name: string;
-  description: string;
-  emoji: string;
-  options: MoveOption[];
-  ranged: RangedAttack;
-  pointsOverride?: number;
-}): PieceDef | { error: string } {
-  if (!opts.options.length) return { error: "Add at least one way to move." };
-  for (let i = 0; i < opts.options.length; i++) {
-    const c = compileOption(opts.options[i]);
-    if (c.error) return { error: `Way ${i + 1}: ${c.error}` };
-  }
-  const ranged = compileRangedAttack(opts.ranged);
-  if (ranged.error) return { error: ranged.error };
-  const def: PieceDef = {
-    id: opts.id,
-    name: opts.name,
-    glyph: opts.emoji,
-    emoji: true,
-    options: opts.options,
-    facesForward: true,
-    description: opts.description,
-    builtinCustom: false,
-  };
-  if (opts.ranged.enabled && (ranged.spec.leaps?.length ?? 0) > 0) {
-    def.rangedCapture = { spec: ranged.spec, timing: opts.ranged.timing };
-  }
-  if (opts.pointsOverride != null) def.pointsOverride = opts.pointsOverride;
-  // Persist the editable source for the ranged attack so re-editing later
-  // can restore the exact direction/range bands. Ignored by the engine.
-  (def as unknown as { __rangedSource?: RangedAttack }).__rangedSource = opts.ranged;
-  return def;
-}
-
-function genId(): string {
-  return "u:" + Math.random().toString(36).slice(2, 8);
-}
-
-function summarizeOption(opt: MoveOption): string {
-  const kindLabel =
-    opt.kind === "move-only" ? "Move only"
-    : opt.kind === "capture-only" ? "Capture only"
-    : "Move or capture";
-  const s = opt.steps[0];
-  let dir = "";
-  if (s) {
-    const d = s.direction;
-    if (d.kind === "absolute") {
-      dir = ABSOLUTE_DIR_OPTIONS.find((o) => o.value === d.dir)?.label ?? "";
-    } else {
-      dir = "turning";
-    }
-  }
-  const some = !!s && opt.steps.length === 1 && !s.jumps && s.distance !== 1 ? (s.exact ? "exactly " : "up to ") : "";
-  const dist = s ? (s.distance === "unlimited" ? "any distance" : `${some}${s.distance} ${s.distance === 1 ? "square" : "squares"}`) : "";
-  const cond = opt.condition === "from-starting-square" ? " · first move only" : "";
-  return `${kindLabel} · ${dir} · ${dist}${cond}`;
-}
-
-const EMPTY: PieceFields = {
-  name: "", description: "", emoji: "", iconMode: "library", options: [defaultOption()], ranged: defaultRangedAttack(),
-  overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "",
-};
+const genId = () => "u:" + Math.random().toString(36).slice(2, 8);
+const EMPTY: PieceFields = { name: "", description: "", emoji: "", iconMode: "library", structure: false, lines: [], needs: [], overrideEnabled: false, overridePts: 3, abilityRequest: "" };
 /** To tell whether anything was changed. */
 const snapshot = (f: PieceFields, picture: boolean) =>
-  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.options, f.ranged, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
+  JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.structure, f.lines, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
+
+const STARTS = [["K", "King"], ["Q", "Queen"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"], ["P", "Pawn"]] as const;
+/** Starting from nothing. */
+const SCRATCH = "";
+/** What a piece that starts from this one can't do. En passant and being the king belong to the game's own. */
+const LIMITS: Record<string, string> = {
+  K: "It's a normal piece, not your king. To let it castle, add Team up.",
+  P: "There's no en passant. Only the game's own Pawns do that.",
+};
+/** What a structure looks like until a look is picked. */
+const STILL_LOOKS: Record<StructureKind, PieceLook> = {
+  block: { from: "set", piece: "X" }, carry: { from: "set", piece: "T" }, flip: { from: "set", piece: "Y" }, boost: { from: "library", id: "medieval-and-war/watchtower" },
+};
+/** "Draw it made of glass" is about its picture, not about what it does. */
+const DRAW = /^(?!.*\b(?:enem\w*|closer|towards?|squares?|turns?)\b)\s*(?:please\s+)?(?:can you\s+)?(?:draw|paint|sketch)\s+(?:me\s+)?(?:it\b\s*(?:as\b)?|a picture of|this\b)?/i;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A look from the gallery that fits what it's called. */
+function lookFor(name: string | undefined): PieceLook | undefined {
+  if (!name) return undefined;
+  const words = name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2).map((w) => w.replace(/s$/, ""));
+  const all = CHOICES.map((c) => ({ c, has: c.name.toLowerCase().split(/[^a-z]+/).map((w) => w.replace(/s$/, "")) }));
+  const whole = all.find((x) => x.c.name.toLowerCase() === name.toLowerCase());
+  // The last word says what it is: a fire spider is a spider.
+  return (whole ?? words.reverse().map((w) => all.find((x) => x.has.includes(w))).find(Boolean))?.c.look;
+}
 
 /** The form, filled in with what was left unsaved the last time. */
 export function PieceBuilderForm(props: Props) {
@@ -170,66 +118,59 @@ export function PieceBuilderForm(props: Props) {
     if (key) dropPieceDraft(key);
     setDraft(null);
     setRound((n) => n + 1);
+    window.scrollTo({ top: 0 });
   };
-  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} onStartOver={startOver} />;
+  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} onStartOver={startOver} onDone={() => setRound((n) => n + 1)} />;
 }
 
 interface FormProps extends Props {
   draftKey: string | null;
   draft: PieceDraft | null;
   onStartOver: () => Promise<void>;
+  /** A new piece is saved, so the next one starts empty. */
+  onDone: () => void;
 }
 
-function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStartOver }: FormProps) {
+function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStartOver, onDone }: FormProps) {
   const navigate = useNavigate();
   const isEdit = !!initial;
   const seed = initial ?? template;
   const initDef = seed?.def;
-  const initRangedSource = (initDef as unknown as { __rangedSource?: RangedAttack } | undefined)?.__rangedSource;
   const hasUploadedImage = !!(seed?.imageUrl || initDef?.imageUrl);
   // The piece as it was opened, before anything is changed.
-  const [opened] = useState<PieceFields>(() => ({
-    name: initial?.name ?? (template ? (onUse ? template.name : `${template.name} (copy)`) : ""),
-    description: seed?.description ?? "",
-    look: initDef?.look,
-    emoji: initDef?.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "",
-    iconMode: hasUploadedImage ? "upload" : "library",
-    options: initDef?.options && initDef.options.length > 0 ? initDef.options : [defaultOption()],
-    ranged: initRangedSource
-      ? initRangedSource
-      : initDef?.rangedCapture
-        ? { ...defaultRangedAttack(), enabled: true, timing: initDef.rangedCapture.timing }
-        : defaultRangedAttack(),
-    overrideEnabled: initDef?.pointsOverride != null,
-    overridePts: initDef?.pointsOverride ?? 3,
-    fx: initDef?.fx,
-    abilityRequest: "",
-    start: seed ? undefined : "",
-  }));
-  const start = draft ?? opened;
-  const [name, setName] = useState(start.name);
-  const [description, setDescription] = useState(start.description);
-  // The emoji always stays on the piece. It shows wherever a look or picture can't.
-  const [look, setLook] = useState<PieceLook | undefined>(start.look);
-  const [emoji, setEmoji] = useState(start.emoji);
-  const [iconMode, setIconMode] = useState<"library" | "upload">(start.iconMode);
+  const [opened] = useState<PieceFields>(() => {
+    if (!initDef) return EMPTY;
+    rememberNames(initDef.needs ?? []);
+    return {
+      ...EMPTY,
+      ...linesOf(initDef),
+      needs: initDef.needs ?? [],
+      name: initial?.name ?? (onUse ? template!.name : `${template!.name} (copy)`),
+      description: seed!.description ?? "",
+      look: initDef.look,
+      emoji: initDef.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "",
+      iconMode: hasUploadedImage ? "upload" : "library",
+      overrideEnabled: initDef.pointsOverride != null,
+      overridePts: initDef.pointsOverride ?? 3,
+      fx: initDef.fx,
+    };
+  });
+  const [f, setF] = useState<PieceFields>(() => {
+    if (!draft) return opened;
+    const { picture: _, ...fields } = draft;
+    rememberNames(fields.needs);
+    return fields;
+  });
+  const set = (patch: Partial<PieceFields>) => setF((was) => ({ ...was, ...patch }));
+  const { name, description, structure, lines, iconMode, emoji, fx } = f;
+
   // A picture already on the piece, or on the piece this one starts from.
-  const [kept, setKept] = useState<string | null>(
-    hasUploadedImage ? (seed?.imageUrl ?? initDef?.imageUrl)! : null,
-  );
+  const [kept, setKept] = useState<string | null>(hasUploadedImage ? (seed?.imageUrl ?? initDef?.imageUrl)! : null);
   const [art, setArt] = useState<(EditedArt & { url: string }) | null>(() => {
     const blob = draft?.picture ? textToPicture(draft.picture) : null;
     return blob && { blob, url: URL.createObjectURL(blob) };
   });
   const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
-  const [chosen, setOptions] = useState<MoveOption[]>(start.options);
-  const options = useMemo(() => chosen.map(asPlayed), [chosen]);
-  const [ranged, setRanged] = useState<RangedAttack>(start.ranged);
-  const [overrideEnabled, setOverrideEnabled] = useState(start.overrideEnabled);
-  const [overridePts, setOverridePts] = useState<number>(start.overridePts);
-  const [fx, setFx] = useState<PieceFx | undefined>(start.fx);
-  const [abilityRequest, setAbilityRequest] = useState(start.abilityRequest);
-  const [madeFrom, setMadeFrom] = useState<PieceStart | undefined>(start.start);
   const [saving, setSaving] = useState(false);
   const save = useServerFn(savePiece);
   const update = useServerFn(updatePiece);
@@ -237,6 +178,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const removePicture = useServerFn(removeArt);
   const myArt = useServerFn(getMyArt);
   const submitAbility = useServerFn(requestPieceAbility);
+  const cast = useServerFn(castSpell);
 
   const editId = initial?.pieceId;
   useEffect(() => {
@@ -249,15 +191,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     }).catch(() => {});
   }, [editId, hasUploadedImage, myArt]);
   useEffect(() => () => { if (art) URL.revokeObjectURL(art.url); }, [art]);
-
   const picture = iconMode === "upload" ? art?.url ?? kept : null;
 
-  // Kept on this device until it's saved, so leaving the page loses nothing.
+  // ── Kept on this device until it's saved, so leaving the page loses nothing ──
   const [resumed, setResumed] = useState(!!draft);
   const clean = useRef(snapshot(opened, false));
   const changed = useRef(false);
-  const fields: PieceFields = { name, description, look, emoji, iconMode, options: chosen, ranged, overrideEnabled, overridePts, fx, abilityRequest, start: madeFrom };
-  const now = snapshot(fields, !!art);
+  const now = snapshot(f, !!art);
   const [artText, setArtText] = useState<string | undefined>(draft?.picture);
   useEffect(() => {
     if (!art) return setArtText(undefined);
@@ -265,8 +205,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     pictureToText(art.blob).then((t) => { if (!cancelled) setArtText(t); }).catch(() => {});
     return () => { cancelled = true; };
   }, [art]);
-  const keepDraft = (text: string | undefined) =>
-    !!draftKey && (savePieceDraft(draftKey, { ...fields, picture: text }) || savePieceDraft(draftKey, fields));
+  const keepDraft = (text: string | undefined) => !!draftKey && (savePieceDraft(draftKey, { ...f, picture: text }) || savePieceDraft(draftKey, f));
   useEffect(() => {
     if (!draftKey) return;
     if (now !== clean.current) {
@@ -276,142 +215,190 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, now, artText]);
 
+  // ── The piece as it stands ──
   // Edit reuses the original piece id; new pieces (including duplicates) get a fresh id.
   const [id] = useState<string>(() => (isEdit && initDef?.id) ? initDef.id : genId());
-
-  const compiledRanged = useMemo(() => compileRangedAttack(ranged), [ranged]);
-
-  const optionError = useMemo(() => {
-    if (!options.length) return "Add at least one way to move.";
-    for (let i = 0; i < options.length; i++) {
-      const c = compileOption(options[i]);
-      if (c.error) return `Way ${i + 1}: ${c.error}`;
-    }
-    return null;
-  }, [options]);
-
-  const validation = useMemo(() => {
-    if (!name.trim()) return "Name your piece.";
-    if (iconMode === "library" && !look && !emoji) return "Pick a look for your piece.";
-    if (iconMode === "upload" && !picture) return "Add your picture, or pick a look from the library.";
-    if (optionError) return optionError;
-    if (compiledRanged.error) return compiledRanged.error;
-    return null;
-  }, [name, emoji, look, iconMode, picture, optionError, compiledRanged]);
-
-  const previewDef: PieceDef = {
+  const begun = lines.length > 0;
+  const like = structure ? undefined : stillLike(lines);
+  const does = lines.find((l) => (STRUCTURE_KINDS as string[]).includes(l.k))?.k as StructureKind | undefined;
+  const look: PieceLook | undefined = f.look ?? (emoji ? undefined : structure ? STILL_LOOKS[does ?? "boost"] : { from: "set", piece: f.from || (f.from === SCRATCH ? "P" : like) || "P" });
+  const def = useMemo<PieceDef>(() => {
+    const built = build(lines, structure);
+    const named = new Set(lines.flatMap((l) => Object.values(l.v).flatMap((v) => v.split(",")).concat(l.raw?.pieces ?? [])));
+    const needs = f.needs.filter((n) => named.has(n.id));
+    return {
+      id, name: name.trim(), glyph: emoji || "♟", emoji: true, facesForward: true, description: description.trim(), builtinCustom: false,
+      ...built, ...(needs.length ? { needs } : {}), ...(fx ? { fx } : {}),
+      ...(iconMode === "upload" && picture ? { imageUrl: picture } : look ? { look } : {}),
+    } as PieceDef;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, name, emoji, description, lines, structure, f.needs, fx, iconMode, picture, JSON.stringify(look)]);
+  const guess = useMemo(() => (begun ? estimatePiecePoints(def) : 0), [def, begun]);
+  const worth = f.overrideEnabled ? f.overridePts : guess;
+  const problem = begun || seed ? problemWith(lines, structure) : null;
+  const own: OwnPieces = {
     id,
-    fx,
-    name: name || "New piece",
-    glyph: emoji || (picture || look ? "♟" : "❓"),
-    emoji: true,
-    imageUrl: picture ?? undefined,
-    look: iconMode === "library" ? look : undefined,
-    options,
-    description,
-    rangedCapture: ranged.enabled && (compiledRanged.spec.leaps?.length ?? 0) > 0
-      ? { spec: compiledRanged.spec, timing: ranged.timing }
-      : undefined,
+    known: f.needs,
+    add: (d) => {
+      const { needs: _n, ...rest } = d as PieceDef & { __lines?: unknown };
+      delete rest.__lines;
+      setF((was) => ({ ...was, needs: [...was.needs.filter((n) => n.id !== d.id), rest as PieceDef] }));
+    },
   };
 
-  const estimatedPts = useMemo(() => estimatePiecePoints(previewDef), [previewDef]);
-  const finalPts = overrideEnabled ? overridePts : estimatedPts;
+  // ── What's open, and every change ──
+  const [open, setOpen] = useState<{ i: number; part: string } | null>(null);
+  /** A new piece that moves like none of the six: how far it goes is asked next. */
+  const [unlike, setUnlike] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addingWay, setAddingWay] = useState(false);
+  const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
+  const [said, setSaid] = useState<Said | null>(null);
+  const [before, setBefore] = useState<PieceFields | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** The Wizard has helped with it, so he's by his answer on top. */
+  const [asked, setAsked] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
+  useEffect(() => { setIdeas(freshIdeas()); }, []);
+  const [credits, setCredits] = useCredits();
+  const [drawing, setDrawing] = useState("");
+  const [drawOpen, setDrawOpen] = useState(false);
+  const show = (what: string) => requestAnimationFrame(() => document.querySelector(what)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  const openAt = (i: number, part: string | null) => { setOpen(part === null ? null : { i, part }); setAdding(false); setAddingWay(false); if (part !== null) show("[data-open]"); };
+  /** Changed by hand, so what the Wizard said last isn't about this any more. */
+  const change = (next: Line[]) => { set({ lines: next }); setSaid(null); setBefore(null); };
+  const setLine = (i: number, l: Line) => change(lines.map((x, k) => (k === i ? l : x)));
+  const drop = (i: number) => { setOpen(null); change(lines.filter((_, k) => k !== i)); };
+  const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) ? [] : [i]));
+  const abilities = lines.filter(isAbility);
 
-  // Auto-size the reach/playtest boards so far-flung ranged shots stay visible.
-  const previewBoardSize = useMemo(() => {
-    let maxAbs = 2;
-    const consider = (dr: number, dc: number) => {
-      maxAbs = Math.max(maxAbs, Math.abs(dr), Math.abs(dc));
-    };
-    for (const opt of options) {
-      const c = compileOption(opt);
-      for (const o of c.spec.leaps ?? []) consider(o.dr, o.dc);
-      for (const s of c.spec.slides ?? []) {
-        const k = s.max && s.max > 0 ? s.max : 4;
-        consider(s.dr * k, s.dc * k);
-      }
-    }
-    if (ranged.enabled) {
-      for (const o of compiledRanged.spec.leaps ?? []) consider(o.dr, o.dc);
-    }
-    // Need (2 * maxAbs + 1) cells to keep the center cell + farthest reach visible.
-    const needed = 2 * maxAbs + 1;
-    // Clamp to a sensible window so the board doesn't get microscopic.
-    return Math.min(15, Math.max(9, needed));
-  }, [options, ranged.enabled, compiledRanged]);
-
-
-  const updateOption = (idx: number, patch: Partial<MoveOption>) =>
-    setOptions((arr) => arr.map((o, i) => (i === idx ? { ...o, ...patch } : o)));
-  const updateStep = (optIdx: number, stepIdx: number, patch: Partial<MoveStep>) =>
-    setOptions((arr) =>
-      arr.map((o, i) =>
-        i !== optIdx ? o : { ...o, steps: o.steps.map((s, j) => (j === stepIdx ? { ...s, ...patch } : s)) },
-      ),
-    );
-  const addStep = (optIdx: number) =>
-    setOptions((arr) =>
-      arr.map((o, i) =>
-        i !== optIdx
-          ? o
-          : {
-              ...o,
-              steps: [
-                ...o.steps,
-                { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: true, captures: true },
-              ],
-            },
-      ),
-    );
-  const removeStep = (optIdx: number, stepIdx: number) =>
-    setOptions((arr) =>
-      arr.map((o, i) => {
-        if (i !== optIdx) return o;
-        const [first, ...rest] = o.steps.filter((_, j) => j !== stepIdx);
-        // There's no step before the first one to turn from.
-        return { ...o, steps: [first.direction.kind === "absolute" ? first : { ...first, direction: { kind: "absolute", dir: "any-8" } }, ...rest] };
-      }),
-    );
-
-  const addOption = () => setOptions((arr) => [...arr, defaultOption()]);
-  const removeOption = (idx: number) => setOptions((arr) => arr.filter((_, i) => i !== idx));
-
-  /** Fills in the moves and look of a normal piece. What the player made stays, unless they say so. */
-  const startFrom = async (next: PieceStart) => {
-    if (ownMoves(chosen) && !(await ask({
-      title: next ? `Start from the ${startName(next)}?` : "Start from blank?",
-      line: "The moves you set go away. Everything else you made stays.",
-      yes: "Replace my moves",
-      danger: true,
+  /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
+  const startFrom = async (from: string) => {
+    if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
+      title: from === SCRATCH ? "Start with no moves?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
-    const filled = startFields(next);
-    setOptions(filled.options);
-    if (!ownLook({ look, emoji, iconMode }, madeFrom, !!picture)) {
-      setLook(filled.look);
-      setEmoji(filled.emoji);
-      setIconMode("library");
+    const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
+    set({ structure: false, from, lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
+    setOpen(null); setSaid(null); setBefore(null);
+    if (!begun) window.scrollTo({ top: 0 });
+  };
+  /** From scratch: how far it goes is the first word, and which way comes next. */
+  const firstWay = (far: string) => {
+    const l = setPart(newLine("own"), "far", far);
+    change([l, ...lines]);
+    if (!begun) set({ structure: false, from: SCRATCH });
+    openAt(0, l.k === "path" ? "steps" : far[0] === "L" ? null : "dir");
+  };
+  const addWay = (more: Line[]) => {
+    const fresh = more.filter((l) => !lines.some((x) => same(x, l))).slice(0, MAX_WAYS - ways.length);
+    change([...lines.filter(isWay), ...fresh, ...lines.filter((l) => !isWay(l))]);
+    setAddingWay(false);
+    return ways.length + fresh.length - 1;
+  };
+  const addAbility = (k: AbilityKind | StructureKind) => {
+    const l = newLine(k), at = structure ? 0 : lines.length;
+    change(structure ? [l, newLine("stand"), newLine("fall", k === "flip" ? { how: "never" } : {})] : [...lines, l]);
+    setAdding(false);
+    setOpen({ i: at, part: KIND[k].first });
+    if (structure) window.scrollTo({ top: 0 }); else show("[data-open]");
+  };
+
+  // ── The Wizard ──
+  const wish = async (text: string) => {
+    if (begun && !onUse && DRAW.test(text)) {
+      const what = text.replace(DRAW, "").trim();
+      // "Draw it made of glass": what it is goes in front.
+      setDrawing(/^(?:an?|the|my)\b/i.test(what) ? what : [name.trim() || "A chess piece", what].join(" ").trim());
+      setDrawOpen(true);
+      setSaid(null);
+      setSheet("look");
+      return;
     }
-    setMadeFrom(next);
+    setBusy(true);
+    setOpen(null);
+    if (begun) {
+      setAsked(true);
+      // His answer is at the top, on the page and inside a game.
+      requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    }
+    try {
+      const idea = begun ? undefined : ideaFor(text);
+      let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
+      let resting = false;
+      if (!spell) {
+        const was = begun ? { structure, lines, name } : undefined;
+        try {
+          const res = await cast({ data: { text, was } });
+          if (res.ok) spell = res.spell; else resting = !!res.resting;
+        } catch { /* The plain reader has a go. */ }
+        spell ??= readWish(text, was);
+      }
+      if (!spell && resting) {
+        setSaid({ you: text, title: "The Wizard is resting until tomorrow", line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just above." });
+        return;
+      }
+      if (!spell) {
+        setSaid({ you: text, title: "I couldn't read that one", line: begun ? "Say it in other words, like \"freeze a piece beside it every 3 turns\"." : "Say what it does, like \"a spider that freezes pieces beside it\"." });
+        return;
+      }
+      const unchanged = begun && same(spell.lines, lines);
+      if (begun && unchanged && !spell.missing && (!spell.name || spell.name === name)) {
+        setSaid({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Tap a word to change it, or tell me what's different." });
+        return;
+      }
+      setBefore(begun ? f : null);
+      const named = spell.name && (!name || begun) ? spell.name : name;
+      set({
+        structure: spell.structure, lines: spell.lines, name: named,
+        ...(begun ? {} : { look: idea?.look ?? lookFor(spell.name) }),
+        // What he can't make yet goes along when the piece is saved, as one of the player's own requests.
+        ...(spell.missing && !f.abilityRequest.includes(spell.missing) ? { abilityRequest: [f.abilityRequest, spell.missing].filter(Boolean).join("\n").slice(0, 800) } : {}),
+      });
+      const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
+      const about = spell.ask && spell.lines[spell.ask.line];
+      setSaid({
+        you: text,
+        title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named || "piece"}`,
+        line: spell.missing ? (onUse ? "Here's the closest I can make." : "Here's the closest I can make. I'll pass your wish on when you save it.")
+          : about ? `${plainLine(about, { name: named })} ${partOf(about, spell.ask!.part)?.ask ?? ""}`.trim()
+          : resting ? "The Wizard is resting until tomorrow, so this is a simple guess. Tap any word to change it."
+          : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined) : "Try it. Tap any word to change it, or tell me.",
+        ask: spell.ask,
+      });
+      setAsked(true);
+      if (!begun) window.scrollTo({ top: 0 });
+    } finally {
+      setBusy(false);
+    }
   };
 
+  // ── Saving ──
   /** The piece as it goes into a game, without a picture that still has to be uploaded. */
-  const finished = (): PieceDef | null => {
-    const def = buildPieceDef({
-      id, name: name.trim(), description: description.trim(), emoji: emoji || "♟", options, ranged,
-      pointsOverride: overrideEnabled ? overridePts : undefined,
-    });
-    if ("error" in def) { toast.error(def.error); return null; }
-    if (fx) def.fx = fx;
-    // A piece made from another one starts with that one's picture.
-    if (!isEdit && picture && !art) { def.imageUrl = picture; }
-    if (iconMode === "library" && look) def.look = look;
-    return def;
+  const finished = (): PieceDef => {
+    const { imageUrl: _, ...rest } = def;
+    return {
+      ...rest,
+      ...(f.overrideEnabled ? { pointsOverride: f.overridePts } : {}),
+      // A piece made from another one starts with that one's picture.
+      ...(!isEdit && picture && !art ? { imageUrl: picture } : {}),
+    };
   };
-
+  const askSave = () => {
+    const wrong = problem ?? (iconMode === "upload" && !picture ? "Add your picture, or pick a look from the gallery." : null);
+    if (wrong) { toast.error(wrong); return; }
+    if (!name.trim()) {
+      const box = document.getElementById("piece-name");
+      box?.scrollIntoView({ block: "center" });
+      box?.focus();
+      toast.message("Give it a name first.");
+      return;
+    }
+    if (onUse) onUse(finished()); else setSheet("save");
+  };
   const doSave = async (visibility: "private" | "public") => {
-    if (validation) { toast.error(validation); return; }
-    const def = finished();
-    if (!def) return;
+    setSheet(null);
+    const made = finished();
     setSaving(true);
     try {
       if (!(await getAccountUser())) {
@@ -420,26 +407,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         await navigate(signInTo());
         return;
       }
+      const fields = { name: name.trim(), description: description.trim(), def: made as unknown as Record<string, unknown>, visibility };
       const row = isEdit
-        ? await update({
-            data: {
-              pieceId: initial!.pieceId,
-              name: name.trim(),
-              description: description.trim(),
-              def: def as unknown as Record<string, unknown>,
-              visibility,
-            },
-          })
-        : await save({
-            data: {
-              name: name.trim(),
-              description: description.trim(),
-              def: def as unknown as Record<string, unknown>,
-              visibility,
-              // Preserve original-author credit when this is a remix/duplicate.
-              remixedFromId: template?.pieceId ?? null,
-            },
-          });
+        ? await update({ data: { pieceId: initial!.pieceId, ...fields } })
+        // Preserve original-author credit when this is a remix/duplicate.
+        : await save({ data: { ...fields, remixedFromId: template?.pieceId ?? null } });
 
       let waiting = false;
       if (iconMode === "upload" && art) {
@@ -449,7 +421,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         fd.set("file", art.blob, "piece.png");
         try {
           const res = await uploadPicture({ data: fd });
-          def.imageUrl = res.url;
+          made.imageUrl = res.url;
           waiting = res.status === "pending";
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
@@ -459,47 +431,30 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         await removePicture({ data: { kind: "piece", targetId: row.id } });
       }
 
-      if (abilityRequest.trim()) {
+      if (f.abilityRequest.trim()) {
         try {
-          await submitAbility({ data: { pieceId: row.id, requestText: abilityRequest.trim() } });
-          toast.success("Special ability request submitted for review.");
+          await submitAbility({ data: { pieceId: row.id, requestText: f.abilityRequest.trim() } });
+          toast.success("We passed your wish on. The answer comes to your messages here.");
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : "Couldn't submit ability request.");
+          toast.error(e instanceof Error ? e.message : "We couldn't pass your wish on.");
         }
       }
 
       if (isEdit) {
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
-        toast.success(
-          refreshed > 0
-            ? `Saved "${name.trim()}" and updated it in ${refreshed} of your shared games.`
-            : `Saved changes to "${name.trim()}". Other people's games keep the old version.`,
-        );
+        toast.success(refreshed > 0
+          ? `Saved "${made.name}" and updated it in ${refreshed} of your shared games.`
+          : `Saved changes to "${made.name}". Other people's games keep the old version.`);
       } else {
-        toast.success(
-          visibility === "public"
-            ? `Published "${name.trim()}" to the community library`
-            : `Saved "${name.trim()}" to your library`,
-        );
+        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`);
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
       if (draftKey) dropPieceDraft(draftKey);
       setResumed(false);
-      clean.current = isEdit ? now : snapshot(EMPTY, false);
+      clean.current = now;
       if (!isEdit || visibility === "public") did(visibility === "public" ? "You shared a piece" : "You made a piece");
-      onSaved?.(row.id, def, visibility === "public" ? (row as { slug?: string }).slug : undefined);
-      if (!isEdit) {
-        // Reset for the next piece (creation mode only).
-        setName(EMPTY.name); setDescription(EMPTY.description); setEmoji(EMPTY.emoji);
-        setIconMode(EMPTY.iconMode); setLook(undefined); setArt(null); setKept(null);
-        setOptions(EMPTY.options);
-        setRanged(EMPTY.ranged);
-        setOverrideEnabled(EMPTY.overrideEnabled);
-        setOverridePts(EMPTY.overridePts);
-        setAbilityRequest(EMPTY.abilityRequest);
-        setFx(undefined);
-        setMadeFrom(EMPTY.start);
-      }
+      onSaved?.(row.id, made, visibility === "public" ? (row as { slug?: string }).slug : undefined);
+      if (!isEdit) onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save the piece.");
     } finally {
@@ -507,557 +462,278 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     }
   };
 
-  const ways = (
-    <>
-      <div className="space-y-3">
-        {options.map((opt, idx) => (
-          <OptionCard
-            key={idx}
-            idx={idx}
-            option={opt}
-            canRemove={options.length > 1}
-            onChange={(patch) => updateOption(idx, patch)}
-            onRemove={() => removeOption(idx)}
-            onStepChange={(stepIdx, patch) => updateStep(idx, stepIdx, patch)}
-            onAddStep={() => addStep(idx)}
-            onRemoveStep={(stepIdx) => removeStep(idx, stepIdx)}
-          />
+  // ── The page ──
+  const bar = useBar();
+  const startRow = (pick: (from: string) => void, on?: string, fresh = true) => (
+    <div role="group" aria-label={fresh ? "My custom piece moves most like a" : "Moves like a"} className="grid grid-cols-6 gap-1.5">
+      {STARTS.map(([p, called]) => (
+        <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
+          <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
+          {called}
+        </button>
+      ))}
+      {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 mt-0.5 text-[0.95rem]">Nothing like these</button>}
+    </div>
+  );
+  const startHeading = (
+    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
+  );
+  /** With no way to move yet, how far it goes is the first thing to say. */
+  const howFar = (
+    <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
+      <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How far does it move?</h2>
+      <div role="group" aria-label="How far does it move?" className="flex flex-wrap gap-2">
+        {partOf(newLine("own"), "far")!.options!.filter((o) => !o.more || o.value === "steps").map((o) => (
+          <button key={o.value} type="button" className="pick" onClick={() => firstWay(o.value)}>{o.label}</button>
         ))}
       </div>
-      {options.length < MAX_OPTIONS && (
-        <Button variant="outline" size="sm" onClick={addOption}>
-          <Plus className="h-4 w-4 mr-1" /> Add another way to move
-        </Button>
-      )}
-    </>
+    </section>
   );
 
+
+  const count = bar && !onUse && credits !== null && <CreditCount left={credits} />;
+
+  if (!begun && !seed) return (
+    <div className="mx-auto max-w-xl space-y-3">
+      {count && createPortal(count, bar!)}
+      <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
+        {([[false, "Character", { from: "set", piece: "N" }], [true, "Structure", STILL_LOOKS.boost]] as const).map(([still, called, its]) => (
+          <button key={called} type="button" className="pick text-[0.95rem]" aria-pressed={structure === still} onClick={() => set({ structure: still })}>
+            <span aria-hidden className="text-[1.15rem]"><PieceById id="u:sample" color="w" def={{ id: "u:sample", name: called, glyph: "♟", emoji: true, look: its as PieceLook }} /></span> {called}
+          </button>
+        ))}
+      </div>
+      {structure ? (
+        <section className="space-y-2">
+          <h2 className="title-card">What does it do?</h2>
+          <KindPicker structure onPick={addAbility} me={{ ...def, look: STILL_LOOKS.boost }} />
+        </section>
+      ) : (
+        <section className="space-y-2">
+          {startHeading}
+          {startRow((p) => { if (p === SCRATCH) { setUnlike(true); show("[data-how-far]"); } else void startFrom(p); }, unlike ? SCRATCH : undefined)}
+          {unlike && howFar}
+        </section>
+      )}
+      {!onUse && (
+        <>
+          <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or let the Wizard make it</h3>
+          <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} />
+        </>
+      )}
+    </div>
+  );
+
+  // Building by hand comes first, and he waits under it. Once he has helped, he's by his answer on top.
+  const tell = <WizardLine onWish={(t) => void wish(t)} busy={busy} />;
+
+  const card = (i: number): ReactNode => (
+    <AbilityCard
+      key={i}
+      line={lines[i]}
+      open={open?.i === i}
+      part={open?.i === i ? open.part : null}
+      onOpen={(part) => openAt(i, part)}
+      onChange={(l) => setLine(i, l)}
+      onRemove={isAbility(lines[i]) ? () => (structure ? (setOpen(null), change([])) : drop(i)) : undefined}
+      me={def}
+      own={own}
+    />
+  );
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_280px] gap-6">
-      <div className="space-y-6">
-        {resumed && (
-          <div role="status" className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">{isEdit ? "Your last changes weren't saved. Here they are." : "You left this piece without saving it."}</span>
-            <Button size="sm" variant="ghost" className="min-h-11" onClick={() => void onStartOver()}>Start over</Button>
+    <div ref={top} className="scroll-mt-40 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      {bar && !onUse && createPortal(<div className="flex items-center">{count}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
+      {/* The board stays in view while the words change. */}
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
+        <div className="w-[min(60%,34dvh,17rem)] shrink-0 lg:w-full"><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="line-clamp-3 font-display text-lg font-bold leading-tight [overflow-wrap:anywhere]">{name.trim() || "No name yet"}</p>
+          <p className="text-sm text-muted-foreground">Worth about {worth}</p>
+          <Button type="button" variant="secondary" className="mt-auto h-12 w-full px-2 text-[0.95rem] font-semibold lg:mt-3" disabled={!!problem} onClick={() => setSheet("try")}><Play /> Try it</Button>
+        </div>
+      </div>
+
+      <div className="min-w-0 space-y-3">
+        {resumed && !said && (
+          <div role="status" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span>{isEdit ? "Your last changes weren't saved. Here they are." : "You left this piece without saving it. Here it is."}</span>
+            {!bar && <Button type="button" size="sm" variant="ghost" className="h-11 shrink-0" onClick={() => void onStartOver()}>Start over</Button>}
           </div>
         )}
-        {!seed && !onUse && <StartFrom value={madeFrom} onPick={(s) => void startFrom(s)} />}
+        {said && (
+          <Speech
+            said={said}
+            lines={lines}
+            onAnswer={(i, part, v) => set({ lines: lines.map((x, k) => (k === i ? setPart(x, part, v) : x)) })}
+            onUndo={before ? () => { setF(before); setBefore(null); setSaid(null); } : undefined}
+          />
+        )}
+        {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
+        {asked && tell}
 
-        {/* Identity */}
-        <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">1. Name</h2>
-          <div className="grid sm:grid-cols-[1fr_2fr] gap-3">
-            <div>
-              <Label htmlFor="piece-name">Name</Label>
-              <Input id="piece-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Coiled Serpent" maxLength={60} />
+        {!structure && !said && (
+          <section className="space-y-2">
+            {startHeading}
+            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
+            {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
+          </section>
+        )}
+
+        {!structure && !ways.length && howFar}
+        {!structure && ways.length > 0 && (
+          <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, open && isWay(lines[open.i]) && "prism-edge")}>
+            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How it moves <span className="ml-auto font-sans text-sm font-normal tracking-normal text-muted-foreground">Tap a word to change it</span></h2>
+            <div className="divide-y [&>*+*]:mt-1 [&>*+*]:pt-1">
+              {ways.map((i) => (
+                <Way
+                  key={i}
+                  line={lines[i]}
+                  open={open?.i === i}
+                  part={open?.i === i ? open.part : null}
+                  onOpen={(part) => openAt(i, part)}
+                  onChange={(l) => setLine(i, l)}
+                  onRemove={ways.length > 1 ? () => drop(i) : undefined}
+                  me={def}
+                  own={own}
+                />
+              ))}
             </div>
-            <div>
-              <Label htmlFor="piece-desc">Short description</Label>
-              <Input id="piece-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What makes it special?" maxLength={400} />
+            {addingWay ? (
+              <div className="mt-2 space-y-2 border-t pt-3">
+                <h3 className="font-sans text-sm font-semibold tracking-normal">It also moves like a</h3>
+                {startRow((p) => { addWay(START_WAYS[p]); }, undefined, false)}
+                <button type="button" className={QUIET} onClick={() => { const at = addWay([newLine("own", { far: "2" })]); setOpen({ i: at, part: "far" }); show("[data-open]"); }}>Something else</button>
+              </div>
+            ) : ways.length < MAX_WAYS && (
+              <button type="button" className={cn(QUIET, "no-underline")} onClick={() => { setAddingWay(true); setAdding(false); setOpen(null); }}><Plus className="h-4 w-4" /> Add another way to move</button>
+            )}
+          </section>
+        )}
+
+        {others.map(card)}
+
+        {!structure && (adding ? (
+          <section className="space-y-2" id="ability-kinds">
+            <div className="flex items-center justify-between"><h2 className="title-card">What kind of ability?</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
+            <KindPicker onPick={addAbility} me={def} />
+          </section>
+        ) : abilities.length < MAX_ABILITIES && (
+          <Button type="button" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
+        ))}
+
+        {!asked && tell}
+
+        {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+
+        <div className="flex items-stretch gap-2.5">
+          {!onUse && (
+            <button type="button" aria-label="Pick a look" onClick={() => setSheet("look")} className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-piece-tile text-[2.1rem] transition hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <PieceById id={def.id} color="w" def={def} />
+            </button>
+          )}
+          <Input id="piece-name" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" placeholder="Name it" maxLength={60} autoComplete="off" className="h-14 text-base font-semibold md:text-base" />
+        </div>
+
+        <details className="group rounded-lg border">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-[0.95rem] font-medium [&::-webkit-details-marker]:hidden">
+            {onUse ? "Its worth" : "Animations, sounds and more"} <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-5 border-t p-3.5">
+            {!onUse && (
+              <div className="space-y-1.5">
+                <Label htmlFor="piece-desc">A short description</Label>
+                <Input id="piece-desc" value={description} onChange={(e) => set({ description: e.target.value })} placeholder="What makes it special?" maxLength={400} />
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Worth</p>
+              <p className="text-sm text-muted-foreground">Our guess is {guess}. A Pawn is 1, a Knight 3, a Rook 5, a Queen 9.</p>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={f.overrideEnabled} onChange={(e) => set({ overrideEnabled: e.target.checked, ...(e.target.checked ? { overridePts: guess } : {}) })} /> Set it myself
+              </label>
+              {f.overrideEnabled && (
+                <div className="flex items-center gap-3">
+                  <input type="range" aria-label="Worth" min={0.5} max={14} step={0.5} value={f.overridePts} onChange={(e) => set({ overridePts: Number(e.target.value) })} className="h-11 flex-1" />
+                  <span className="w-8 text-right text-sm font-semibold tabular-nums">{f.overridePts}</span>
+                </div>
+              )}
             </div>
+            {!onUse && <AttackFxPicker value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
+            {!onUse && <PieceSounds value={fx} onChange={(next: PieceFx | undefined) => set({ fx: next })} piece={def} />}
+            {!onUse && (
+              <div className="space-y-1.5">
+                <Label htmlFor="piece-wish">Ask for something new</Label>
+                <p className="text-sm text-muted-foreground">Something the game can't do yet. We read every one when you save. The answer comes to your messages here and to your email.</p>
+                <Textarea id="piece-wish" value={f.abilityRequest} onChange={(e) => set({ abilityRequest: e.target.value.slice(0, 800) })} maxLength={800} rows={3} placeholder="It attacks with a swarm of bees." />
+              </div>
+            )}
           </div>
-        </section>
+        </details>
 
-        {/* Look */}
-        {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">2. Look</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {([
-              { key: "library", label: "Pick one", icon: Images },
-              { key: "upload", label: "Use your own", icon: Upload },
-            ] as const).map(({ key, label, icon: Icon }) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={iconMode === key}
-                onClick={() => setIconMode(key)}
-                className="pick min-h-16 flex-col p-2"
-              >
-                <Icon className="h-5 w-5" /> {label}
+        {/* On a phone the board stays in view, so this one waits at the end. */}
+        <div className="z-20 pt-1 lg:sticky lg:bottom-4">
+          <Button type="button" className="h-[3.25rem] w-full text-base font-bold shadow-lg" disabled={saving} onClick={askSave}>{saving ? "Saving…" : onUse ? "Put it in my game" : "Save"}</Button>
+        </div>
+      </div>
+
+      {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
+      {sheet === "look" && (
+        <FullScreen title="Pick a look" line="Tap one, or use a picture of your own." onClose={() => setSheet(null)} narrow footer={<Button className="h-12 w-full text-base" onClick={() => setSheet(null)}>Done</Button>}>
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-3">
+                {picture && <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile p-1"><img src={picture} alt="Your picture" className="max-h-full max-w-full object-contain" /></span>}
+                <ArtPickButton
+                  kind="piece"
+                  label={picture ? "Change my picture" : "Use my own picture"}
+                  busy={saving}
+                  onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload" }); }}
+                />
+                <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have it drawn</Button>
+                {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
+              </div>
+              {picture && !art && <ArtStatusNote status={artStatus} />}
+              {drawOpen && <Drawing
+              key={drawing}
+              words={drawing}
+              left={credits}
+              onLeft={setCredits}
+              onLeave={() => { keepDraft(artText); }}
+              onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload" }); }}
+              />}
+              <p className="text-xs text-muted-foreground">
+                Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games right away.
+                Others see it once it passes a quick automatic check.
+              </p>
+            </div>
+            <LookPicker value={iconMode === "library" ? look : null} onChange={(next) => set({ look: next, iconMode: "library" })} />
+            <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />
+          </div>
+        </FullScreen>
+      )}
+      <Sheet open={sheet === "save"} onOpenChange={(on) => { if (!on) setSheet(null); }}>
+        <SheetContent side="bottom" className="mx-auto max-w-xl space-y-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:border-x">
+          <SheetHeader>
+            <SheetTitle className="font-display">Save {name.trim()}</SheetTitle>
+            <SheetDescription>{isEdit ? "Your own shared games that use it change too." : "You can change it later."}</SheetDescription>
+          </SheetHeader>
+          <div className="space-y-2">
+            {([["private", "Just for me", "It's in your pieces, ready for your games."], ["public", "Share it with everyone", "Others can play it and like it."]] as const).map(([v, title, line]) => (
+              <button key={v} type="button" onClick={() => void doSave(v)} className="pick w-full flex-col items-start gap-0.5 px-4 py-3 text-left">
+                <span className="text-base font-semibold text-foreground">{title}</span>
+                <span className="text-sm font-normal">{line}</span>
               </button>
             ))}
           </div>
-
-          {iconMode === "library" ? (
-            <>
-              <LookPicker value={look} onChange={setLook} />
-              <EmojiFinder
-                value={look ? "" : emoji}
-                onPick={(e) => { setEmoji(e); setLook(undefined); }}
-                name={name}
-                description={description}
-              />
-            </>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Use a photo or a drawing. You can crop it and take the background away on your phone.
-              </p>
-              <div className="flex items-center gap-3">
-                {picture && (
-                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md p-1" style={{ background: "var(--board-light)" }}>
-                    <img src={picture} alt="Your picture" className="max-h-full max-w-full object-contain" />
-                  </span>
-                )}
-                <ArtPickButton
-                  kind="piece"
-                  label={picture ? "Change picture" : "Add a picture"}
-                  busy={saving}
-                  onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); }}
-                />
-              </div>
-              {!art && <ArtStatusNote status={artStatus} />}
-              <p className="text-xs text-muted-foreground">
-                Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games
-                right away. Others see it once it passes a quick automatic check.
-              </p>
-            </div>
-          )}
-        </section>}
-
-        {/* Movement options */}
-        <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">{onUse ? 2 : 3}. How it moves</h2>
-          <p className="text-xs text-muted-foreground">
-            {onUse ? "Tap the pieces it should move like. You can mix them." : "Give it one way to move, or several. A pawn has four: one square forward, two on its first move, and a capture to each side."}
-          </p>
-          {onUse ? (
-            <>
-              <AlsoLike options={options} onChange={setOptions} />
-              {!validation && <HowItMoves def={{ ...previewDef, id: "new" }} />}
-              <details className="space-y-3">
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Set every step yourself</summary>
-                {ways}
-              </details>
-            </>
-          ) : ways}
-        </section>
-
-        {/* Ranged attack */}
-        <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">{onUse ? 3 : 4}. Shooting (optional)</h2>
-          <p className="text-xs text-muted-foreground">
-            Like the Archer, it captures from a distance without moving. Shots fly over other pieces.
-          </p>
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <input
-              type="checkbox"
-              checked={ranged.enabled}
-              onChange={(e) => setRanged((r) => ({ ...r, enabled: e.target.checked }))}
-            />
-            This piece can shoot
-          </label>
-          {ranged.enabled && (
-            <div className="space-y-3 text-sm">
-              <div>
-                <Label className="text-xs">When it shoots</Label>
-                <NativeSelect
-                  value={ranged.timing}
-                  onChange={(e) => setRanged((r) => ({ ...r, timing: e.target.value as RangedTiming }))}
-                >
-                  {RANGED_TIMING_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </NativeSelect>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {RANGED_TIMING_OPTIONS.find((o) => o.value === ranged.timing)?.hint}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs">Where it shoots</Label>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={ranged.options.length >= MAX_RANGED_OPTIONS}
-                    onClick={() => setRanged((r) => ({
-                      ...r,
-                      options: [...r.options, defaultRangedAttackOption()],
-                    }))}
-                  >
-                    <Plus className="size-3.5 mr-1" /> Add a direction
-                  </Button>
-                </div>
-                {ranged.options.map((opt, idx) => {
-                  const updateOpt = (patch: Partial<RangedAttackOption>) =>
-                    setRanged((r) => ({
-                      ...r,
-                      options: r.options.map((o, i) => (i === idx ? { ...o, ...patch } : o)),
-                    }));
-                  const removeOpt = () =>
-                    setRanged((r) => ({
-                      ...r,
-                      options: r.options.filter((_, i) => i !== idx),
-                    }));
-                  const distOptions = Array.from({ length: RANGED_MAX_DISTANCE }, (_, i) => i + 1);
-                  return (
-                    <div key={idx} className="rounded-md border bg-background/40 p-3 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-muted-foreground">Direction {idx + 1}</span>
-                        {ranged.options.length > 1 && (
-                          <Button type="button" size="sm" variant="ghost" onClick={removeOpt} aria-label="Remove">
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                      <div className="grid sm:grid-cols-3 gap-2">
-                        <div>
-                          <Label className="text-xs">Direction</Label>
-                          <NativeSelect
-                            value={opt.direction}
-                            onChange={(e) => updateOpt({ direction: e.target.value as StepDirAbs })}
-                          >
-                            {ABSOLUTE_DIR_OPTIONS.map((o) => (
-                              <option key={o.value} value={o.value}>{o.label}</option>
-                            ))}
-                          </NativeSelect>
-                        </div>
-                        <div>
-                          <Label className="text-xs">From</Label>
-                          <NativeSelect
-                            value={String(opt.minDistance)}
-                            onChange={(e) => {
-                              const v = Number(e.target.value);
-                              updateOpt({ minDistance: v, maxDistance: Math.max(v, opt.maxDistance) });
-                            }}
-                          >
-                            {distOptions.map((n) => (
-                              <option key={n} value={n}>{n} {n === 1 ? "square" : "squares"}</option>
-                            ))}
-                          </NativeSelect>
-                        </div>
-                        <div>
-                          <Label className="text-xs">To</Label>
-                          <NativeSelect
-                            value={String(opt.maxDistance)}
-                            onChange={(e) => {
-                              const v = Number(e.target.value);
-                              updateOpt({ maxDistance: v, minDistance: Math.min(v, opt.minDistance) });
-                            }}
-                          >
-                            {distOptions.map((n) => (
-                              <option key={n} value={n}>{n} {n === 1 ? "square" : "squares"}</option>
-                            ))}
-                          </NativeSelect>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {!onUse && <AttackFxPicker value={fx} onChange={setFx} piece={previewDef} />}
-        {!onUse && <PieceSounds value={fx} onChange={setFx} piece={previewDef} />}
-
-        {/* Special request (ability or general) */}
-        {!onUse && <section className="prism-panel rounded-lg border p-4 space-y-3">
-          <h2 className="title-section">7. Ask for something new (optional)</h2>
-          <p className="text-xs text-muted-foreground">
-            A special power, an animation or a sound we don't have yet. We read every one. The answer comes to your messages here, and maybe by email.
-          </p>
-          <Textarea
-            value={abilityRequest}
-            onChange={(e) => setAbilityRequest(e.target.value.slice(0, 800))}
-            placeholder="Once per game, it brings back a pawn next to it."
-            maxLength={800}
-            rows={3}
-          />
-          <p className="text-xs text-muted-foreground text-right">{abilityRequest.length} / 800</p>
-        </section>}
-      </div>
-
-      {/* Right rail: live preview + save */}
-      <aside className="space-y-4">
-        <div className="prism-panel space-y-3 rounded-lg border p-4 lg:sticky lg:top-20">
-          <h2 className="title-section">Preview</h2>
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-20 h-20 rounded-lg bg-piece-tile flex items-center justify-center">
-              <PieceById id={previewDef.id} color="w" def={previewDef} className="text-5xl" />
-            </div>
-            <div className="w-20 h-20 rounded-lg bg-piece-tile flex items-center justify-center">
-              <PieceById id={previewDef.id} color="b" def={previewDef} className="text-5xl" />
-            </div>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground mb-1">Where it can go</p>
-            <PieceReachPreview
-              options={options}
-              rangedSpec={ranged.enabled ? compiledRanged.spec : undefined}
-              size={previewBoardSize}
-            />
-            {!validation && !onUse && <HowItMoves def={{ ...previewDef, id: "new" }} />}
-          </div>
-
-          <div className="border-t pt-3">
-            <p className="text-xs font-semibold mb-1">Try it</p>
-            <p className="text-xs text-muted-foreground mb-2">
-              Put other pieces on the board, then tap yours to move it.
-              {ranged.enabled && " Pink targets show how far it shoots. Put an enemy on one to fire."}
-            </p>
-            <PieceTestBoard
-              def={previewDef}
-              options={options}
-              rangedSpec={ranged.enabled ? compiledRanged.spec : undefined}
-              size={previewBoardSize}
-            />
-          </div>
-
-          {/* Worth */}
-          <div className="border-t pt-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold">Worth</span>
-              <PieceWorthBadge
-                id={previewDef.id}
-                def={{ ...previewDef, pointsOverride: finalPts }}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Our guess: <span className="font-mono tabular-nums">{estimatedPts}</span> points. A pawn is 1, a knight 3, a rook 5, a queen 9.
-            </p>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={overrideEnabled}
-                onChange={(e) => {
-                  setOverrideEnabled(e.target.checked);
-                  if (e.target.checked) setOverridePts(estimatedPts);
-                }}
-              />
-              Set it myself
-            </label>
-            {overrideEnabled && (
-              <div className="flex items-center gap-2">
-                <input
-                  type="range"
-                  min={0.5}
-                  max={14}
-                  step={0.5}
-                  value={overridePts}
-                  onChange={(e) => setOverridePts(Number(e.target.value))}
-                  className="flex-1"
-                />
-                <span className="font-mono text-xs tabular-nums w-8 text-right">{overridePts}</span>
-              </div>
-            )}
-          </div>
-          <div className="border-t pt-3 space-y-2">
-            {validation && (
-              <p className="text-xs text-destructive flex items-center gap-1">
-                <Sparkles className="h-3 w-3" /> {validation}
-              </p>
-            )}
-            {onUse ? (
-              <Button className="w-full" disabled={!!validation} onClick={() => { const def = finished(); if (def) onUse(def); }}>
-                Put it in my game
-              </Button>
-            ) : (
-              <>
-                <Button className="w-full" variant="outline" disabled={!!validation || saving} onClick={() => doSave("private")}>
-                  Save for myself
-                </Button>
-                <Button className="w-full" disabled={!!validation || saving} onClick={() => doSave("public")}>
-                  Save and share with everyone
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </aside>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
 
-interface OptionCardProps {
-  idx: number;
-  option: MoveOption;
-  canRemove: boolean;
-  onChange: (patch: Partial<MoveOption>) => void;
-  onRemove: () => void;
-  onStepChange: (stepIdx: number, patch: Partial<MoveStep>) => void;
-  onAddStep: () => void;
-  onRemoveStep: (stepIdx: number) => void;
-}
-
-function OptionCard({ idx, option, canRemove, onChange, onRemove, onStepChange, onAddStep, onRemoveStep }: OptionCardProps) {
-  return (
-    <div className="space-y-3 rounded-md border bg-background/60 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h4 className="text-sm font-semibold">Way {idx + 1}</h4>
-          <p className="text-xs text-muted-foreground truncate">{summarizeOption(option)}</p>
-        </div>
-        {canRemove && (
-          <Button size="sm" variant="ghost" onClick={onRemove} className="h-9 w-9 p-0" aria-label="Remove">
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-2 text-sm">
-        <div>
-          <Label className="text-xs">What it does</Label>
-          <NativeSelect
-            value={option.kind}
-            onChange={(e) => onChange({ kind: e.target.value as MoveOptionKind })}
-          >
-            {OPTION_KIND_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </NativeSelect>
-          <p className="text-xs text-muted-foreground mt-1">
-            {OPTION_KIND_OPTIONS.find((o) => o.value === option.kind)?.hint}
-          </p>
-        </div>
-        <div>
-          <Label className="text-xs">When</Label>
-          <NativeSelect
-            value={option.condition}
-            onChange={(e) => onChange({ condition: e.target.value as MoveCondition })}
-          >
-            {CONDITION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </NativeSelect>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        {option.steps.map((step, stepIdx) => (
-          <StepRow
-            key={stepIdx}
-            idx={stepIdx}
-            step={step}
-            several={option.steps.length > 1}
-            onChange={(patch) => onStepChange(stepIdx, patch)}
-            onRemove={() => onRemoveStep(stepIdx)}
-          />
-        ))}
-        {option.steps.length > 1 && <p className="text-xs text-muted-foreground">It jumps over any pieces between where it starts and where it lands.</p>}
-        {option.steps.length < MAX_STEPS && (
-          <Button variant="outline" size="sm" onClick={onAddStep}>
-            <Plus className="h-4 w-4 mr-1" /> Add step
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-interface StepProps {
-  idx: number;
-  step: MoveStep;
-  /** One of two or more: it can be removed, and it always jumps. */
-  several: boolean;
-  onChange: (patch: Partial<MoveStep>) => void;
-  onRemove: () => void;
-}
-
-function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
-  const isFirst = idx === 0;
-  const dirKind = step.direction.kind;
-
-  return (
-    <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-      <div className="flex items-center justify-between">
-        <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step {idx + 1}</h5>
-        {several && (
-          <Button size="sm" variant="ghost" onClick={onRemove} className="h-9 w-9 p-0" aria-label="Remove">
-            <Trash2 className="h-3 w-3" />
-          </Button>
-        )}
-      </div>
-
-      {!isFirst && (
-        <div className="flex items-center gap-3 text-xs">
-          <label className="flex items-center gap-1">
-            <input
-              type="radio"
-              checked={dirKind === "absolute"}
-              onChange={() => onChange({ direction: { kind: "absolute", dir: "any-8" } })}
-            />
-            Pick a direction
-          </label>
-          <label className="flex items-center gap-1">
-            <input
-              type="radio"
-              checked={dirKind === "relative"}
-              onChange={() => onChange({ direction: { kind: "relative", rel: "any-perp" } })}
-            />
-            Turn from the last step
-          </label>
-        </div>
-      )}
-
-      <div className="grid sm:grid-cols-3 gap-2 text-sm">
-        <div>
-          <Label className="text-xs">Direction</Label>
-          {dirKind === "absolute" ? (
-            <NativeSelect
-              value={step.direction.kind === "absolute" ? step.direction.dir : "any-8"}
-              onChange={(e) => onChange({ direction: { kind: "absolute", dir: e.target.value as StepDirAbs } })}
-            >
-              {ABSOLUTE_DIR_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </NativeSelect>
-          ) : (
-            <NativeSelect
-              value={step.direction.kind === "relative" ? step.direction.rel : "same"}
-              onChange={(e) => onChange({ direction: { kind: "relative", rel: e.target.value as StepDirRel } })}
-            >
-              {RELATIVE_DIR_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </NativeSelect>
-          )}
-        </div>
-        <div>
-          <Label className="text-xs">Distance</Label>
-          <NativeSelect
-            value={typeof step.distance === "number" ? String(step.distance) : "unlimited"}
-            onChange={(e) => {
-              const v = e.target.value;
-              const distance = v === "unlimited" ? "unlimited" : Number(v);
-              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined });
-            }}
-          >
-            <option value="1">1 square</option>
-            <option value="2">2 squares</option>
-            <option value="3">3 squares</option>
-            {!several && <option value="unlimited">Any distance</option>}
-          </NativeSelect>
-        </div>
-        {!several && <div className="flex items-end pb-1">
-          <label className="flex items-center gap-2 text-xs cursor-pointer">
-            <input
-              type="checkbox"
-              checked={step.jumps}
-              onChange={(e) => onChange({ jumps: e.target.checked, exact: undefined })}
-            />
-            Jumps over pieces
-          </label>
-        </div>}
-      </div>
-      {!several && !step.jumps && (step.distance === 2 || step.distance === 3) && (
-        <div>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={!!step.exact}
-              onChange={(e) => onChange({ exact: e.target.checked || undefined })}
-            />
-            Must go exactly {step.distance} squares
-          </label>
-          <p className="text-xs text-muted-foreground">
-            {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop after ${step.distance === 2 ? "1 square" : "1 or 2 squares"}.`}
-          </p>
-        </div>
-      )}
-    </div>
-  );
+/** The place in the page's top bar, once it's there. */
+function useBar(): HTMLElement | null {
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useEffect(() => { setBar(document.getElementById(MAKER_BAR)); }, []);
+  return bar;
 }

@@ -17,6 +17,16 @@ export interface Piece {
   /** Has already been raised by a Necromancer once — cannot leave a corpse
    *  when it dies again (each piece instance is raisable only once). */
   raisedOnce?: boolean;
+  /** For a piece with a power: how many of its owner's turns until it's ready, or -1 once it's
+   *  used up for good. Left out while it's ready. See powers.ts. */
+  wait?: number;
+  /** The same for its second and third ability. */
+  wait2?: number;
+  wait3?: number;
+  /** How many more of its owner's turns it can do nothing at all. Left out while it can. */
+  frozen?: number;
+  /** How many more of its owner's turns nothing can touch it. Left out while something can. */
+  shield?: number;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -28,6 +38,8 @@ export interface Corpse {
   originalOwner: Color;
 }
 
+/** `null` is an empty square. A square that was cut out of the board reads as `undefined`, the same
+ *  as one past the edge, so `inBoardBounds` answers for both. */
 export type Board = (Piece | null)[][];
 
 export interface Square {
@@ -40,6 +52,11 @@ export interface Offset {
   dc: number;
 }
 
+export interface Leap extends Offset {
+  /** Only when a piece stands on one of the squares it passes. */
+  over?: true;
+}
+
 export interface SlideDir extends Offset {
   /** Max steps. Undefined / 0 = unlimited. */
   max?: number;
@@ -49,7 +66,7 @@ export interface SlideDir extends Offset {
 
 export interface MovementSpec {
   slides?: SlideDir[];
-  leaps?: Offset[];
+  leaps?: Leap[];
   /** Sliders that jump pieces in their path (very unusual). */
   slidersJump?: boolean;
 }
@@ -90,6 +107,18 @@ export interface PieceDef {
    *  White and Black alike. Pieces saved before version 1.2 don't have this and
    *  keep moving the way they always did, so older games don't change. */
   facesForward?: true;
+  /** Something it can do instead of moving, such as take any piece once a game. See powers.ts. */
+  power?: import("./powers").Power;
+  /** What it can do besides moving, as the piece maker saves it now. See `abilitiesOf` in powers.ts,
+   *  which reads both. */
+  abilities?: import("./powers").Power[];
+  /** For a piece that never moves: how it can be taken. Left out: only from the side or behind, as
+   *  a Barricade. */
+  falls?: "any" | "never";
+  /** For a Prism of a player's own: it turns only the other side's pieces. */
+  turnsOnly?: "foes";
+  /** On the far side of the board it turns into one of these, like a pawn. */
+  promotes?: PieceId[];
   /** Special hand-coded behavior. */
   special?: "pawn" | "dragon" | "portal" | "necromancer" | "shapeshifter" | "juggernaut" | "assassin" | "wizard" | "prism" | "archer" | "shadowKnight" | "twinTower";
   /** Royal: loss of all royal pieces of a color = game over. */
@@ -109,6 +138,9 @@ export interface PieceDef {
   /** Manual override for point value (pawn units). Wins over the fixed
    *  table and the estimator when set. */
   pointsOverride?: number;
+  /** Players' own pieces that this one can turn into or put on the board, so they're there in every
+   *  game it's in. They have no `needs` of their own. */
+  needs?: PieceDef[];
 }
 
 export type MoveKind =
@@ -116,7 +148,14 @@ export type MoveKind =
   | "dragonAttack" | "archerShoot" | "portalSwap" | "resurrect" | "necroRaise"
   | "juggShift" | "juggCharge" | "juggExit"
   | "castle" | "juggCastle" | "handPass" | "handDouble"
-  | "shadowLink" | "twinLink";
+  | "shadowLink" | "twinLink"
+  | "powerTake" | "powerReturn" | "powerSummon"
+  | "powerSwap" | "powerTurn" | "powerTeleport" | "powerFreeze" | "powerShield" | "powerBlast"
+  /** An attack that rests, and one that doesn't. */
+  | "powerFire" | "volley"
+  /** Turns into something by choice, and turns what it takes instead of going there. */
+  | "powerBecome" | "bite"
+  | "teamCastle" | "teamThrow";
 
 export interface Move {
   /** Null only for drops. */
@@ -131,7 +170,7 @@ export interface Move {
   epCapture?: Square;
   /** Drop piece id (drops only). */
   dropPieceId?: PieceId;
-  /** Resurrect target piece id (necromancer). */
+  /** The piece that a Necromancer or a power puts on the board. */
   resurrectPieceId?: PieceId;
   /** Original owner of the corpse being raised (for necroRaise). If it
    *  differs from the necromancer's color the result is an undead piece. */
@@ -153,6 +192,17 @@ export interface Move {
   partnerCaptured?: Piece | null;
   /** The piece a Portal traded places with. Filled in by `applyMove` in rules.ts, for the list of moves. */
   swappedWith?: Piece;
+  /** The piece that a power froze, shielded, turned, threw or traded places with, as it stood before. */
+  target?: Piece;
+  /** Which of the piece's abilities was used: its place in `abilitiesOf`. */
+  ability?: number;
+  /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
+  mate?: { from: Square; to: Square };
+  /** What a taken piece leaves behind. */
+  leaves?: { square: Square; piece: Piece }[];
+  /** Everything that went in a blast, the piece itself first. With an attack, what it hit besides
+   *  the piece on `to`. */
+  blown?: { square: Square; piece: Piece }[];
   /** The pieces a Prism turned to the other side as this move was played, on their new side.
    *  Filled in there as well. */
   turned?: { square: Square; piece: Piece }[];
@@ -197,6 +247,9 @@ export interface GameState {
    *  King-step with that same piece (or pass if no legal step exists)
    *  before the turn flips. */
   pendingHand?: Square | null;
+  /** For a player's piece between two steps: which of its abilities may be used now, or -1 when it
+   *  may still move. Left out for a King's Hand. */
+  pendingUse?: number;
   /** Piece ids that appeared on the board OR in either side's starting
    *  reserves when the game began. Pawn promotion is restricted to this
    *  set, so you can only promote into pieces actually present in the
@@ -225,10 +278,21 @@ export interface Placement {
   color: Color;
 }
 
+/** What one square of a board is, when it isn't a plain one. A new kind of square gets a name here,
+ *  is read in `initialStateFromDesign`, and is checked in `squaresProblem`. See squares.ts. */
+export interface SquareRule {
+  r: number;
+  c: number;
+  /** "gone": cut out of the board. Nothing can stand on it or slide over it. */
+  is: "gone";
+}
+
 export interface Design {
   rows: number;
   cols: number;
   placements: Placement[];
+  /** Squares that aren't plain ones. Left out when there are none. */
+  squares?: SquareRule[];
   /** Starting reserves per side, by piece id. */
   reserves: { w: Reserves; b: Reserves };
   /** Pieces defined (or overridden) by the user, keyed by id. */

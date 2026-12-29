@@ -21,7 +21,8 @@
  */
 import type { GameState, Move } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
-import { seeMove, valueFor } from "./evaluate";
+import { isPowerMove } from "../powers";
+import { powerGain, seeMove, valueFor } from "./evaluate";
 
 export interface CandidateAnalysis {
   move: Move;
@@ -55,7 +56,9 @@ function moveMaterialGain(state: GameState, m: Move): { gain: number; royalCaptu
     const cdef = state.registry[m.captured.id];
     if (cdef?.royal) royalCapture = true;
   }
-  if (m.kind === "archerShoot") {
+  if (isPowerMove(m) || m.kind === "volley" || m.kind === "bite") {
+    gain = powerGain(state, m);
+  } else if (m.kind === "archerShoot") {
     // Archer doesn't move — the shot is a free material gain.
     if (m.captured) gain = valueFor(m.captured.id, state.registry[m.captured.id]);
   } else if (m.juggTrampled && m.juggTrampled.length) {

@@ -90,4 +90,4 @@ Ideas, bug reports and pull requests are welcome. See [`CONTRIBUTING.md`](./CONT
 
 ## License
 
-MIT. See [`LICENSE`](./LICENSE). The Stockfish engine in `public/engine` is a separate program under the GPL v3. See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+The code is MIT. See [`LICENSE`](./LICENSE). The art, story, music, sounds, and the Prism Chess name and logo are not part of that license, unless [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) says otherwise. They are © 2026 Devan Hemmings, all rights reserved. The Stockfish engine in `public/engine` is a separate program under the GPL v3. See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
