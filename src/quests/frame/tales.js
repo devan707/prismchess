@@ -20,6 +20,10 @@ export const PAINTED = {
   run: { file: "tale-escape-end-2-hound", from: [540, 600, 1.02], to: [620, 520, 1.14] },
   road: { file: "tale-road-start" },
   shield: { file: "tale-road-shield", to: [640, 560, 1.16] },
+  // The road in parts: his shield in the ashes, the river with no way over it, and the moment the last torch dies.
+  ashes: { file: "tale-road-shield-back", to: [600, 640, 1.12] },
+  river: { file: "tale-road-bridge-gone", from: [540, 675, 1], to: [540, 620, 1.06] },
+  eyes: { file: "tale-road-torch-dead", to: [540, 560, 1.1] },
   late: { file: "tale-road-wizard", to: [560, 520, 1.14] },
   across: { file: "tale-road-end" },
   fire: { file: "tale-campfire-3-fire" },
@@ -99,11 +103,11 @@ export const TALES = {
   "the-road": {
     start: [{ pic: "road", lines: [["princess", "My father took this road."], ["warrior", "Then so do we. Stay in the light."]] }],
     shield: [{ pic: "shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell. I'm getting it back."]] }],
-    // Comes when the Warrior steps on his shield. Waits for its picture:
-    // found: [{ pic: "road-shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell."]] }],
-    // At the river with the last torch, and the moment that torch dies. Both wait for their pictures:
-    // river: [{ pic: "road-river", lines: [["princess", "The bridge is gone."], ["warrior", "Then we hold here."]] }],
-    // dark: [{ pic: "road-dark", lines: [["warrior", "Stay behind me."]] }],
+    // Comes when the Warrior steps on his shield:
+    found: [{ pic: "ashes", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell."]] }],
+    // At the river with the last torch, and the moment that torch dies:
+    river: [{ pic: "river", lines: [["princess", "The bridge is gone."], ["warrior", "Then we hold here."]] }],
+    dark: [{ pic: "eyes", lines: [["warrior", "Stay behind me."]] }],
     late: [{ pic: "late", lines: [["wizard", "A hawk brought me your message."], ["princess", "My hawk found you."], ["warrior", "You're late."], ["wizard", "I know."]] }],
     won: [{ pic: "across", lines: [["princess", "Will they come after us?"], ["wizard", "Not tonight. Make a fire."], ["warrior", "Good. There's something I have to tell you both."]] }],
   },
