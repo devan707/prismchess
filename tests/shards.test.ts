@@ -1,10 +1,10 @@
-import { askLine, beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.server";
 import { badgeOf } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { fillLine, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
+import { askLine, fillLine, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 const kept = new Map<string, string>();
