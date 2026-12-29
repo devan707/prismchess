@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LEVEL_POINTS, POINTS } from "@/lib/levels";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { chestPicture } from "@/components/give/chests";
+import { useGiving } from "@/components/give/GiveLink";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
 import sharedChest from "@/assets/shards/community-chest.webp";
 import wizardFace from "@/assets/wizard/face.webp";
@@ -89,10 +90,13 @@ function List({ title, rows }: { title: string; rows: { what: string; n?: number
   );
 }
 
+const GIVING: (typeof WAYS)[number] = { title: "For everyone", limit: "once a week", rows: [[Heart, "Give to the community chest", POINTS.give]] };
+
 function Points() {
+  const { giving } = useGiving();
   return (
       <div className="space-y-6">
-        {WAYS.map(({ title, limit, rows }) => (
+        {(giving?.on ? [...WAYS, GIVING] : WAYS).map(({ title, limit, rows }) => (
           <section key={title}>
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <h2 className="title-section">{title}</h2>
