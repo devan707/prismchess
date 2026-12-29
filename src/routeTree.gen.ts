@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as GiveRouteImport } from './routes/give'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChessRouteImport } from './routes/chess'
 import { Route as CreateRouteImport } from './routes/create'
@@ -69,6 +70,7 @@ import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/un
 import { Route as MultiplayerJoinTokenRouteImport } from './routes/multiplayer.join.$token'
 import { Route as PiecesSlugEditRouteImport } from './routes/pieces.$slug_.edit'
 import { Route as ApiPublicHooksAiTrialRouteImport } from './routes/api/public/hooks/ai-trial'
+import { Route as ApiPublicHooksStripeRouteImport } from './routes/api/public/hooks/stripe'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
@@ -87,6 +89,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiveRoute = GiveRouteImport.update({
+  id: '/give',
+  path: '/give',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -384,6 +391,12 @@ const ApiPublicHooksAiTrialRoute =
     path: '/api/public/hooks/ai-trial',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksStripeRoute =
+  ApiPublicHooksStripeRouteImport.update({
+    id: '/api/public/hooks/stripe',
+    path: '/api/public/hooks/stripe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCleanupStaleChallengesRoute =
   ApiPublicHooksCleanupStaleChallengesRouteImport.update({
     id: '/api/public/hooks/cleanup-stale-challenges',
@@ -415,6 +428,7 @@ const ApiPublicVideoImgIdRoute = ApiPublicVideoImgIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/give': typeof GiveRoute
   '/auth': typeof AuthRoute
   '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
@@ -472,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
+  '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
@@ -481,6 +496,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/give': typeof GiveRoute
   '/auth': typeof AuthRoute
   '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
@@ -536,6 +552,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/multiplayer': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
+  '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
@@ -547,6 +564,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/give': typeof GiveRoute
   '/auth': typeof AuthRoute
   '/chess': typeof ChessRoute
   '/create': typeof CreateRoute
@@ -604,6 +622,7 @@ export interface FileRoutesById {
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/multiplayer/': typeof AuthenticatedMultiplayerIndexRoute
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
+  '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
@@ -615,6 +634,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/give'
     | '/auth'
     | '/chess'
     | '/create'
@@ -672,6 +692,7 @@ export interface FileRouteTypes {
     | '/messages/'
     | '/multiplayer/'
     | '/api/public/hooks/ai-trial'
+    | '/api/public/hooks/stripe'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
@@ -681,6 +702,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/give'
     | '/auth'
     | '/chess'
     | '/create'
@@ -736,6 +758,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/multiplayer'
     | '/api/public/hooks/ai-trial'
+    | '/api/public/hooks/stripe'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
@@ -746,6 +769,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/about'
+    | '/give'
     | '/auth'
     | '/chess'
     | '/create'
@@ -803,6 +827,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages/'
     | '/_authenticated/multiplayer/'
     | '/api/public/hooks/ai-trial'
+    | '/api/public/hooks/stripe'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
     | '/api/public/piece-img/$'
@@ -814,6 +839,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  GiveRoute: typeof GiveRoute
   AuthRoute: typeof AuthRoute
   ChessRoute: typeof ChessRoute
   CreateRoute: typeof CreateRoute
@@ -846,6 +872,7 @@ export interface RootRouteChildren {
   MultiplayerJoinTokenRoute: typeof MultiplayerJoinTokenRoute
   PiecesSlugEditRoute: typeof PiecesSlugEditRoute
   ApiPublicHooksAiTrialRoute: typeof ApiPublicHooksAiTrialRoute
+  ApiPublicHooksStripeRoute: typeof ApiPublicHooksStripeRoute
   ApiPublicHooksCleanupStaleChallengesRoute: typeof ApiPublicHooksCleanupStaleChallengesRoute
   ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
@@ -874,6 +901,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/give': {
+      id: '/give'
+      path: '/give'
+      fullPath: '/give'
+      preLoaderRoute: typeof GiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -1275,6 +1309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksAiTrialRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/stripe': {
+      id: '/api/public/hooks/stripe'
+      path: '/api/public/hooks/stripe'
+      fullPath: '/api/public/hooks/stripe'
+      preLoaderRoute: typeof ApiPublicHooksStripeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/cleanup-stale-challenges': {
       id: '/api/public/hooks/cleanup-stale-challenges'
       path: '/api/public/hooks/cleanup-stale-challenges'
@@ -1399,6 +1440,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  GiveRoute: GiveRoute,
   AuthRoute: AuthRoute,
   ChessRoute: ChessRoute,
   CreateRoute: CreateRoute,

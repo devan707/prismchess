@@ -89,7 +89,7 @@ export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
 export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
   if (!sum) return null;
-  const all = [...new Set(won.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : CAME[w.what]) ?? "A reward for you"))];
+  const all = [...new Set(won.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : w.what.startsWith("gift:") ? "For your gift to the community chest" : CAME[w.what]) ?? "A reward for you"))];
   return { got: `+${count(sum)} shards`, why: `${all.join(". ")}. They stay until you use them.` };
 }
 /** The chest filled up again today. */

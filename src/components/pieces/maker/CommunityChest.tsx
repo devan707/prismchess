@@ -1,4 +1,5 @@
 import sharedChest from "@/assets/shards/community-chest.webp";
+import { GiveLink } from "@/components/give/GiveLink";
 import { Bar } from "@/components/levels/Bar";
 import { count, SHARDS } from "@/lib/shards";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ export function CommunityChest({ shards, mine, title: Title = "h3", className }:
         <div className="min-w-0 flex-1">
           <Title className="font-display text-xl font-bold leading-tight tracking-normal">Community chest</Title>
           <p className="mt-1 text-[0.95rem] tabular-nums">
-            {shards === null ? "Shards of light" : <><strong>{count(shards)}</strong> of {count(SHARDS.monday)} shards</>}
+            {shards === null ? "Shards of light" : <><strong>{count(shards)}</strong>{shards <= SHARDS.monday && ` of ${count(SHARDS.monday)}`} shards</>}
           </p>
           {shards !== null && <Bar part={shards / SHARDS.monday} label="Shards in the community chest" className="mt-1.5 h-2.5" />}
         </div>
@@ -29,6 +30,7 @@ export function CommunityChest({ shards, mine, title: Title = "h3", className }:
             : "It's empty until Monday. Then it fills up each player's own chest again."
           : `One chest for all players. It fills ${mine ? "yours" : "each player's own chest"} up every day, and it's full again every Monday.`}
       </p>
+      <GiveLink className="mt-3 w-full" />
     </section>
   );
 }

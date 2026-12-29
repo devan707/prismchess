@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { GameCover } from "@/components/GameCover";
-import { Clock, Gamepad2, MessageSquare, Sparkles, Star, Swords } from "@/components/icons";
+import sharedChest from "@/assets/shards/community-chest.webp";
+import { Clock, Gamepad2, Heart, MessageSquare, Sparkles, Star, Swords } from "@/components/icons";
 import { menuPicture, pictureOf } from "@/components/menuPicture";
 import type { Challenge } from "@/components/multiplayer/useOpenChallenges";
 import { MakerLink } from "@/components/social/MakerLink";
@@ -14,6 +15,8 @@ import type { DayGame, FeedGame, FeedItem, FeedPiece } from "@/lib/feed.function
 import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { builtinPost, gamePost, pageOf, piecePost } from "@/lib/post";
 import { openComments } from "@/lib/social-store";
+import { drawings } from "@/lib/gifts";
+import { count } from "@/lib/shards";
 import { shortTimeControl } from "@/lib/time-control";
 import { when } from "@/lib/when";
 import { countsAs, GameBoardHere, GameInFeed, PieceInFeed } from "./Attached";
@@ -120,6 +123,20 @@ export function Said({ item: { card, comments, at } }: { item: Extract<FeedItem,
         </button>
       </div>
       <Button variant="ghost" className="-mb-2 mt-1 w-full" onClick={() => openComments(post)}>{comments.length > 3 ? "See all comments" : "Reply"}</Button>
+    </Auto>
+  );
+}
+
+/** A gift to the community chest, by somebody who wants their name on it. */
+export function GiftGiven({ item: { by, shards, weekly, at } }: { item: Extract<FeedItem, { kind: "gift" }> }) {
+  return (
+    <Auto icon={<Heart />} kind="Community chest" at={when(at)}>
+      <div className="flex items-center gap-3 pb-1">
+        <img src={sharedChest} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 shrink-0" />
+        <p className="min-w-0 break-words text-sm">
+          <strong>{by.display_name || by.username}</strong> added {count(shards)} shards{weekly && ", and will every week"}. That's {count(drawings(shards))} drawings for all of us.
+        </p>
+      </div>
     </Auto>
   );
 }

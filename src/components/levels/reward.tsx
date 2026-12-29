@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { chestPicture } from "@/components/give/chests";
 import { fillLine, shardNews, type Chest } from "@/lib/shards";
 
 /** Something a player just got: points, a badge, shards. They all look the same and come one at a
@@ -42,9 +42,8 @@ export function reward(...all: Reward[]) {
   else next();
 }
 
-const chestPicture = <img src={woodChest} alt="" width={44} height={44} className="h-11 w-11 shrink-0" />;
 /** Shards that came since the last look: won ones, and the chest that filled up. */
 export function rewardShards(chest: Chest, onSee?: () => void) {
   const won = shardNews(chest.won), filled = fillLine(chest);
-  reward(...[won, filled].filter((x) => x !== null).map((x) => ({ ...x, picture: chestPicture, onSee, ms: 6000 })));
+  reward(...[won, filled].filter((x) => x !== null).map((x) => ({ ...x, picture: <img src={chestPicture(chest.size)} alt="" width={44} height={44} className="h-11 w-11 shrink-0" />, onSee, ms: 6000 })));
 }
