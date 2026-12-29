@@ -31,6 +31,7 @@ import {
 import type { PieceDef } from "@/game/types";
 import { pictureWish } from "@/game/spell-extras";
 import { answered, type Ask } from "@/game/talk";
+import { dropWords, wordsFor } from "@/game/which-maker";
 import { readWish, withAsks, type Spell } from "@/game/wish";
 import { getMyArt, removeArt, uploadArt } from "@/lib/art.functions";
 import { playerNote } from "@/lib/picture-verdict";
@@ -111,16 +112,24 @@ export function PieceBuilderForm(props: Props) {
   const [round, setRound] = useState(0);
   /** What was left the last time has been looked for. Before that, the empty form is only there for a moment. */
   const [ready, setReady] = useState(false);
-  useEffect(() => { setDraft(key ? loadPieceDraft(key) : null); setReady(true); }, [key]);
-  const startOver = async () => {
+  useEffect(() => {
+    const left = key ? loadPieceDraft(key) : null;
+    setDraft(left);
+    setReady(true);
+    // They come from Create with words for a new piece, and one they didn't finish is still here.
+    if (left && key === "new" && wordsFor("piece")) void startOver("Start a new piece?", "The one you didn't finish goes away").then((yes) => { if (!yes) dropWords("piece"); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const startOver = async (title = "Start over?", line = "What you changed here goes away") => {
     const drawn = key ? (await loadDrawn(key)).length : 0;
-    if (!(await ask({ title: "Start over?", line: `What you changed here goes away${drawn ? ", and so do the pictures the Wizard drew for it" : ""}. A piece you saved stays as it is.`, yes: "Start over", danger: true }))) return;
+    if (!(await ask({ title, line: `${line}${drawn ? ", and so do the pictures the Wizard drew for it" : ""}. A piece you saved stays as it is.`, yes: title.replace("?", ""), danger: true }))) return false;
     if (key) { dropPieceDraft(key); void dropDrawn(key); }
     setDraft(null);
     setRound((n) => n + 1);
     window.scrollTo({ top: 0 });
+    return true;
   };
-  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} ready={ready} onStartOver={startOver} onDone={() => setRound((n) => n + 1)} />;
+  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} ready={ready} onStartOver={async () => void (await startOver())} onDone={() => setRound((n) => n + 1)} />;
 }
 
 interface FormProps extends Props {
@@ -629,7 +638,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       {!onUse && (
         <>
           <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or let the Wizard make it</h3>
-          <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} hint={structure ? "A wall that..." : undefined} />
+          <WizardCard makes="piece" ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} hint={structure ? "A wall that..." : undefined} />
         </>
       )}
       {account}

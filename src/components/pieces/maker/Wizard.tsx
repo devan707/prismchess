@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import cardUrl from "@/assets/wizard/card.webp";
 import faceUrl from "@/assets/wizard/face.webp";
 import { Send } from "@/components/icons";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
 import type { Ask } from "@/game/talk";
+import { carryWords, dropWords, isGameWish, isPieceWish, wordsFor } from "@/game/which-maker";
 import { cn } from "@/lib/utils";
 
 /** Three ideas, and never the three from the time before. */
@@ -37,11 +39,36 @@ export interface Said {
 }
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
-export function WizardCard({ ideas, onWish, busy, said, price, title = "What do you want to make?", line = "The Wizard makes it for you.", hint = "A piece that..." }: {
-  ideas: { text: string }[]; onWish: (text: string) => void; busy: boolean; said: Said | null; price?: ReactNode; title?: string; line?: string; hint?: string;
+export function WizardCard({ makes, ideas, onWish, busy, said, price, title = "What do you want to make?", line = "The Wizard makes it for you.", hint = "A piece that..." }: {
+  makes: "piece" | "game"; ideas: { text: string }[]; onWish: (text: string) => void; busy: boolean; said: Said | null; price?: ReactNode; title?: string; line?: string; hint?: string;
 }) {
+  const navigate = useNavigate();
   const [text, setText] = useState("");
-  const send = (e: FormEvent) => { e.preventDefault(); if (text.trim() && !busy) onWish(text.trim()); };
+  /** It sounds like something for the other page. Asked before he starts, so it takes no shards. */
+  const [other, setOther] = useState(false);
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    const wish = text.trim();
+    if (!wish || busy) return;
+    const elsewhere = !ideas.some((i) => i.text === wish) && (makes === "piece" ? isGameWish(wish) : isPieceWish(wish));
+    if (elsewhere && !other) return setOther(true);
+    setOther(false);
+    onWish(wish);
+  };
+  const go = () => {
+    const to = makes === "piece" ? "game" : "piece";
+    carryWords(to, text.trim());
+    void navigate({ to: to === "game" ? "/create" : "/pieces/new" });
+  };
+  // What they said on the other page.
+  useEffect(() => {
+    const words = wordsFor(makes);
+    if (!words) return;
+    setText(words);
+    // After the page itself has gone to its top.
+    const t = setTimeout(() => { dropWords(makes); document.getElementById("wish")?.scrollIntoView({ block: "center", behavior: "smooth" }); }, 300);
+    return () => clearTimeout(t);
+  }, [makes]);
   return (
     <section className="prism-panel prism-edge rounded-xl border border-transparent p-3 sm:p-4">
       <div className="mb-3 flex items-center gap-3">
@@ -57,7 +84,7 @@ export function WizardCard({ ideas, onWish, busy, said, price, title = "What do 
           rows={2}
           maxLength={400}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); setOther(false); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e); }}
           aria-label={title}
           placeholder={hint}
@@ -66,14 +93,22 @@ export function WizardCard({ ideas, onWish, busy, said, price, title = "What do 
         <Button type="submit" disabled={busy || !text.trim()} className="h-auto px-4 text-base font-semibold disabled:opacity-70">{busy ? "Making…" : "Make it"}</Button>
       </form>
       {price && <div className="mt-1.5 text-xs tabular-nums text-muted-foreground">{price}</div>}
-      {said && <div className="mt-3"><Speech said={said} /></div>}
+      {other ? (
+        <div className="mt-3 space-y-2">
+          <Speech said={{ title: makes === "piece" ? "That sounds like a whole game" : "That sounds like one piece", line: "Your words come along." }} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" className="min-h-11" onClick={go}>{makes === "piece" ? "Go to games" : "Go to pieces"}</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => { setOther(false); onWish(text.trim()); }}>{makes === "piece" ? "No, a piece" : "No, a game"}</Button>
+          </div>
+        </div>
+      ) : said && <div className="mt-3"><Speech said={said} /></div>}
       <h3 className="mt-3 font-sans text-sm font-medium tracking-normal text-muted-foreground">Need an idea? Tap one, then change it.</h3>
       <ul className="divide-y">
         {ideas.map((i) => (
           <li key={i.text}>
             <button
               type="button"
-              onClick={() => { setText(i.text); document.getElementById("wish")?.focus(); }}
+              onClick={() => { setText(i.text); setOther(false); document.getElementById("wish")?.focus(); }}
               className="block min-h-11 w-full cursor-pointer px-0.5 py-2 text-left text-[0.95rem] font-medium leading-snug hover:text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {i.text}

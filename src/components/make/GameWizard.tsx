@@ -141,6 +141,7 @@ export function GameWizard() {
     <section className="space-y-3">
       <h2 className="title-section">Or let the Wizard make it</h2>
       <WizardCard
+        makes="game"
         title="What game do you want to make?"
         line="The Wizard sets up the board and the pieces."
         hint="Chess with..."
