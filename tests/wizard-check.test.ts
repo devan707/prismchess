@@ -424,3 +424,9 @@ test("normal chess is what they start from, and never what's missing", async () 
   const b = him([{ ...said, parts: [["normal chess with a third player", "nothing"]] }], [{ wrong: [] }]);
   expect((await makeGame({ text: "normal chess with a third player" }, b.ask, b.look))!.made.missing).toBe("normal chess with a third player");
 });
+
+test("what makes way for something else isn't missing", () => {
+  const made = (part: string) => checkSpell({ lines: [KING, { k: "team", v: { then: "along", who: "" } }], parts: [[part, "nothing"], ["it takes along one of my pieces beside it", "lines"]] })!.missing;
+  for (const part of ["Instead of shooting", "instead of the arrows,", "rather than freezing"]) expect(made(part)).toBeUndefined();
+  for (const part of ["instead of moving, it can fly to any empty square on the board", "swims instead of walking"]) expect(made(part)).toBe(part);
+});
