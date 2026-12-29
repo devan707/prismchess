@@ -11,11 +11,12 @@
  * The sign of a child's score depends on whether it did.
  */
 import type { GameState } from "../types";
-import { POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
+import { atOnce, POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
 import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
   K_AGAIN,
   K_BITE,
+  K_DASH,
   K_DROP,
   K_PBECOME,
   K_PBLAST,
@@ -410,7 +411,7 @@ export class Brain {
       if (code & RAISED) continue;
       for (let j = 0; j < T.powers.length; j++) {
         const power = T.powers[j];
-        if (!power || power.kind === K_VOLLEY || power.kind === K_AGAIN) continue;
+        if (!power || power.kind === K_VOLLEY || power.kind === K_AGAIN || power.kind === K_DASH) continue;
         const p = power.p as Action,
           wait = waitIn(code, j),
           left = wait > 28 ? 32 - wait : 0;
@@ -438,7 +439,7 @@ export class Brain {
           continue;
         }
         const uses = usesOf(p) * (left ? (left - 1) / p.times! : 1);
-        sum += best * powerReach(p) * uses + (p.every === 0 || p.times ? 0 : wait ? -4 * wait : 30);
+        sum += best * atOnce(p) * powerReach(p) * uses + (p.every === 0 || p.times ? 0 : wait ? -4 * wait : 30);
       }
     }
     return sum;

@@ -95,7 +95,7 @@ function moveScore(state: GameState, m: Move): number {
     const v = valueFor(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
     const ownBonus =
       m.kind === "necroRaise" && m.resurrectOriginalOwner && m.resurrectOriginalOwner !== m.piece.color ? 1.25 : 1.0;
-    s += v * 0.7 * ownBonus;
+    s += v * 0.7 * ownBonus * (1 + (m.more?.length ?? 0));
   }
   if (m.juggTrampled) {
     for (const p of m.juggTrampled) s += valueFor(p.id, state.registry[p.id]);

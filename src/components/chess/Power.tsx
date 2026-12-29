@@ -1,5 +1,5 @@
 import { Shield, Snowflake, Sparkles } from "@/components/icons";
-import { abilitiesOf, buttonsOf, hasPower, isAction, isSteady, POWERS, readyAt, waitAt, type Action } from "@/game/powers";
+import { abilitiesOf, buttonsOf, isAction, isSteady, POWERS, readyAt, waitAt, type Action } from "@/game/powers";
 import type { GameState, Piece } from "@/game/types";
 import { cn } from "@/lib/utils";
 
@@ -8,9 +8,8 @@ const PURPLE = "var(--color-board-magic)";
 /** On a piece's corner: a purple star while its power is ready, and the turns to go while it isn't.
  *  Nothing once it's used up, or on a piece without one. */
 export function PowerSign({ piece, registry, gone }: { piece: Piece; registry: GameState["registry"]; /** Whether an ability can't come back, whatever it says about its rests. */ gone?: (i: number) => boolean }) {
-  if (!hasPower(piece, registry)) return null;
   // The one that's ready first. One with some of its uses left is ready as well.
-  const waits = abilitiesOf(registry[piece.id]).flatMap((p, i) => (isAction(p) && !isSteady(p) && waitAt(piece, i) !== -1 && !gone?.(i) ? [Math.max(0, waitAt(piece, i))] : []));
+  const waits = abilitiesOf(registry[piece.id]).flatMap((p, i) => ((p.does === "dash" || (isAction(p) && !isSteady(p) && !piece.raisedOnce)) && waitAt(piece, i) !== -1 && !gone?.(i) ? [Math.max(0, waitAt(piece, i))] : []));
   if (!waits.length) return null;
   const wait = Math.min(...waits);
   return (

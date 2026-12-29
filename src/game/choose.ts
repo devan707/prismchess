@@ -27,7 +27,8 @@ const madeOf = (m: Move) => m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId 
  *  With `power`, it's what that ability of the piece does there instead of where the piece can go. */
 export function moveFor(state: GameState, from: Square, to: Square, power?: number, pick?: PieceId): Move | Choice | null {
   const there = legalMovesFrom(state, from).filter(
-    (m) => m.to.r === to.r && m.to.c === to.c && m.kind !== "resurrect" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
+    // One that puts down several at once is any of their squares.
+    (m) => [m.to, ...(m.more ?? [])].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
   );
   // A piece that can both go there and shoot there goes.
   const can = there.filter((m) => m.kind === there[0].kind);
