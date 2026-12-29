@@ -77,7 +77,7 @@ function ReportsPage() {
   const decide = async (r: Report, putBack: boolean) => {
     try {
       await settle({ data: { kind: r.target_type as "game", id: r.target_id, putBack } });
-      toast.success(putBack ? "It's back. Reports can't hide it again." : "It stays hidden.");
+      toast.success(putBack ? "It's back. Reports can't hide it again." : "Hidden from other players.");
       reload();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
@@ -90,8 +90,9 @@ function ReportsPage() {
       row={r}
       onResolve={async (status, note) => {
         try {
-          await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
-          toast.success(status !== "pending" ? `Marked ${status}` : note ? "Reply sent" : "Waiting again");
+          const { emailed } = await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
+          if (emailed === "failed") toast.warning("They have it in the game, but the email didn't go out.");
+          else toast.success(status !== "pending" ? `Marked ${status}` : note ? "Reply sent" : "Waiting again");
           reload();
         } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
       }}
@@ -144,7 +145,8 @@ function ReportsPage() {
                   </div>
                 ) : r.status === "open" ? (
                   <div className="mt-2 flex gap-2">
-                    <Button size="sm" onClick={() => act(r.id, "resolved")}>Resolve</Button>
+                    {r.post ? <Button size="sm" onClick={() => decide(r, false)}>Hide it</Button> : null}
+                    <Button size="sm" variant={r.post ? "outline" : "default"} onClick={() => act(r.id, "resolved")}>Resolve</Button>
                     <Button size="sm" variant="outline" onClick={() => act(r.id, "dismissed")}>Dismiss</Button>
                   </div>
                 ) : (
@@ -211,7 +213,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
       {row.status === "pending" ? (
         <div className="space-y-2">
           <Textarea
-            placeholder="Reply to the player. They get a message and a bell notice."
+            placeholder="Reply to the player. They get a message, a bell notice and an email."
             value={note}
             onChange={(e) => setNote(e.target.value.slice(0, 1000))}
             rows={2}

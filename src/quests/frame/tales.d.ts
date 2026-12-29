@@ -10,6 +10,6 @@ export interface MapTale { name: string; names?: Record<string, string>; film?: 
 export const SCENE: string;
 export const QUIET: string;
 export const SPEAKERS: Record<string, string>;
-export const PAINTED: Record<string, { file: string; from?: View; to?: View; takes?: number }>;
+export const PAINTED: Record<string, { file: string; from?: View; to?: View; takes?: number; vivid?: boolean; moves?: "drains" | "closes"; under?: string; grows?: string }>;
 export const TALES: { beginning: MapTale; campfire: MapTale } & Record<string, unknown>;
 export function cardsFor(tale: unknown, gone?: string[]): Card[];

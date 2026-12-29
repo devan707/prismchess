@@ -30,6 +30,13 @@ export function sayMove(m: Move, registry: Registry): string {
   if (m.kind === "portalSwap") return `${from} swaps with the piece on ${at(m.to)}`;
   if (m.kind === "resurrect" || m.kind === "necroRaise")
     return `${from} raises a ${name(m.resurrectPieceId)} on ${at(m.to)}`;
+  const also = `${m.mate ? `, and the piece beside it goes from ${at(m.mate.from)} to ${at(m.mate.to)}` : ""}${m.leaves?.length ? `, which leaves a ${name(m.leaves[0].piece.id)} on ${at(m.leaves[0].square)}` : ""}`;
+  const hits = m.blown && m.kind !== "powerBlast" ? `, and ${list(m.blown.map((b) => `the ${name(b.piece.id)}`), "and")} as well` : "";
+  if (m.kind === "volley" || m.kind === "powerFire") return `${from} hits the ${name(m.captured?.id)} on ${at(m.to)}${hits}${also}`;
+  if (m.kind === "bite") return `${from} turns the ${name(m.captured?.id)} on ${at(m.to)} into a ${name(m.resurrectPieceId)} on its side`;
+  if (m.kind === "powerBecome") return `${from} turns into a ${name(m.promotion)}`;
+  if (m.kind === "teamCastle") return `${from} castles to ${at(m.to)}, with the piece from ${at(m.mate!.from)} on ${at(m.mate!.to)}`;
+  if (m.kind === "teamThrow") return `${from} throws the piece on ${at(m.mate!.from)} to ${at(m.to)}`;
   const power = powerOfMove(m);
   if (power === "blast") {
     const lost = m.blown!.slice(1).map((b) => `the ${sideName(b.piece.color)} ${name(b.piece.id)}`);
@@ -41,7 +48,7 @@ export function sayMove(m: Move, registry: Registry): string {
   const trampled = m.juggTrampled?.length
     ? `, trampling ${m.juggTrampled.map((p) => `the ${name(p.id)}`).join(" and ")}`
     : "";
-  return `${from} to ${at(m.to)}${took}${trampled}${m.promotion ? `, becoming a ${name(m.promotion)}` : ""}`;
+  return `${from} to ${at(m.to)}${took}${trampled}${m.promotion ? `, becoming a ${name(m.promotion)}` : ""}${m.shapeshiftTo ? `, turning into a ${name(m.shapeshiftTo)}` : ""}${also}`;
 }
 
 const outOf100 = (x: number) => Math.round(x * 100);
@@ -49,7 +56,7 @@ const outOf100 = (x: number) => Math.round(x * 100);
 /** How each piece in the game moves, for the coach. */
 export function piecesInWords(state: GameState): string {
   const ids = new Set(state.startingPieceIds ?? []);
-  for (const m of state.history) for (const id of [m.promotion, m.resurrectPieceId]) if (id) ids.add(id);
+  for (const m of state.history) for (const id of [m.promotion, m.resurrectPieceId, m.shapeshiftTo, ...(m.leaves ?? []).map((l) => l.piece.id)]) if (id) ids.add(id);
   return [...ids]
     .map((id) => state.registry[id])
     .filter((d): d is PieceDef => !!d)

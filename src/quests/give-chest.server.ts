@@ -23,7 +23,10 @@ export async function giveChest(supabase: SupabaseClient<Database>, userId: stri
   if (!(await withinLimit(`quest:${userId}`, 30, 3600))) throw new Error("Too many tries. Wait a while.");
   // Impossible used to be called Hard. A win from then can still be waiting on a device, and it's worth the Hard chest.
   const as = win.level === "hard" && levelsOf(win.quest).includes("impossible") ? ["hard", "impossible"] : [win.level];
-  if (!as.some((level) => Dungeon.check(dungeon, win.moves, level))) return "refused";
+  if (!as.some((level) => Dungeon.check(dungeon, win.moves, level))) {
+    const { wonBefore } = await import("./before/check.js");
+    if (!wonBefore(win.quest, win.moves, win.level)) return "refused";
+  }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin.from("player_badges").insert({ user_id: userId, badge, gift: null });

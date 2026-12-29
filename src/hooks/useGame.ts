@@ -167,7 +167,7 @@ export function useGame(opts: UseGameOptions) {
   }, [state, computer]);
 
   const tryMove = useCallback(
-    (from: Square, to: Square, power = false, pick?: PieceId) => {
+    (from: Square, to: Square, power?: number, pick?: PieceId) => {
       if (!mine || gameOver) return false;
       const c = clockRef.current;
       if (c && timeLeft(c, state.turn, Date.now()) <= 0) return false;

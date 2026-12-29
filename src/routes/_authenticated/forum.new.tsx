@@ -6,6 +6,7 @@ import { createTopic } from "@/lib/forum.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { AppShell } from "@/components/shell/AppShell";
+import { OwnWork } from "@/components/art/OwnWork";
 import { errorText, PostingAs } from "@/components/forum/parts";
 import { FirstPost } from "@/components/prompts/FirstPost";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,8 @@ import { PiecePicker } from "@/components/community/PiecePicker";
 import { GameCover } from "@/components/GameCover";
 import { GamePicker } from "@/components/play/GamePicker";
 import type { GamePick } from "@/lib/game-picks";
-import { uploadArt } from "@/lib/art.functions";
+import { uploadArt, type ArtStatus } from "@/lib/art.functions";
+import { playerNote } from "@/lib/picture-verdict";
 import { wholePicture } from "@/lib/image-edit";
 import { MOST_POST_PICTURES, POST_PICTURE_SIZE, videoIn } from "@/lib/post-media";
 import { findPlayable } from "@/lib/playable";
@@ -63,7 +65,7 @@ function readShare(): PendingShare | null {
 }
 
 /** A picture on its way into the post. */
-type Pic = { url: string; blob: Blob; sent?: { id: string; shown: boolean } };
+type Pic = { url: string; blob: Blob; sent?: { id: string; status: ArtStatus; why: string | null } };
 
 function NewTopicPage() {
   const navigate = useNavigate();
@@ -82,6 +84,7 @@ function NewTopicPage() {
   const upload = useServerFn(uploadArt);
   const file = useRef<HTMLInputElement>(null);
   const [pics, setPics] = useState<Pic[]>([]);
+  const [own, setOwn] = useState(false);
   const latest = useRef(pics);
   latest.current = pics;
   useEffect(() => () => latest.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
@@ -126,6 +129,7 @@ function NewTopicPage() {
       try {
         const blob = await wholePicture(f, POST_PICTURE_SIZE);
         setPics((all) => [...all, { url: URL.createObjectURL(blob), blob }].slice(0, MOST_POST_PICTURES));
+        setOwn(false); // a new picture needs its own word
       } catch (e) { toast.error(errorText(e)); }
     }
   };
@@ -137,9 +141,10 @@ function NewTopicPage() {
       if (!p.sent) {
         const form = new FormData();
         form.set("kind", "post");
+        form.set("own", "yes"); // ticked under the pictures
         form.set("file", p.blob, "picture.jpg");
-        const { id, status } = await upload({ data: form });
-        p.sent = { id, shown: status === "approved" };
+        const { id, status, why } = await upload({ data: form });
+        p.sent = { id, status, why };
       }
       sent.push(p.sent);
     }
@@ -164,7 +169,8 @@ function NewTopicPage() {
       });
       localStorage.removeItem(SHARE_KEY);
       forgetFeed();
-      const waiting = sent.filter((p) => !p.shown).length;
+      const waiting = sent.filter((p) => p.status === "pending").length;
+      for (const p of sent) if (p.status === "rejected") toast.message(playerNote("rejected", p.why));
       if (waiting) toast.message(waiting === 1 ? "Posted. We're looking at one picture first. It shows here once it's approved." : `Posted. We're looking at ${waiting} pictures first. They show here once they're approved.`);
       did("You started a topic");
       void navigate({ to: "/forum/$topicId", params: { topicId: id }, replace: true });
@@ -199,6 +205,7 @@ function NewTopicPage() {
             ))}
           </ul>
         )}
+        {pics.length > 0 && <OwnWork checked={own} onChange={setOwn} many={pics.length > 1} disabled={busy} />}
         <input ref={file} type="file" accept="image/*" multiple aria-label="Pictures for your post" className="hidden"
           onChange={(e) => { void addPics([...(e.target.files ?? [])]); e.target.value = ""; }} />
         <div className="space-y-2">
@@ -231,7 +238,7 @@ function NewTopicPage() {
           </label>
         )}
         <PostingAs me={me} />
-        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added || pics.length)}>
+        <Button type="submit" className="w-full" disabled={busy || title.trim().length < 3 || !(body.trim() || added || pics.length) || (pics.length > 0 && !own)}>
           {busy ? "Posting…" : "Post"}
         </Button>
       </form>

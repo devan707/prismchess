@@ -6,9 +6,12 @@ import escaped from "./fixtures/won-escapes.json";
 import gated from "./fixtures/won-gates.json";
 import roaded from "./fixtures/won-roads.json";
 import short from "./fixtures/short-road.json";
+import wonOnShort from "./fixtures/won-roads-before.json";
+import { wonBefore } from "../src/quests/before/check.js";
 import losses from "./fixtures/lost-roads.json";
 import lit from "./fixtures/burst-raid.json";
 import won from "./fixtures/won-raids.json";
+import dead from "./fixtures/dead-ends.json";
 
 const kept = new Map<string, string>();
 beforeEach(() => {
@@ -488,6 +491,14 @@ test("the server accepts a road that was really won, on each level, and no other
   }
 });
 
+test("a win of the first Road that still waits on a device counts, on its own level only", () => {
+  for (const level of ROADS) {
+    const moves = (wonOnShort as Record<Level, number[]>)[level]; expect(wonBefore("the-road", moves, level)).toBe(true); expect(Dungeon.check(road, moves, level)).toBe(false);
+    expect(wonBefore("the-road", moves.slice(0, -1), level)).toBe(false); expect(wonBefore("the-gate", moves, level)).toBe(false); expect(wonBefore("the-road", roads[level], level)).toBe(false);
+    for (const other of ROADS) if (other !== level) expect(wonBefore("the-road", moves, other)).toBe(false);
+  }
+});
+
 test("a move on the tall road says the same things it was made from", () => {
   for (const [quest, none] of [[shortRoad, 255], [road, 511]] as [any, number][]) { D.start(quest, "easy");
   for (const f of D.cells) for (const [t, mid] of [[D.cells[0], -1], [D.cells.at(-1), f]]) if (f !== t) expect(D.dec(D.enc(f, t, mid < 0 ? none : mid, D.MOVE, 5))).toEqual({ from: f, to: t, mid, kind: D.MOVE, dir: 5 }); }
@@ -855,3 +866,45 @@ test("nobody carries a torch into brush, and everybody goes through it a square 
 });
 
 test("the word is hounds, everywhere on The Road", () => { expect(JSON.stringify(road)).not.toMatch(/wol(f|ves)/i); });
+
+test("guards who stand in each other's way pass each other, so nobody waits in The Escape for good", () => {
+  // The Warrior's moves only. On his 43rd turn two guards on their way back used to block each other forever, with him behind them.
+  const g = D.start(escape, "normal");
+  for (const m of dead.escape) {
+    expect(D.moves(g)).toContain(m);
+    D.play(g, m); D.play(g, D.moves(g)[0]);
+    expect(D.over(g)).toBe(0);
+  }
+  const at = () => D.GUARDS.map((_: unknown, i: number) => g.men[i * 6]);
+  const before = at(), left = new Set<number>();
+  for (let i = 0; i < 12; i++) {
+    D.play(g, D.moves(g).find((m: number) => D.dec(m).kind === D.WAIT) ?? D.moves(g).at(-1)!);
+    D.play(g, D.moves(g)[0]);
+    // Every guard still stands on a square of his own.
+    expect(new Set(at().filter((s: number) => s >= 0)).size).toBe(at().filter((s: number) => s >= 0).length);
+    D.GUARDS.forEach((w: { p: number }, k: number) => { if (at()[k] >= 0) expect(g.b[at()[k]]).toBe(w.p); if (at()[k] !== before[k]) left.add(k); });
+  }
+  expect(left.has(2) && left.has(3)).toBe(true);
+});
+
+test("a raid with only the Wizard left and the chest on the other color is lost", () => {
+  const g = D.start(raid, "easy");
+  dead.raid.forEach((m, i) => {
+    expect(D.over(g)).toBe(0);
+    expect(D.moves(g)).toContain(m);
+    D.play(g, m);
+    if (i < dead.raid.length - 1) expect(D.outOfReach(g)).toBe(false);
+  });
+  expect(D.outOfReach(g)).toBe(true);
+  expect(D.over(g)).toBe(-1);
+  // On his own color he can still reach it, and while an enemy can carry it, it can still move.
+  const wiz = D.cells.find((s: number) => g.b[s] === D.WIZ);
+  const near = D.clone(g); near.chest = D.cells.find((s: number) => s !== wiz && s !== D.HOME && !near.b[s] && D.dist[wiz][s] < 99 && [0, 2, 4, 6].every((d) => D.near[g.chest][d] !== s) && ((s / D.WIDE | 0) + s % D.WIDE) % 2 === ((wiz / D.WIDE | 0) + wiz % D.WIDE) % 2);
+  expect(D.over(near)).toBe(0);
+  const helped = D.clone(g); helped.b[D.cells.find((s: number) => !helped.b[s])] = D.SKE;
+  expect(D.over(helped)).toBe(0);
+});
+
+test("The Escape, The Gate and Dungeon Raid have one hint each", () => {
+  for (const id of ["the-escape", "the-gate", "dungeon-raid"]) expect((DUNGEONS.find((d) => d.id === id) as { hint?: string }).hint).toBeTruthy();
+});

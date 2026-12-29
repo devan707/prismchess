@@ -117,6 +117,8 @@ function PrivacyPage() {
               request you made in the piece builder or a message you sent us.</li>
           <li>To send you news about Prism Chess, only if you asked for it.</li>
           <li>To email you when people play something you shared, if you asked for that.</li>
+          <li>To email you when another player writes to you, if you asked for that. The email
+              says who wrote, not what.</li>
           <li>To send periodic community updates (forum highlights, popular variants) if
               you opted in. We don&rsquo;t commit to a fixed schedule.</li>
           <li>To detect, investigate, and prevent fraud, cheating, and abuse.</li>
@@ -151,6 +153,11 @@ function PrivacyPage() {
             only the picture, not your name or anything about your account.
           </li>
           <li>
+            <strong>The Wizard:</strong> when you ask the Wizard for a piece or a picture, your
+            words and the piece go to an AI service reached through Lovable. We don&rsquo;t send
+            your name or anything about your account.
+          </li>
+          <li>
             <strong>Videos:</strong> a post can hold a YouTube video, and Home can play our
             trailer from YouTube. Nothing goes to YouTube until you press play. Then YouTube&rsquo;s own privacy policy applies to the video.
           </li>
@@ -159,6 +166,11 @@ function PrivacyPage() {
             account and your requests, and news if you asked for it.
           </li>
         </ul>
+        <p>
+          <strong>Copyright notices:</strong> if you send us a formal notice about copied work, or
+          ask for your post back after one, we send it to the other person, with your contact
+          details in it.
+        </p>
         <p>
           We may disclose information if we believe in good faith that it is required by
           law, or to protect the rights, property, or safety of Prism Chess, our users, or

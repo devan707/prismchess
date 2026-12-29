@@ -156,10 +156,35 @@ export const Dungeon = (() => {
       else if (g.men[at + 2] === CHASE && !g.men[at + 3]) { g.men[at + 3] = 1; if (now.quest.trails && !(g.b[g.men[at + 5]])) for (const c of cells) if (g.b[c] && g.b[c] <= 3 && dist[c][g.men[at + 5]] <= 2) g.men[at + 5] = c; }
     });
   }
+  /** The squares guard i would like to step onto next, whoever stands there. None while he shouts, aims or looks for you: that's soon over. */
+  function wishes(g, i) {
+    const at = i * 6, w = GUARDS[i], s = g.men[at], mode = g.men[at + 2]; if (mode === NOTICED || mode === CHASE && (w.beam || g.men[at + 3])) return [];
+    if (mode === ROUND) { const t = w.walk[(g.men[at + 1] + 1) % w.walk.length]; return t === s ? [] : [t]; }
+    const R = mode === BACK ? hops(w.walk[g.men[at + 1]]) : reach(w.p, g.men[at + 5]);
+    return [0, 2, 4, 6].map(d => near[s][d]).filter(t => t >= 0 && t !== DOOR && !closed(g, false, t) && R[t] < R[s]);
+  }
+  /** Two guards face to face, each waiting for the other to make room: they would stand there for good. This is the one in the way of guard i, or -1.
+   *  Only when neither of them has another way to go, so nothing else about their rounds changes. */
+  function jam(g, i) {
+    const s = g.men[i * 6], full = (list) => list.length > 0 && list.every(t => g.b[t]); const mine = wishes(g, i); if (!full(mine)) return -1;
+    return GUARDS.findIndex((_, j) => { const t = g.men[j * 6]; if (j === i || !mine.includes(t) || g.stun[t]) return false; const his = wishes(g, j); return his.includes(s) && full(his); });
+  }
   /** The guards' whole turn, played on g. Says what each of them did, for the screen: [guard, from, to, 0 step 1 took 2 shot]. */
   function rounds(g, told = null) {
+    let passed = 0; // who has gone already, because somebody passed him
+    /** Guard i has just stepped onto a square on his way back, or on his round. */
+    const arrived = i => {
+      const at = i * 6, w = GUARDS[i]; if (g.men[at + 2] === ROUND) g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; else if (g.men[at + 2] !== BACK) return;
+      const home = g.men[at] === w.walk[g.men[at + 1]]; if (home) g.men[at + 2] = ROUND; if (home || w.beam) g.men[at + 4] = ahead4(i, g.men[at + 1]);
+    };
+    /** Guard i and the one who blocks him pass each other. */
+    const pass = i => {
+      const j = jam(g, i); if (j < 0) return false; const a = g.men[i * 6], b = g.men[j * 6]; passed |= 1 << j;
+      for (const [k, from, to] of [[i, a, b], [j, b, a]]) { told?.push([k, from, to, 0]); g.men[k * 6] = to; g.b[to] = GUARDS[k].p; g.men[k * 6 + 4] = near[from].indexOf(to); }
+      arrived(i); arrived(j); return true;
+    };
     for (let i = 0; i < GUARDS.length; i++) {
-      const at = i * 6, w = GUARDS[i]; let s = g.men[at]; if (s < 0) { relieve(g, i, told); continue; } const mode = g.men[at + 2];
+      if (passed >> i & 1) continue; const at = i * 6, w = GUARDS[i]; let s = g.men[at]; if (s < 0) { relieve(g, i, told); continue; } const mode = g.men[at + 2];
       const go = (t, to) => { told?.push([i, s, t, 0]); const d = near[s].indexOf(t); g.men[at + 4] = d & 1 ? toward(s, to) : d; g.b[s] = 0; g.b[t] = w.p; g.men[at] = s = t; };
       /** One step closer to a square, or false. */
       const step = to => { const slant = w.p === BOW && !w.beam, R = slant ? dist[to] : hops(to); let best = -1; for (let d = slant ? 1 : 0; d < 8; d += 2) { const t = near[s][d]; if (t >= 0 && !g.b[t] && t !== DOOR && !closed(g, false, t) && R[t] < R[s] && (best < 0 || R[t] < R[best])) best = t; } if (best >= 0) go(best, to); return best >= 0; };
@@ -185,11 +210,11 @@ export const Dungeon = (() => {
         continue;
       }
       if (mode === BACK) {
-        const goal = w.walk[g.men[at + 1]]; if (s !== goal) step(goal);
+        const goal = w.walk[g.men[at + 1]]; if (s !== goal && !step(goal) && pass(i)) continue;
         if (s === goal) g.men[at + 2] = ROUND; if (s === goal || w.beam) g.men[at + 4] = ahead4(i, g.men[at + 1]); continue;
       }
       const goal = w.walk[(g.men[at + 1] + 1) % w.walk.length];
-      if (goal === s) g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; else if (!g.b[goal] && !closed(g, false, goal)) { go(goal, goal); g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; }
+      if (goal === s) g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; else if (!g.b[goal] && !closed(g, false, goal)) { go(goal, goal); g.men[at + 1] = (g.men[at + 1] + 1) % w.walk.length; } else if (pass(i)) continue;
       g.men[at + 4] = ahead4(i, g.men[at + 1]);
     }
     return told;
@@ -799,6 +824,14 @@ export const Dungeon = (() => {
     return -1;
   }
 
+  /** Only the Wizard is left, the chest lies on the other color, and nobody else can carry it: he lands on one color only, so it can't be won anymore.
+   *  The enemies don't reckon with this (see over), so they play as they always have. */
+  function outOfReach(g) {
+    if (ESCAPE || HOME < 0 || carrier(g) >= 0) return false; let wiz = -1;
+    for (const s of cells) { const p = g.b[s]; if (!p || p === DRA) continue; if (p !== WIZ) return false; wiz = s; }
+    const color = s => ((s / WIDE | 0) + s % WIDE) & 1; return wiz >= 0 && color(wiz) !== color(g.chest);
+  }
+
   // ---- The computer ----
   const Z = []; { let x = 2463534242; const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x >>> 0; }; for (let i = 0; i < 16000; i++) Z.push([rnd() >>> 1, rnd() >>> 1]); }
   let h1 = 0, h2 = 0;
@@ -983,7 +1016,7 @@ export const Dungeon = (() => {
   }
   const key = g => { hash(g); return h1 + "," + h2; };
   return { DR, DC, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, HOUND, MOVE, SHOOT, LIFT, WAIT, BURST, PASS, PLANT, kindOf,
-    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
+    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over: g => over(g) || (outOfReach(g) ? -1 : 0), outOfReach, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
     get WIDE() { return WIDE; }, get ROWS() { return ROWS; }, get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, stuck, hope, restarts, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], hunt, onward, catches, burning, thicket, kindles, bolt, threats, spear, keeper, get KEEP() { return KEEP; }, keep, watch4: g => HUNT ? g.tale[WATCH] : 0, leaps, bears, lamp, torch, stood, stays: g => PARTS ? g.tale[STAYS] : 0, weedy, lit, nigh, dark, doused, walker: g => HUNT && g.tale[WALK] ? g.tale[WALK] : -1, blown: (g, s) => { const i = HUNT && g.tale[WIND] && g.tale[ACT] < 2 ? TORCHES.indexOf(s) : -1; return i >= 0 && !!(g.tale[WIND] - 1 >> i & 1); }, wind: g => HUNT ? !!g.tale[WIND] : false, get NEXT() { return NEXT; }, get HUNT() { return HUNT; }, get TORCHES() { return TORCHES; }, act: g => HUNT ? g.tale[ACT] : 0, tale: g => HUNT ? { act: g.tale[ACT], n: g.tale[N_], took: g.tale[TOOK], turn: g.tale[TURN], light: g.tale[LIGHT], fell: g.tale[FELL] } : null,
     march, bones, was, strikers, strides, get RISE() { return RISE; }, pulled: (g, p) => RISE !== null && pulled(g, p), chain, held: g => RISE ? [WAR, ARC, WIZ].filter(p => pulled(g, p)).length : 0,
     hounds: g => HUNT ? Array.from({ length: g.tale[N_] }, (_, i) => ({ s: g.pack[i * 2], low: !!(g.pack[i * 2 + 1] & 1), man: !!(g.pack[i * 2 + 1] & MAN) })).filter(x => !x.man) : [], men: g => PARTS ? Array.from({ length: g.tale[N_] }, (_, i) => ({ s: g.pack[i * 2], face: g.pack[i * 2 + 1] >> 2, man: g.pack[i * 2 + 1] & MAN })).filter(x => x.man) : [], get PARTS() { return PARTS; }, part: g => PARTS ? g.tale[STAGE] : 0, night: g => PARTS ? g.tale[DIM] : 0, since: g => PARTS ? g.tale[TURN] - g.tale[BEGAN] : 0, glows, warm, hidden, wood: (g, s) => HUNT !== null && g.fire[s] === WOOD, broken: (g, s) => HUNT !== null && g.fire[s] === GONE, order: () => ROADS.map(i => TORCHES[i]), sees: (s, t) => view[s]?.[t] ?? 99 };

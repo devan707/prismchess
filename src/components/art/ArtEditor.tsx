@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus } from "@/components/icons";
 import { toast } from "sonner";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
+import { OwnWork } from "@/components/art/OwnWork";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -67,8 +68,10 @@ export function ArtPickButton({ kind, onDone, label, busy, variant = "outline", 
   );
 }
 
-function ArtEditor({ kind, source, onClose, onDone }: {
+export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
   kind: ArtKind; source: HTMLCanvasElement; onClose: () => void; onDone: (art: EditedArt) => void;
+  /** The game drew it for them, so there is nothing to tick. */
+  drawn?: boolean;
 }) {
   const setup = SETUP[kind];
   const aspect = setup.width / setup.height;
@@ -82,6 +85,7 @@ function ArtEditor({ kind, source, onClose, onDone }: {
   // A photo with a busy background looks better as a round badge than as a square.
   const [round, setRound] = useState(isPiece && !alreadyClear && !plain);
   const [saving, setSaving] = useState(false);
+  const [own, setOwn] = useState(!!drawn);
 
   const { picture, empty, home } = useMemo(() => {
     if (!isPiece || (!cut && !alreadyClear)) {
@@ -221,10 +225,13 @@ function ArtEditor({ kind, source, onClose, onDone }: {
           </>
         )}
 
-        <p className="text-xs text-muted-foreground"><HouseRulesLink /></p>
+        <div>
+          {!drawn && <OwnWork checked={own} onChange={setOwn} />}
+          <p className="text-xs text-muted-foreground"><HouseRulesLink /></p>
+        </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="flex-1 min-h-11" onClick={onClose}>Cancel</Button>
-          <Button type="button" className="flex-1 min-h-11" onClick={save} disabled={saving || empty}>Use this picture</Button>
+          <Button type="button" className="flex-1 min-h-11" onClick={save} disabled={saving || empty || !own}>Use this picture</Button>
         </div>
       </DialogContent>
     </Dialog>

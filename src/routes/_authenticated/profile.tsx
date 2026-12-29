@@ -22,6 +22,7 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { setShowStats } from "@/lib/player-page.functions";
 import { PieceAvatarPicker } from "@/components/profile/PieceAvatarPicker";
 import { PICTURE_LINE, SYMBOLS } from "@/lib/symbols";
+import { MessageEmailChoice } from "@/components/MessageEmailChoice";
 import { TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -45,6 +46,7 @@ function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [playEmails, setPlayEmails] = useState(false);
+  const [answerEmails, setAnswerEmails] = useState(true);
   const [savedUsername, setSavedUsername] = useState<string | null>(null);
   const [showStats, setShowStatsState] = useState(true);
   const [gameplay, setGameplay] = useState(true);
@@ -60,6 +62,7 @@ function ProfilePage() {
         setAvatarUrl(p.avatar_url ?? null);
         setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
         setPlayEmails(!!p.play_email_opt_in);
+        setAnswerEmails(p.answer_email_opt_in !== false);
         setShowStatsState(p.show_stats !== false);
         setSavedUsername(p.username ?? null);
         setGameplay(p.gameplay_notify_opt_in !== false);
@@ -123,6 +126,16 @@ function ProfilePage() {
     try {
       await updatePrefsFn({ data: { play_email_opt_in: value } });
     } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleAnswerEmails = async (value: boolean) => {
+    setAnswerEmails(value);
+    try {
+      await updatePrefsFn({ data: { answer_email_opt_in: value } });
+    } catch (err) {
+      setAnswerEmails(!value);
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
   };
@@ -227,6 +240,16 @@ function ProfilePage() {
                 <span className="font-medium">Gameplay events</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   Your move, challenge accepted, friend requests, direct messages.
+                </span>
+              </span>
+            </label>
+            <MessageEmailChoice className="p-3" />
+            <label className="flex items-start gap-3 p-3 text-sm">
+              <Checkbox checked={answerEmails} onCheckedChange={(v) => toggleAnswerEmails(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Email me answers from Prism Chess</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  When you asked for something or wrote to us.
                 </span>
               </span>
             </label>

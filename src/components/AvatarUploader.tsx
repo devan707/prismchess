@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
 import { ArtStatusNote } from "@/components/art/ArtStatusNote";
 import { AvatarFace } from "@/components/profile/AvatarFace";
-import { getMyArt, removeArt, type ArtStatus } from "@/lib/art.functions";
+import { getMyArt, removeArt } from "@/lib/art.functions";
 import { uploadAvatar, type UploadedAvatar } from "@/lib/avatar";
 import { getAccountUser } from "@/lib/guest";
 
@@ -28,17 +28,18 @@ export function AvatarUploader({ value, picked, onUploaded, onClear, size = 96 }
   const remove = useServerFn(removeArt);
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
-  const [state, setState] = useState<ArtStatus | null>(null);
+  const [mine, setMine] = useState<Awaited<ReturnType<typeof getMyArt>>>(null);
+  const state = mine?.status;
 
   useEffect(() => {
-    if (!value) { setShown(null); setState(null); return; }
+    if (!value) { setShown(null); setMine(null); return; }
     let alive = true;
     (async () => {
       const me = await getAccountUser();
       // Also lets this browser see the player's own picture while it waits.
-      const mine = me ? await status({ data: { kind: "avatar", targetId: me.id } }).catch(() => null) : null;
+      const found = me ? await status({ data: { kind: "avatar", targetId: me.id } }).catch(() => null) : null;
       if (!alive) return;
-      setState(mine?.status ?? null);
+      setMine(found);
       setShown(value);
     })();
     return () => { alive = false; };
@@ -81,7 +82,7 @@ export function AvatarUploader({ value, picked, onUploaded, onClear, size = 96 }
             <X className="h-4 w-4 mr-1" /> Remove
           </Button>
         )}
-        <ArtStatusNote status={state} />
+        <ArtStatusNote status={state} why={mine?.why} again={mine?.again} />
       </div>
     </div>
   );

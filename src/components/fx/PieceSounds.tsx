@@ -55,9 +55,9 @@ export function PieceSounds({ value, onChange, piece }: Props) {
   };
 
   return (
-    <section className="prism-panel rounded-lg border p-4 space-y-3">
+    <section className="space-y-3">
       <div>
-        <h2 className="title-section">7. How it sounds (optional)</h2>
+        <h2 className="title-card">How it sounds</h2>
         <p className="text-xs text-muted-foreground">
           Tap one to hear it. Whoever plays with this piece hears it too.
         </p>
