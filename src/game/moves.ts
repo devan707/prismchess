@@ -8,7 +8,7 @@ import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, fireDirs, goesOn, MAX_ABILITIES, POWERS, powerPieces,
   reaches, readyAt, rested, SELF, SHIELDED_FOR, sidesOf, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
-  hasGain,
+  hasGain, swapsKing,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -2449,12 +2449,14 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
       if (here ? !self : !reaches(power, body, r, c)) return;
       const to = { r, c };
       if (on !== "empty") {
-        if (!there || !worksOn(does, registry[there.id])) return;
+        if (!there) return;
+        const king = there.color === turn && swapsKing(power, registry[there.id]);
+        if (!king && !worksOn(does, registry[there.id])) return;
         if (does === "swap" && power.whose !== undefined ? power.whose === "foes" && there.color === turn : (there.color === turn) !== (on === "own")) return;
         // Nothing gets through a shield, and nobody is frozen or shielded twice at once.
         if (there.shield && does !== "swap") return;
         if (there.frozen && does === "freeze") return;
-        if (named && !named.includes(there.id)) return;
+        if (named && !king && !named.includes(there.id)) return;
         if (does === "turn" && stuck(there.id, to)) return;
         if (does === "swap" && (stuckAt(state, there.id, from, there.color) || stuck(piece.id, to))) return;
         const m: Move = { ...base, to, captured: does === "take" ? there : null, ...(does === "take" ? {} : { target: there }), ...(does === "turn" && facesOf(registry[there.id]) ? { face: wayOf(there, registry[there.id]) } : {}) };

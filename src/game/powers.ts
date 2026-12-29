@@ -69,6 +69,8 @@ export interface Power {
   /** Swap, throw and boost: pieces of both sides, or only the other side's. A boost for the piece itself
    *  and nobody else is "self". */
   whose?: "both" | "foes" | "self";
+  /** Swap: the player's own King can trade places too, as with a Portal. */
+  kings?: true;
   /** Throw: the other way round. The first piece in a line, up to so far away, comes right beside it. */
   pull?: true;
   /** Freeze and shield: for this many turns. Left out: 2. */
@@ -392,7 +394,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "leave": return names && !p.when && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
     case "castle":
     case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) ? p : undefined;
-    case "swap": return p.whose !== "self" ? p : undefined;
+    case "swap": return p.whose !== "self" && (p.kings === undefined || (p.kings === true && p.whose !== "foes")) ? p : undefined;
     case "freeze":
     case "shield": return p.turns === undefined || whole(p.turns, 1, MAX_TURNS) ? p : undefined;
     case "burst": return ["one", "blast"].includes(p.hits!) && !p.when ? p : undefined;
@@ -506,6 +508,9 @@ export const pieceIdsFrom = (def: PieceDef | undefined): PieceId[] =>
 const PAIRED = new Set(["prism", "juggernaut", "shadowKnight", "twinTower"]);
 export const canBeBrought = (def: PieceDef | undefined) =>
   !!def && !def.royal && !(def.special && PAIRED.has(def.special)) && !sizeOf(def);
+
+/** Whether a piece trades places with this King of its own side. One on two squares stays, as with a Portal. */
+export const swapsKing = (p: Power, def: PieceDef | undefined): boolean => p.does === "swap" && !!p.kings && !!def?.royal && !def.immobile && !(def.special && PAIRED.has(def.special)) && !sizeOf(def);
 
 /** Whether a power can be used on this kind of piece at all. Kings are always safe, and nothing
  *  can take or turn a piece that has the same power. A Barricade, a Prism and pairs that share one

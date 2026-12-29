@@ -289,6 +289,8 @@ function waysIn(t: string): Line[] {
 const STILL = /\b(wall|gate|door|tower|watchtower|fence|bridge|well|statue|castle|fort|fortress|shrine|pillar|trap|stairs|ring|tree|rock|totem|banner|flag|altar|portal|building|structure)\b/;
 
 const foes = (t: string): Line["v"] => (/\b(enem(y|ies)|opponent)/.test(t) ? { whose: "foes" } : {});
+/** Trading places with the King as well. */
+const withKing = (t: string): Line["v"] => (/\bkings?\b/.test(t) && !/\b(?:not|except|but|never|without)\b[^.;]{0,12}\bkings?\b/.test(t) ? { kings: "yes" } : {});
 const turnsIn = (t: string): Line["v"] => { const n = t.match(/\bfor (\d) (?:turns?|moves|rounds?)\b/)?.[1]; return n && +n > 0 && +n <= 6 ? { turns: n } : {}; };
 /** The sides of itself that a wish names. */
 const sidesSaid = (t: string): string[] => [["F", /\bfront\b|\bahead\b/], ["B", /\bback\b|\bbehind\b|\brear\b/], ["L", /\bsides?\b|\bleft\b/], ["R", /\bsides?\b|\bright\b/]].flatMap(([s, r]) => ((r as RegExp).test(t) ? [s as string] : []));
@@ -341,7 +343,7 @@ function abilityIn(said: string): Line | null {
     const near = /\b(drops?|sets?|lets?|puts?|leaves?) (\w+ ){0,3}(off|down)\b|\b(gets?) off\b|\bnearest\b|\bwherever\b/.test(t);
     return line("team", { then: "along", who: who || (/another|pack|its kind|same/.test(t) ? SELF : all ? "" : "P"), ...(all ? { many: "all" } : {}), ...(near ? { room: "near" } : {}) });
   }
-  if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5", ...foes(t) });
+  if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5", ...foes(t), ...withKing(t) });
   if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5"), ...turnsIn(t) });
   if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3"), ...turnsIn(t) });
   if (/\b(teleports?|warps?|blinks?|vanish(es)?|appears?|pops? up|flies anywhere)\b/.test(t)) return line("magic", { does: "port", when, far: reachIn(t, "anywhere"), often: every("5") });
@@ -380,7 +382,7 @@ function stillIn(t: string): Line | null {
   if (/\b(further|farther|longer|range)\b/.test(t)) return line("boost", { gain: "far" });
   if (/\b(front)\b/.test(t)) return line("boost", { gain: "front" });
   if (/\b(can'?t be (shot|hit)|from (shots|arrows|fire)|protect|safe|shield|cover)\b/.test(t)) return line("boost", { gain: "shot" });
-  if (/\b(swaps?|trades?|switch|teleport|carr(y|ies)|transports?|moves? (my|a|your) pieces?)\b/.test(t)) return line("carry", { who: "mine", far: reachIn(t, "anywhere"), often: restIn(t) ?? "1" });
+  if (/\b(swaps?|trades?|switch|teleport|carr(y|ies)|transports?|moves? (my|a|your) pieces?)\b/.test(t)) return line("carry", { who: "mine", far: reachIn(t, "anywhere"), often: restIn(t) ?? "1", ...withKing(t) });
   if (/\b(sides?|flips?|converts?|turns? (enem|piece))\b/.test(t)) return line("flip", { who: /\b(enem(y|ies)|only)\b/.test(t) ? "foes" : "both" });
   if (/\b(block|stop|walk through|pass|go through|in the way|only my|only your|wall|fence|gate|door)\b/.test(t)) return line("block", { who: /\b(only|except|let|lets) (my|mine|your|our|friend)|(my|your|our) (own )?pieces can\b|\b(only|just) (blocks?|stops?)\b|\b(blocks?|stops?) (only|just)\b|\bnot (the enemy|enemies)\b/.test(t) ? "foes" : "all" });
   return null;

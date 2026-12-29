@@ -308,6 +308,7 @@ function anyAbility(some: PieceId[]): Power {
     return p;
   }
   if ((does === "swap" || does === "throw") && rnd() < 0.5) p.whose = pick(["both", "foes"]);
+  if (does === "swap" && p.whose !== "foes" && rnd() < 0.6) p.kings = true;
   if (does === "throw" && rnd() < 0.4) {
     p.pull = true;
     p.far = pick([2, 3, 5, 8]);

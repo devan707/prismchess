@@ -19,6 +19,7 @@ import {
   TOOK, traitOf, usedOf, worksOn, type Power,
   hasGain,
   hasSides,
+  swapsKing,
 } from "../powers";
 import { aheadBy, aroundWay, facesOf, homeWay, sideOf, SIDES, specFacing, turnsTo, wayBy, wayOf, WAYS, type Faces } from "../facing";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
@@ -629,7 +630,7 @@ export class Rules {
     const named = powerPieces(t.def, power);
     const team = kind === K_TCASTLE || kind === K_TTHROW;
     const ok = team ? this.teammates(t, power) : this.types.map(
-      (x) =>
+      (x) => swapsKing(power, x.def) ||
         (!named || named.includes(x.id)) &&
         (kindBrings(kind) || kind === K_PBECOME ? x.brings && !(kind === K_PBECOME && x === t) : worksOn(power.does, x.def)),
     );
@@ -3303,6 +3304,8 @@ export class Position {
         const q = reach[j],
           t = bd[q];
         if (!t || ((t & 1) !== side && !both) || t & stop || !power.ok[typeOf(t)]) continue;
+        // Only its own King trades places.
+        if (both && (t & 1) !== us && R.types[typeOf(t)].royal) continue;
         if (kind === K_PTAKE && (this.armoured(q, t, s, T) || this.boosted(q, "shot", this.side(q, s)))) continue;
         if (kind === K_PTURN && R.farSide(q, us) && this.walks(R.types[typeOf(t)])) continue;
         if (

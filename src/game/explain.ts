@@ -340,6 +340,7 @@ export function abilityInWords(p: Power, fixed = false): string[] {
   const { verb, any, after, note } = POWERS[(p as Action).does];
   const what = p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece") : picksPieces((p as Action).does) && some ? some : any;
   const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && (p.each ? aroundWords(p.dir) : reachOf(p)), after].filter(Boolean).join(" ")}.`];
+  if (p.kings) out.push("Its own King can trade places too.");
   if (p.each) out.push("They come all at once, wherever there's room.");
   if (note) out.push(p.turns ? note.replace(/two turns/i, (x) => { const n = `${["one", "two", "three", "four", "five", "six"][p.turns! - 1]} turn${p.turns === 1 ? "" : "s"}`; return x[0] === "T" ? START_CASE(n) : n; }) : note);
   if (p.gifts) out.push(p.pieces?.length === 1 && p.pieces[0] === SELF ? "The copy can do the same." : "It comes with its own abilities.");
