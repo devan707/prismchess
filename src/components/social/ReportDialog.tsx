@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Flag } from "@/components/icons";
@@ -14,6 +15,10 @@ type TargetType = "user" | "dm_message" | "match_message" | "comment" | "game" |
 const NAMES: Partial<Record<TargetType, string>> = {
   user: "player", dm_message: "message", match_message: "message", cover: "game or its cover", piece: "piece or its picture", avatar: "profile picture", forum_topic: "topic", forum_reply: "reply",
 };
+
+/** Things a player can have copied from someone else. */
+const CAN_BE_COPIED: TargetType[] = ["game", "cover", "piece", "avatar", "forum_topic", "forum_reply"];
+const COPIED = "Copies someone's work.";
 
 interface Props {
   targetType: TargetType;
@@ -28,6 +33,7 @@ interface Props {
 export function ReportDialog({ targetType, targetId, label = "Report", variant = "ghost", size = "sm", onClose }: Props) {
   const [open, setOpen] = useState(!!onClose);
   const [reason, setReason] = useState("");
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const send = useServerFn(submitReport);
   const { href } = useLocation();
@@ -39,14 +45,17 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
     if (next) getAccountUser().then((u) => setNoAccount(!u)).catch(() => {});
   };
 
+  const words = [copied && COPIED, reason.trim()].filter(Boolean).join(" ");
+
   const submit = async () => {
-    if (!reason.trim()) return;
+    if (!words) return;
     setBusy(true);
     try {
-      await send({ data: { targetType, targetId, reason: reason.trim() } });
+      await send({ data: { targetType, targetId, reason: words } });
       toast.success("Thanks. We'll look at it.");
       toggle(false);
       setReason("");
+      setCopied(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to send report");
     } finally {
@@ -75,16 +84,28 @@ export function ReportDialog({ targetType, targetId, label = "Report", variant =
           </>
         ) : (
         <>
+        {CAN_BE_COPIED.includes(targetType) && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <Checkbox checked={copied} onCheckedChange={(v) => setCopied(v === true)} />
+            This copies someone's work
+          </label>
+        )}
         <Textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="What's going on? (Required, up to 500 characters.)"
-          maxLength={500}
+          aria-label="What's going on?"
+          placeholder={copied ? "Whose work is it? A link helps. (Optional.)" : "What's going on? (Required, up to 500 characters.)"}
+          maxLength={500 - (copied ? COPIED.length + 1 : 0)}
           rows={4}
         />
+        {copied && (
+          <p className="text-xs text-muted-foreground">
+            Is it your own work? You can also <Link to="/help" search={{ topic: "copyright" }} hash="contact" className="underline">write to us</Link>.
+          </p>
+        )}
         <DialogFooter>
           <Button variant="ghost" onClick={() => toggle(false)}>Cancel</Button>
-          <Button onClick={submit} disabled={busy || !reason.trim()}>Send report</Button>
+          <Button onClick={submit} disabled={busy || !words}>Send report</Button>
         </DialogFooter>
         </>
         )}
