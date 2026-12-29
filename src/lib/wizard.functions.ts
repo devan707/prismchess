@@ -60,6 +60,8 @@ export const castSpell = createServerFn({ method: "POST" })
       const { giveBack, shards, spend, whoAsks } = await import("@/lib/shards.server");
       const me = await whoAsks();
       if (me) {
+        const { playerMay } = await import("@/lib/maker-ai.server");
+        if (!(await playerMay(me, "wizard"))) return no("resting");
         const { paid, ...mine } = await spend(me, SHARDS.ask);
         chest = mine;
         if (!paid) return no("empty");

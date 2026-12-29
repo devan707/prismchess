@@ -36,7 +36,8 @@ DECLARE took integer;
 BEGIN
   PERFORM public.community_shards();
   SELECT LEAST(shards, GREATEST(_want, 0)) INTO took FROM public.community_chest FOR UPDATE;
-  UPDATE public.community_chest SET shards = shards - took;
+  -- Supabase turns down an UPDATE that has no WHERE.
+  UPDATE public.community_chest SET shards = shards - took WHERE one;
   RETURN took;
 END $$;
 
@@ -168,12 +169,59 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.return_community_shards(_shards integer)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $$
-  UPDATE public.community_chest SET shards = shards + GREATEST(_shards, 0)
+  UPDATE public.community_chest SET shards = shards + GREATEST(_shards, 0) WHERE one
 $$;
+
+-- A drawing takes a minute, and a phone can lose the connection in that time. What was paid for it is
+-- kept here until it's settled, so it can go back once, and never twice.
+CREATE TABLE IF NOT EXISTS public.paid_drawings (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  daily integer NOT NULL CHECK (daily >= 0),
+  extra integer NOT NULL CHECK (extra >= 0),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS paid_drawings_user ON public.paid_drawings (user_id);
+ALTER TABLE public.paid_drawings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.paid_drawings FROM anon, authenticated;
+GRANT ALL ON public.paid_drawings TO service_role;
+
+CREATE OR REPLACE FUNCTION public.pay_drawing_shards(_user uuid, _id uuid, _shards integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE chest jsonb;
+BEGIN
+  DELETE FROM public.paid_drawings WHERE user_id = _user AND created_at < now() - interval '1 day';
+  chest := public.spend_shards(_user, _shards);
+  IF jsonb_typeof(chest->'paid') = 'object' THEN
+    INSERT INTO public.paid_drawings (id, user_id, daily, extra)
+      VALUES (_id, _user, (chest->'paid'->>'daily')::integer, (chest->'paid'->>'extra')::integer);
+  END IF;
+  RETURN chest;
+END $$;
+
+-- Gives back what's left of it, or this many of them. Nothing happens the second time.
+CREATE OR REPLACE FUNCTION public.return_drawing_shards(_user uuid, _id uuid, _shards integer DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE
+  d public.paid_drawings;
+  e integer;
+  n integer;
+BEGIN
+  SELECT * INTO d FROM public.paid_drawings WHERE id = _id AND user_id = _user FOR UPDATE;
+  IF NOT FOUND THEN RETURN public.open_chest(_user) || '{"back": 0}'; END IF;
+  n := LEAST(COALESCE(_shards, d.daily + d.extra), d.daily + d.extra);
+  IF n < 0 THEN RAISE EXCEPTION 'nothing to give back'; END IF;
+  -- The ones that stay go back first.
+  e := LEAST(n, d.extra);
+  IF n = d.daily + d.extra THEN DELETE FROM public.paid_drawings WHERE id = _id;
+  ELSE UPDATE public.paid_drawings SET extra = extra - e, daily = daily - (n - e) WHERE id = _id; END IF;
+  RETURN public.return_shards(_user, n - e, e) || jsonb_build_object('back', n);
+END $$;
 
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY['community_shards()', 'take_community_shards(integer)', 'open_chest(uuid)', 'chest_told(uuid)', 'spend_shards(uuid, integer)',
-    'return_shards(uuid, integer, integer)', 'spend_community_shards(integer)', 'return_community_shards(integer)'] LOOP
+    'return_shards(uuid, integer, integer)', 'spend_community_shards(integer)', 'return_community_shards(integer)',
+    'pay_drawing_shards(uuid, uuid, integer)', 'return_drawing_shards(uuid, uuid, integer)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP; END $$;

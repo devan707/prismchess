@@ -6,6 +6,7 @@ import { SHARDS, type Chest } from "@/lib/shards";
 
 const WAIT_MS = 60_000;
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
+const LOST_A_DAY = 2;
 const RESTING = "The Wizard has drawn all he can today. Your shards are back in your chest. Try again tomorrow, or pick a look here.";
 
 /** The player's own chest. The first look each day fills it up. Null for a guest, who has none. */
@@ -52,18 +53,19 @@ async function drawOne(key: string, text: string, take: number): Promise<string 
 }
 
 /** Two pictures to pick from. Nothing is kept here: the one they pick goes through the same editor
- *  and the same check as a picture of their own. */
+ *  and the same check as a picture of their own. `id` is the page's own number for this drawing. */
 export const drawPiece = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200), id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null }> => {
     if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", chest: null };
-    const { giveBack, spend } = await import("@/lib/shards.server");
-    const { paid, ...chest } = await spend(context.userId, SHARDS.drawing);
+    const { giveDrawingBack, shards, spendOnDrawing } = await import("@/lib/shards.server");
+    const { playerMay, takeMakerAi } = await import("@/lib/maker-ai.server");
+    if (!(await playerMay(context.userId, "drawing"))) return { ok: false, error: "The Wizard has drawn a lot for you today. Try again tomorrow, or pick a look here.", chest: null };
+    const { paid, ...chest } = await spendOnDrawing(context.userId, data.id, SHARDS.drawing);
     if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
     let pictures: string[] = [], why = NOT_NOW;
     try {
-      const { takeMakerAi } = await import("@/lib/maker-ai.server");
       const key = process.env.LOVABLE_API_KEY;
       const may = key ? await takeMakerAi("drawing") : "unknown";
       if (may === "day") why = RESTING;
@@ -75,11 +77,28 @@ export const drawPiece = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[wizard] drawing failed:", (e as Error).message);
     }
-    if (pictures.length > 1) return { ok: true, pictures, chest };
-    if (pictures.length) {
+    // They may have asked him something else in the meantime, so the count is a new one.
+    if (pictures.length > 1) return { ok: true, pictures, chest: await shards<Chest>("open_chest", { _user: context.userId }).catch(() => chest) };
+    try {
       // Only one came out, so half of it goes back.
-      const back = SHARDS.drawing / 2, extra = Math.min(back, paid.extra);
-      return { ok: true, pictures, half: true, chest: await giveBack(context.userId, { extra, daily: back - extra }).catch(() => chest) };
+      if (pictures.length) return { ok: true, pictures, half: true, chest: await giveDrawingBack(context.userId, data.id, SHARDS.drawing / 2) };
+      return { ok: false, error: why, chest: await giveDrawingBack(context.userId, data.id) };
+    } catch (e) {
+      console.warn("[wizard] shards not returned:", (e as Error).message);
+      return pictures.length ? { ok: true, pictures, chest } : { ok: false, error: "The Wizard can't draw right now. Try again in a moment.", chest };
     }
-    return { ok: false, error: why, chest: await giveBack(context.userId, paid) };
+  });
+
+/** The answer never came: the phone lost its connection, or the page was closed. What it cost goes back,
+ *  a few times a day at most, because only the page knows that the pictures didn't arrive. */
+export const lostDrawing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }): Promise<{ back: number; chest: Chest | null }> => {
+    if (context.claims.is_anonymous) return { back: 0, chest: null };
+    const { giveDrawingBack, shards } = await import("@/lib/shards.server");
+    const { withinLimit } = await import("@/lib/rate-limit.server");
+    if (!(await withinLimit(`maker:lost:${context.userId}`, LOST_A_DAY, 86_400))) return { back: 0, chest: await shards<Chest>("open_chest", { _user: context.userId }) };
+    const { back, ...chest } = await giveDrawingBack(context.userId, data.id);
+    return { back, chest };
   });

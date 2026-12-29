@@ -31,18 +31,19 @@ import type { PieceDef } from "@/game/types";
 import { readWish, type Spell } from "@/game/wish";
 import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
 import { getAccountUser } from "@/lib/guest";
-import { dropDrawn, loadDrawn, withDrawn } from "@/lib/drawn-pictures";
+import { dropDrawn, keepDrawn, loadDrawn, withDrawn } from "@/lib/drawn-pictures";
 import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { count, inChest, SHARDS } from "@/lib/shards";
+import { lostDrawing } from "@/lib/chest.functions";
 import { castSpell, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
 import { ChestButton, useChest } from "./maker/Chest";
-import { Drawing } from "./maker/Drawing";
+import { Drawing, settleLost } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
@@ -118,7 +119,8 @@ export function PieceBuilderForm(props: Props) {
   const [round, setRound] = useState(0);
   useEffect(() => { setDraft(key ? loadPieceDraft(key) : null); }, [key]);
   const startOver = async () => {
-    if (!(await ask({ title: "Start over?", line: "What you changed here goes away. A piece you saved stays as it is.", yes: "Start over", danger: true }))) return;
+    const drawn = key ? (await loadDrawn(key)).length : 0;
+    if (!(await ask({ title: "Start over?", line: `What you changed here goes away${drawn ? ", and so do the pictures the Wizard drew for it" : ""}. A piece you saved stays as it is.`, yes: "Start over", danger: true }))) return;
     if (key) { dropPieceDraft(key); void dropDrawn(key); }
     setDraft(null);
     setRound((n) => n + 1);
@@ -267,10 +269,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
   useEffect(() => { setIdeas(freshIdeas()); }, []);
-  const { chest, setChest, guest } = useChest();
-  /** A visitor tapped something that needs an account: what happens once they have one. */
+  const { chest, setChest, guest, look: lookInChest } = useChest();
+  const lost = useServerFn(lostDrawing);
+  // A drawing that was paid for when the page closed, and never came.
+  useEffect(() => { if (guest === false && !onUse) void settleLost(lost, setChest).catch(() => {}); }, [guest, onUse, lost, setChest]);
   /** They were asked to sign up, and here they are. */
   const [joined, setJoined] = useState(false);
+  /** A visitor tapped something that needs an account: what happens once they have one. */
   const [gate, setGate] = useState<{ then: string; again?: boolean } | null>(null);
   const [drawing, setDrawing] = useState("");
   const [drawings, setDrawings] = useState<string[]>([]);
@@ -346,13 +351,14 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     try {
       const idea = begun ? undefined : ideaFor(text);
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
-      let not: NotCast | undefined, community = chest?.community;
+      // A simple guess of ours isn't his, so it isn't a visitor's free try either.
+      let his = !!idea, not: NotCast | undefined, community = chest?.community;
       if (!spell) {
         const was = begun ? { structure, lines, name } : undefined;
         if (!had) try {
           const res = await cast({ data: { text, was } });
           if (res.chest) { setChest(res.chest); community = res.chest.community; }
-          if (res.ok) spell = res.spell; else not = res.why;
+          if (res.ok) { spell = res.spell; his = true; } else not = res.why;
         } catch { /* The plain reader has a go. */ }
         spell ??= readWish(text, was);
       }
@@ -376,21 +382,22 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         structure: spell.structure, lines: spell.lines, name: named,
         ...(begun ? {} : { look: idea?.look ?? lookFor(spell.name) }),
         // Inside a game a visitor only gets the plain reader, and nothing there asks for an account.
-        ...(onUse ? {} : { wizard: true }),
+        ...(onUse || !his ? {} : { wizard: true }),
         // What he can't make yet goes along when the piece is saved, as one of the player's own requests.
         ...(spell.missing && !f.abilityRequest.includes(spell.missing) ? { abilityRequest: [f.abilityRequest, spell.missing].filter(Boolean).join("\n").slice(0, 800) } : {}),
       });
-      if (visitor && !onUse) setWizardTried();
+      if (visitor && !onUse && his) setWizardTried();
       const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
       const about = spell.ask && spell.lines[spell.ask.line];
       setSaid({
         you: text,
         title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named.replace(/^my\s+/i, "") || "piece"}`,
         line: spell.missing ? (onUse ? "Here's the closest I can make." : "Here's the closest I can make. I'll pass your wish on when you save it.")
-          : about ? `${plainLine(about, { name: named })} How long should it rest?`
+          : about ? `${plainLine(about, { name: named })} ${partOf(about, spell.ask!.part)?.ask ?? ""}`.trim()
           : until ? `${until}, so this is a simple guess. Tap any word to change it.`
           : had ? "That's a simple guess. With a free account the Wizard does it himself."
-          : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined) : "Try it. Tap any word to change it, or tell me.",
+          : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined)
+          : visitor && his ? "With a free account you can try it, change it and keep it." : "Try it. Tap any word to change it, or tell me.",
         ask: spell.ask,
       });
       if (!begun) window.scrollTo({ top: 0 });
@@ -435,7 +442,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         // Preserve original-author credit when this is a remix/duplicate.
         : await save({ data: { ...fields, remixedFromId: template?.pieceId ?? null } });
 
-      let waiting = false;
+      let waiting = false, noPicture = false;
       if (iconMode === "upload" && art) {
         const fd = new FormData();
         fd.set("kind", "piece");
@@ -447,7 +454,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           waiting = res.status === "pending";
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
-          toast.error(`Your piece is saved, but the picture isn't. ${e instanceof Error ? e.message : ""}`);
+          noPicture = true;
+          toast.error(`Your piece is saved, but the picture isn't. ${e instanceof Error ? e.message : ""} Open the piece again to try once more.`);
         }
       } else if (isEdit && iconMode === "library" && hasUploadedImage) {
         await removePicture({ data: { kind: "piece", targetId: row.id } });
@@ -471,7 +479,12 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`);
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
-      if (draftKey) { dropPieceDraft(draftKey); void dropDrawn(draftKey); }
+      if (noPicture) {
+        // It waits with the saved piece, along with the ones the Wizard drew.
+        savePieceDraft(`edit:${row.id}`, { ...f, abilityRequest: "", picture: artText });
+        if (drawings.length && !isEdit) await keepDrawn(`edit:${row.id}`, drawings);
+      }
+      if (draftKey && !(noPicture && isEdit)) { dropPieceDraft(draftKey); void dropDrawn(draftKey); }
       setDrawings([]);
       setResumed(false);
       clean.current = now;
@@ -499,7 +512,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   };
   const toAccount = async (how: "new" | "back") => {
     keepDraft(art ? await pictureToText(art.blob).catch(() => undefined) : undefined);
-    rememberThen(gate?.then ?? "");
+    rememberThen(gate?.then ?? "", draftKey ?? "new");
     await navigate(how === "new" ? signUpTo() : signInTo());
   };
   const account = gate && (
@@ -513,8 +526,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   );
   // Back with an account: what they tapped happens now.
   useEffect(() => {
-    if (guest !== false || onUse || isEdit) return;
-    const then = takeThen();
+    if (guest !== false || onUse) return;
+    const then = takeThen(draftKey ?? "new");
     if (then === null) return;
     setJoined(true);
     const [what, ...more] = then.split(":"), rest = more.join(":");
@@ -547,7 +560,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
-    : chest ? `Each ask takes ${SHARDS.ask} shards. You have ${count(inChest(chest))}${onUse ? "" : `, and a drawing takes ${SHARDS.drawing}`}.` : undefined;
+    : chest ? `An ask takes ${SHARDS.ask} of your ${count(inChest(chest))} shards.` : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
     <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
@@ -560,7 +573,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     </section>
   );
 
-  const chestButton = bar && !onUse && (chest || guest) && <ChestButton chest={chest} />;
+  const chestButton = bar && !onUse && (chest || guest) && <ChestButton chest={chest} onLook={() => void lookInChest()} />;
 
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
@@ -617,10 +630,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
       {/* The board stays in view while the words change. */}
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
         <div data-then={locked ? "try" : undefined} className="w-[min(60%,34dvh,17rem)] shrink-0 lg:w-full"><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="line-clamp-3 font-display text-lg font-bold leading-tight [overflow-wrap:anywhere]">{name.trim() || "No name yet"}</p>
           <p className="text-sm text-muted-foreground">Worth about {worth}</p>
-          <Button type="button" data-then="try" variant="secondary" className="mt-auto h-12 w-full px-2 text-[0.95rem] font-semibold lg:mt-3" disabled={!!problem} onClick={() => setSheet("try")}><Play /> Try it</Button>
+          {!onUse && <Button type="button" data-then="look" variant="outline" className="mt-auto h-11 w-full px-1 text-[0.95rem] lg:mt-3" onClick={() => setSheet("look")}>Pick a look</Button>}
+          <Button type="button" data-then="try" variant="secondary" className={cn("h-12 w-full px-2 text-[0.95rem] font-semibold", onUse && "mt-auto lg:mt-3")} disabled={!!problem} onClick={() => setSheet("try")}><Play /> Try it</Button>
         </div>
       </div>
 
@@ -750,7 +764,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
-        <FullScreen title="Pick a look" line="Tap one, or use a picture of your own." onClose={() => setSheet(null)} narrow footer={<Button className="h-12 w-full text-base" onClick={() => setSheet(null)}>Done</Button>}>
+        <FullScreen title="Pick a look" line="Tap one, use a picture of your own, or have the Wizard draw it." onClose={() => setSheet(null)} narrow footer={<Button className="h-12 w-full text-base" onClick={() => setSheet(null)}>Done</Button>}>
           <div className="space-y-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-3">
@@ -761,7 +775,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
                   busy={saving}
                   onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload", drawn: false }); }}
                 />
-                <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have it drawn</Button>
+                <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have the Wizard draw it</Button>
                 {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
               </div>
               {picture && !art && <ArtStatusNote status={artStatus} />}
