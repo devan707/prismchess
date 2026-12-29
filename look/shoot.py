@@ -23,14 +23,14 @@ async def main():
         async def phone():
             for look in ("dark", "light"):
                 g = await page(look, 390, touch=True); cdp = await g.context.new_cdp_session(g)
-                board = g.get_by_role("button", name="See how sniper moves") if await g.get_by_role("button", name="See how sniper moves").count() else g.get_by_role("button", name="See how Dragon moves").first
+                board = g.get_by_role("button", name="See how Priest moves").first
                 await board.scroll_into_view_if_needed(); await g.evaluate("scrollBy(0, 60)"); await g.wait_for_timeout(400)
                 y = await g.evaluate("scrollY"); size = await board.bounding_box(); await check(f"tap target {size['width']}x{size['height']}", size["width"] >= 44 and size["height"] >= 44)
                 await snap(g, f"phone-{look}-list")
                 async def opened():
                     await board.tap(); await g.wait_for_timeout(900); return not await shut(g)
                 async def still(n):
-                    await g.wait_for_timeout(900); at = await g.evaluate("scrollY"); await check(f"{look} {n}: shut, list at {at} (was {y})", await shut(g) and at == y and "/pieces/" not in g.url)
+                    await g.wait_for_timeout(900); at = await g.evaluate("scrollY"); await check(f"{look} {n}: focus on {await g.evaluate('document.activeElement.ariaLabel')}, shut, list at {at} (was {y})", await shut(g) and at == y and "/pieces/" not in g.url)
                 await check(f"{look} tap opens", await opened()); await snap(g, f"phone-{look}-open")
                 print("  says:", (await g.inner_text("[role=dialog]"))[:500].replace("\n", " | "))
                 await g.get_by_role("button", name="Close").tap(); await still("the X")
@@ -69,6 +69,7 @@ async def main():
                 await x.focus(); await g.keyboard.press("Enter"); await g.wait_for_timeout(700); await snap(g, f"computer-{look}-open")
                 await g.keyboard.press("Tab"); print("  first stop inside:", await g.evaluate("document.activeElement.textContent"))
                 await g.keyboard.press("Escape"); await g.wait_for_timeout(700)
+                print("  now", await g.evaluate("[scrollY, document.activeElement.ariaLabel]"), "was", y)
                 await check(f"computer {look} Escape: shut, same place, back on the board", await shut(g) and await g.evaluate("scrollY") == y and await g.evaluate("document.activeElement.getAttribute('aria-label')") == "See how Priest moves")
                 await g.context.close()
         async def posts():
