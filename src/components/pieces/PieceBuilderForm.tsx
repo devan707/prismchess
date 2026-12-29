@@ -913,6 +913,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
               {drawOpen && <Drawing
                 key={drawing}
                 words={drawing}
+                about={{ name, wish: f.wish }}
                 made={drawings}
                 onMade={(more) => setDrawings((was) => withDrawn(more, was))}
                 piece={draftKey}

@@ -86,12 +86,13 @@ export const drawPiece = createServerFn({ method: "POST" })
     text: z.string().trim().min(2).max(200), id: z.string().uuid(),
     // A page opened before there was something to choose doesn't send these.
     colors: z.enum(COLORS_IDS).default(FIRST_LOOK.colors), style: z.enum(STYLE_IDS).default(FIRST_LOOK.style),
+    piece: z.object({ name: z.string().trim().max(60).optional(), wish: z.string().trim().max(400).optional() }).optional(),
   }).parse(i))
-  .handler(async ({ data: { text, id, ...look }, context }): Promise<Drawn> => {
+  .handler(async ({ data: { text, id, piece, ...look }, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { drawOne, sealed } = await import("@/lib/drawing.server");
     const one = async (key: string, take: number) => {
-      const url = await drawOne(key, text, take, look);
+      const url = await drawOne(key, text, take, look, piece);
       return url && sealed(url, look.colors === "sides" ? { is: "white" } : {});
     };
     return paidDrawing(context.userId, id, (key) => [one(key, 0), one(key, 1)]);

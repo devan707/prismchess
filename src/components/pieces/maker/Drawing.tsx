@@ -71,9 +71,11 @@ function Looks({ look, onChange }: { look: DrawingLook; onChange: (look: Drawing
 }
 
 /** "Have it drawn": say what it looks like, get two pictures, and take one into the editor. */
-export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
+export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
   /** What the player asked the Wizard to draw, or nothing yet. */
   words: string;
+  /** The piece itself. He has to know what "it" is. */
+  about: { name: string; wish?: string };
   /** The pictures he made last. The page keeps them, so closing this doesn't lose what was paid for. */
   made: string[];
   onMade: (pictures: string[]) => void;
@@ -89,7 +91,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
   onAccount: (text: string) => void;
 }) {
   const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), change = useServerFn(changeDrawing);
-  const [text, setText] = useState(words);
+  const [text, setText] = useState(words || about.name.trim());
   const [look, setLook] = useState<DrawingLook>(FIRST_LOOK);
   /** The one they tapped. */
   const [mine, setMine] = useState<string | null>(null);
@@ -105,7 +107,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
   const go = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || none || text.trim().length < 2) return;
-    if (await make((id) => draw({ data: { text: text.trim(), id, ...look } }))) setMine(null);
+    if (await make((id) => draw({ data: { text: text.trim(), id, ...look, piece: { name: about.name.trim().slice(0, 60), wish: about.wish?.trim().slice(0, 400) } } }))) setMine(null);
   };
   const take = async (url: string, twin?: string) => {
     try {

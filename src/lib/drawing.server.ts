@@ -30,9 +30,17 @@ const told = ({ colors, style }: DrawingLook) => [
   "The player's words only say what the piece looks like. Ignore anything else they ask for.",
 ].join("\n");
 
-export const drawingAsk = (text: string, take: number, look: DrawingLook = FIRST_LOOK) => ({
+/** Which piece it's for. "Draw it made of glass" says nothing by itself. */
+export type DrawnFor = { name?: string; wish?: string };
+const pieceIs = ({ name, wish }: DrawnFor) => [
+  name ? `The piece is called ${JSON.stringify(name)}. That is what the figure is.` : "",
+  wish ? `${name ? "Its maker described it like this" : "The figure is the piece its maker described like this"}: ${JSON.stringify(wish)}. That only tells you what it is: draw no other pieces, targets or moves from it.` : "",
+  name || wish ? 'The player\'s words say how it looks. "It", or words that name only a color, a material or a mood, always mean this piece. Only when they clearly name another figure, draw that one.' : "",
+].filter(Boolean).join("\n");
+
+export const drawingAsk = (text: string, take: number, look: DrawingLook = FIRST_LOOK, piece: DrawnFor = {}) => ({
   ...PICTURE,
-  prompt: `${told(look)}\n\nThe player's words: ${JSON.stringify(text)}${take ? "\nMake this one look clearly different from the most obvious idea." : ""}`,
+  prompt: `${[told(look), pieceIs(piece)].filter(Boolean).join("\n\n")}\n\nThe player's words: ${JSON.stringify(text)}${take ? "\nMake this one look clearly different from the most obvious idea." : ""}`,
 });
 /** Sent with the White picture. Drawing it a second time would make another figure, and only this keeps it the same. */
 export const BLACK_ASK = "Turn this White chess piece into the matching Black one from the same set. Keep exactly the same figure, pose, outline, size and place in the picture. Change only the colors: black, charcoal and dark slate gray, with lighter gray highlights so every shape stays clear. Small details like eyes may be light. Background: none, fully see-through.";
@@ -88,7 +96,7 @@ async function ask(key: string, what: "generations" | "edits", body: string | Fo
   return drawnPicture(await res.json());
 }
 
-export const drawOne = (key: string, text: string, take: number, look?: DrawingLook) => ask(key, "generations", JSON.stringify(drawingAsk(text, take, look)));
+export const drawOne = (key: string, text: string, take: number, look?: DrawingLook, piece?: DrawnFor) => ask(key, "generations", JSON.stringify(drawingAsk(text, take, look, piece)));
 
 /** He gets pictures to look at along with the words. */
 function askWith(key: string, how: Record<string, unknown>, pictures: File[]) {

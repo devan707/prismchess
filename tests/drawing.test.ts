@@ -32,6 +32,26 @@ test("the second picture is asked to look different", () => {
   expect(drawingAsk("a frog", 1).prompt).toContain("clearly different");
 });
 
+test("he knows which piece it is, so \"it\" is the catapult and not a pawn", () => {
+  const bare = drawingAsk("draw it made of glass", 0).prompt;
+  expect(drawingAsk("draw it made of glass", 0, FIRST_LOOK, {}).prompt).toBe(bare);
+  expect(drawingAsk("draw it made of glass", 0, FIRST_LOOK, { name: "", wish: "" }).prompt).toBe(bare);
+  const known = drawingAsk("draw it made of glass", 1, FIRST_LOOK, { name: 'Old "Bess"', wish: "a catapult that throws my pawns" }).prompt;
+  expect(known).toContain('called "Old \\"Bess\\""');
+  expect(known).toContain('"a catapult that throws my pawns"');
+  expect(known).toContain("draw no other pieces");
+  expect(known).toContain('The player\'s words: "draw it made of glass"');
+  expect(known).toContain("clearly different");
+  // Without a name, what they asked for says what it is.
+  expect(drawingAsk("blue", 0, FIRST_LOOK, { wish: "a frog that hops" }).prompt).toContain('The figure is the piece its maker described like this: "a frog that hops"');
+});
+
+test("the piece goes along to him", async () => {
+  const sent = answers({ data: [{ b64_json: "UklGRabc" }] });
+  await drawOne("secret", "made of glass", 0, FIRST_LOOK, { name: "Catapult" });
+  expect(JSON.parse(String(sent[0].init.body)).prompt).toContain('The piece is called "Catapult"');
+});
+
 test("an answer without a picture is no picture, and a refusal is an error", async () => {
   for (const nothing of [null, {}, { data: [] }, { data: [{ url: "https://x/y.png" }] }, { data: [{ b64_json: "PHN2Zz4=" }] }]) expect(drawnPicture(nothing)).toBeNull();
   expect(drawnPicture({ data: [{ b64_json: "iVBORw0" }] })).toBe("data:image/png;base64,iVBORw0");
