@@ -12,6 +12,7 @@ import { ChevronDown, Pencil, Play, Plus, Sparkles } from "@/components/icons";
 import { LookPicker } from "@/components/looks/LookPicker";
 import { lookFor } from "@/components/looks/look-for";
 import { FullScreen } from "@/components/make/FullScreen";
+import { TwoWays, type MakeWay } from "@/components/make/TwoWays";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,9 @@ interface Props {
   /** Makes a piece for one game only: nothing is saved, no account is needed, and
    *  the game gets it straight away. Its look is changed in the game itself. */
   onUse?: (def: PieceDef) => void;
+  /** Which way they make it, by hand or with the Wizard. The page keeps it, so its back button works. */
+  way?: MakeWay;
+  onWay?: (way: MakeWay | undefined, replace?: boolean) => void;
 }
 
 /** Where the page keeps "Start over", at the end of its top bar. */
@@ -126,10 +130,11 @@ export function PieceBuilderForm(props: Props) {
     if (key) { dropPieceDraft(key); void dropDrawn(key); }
     setDraft(null);
     setRound((n) => n + 1);
+    props.onWay?.(undefined, true);
     window.scrollTo({ top: 0 });
     return true;
   };
-  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} ready={ready} onStartOver={async () => void (await startOver())} onDone={() => setRound((n) => n + 1)} />;
+  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} ready={ready} onStartOver={async () => void (await startOver())} onDone={() => { setRound((n) => n + 1); props.onWay?.(undefined, true); }} />;
 }
 
 interface FormProps extends Props {
@@ -141,7 +146,7 @@ interface FormProps extends Props {
   onDone: () => void;
 }
 
-function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, onStartOver, onDone }: FormProps) {
+function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, draft, ready, onStartOver, onDone }: FormProps) {
   const navigate = useNavigate();
   const isEdit = !!initial;
   const seed = initial ?? template;
@@ -271,6 +276,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
   const [busy, setBusy] = useState(false);
   /** He was asked about a piece that was already there. */
   const [asked, setAsked] = useState(false);
+  /** Building by hand, and they want his help. */
+  const [calling, setCalling] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   /** His answer is at the top, on the page and inside a game. */
   const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -310,7 +317,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
     setBefore({ f, said, asks });
     setOpen(null);
     set({ lines: next });
-    heSays(left.length ? { title: "", asks: left, log } : { title: "That's all I wanted to know", line: "Try it. Tap any word to change it, or tell me what else it does.", log }, left);
+    heSays(left.length ? { title: "", asks: left, log } : { title: "That's all I wanted to know", line: "Try it. Change anything you like, or tell me what else it does.", log }, left);
   };
   const setLine = (i: number, l: Line) => change(lines.map((x, k) => (k === i ? l : x)));
   const drop = (i: number) => { setOpen(null); change(lines.filter((_, k) => k !== i)); };
@@ -392,7 +399,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       }
       const until = notNow(not, visitor, community);
       if (!spell && until) {
-        stillAsking({ you: text, title: until, line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just above." });
+        stillAsking({ you: text, title: until, line: begun ? "You can still change it yourself." : "You can still build it yourself." });
         return;
       }
       if (!spell) {
@@ -402,7 +409,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       const unchanged = begun && same(spell.lines, lines), newLook = begun ? lookFor(spell.look) : undefined;
       const dressed = !!(newLook || spell.draw || (spell.fx && !same({ ...fx, ...spell.fx }, fx)));
       if (begun && unchanged && !dressed && !spell.missing && (!spell.name || spell.name === name)) {
-        stillAsking({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Tap a word to change it, or tell me what's different." });
+        stillAsking({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Change it yourself, or tell me what's different." });
         return;
       }
       setBefore(begun ? { f, said, asks } : null);
@@ -425,10 +432,10 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         ...(spell.missing && !onUse ? { missing: spell.missing } : {}),
         ...(spell.draw && !onUse ? { draw: spell.draw } : {}),
         line: spell.missing ? `Here's the closest I can make. What's missing: ${spell.missing.replace(/[.\s]+$/, "")}.`
-          : until ? `${until}, so this is a simple guess. Tap any word to change it.`
+          : until ? `${until}, so this is a simple guess. You can change all of it.`
           : had ? "That's a simple guess. With a free account the Wizard does it himself."
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : newLook ? "It has a new look." : spell.fx && dressed ? "Tap Try it to see it." : undefined)
-          : visitor && his ? "With a free account you can try it, change it and keep it." : left.length ? undefined : "Try it. Tap any word to change it, or tell me.",
+          : visitor && his ? "With a free account you can try it, change it and keep it." : left.length ? undefined : "Try it. Change anything you like, or tell me.",
         ...(left.length ? { asks: left } : {}),
         ...(begun && said?.log && left.length ? { log: [...said.log, ...(asks[0] ? [{ q: asks[0].q, a: text }] : [])] } : {}),
       }, left);
@@ -568,7 +575,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
     if (then === null) return;
     setJoined(true);
     const [what, ...more] = then.split(":"), rest = more.join(":");
-    if (what === "wish") void wish(rest);
+    if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
@@ -580,6 +587,12 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
     else if (what === "word" && lines[+more[0]] && more[1]) openAt(+more[0], more[1]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest, ready]);
+
+  // They come from Create with words for him.
+  useEffect(() => {
+    if (ready && !begun && !onUse && wordsFor("piece")) onWay?.("wizard", true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   // ── The page ──
   const bar = useBar();
@@ -615,37 +628,47 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
 
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
-      {chestButton && createPortal(chestButton, bar!)}
-      <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
-        {([[false, "Character", { from: "set", piece: "N" }], [true, "Structure", STILL_LOOKS.boost]] as const).map(([still, called, its]) => (
-          <button key={called} type="button" className="pick text-[0.95rem]" aria-pressed={structure === still} onClick={() => set({ structure: still })}>
-            <span aria-hidden className="text-[1.15rem]"><PieceById id="u:sample" color="w" def={{ id: "u:sample", name: called, glyph: "♟", emoji: true, look: its as PieceLook }} /></span> {called}
-          </button>
-        ))}
-      </div>
-      {structure ? (
-        <section className="space-y-2">
-          <h2 className="title-card">What does it do?</h2>
-          <KindPicker structure onPick={addAbility} me={{ ...def, look: STILL_LOOKS.boost }} />
-        </section>
-      ) : (
-        <section className="space-y-2">
-          {startHeading}
-          {startRow((p) => { if (p === SCRATCH) { setUnlike(true); show("[data-how-far]"); } else void startFrom(p); }, unlike ? SCRATCH : undefined)}
-          {unlike && howFar}
-        </section>
-      )}
-      {!onUse && (
+      {chestButton && way === "wizard" && createPortal(chestButton, bar!)}
+      {!onUse && !way ? (
         <>
-          <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or let the Wizard make it</h3>
-          <WizardCard makes="piece" ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} hint={structure ? "A wall that..." : undefined} />
+          <h2 className="font-display text-[1.35rem] font-bold leading-tight">How do you want to make it?</h2>
+          <TwoWays makes="piece" label="How do you want to make it?" onPick={(w) => { onWay?.(w); window.scrollTo({ top: 0 }); }} />
         </>
+      ) : way === "wizard" && !onUse ? (
+        <WizardCard makes="piece" ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />
+      ) : (
+        <>
+          <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
+            {([[false, "Character", { from: "set", piece: "N" }], [true, "Structure", STILL_LOOKS.boost]] as const).map(([still, called, its]) => (
+              <button key={called} type="button" className="pick text-[0.95rem]" aria-pressed={structure === still} onClick={() => set({ structure: still })}>
+                <span aria-hidden className="text-[1.15rem]"><PieceById id="u:sample" color="w" def={{ id: "u:sample", name: called, glyph: "♟", emoji: true, look: its as PieceLook }} /></span> {called}
+              </button>
+            ))}
+          </div>
+          {structure ? (
+            <section className="space-y-2">
+              <h2 className="title-card">What does it do?</h2>
+              <KindPicker structure onPick={addAbility} me={{ ...def, look: STILL_LOOKS.boost }} />
+            </section>
+          ) : (
+            <section className="space-y-2">
+              {startHeading}
+              {startRow((p) => { if (p === SCRATCH) { setUnlike(true); show("[data-how-far]"); } else void startFrom(p); }, unlike ? SCRATCH : undefined)}
+              {unlike && howFar}
+            </section>
+          )}
+        </>
+      )}
+      {way && !onUse && (
+        <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { heSays(null); onWay?.(way === "hand" ? "wizard" : "hand", true); }}>
+          {way === "hand" ? "Ask the Wizard instead" : "Build it yourself instead"}
+        </button>
       )}
       {account}
     </div>
   );
 
-  // Building by hand comes first, and he waits under it. Once he has helped, he's by his answer on top.
+  // By hand, he's only there when they call him. Once he has helped, he's by his answer on top.
   const withHim = f.wizard || asked;
   const tell = <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} asking={asks.length > 0} /></div>;
 
@@ -665,7 +688,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
     <div ref={top} className="scroll-mt-40 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       {bar && !onUse && createPortal(<div className="flex items-center">{chestButton}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
-      {/* The board stays in view while the words change. */}
+      {/* The board stays in view while the settings change. */}
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
         <div data-then={locked ? "try" : undefined} className="w-[min(60%,34dvh,17rem)] shrink-0 lg:w-full"><SceneBoard def={def} lines={lines} open={open?.i ?? null} /></div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -687,7 +710,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
           <Speech
             said={said}
             onAnswer={asks.length ? answer : undefined}
-            onEnough={() => heSays({ title: "Done", line: "Try it. Tap any word to change it, or tell me what else it does.", log: said.log })}
+            onEnough={() => heSays({ title: "Done", line: "Try it. Change anything you like, or tell me what else it does.", log: said.log })}
             onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks); setBefore(null); } : undefined}
             onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
             onAsk={() => {
@@ -711,8 +734,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
           <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, open && isWay(lines[open.i]) && "prism-edge")}>
-            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How it moves <span className="ml-auto font-sans text-sm font-normal tracking-normal text-muted-foreground">Tap a word to change it</span></h2>
-            <div className="divide-y [&>*+*]:mt-1 [&>*+*]:pt-1">
+            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> Set how it moves</h2>
+            <div className="divide-y [&>*+*]:mt-2 [&>*+*]:pt-2">
               {ways.map((i) => (
                 <div key={i} data-then={`word:${i}`}><Way
                   line={lines[i]}
@@ -723,6 +746,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
                   onRemove={ways.length > 1 ? () => drop(i) : undefined}
                   me={def}
                   own={own}
+                  always={ways.length === 1 && !withHim}
                 /></div>
               ))}
             </div>
@@ -749,7 +773,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
           <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
         ))}
 
-        {!withHim && tell}
+        {!withHim && (calling || onUse ? tell : (
+          <button type="button" data-then="tell" className="act mx-auto flex underline underline-offset-4" onClick={() => { setCalling(true); requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus()); }}>Ask the Wizard to change it</button>
+        ))}
 
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
 
