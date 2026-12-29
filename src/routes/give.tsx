@@ -259,7 +259,7 @@ function PutBack({ chest, light, onPut }: { chest: Chest; light: number; onPut: 
     <section className="prism-panel space-y-3 rounded-xl border p-4">
       <div className="flex items-center gap-3">
         <img src={chestPicture(chest.size)} alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
-        <p className="text-[0.95rem]"><b className="block font-semibold">Or give shards you have</b>You have {count(chest.extra)} extra shards. They light up your picture too.</p>
+        <p className="text-[0.95rem]"><b className="block font-semibold">Or give shards you have</b>You have {count(chest.extra)} bonus shards. They light up your picture too.</p>
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (many && !busy) void go(); }}>
         <Input inputMode="numeric" aria-label="How many shards" placeholder="How many" value={n} onChange={(e) => setN(e.target.value)} className="min-w-0 flex-1" />
