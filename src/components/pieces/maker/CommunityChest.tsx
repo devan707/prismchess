@@ -25,7 +25,8 @@ export function CommunityChest({ shards, mine, title: Title = "h3", className }:
       </div>
       <p className="mt-3 text-[0.95rem] text-foreground/85">
         {shards === 0
-          ? "It's empty until Monday, so no chest fills up before then. The shards you still have work as always."
+          ? mine ? "It's empty until Monday, so yours won't fill up before then. The shards you still have work as always."
+            : "It's empty until Monday. Then it fills up each player's own chest again."
           : `One chest for all players. It fills ${mine ? "yours" : "each player's own chest"} up every day, and it's full again every Monday.`}
       </p>
     </section>
