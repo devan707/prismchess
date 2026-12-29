@@ -19,6 +19,9 @@ const art = byName(import.meta.glob<string>("./img/*.webp", { eager: true, query
 const music = byName(import.meta.glob<string>("./music/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
 /** In the story the Archer is the princess, with a piece of her own. */
 const PRINCESS = Object.fromEntries(Object.entries({ arc: "princess", "big-arc": "big-princess", uarc: "uprincess" }).flatMap(([k, own]) => (art[own] ? [[k, art[own]]] : [])));
+/** In The Escape and The Road the Warrior wears a torn shirt: he finds his armor after them, at the end of the campfire. */
+const TORN: Record<string, string> = { war: art.hero, "war-sword": art["hero-sword"] };
+const UNARMORED = ["the-escape", "the-road"];
 /** The sounds only a quest makes. */
 const own = byName(import.meta.glob<string>("./sfx/*.mp3", { eager: true, query: "?url&no-inline", import: "default" }));
 /** Which three loops a quest plays (music/<name>-1 to -3). How long they are is `loops` in dungeons.js. */
@@ -55,7 +58,7 @@ const WORKER = `${script(engine)}
 self.onmessage = e => self.postMessage({ id: e.data.id, move: Dungeon.answer(e.data.quest, e.data.moves, e.data.level) });`;
 
 export function questPage(host: QuestHost): string {
-  const all = { ...host, art: host.tale ? { ...art, ...PRINCESS } : art, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
+  const all = { ...host, art: { ...art, ...(host.tale ? PRINCESS : {}), ...(UNARMORED.includes(host.quest) ? TORN : {}) }, sfx: { ...sfx, ...own }, music: ["", ...[1, 2, 3].map((n) => music[`${TUNES[host.quest] ?? "suspense"}-${n}`]), music.opening], engine: WORKER };
   // Inside a <script>, "</script>" would end it.
   const front = `const HOST = ${JSON.stringify(all).replace(/</g, "\\u003c")};`;
   const css = `${style}\n${taleStyle}`.replace(/url\(img\/([\w-]+)\.webp\)/g, (_, n: string) => `url(${art[n]})`);
