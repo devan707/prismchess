@@ -558,9 +558,20 @@ const longRoad = (when: (g: any) => boolean) => { const g = D.start(road, "norma
 
 test("Medium is one long road in four parts, and each new torch puts out the ones before it", () => {
   const seen: number[] = [], g = D.start(road, "normal"); let last = false;
-  for (const m of roads.normal) { D.play(g, m); if (seen.at(-1) !== D.part(g)) seen.push(D.part(g)); if (D.part(g) === 4 && !last) { last = true; expect(D.TORCHES.every((t: number) => D.torch(g, t) < 0)).toBe(true); expect(D.lamp(g, D.WAR) || D.lamp(g, D.ARC)).toBeGreaterThan(0); } }
-  expect(seen).toEqual([0, 1, 2, 3, 4]); expect(D.over(g)).toBe(1); expect(D.act(g)).toBe(2);
+  for (const m of roads.normal) { D.play(g, m); if (seen.at(-1) !== D.part(g)) seen.push(D.part(g)); if (D.part(g) === 6 && !last) { last = true; expect(D.TORCHES.every((t: number) => D.torch(g, t) < 0)).toBe(true); expect(D.lamp(g, D.WAR) || D.lamp(g, D.ARC)).toBeGreaterThan(0); } }
+  expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6]); expect(D.over(g)).toBe(1); expect(D.act(g)).toBe(2);
   expect(roads.normal.every((m: number) => Number.isInteger(m) && m >= 0)).toBe(true); // the server takes no negative numbers
+});
+
+test("no hound ever stays in the light: with others behind it, it slips past them or runs off", () => {
+  const g = D.start(road, "normal"), put = (s: number, p: number) => { g.b[s] = p; if (p === D.HOUND) g.pack.set([s, 0], g.tale[1]++ * 2); };
+  for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; put(on(47, 4), D.WAR); put(on(48, 4), D.ARC); g.tale[6] = 9; put(on(46, 4), D.HOUND); put(on(45, 4), D.HOUND); put(on(45, 3), D.HOUND); put(on(46, 3), D.HOUND);
+  pass(g); expect(D.over(g)).toBe(0); expect(D.hounds(g).some((x: any) => D.lit(g, x.s))).toBe(false); expect(D.cells.filter((s: number) => g.b[s] === D.HOUND).length).toBe(D.hounds(g).length);
+});
+
+test("the pack only runs from a new torch when both stand in its light", () => {
+  const near = (arc: number) => { const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; g.b[on(54, 3)] = D.WAR; g.b[arc] = D.ARC; g.b[on(57, 1)] = D.HOUND; g.pack.set([on(57, 1), 0], g.tale[1]++ * 2); goes(g, on(54, 3), on(53, 3)); return enemies(g).some((x: any) => x[0] === "flee"); };
+  expect(near(on(54, 2))).toBe(true); expect(near(on(58, 5))).toBe(false);
 });
 
 test("a footbridge burns behind you, and nobody gets over it anymore", () => {
@@ -570,12 +581,12 @@ test("a footbridge burns behind you, and nobody gets over it anymore", () => {
 
 test("the skeletons stay in the grass until it burns, hold their shields in front, and his shield lies in the ashes", () => {
   const g = longRoad((x) => D.men(x).length > 0); expect(D.men(g).length).toBe(5); expect(D.hounds(g).every((x: any) => !x.man)).toBe(true); const shield = D.THINGS[0].s; expect(D.hidden(g, 0)).toBe(true); expect(D.bears(g)).toBe(false);
-  const late = longRoad((x) => D.part(x) === 3 && !D.men(x).length); expect(D.men(late).length).toBe(0);
-  const after = longRoad((x) => D.part(x) === 3 && !D.men(x).length && !D.hidden(x, 0)); expect(after.fire[shield]).not.toBe(201); expect(D.hidden(after, 0)).toBe(false);
+  const late = longRoad((x) => D.part(x) === 5 && !D.men(x).length); expect(D.men(late).length).toBe(0);
+  const after = longRoad((x) => D.part(x) === 5 && !D.men(x).length && !D.hidden(x, 0)); expect(after.fire[shield]).not.toBe(201); expect(D.hidden(after, 0)).toBe(false);
 });
 
 test("the Wizard comes only after two rounds in the dark, and until then you can lose", () => {
-  const g = longRoad((x) => D.part(x) === 4 && !D.lamp(x, D.WAR) && !D.lamp(x, D.ARC)); expect(D.act(g)).toBeLessThan(2); expect(D.over(g)).toBe(0);
+  const g = longRoad((x) => D.part(x) === 6 && !D.lamp(x, D.WAR) && !D.lamp(x, D.ARC)); expect(D.act(g)).toBeLessThan(2); expect(D.over(g)).toBe(0);
   const lost = D.clone(g), at = heroOn(lost, D.ARC), t = D.near[at].find((x: number) => x >= 0 && !lost.b[x] && !D.closed(lost, false, x))!; lost.b[t] = D.HOUND; lost.pack.set([t, 1], lost.tale[1]++ * 2); pass(lost); expect(D.over(lost)).toBe(-1);
 });
 

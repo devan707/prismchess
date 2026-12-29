@@ -57,10 +57,11 @@
 //      jailer after that light the guard with the shield leaves his square and comes for you, from turn `wake` on: a square every `pace` turns, toward whoever he reaches first. The shield covers his front even
 //             while he's stunned. Every `whistle` turns he calls another hound, up to `pack` at once, and nothing else brings any. When he falls they run, and for `calm` turns none come.
 //      parts  a long road in stages, for a map that can be over 50 rows tall. It replaces start, every, cap, walk, ring and the Wizard's walk above. A part begins once the torch with that number
-//             (from the bottom, 0 is the first) is taken, or once a hero gets as far up as `row`. The hounds of the part before run off, and its own come: hounds, then one more every `every` turns
+//             (from the bottom, 0 is the first) is taken, or once a hero gets as far up as `row`, whichever is first. The hounds of the part before run off, and its own come: hounds, then one more every `every` turns
 //             from the first free square in `from`, up to `most` at once. men: skeletons on foot who set off for `home` on turn `drum` of the part, a square a turn, and strike slantwise. They don't
 //             mind the light, and their shield covers the front. last: the last stand. When its torch has gone out there are `rounds` turns in the dark, then `ring` hounds open their eyes,
 //             and the Wizard saves whoever is within `save` squares of the bridge. That wins the level.
+//             together: the pack only runs off when everybody stands in the light of the new torch. is: which lines the screen shows then.
 //      fuels  how many turns each torch burns, from the bottom up. ember: for how many turns ash glows after a fire. No hound comes onto it.
 //             An arrow burns when the Archer shoots from beside a torch, flames or glowing ash, or on it, and sets fire to what it hits.
 //   w        a footbridge. It burns too, and then nobody gets over. o: flat stones over a creek, which don't. F: a fallen tree, like stone. Only with parts.
@@ -412,10 +413,17 @@ export const DUNGEONS = [
           ".......",
           "T.T...T",
           "TT....T",
-          "T.h..hT",
-          "TT..T.T",
+          "T..TT.T",
+          "T....TT",
+          "T....RT",
+          "TT.Tu.T",
+          "TT...TT",
+          "T...T.T",
+          "T.T...T",
+          "T..R.TT",
+          "T.T..TT",
+          "T..u..T",
           "T.....T",
-          "ThRTT.T",
           "T.T...T",
           "T...T.T",
           "T.....T",
@@ -424,13 +432,15 @@ export const DUNGEONS = [
           "T.....T",
         ],
         things: [{ at: [20, 2], is: "shield", gives: "shield", by: "W", ashes: true, extra: true, got: "Your shield! One of them was carrying it" }],
-        road: [[[54.4, 3], [51, 3], [49, 3.2], [47.6, 4.6], [45, 5], [43, 4], [41, 3], [39, 2], [38, 3.4], [37.2, 5.4]], [[29.4, 4.6], [28, 3], [26, 2.4], [24, 2], [22, 2], [16, 2], [11, 2], [8.6, 3], [6, 3.7], [4, 4]]],
-        hunt: { joins: "Z", last: "Z", ready: 0, flame: 2, ember: 3, fuels: [24, 12, 5, 4, 8], reach: 2, save: 9, stay: 0, daze: 0, parts: [
-          { every: 8, most: 2, from: [[53, 1], [53, 3], [53, 5], [53, 2], [53, 4]] },
-          { torch: 1, hounds: [[42, 1], [42, 3], [42, 4], [42, 5], [41, 0], [41, 6], [35, 2], [35, 4], [32, 4]], every: 1, most: 15, from: [[43, 2], [43, 3], [43, 4], [43, 5], [42, 5]] },
-          { torch: 2 },
-          { row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 1], [28, 4], [29, 2]] },
-          { torch: 4, last: true, rounds: 2, ring: 6, hounds: [[8, 3], [7, 5], [7, 2], [9, 0]] },
+        road: [[[61.4, 3], [57, 3], [53, 3], [51.6, 3.8], [50, 4], [48.6, 5], [47, 4], [46, 2.6], [45, 1], [43.6, 1.8], [42, 2.4], [40.6, 2.4], [39, 2], [38, 3.4], [37.2, 5.4]], [[29.4, 4.6], [28, 3], [26, 2.4], [24, 2], [22, 2], [16, 2], [11, 2], [8.6, 3], [6, 3.7], [4, 4]]],
+        hunt: { joins: "Z", last: "Z", ready: 0, flame: 2, ember: 3, fuels: [8, 10, 12, 12, 5, 4, 8], reach: 2, save: 9, stay: 0, daze: 0, parts: [
+          { is: "walk", every: 5, most: 1, from: [[60, 1], [60, 5], [60, 3]] },
+          { is: "walk", torch: 1, together: true, hounds: [[48, 3], [50, 1], [49, 3]], every: 4, most: 5, from: [[55, 1], [55, 5], [55, 3]] },
+          { is: "walk", torch: 2, together: true, hounds: [[44, 5], [41, 1], [46, 3]], every: 4, most: 5, from: [[50, 4], [49, 2], [49, 5]] },
+          { is: "brush", torch: 3, row: 38, together: true, hounds: [[42, 1], [42, 3], [42, 4], [42, 5], [41, 0], [41, 6], [35, 2], [35, 4], [32, 4]], every: 1, most: 15, from: [[43, 2], [43, 3], [43, 4], [43, 5], [42, 5]] },
+          { is: "road", torch: 4 },
+          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 1], [28, 4], [29, 2]] },
+          { is: "stand", torch: 6, last: true, rounds: 2, ring: 6, hounds: [[8, 3], [7, 5], [7, 2], [9, 0]] },
         ] },
       },
       hard: {
@@ -506,7 +516,7 @@ export const DUNGEONS = [
       "Step on a torch to take it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around.",
       "A torch that still stands in the ground doesn't keep them away. It burns down only once you take it, and its number is how many turns it has left.",
       "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Archer can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn.",
-      "When you take a new torch, the pack runs off. It comes back.",
+      "Take a new torch while you stand together, and the pack runs off. It comes back.",
       "If a hound gets anyone, it's over. You go on from your last torch.",
     ],
     dry: { who: ["brush", "grass", "ember", "planks"], guide: [ // only on a level whose hunt has a flame

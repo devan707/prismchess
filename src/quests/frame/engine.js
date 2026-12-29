@@ -402,14 +402,18 @@ export const Dungeon = (() => {
     g.b[s] = piece(f); g.stun[s] = 0; g.pack.set([s, f], g.tale[N_]++ * 2); told?.push([how, s]);
   }
   /** Is it time for the next part? */
-  function onto(g) { const p = PARTS[g.tale[STAGE] + 1]; return !!p && (p.torch !== undefined ? torch(g, TORCHES[ROADS[p.torch]]) < 0 : heroes(g).some(h => (h / WIDE | 0) <= p.row)); }
+  function onto(g) { const p = PARTS[g.tale[STAGE] + 1]; return !!p && (p.torch !== undefined && torch(g, TORCHES[ROADS[p.torch]]) < 0 || p.row !== undefined && heroes(g).some(h => (h / WIDE | 0) <= p.row)); }
   /** The enemies' turn on a road in parts. It says the same things as hunt, and also cool [squares that stop glowing], part [which one began], and ring [] when eyes open all around. */
+  /** Where a hound that's caught in the light gets out of it: a dark square beside it, or else the nearest one it can reach, past other hounds too. So none ever stands in the light and blocks the way. */
+  function dodge(g, s, ok, off) {
+    const seen = new Set([s]); for (let row = [s]; row.length;) { const out = row.flatMap(x => near[x].filter(t => t >= 0 && !seen.has(t) && (seen.add(t), true))), free = out.filter(ok); if (free.length) return free.sort((a, b) => off(a) - off(b) || a - b)[0]; row = out.filter(t => ground(g, t) && !(g.b[t] && g.b[t] <= 3)); }
+  }
   function stages(g, told, blind) {
     const T = g.tale, q = HUNT, calm = new Set(cells.filter(s => g.stun[s])); for (const s of calm) g.stun[s]--; if (T[ACT] > 1) return told;
     const { over, fell } = burnDown(g, told); if (over) return told;
     if (onto(g)) { // the pack runs from the new torch, and the next part begins
-      const p = PARTS[++T[STAGE]], gone = Array.from({ length: T[N_] }, (_, i) => g.pack[i * 2]); T[BEGAN] = T[TURN]; T[N_] = 0; for (const s of gone) g.b[s] = g.stun[s] = 0; if (gone.length) told?.push(["flee", gone]); told?.push(["part", T[STAGE]]);
-      for (const s of p.men ?? []) place(g, s, MAN | 4 << 2, told, "men"); for (const s of p.hounds ?? []) place(g, s, 0, told, "come"); return told;
+      const p = PARTS[++T[STAGE]], runs = !p.together || heroes(g).every(h => lit(g, h)), gone = runs ? Array.from({ length: T[N_] }, (_, i) => g.pack[i * 2]) : []; T[BEGAN] = T[TURN]; if (runs) T[N_] = 0; for (const s of gone) g.b[s] = g.stun[s] = 0; if (gone.length) told?.push(["flee", gone]); told?.push(["part", T[STAGE]]);
+      for (const s of p.men ?? []) place(g, s, MAN | 4 << 2, told, "men"); for (const s of p.hounds ?? []) if (T[N_] < PACK) place(g, s, 0, told, "come"); if (runs) return told;
     }
     const p = PARTS[T[STAGE]], since = T[TURN] - T[BEGAN], here = heroes(g), off = s => Math.min(...here.map(h => gap(h, s))), light = new Uint8Array(N); for (const s of cells) if (lit(g, s)) light[s] = 1;
     if (p.last && dark(g)) T[DIM]++;
@@ -418,6 +422,7 @@ export const Dungeon = (() => {
     }
     const flood = (from, ways, far) => { const D = new Uint8Array(N).fill(99); for (const s of from) D[s] = 0; for (let i = 0; i < from.length; i++) if (D[from[i]] <= far) near[from[i]].forEach((t, d) => { if (ways(d) && ground(g, t) && !RUINS[t] && D[t] === 99) { D[t] = D[from[i]] + 1; from.push(t); } }); return D; };
     const bare = here.filter(h => !lit(g, h)), steps = flood(bare.length ? bare : [...here], () => true, 40), march = p.home && since >= p.drum ? flood([p.home[0] * WIDE + p.home[1]], d => !(d & 1), 90) : null;
+    const lost = [];
     for (const i of Array.from({ length: T[N_] }, (_, i) => i).sort((a, b) => off(g.pack[a * 2]) - off(g.pack[b * 2]) || a - b)) {
       const at = i * 2, s = g.pack[at], low = g.pack[at + 1]; if (calm.has(s)) continue;
       const go = (t, back) => { told?.push(["creep", s, t, back]); g.b[s] = 0; g.b[t] = piece(low); g.pack[at] = t; };
@@ -428,7 +433,7 @@ export const Dungeon = (() => {
         if (look !== low >> 2) told?.push(["face", to, look]); g.pack[at + 1] = MAN | look << 2; continue;
       }
       const ok = t => ground(g, t) && !g.b[t] && !light[t];
-      if (light[s]) { g.pack[at + 1] = 0; const t = [...near[s]].filter(ok).sort((a, b) => off(a) - off(b))[0]; if (t !== undefined) go(t, 1); continue; }
+      if (light[s]) { g.pack[at + 1] = 0; const t = dodge(g, s, ok, off); if (t !== undefined) go(t, 1); else { told?.push(["flee", [s]]); g.b[s] = 0; lost.push(i); } continue; }
       const near1 = prey(g, s, here);
       if (low) {
         const hit = near1.find(h => !fends(g, h, s)); if (hit !== undefined && fell) continue;
@@ -438,6 +443,7 @@ export const Dungeon = (() => {
       if (!near1.length) { const t = [...near[s]].filter(ok).sort((a, b) => steps[a] - steps[b] || off(a) - off(b))[0]; if (t !== undefined && steps[t] < steps[s] && off(s) > 1) go(t, 0); }
       const to = g.pack[at]; g.pack[at + 1] = near1.length || off(to) <= q.reach ? 1 : 0; if (g.pack[at + 1] && !low) told?.push(["crouch", to]);
     }
+    if (lost.length) { let n = 0; for (let i = 0; i < T[N_]; i++) if (!lost.includes(i)) { g.pack.copyWithin(n * 2, i * 2, i * 2 + 2); n++; } T[N_] = n; } // nowhere left to go but into the trees
     if (p.last && T[DIM] === p.rounds + 1) { // eyes open in the dark, all around them
       told?.push(["ring"]); for (let i = 0; i < p.ring && T[N_] < PACK; i++) {
         const h = here[i % here.length], room = cells.filter(s => ground(g, s) && !RUINS[s] && !g.b[s] && gap(s, h) === 2 && prey(g, s).includes(h)), lone = s => Math.min(9, ...cells.filter(t => g.b[t] === HOUND).map(t => gap(t, s)));

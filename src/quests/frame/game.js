@@ -252,6 +252,13 @@ const nextToBurn = V => HUNT && FLOOR().hunt.flame ? D.catches(V).filter(s => !D
 /** The brush that whoever carries a torch on s can set on fire. */
 const toLight = s => { const list = []; if (s >= 0 && G.b[s] && G.b[s] <= 3 && D.lamp(G, G.b[s])) D.movesFrom(G, s, list); return list.filter(n => D.kindles(G, n)); };
 /** The shots of the Archer that would set something on fire, with nobody standing there. */
+/** Does somebody with a torch stand beside square s? */
+const beside = s => D.cells.some(h => G.b[h] && G.b[h] <= 3 && D.lamp(G, G.b[h]) && far(h, s) === 1);
+/** Both are over the footbridge and the torch is beside it. The first time, he's picked for you, so the button that burns it is there. */
+function showBurn() {
+  if (!parted() || heardOf.has("burnit") || G.turn || D.over(G)) return; const w = D.cells.find(s => D.wood(G, s)), H = D.cells.filter(s => G.b[s] && G.b[s] <= 3); if (w === undefined || H.some(h => h >= w - w % WIDE)) return;
+  const h = H.find(h => toLight(h).some(n => D.dec(n).to === w)); if (h === undefined) return; heardOf.add("burnit"); sel = h; keep(); draw(); toast("Tap Burn it, and the pack can't follow you");
+}
 const kindling = () => { const s = D.cells.find(s => G.b[s] === D.ARC), list = []; if (s === undefined || G.turn || D.over(G)) return []; D.movesFrom(G, s, list); return list.filter(n => { const m = D.dec(n); return m.kind === D.SHOOT && !G.b[m.to]; }); };
 /** The Wizard on his way down the road, before anybody knows him: a shape in the dark. */
 const shape = s => `<div class="shape" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%">${img("wiz")}</div>`;
@@ -402,19 +409,19 @@ function idleParts() {
   const at = [...D.threats(G)], hit = at.map(s => nameOf(G.b[s])), most = Math.max(...[1, 2, 3].map(p => D.lamp(G, p))), who = p => D.cells.find(s => G.b[s] === p), rowOf = s => s / WIDE | 0, light = most ? `. ${turnsOf(most)} of light left` : "", men = D.men(G), fire = D.cells.some(s => D.burning(G, s));
   if (hit.length && D.catches(G).includes(at[0])) return `The fire reaches your ${hit[0]} next! Move ${them(G.b[at[0]])}`;
   if (hit.length) return hit.length > 1 ? "They can take either of you!" : men.some(x => D.near[x.s].some((t, d) => d & 1 && t === at[0])) ? `A skeleton can strike your ${hit[0]}! Move ${them(G.b[at[0]])}` : `Your ${hit[0]} is in danger! Move ${them(G.b[at[0]])}${most ? " or bring light" : ""}`;
-  if (!past.length) return "The hounds are coming. Take the torch"; const part = D.part(G);
-  if (part === 0) return !most ? D.torch(G, D.order()[0]) >= 0 ? "Take the torch, or the hounds will get you" : "It's dark. Run for the next torch!" : most <= 5 ? `Hurry to the next torch! Yours goes out in ${turnsOf(most)}` : `Up to the next torch. Stay in the light${light}`;
-  if (part === 1) {
-    const plank = D.cells.find(s => D.wood(G, s) && rowOf(s) > rowOf(D.order()[2])), over = [D.WAR, D.ARC].every(p => rowOf(who(p)) < rowOf(plank ?? 0)), shut = D.cells.some(s => G.fire[s] === 200);
-    if (plank !== undefined) return over ? "They'll follow you over that footbridge" + light : "The pack is right behind you! Get over the footbridge"; if (fire) return `Let it burn down${light}`; if (!shut) return "Up to the torch!";
+  if (!past.length) return "The hounds are coming. Take the torch"; const part = FLOOR().hunt.parts[D.part(G)].is, apart = most && far(who(D.WAR), who(D.ARC)) > 2 && [D.WAR, D.ARC].some(p => !D.lit(G, who(p)));
+  if (part === "walk") return !most ? D.torch(G, D.order()[0]) >= 0 ? "Take the torch, or the hounds will get you" : "It's dark. Run for the next torch!" : most <= 5 ? `Hurry to the next torch! Yours goes out in ${turnsOf(most)}` : apart ? "Too far apart. Stay together in the light" : `Up to the next torch. Stay in the light${light}`;
+  if (part === "brush") {
+    const plank = D.cells.find(s => D.wood(G, s)), over = [D.WAR, D.ARC].every(p => rowOf(who(p)) < rowOf(plank ?? 0)), shut = D.cells.some(s => G.fire[s] === 200);
+    if (plank !== undefined) return over ? most && beside(plank) ? sel >= 0 && G.b[sel] && toLight(sel).length ? "Tap Burn it, and the pack can't follow you" : `Burn the footbridge! Tap your ${nameOf(D.lamp(G, D.WAR) ? D.WAR : D.ARC)}, then Burn it` : most ? "They'll follow you over. Go back with the torch and burn the footbridge" : "They'll follow you over that footbridge" : "The pack is right behind you! Get over the footbridge"; if (fire) return `Let it burn down${light}`; if (!shut) return "Up to the torch!";
     return kindling().length ? "There's fire beside your Archer, so her arrow burns" : most ? `The fallen tree blocks the road. Get through the brush${light}` : D.cells.some(s => D.glows(G, s)) ? "Glowing ash keeps them off, and lights an arrow" : "It's dark. You need fire";
   }
-  if (part === 2) return `Follow the road${light}`;
-  if (part === 3) {
+  if (part === "road") return `Follow the road${light}`;
+  if (part === "men") {
     if (men.length) return fire ? "The grass is burning!" : men.some(x => G.fire[x.s] === 201) ? "They're in the dry grass. Pick your moment" : "Keep the hounds off your Archer. The torch is hers";
     return D.THINGS.some((t, i) => t.ashes && !D.has(G, i) && !D.hidden(G, i)) ? "Something shines in the ashes" : D.hounds(G).length ? "They're gone. Now the hounds" : "The way is clear. On to the last torch, both of you";
   }
-  return most ? `The bridge is broken. Kill what you can while there's light. ${turnsOf(most)}` : D.night(G) > FLOOR().hunt.parts[part].rounds ? "They're all around you" : "It's dark. Hold on!";
+  return most ? `The bridge is broken. Kill what you can while there's light. ${turnsOf(most)}` : D.night(G) > FLOOR().hunt.parts[D.part(G)].rounds ? "They're all around you" : "It's dark. Hold on!";
 }
 /** The same for a quest where everybody has to get out. */
 function idleEscape() {
@@ -529,7 +536,7 @@ async function commit(n) {
     const id = due[0]; draw(); await wait(id === "late" ? 300 : 650); if (mine !== run) return; await story(id); if (mine !== run) return;
     if (id === "late") toast([1, 2].some(p => D.lamp(G, p)) ? SAY.again : SAY.next);
   }
-  busy = false; draw();
+  busy = false; draw(); showBurn();
   const end = D.over(G); if (end) { if (end > 0) won(); $("say").textContent = end > 0 ? SAY.out ?? (ESCAPE ? "You're both out!" : "You're out!") : pack?.some(x => x[0] === "strike" && x[3] === "took") ? parted() ? "A skeleton got you" : "The jailer got you" : pack?.some(x => x[0] === "burn") ? "The fire got you" : SAY.caught ? SAY.caught : ESCAPE ? "You were caught" : "Your heroes have fallen"; hear(end > 0 ? "sparkle" : "checkmate"); music(0); await wait(700); if (mine !== run || !D.over(G)) return; /* the last turn was taken back meanwhile */ if (end > 0 && TALE?.won) { await wait(500); await story("won", !TALE.won.without); if (mine !== run) return; } return ending(end, pack ? (pack.find(x => x[3] === "took")?.[0] ?? "guard").replace("strike", "guard") : told?.some(t => t[3] === 2), pack?.find(x => x[3] === "took")?.[2]); }
   if (G.turn === 1) foes(); else { const all = D.moves(G); if (all.length === 1 && D.dec(all[0]).kind === D.WAIT) commit(all[0]); }
 }
