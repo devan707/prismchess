@@ -227,7 +227,7 @@ function NewTopicPage() {
                 <button type="button" className="pick" disabled={busy || pics.length >= MOST_POST_PICTURES} onClick={() => file.current?.click()}><ImagePlus className="h-4 w-4" aria-hidden /> Picture</button>
                 {KINDS.map(({ kind, label, Icon }) => <button key={kind} type="button" className="pick" onClick={() => setPicking(kind)}><Icon className="h-4 w-4" aria-hidden /> {label}</button>)}
               </div>
-              <p className="px-1 text-xs text-muted-foreground">Up to four pictures. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</p>
+              <p className="px-1 text-xs text-muted-foreground">Up to four pictures, 1 shard each. Or a board from a game you played, a whole game, or a piece you made, which people can play right in your post.</p>
             </>
           )}
         </div>

@@ -61,10 +61,10 @@ function answer(s: GameState, me: Color, now = ahead(s, me), halfway = false): n
   let most = 0;
   for (const m of allLegalMoves(s)) {
     const next = applyMoveToState(s, m);
-    if (!findRoyals(next, me).length) return null;
+    if (!s.kingless?.[me] && !findRoyals(next, me).length) return null;
     // Only a move that gives check can win, so only those are looked at closely.
     if (next.turn === me) {
-      if (inCheck(next, me) && winnerOf(applyMove(s, m))) return null;
+      if ((inCheck(next, me) || s.rules || s.kingless) && winnerOf(applyMove(s, m))) return null;
     } else if (!halfway) {
       // The first of two steps in one turn.
       const rest = answer(applyMove(s, m), me, now, true);

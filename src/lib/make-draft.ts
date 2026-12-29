@@ -1,4 +1,6 @@
 import type { GameTutorial } from "@/game/tutorials";
+import type { Said } from "@/components/pieces/maker/Wizard";
+import type { GameAsk } from "@/game/game-talk";
 import type { Design } from "@/game/types";
 
 /** A game someone is making from a template, kept on this device while they work on
@@ -13,6 +15,14 @@ export interface MakeDraft {
   /** The copies already made of it, so saving or sharing again changes those. */
   savedId?: string;
   sharedId?: string;
+  /** The Wizard helped with it. A visitor needs an account to go on with what he made. */
+  wizard?: boolean;
+  /** What he said last. */
+  said?: Said;
+  /** What he still asks, with what each answer changes. */
+  asks?: GameAsk[];
+  /** The game as the Wizard left it, when he changed one of ours. Pieces changed after that are put back to his. */
+  base?: Design;
   /** Saved or shared as it stands, so the template starts clean next time. */
   kept?: boolean;
 }
@@ -37,6 +47,13 @@ export function saveDraft(template: string, draft: MakeDraft): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether this much more fits on the device. */
+export function roomFor(characters: number): boolean {
+  const k = `${PREFIX}room`;
+  try { localStorage.setItem(k, "x".repeat(characters)); return true; } catch { return false; }
+  finally { try { localStorage.removeItem(k); } catch { /* private mode */ } }
 }
 
 export function dropDraft(template: string) {

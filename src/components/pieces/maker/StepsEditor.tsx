@@ -3,16 +3,17 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ABSOLUTE_DIR_OPTIONS, RELATIVE_DIR_OPTIONS, type MoveStep, type StepDirAbs, type StepDirRel } from "@/game/customMovement";
+import { MAX_RANGE } from "@/game/powers";
 
-const MAX_STEPS = 4;
+const MAX_STEPS = 6;
 
-/** A way of several steps goes a set distance and jumps over whatever is between. */
+/** A way of several steps goes a set distance. It jumps over whatever is between, or all of it has to be free. */
 const asPlayed = (steps: MoveStep[]): MoveStep[] =>
-  steps.length > 1 ? steps.map((s) => ({ ...s, jumps: true, exact: undefined, over: undefined, distance: s.distance === "unlimited" ? 1 : s.distance })) : steps;
+  steps.length > 1 ? steps.map((s, i) => ({ ...s, exact: undefined, over: undefined, hop: undefined, whose: undefined, ...(i < steps.length - 1 ? { each: undefined, distance: s.distance === "unlimited" ? 1 : s.distance } : {}) })) : steps;
 
 /** Every step of a way to move, set one by one. */
-export function StepsEditor({ steps, onChange }: { steps: MoveStep[]; onChange: (next: MoveStep[]) => void }) {
-  const set = (next: MoveStep[]) => onChange(asPlayed(next));
+export function StepsEditor({ steps, again, onChange }: { steps: MoveStep[]; /** The same way again and again in one line. */ again: boolean; onChange: (next: MoveStep[], again: boolean) => void }) {
+  const set = (next: MoveStep[]) => onChange(asPlayed(next), again), several = steps.length > 1;
   const remove = (i: number) => {
     const [first, ...rest] = steps.filter((_, j) => j !== i);
     // There's no step before the first one to turn from.
@@ -21,11 +22,24 @@ export function StepsEditor({ steps, onChange }: { steps: MoveStep[]; onChange: 
   return (
     <div className="space-y-2">
       {steps.map((step, i) => (
-        <StepRow key={i} idx={i} step={step} several={steps.length > 1} onChange={(patch) => set(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))} onRemove={() => remove(i)} />
+        <StepRow key={i} idx={i} step={step} several={several} last={i === steps.length - 1} onChange={(patch) => set(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))} onRemove={() => remove(i)} />
       ))}
-      {steps.length > 1 && <p className="text-xs text-muted-foreground">It jumps over any pieces between where it starts and where it lands.</p>}
+      {several && (
+        <div className="space-y-1 text-sm">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2">
+            <input type="checkbox" checked={!steps.some((s) => !s.jumps)} onChange={(e) => onChange(steps.map((s) => ({ ...s, jumps: e.target.checked })), e.target.checked && again)} />
+            It jumps over pieces on its way
+          </label>
+          {!steps.some((s) => !s.jumps || s.each || s.distance === "unlimited") && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={again} onChange={(e) => onChange(steps, e.target.checked)} />
+              It can do this again and again in one line
+            </label>
+          )}
+        </div>
+      )}
       {steps.length < MAX_STEPS && (
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => set([...steps, { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: true, captures: true }])}>
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => set([...steps, { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: !several || !steps.some((s) => !s.jumps), captures: true }])}>
           <Plus /> Add a step
         </Button>
       )}
@@ -38,11 +52,12 @@ interface StepProps {
   step: MoveStep;
   /** One of two or more: it can be removed, and it always jumps. */
   several: boolean;
+  last: boolean;
   onChange: (patch: Partial<MoveStep>) => void;
   onRemove: () => void;
 }
 
-function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
+function StepRow({ idx, step, several, last, onChange, onRemove }: StepProps) {
   const isFirst = idx === 0;
   const dirKind = step.direction.kind;
 
@@ -108,13 +123,11 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             onChange={(e) => {
               const v = e.target.value;
               const distance = v === "unlimited" ? "unlimited" : Number(v);
-              onChange(distance === 2 || distance === 3 ? { distance } : { distance, exact: undefined, over: undefined });
+              onChange(typeof distance === "number" && distance > 1 ? { distance } : { distance, exact: undefined, over: undefined });
             }}
           >
-            <option value="1">1 square</option>
-            <option value="2">2 squares</option>
-            <option value="3">3 squares</option>
-            {!several && <option value="unlimited">Any distance</option>}
+            {Array.from({ length: MAX_RANGE }, (_, i) => <option key={i} value={i + 1}>{i ? `${i + 1} squares` : "1 square"}</option>)}
+            {(!several || last) && <option value="unlimited">Any distance</option>}
           </NativeSelect>
         </div>
         {!several && <div className="flex items-end pb-1">
@@ -128,7 +141,13 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
           </label>
         </div>}
       </div>
-      {!several && !step.jumps && (step.distance === 2 || step.distance === 3) && (
+      {several && last && typeof step.distance === "number" && step.distance > 1 && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!step.each} onChange={(e) => onChange({ each: e.target.checked || undefined })} />
+          It can also stop sooner
+        </label>
+      )}
+      {!several && !step.jumps && typeof step.distance === "number" && step.distance > 1 && (
         <div>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <input
@@ -139,11 +158,11 @@ function StepRow({ idx, step, several, onChange, onRemove }: StepProps) {
             Must go exactly {step.distance} squares
           </label>
           <p className="text-xs text-muted-foreground">
-            {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop after ${step.distance === 2 ? "1 square" : "1 or 2 squares"}.`}
+            {step.exact ? "It can't go if a piece is in the way." : `Now it can also stop sooner.`}
           </p>
         </div>
       )}
-      {!several && step.jumps && (step.distance === 2 || step.distance === 3) && (
+      {!several && step.jumps && typeof step.distance === "number" && step.distance > 1 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"

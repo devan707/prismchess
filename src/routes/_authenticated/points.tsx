@@ -2,10 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Bot, Hammer, Heart, MessageSquare, Play, Swords, type LucideIcon } from "@/components/icons";
 import { LevelTag } from "@/components/levels/LevelTag";
 import { AppShell } from "@/components/shell/AppShell";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LEVEL_POINTS, POINTS } from "@/lib/levels";
+import { useChest } from "@/components/pieces/maker/Chest";
+import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { count, FREE, inChest, PRICES, SHARD_REWARDS } from "@/lib/shards";
 
 export const Route = createFileRoute("/_authenticated/points")({
-  head: () => ({ meta: [{ title: "How to get points · Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Points and shards · Prism Chess" }, { name: "robots", content: "noindex" }] }),
+  validateSearch: (s: Record<string, unknown>): { show?: "shards" } => (s.show === "shards" ? { show: "shards" } : {}),
   component: PointsPage,
 });
 
@@ -16,8 +21,53 @@ const WAYS: { title: string; limit: string; rows: [LucideIcon, string, number][]
 ];
 
 function PointsPage() {
+  const { show } = Route.useSearch(), navigate = Route.useNavigate();
   return (
-    <AppShell title="How to get points" back="/more">
+    <AppShell title="Points and shards" back="/more">
+      <Tabs value={show ?? "points"} onValueChange={(v) => void navigate({ search: v === "shards" ? { show: "shards" } : {}, replace: true })} className="space-y-5">
+        <TabsList><TabsTrigger value="points">Points</TabsTrigger><TabsTrigger value="shards">Shards</TabsTrigger></TabsList>
+        <TabsContent value="points"><Points /></TabsContent>
+        <TabsContent value="shards"><Shards /></TabsContent>
+      </Tabs>
+    </AppShell>
+  );
+}
+
+function Shards() {
+  const { chest } = useChest();
+  return (
+    <div className="space-y-6">
+      {chest && (
+        <div className="flex items-center gap-3 px-1">
+          <img src={woodChest} alt="" width={56} height={56} className="h-14 w-14 shrink-0" />
+          <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight">{count(inChest(chest))} shards</b>{chest.extra > 0 ? `${count(chest.daily)} for today, and ${count(chest.extra)} extra that stay until you use them.` : "in your chest now"}</p>
+        </div>
+      )}
+      <p className="px-1 text-sm text-muted-foreground">Shards of light pay for what the AI makes for you. {FREE}</p>
+      <List title="What they're for" rows={PRICES.map((p) => ({ what: p.what, n: p.n }))} />
+      <List title="How to get them" rows={SHARD_REWARDS.map((r) => ({ ...r, plus: true }))} />
+    </div>
+  );
+}
+
+function List({ title, rows }: { title: string; rows: { what: string; n?: number; line?: string; plus?: boolean }[] }) {
+  return (
+    <section>
+      <h2 className="title-section mb-2">{title}</h2>
+      <ul className="prism-panel divide-y rounded-xl border">
+        {rows.map((r) => (
+          <li key={r.what} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
+            <span className="min-w-0 flex-1">{r.what}{r.line && <span className="block text-xs text-muted-foreground">{r.line}</span>}</span>
+            {r.n !== undefined && <b className="text-base font-semibold tabular-nums">{r.plus && "+"}{r.n}</b>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Points() {
+  return (
       <div className="space-y-6">
         {WAYS.map(({ title, limit, rows }) => (
           <section key={title}>
@@ -46,6 +96,5 @@ function PointsPage() {
           <p className="mt-3 px-1 text-sm text-muted-foreground">Levels never go down, and losing a game costs nothing.</p>
         </section>
       </div>
-    </AppShell>
   );
 }

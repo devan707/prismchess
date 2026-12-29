@@ -1,8 +1,9 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
-import { findRoyals, inBoardBounds } from "./board";
+import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
 import { abilitiesOf, freshPiece, lostPieces } from "./powers";
+import { crowned, ruledWinner, rulesAtStart, type RuledEnd } from "./game-rules";
 import { bareBoard } from "./squares";
 import { isStandardChess } from "./standard";
 import { nobodyCanMate } from "./chess/material";
@@ -14,10 +15,12 @@ export type GameStatus =
   | { kind: "checkmate"; winner: "w" | "b" }
   | { kind: "stalemate" }
   | { kind: "draw"; reason: DrawReason }
-  | { kind: "royal-loss"; winner: "w" | "b" };
+  | { kind: "royal-loss"; winner: "w" | "b" }
+  /** Won by a rule of this game. "stuck": somebody has no move left, and here that decides it. */
+  | { kind: "won"; winner: "w" | "b"; how: RuledEnd | "stuck" };
 
 export function initialStateFromDesign(design: Design): GameState {
-  const registry = buildRegistry(design.customPieces);
+  const registry = crowned(buildRegistry(design.customPieces), design.rules);
   const board = bareBoard(design);
   const startingSet = new Set<string>();
   for (const pl of design.placements) {
@@ -45,6 +48,7 @@ export function initialStateFromDesign(design: Design): GameState {
     pendingHand: null,
     startingPieceIds: Array.from(startingSet),
   };
+  Object.assign(state, rulesAtStart(design, board, registry, state.reserves));
   if (isStandardChess(design)) {
     state.standard = true;
     state.quietPlies = 0;
@@ -65,7 +69,7 @@ function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken
         s?.r === r && s.c === c && took?.id === piece.id && took.color === piece.color;
       // Gone, or another piece stands there. A Prism can turn a piece round, which takes nothing.
       const gone = piece.color !== move.piece.color && now?.id !== piece.id;
-      if (gone || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
+      if (gone || move.blown?.some((b) => b.square.r === r && b.square.c === c) || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
         out.push({ square: { r, c }, piece });
     }),
   );
@@ -106,7 +110,7 @@ export function positionKey(s: GameState): string {
       ? s.corpses.map((x) => `${x.square.r},${x.square.c}${x.originalOwner}${x.pieceId}`).sort()
       : [];
 
-  const wide = s.cols > s.rows;
+  const wide = SIDEWAYS;
   for (const color of ["w", "b"] as Color[]) {
     if (history.some((m) => m.piece.color === color && m.piece.id === "K")) continue;
     const juggMoved = history.some((m) => m.piece.color === color && m.piece.id === "J");
@@ -144,7 +148,8 @@ export function positionKey(s: GameState): string {
       .sort()
       .join(","),
   );
-  const key = [s.turn, cells.join("/"), drops.join("|"), rights.join(" "), corpses.join(" "), canTakeInPassing(s)].join(";");
+  const more = `${s.left !== undefined ? `;${s.left}` : ""}${s.checks ? `;${s.checks.w}+${s.checks.b}` : ""}`;
+  const key = [s.turn + more, cells.join("/"), drops.join("|"), rights.join(" "), corpses.join(" "), canTakeInPassing(s)].join(";");
   // What a power could still bring back.
   if (!board.some((row) => row.some((p) => p && abilitiesOf(registry[p.id]).some((a) => a.does === "return")))) return key;
   return `${key};${lostPieces(s, "w").map((p) => p.id).sort()}|${lostPieces(s, "b").map((p) => p.id).sort()}`;
@@ -167,19 +172,20 @@ function canTakeInPassing(s: GameState): string {
 
 /** Only two plain kings left, with nothing to drop. A Prism takes no side, so it doesn't count. */
 export function onlyBareKings(s: GameState): boolean {
-  let kings = 0;
+  const kings = { w: 0, b: 0 };
   for (const row of s.board)
     for (const p of row) {
       if (!p || s.registry[p.id]?.special === "prism") continue;
-      if (p.id !== "K" || ++kings > 2) return false;
+      if (p.id !== "K" || ++kings[p.color] > 1) return false;
     }
-  return kings === 2 && [s.reserves.w, s.reserves.b].every((r) => Object.values(r ?? {}).every((n) => !n));
+  return kings.w + kings.b === 2 && [s.reserves.w, s.reserves.b].every((r) => Object.values(r ?? {}).every((n) => !n));
 }
 
 /** Drawn by the position itself, without looking at whose move is legal. */
 export function drawReason(s: GameState): DrawReason | null {
   if ((s.repeats ?? 0) >= 3) return "repetition";
-  if (onlyBareKings(s)) return "bare-kings";
+  // With another way to win, two kings alone can still settle it.
+  if (!s.rules?.goal && !s.rules?.lose && !s.rules?.open && onlyBareKings(s)) return "bare-kings";
   if (!s.standard) return null;
   if (nobodyCanMate(s.board)) return "insufficient-material";
   return (s.quietPlies ?? 0) >= 100 ? "fifty-moves" : null;
@@ -194,7 +200,12 @@ export type EndReason =
   | "repetition"
   | "bare_kings"
   | "insufficient_material"
-  | "fifty_moves";
+  | "fifty_moves"
+  | "goal"
+  | "checks"
+  | "no_pieces"
+  | "lost_all"
+  | "stuck";
 
 const DRAW_REASON: Record<DrawReason, EndReason> = {
   repetition: "repetition",
@@ -208,6 +219,7 @@ export function outcomeOf(status: GameStatus): { result: Color | "draw"; reason:
   switch (status.kind) {
     case "checkmate": return { result: status.winner, reason: "checkmate" };
     case "royal-loss": return { result: status.winner, reason: "royal_loss" };
+    case "won": return { result: status.winner, reason: status.how.replace("-", "_") as EndReason };
     case "stalemate": return { result: "draw", reason: "stalemate" };
     case "draw": return { result: "draw", reason: DRAW_REASON[status.reason] };
     case "playing": return null;
@@ -228,6 +240,11 @@ export const END_REASON_LABEL: Record<string, string> = {
   fifty_moves: "50 moves without a capture or a pawn move",
   timeout_draw: "time ran out, but there weren't enough pieces to checkmate",
   aborted: "aborted",
+  goal: "by getting there first",
+  checks: "by giving enough checks",
+  no_pieces: "by taking everything",
+  lost_all: "by losing every piece",
+  stuck: "no moves left",
 };
 
 export function replayMoves(moves: Move[], start: GameState): GameState {
@@ -237,16 +254,21 @@ export function replayMoves(moves: Move[], start: GameState): GameState {
 }
 
 export function gameStatus(state: GameState): GameStatus {
+  const won = ruledWinner(state);
+  if (won) return { kind: "won", ...won };
   // Check royal loss FIRST (a side might have lost its King via a non-checkmating capture
-  // if the position bypassed normal check rules — e.g. drops).
-  for (const color of ["w", "b"] as const) {
+  // if the position bypassed normal check rules — e.g. drops). When both are gone, whoever moved last wins.
+  for (const color of [state.turn, state.turn === "w" ? "b" : "w"] as const) {
+    if (state.kingless?.[color]) continue;
     const royals = findRoyals(state, color);
     if (royals.length === 0) return { kind: "royal-loss", winner: color === "w" ? "b" : "w" };
   }
   const moves = allLegalMoves(state);
   const check = inCheck(state, state.turn);
   if (moves.length === 0) {
-    if (check) return { kind: "checkmate", winner: state.turn === "w" ? "b" : "w" };
+    const other = state.turn === "w" ? "b" : "w", { stuck } = state.rules ?? {};
+    if (check) return { kind: "checkmate", winner: other };
+    if (stuck) return { kind: "won", winner: stuck === "loses" ? other : state.turn, how: "stuck" };
     return { kind: "stalemate" };
   }
   const draw = drawReason(state);
@@ -258,6 +280,8 @@ export function gameStatus(state: GameState): GameStatus {
  *  from the start. That happens easily on a board with squares cut out. */
 export function startProblem(design: Design): string | null {
   const start = initialStateFromDesign(design);
+  const won = ruledWinner(start);
+  if (won) return won.how === "goal" ? `${won.winner === "w" ? "White" : "Black"} already stands where it has to get to.` : "This game is over before the first move.";
   const moves = allLegalMoves(start);
   if (!moves.length) return inCheck(start, "w") ? "White is in checkmate before the first move." : "White has no move to start with. Give its pieces some room.";
   // One first move that the other side can answer is enough.

@@ -28,9 +28,9 @@ test("right in the piece builder is the player's own right", () => {
   expect(moves("NE", "w", true)).toEqual([[3, 3]]);
   expect(moves("NE", "b", true)).toEqual([[1, 1]]);
 });
-test("on wide boards, forward is across the board", () => {
-  expect(moves("N", "w", true, 9)).toEqual([[2, 3]]);
-  expect(moves("N", "b", true, 9)).toEqual([[2, 1]]);
+test("on a board wider than it is deep, forward is still up the board", () => {
+  expect(moves("N", "w", true, 9)).toEqual([[3, 2]]);
+  expect(moves("N", "b", true, 9)).toEqual([[1, 2]]);
 });
 test("pieces saved before 1.2 keep moving the way they did", () => {
   expect(moves("N", "w")).toEqual([[1, 2]]);

@@ -326,10 +326,7 @@ export function useGame(opts: UseGameOptions) {
     const variantId = typeof window !== "undefined" ? loadCurrentMeta()?.id : "__default__";
     const aiColor: "w" | "b" = opts.humanColor === "w" ? "b" : "w";
     let result: "ai_win" | "ai_loss" | "draw" = "draw";
-    if (status.kind === "checkmate" || status.kind === "royal-loss") {
-      // The side whose turn it is has lost.
-      result = state.turn === aiColor ? "ai_loss" : "ai_win";
-    }
+    if ("winner" in status) result = status.winner === aiColor ? "ai_win" : "ai_loss";
     const moves: ReportedMove[] = state.history.map((m) => ({
       m: m.from ? `${m.from.r * 100 + m.from.c}-${m.to.r * 100 + m.to.c}` : `drop@${m.to.r * 100 + m.to.c}`,
       p: m.piece.id,

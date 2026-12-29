@@ -6,6 +6,7 @@ import type { PieceDef } from "@/game/types";
 import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
 import { playerNote, staffLine, type Answer } from "@/lib/picture-verdict";
+import { helpNotNow, SHARDS } from "@/lib/shards";
 
 /**
  * Players' own pictures: pieces, game covers, profile pictures, looks for a
@@ -69,7 +70,8 @@ export const uploadArt = createServerFn({ method: "POST" })
     if (input.get("own") !== "yes") throw new Error("Reload this page, then tick that you made the picture or may use it.");
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
-    return { ...meta, file };
+    // The price of a drawing holds its check already.
+    return { ...meta, file, drawn: input.get("drawn") === "1" };
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -118,11 +120,20 @@ export const uploadArt = createServerFn({ method: "POST" })
       throw new Error("We couldn't read that picture. Try another one.");
     }
 
+    // The check costs a shard. A chest that can't be reached never keeps anyone from saving.
+    let back = async () => {};
+    if (!mod && !data.drawn) {
+      const { giveBack, spend } = await import("@/lib/shards.server");
+      const got = await spend(userId, SHARDS.picture).catch(() => null);
+      if (got && !got.paid) throw new Error(helpNotNow(SHARDS.picture, got));
+      if (got?.paid) { const paid = got.paid; back = async () => { await giveBack(userId, paid).catch((e) => console.warn("[pictures] shard not returned:", (e as Error).message)); }; }
+    }
+
     // A fresh address every time, so an approved picture can never be swapped.
     const { checkAndSettle, checkIsDue, showCover } = await import("@/lib/picture-review.server");
     const path = `${userId}/${data.kind}-${crypto.randomUUID()}.${img.ext}`;
     const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
-    if (upErr) throw new Error("The picture didn't upload. Try again.");
+    if (upErr) { await back(); throw new Error("The picture didn't upload. Try again."); }
     let status: ArtStatus = mod ? "approved" : "pending";
     const { data: row, error } = await (await artTable()).insert({
       owner_id: userId, kind: data.kind, target_id: targetId, path, status, bytes: img.bytes.length,
@@ -130,6 +141,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     }).select("id").single();
     if (error) {
       await db.storage.from(ART_BUCKET).remove([path]);
+      await back();
       throw new Error("The picture didn't upload. Try again.");
     }
 
@@ -150,6 +162,8 @@ export const uploadArt = createServerFn({ method: "POST" })
     } else {
       ({ status, why } = await checkAndSettle({ id: row.id, owner_id: userId, kind: data.kind, target_id: targetId, path, failed_checks: 0 }, img.bytes));
     }
+    // Nothing was checked, so nothing is paid.
+    if (why === "failed") await back();
     await giveArtPass(userId);
     return { id: row.id as string, url: artUrlForPath(path), status, why, again: status === "rejected" ? (row.id as string) : null };
   });

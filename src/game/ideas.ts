@@ -77,9 +77,11 @@ export const IDEAS: Idea[] = [
 ];
 
 /** A few ideas by chance, each about something else: never two of the same kind, and none from the last time. */
-export function someIdeas(n: number, last: string[] = [], roll: () => number = Math.random): Idea[] {
-  const kind = (i: Idea) => (i.structure ? "still" : (i.lines.find((l) => l.k !== "own")?.k ?? "own"));
-  const pool = IDEAS.filter((i) => !last.includes(i.text));
+export function someIdeas(n: number, last: string[] = [], roll: () => number = Math.random, structures = false): Idea[] {
+  const kind = (i: Idea) => (i.structure && !structures ? "still" : (i.lines.find((l) => l.k !== "own")?.k ?? "own"));
+  // There are only a few structures, so one from the last time may come back once the others are there.
+  const all = structures ? IDEAS.filter((i) => i.structure) : IDEAS, unseen = all.filter((i) => !last.includes(i.text));
+  const pool = structures && unseen.length < n ? all : unseen;
   const out: Idea[] = [];
   while (out.length < n && pool.length) {
     const [pick] = pool.splice(Math.floor(roll() * pool.length), 1);

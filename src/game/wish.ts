@@ -6,7 +6,10 @@
  * only what the sentences can say.
  */
 import { PIECE_LIBRARY } from "./pieces";
-import { MAX_ABILITIES, SELF, TOOK } from "./powers";
+import { MAX_ABILITIES, MAX_RANGE, SELF, TOOK } from "./powers";
+import type { PieceFx } from "@/fx/types";
+import { asksFrom, openAsks, type Ask } from "./talk";
+import { fxFrom, FX_WORDS, PATH_WORDS, pathLine } from "./spell-extras";
 import {
   ABILITY_KINDS, BRINGABLE, isAbility, isWay, KIND, line, MAX_WAYS, partOf, plainLine, powerFrom, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, tidy,
   type AbilityKind, type Line, type StructureKind,
@@ -18,8 +21,14 @@ export interface Spell {
   lines: Line[];
   /** The part of the wish the game can't do yet, in the player's words. */
   missing?: string;
-  /** One thing worth asking: a word of one of the sentences, and what it could be. */
-  ask?: { line: number; part: string; values: string[] };
+  /** What he asks back, one after another. */
+  asks?: Ask[];
+  /** The name of the picture in the gallery that fits it. */
+  look?: string;
+  /** What to draw, when they want a look that isn't in the gallery. */
+  draw?: string;
+  /** How its attacks look and sound. */
+  fx?: PieceFx;
 }
 
 // ── What the AI is told, and what it may answer ────────────────────────────
@@ -29,14 +38,24 @@ export function vocabulary(): string {
   const kinds = ["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"] as const;
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
-    const seen = (l: Line) => {
-      for (const p of Object.keys(KIND[k].start).concat("reach", "who", "where", "safe")) {
+    const seen = (l: Line, once = "") => {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
-        if (info.pick) all.set("*", `piece ids with commas between${info.pick.many ? "" : ", only one"}${info.pick.any ? `, "" is ${info.pick.any}` : ""}${info.pick.self ? `, "${SELF}" is ${info.pick.self}` : ""}${info.pick.took ? `, "${TOOK}" is the piece it took` : ""}`);
+        if (info.pick) {
+          // The same part can mean something else once another word is set, so he's told when.
+          const { many, any, self, took } = info.pick;
+          const key = `*${!!many},${any},${self},${took}`;
+          if (!all.has(key)) all.set(key, `${once && `once ${once}: `}piece ids with commas between${many ? "" : ", only one"}${any ? `, "" is ${any}` : ""}${self ? `, "${SELF}" is ${self}` : ""}${took ? `, "${TOOK}" is the piece it took` : ""}`);
+        }
         // "steps" is a path set by hand, which can't be put in one word.
-        info.options?.forEach((o) => o.value !== "steps" && all.set(o.value, o.words));
+        info.options?.forEach((o) => o.value !== "steps" && !(info.squares && /^x|^[2-9]/.test(o.value)) && all.set(o.value, o.words));
+        if (info.squares) {
+          all.set("n", `up to n squares, any number from 2 to ${MAX_RANGE}, such as "4"`);
+          all.set("xn", `exactly n squares, never sooner, such as "x4"`);
+        }
+        if (info.compass) all.set("N,E", "any mix of N, NE, E, SE, S, SW, W and NW with commas between, N is forward and E to its right");
         if (info.range) all.set("a-b", "from a to b squares away, such as 2-4, or without the b for a or more, such as 2-");
         parts.set(p, all);
       }
@@ -44,35 +63,76 @@ export function vocabulary(): string {
     const first = line(k);
     seen(first);
     // Some words are there only once another one is set.
-    for (const p of Object.keys(first.v)) partOf(first, p)?.options?.forEach((o) => seen(setPart(first, p, o.value)));
-    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${[...all].map(([v, w]) => `${v === "*" ? "" : `"${v}" `}${w}`).join("; ")}`).join("\n")}`;
-  }).join("\n");
+    for (const p of Object.keys(first.v)) partOf(first, p)?.options?.forEach((o) => seen(setPart(first, p, o.value), `${p} is "${o.value}"`));
+    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${[...all].map(([v, w]) => `${v[0] === "*" ? "" : `"${v}" `}${w}`).join("; ")}`).join("\n")}`;
+  }).join("\n") + `\n${PATH_WORDS}`;
+}
+/** How a piece's attacks can look and sound. */
+export { FX_WORDS };
+/** Every piece it can turn into or put down, for "any piece". */
+export const ANY_PIECE = BRINGABLE.join(",");
+/** What he answers about the wish, part by part. It's what keeps "missing" honest. */
+export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", and what's true anyway are done, never "nothing"`;
+/** The parts of the wish that nothing does. */
+export function undone(raw: unknown): string | undefined {
+  const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
+    const [part, by] = Array.isArray(x) ? x : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^no en.?passant/i.test(part.trim()) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+  });
+  return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
 export const pieceNames = () => ["K", ...BRINGABLE].map((id) => `${id} ${PIECE_LIBRARY[id].name}`).join(", ");
 
 const KINDS = new Set<string>(["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"]);
 /** Sentences the rules know, from an answer that may hold anything. */
-export function checkSpell(raw: unknown): Spell | null {
-  const r = raw as { structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; ask?: { line?: unknown; part?: unknown; values?: unknown } } | null;
+/** `was` is the piece it changes: the player's own pieces it names already may stay in it. `also` are
+ *  the other new pieces of the same game, by the names he gave them. */
+export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, string> = new Map()): Spell | null {
+  const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")).concat([...also.values()]));
+  const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; parts?: unknown; asks?: unknown } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
-  const structure = r.structure === true;
-  let lines = r.lines.flatMap((x): Line[] => {
-    const l = x as { k?: unknown; v?: unknown };
+  // Something that does what characters do isn't a structure, whatever he calls it: a bomb has to be able to go off.
+  const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !kinds.some((k) => (ABILITY_KINDS as unknown[]).includes(k)) && !(kinds.some((k) => isWay({ k } as Line)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
+  let unknown = false;
+  const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
+    const l = x as { k?: unknown; v?: unknown; steps?: unknown };
+    if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
     if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
-    const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 80)]));
-    for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p]))
-      v[p] = v[p].split(",").map((s) => s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id)).join(",");
+    const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
+    // An ability that reaches "5" reaches up to 5.
+    if (["attack", "place", "magic", "carry"].includes(l.k) && /^\d\d?$/.test(v.far ?? "")) v.far = `1-${v.far}`;
+    for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p])) {
+      const said = v[p];
+      v[p] = [...new Set(said.split(",").map((s) => also.get(s.trim()) ?? s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)))].join(",");
+      // Only pieces he doesn't know, such as "a car": without them it would go with every piece, and nobody asked for that.
+      if (!v[p] && !["attack", "magic"].includes(l.k) && !/^(any|every|enem|friend|own|opponent|piece)/i.test(said.trim())) { unknown = true; return []; }
+    }
     return [line(l.k as "own", v)];
   });
+  let lines = read(r.lines);
+  const nobody = unknown;
+  // Nothing goes off when it's taken yet, and leaving something behind isn't that.
+  if (/\b(explo|blow|blast|deton)/i.test(undone(r.parts) ?? "")) lines = lines.filter((l) => l.v.when !== "hit");
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
   lines = whole(lines, structure);
+  // One that only takes would hardly ever move, and nobody asks for that.
+  if (!structure && lines.filter(isWay).every((l) => l.v.does === "take")) lines = lines.map((l) => (isWay(l) ? { ...l, v: { ...l.v, does: "both" } } : l));
+  // Two that can't go together: the first stays, and the player hears about the other one.
+  let lost: Line | undefined;
+  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.reduce<Line[]>((all, l) => {
+    if (isWay(l) || !problemWith([...all, l], false)) return [...all, l];
+    lost ??= l;
+    return all;
+  }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
   if (problemWith(lines, structure)) return null;
+  // With no room for one more he sometimes takes out one that nobody asked him to take out.
+  const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter(isAbility);
+  const out = had.length >= MAX_ABILITIES && lines.filter(isAbility).length >= MAX_ABILITIES ? had.find((l) => !lines.some((x) => does(x) === does(l))) : undefined;
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
-  const a = r.ask, at = Number(a?.line);
-  const info = a && lines[at] && typeof a.part === "string" && a.part in lines[at].v ? partOf(lines[at], a.part) : undefined;
-  const values = info?.options && Array.isArray(a?.values) ? a.values.map(String).filter((v) => info.options!.some((o) => o.value === v)).slice(0, 4) : [];
-  return { name: text(r.name, 40), structure, lines, missing: text(r.missing, 300), ...(values.length > 1 ? { ask: { line: at, part: a!.part as string, values } } : {}) };
+  const asks = asksFrom(r.asks, lines, read);
+  const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */
@@ -81,7 +141,7 @@ function whole(lines: Line[], structure: boolean): Line[] {
     const does = lines.filter(isAbility).slice(0, 1);
     return does.length ? [...does, lines.find((l) => l.k === "stand") ?? line("stand"), lines.find((l) => l.k === "fall") ?? line("fall", does[0].k === "flip" ? { how: "never" } : {})] : [];
   }
-  const ways = lines.filter(isWay).slice(0, MAX_WAYS);
+  const ways = lines.filter(isWay).filter((l, i, all) => all.findIndex((x) => JSON.stringify([x.k, x.v, x.steps]) === JSON.stringify([l.k, l.v, l.steps])) === i).slice(0, MAX_WAYS);
   return [...(ways.length ? ways : START_WAYS.K), ...lines.filter(isAbility).slice(0, MAX_ABILITIES)];
 }
 
@@ -108,9 +168,9 @@ function restIn(t: string): string | undefined {
   if (/\b(every|each) (turn|time)\b|\balways\b/.test(t)) return "1";
   return undefined;
 }
-const whenIn = (t: string) => (/\b(when|if|after|once|whenever|every time|each time)\b[^.,]{0,18}\b(takes|captures|kills|eats|attacks|took|capture|capturing|taking)\b/.test(t) ? "cap"
+const whenIn = (t: string) => (/\b(when|if|after|once|whenever|every time|each time)\b[^.,]{0,18}\b(takes|captures|kills|eats|attacks|took|capture|capturing|taking)\b|\b(up)?on (a )?captur(e|ing)\b/.test(t) ? "cap"
   : /\bbefore (it|he|she)? ?mov/.test(t) ? "before" : /\bafter (it|he|she)? ?mov/.test(t) ? "after" : "turn");
-const squaresIn = (t: string) => { const m = t.match(/\b(\d+)(?:\s*(?:to|or|-)\s*(\d+))? (?:squares?|spaces?|tiles?)\b/); return m ? (m[2] ? [+m[1], +m[2]] : [1, +m[1]]).map((n) => Math.min(10, Math.max(1, n))) : undefined; };
+const squaresIn = (t: string) => { const m = t.match(/\b(\d+)(?:\s*(?:to|or|-)\s*(\d+))? (?:squares?|spaces?|tiles?)\b/); return m ? (m[2] ? [+m[1], +m[2]] : [1, +m[1]]).map((n) => Math.min(MAX_RANGE, Math.max(1, n))) : undefined; };
 function reachIn(t: string, or: string): string {
   if (/\b(anywhere|any square|whole board|entire board|across the board|on the board|from afar|everywhere)\b/.test(t)) return "anywhere";
   if (/\b(beside|next to|adjacent|around it|near it|nearby|touching)\b/.test(t)) return "next";
@@ -127,9 +187,21 @@ const wayIn = (t: string, or: string) => {
     : /\b(any|every|all) (way|direction)s?\b/.test(t) ? "all" : straight ? "orth" : or;
 };
 
+const own = (v: Line["v"]) => line("own", v);
+/** Pieces from other kinds of chess that people ask for by name. */
+const KNOWN: [RegExp, () => Line[]][] = [
+  [/\b(knight|night) ?-?riders?\b/, () => [own({ far: "LL" })]],
+  [/\blike (?:an? |the )?(?:queen and (?:an? )?knight|amazon)\b/, () => [...START_WAYS.Q, ...START_WAYS.N]],
+  [/\blike (?:an? |the )?grass ?hoppers?\b/, () => [own({ far: "any", jump: "hop" })]],
+  [/\blike (?:an? |the )?(?:chinese )?cannons?\b/, () => [own({ far: "any", dir: "orth", does: "move" }), own({ far: "any", dir: "orth", does: "take", jump: "past" })]],
+  [/\blike (?:an? |the )?camels?\b/, () => [own({ far: "L3" })]],
+  [/\blike (?:an? |the )?(?:in )?checkers? king\b/, () => [own({ dir: "diag", does: "move" }), own({ far: "2", dir: "diag", jump: "take" })]],
+  [/\blike (?:an? |the )?(?:in )?(?:checkers?|draughts)\b/, () => [own({ dir: "fdiag", does: "move" }), own({ far: "2", dir: "fdiag", jump: "take" })]],
+];
 /** The ways it says it moves. */
 function waysIn(t: string): Line[] {
-  if (/\b(knight|night) ?-?riders?\b/.test(t)) return [line("own", { far: "LL" })];
+  const known = KNOWN.find(([r]) => r.test(t));
+  if (known) return known[1]();
   const out: Line[] = [];
   for (const m of t.matchAll(/\b(?:mov(?:es|e|ing)|jumps?|go(?:es)?|walks?|slides?|flies|works?|acts?)\b[^.,;]{0,24}?\blike (?:an? |the )?([^.;]*)/g)) {
     // "like a knight and a bishop", up to what it does next.
@@ -137,6 +209,7 @@ function waysIn(t: string): Line[] {
     for (const [r, id] of LIKE) if (r.test(said)) out.push(...START_WAYS[id]);
   }
   if (out.length) return out;
+  if (/\b(?:takes?|captures?|kills?)\b[^.,;]{0,24}\bby (?:jump|hop|leap)ing over\b|\b(?:jumps?|hops?|leaps?) over (?:an? |the )?(?:enem(?:y|ies)|pieces?) (?:to|and) (?:take|capture|kill)s?\b/.test(t)) return [...START_WAYS.K.map((l) => setPart(l, "does", "move")), own({ far: "2", jump: "take" })];
   const side = t.match(/\b([23]) squares? (?:and|then) 1 (?:to the side|sideways|square to the side)\b/);
   if (side) return [line("own", { far: side[1] === "3" ? "L3" : "L" })];
   if (/\bneeds? (a|another|some) (piece|one|friend|enemy)s? to (jump|hop|leap)\b/.test(t)) return [...START_WAYS.K.map((l) => setPart(l, "does", "move")), line("own", { far: "x2", jump: "need" })];
@@ -145,7 +218,7 @@ function waysIn(t: string): Line[] {
   const biteWay = bite ? wayIn(bite[1], "") : "";
   if (bite && biteWay) {
     const n = squaresIn(bite[1])?.[1] ?? 1, first = t.slice(0, bite.index).match(/\b(?:moves?|walks?|runs?)\b([^.,;]*)/);
-    return [...(first ? [line("own", { does: "move", far: String(Math.min(5, squaresIn(first[1])?.[1] ?? 1)), dir: wayIn(first[1], "all") })] : START_WAYS.K.map((l) => setPart(l, "does", "move"))), line("own", { does: "take", far: String(Math.min(5, n)), dir: biteWay })];
+    return [...(first ? [line("own", { does: "move", far: String(squaresIn(first[1])?.[1] ?? 1), dir: wayIn(first[1], "all") })] : START_WAYS.K.map((l) => setPart(l, "does", "move"))), line("own", { does: "take", far: String(n), dir: biteWay })];
   }
   const go = t.match(/\b(moves?|slides?|jumps?|hops?|leaps?|walks?|runs?|steps?|crawls?|flies)\b(?! (?:beside|with|along|again))([^.,;]*)/);
   if (!go) return out;
@@ -154,12 +227,14 @@ function waysIn(t: string): Line[] {
   const any = /\b(any distance|as far as|all the way|unlimited|whole)\b/.test(said) || (/slides?/.test(go[1]) && !n);
   const dir = wayIn(said, "");
   if (!n && !any && !dir) return out;
-  const far = any ? "any" : jump && n && n > 1 && n < 4 ? `x${n}` : String(Math.min(5, n ?? 1));
+  const far = any ? "any" : n && n > 1 && (/\bexactly\b/.test(said) || (jump && !/\bup to\b/.test(said))) ? `x${n}` : String(n ?? 1);
   return [line("own", { far, dir: dir || "all", ...(jump ? { jump: "yes" } : {}), ...(/\bwithout (taking|capturing)\b|\bcan'?t (take|capture)\b/.test(t) ? { does: "move" } : {}) })];
 }
 
 const STILL = /\b(wall|gate|door|tower|watchtower|fence|bridge|well|statue|castle|fort|fortress|shrine|pillar|trap|stairs|ring|tree|rock|totem|banner|flag|altar|portal|building|structure)\b/;
 
+const foes = (t: string): Line["v"] => (/\b(enem(y|ies)|opponent)/.test(t) ? { whose: "foes" } : {});
+const turnsIn = (t: string): Line["v"] => { const n = t.match(/\bfor (\d) (?:turns?|moves|rounds?)\b/)?.[1]; return n && +n > 0 && +n <= 6 ? { turns: n } : {}; };
 /** One part of a wish, as an ability. */
 function abilityIn(said: string): Line | null {
   const often = restIn(said), t = said.replace(/\bevery (other|\d+)(st|nd|rd|th)? turns?\b|\beach turn\b|\bevery turn\b/g, " ").replace(/ (when|if)ever i (want|like|choose|say)\b/, " "), when = whenIn(t), pick = pieceIn(t), who = pick.join(",");
@@ -167,26 +242,34 @@ function abilityIn(said: string): Line | null {
   const hits = t.replace(/\bwhen (it|he|she)('s| is| gets)? (taken|captured|killed|dead|destroyed)\b.*|\bwhen (it|he|she) dies\b.*/, "");
   if (hits !== t || /\bleaves?\b.*\bbehind\b/.test(t)) {
     const from = pieceIn(hits.length > 4 ? hits : t);
-    if (/\bblows? up|explod/.test(t)) return null;
+    if (/\bblows? up|explod|\b(goes|takes?) .*\b(with it|along)\b/.test(t)) return line("attack", { when: "hit", hit: /\b(what|whatever|whoever|attacker|taker|capturer|the piece that)\b/.test(t) && !/\b(around|everything|beside|next to|adjacent|near)/.test(t) ? "taker" : "self" });
     return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P") });
   }
+  if (/\b(?:can'?t|cannot|can not|never) be (?:taken|captured|killed|attacked|hit) (?:from|in) (?:the )?front\b|\bsafe from the front\b|\bfront armou?r\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "front" });
+  if (/\b(?:can'?t|cannot|can not|never) be shot\b|\bsafe from shots\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "shot" });
+  if (/\b(?:extra (?:turn|move)|(?:moves?|goes?|attacks?|takes?|captures?|jumps?) (?:twice|again|two times|2 times|once more)|(?:another|second) (?:move|turn))\b/.test(t)) {
+    const took = when === "cap" || /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t);
+    return line("again", { when: took ? "cap" : "after", next: /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t) ? "take" : "any", often: often ?? (took ? "1" : "5") });
+  }
   if (/\bcastl(e|es|ing)\b/.test(t)) return line("team", { then: "castle", who: who || "R" });
-  if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(3, squaresIn(t)?.[1] ?? 3)), often: often ?? "3" });
+  if (/\b(pulls?|drags?|reels?|magnet\w*|attracts?|lassos?|hooks?)\b/.test(t)) return line("team", { then: "pull", who, far: String(Math.min(8, Math.max(2, squaresIn(t)?.[1] ?? 5))), often: often ?? "3", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
+  if (/\b(push(es)?|shoves?|knocks? back|kicks?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 1)), often: often ?? "1", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
+  if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 3)), often: often ?? "3", ...foes(t) });
   if (/\b(mirrors?|twin|copies every move|same move)\b/.test(t)) return line("team", { then: "mirror", who: who || SELF });
   if (/\b(along|carr(y|ies)|brings? .* with it|together|pack|side by side)\b/.test(t) && !/\bback\b/.test(t)) return line("team", { then: "along", who: who || (/another|pack|its kind|same/.test(t) ? SELF : "P") });
-  if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5" });
-  if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5") });
-  if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3") });
+  if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5", ...foes(t) });
+  if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5"), ...turnsIn(t) });
+  if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3"), ...turnsIn(t) });
   if (/\b(teleports?|warps?|blinks?|vanish(es)?|appears?|pops? up|flies anywhere)\b/.test(t)) return line("magic", { does: "port", when, far: reachIn(t, "anywhere"), often: every("5") });
   if (/\b(to|on|onto|join(s)?) (my|your|our|its) (side|team|army)\b|\b(converts?|hypnoti[sz]es?|charms?|recruits?|mind control|steals?|possess(es)?|tames?)\b/.test(t))
     return when === "cap" ? line("change", { when: "cap", who: "taken", into: "" }) : line("magic", { does: "turn", who, far: reachIn(t, "near"), often: often ?? "0" });
   if (/\b(brings? .*back|revives?|resurrects?|raises?|returns?)\b/.test(t)) return line("place", { from: "lost", when, what: who, far: reachIn(t, "next"), often: every("0") });
   const infect = /\b(bites?|infects?|zombif|makes? more|multipl|turns? (what|whatever|the piece|a piece|pieces|enemies|anything) .*into (another|a|an|more))\b/.test(t);
   if (infect && /\b(tak(es|en)|captur|bites?|infects?|eats?|kills?|into)\b/.test(t)) return line("change", { when: "cap", who: "taken", into: pick[0] ?? SELF });
-  if (/\b(turns?|transforms?|changes?|becomes?|morphs?|evolves?|shape\s?shifts?|promotes?)\b/.test(t)) {
-    const end = /\b(far end|other (side|end)|last (row|rank)|end of the board|promotes?|across the board)\b/.test(t);
+  if (/\b(turns?|transforms?|changes?|becomes?|morphs?|evolves?|shape\s?shifts?|promotes?|demotes?)\b/.test(t)) {
+    const end = /\b(far end|other (side|end)|last (row|rank)|(at|on|reaches|reaching) the end|end of the board|promotes?|across the board)\b/.test(t);
     const took = /\b(what(ever)?|the piece|anything) (it|he|she) (takes|captures|kills|eats|took)\b/.test(t);
-    if (end) return line("change", { when: "end", into: who || "Q,R,B,N" });
+    if (end) return line("change", { when: "end", into: who || (/\b(any|every) (other )?piece\b/.test(t) ? BRINGABLE.filter((id) => id !== "P").join(",") : "Q,R,B,N") });
     if (took || when === "cap") return line("change", { when: "cap", who: "self", into: took && !who ? TOOK : who || TOOK });
     if (who) return line("change", { when: "turn", into: who, often: often ?? "1" });
   }
@@ -215,7 +298,7 @@ function stillIn(t: string): Line | null {
   if (/\b(can'?t be (shot|hit)|from (shots|arrows|fire)|protect|safe|shield|cover)\b/.test(t)) return line("boost", { gain: "shot" });
   if (/\b(swaps?|trades?|switch|teleport|carr(y|ies)|transports?|moves? (my|a|your) pieces?)\b/.test(t)) return line("carry", { who: "mine", far: reachIn(t, "anywhere"), often: restIn(t) ?? "1" });
   if (/\b(sides?|flips?|converts?|turns? (enem|piece))\b/.test(t)) return line("flip", { who: /\b(enem(y|ies)|only)\b/.test(t) ? "foes" : "both" });
-  if (/\b(block|stop|walk through|pass|go through|in the way|only my|only your|wall|fence|gate|door)\b/.test(t)) return line("block", { who: /\b(only|except|let|lets) (my|mine|your|our|friend)|(my|your|our) (own )?pieces can\b/.test(t) ? "foes" : "all" });
+  if (/\b(block|stop|walk through|pass|go through|in the way|only my|only your|wall|fence|gate|door)\b/.test(t)) return line("block", { who: /\b(only|except|let|lets) (my|mine|your|our|friend)|(my|your|our) (own )?pieces can\b|\b(only|just) (blocks?|stops?)\b|\b(blocks?|stops?) (only|just)\b|\bnot (the enemy|enemies)\b/.test(t) ? "foes" : "all" });
   return null;
 }
 
@@ -231,13 +314,13 @@ function nameIn(text: string): string | undefined {
 /** What still changes on a piece that's there: more, less, or one word of it. */
 export interface Was { structure: boolean; lines: Line[]; name?: string }
 
-const CANT = /\b(push(es)?|pulls?|drags?|invisible|hides?|poisons?|heals?|extra (turn|move)|(moves?|attacks?) (twice|again|2 times)|two turns|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
+const CANT = /\b(invisible|hides?|poisons?|heals?|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
 
 const CALLED = /\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*(?:[.,!;]|\band\b|\bthen\b|$)/;
 
 /** A wish in plain words, or null when none of it could be read. */
 export function readWish(text: string, was?: Was): Spell | null {
-  const t = digits(` ${text.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
+  const t = digits(` ${text.toLowerCase().replace(/\s*\n+\s*/g, ". ").replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
   const name = was ? t.match(CALLED)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
   const missing = CANT.test(t) ? text.trim() : undefined;
   // "Call it Frost Dragon and let it freeze an enemy": the name isn't about a Dragon.
@@ -255,12 +338,13 @@ export function readWish(text: string, was?: Was): Spell | null {
   const said = waysIn(does), ways = said.length ? said : called ? LIKE.filter(([r, id]) => id !== "K" && r.test(called[1])).slice(0, 1).flatMap(([, id]) => START_WAYS[id]) : [];
   const lines = abilitiesIn(does).filter((l) => !(l.k === "attack" && said.some((w) => w.v.does === "take")) && !(l.k === "change" && l.v.who === "taken" && said.some((w) => w.v.does === "take")));
   if (!said.length && !lines.length) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
-  return asked({ name, structure: false, lines: whole([...ways, ...lines], false), missing }, t);
+  return { name, structure: false, lines: whole([...ways, ...lines], false), missing };
 }
 
 /** Every ability in a wish. "…and" can join two of them, or belong to one. */
 function abilitiesIn(t: string): Line[] {
-  const all = t.split(/[.;]|, (?:and|then|but)\b|\band (?:it |then |also |can |also can )+|,(?= (?:it|when|once|every|and)\b)/).map((s) => ` ${s.trim()} `).filter((s) => s.trim());
+  // "When it takes a piece, it turns into a Pawn": the first part says when, and does nothing by itself.
+  const all = t.replace(/((?:^|[.;]|\band)\s*(?:when|whenever|if|after|once|upon|on|each time|every time|at|before)\b[^.,;]{0,48}),(?=\s+(?:it|he|she|this|the piece)\b)/g, "$1").split(/[.;]|, (?:and|then|but)\b|\band (?:it |then |also |can |also can )+|,(?= (?:it|when|once|every|and)\b)/).map((s) => ` ${s.trim()} `).filter((s) => s.trim());
   const out: Line[] = [];
   let rest = "";
   for (const s of all) {
@@ -276,11 +360,16 @@ function abilitiesIn(t: string): Line[] {
   return out.filter((l) => { const k = JSON.stringify([l.k, l.v]); return !seen.has(k) && !!seen.add(k); }).filter((l) => powerFrom(l) || l.k === "attack" || l.k === "change").slice(0, MAX_ABILITIES);
 }
 
-function asked(s: Spell, t: string): Spell {
-  // How long a strong attack rests makes the most difference, so that's the one thing he asks.
-  const i = s.lines.findIndex((l) => isAbility(l) && (l.v.often === "3" || l.v.often === "5") && ((l.k === "attack" && l.v.hit !== "one") || (l.k === "team" && l.v.then === "throw")));
-  return i >= 0 && restIn(t) === undefined ? { ...s, ask: { line: i, part: "often", values: ["3", "5", "0"] } } : s;
+/** What a wish says about the things he'd ask. */
+export function saidIn(text: string) {
+  const t = digits(` ${text.toLowerCase()} `);
+  return { moves: waysIn(t).length > 0 || LIKE.some(([r]) => r.test(t.split(/\b(?:that|which|who)\b/)[0])), often: restIn(t) !== undefined, far: !!squaresIn(t) || /\b(anywhere|beside|next to|adjacent|around|nearby|in (?:a|the) (?:line|row))\b/.test(t) };
 }
+/** With what's still open asked back. */
+export const withAsks = (s: Spell, text: string): Spell => {
+  const asks = s.structure || s.asks ? s.asks : openAsks(s.lines, saidIn(text));
+  return asks?.length ? { ...s, asks } : s;
+};
 
 function change(t: string, was: Was, name: string | undefined, missing: string | undefined): Spell | null {
   let lines = was.lines;

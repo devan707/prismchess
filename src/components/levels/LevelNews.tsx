@@ -1,13 +1,18 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { Star } from "@/components/icons";
 import { BadgePicture } from "@/components/badges/BadgePicture";
 import { supabase } from "@/integrations/supabase/client";
 import { badgesOf } from "@/lib/badges";
 import { isGuestUser } from "@/lib/guest";
 import { DID, type Did } from "@/lib/levels";
 import { checkIn } from "@/lib/levels.functions";
+import { openChest } from "@/lib/chest.functions";
+import { RAID_SHARDS } from "@/lib/shards";
+import { reward, rewardShards } from "./reward";
 import { LevelUp, type Reached } from "./LevelUp";
+
+const POINT = <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-secondary"><Star className="h-5 w-5" aria-hidden /></span>;
 
 /** Where a new level waits: nobody wants a screen over their game, or over making an account. */
 const BUSY = /^\/(play|own|quests|sandbox|auth|onboarding|badge|reset-password|multiplayer\/.+)(\/|$)/;
@@ -31,17 +36,18 @@ export function LevelNews() {
       if (!did) await import("@/lib/keep-first-piece").then((m) => m.keepFirstPiece()).catch(() => {});
       const news = await checkIn({ data: did?.set ? { set: did.set } : {} });
       if (!news || gone || me.current !== uid) return;
-      if (did && news.gained > 0) toast(<span><b className="mr-2 text-base tabular-nums">+{news.gained}</b>{did.what}</span>, { id: "points", duration: 3500 });
+      if (did && news.gained > 0) reward({ picture: POINT, got: `+${news.gained} ${news.gained === 1 ? "point" : "points"}`, why: did.what, ms: 3500 });
       const badges = badgesOf(news.badges);
-      if (badges.length) {
-        const open = () => void router.navigate({ to: "/badges" });
-        toast(
-          <span className="flex items-center gap-3">
-            <BadgePicture badge={badges[0]} className="h-11 w-11" />
-            <span>{badges.length > 1 ? `${badges.length} new badges` : <>New badge<b className="block text-base">{badges[0].name}</b></>}</span>
-          </span>,
-          { id: "badge", duration: 6000, action: { label: "See", onClick: open } },
-        );
+      if (badges.length) reward({
+        picture: <BadgePicture badge={badges[0]} className="h-11 w-11" />,
+        got: badges.length > 1 ? `${badges.length} new badges` : badges[0].name, why: badges.length > 1 ? badges.map((b) => b.name).join(", ") : "New badge",
+        onSee: () => void router.navigate({ to: "/badges" }), ms: 6000,
+      });
+      // The chest fills up on the first look of a day, and a won raid puts a pack in it.
+      const raid = news.badges.some((id) => RAID_SHARDS.some((r) => r.badge === id));
+      if (!did || raid) {
+        const chest = await openChest({ data: { known: !raid } }).catch(() => null);
+        if (chest && !gone) rewardShards(chest, () => void router.navigate({ to: "/points", search: { show: "shards" } }));
       }
       if (news.level > news.from_level) {
         const { data } = await supabase.from("profiles").select("username, display_name, avatar, avatar_url").eq("id", uid).maybeSingle();

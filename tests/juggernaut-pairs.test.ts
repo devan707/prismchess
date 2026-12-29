@@ -16,6 +16,6 @@ test("side by side halves pair in order, and never across colors", () => {
   });
 });
 
-test("on a wide board the halves are stacked", () => {
-  expect(show(juggernautPairs(3, 6, from(["w.....", "w.....", "ww...."])))).toEqual({ "0,0": "1,0", "1,0": "0,0" });
+test("one above the other is no pair, on a wide board either", () => {
+  expect(show(juggernautPairs(3, 6, from(["w.....", "w.....", "ww...."])))).toEqual({ "2,0": "2,1", "2,1": "2,0" });
 });

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+import { SHARDS } from "@/lib/shards";
 import { FILES } from "@/game/board";
 import { keepToFacts } from "@/game/ai/coach-facts";
 
@@ -100,13 +100,7 @@ export const analyzeGame = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { gameInPlay } = await import("@/lib/game-in-play.server");
     const said = [data.moves.join("\n"), data.design.pieces, data.facts, ...data.priorTurns.map((t) => t.content), data.userMessage ?? ""];
-    if (data.outcome === "unknown" || (await gameInPlay(said))) return { ok: false as const, code: 409, error: FINISHED_ONLY };
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, code: 503, error: AI_UNAVAILABLE };
-    if (!(await claimAiCall())) return { ok: false as const, code: 429, error: AI_RESTING };
-
-    const gateway = createLovableAiGatewayProvider(key);
-    const model = gateway("google/gemini-3-flash-preview");
+    if (data.outcome === "unknown" || (await gameInPlay(said))) return { ok: false as const, error: FINISHED_ONLY };
     const facts = [
       `Game: ${data.design.name} (${data.design.rows} by ${data.design.cols} board)`,
       `The computer played ${data.aiSide === "w" ? "White" : "Black"} on ${data.aiDifficulty}. The player was the other side.`,
@@ -115,9 +109,10 @@ export const analyzeGame = createServerFn({ method: "POST" })
       `Moves:\n${data.moves.join("\n") || "(none)"}`,
     ].join("\n\n");
 
-    try {
+    const { paidHelp } = await import("@/lib/paid-help.server");
+    return paidHelp(SHARDS.coach, async (key) => {
       const { text } = await generateText({
-        model,
+        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system: `${SYSTEM_PROMPT}\n\nThe facts:\n\n${facts}`,
         messages: [
           ...data.priorTurns,
@@ -128,14 +123,6 @@ export const analyzeGame = createServerFn({ method: "POST" })
       // What the player wrote counts as known, so the coach can repeat it back.
       const asked = data.priorTurns.filter((t) => t.role === "user").map((t) => t.content);
       const checked = keepToFacts(text, [facts, ...asked, data.userMessage ?? ""].join("\n"));
-      if (!checked.text)
-        return { ok: false as const, code: 500, error: "The coach couldn't give an answer it was sure of. Try asking another way." };
-      return { ok: true as const, analysis: checked.text };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, code: 402, error: AI_UNAVAILABLE };
-      if (/429/.test(msg)) return { ok: false as const, code: 429, error: "The coach is busy. Try again in a moment." };
-      console.error("Game review failed", msg);
-      return { ok: false as const, code: 500, error: AI_UNAVAILABLE };
-    }
+      return checked.text ? { analysis: checked.text } : "The coach couldn't give an answer it was sure of. Try asking another way.";
+    });
   });

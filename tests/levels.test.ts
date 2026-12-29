@@ -5,6 +5,8 @@ import { LEVEL_POINTS, lookOf, newLook, POINTS, toNext, TOP_LEVEL } from "../src
 import { tabFor } from "../src/components/shell/BottomTabs";
 
 const sql = readFileSync("supabase/migrations/20261227060000_levels_and_badges.sql", "utf8");
+/** The newest version of what the badges go by. */
+const newest = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 
 test("the game and the database agree on the points for each level", () => {
   const inSql = /unnest\(ARRAY\[([\d, ]+)\]\)/.exec(sql)![1].split(",").map(Number);
@@ -21,14 +23,14 @@ test("the points page says what the database counts", () => {
 });
 
 test("the game and the database give the same badges for the same things", () => {
-  const rules = [...sql.matchAll(/\('([\w-]+)', '(\w+)', (\d+)\)/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`).sort();
+  const rules = [...newest.matchAll(/\('([\w-]+)', '(\w+)', (\d+)\)/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`).sort();
   const here = BADGES.filter((b) => b.count && b.count !== "sets").map((b) => `${b.id} ${b.count} ${b.goal}`).sort();
   expect(rules).toEqual(here);
-  for (const b of BADGES) if (b.count) expect(sql).toContain(`'${b.count}', `);
+  for (const b of BADGES) if (b.count) expect(newest).toContain(`'${b.count}', `);
 });
 
 test("every badge is known to the database, once, with a picture that exists", () => {
-  const all = sql + readFileSync("supabase/migrations/20261225190000_badges.sql", "utf8") + readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8") + readFileSync("supabase/migrations/20261228010000_the_escape.sql", "utf8") + readFileSync("supabase/migrations/20261228020000_crystal_chest.sql", "utf8") + readFileSync("supabase/migrations/20261228060000_the_road.sql", "utf8") + readFileSync("supabase/migrations/20261228080000_the_gate.sql", "utf8");
+  const all = sql + newest + readFileSync("supabase/migrations/20261225190000_badges.sql", "utf8") + readFileSync("supabase/migrations/20261227020000_quest_chests.sql", "utf8") + readFileSync("supabase/migrations/20261228010000_the_escape.sql", "utf8") + readFileSync("supabase/migrations/20261228020000_crystal_chest.sql", "utf8") + readFileSync("supabase/migrations/20261228060000_the_road.sql", "utf8") + readFileSync("supabase/migrations/20261228080000_the_gate.sql", "utf8");
   for (const b of BADGES) expect(all).toContain(`('${b.id}'`);
   expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
   expect(existsSync("src/assets/badges/secret.webp")).toBe(true);
@@ -58,7 +60,7 @@ test("limited badges someone missed are left off their page", () => {
 test("Christmas counts as one badge, whichever was picked", () => {
   expect(names([], "2026-12-27").filter((id) => id.startsWith("christmas"))).toEqual(["christmas-2026-santa"]);
   expect(names(["christmas-2026-krampus"], "2026-12-27").filter((id) => id.startsWith("christmas"))).toEqual(["christmas-2026-krampus"]);
-  expect(names(["christmas-2026-krampus", "early-adopter"], "2026-12-27").length).toBe(35);
+  expect(names(["christmas-2026-krampus", "early-adopter"], "2026-12-27").length).toBe(38);
 });
 
 test("the closest badge is the furthest along, and never gives a secret away", () => {

@@ -15,11 +15,9 @@ export function juggernautPairs(
   colorAt: (r: number, c: number) => Color | null,
 ): Map<string, Square> {
   const map = new Map<string, Square>();
-  // Wide boards play sideways, so there the two halves are stacked in one column.
-  const wide = cols > rows;
-  const lines = wide ? cols : rows;
-  const length = wide ? rows : cols;
-  const at = (line: number, i: number): Square => (wide ? { r: i, c: line } : { r: line, c: i });
+  const lines = rows;
+  const length = cols;
+  const at = (line: number, i: number): Square => ({ r: line, c: i });
   const color = (line: number, i: number) => {
     const s = at(line, i);
     return colorAt(s.r, s.c);

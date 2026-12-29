@@ -1,11 +1,11 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { ChevronRight, Minus, Pencil, Plus, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
+import { ArrowUp, ChevronDown, ChevronRight, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { MAX_RANGE, SELF } from "@/game/powers";
 import {
-  ABILITY_KINDS, KIND, partOf, rangeOf, sayLine, setPart, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
-  type AbilityKind, type Context, type Line, type LineKind, type StructureKind, type Word,
+  ABILITY_KINDS, COMPASS, dirFrom, dirsOf, KIND, partOf, partsOf, plainLine, rangeOf, setPart, settingOf, squareKinds, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
+  type AbilityKind, type Context, type Line, type LineKind, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
 import { cn } from "@/lib/utils";
@@ -14,56 +14,57 @@ import { PieceChoice, QUIET, type OwnPieces } from "./PieceChoice";
 import { StepsEditor } from "./StepsEditor";
 
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
-  attack: Swords, change: Sparkles, place: Plus, magic: Wand2, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
+  attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
 };
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** One sentence. Every word in it that can be changed is a button. */
-function Words({ words, part, open, onPart }: { words: Word[]; part: string | null; open: boolean; onPart: (part: string) => void }) {
-  const out: ReactNode[] = [];
-  words.forEach((w, i) => {
-    const first = i === 0;
-    if (typeof w === "string") {
-      // The comma after a word stays on its line.
-      const after = typeof words[i - 1] === "object" ? /^[.,]+/.exec(w)?.[0] ?? "" : "";
-      const rest = w.slice(after.length);
-      if (rest) out.push(<Fragment key={i}>{first ? cap(rest) : rest}</Fragment>);
-      return;
-    }
-    const next = words[i + 1], after = typeof next === "string" ? /^[.,]+/.exec(next)?.[0] : undefined;
-    out.push(
-      <span key={i} className="whitespace-nowrap">
-        <button
-          type="button"
-          aria-pressed={open && part === w.part}
-          onClick={() => onPart(w.part)}
-          className={cn(
-            "inline max-w-full cursor-pointer whitespace-normal rounded-sm box-decoration-clone px-0.5 py-1.5 text-left font-semibold leading-[1.75] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            open && part === w.part ? "bg-foreground px-1.5 py-0.5 text-background" : "text-maker-word underline decoration-[1.5px] underline-offset-[5px] hover:text-foreground",
-          )}
-        >
-          {first ? cap(w.words) : w.words}
-        </button>
-        {after}
-      </span>,
-    );
-  });
-  return <p className="text-[1.05rem] leading-[1.75]">{out}</p>;
+/** What the settings add up to, as plain text under them. */
+const Result = ({ line, me }: { line: Line; me: PieceDef }) => (
+  <p role="status" className="mt-2.5 text-[0.95rem] leading-snug text-muted-foreground">{plainLine(line, { name: me.name }).replace(/^It /, "Now it ")}</p>
+);
+
+/** Every setting of a line, its choices right under it when it's open. */
+function Settings({ line, parts, part, onPart, onChange, me, own }: {
+  line: Line; parts: string[]; part: string | null; onPart: (part: string) => void; onChange: (next: Line) => void; me: PieceDef; own: OwnPieces;
+}) {
+  const context = { name: me.name };
+  return (
+    <div className="mt-2 divide-y rounded-md border">
+      {parts.map((p) => {
+        const info = partOf(line, p, context)!, on = part === p;
+        const [label, hint] = info.ask.split(/(?<=\?) /);
+        return (
+          <div key={p}>
+            <button
+              type="button"
+              data-part={p}
+              aria-expanded={on}
+              onClick={() => onPart(p)}
+              className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="min-w-0 flex-1 text-[0.95rem] text-muted-foreground">{label}</span>
+              <span className="max-w-[55%] text-right text-[0.95rem] font-semibold leading-snug">{valueOf(line, p, context)}</span>
+              <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", on && "rotate-180")} />
+            </button>
+            {on && <div className="space-y-2.5 px-3 pb-3">{hint && <p className="text-sm text-muted-foreground">{hint}</p>}<Choices line={line} part={p} me={me} context={context} onChange={onChange} own={own} /></div>}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
-/** The choices for the word that was tapped, and nothing else. */
+/** The choices for the setting that's open, and nothing else. */
 function Choices({ line, part, me, context, onChange, own }: { line: Line; part: string; me: PieceDef; context: Context; onChange: (next: Line) => void; own: OwnPieces }) {
   const info = partOf(line, part, context);
-  const value = line.v[part] ?? "";
-  const [more, setMore] = useState(!!info?.options?.some((x) => x.more && x.value === value));
+  const value = settingOf(line, part);
+  const [more, setMore] = useState(!!info?.options?.some((x) => x.more && x.value === value) && !info?.squares);
   const [exact, setExact] = useState(false);
   if (!info) return null;
   const set = (v: string) => onChange(setPart(line, part, v));
   const shown = info.options?.filter((x) => more || !x.more || x.value === value) ?? [];
   const team = line.k === "team" && part === "then";
   return (
-    <div className="mt-2.5 space-y-2.5 border-t pt-3">
-      <h3 className="font-sans text-sm font-semibold tracking-normal">{info.ask}</h3>
+    <div className="space-y-2.5">
       {info.pick && <PieceChoice ask={info.ask} pick={info.pick} value={value} onChange={set} own={own} />}
       {team && (
         <div role="group" aria-label={info.ask} className="space-y-1.5">
@@ -75,7 +76,10 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
           ))}
         </div>
       )}
-      {info.options && !team && (
+      {info.squares && <Squares ask={info.ask} value={value} onChange={set} />}
+      {info.number && <Stepper value={+value} from={info.number[0]} to={info.number[1]} onChange={(n) => set(String(n))} />}
+      {info.compass && <Directions ask={info.ask} value={value} options={info.options!} onChange={set} />}
+      {info.options && !team && !info.squares && !info.number && !info.compass && (
         <div role="group" aria-label={info.ask} className="flex flex-wrap gap-2">
           {shown.map((x) => (
             <button key={x.value} type="button" className="pick" aria-pressed={!exact && x.value === value} onClick={() => { setExact(false); set(x.value); }}>{x.label}</button>
@@ -87,6 +91,68 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
         </div>
       )}
       {info.range && value !== "board" && (exact || info.options!.some((x) => x.label === "Set it myself")) && <Range value={value} onChange={set} />}
+    </div>
+  );
+}
+
+const squares = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
+/** One number, a square less or more. */
+function Stepper({ value, from, to, onChange }: { value: number; from: number; to: number; onChange: (n: number) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" className="pick w-11 px-0" aria-label="One square less" disabled={value <= from} onClick={() => onChange(value - 1)}><Minus className="h-4 w-4" /></button>
+      <span role="status" className="min-w-[5.5rem] text-center font-semibold tabular-nums">{squares(value)}</span>
+      <button type="button" className="pick w-11 px-0" aria-label="One square more" disabled={value >= to} onClick={() => onChange(value + 1)}><Plus className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+/** How far it goes: any number of squares, up to that many or exactly. */
+export function Squares({ ask, value, onChange }: { ask: string; value: string; onChange: (v: string) => void }) {
+  const { shown, others } = squareKinds(), n = Number(value.replace("x", "")) || 0;
+  const [more, setMore] = useState(others.some((o) => o.value === value));
+  const upTo = /^\d+$/.test(value) && n > 1, exact = value[0] === "x";
+  const on = (v: string) => (v === "2" ? upTo : v === "x2" ? exact : v === value);
+  return (
+    <div className="space-y-2.5">
+      <div role="group" aria-label={ask} className="flex flex-wrap gap-2">
+        {[...shown, ...(more ? others : [])].map((o) => (
+          <button key={o.value} type="button" className="pick" aria-pressed={on(o.value)} onClick={() => { if (!on(o.value)) onChange(o.value === "2" && n > 1 ? String(n) : o.value === "x2" && n > 1 ? `x${n}` : o.value); }}>{o.label}</button>
+        ))}
+        {!more && <button type="button" className="pick" onClick={() => setMore(true)}>More</button>}
+      </div>
+      {(upTo || exact) && <Stepper value={n} from={2} to={MAX_RANGE} onChange={(k) => onChange(`${exact ? "x" : ""}${k}`)} />}
+    </div>
+  );
+}
+
+const ARROW: Record<string, number> = Object.fromEntries(COMPASS.map((d, i) => [d, i * 45]));
+const ROSE = ["NW", "N", "NE", "W", "", "E", "SW", "S", "SE"];
+const DIR_NAME: Record<string, string> = { N: "Forward", NE: "Forward right", E: "Right", SE: "Back right", S: "Back", SW: "Back left", W: "Left", NW: "Forward left" };
+/** Which way: the usual ones as buttons, and any mix of the eight on a small compass. */
+function Directions({ ask, value, options, onChange }: { ask: string; value: string; options: { value: string; label: string; more?: true }[]; onChange: (v: string) => void }) {
+  const usual = options.filter((o) => !o.more && !o.value.includes(","));
+  const [own, setOwn] = useState(!usual.some((o) => o.value === value));
+  const dirs = dirsOf(value);
+  const flip = (d: string) => { const next = dirs.includes(d) ? dirs.filter((x) => x !== d) : [...dirs, d]; if (next.length) onChange(dirFrom(next)); };
+  return (
+    <div className="space-y-2.5">
+      <div role="group" aria-label={ask} className="flex flex-wrap gap-2">
+        {usual.map((o) => <button key={o.value} type="button" className="pick" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
+        {!own && <button type="button" className="pick" onClick={() => setOwn(true)}>Set it myself</button>}
+      </div>
+      {own && value !== "any" && (
+        <div className="flex items-center gap-4">
+          <div role="group" aria-label="Every direction" className="grid w-max grid-cols-3 gap-1.5">
+            {ROSE.map((d) => (d ? (
+              <button key={d} type="button" className="pick h-11 w-11 px-0" aria-label={DIR_NAME[d]} title={DIR_NAME[d]} aria-pressed={dirs.includes(d)} disabled={dirs.length === 1 && dirs[0] === d} onClick={() => flip(d)}>
+                <ArrowUp aria-hidden className="h-5 w-5" style={{ transform: `rotate(${ARROW[d]}deg)` }} />
+              </button>
+            ) : <span key="me" aria-hidden className="flex h-11 w-11 items-center justify-center"><span className="h-2.5 w-2.5 rounded-full bg-foreground" /></span>))}
+          </div>
+          <p className="text-sm text-muted-foreground">Tap each way it can go. Up is forward.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -121,6 +187,7 @@ export function TeamPicture({ line, me }: { line: Line; me: PieceDef }) {
     along: [[B, A, _, _, _], [_, _, B, A, _]],
     swap: [[A, _, _, B, _], [B, _, _, A, _]],
     throw: [[A, B, _, _, _], [A, _, _, _, B]],
+    pull: [[A, _, _, _, B], [A, B, _, _, _]],
     mirror: [[A, _, _, _, B], [_, A, _, B, _]],
   } as Record<string, (PieceDef | null)[][]>)[line.v.then] ?? [[A], [A]];
   const strip = (row: (PieceDef | null)[]) => (
@@ -137,7 +204,7 @@ export function TeamPicture({ line, me }: { line: Line; me: PieceDef }) {
 
 interface CardProps {
   line: Line;
-  /** The word that's open, when this sentence is. */
+  /** The setting that's open, when this line is. */
   part: string | null;
   open: boolean;
   onOpen: (part: string | null) => void;
@@ -146,64 +213,73 @@ interface CardProps {
   me: PieceDef;
   own: OwnPieces;
 }
+/** Open, with none of its settings open yet. */
+export const ALL = "all";
 
-/** One way to move, inside the card of how it moves. */
-export function Way({ line, part, open, onOpen, onChange, onRemove, me, own }: CardProps) {
-  const context = { name: me.name };
-  if (line.k === "path") return (
-    <div className="relative">
-      <p className="pr-10 text-[1.05rem] leading-[1.75]">
-        <button type="button" aria-expanded={open} onClick={() => onOpen(open ? null : "steps")} className="cursor-pointer text-left font-semibold text-maker-word underline decoration-[1.5px] underline-offset-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {cap(sayLine(line).join(""))}
-        </button>
-      </p>
-      {open && onRemove && <Remove label="Take off this way to move" onClick={onRemove} />}
-      {open && (
-        <div className="mt-2.5 space-y-3 border-t pt-3">
-          <div role="group" aria-label="What can it do there?" className="flex flex-wrap gap-2">
-            {[["both", "Move or take"], ["move", "Only move"], ["take", "Only take"]].map(([v, l]) => (
-              <button key={v} type="button" className="pick" aria-pressed={line.v.does === v} onClick={() => onChange({ ...line, v: { ...line.v, does: v } })}>{l}</button>
-            ))}
-            <button type="button" className="pick" aria-pressed={line.v.when === "first"} onClick={() => onChange({ ...line, v: { ...line.v, when: line.v.when === "first" ? "any" : "first" } })}>Only its first move</button>
-          </div>
-          <StepsEditor steps={line.steps!} onChange={(steps) => onChange({ ...line, steps })} />
-        </div>
-      )}
-    </div>
-  );
+/** One way to move, inside the card of how it moves. With `always`, its settings stay in view. */
+export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, always }: CardProps & { always?: boolean }) {
+  const path = line.k === "path", shown = open || always;
+  // A path has the same settings, and its steps under them.
+  const flat = path ? newLine("own", { far: "steps", does: line.v.does, when: line.v.when }) : line;
+  const change = (next: Line) => onChange(path && next.v.far === "steps" ? { ...line, v: { ...line.v, does: next.v.does, when: next.v.when } } : next);
+  const toggle = (p: string) => onOpen(open && part === p ? (always ? null : ALL) : p);
   return (
-    <div className="relative">
-      <div className={onRemove && open ? "pr-10" : undefined}><Words words={sayLine(line, context, open)} part={part} open={open} onPart={(p) => onOpen(open && part === p ? null : p)} /></div>
-      {open && onRemove && <Remove label="Take off this way to move" onClick={onRemove} />}
-      {open && part && <Choices key={part} line={line} part={part} me={me} context={context} onChange={onChange} own={own} />}
+    <div>
+      {!shown && <Head words={plainLine(line, { name: me.name })} open={open} onOpen={onOpen} what="this way to move" />}
+      {shown && (
+        <>
+          <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={toggle} onChange={change} me={me} own={own} />
+          {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} again={line.v.again === "yes"} onChange={(steps, again) => { const { again: _, ...v } = line.v; onChange({ ...line, v: again && steps.length > 1 ? { ...v, again: "yes" } : v, steps }); }} /></div>}
+          {always ? <Result line={line} me={me} /> : <Head open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move"><Result line={line} me={me} /></Head>}
+        </>
+      )}
     </div>
   );
 }
 
-const Remove = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button type="button" aria-label={label} title={label} onClick={onClick} className="absolute -right-2 -top-1.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <Trash2 className="h-[1.1rem] w-[1.1rem]" />
-  </button>
-);
+/** What it says now, with a button to change it. Open, there's one to close it and one to take it off. */
+function Head({ words, open, onOpen, onRemove, what, children }: { words?: string; open: boolean; onOpen: (part: string | null) => void; onRemove?: () => void; what: string; children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">{children}{words && <p onClick={() => onOpen(ALL)} data-part={ALL} className="cursor-pointer py-1 text-[0.95rem] leading-snug">{words}</p>}</div>
+      {open && onRemove && (
+        <button type="button" aria-label={`Take off ${what}`} title={`Take off ${what}`} onClick={onRemove} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Trash2 className="h-[1.1rem] w-[1.1rem]" />
+        </button>
+      )}
+      <button type="button" data-part={ALL} aria-expanded={open} aria-label={open ? `Done with ${what}` : `Edit ${what}`} onClick={() => onOpen(open ? null : ALL)} className="pick shrink-0">{open ? "Done" : "Edit"}</button>
+    </div>
+  );
+}
 
+/** Scrolled to, it stops under the board that stays in view. */
+export const UNDER_BOARD = "scroll-mt-[calc(min(34dvh,17rem)+6rem)] lg:scroll-mt-24";
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
 export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own }: CardProps) {
-  const context = { name: me.name };
-  const Icon = ICON[line.k];
-  return (
-    <section data-open={open || undefined} className={cn(CARD, open && "prism-edge")}>
-      <div className="relative">
-        <h2 className="flex items-center gap-2 text-[0.95rem] font-bold">
-          {Icon && <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-muted-foreground" />}
-          {line.k === "kept" ? "Ability" : KIND[line.k as "own"].name}
-        </h2>
-        {(open || line.k === "kept") && onRemove && <Remove label={`Take off ${line.k === "kept" ? "this ability" : KIND[line.k as "own"].name}`} onClick={onRemove} />}
+  const Icon = ICON[line.k], kept = line.k === "kept";
+  const name = kept ? "Ability" : KIND[line.k as "own"].name;
+  const title = (
+    <h2 className="flex items-center gap-2 text-[0.95rem] font-bold">
+      {Icon && <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-muted-foreground" />}
+      {name}
+    </h2>
+  );
+  if (kept) return (
+    <section className={CARD}>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">{title}<p className="py-1 text-[0.95rem] leading-snug">{plainLine(line)}</p></div>
+        {onRemove && <button type="button" className="pick shrink-0" onClick={onRemove}>Take off</button>}
       </div>
-      <Words words={sayLine(line, context, open)} part={part} open={open} onPart={(p) => onOpen(open && part === p ? null : p)} />
+    </section>
+  );
+  return (
+    <section data-open={open || undefined} className={cn(CARD, UNDER_BOARD, open && "prism-edge")}>
+      <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
+      {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={(p) => onOpen(part === p ? ALL : p)} onChange={onChange} me={me} own={own} />}
+      {open && <Result line={line} me={me} />}
       {line.k === "team" && !(open && part === "then") && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
-      {open && part && <Choices key={part} line={line} part={part} me={me} context={context} onChange={onChange} own={own} />}
     </section>
   );
 }

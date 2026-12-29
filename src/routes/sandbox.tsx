@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BoardSizePicker } from "@/components/designer/BoardSizePicker";
 import { PresetPicker } from "@/components/designer/PresetPicker";
 import { PiecePalette } from "@/components/designer/PiecePalette";
+import { GameRules } from "@/components/make/GameRules";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
 import { MirrorNote, mirrorExplained, noteMirrorExplained } from "@/components/designer/MirrorNote";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, pieceLegend, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
 import { rememberMade } from "@/lib/make-draft";
-import { loadWork, saveWork, unfinishedWork, type SandboxWork } from "@/lib/sandbox-work";
+import { loadWork, saveWork, takeJustMade, unfinishedWork, type SandboxWork } from "@/lib/sandbox-work";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { getAccountUser } from "@/lib/guest";
 import { signInTo } from "@/lib/redirect-after-auth";
@@ -46,7 +47,7 @@ import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
 import { list } from "@/game/explain";
 import { mirrorSquare, undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
-import { cutSquares, goneAt, goneSquares, sizeInWords, withSquares } from "@/game/squares";
+import { cutSquares, goneAt, goneSquares, markGoals, sizeInWords, withSquares } from "@/game/squares";
 import { startProblem } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
@@ -54,6 +55,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
+import { MyChest } from "@/components/pieces/maker/Chest";
+import { usePaid } from "@/components/pieces/maker/Paid";
+import { SHARDS } from "@/lib/shards";
 import { suggestGameDescription } from "@/lib/tutorial.functions";
 import { getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
@@ -100,10 +104,15 @@ function Sandbox() {
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   // While it's on, a tap on the board cuts a square out or brings it back.
   const [cutting, setCutting] = useState(false);
+  // The same for the squares to get to, for both sides or one.
+  const [marking, setMarking] = useState<{ whose?: Color } | null>(null);
   // What stood on the squares cut out since then, so one tapped by mistake comes back with its piece.
   const lifted = useRef(new Map<string, Placement>());
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
+  /** They came here from making this one, so it's picked already. */
+  const [justMade, setJustMade] = useState<PieceId | null>(null);
   const suggestDesc = useServerFn(suggestGameDescription);
+  const paid = usePaid(SHARDS.small, "The Wizard can write a line about your game.");
   const ship = useServerFn(shipGameOpponent);
   const keep = useKeepGame();
   const fetchMyGame = useServerFn(getMyPublishedGame);
@@ -160,8 +169,11 @@ function Sandbox() {
     (async () => {
       const left = unfinishedWork();
       if (search.open === "work") {
-        const w = loadWork();
-        return w ? open(w) : fresh("classic");
+        const w = loadWork(), made = takeJustMade();
+        if (!w) return fresh("classic");
+        open(w);
+        if (made && w.design.customPieces.some((p) => p.id === made)) { setSelectedPiece(made); setJustMade(made); }
+        return;
       }
       if (!search.open && !edit && !duplicate && !remix) return left ? resume(left) : fresh("classic");
       if (left && edit && left.publishedId === edit) return resume(left);
@@ -273,9 +285,19 @@ function Sandbox() {
 
   const changeCutting = (on: boolean) => {
     setCutting(on);
+    setMarking(null);
     setSelectedSquare(null);
     setSelectedPiece(null);
     lifted.current.clear();
+  };
+  const changeMarking = (on: boolean, whose?: Color) => {
+    changeCutting(false);
+    setMarking(on ? { whose } : null);
+  };
+  /** Stars on squares. "Black mirrors White" puts Black's on the other side. */
+  const mark = (cells: Square[], on: boolean) => {
+    const whose = marking?.whose, far = mirror ? cells.map((s) => mirrorSquare(s, design.rows, design.cols)) : [];
+    setDesign((d) => markGoals(markGoals(d, far, on, whose && (whose === "w" ? "b" : "w")), cells, on, whose));
   };
   /** Cuts squares out or brings them back. "Black mirrors White" does the same on the other side. */
   const cut = (cells: Square[], gone: boolean) => {
@@ -399,16 +421,23 @@ function Sandbox() {
   const handleSelectSquare = (sq: Square | null) => {
     if (!sq) { setSelectedSquare(null); return; }
     if (selectedPiece) {
+      // It stays in hand, so that a row of pawns is one pick and eight taps.
+      turned.current = false;
       writeAt(sq, selectedPiece === "erase" ? null : selectedPiece, paletteColor);
-      setSelectedPiece(null);
       setSelectedSquare(null);
       return;
     }
     setSelectedSquare(sq);
   };
 
+  // "Black, then Pawn" with a white pawn still in hand means a black pawn, not putting it away.
+  const turned = useRef(false);
+  const changeColor = (c: Color) => { turned.current = c !== paletteColor && !!selectedPiece; setPaletteColor(c); };
   const handleSelectPiece = (id: PieceId | "erase" | null) => {
-    if (id) setCutting(false);
+    const keep = !id && turned.current;
+    turned.current = false;
+    if (keep) return;
+    if (id) { setCutting(false); setMarking(null); }
     if (selectedSquare && id) {
       writeAt(selectedSquare, id === "erase" ? null : id, paletteColor);
       setSelectedSquare(null);
@@ -428,6 +457,7 @@ function Sandbox() {
 
   const handleAiDescription = async () => {
     if (validationError) { toast.error(validationError); return; }
+    if (!paid.begin()) return;
     setAiBusy(true);
     try {
       const res = await suggestDesc({
@@ -438,9 +468,9 @@ function Sandbox() {
           cols: design.cols,
         },
       });
+      if (res.chest) paid.setChest(res.chest);
       if (res.ok) {
         setDescription(res.description);
-        toast.success("Description suggested by AI.");
       } else {
         toast.error(res.error);
       }
@@ -478,15 +508,13 @@ function Sandbox() {
     const desc = description.trim();
     if (!desc) {
       setTab("save");
-      toast.error("Add a description so other players know what makes this game special. You can ask the AI to help.");
+      toast.error("Add a description so other players know what makes this game special. The Wizard can write it for you.");
       return;
     }
     setSaving(true);
     try {
-      toast.info("Saving, and writing the guide…");
       const words = { name, description: desc };
-      const tutorial = guide ? fitGuide(guide, design) : await keep.tutorialFor(words, design);
-      setGuide(tutorial);
+      const tutorial = guide ? fitGuide(guide, design) : buildBaseTutorial({ ...words, design });
       // The copy kept for a closed tab makes room for the real one.
       saveWork({ ...work, unsaved: false });
       const game = keep.keepHere(words, design, { id: savedId, tutorial, sharedId: publishedGameId ?? undefined, remixedFromId });
@@ -552,12 +580,12 @@ function Sandbox() {
       back="/create"
       width="full"
       className="pt-0"
-      actions={<Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button>}
+      actions={<><MyChest /><Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button></>}
     >
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
-          big={cutting}
+          big={cutting || !!marking}
           bar={
             <div className="flex items-center gap-2">
               <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name it" className="h-11 min-w-0 flex-1" />
@@ -575,6 +603,7 @@ function Sandbox() {
               registry={registry}
               onWrite={writeAt}
               onCut={cutting ? cut : undefined}
+              onMark={marking ? mark : undefined}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
                 if (sq) setTab("rules");
@@ -605,8 +634,20 @@ function Sandbox() {
                   <Button className="min-h-11" onClick={() => changeCutting(false)}>Done</Button>
                 </div>
               )}
+              {marking && (
+                <div role="status" className="flex items-center justify-between gap-2 text-sm">
+                  <span>{marking.whose ? `Tap the squares ${marking.whose === "w" ? "White" : "Black"} has to get to.` : "Tap the squares to get to."} Tap one again to take its star off.</span>
+                  <Button className="min-h-11" onClick={() => changeMarking(false)}>Done</Button>
+                </div>
+              )}
+              {selectedPiece && !selectedSquare && (
+                <div role="status" className="flex items-center justify-between gap-2 text-sm">
+                  <span>{selectedPiece === "erase" ? "Tap every square to clear." : `Tap every square for a ${paletteColor === "w" ? "white" : "black"} ${registry[selectedPiece]?.name ?? "piece"}.`}</span>
+                  <Button className="min-h-11" onClick={() => setSelectedPiece(null)}>Done</Button>
+                </div>
+              )}
               <MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} />
-              {validationError && !cutting && (
+              {validationError && !cutting && !marking && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
                 </div>
@@ -622,7 +663,9 @@ function Sandbox() {
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">
-              <p className="text-sm">Choose the board, the pieces and where they start.</p>
+              {justMade && selectedPiece === justMade
+                ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
+                : <p className="text-sm">Choose the board, the rules, the pieces and where they start.</p>}
               <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
                   {sizeInWords(design)}, {design.placements.length} pieces
@@ -643,6 +686,10 @@ function Sandbox() {
                     cut={goneSquares(design).length}
                     onRestore={() => cut(goneSquares(design), false)}
                   />
+                  <div className="prism-panel space-y-3 rounded-lg border p-3">
+                    <h3 className="title-card">How it's played</h3>
+                    <GameRules design={design} onDesign={setDesign} mirror={mirror} marking={{ on: !!marking, whose: marking?.whose, sides: true, set: changeMarking }} />
+                  </div>
                   <PresetPicker
                     onApply={applyPreset}
                     userPresets={userPresets}
@@ -669,7 +716,7 @@ function Sandbox() {
                   <PiecePalette
                     pieces={allPieceDefs}
                     color={paletteColor}
-                    onColorChange={setPaletteColor}
+                    onColorChange={changeColor}
                     reserves={design.reserves}
                     onReserveChange={setReserve}
                     selectedPiece={selectedPiece}
@@ -752,10 +799,12 @@ function Sandbox() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="game-desc">How it works</Label>
-                  <Button type="button" size="sm" variant="ghost" onClick={handleAiDescription} disabled={aiBusy || !!validationError}>
+                  <Button type="button" size="sm" variant="ghost" onClick={handleAiDescription} disabled={aiBusy || !!validationError || paid.short}>
                     <Wand2 /> {aiBusy ? "Writing…" : "Write it for me"}
                   </Button>
                 </div>
+                {paid.note && <p className="text-right text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+                {paid.sheet}
                 <Textarea
                   id="game-desc"
                   value={description}

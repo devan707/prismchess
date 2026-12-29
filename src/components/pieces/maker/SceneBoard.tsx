@@ -3,11 +3,9 @@ import { GhostMark, MoveMark, PrismMark, ShootMark } from "@/components/chess/Mo
 import { PieceState } from "@/components/chess/Power";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
 import type { Line } from "@/game/sentences";
-import { at, sceneFor, TRY_SIZE } from "@/game/tryout";
+import { at, sceneFor, TRY_SIZE as SMALLEST } from "@/game/tryout";
 import type { PieceDef } from "@/game/types";
 import { squareStyle, useLooks } from "@/looks/context";
-
-const LIST = Array.from({ length: TRY_SIZE }, (_, i) => i);
 
 /** The small board on top of the piece maker: what the sentence that is open does, on the game's own rules. */
 export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[]; open: number | null }) {
@@ -15,6 +13,7 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
   const scene = useMemo(() => {
     try { return sceneFor(def, lines, open); } catch { return null; }
   }, [def, lines, open]);
+  const TRY_SIZE = scene?.state.rows ?? SMALLEST, LIST = Array.from({ length: TRY_SIZE }, (_, i) => i);
   const marks = new Map(scene?.marks.map((m) => [at(m.square), m]));
   const lit = new Set(scene?.lit.map(at));
   const prism = scene?.state.board.flatMap((row, r) => row.flatMap((p, c) => (p && scene.state.registry[p.id]?.special === "prism" ? [{ r, c }] : []))) ?? [];

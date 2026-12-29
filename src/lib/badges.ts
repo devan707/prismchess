@@ -27,6 +27,9 @@ import firstPiece from "@/assets/badges/first-custom-piece.webp";
 import firstShare from "@/assets/badges/made-a-game.webp";
 import by10 from "@/assets/badges/game-played-by-others.webp";
 import by100 from "@/assets/badges/played-by-100.webp";
+import tenPieces from "@/assets/badges/ten-pieces.webp";
+import firstSpell from "@/assets/badges/first-spell.webp";
+import painted from "@/assets/badges/painted.webp";
 import remixed from "@/assets/badges/remixed.webp";
 import firstComment from "@/assets/badges/first-comment.webp";
 import fiveReplies from "@/assets/badges/topic-five-replies.webp";
@@ -63,7 +66,7 @@ export const BADGE_GROUPS = ["Playing", "Making", "Community", "Quests", "Limite
 export type BadgeGroup = (typeof BADGE_GROUPS)[number];
 /** What the database counts for them, in `badge_counts`. */
 export type BadgeCount =
-  | "games" | "wins" | "streak" | "pawn_mates" | "hard_wins" | "sets" | "pieces" | "shared_games" | "people" | "remixes"
+  | "games" | "wins" | "streak" | "pawn_mates" | "hard_wins" | "sets" | "pieces" | "spells" | "drawings" | "shared_games" | "people" | "remixes"
   | "comments" | "answers" | "friends" | "early" | "quick_mates" | "long_games" | "stalemates";
 
 const CHRISTMAS = "Christmas 2026";
@@ -79,6 +82,9 @@ export const BADGES: Badge[] = [
   { id: "beat-hard-computer", name: "Beat Hard", called: "the Beat Hard badge", line: "Beat the computer on Hard", picture: beatHard, group: "Playing", count: "hard_wins", goal: 1 },
   { id: "tried-every-set", name: "Every set", called: "the Every set badge", line: "Finish a game with every chess set", picture: everySet, group: "Playing", count: "sets" },
   { id: "first-custom-piece", name: "First piece", called: "the First piece badge", line: "Make your own piece", picture: firstPiece, group: "Making", count: "pieces", goal: 1 },
+  { id: "first-spell", name: "First spell", called: "the First spell badge", line: "Save a piece the Wizard made", picture: firstSpell, group: "Making", count: "spells", goal: 1 },
+  { id: "painted", name: "Painted", called: "the Painted badge", line: "Save a piece with a picture the Wizard drew", picture: painted, group: "Making", count: "drawings", goal: 1 },
+  { id: "ten-pieces", name: "10 pieces", called: "the 10 pieces badge", line: "Make 10 pieces", picture: tenPieces, group: "Making", count: "pieces", goal: 10 },
   { id: "made-a-game", name: "First share", called: "the First share badge", line: "Share a game you made", picture: firstShare, group: "Making", count: "shared_games", goal: 1 },
   { id: "game-played-by-others", name: "Played by 10", called: "the Played by 10 badge", line: "10 people play your game", picture: by10, group: "Making", count: "people", goal: 10 },
   { id: "played-by-100", name: "Played by 100", called: "the Played by 100 badge", line: "100 people play your game", picture: by100, group: "Making", count: "people", goal: 100 },

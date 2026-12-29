@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+import { SHARDS } from "@/lib/shards";
 
 const SlideSchema = z.object({
   title: z.string().min(1).max(80),
@@ -38,6 +38,7 @@ const TutorialInput = z.object({
     }))
     .max(20)
     .default([]),
+  first: z.boolean().default(false),
   /** The game's rules, worked out from the board. */
   rules: z.array(z.string().max(400)).max(12).default([]),
 });
@@ -74,35 +75,23 @@ function extractJson(text: string): unknown | null {
 export const suggestGameDescription = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => DescriptionInput.parse(input))
   .handler(async ({ data }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
-    if (!(await claimAiCall())) return { ok: false as const, error: AI_RESTING };
-    try {
-      const gateway = createLovableAiGatewayProvider(key);
+    const { paidHelp } = await import("@/lib/paid-help.server");
+    return paidHelp(SHARDS.small, async (key) => {
       const { text } = await generateText({
-        model: gateway("google/gemini-3-flash-preview"),
+        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system:
           "You write short, punchy descriptions for chess variants (1–2 sentences, ≤220 chars). No markdown, no quotes around the result.",
         prompt: `Game name: ${data.name}\nBoard: ${data.rows}×${data.cols}\nPieces: ${data.pieceLegend}\n\nWrite a friendly description that hints at the variant's flavor without listing every rule.`,
         maxOutputTokens: 200,
       });
       const description = text.trim().replace(/^["'`]+|["'`]+$/g, "").slice(0, 240);
-      return { ok: true as const, description };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
-      if (/429/.test(msg)) return { ok: false as const, error: "AI rate limit hit — try again in a moment." };
-      return { ok: false as const, error: "Couldn't generate a description right now." };
-    }
+      return description ? { description } : "Couldn't write one right now.";
+    });
   });
 
 export const generateGameTutorial = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => TutorialInput.parse(input))
   .handler(async ({ data }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
-    if (!(await claimAiCall())) return { ok: false as const, error: AI_RESTING };
-
     const customList = data.customPieces.length
       ? data.customPieces
           .map((p) => `- id "${p.id}", ${p.name}. Moves: ${p.moves || "see the author's words"} Author's words: ${p.description || "(none)"}`)
@@ -141,23 +130,16 @@ ${data.rules.map((r) => `- ${r}`).join("\n") || "- As in normal chess."}
 
 Write the tutorial JSON now.`;
 
-    try {
-      const gateway = createLovableAiGatewayProvider(key);
+    const { paidHelp } = await import("@/lib/paid-help.server");
+    // The first one comes with sharing a game. Another one is what they ask for.
+    return paidHelp(data.first ? 0 : SHARDS.guide, async (key) => {
       const { text } = await generateText({
-        model: gateway("google/gemini-3-flash-preview"),
+        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system,
         prompt,
         maxOutputTokens: 2200,
       });
-      const parsed = extractJson(text);
-      if (!parsed) return { ok: false as const, error: "AI returned unparseable tutorial." };
-      const validated = TutorialSchema.safeParse(parsed);
-      if (!validated.success) return { ok: false as const, error: "AI tutorial failed validation." };
-      return { ok: true as const, slides: validated.data.slides };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
-      if (/429/.test(msg)) return { ok: false as const, error: "AI rate limit hit — try again in a moment." };
-      return { ok: false as const, error: "Couldn't generate a tutorial right now." };
-    }
+      const validated = TutorialSchema.safeParse(extractJson(text));
+      return validated.success ? { slides: validated.data.slides } : "Couldn't write the guide right now. Try again.";
+    });
   });

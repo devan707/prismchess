@@ -4,6 +4,8 @@ import { canCastle } from "./castling";
 import { buildUserPresetPlacements, loadCustomPieces, type UserPreset } from "./design";
 import { BUILTIN_GAMES } from "./library";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
+import { waysToWin } from "./explain";
+import { rulesFor, withRules } from "./game-rules";
 import { STANDARD_ID } from "./standard";
 import type { Design, PieceDef, PieceId } from "./types";
 
@@ -17,7 +19,7 @@ export interface Template {
 }
 
 const LINES: Record<string, string> = {
-  [STANDARD_ID]: "The normal board and rules. Swap in your own pieces.",
+  [STANDARD_ID]: "The normal board, ready for your own pieces.",
   "mini-6": "A quick game on a small board.",
   "knights-5": "Nothing but knights around the king.",
   "menagerie-8": "Dragons, wizards and archers.",
@@ -55,8 +57,44 @@ export function layoutTemplate(p: UserPreset): Template {
   };
 }
 
+/** A game the Wizard made starts from itself: its page needs what he first answered, for as long as the game is on this device. */
+export interface OwnBase { name: string; about?: string; design: Design }
+const BASE = "make-base:", OWN = "wizard:", KEEP = 40;
+export const isOwn = (id: string) => id.startsWith(OWN);
+
+/** The new template's id, or null when the device has no room left. */
+export function keepOwn(base: OwnBase, now = Date.now()): string | null {
+  const id = OWN + now.toString(36).padStart(9, "0");
+  try {
+    localStorage.setItem(BASE + id, JSON.stringify(base));
+    // The oldest go, unless one is still being worked on.
+    const all = Object.keys(localStorage).filter((k) => k.startsWith(BASE)).sort().reverse();
+    for (const k of all.slice(KEEP)) if (!localStorage.getItem("make:" + k.slice(BASE.length))) localStorage.removeItem(k);
+    return id;
+  } catch {
+    try { localStorage.removeItem(BASE + id); } catch { /* private mode */ }
+    return null;
+  }
+}
+export function ownBase(id: string): OwnBase | null {
+  try {
+    const b = JSON.parse(localStorage.getItem(BASE + id) ?? "null") as OwnBase | null;
+    return b && Array.isArray(b.design?.placements) ? b : null;
+  } catch {
+    return null;
+  }
+}
+export function dropOwn(id: string) {
+  try { localStorage.removeItem(BASE + id); } catch { /* private mode */ }
+}
+function ownTemplate(id: string): Template | null {
+  const b = ownBase(id);
+  return b && { id, name: b.name, line: b.about ?? "The Wizard made it.", rows: b.design.rows, cols: b.design.cols, build: () => structuredClone(b.design) };
+}
+
 export function findTemplate(id: string | undefined, layouts: UserPreset[] = []): Template | null {
   if (!id) return null;
+  if (isOwn(id)) return ownTemplate(id);
   return TEMPLATES.find((t) => t.id === id) ?? layouts.map(layoutTemplate).find((t) => t.id === id) ?? null;
 }
 
@@ -92,7 +130,7 @@ export function slotsOf(design: Design, base: Design): Slot[] {
   const place = (id: PieceId, was: Set<PieceId>) => Math.min(...[id, ...was].map((x) => ORDER.indexOf(x)).filter((n) => n >= 0), ORDER.length);
   return [...found]
     .flatMap(([id, s]) => {
-      const def = defIn(design, id);
+      const its = defIn(design, id), def = its && design.rules?.royals ? { ...its, royal: design.rules.royals.includes(id) } : its;
       return def ? [{ id, def, each: Math.max(s.w, s.b), was: [...s.was].flatMap((x) => defIn(base, x) ?? []), place: place(id, s.was) }] : [];
     })
     .sort((a, b) => a.place - b.place)
@@ -103,7 +141,7 @@ export function slotsOf(design: Design, base: Design): Slot[] {
 export function swapPiece(design: Design, from: PieceId, to: PieceDef): Design {
   const custom = !PIECE_LIBRARY[to.id];
   return {
-    ...design,
+    ...withRules(design, rulesFor(design.rules, from, [to.id])),
     placements: design.placements.map((p) => (p.pieceId === from ? { ...p, pieceId: to.id } : p)),
     customPieces: [
       ...design.customPieces.filter((p) => p.id !== from && p.id !== to.id),
@@ -121,8 +159,9 @@ export function putBack(design: Design, id: PieceId, base: Design): Design {
   });
   const used = new Set(placements.map((p) => p.pieceId));
   const { [id]: _gone, ...looks } = design.art?.looks ?? {};
+  const back = [...new Set(design.placements.flatMap((p, i) => (p.pieceId === id && placements[i].pieceId !== id ? [placements[i].pieceId] : [])))];
   return {
-    ...design,
+    ...withRules(design, used.has(id) ? design.rules : rulesFor(design.rules, id, back)),
     placements,
     customPieces: [
       ...design.customPieces.filter((p) => p.id !== id || used.has(id)),
@@ -225,12 +264,15 @@ const the = (name: string) => (/^the /i.test(name) ? name : `the ${name}`);
 export function describeGame(template: Pick<Template, "name">, design: Design, base: Design): string {
   const changed = slotsOf(design, base).filter((s) => s.was.length > 0);
   const same = design.placements.length === base.placements.length;
-  if (!changed.length) return same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
+  // What this game does differently comes first: it's what a new player has to know.
+  const played = design.rules ? waysToWin(design).join(" ") : "";
+  if (!changed.length) return played ? `${template.name} with its own rules. ${played}` : same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
   const parts = changed.map((s) => `${the(s.def.name)} in place of ${several(s.was.map((d) => the(d.name)))}`);
   return [
     `${template.name}, with ${several(parts)}.`,
     lostCastling(design, base) ? "There is no castling." : "",
     changed.some(lostPromotion) ? "What stands in for the pawns doesn't promote." : "",
+    played,
   ].filter(Boolean).join(" ");
 }
 

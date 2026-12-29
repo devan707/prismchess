@@ -31,24 +31,26 @@ export function inBoardBounds(board: Board, s: Square): boolean {
   return board[s.r]?.[s.c] !== undefined;
 }
 
+/** White starts at the bottom of every board. Boards that were wider than tall used to be played from
+ *  left to right, so no board could have a front wider than it is deep, as in Capablanca chess.
+ *  The rules and the computer still know how; nothing asks for it any more. */
+export const SIDEWAYS: boolean = false;
+
 /** The last square ahead of it, where a pawn turns into another piece. On a full board that's the
- *  far row, or on a wide one the far column. */
+ *  far row. */
 export function onFarSide(board: Board, sq: Square, color: Color): boolean {
   const d = color === "w" ? 1 : -1;
-  if (board[0].length > board.length) {
-    for (let c = sq.c + d; c >= 0 && c < board[0].length; c += d) if (board[sq.r][c] !== undefined) return false;
-  } else for (let r = sq.r + d; r >= 0 && r < board.length; r += d) if (board[r][sq.c] !== undefined) return false;
+  for (let r = sq.r + d; r >= 0 && r < board.length; r += d) if (board[r][sq.c] !== undefined) return false;
   return true;
 }
 
 /** Where a pawn may take two squares: the second row from its own side. Where the shape of the board
  *  has no such square, it's the one after the first that is left. */
 export function onPawnStart(board: Board, sq: Square, color: Color): boolean {
-  const wide = board[0].length > board.length,
-    len = wide ? board[0].length : board.length,
+  const len = board.length,
     own = (i: number) => (color === "w" ? i : len - 1 - i),
-    there = (i: number) => (wide ? board[sq.r][own(i)] : board[own(i)]?.[sq.c]) !== undefined;
-  const x = own(wide ? sq.c : sq.r);
+    there = (i: number) => board[own(i)]?.[sq.c] !== undefined;
+  const x = own(sq.r);
   if (x < 1 || x === 1 || there(1)) return x === 1;
   let first = 2;
   while (first < len && !there(first)) first++;

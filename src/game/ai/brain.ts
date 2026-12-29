@@ -14,6 +14,7 @@ import type { GameState } from "../types";
 import { POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
 import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
+  K_AGAIN,
   K_BITE,
   K_DROP,
   K_PBECOME,
@@ -29,6 +30,7 @@ import {
   K_DRAGON,
   K_VOLLEY,
   Position,
+  CODE,
   RAISED,
   Rules,
   frozenOf,
@@ -138,7 +140,10 @@ export class Brain {
     this.pos = new Position(R);
     this.N = R.N;
     this.hist = new Int32Array(R.zCode * R.N);
-    const room = R.hasPower ? 1 << 14 : R.N > 144 ? 1 << 13 : 2048;
+    this.settles = R.lose || R.open || !!R.goals || R.kingless[0] || R.kingless[1];
+    this.special = !!R.goals || R.checks > 0 || R.keep;
+    if (R.goals) this.away = [this.stepsTo(R.goals[0]), this.stepsTo(R.goals[1])];
+    const room = R.hasPower || R.keep ? 1 << 14 : R.N > 144 ? 1 << 13 : 2048;
     for (let i = 0; i < MAX_PLY + 8; i++) {
       this.bufs.push(new Int32Array(room));
       this.scores.push(new Int32Array(room));
@@ -400,12 +405,12 @@ export class Brain {
       const code = bd[P.list[c][i]],
         T = types[typeOf(code)];
       // Out of play for a while, or out of reach.
-      if (frozenOf(code)) sum -= frozenOf(code) * (10 + P.value[code & 1023] * 0.06);
-      if (shieldOf(code)) sum += shieldOf(code) * (4 + P.value[code & 1023] * 0.02);
+      if (frozenOf(code)) sum -= frozenOf(code) * (10 + P.value[code & CODE] * 0.06);
+      if (shieldOf(code)) sum += shieldOf(code) * (4 + P.value[code & CODE] * 0.02);
       if (code & RAISED) continue;
       for (let j = 0; j < T.powers.length; j++) {
         const power = T.powers[j];
-        if (!power || power.kind === K_VOLLEY) continue;
+        if (!power || power.kind === K_VOLLEY || power.kind === K_AGAIN) continue;
         const p = power.p as Action,
           wait = waitIn(code, j),
           left = wait > 28 ? 32 - wait : 0;
@@ -420,7 +425,7 @@ export class Brain {
             l = P.list[side];
           for (let k = 0; k < P.count[side]; k++) {
             const q = bd[l[k]];
-            if (power.ok[typeOf(q)] && P.value[q & 1023] > best) best = P.value[q & 1023];
+            if (power.ok[typeOf(q)] && P.value[q & CODE] > best) best = P.value[q & CODE];
           }
           if (power.kind === K_PTURN) best *= TURNED;
         }
@@ -428,7 +433,7 @@ export class Brain {
           for (const ty of power.types) if (P.lost[c * 64 + ty] > 0) best = Math.max(best, P.value[(ty + 1) << 1]);
         } else if (kindBrings(power.kind)) for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1]);
         else if (power.kind === K_PBECOME) {
-          for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1] - P.value[code & 1023]);
+          for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1] - P.value[code & CODE]);
           sum += best * 0.5;
           continue;
         }
@@ -443,14 +448,53 @@ export class Brain {
   private swing(from: number, us: number): number {
     const P = this.pos;
     let sum = 0;
-    for (const s of P.blast(from)) sum += (P.bd[s] & 1) === us ? -P.value[P.bd[s] & 1023] : P.value[P.bd[s] & 1023];
+    for (const s of P.blast(from)) sum += (P.bd[s] & 1) === us ? -P.value[P.bd[s] & CODE] : P.value[P.bd[s] & CODE];
     return sum;
   }
   /** What a power wins that takes nothing in the usual way. */
   private wins(m: number, kind: number): number {
-    if (kind === K_PTURN) return 2 * this.pos.value[this.pos.bd[mvTo(m)] & 1023];
-    if (kind === K_PBECOME) return this.pos.value[(mvType(m) + 1) << 1] - this.pos.value[this.pos.bd[mvFrom(m)] & 1023];
+    if (kind === K_PTURN) return 2 * this.pos.value[this.pos.bd[mvTo(m)] & CODE];
+    if (kind === K_PBECOME) return this.pos.value[(mvType(m) + 1) << 1] - this.pos.value[this.pos.bd[mvFrom(m)] & CODE];
     return kind === K_PBLAST ? this.swing(mvFrom(m), this.pos.stm) : 0;
+  }
+
+  /** Whether two kings alone can still settle the game, and whether there's more to look at than pieces. */
+  private readonly settles: boolean;
+  private readonly special: boolean;
+  /** Steps to the nearest square that wins, by color. */
+  private readonly away: [Uint8Array, Uint8Array] | null = null;
+
+  private stepsTo(goal: Uint8Array): Uint8Array {
+    const { R } = this, out = new Uint8Array(this.N).fill(255), next: number[] = [];
+    for (let s = 0; s < this.N; s++) if (goal[s]) { out[s] = 0; next.push(s); }
+    for (const s of next) for (const q of R.adj8[s]) if (out[q] === 255 && !R.gone[q] && out[s] < 250) { out[q] = out[s] + 1; next.push(q); }
+    return out;
+  }
+
+  /** What a side has done toward the other ways to win, and what it holds in its hand. */
+  private aims(c: number): number {
+    const P = this.pos, { R } = this;
+    let sum = 0;
+    if (this.away) {
+      const away = this.away[c];
+      let top = 0;
+      for (let i = 0; i < P.count[c]; i++) {
+        const s = P.list[c][i], ty = typeOf(P.bd[s]);
+        if (!R.runs[ty] || away[s] > 250) continue;
+        const d = away[s], T = R.types[ty];
+        // Close, but about to be taken, is no threat.
+        const x = d <= 2 && P.attacked(s, c ^ 1) && !(c === P.stm && d === 1) ? 40 : d <= 1 ? 350 : (T.royal ? 160 : 220) / d;
+        sum += x * 0.12;
+        if (x > top) top = x;
+      }
+      sum += top;
+    }
+    if (R.checks) sum += 900 * (P.given[c] / R.checks) ** 2;
+    if (R.keep) {
+      const res = P.reserves[c];
+      for (let t = 0; t < res.length; t++) if (res[t] > 0) sum += res[t] * P.value[(t + 1) << 1] * (R.lose ? -1.1 : 1.1);
+    }
+    return Math.round(sum);
   }
 
   private judge(): number {
@@ -481,7 +525,7 @@ export class Brain {
         pairs = 0;
       for (let i = 0; i < n; i++) {
         const s = l[i],
-          code = bd[s] & 1023,
+          code = bd[s] & CODE,
           ty = (code >> 1) - 1;
         if (this.pawnish[ty]) {
           const ahead = this.ahead[c][s],
@@ -492,7 +536,7 @@ export class Brain {
             helped = false;
           for (let k = 0; k < ahead.length; k++) {
             const t = bd[ahead[k]];
-            if (t !== 0 && this.pawnish[((t & 1023) >> 1) - 1]) {
+            if (t !== 0 && this.pawnish[((t & CODE) >> 1) - 1]) {
               if ((t & 1) !== c) {
                 passed = false;
                 break;
@@ -502,11 +546,11 @@ export class Brain {
           }
           for (let k = 0; passed && k < beside.length; k++) {
             const t = bd[beside[k]];
-            if (t !== 0 && (t & 1) !== c && this.pawnish[((t & 1023) >> 1) - 1]) passed = false;
+            if (t !== 0 && (t & 1) !== c && this.pawnish[((t & CODE) >> 1) - 1]) passed = false;
           }
           for (let k = 0; k < near.length; k++) {
             const t = bd[near[k]];
-            if (t !== 0 && (t & 1) === c && this.pawnish[((t & 1023) >> 1) - 1]) {
+            if (t !== 0 && (t & 1) === c && this.pawnish[((t & CODE) >> 1) - 1]) {
               helped = true;
               break;
             }
@@ -548,7 +592,7 @@ export class Brain {
         const adj = R.adj8[k];
         for (let i = 0; i < adj.length; i++) {
           const t = bd[adj[i]];
-          if (t !== 0 && (t & 1) === c) sh += this.pawnish[((t & 1023) >> 1) - 1] ? 1.4 : 0.7;
+          if (t !== 0 && (t & 1) === c) sh += this.pawnish[((t & CODE) >> 1) - 1] ? 1.4 : 0.7;
         }
         mg += sg * Math.min(4, sh) * w.shield;
       }
@@ -576,7 +620,8 @@ export class Brain {
       const x = held ? g.w * 0.5 : P.attacked(g.s, us ^ 1) ? -g.w : 0;
       score += us === 0 ? x : -x;
     }
-    score = Math.round(score);
+    score = Math.round(R.lose ? -mat - (P.count[0] - P.count[1]) * 30 : score);
+    if (this.special) score += this.aims(0) - this.aims(1);
     return (P.stm === 0 ? score : -score) + w.tempo;
   }
 
@@ -635,7 +680,7 @@ export class Brain {
     this.killers.fill(0);
     for (let i = 0; i < this.hist.length; i++) this.hist[i] >>= 3;
 
-    const buf = new Int32Array(this.R.hasPower ? 1 << 15 : this.R.N > 144 ? 1 << 13 : 4096),
+    const buf = new Int32Array(this.R.hasPower || this.R.keep ? 1 << 15 : this.R.N > 144 ? 1 << 13 : 4096),
       n = this.trim(buf, P.gen(buf), P.royalAttacked(P.stm), 24);
     const roots: Array<{ m: number; score: number }> = [];
     this.drawn.clear();
@@ -643,7 +688,7 @@ export class Brain {
       const m = buf[i];
       if (allowed && !allowed(m)) continue;
       const v = P.victim(m);
-      if (v && this.R.types[typeOf(v)].royal && (v & 1) !== P.stm)
+      if (v && this.takesKing(v, P.stm))
         return { moves: [{ m, score: MATE - 1 }], depth: 1, nodes: 1, ms: now() - start };
       if (P.make(m)) {
         P.unmake();
@@ -697,7 +742,7 @@ export class Brain {
       v = P.victim(m),
       kind = mvKind(m);
     let s = v
-      ? P.value[v & 1023] - (P.bd[mvFrom(m)] ? P.value[P.bd[mvFrom(m)] & 1023] : 0) / 20
+      ? P.value[v & CODE] - (P.bd[mvFrom(m)] ? P.value[P.bd[mvFrom(m)] & CODE] : 0) / 20
       : 0;
     if (kind === K_PROMO || kind === K_BITE || kindBrings(kind)) s += P.value[(mvType(m) + 1) << 1];
     return s + this.wins(m, kind);
@@ -759,6 +804,8 @@ export class Brain {
   }
 
   private child(same: boolean, depth: number, alpha: number, beta: number, ply: number): number {
+    // The next move of a longer turn is a move like any other.
+    if (same && this.R.turns && this.pos.pending < 0) return this.search(depth - 1, alpha, beta, ply, false);
     // A hand's first step keeps the turn, so it costs no depth and keeps the sign.
     return same
       ? this.search(depth, alpha, beta, ply, false)
@@ -775,18 +822,19 @@ export class Brain {
   private search(depth: number, alpha: number, beta: number, ply: number, nullOK: boolean): number {
     const P = this.pos,
       R = this.R;
-    const us = P.stm,
-      them = us ^ 1;
-    if (P.royals[us].length === 0) return -(MATE - ply);
-    if (P.royals[them].length === 0) return MATE - ply;
-    if (P.bareKings()) return 0;
+    const us = P.stm;
+    const won = P.winner();
+    if (won >= 0) return won === us ? MATE - ply : -(MATE - ply);
+    if (!this.settles && P.bareKings()) return 0;
     const inPending = P.pending >= 0;
     const check = !inPending && P.royalAttacked(us);
-    if (check && ply < this.rootDepth * 2 + 6) depth++;
-    if (depth <= 0 || ply >= MAX_PLY) return this.quiet(alpha, beta, ply, 0, check);
+    // Where kings can be taken, one that is about to be is as urgent as check.
+    const hot = check || (R.open && !inPending && P.kingHit(us));
+    if (hot && ply < this.rootDepth * 2 + 6) depth++;
+    if (depth <= 0 || ply >= MAX_PLY) return this.quiet(alpha, beta, ply, 0, hot);
     this.tick();
     // Same position earlier on this line: nobody made progress.
-    for (let i = ply - 2; i >= 0; i--)
+    for (let i = ply - 1; i >= 0; i--)
       if (this.pathA[i] === P.hA && this.pathB[i] === P.hB) return 0;
     this.pathA[ply] = P.hA;
     this.pathB[ply] = P.hB;
@@ -809,7 +857,8 @@ export class Brain {
 
     const mateRange = Math.abs(beta) > MATE_NEAR || Math.abs(alpha) > MATE_NEAR;
     const stat = check || inPending ? 0 : this.evaluate();
-    if (!pv && !check && !inPending && !mateRange) {
+    // Where you have to take, or want to lose, passing can be worth more than any move.
+    if (!pv && !hot && !inPending && !mateRange && !R.lose && !R.mustTake) {
       if (depth <= 3 && stat - 110 * depth >= beta) return stat;
       // Null move: if passing is already good enough, so is some real move.
       if (
@@ -853,10 +902,10 @@ export class Brain {
 
       const v = P.victim(m),
         kind = mvKind(m);
-      if (v && (v & 1) !== us && R.types[typeOf(v)].royal) return MATE - ply;
+      if (v && this.takesKing(v, us)) return MATE - ply;
       const wins = kind >= K_PTAKE ? this.wins(m, kind) : 0;
       const calm = !v && kind !== K_PROMO && kind !== K_RAISE && wins <= 0;
-      if (calm && !pv && !check && !inPending && legal > 0 && best > -MATE_NEAR && !mateRange) {
+      if (calm && !pv && !hot && !inPending && !R.lose && legal > 0 && best > -MATE_NEAR && !mateRange) {
         if (depth <= 4 && quiets > 5 + depth * depth * 2) continue;
         const comes = kindBrings(kind) ? P.value[(mvType(m) + 1) << 1] : wins;
         if (depth <= 3 && stat + comes + 90 + 110 * depth <= alpha) continue;
@@ -873,8 +922,8 @@ export class Brain {
         if (depth >= 3 && calm && !inPending && legal > 2) {
           red = this.lmr[Math.min(depth, 63) * 64 + Math.min(legal, 63)];
           if (pv && red > 0) red--;
-          if (check) red = 0;
-          if (red > 0 && P.royals[P.stm].length && !same && P.royalAttacked(P.stm)) red = 0;
+          if (hot) red = 0;
+          if (red > 0 && P.royals[P.stm].length && !same && P.kingHit(P.stm)) red = 0;
           if (red > depth - 1) red = depth - 1;
         } else if (ms < 0 && depth >= 3 && v) red = 1;
         score = this.child(same, depth - red, alpha, alpha + 1, ply + 1);
@@ -903,6 +952,7 @@ export class Brain {
     if (legal === 0) {
       if (inPending) return this.evaluate();
       if (check) return -(MATE - ply);
+      if (R.stuck) return R.stuck * (MATE - ply);
       return us === this.stuckSide ? this.stuck : 0;
     }
     let st = best;
@@ -965,7 +1015,7 @@ export class Brain {
 
   private histIndex(m: number, us: number): number {
     const kind = mvKind(m);
-    const code = kind === K_DROP ? ((mvType(m) + 1) << 1) | us : this.pos.bd[m & 255] & 1023;
+    const code = kind === K_DROP ? ((mvType(m) + 1) << 1) | us : this.pos.bd[m & 255] & CODE;
     return code * this.N + ((m >> 8) & 255);
   }
 
@@ -983,7 +1033,7 @@ export class Brain {
       const v = P.victim(m),
         kind = mvKind(m);
       if (v) {
-        if (this.R.types[typeOf(v)].royal) {
+        if (this.takesKing(v, us)) {
           sc[i] = 1 << 30;
           continue;
         }
@@ -991,9 +1041,10 @@ export class Brain {
           sc[i] = -5000;
           continue;
         }
-        sc[i] = this.losing(m, v, kind)
-          ? P.value[v & 1023] - 200000
-          : (1 << 26) + P.value[v & 1023] * 16 - P.value[P.bd[m & 255] & 1023];
+        const boom = this.R.blast ? this.boom(m, v) : 0;
+        sc[i] = this.R.blast ? (boom < 0 ? boom - 200000 : (1 << 26) + boom * 16) : this.losing(m, v, kind)
+          ? P.value[v & CODE] - 200000
+          : (1 << 26) + P.value[v & CODE] * 16 - P.value[P.bd[m & 255] & CODE];
       } else if (kind === K_PROMO) sc[i] = (1 << 25) + P.value[(mvType(m) + 1) << 1];
       else if (kind === K_RAISE) sc[i] = (1 << 24) + P.value[P.corpse[(m >> 8) & 255]];
       else if (kindBrings(kind)) sc[i] = (1 << 24) + P.value[(mvType(m) + 1) << 1];
@@ -1003,7 +1054,12 @@ export class Brain {
       }
       else if (m === k1) sc[i] = (1 << 23) + 1;
       else if (m === k2) sc[i] = 1 << 23;
-      else sc[i] = this.hist[this.histIndex(m, us)];
+      else {
+        sc[i] = this.hist[this.histIndex(m, us)];
+        // A piece put down next to the other king is worth a look first.
+        if (kind === K_DROP && this.R.keep && P.royals[us ^ 1].length)
+          sc[i] += this.ring[((mvType(m) + 1) << 1) | us][mvTo(m) * this.N + P.royals[us ^ 1][0]] * 20000;
+      }
     }
   }
 
@@ -1011,8 +1067,8 @@ export class Brain {
   private losing(m: number, v: number, kind: number): boolean {
     if (kind === K_SHOOT || kind === K_DRAGON || kind === K_SHAPE || kind === K_PTAKE || kind === K_VOLLEY || kind === K_PFIRE || kind === K_BITE) return false;
     const P = this.pos,
-      a = P.bd[m & 255] & 1023;
-    if (P.value[a] <= P.value[v & 1023] + 30 || this.R.types[typeOf(a)].royal) return false;
+      a = P.bd[m & 255] & CODE;
+    if (P.value[a] <= P.value[v & CODE] + 30 || this.R.types[typeOf(a)].royal) return false;
     return P.attacked((m >> 8) & 255, P.stm ^ 1);
   }
 
@@ -1022,10 +1078,17 @@ export class Brain {
       R = this.R,
       us = P.stm;
     this.tick();
-    if (P.royals[us].length === 0) return -(MATE - ply);
-    if (P.royals[us ^ 1].length === 0) return MATE - ply;
+    const won = P.winner();
+    if (won >= 0) return won === us ? MATE - ply : -(MATE - ply);
     let best = -INF,
       stat = 0;
+    if (R.mustTake && qd < 10 && ply < MAX_PLY) {
+      // Nobody can stop halfway through a trade that they have to finish.
+      const all = this.bufs[ply], many = P.gen(all);
+      if (many && P.taking(all[0])) return this.forced(many, alpha, beta, ply, qd);
+    }
+    // Taking is no gain where the first to lose everything wins.
+    if (R.lose) return this.evaluate();
     const evade = check && qd < 4;
     if (!evade) {
       stat = best = this.evaluate();
@@ -1050,12 +1113,13 @@ export class Brain {
       sc[i] = ms;
       const v = P.victim(m),
         kind = mvKind(m);
-      if (v && (v & 1) !== us && R.types[typeOf(v)].royal) return MATE - ply;
+      if (v && this.takesKing(v, us)) return MATE - ply;
       if (!evade) {
         if (!v && kind !== K_PROMO && kind !== K_RAISE) continue;
         if (v && (v & 1) === us) continue;
         if (ms < 0) continue;
-        let gain = v ? P.value[v & 1023] : 0;
+        let gain = v ? P.value[v & CODE] * (R.keep ? 2 : 1) : 0;
+        if (R.blast && v) gain = Math.max(gain, this.boom(m, v));
         if (kind === K_PROMO || kind === K_BITE) gain += P.value[(mvType(m) + 1) << 1];
         else if (kind === K_SHAPE) gain += Math.max(0, P.value[(mvType(m) + 1) << 1] - 100);
         else if (kind === K_RAISE) gain += P.value[P.corpse[(m >> 8) & 255]];
@@ -1067,15 +1131,58 @@ export class Brain {
       const same = P.stm === us;
       let s: number;
       if (same) s = this.quiet(alpha, beta, ply + 1, qd + 1, false);
-      else s = -this.quiet(-beta, -alpha, ply + 1, qd + 1, qd < 2 && P.royalAttacked(us ^ 1));
+      else s = -this.quiet(-beta, -alpha, ply + 1, qd + 1, qd < 2 && P.kingHit(us ^ 1));
       P.unmake();
       this.depthInPos--;
       if (s > best) best = s;
       if (s > alpha) alpha = s;
       if (alpha >= beta) break;
     }
-    if (evade && legal === 0) return P.pending >= 0 ? this.evaluate() : -(MATE - ply);
+    if (evade && legal === 0) return P.pending >= 0 || !P.royalAttacked(us) ? this.evaluate() : -(MATE - ply);
     return best;
+  }
+
+  /** The end of a line where taking can't be refused. */
+  private forced(n: number, alpha: number, beta: number, ply: number, qd: number): number {
+    const P = this.pos, us = P.stm, buf = this.bufs[ply], sc = this.scores[ply];
+    this.order(buf, sc, n, 0, ply);
+    let best = -INF;
+    for (let i = 0; i < n; i++) {
+      let b = i;
+      for (let j = i + 1; j < n; j++) if (sc[j] > sc[b]) b = j;
+      const m = buf[b];
+      buf[b] = buf[i];
+      sc[b] = sc[i];
+      const v = P.victim(m);
+      if (v && this.takesKing(v, us)) return MATE - ply;
+      if (!P.make(m)) continue;
+      this.depthInPos++;
+      const s = P.stm === us ? this.quiet(alpha, beta, ply + 1, qd + 1, false) : -this.quiet(-beta, -alpha, ply + 1, qd + 1, false);
+      P.unmake();
+      this.depthInPos--;
+      if (s > best) best = s;
+      if (s > alpha) alpha = s;
+      if (alpha >= beta) break;
+    }
+    return best === -INF ? this.evaluate() : best;
+  }
+
+  /** Whether taking this wins at once: the last king the other side has. */
+  private takesKing(v: number, us: number): boolean {
+    return (v & 1) !== us && this.R.types[typeOf(v)].royal && this.pos.royals[us ^ 1].length === 1;
+  }
+  /** Where every piece taken blows up: what goes on the other side, less what goes on this one. */
+  private boom(m: number, v: number): number {
+    const P = this.pos, { R } = this, us = P.stm, from = mvFrom(m), at = mvTo(m), kind = mvKind(m);
+    let sum = P.value[v & CODE] * ((v & 1) === us ? -1 : 1);
+    if (kind !== K_SHOOT && kind !== K_DRAGON && kind !== K_VOLLEY && kind !== K_BITE && kind < K_PTAKE) sum -= P.value[P.bd[from] & CODE];
+    for (const s of R.adj8[at]) {
+      const t = P.bd[s];
+      if (!t || s === from) continue;
+      const T = R.types[typeOf(t)], worth = T.def.special === "pawn" ? 0 : T.royal ? (R.open && P.royals[t & 1].length === 1 ? 20000 : 0) : T.solid ? 0 : P.value[t & CODE];
+      sum += (t & 1) === us ? -worth : worth;
+    }
+    return sum;
   }
 
   /** The line the search expects, as core moves. */

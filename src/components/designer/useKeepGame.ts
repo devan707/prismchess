@@ -6,6 +6,7 @@ import { buildBaseTutorial, fitGuide, specialPieces, type GameTutorial } from "@
 import type { Design, PieceDef } from "@/game/types";
 import { did } from "@/lib/levels";
 import { useSendPictures } from "@/lib/own-pictures";
+import type { Chest } from "@/lib/shards";
 import { publishGame } from "@/lib/social.functions";
 import { generateGameTutorial } from "@/lib/tutorial.functions";
 
@@ -29,13 +30,14 @@ export function useKeepGame() {
   const publish = useServerFn(publishGame);
   const sendPictures = useSendPictures();
 
-  /** A written tutorial if we can get one, or the plain one built from the pieces. */
-  const tutorialFor = async ({ name, description }: Words, design: Design): Promise<GameTutorial> => {
+  /** A guide written for this game. The first one comes with sharing it, another one takes shards. */
+  const tutorialFor = async ({ name, description }: Words, design: Design, first = false): Promise<{ guide?: GameTutorial; error?: string; chest?: Chest }> => {
     try {
       const res = await write({
         data: {
           name,
           description,
+          first,
           pieceLegend: pieceLegend(design),
           rows: design.rows,
           cols: design.cols,
@@ -48,11 +50,10 @@ export function useKeepGame() {
           rules: rulesInWords(design),
         },
       });
-      if (res.ok) return fitGuide({ slides: res.slides, generatedBy: "ai" }, design);
+      return res.ok ? { guide: fitGuide({ slides: res.slides, generatedBy: "ai" }, design), chest: res.chest } : res;
     } catch {
-      // The plain one below will do.
+      return { error: "Couldn't write the guide right now. Try again." };
     }
-    return { ...buildBaseTutorial({ name, description, design }), generatedBy: "fallback" };
   };
 
   /** `id` is the saved game to write over. Without one it's a new game. */

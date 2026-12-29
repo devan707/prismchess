@@ -6,7 +6,8 @@ import { cleanPieceArt } from "@/lib/art-url";
 import { movesInWords } from "@/game/explain";
 import type { PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+import { claimAiCall } from "@/lib/ai-budget.server";
+import { SHARDS } from "@/lib/shards";
 
 const UuidSchema = z.string().uuid();
 const PieceDefJson = z.record(z.string(), z.unknown());
@@ -31,32 +32,21 @@ const EmojiInput = z.object({
 export const suggestPieceEmoji = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => EmojiInput.parse(i))
-  .handler(async ({ data, context }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
-    if (!(await claimAiCall(context.userId))) return { ok: false as const, error: AI_RESTING };
-    try {
-      const gateway = createLovableAiGatewayProvider(key);
+  .handler(async ({ data }) => {
+    const { paidHelp } = await import("@/lib/paid-help.server");
+    return paidHelp(SHARDS.small, async (key) => {
       const { text } = await generateText({
-        model: gateway("google/gemini-3-flash-preview"),
+        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system:
           "You pick ONE single Unicode emoji that best represents a custom chess piece. " +
           "Reply with ONLY that emoji character — no words, no punctuation, no quotes, no spaces.",
         prompt: `Piece name: ${data.name}\nDescription: ${data.description || "(none)"}\n\nReply with one emoji.`,
         maxOutputTokens: 20,
       });
-      // Take the first non-whitespace character cluster.
-      const cleaned = text.trim();
-      // Naive: grab up to 4 chars (handles most multi-codepoint emoji).
-      const emoji = cleaned.split(/\s+/)[0]?.slice(0, 8) ?? "";
-      if (!emoji) return { ok: false as const, error: "AI didn't return an emoji." };
-      return { ok: true as const, emoji };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
-      if (/429/.test(msg)) return { ok: false as const, error: "AI rate-limited. Try again shortly." };
-      return { ok: false as const, error: "Couldn't pick an emoji right now." };
-    }
+      // Up to 8 units, because one emoji can be made of several.
+      const emoji = text.trim().split(/\s+/)[0]?.slice(0, 8) ?? "";
+      return emoji ? { emoji } : "Couldn't find one right now. Try other words.";
+    });
   });
 
 // ---------- AI: generate technical movement/attack summary ----------
@@ -101,12 +91,16 @@ async function generateMovementSummaryFromDef(opts: {
 
 // ---------- Save / publish a custom piece ----------
 
+/** Whether the Wizard made it, and whether he drew its picture. For the badges. */
+const MadeWith = z.array(z.enum(["wizard", "drawing"])).max(2).default([]);
+
 const SaveInput = z.object({
   name: z.string().trim().min(1).max(60),
   description: z.string().trim().max(400).default(""),
   def: PieceDefJson,
   visibility: z.enum(["private", "public"]),
   remixedFromId: UuidSchema.nullable().optional(),
+  madeWith: MadeWith,
 });
 
 export const savePiece = createServerFn({ method: "POST" })
@@ -134,7 +128,8 @@ export const savePiece = createServerFn({ method: "POST" })
           visibility: data.visibility,
           remixed_from_id: data.remixedFromId ?? null,
           movement_summary: movementSummary,
-        })
+          made_with: data.madeWith,
+        } as never)
         .select("id, slug")
         .single();
       if (!error) return row;
@@ -157,6 +152,7 @@ const UpdateInput = z.object({
   description: z.string().trim().max(400).default(""),
   def: PieceDefJson,
   visibility: z.enum(["private", "public"]),
+  madeWith: MadeWith,
 });
 
 // Admin/mod helper. Returns true if the caller has either role.
@@ -173,7 +169,7 @@ export const updatePiece = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: existing, error: ownErr } = await context.supabase
       .from("custom_pieces")
-      .select("id, author_id, image_url, def")
+      .select("id, author_id, image_url, def, made_with" as "id, author_id, image_url, def")
       .eq("id", data.pieceId)
       .maybeSingle();
     if (ownErr) throw new Error(ownErr.message);
@@ -205,7 +201,9 @@ export const updatePiece = createServerFn({ method: "POST" })
         def: defWithSummary as never,
         visibility: data.visibility,
         movement_summary: movementSummary,
-      })
+        // Once made with the Wizard, always. An edit only adds to it.
+        ...(isOwner ? { made_with: [...new Set([...((existing as { made_with?: string[] }).made_with ?? []), ...data.madeWith])] } : {}),
+      } as never)
       .eq("id", data.pieceId)
       .select("id, slug")
       .single();

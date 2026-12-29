@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import { EVERY_CHOICES, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, knownPower, type Power } from "@/game/powers";
-import { KIND, ABILITY_KINDS, STRUCTURE_KINDS, FAR_END, START_WAYS, build, line, lineFor, linesOf, partOf, plainLine, powerFrom, problemWith, sameRules, sayLine, setPart, stillLike, waysFrom, type Line } from "@/game/sentences";
+import { KIND, ABILITY_KINDS, STRUCTURE_KINDS, FAR_END, START_WAYS, build, line, lineFor, linesOf, partOf, plainLine, powerFrom, problemWith, sameRules, sayLine, setPart, partsOf, stillLike, valueOf, waysFrom, type Line } from "@/game/sentences";
 import { NORMAL_MOVES } from "@/game/templates";
 import type { PieceDef } from "@/game/types";
 
@@ -153,4 +153,18 @@ test("from scratch, every way to say how far it goes gives a piece that can move
   }
   expect(problemWith([], false)).not.toBeNull();
   expect(setPart(line("own"), "far", "steps").k).toBe("path");
+});
+
+test("every setting has a question and says what it's on now", () => {
+  const lines = [...(Object.keys(KIND) as (keyof typeof KIND)[]).map((k) => line(k)), ...["along", "swap", "throw", "mirror"].map((then) => line("team", { then })), ...Object.values(START_WAYS).flat()];
+  for (const l of lines) {
+    expect(partsOf(l).length).toBeGreaterThan(0);
+    for (const p of partsOf(l)) { expect(partOf(l, p)!.ask).toMatch(/\?/); expect(valueOf(l, p)).toMatch(/^[A-Z0-9]/); }
+  }
+  expect(partsOf(line("own", { far: "2" }))).toEqual(["far", "dir", "jump", "does", "when"]);
+  // The words that players were told to look for.
+  expect(valueOf(line("attack"), "hit")).toBe("One enemy");
+  expect(valueOf(line("attack", { far: "2-8" }), "far")).toBe("2 to 8 squares away");
+  expect(valueOf(line("own", { far: "L3" }), "far")).toBe("3 squares and 1 to the side");
+  expect(valueOf(line("own", { far: "steps" }), "far")).toBe("Set every step");
 });

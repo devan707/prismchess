@@ -9,6 +9,7 @@ import { applyMove, gameStatus, initialStateFromDesign, replayMoves, type GameSt
 import { allLegalMoves, legalMovesFrom } from "@/game/moves";
 import { canStillMate } from "@/game/chess/material";
 import { isStandardChess } from "@/game/standard";
+import { rulesProblem } from "@/game/game-rules";
 import { MAX_SIDE, MIN_SIDE, squaresProblem } from "@/game/squares";
 import { parseTimeControl } from "@/lib/chess-setup";
 import type { Color, Design, GameState, Move } from "@/game/types";
@@ -111,6 +112,8 @@ export function designProblem(d: unknown): string | null {
   if (rows! < MIN_SIDE || cols! < MIN_SIDE || rows! > MAX_SIDE || cols! > MAX_SIDE) return "This board size isn't supported.";
   const shape = squaresProblem(design);
   if (shape) return shape;
+  const odd = rulesProblem(design);
+  if (odd) return odd;
   if (!Array.isArray(placements) || placements.length > rows! * cols!) return "This variant has too many pieces.";
   if (!Array.isArray(customPieces) || customPieces.length > 60) return "This variant has too many custom pieces.";
   if (!reserves || typeof reserves !== "object" || !reserves.w || !reserves.b) return "This variant can't be read.";

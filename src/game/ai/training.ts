@@ -75,6 +75,7 @@ export function boardCode(design: Design): string {
       design.reserves,
       rules,
       ...(design.squares?.length ? [design.squares] : []),
+      ...(design.rules ? [design.rules] : []),
     ],
     inOrder,
   );

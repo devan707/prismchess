@@ -16,7 +16,7 @@ import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId } from 
 export type PowerAction =
   | "take" | "freeze" | "turn" | "blast" | "shield" | "swap" | "teleport" | "return" | "summon"
   | "fire" | "become" | "castle" | "throw";
-export type Trait = "grow" | "bite" | "leave" | "along" | "mirror" | "boost" | "door";
+export type Trait = "grow" | "bite" | "leave" | "along" | "mirror" | "boost" | "door" | "burst" | "again";
 /** Ways a fire goes that depend on where the other side is. */
 export type FireWay = "fwd" | "back" | "side" | "fdiag" | "bdiag";
 export type PowerReach = "next" | "near" | "line" | "anywhere";
@@ -34,13 +34,15 @@ export interface Power {
   /** Left out: instead of moving. Otherwise in the same turn: as it takes a piece, or before or
    *  after it moves. Then the turn has a second step, and nobody has to use it. */
   when?: "take" | "before" | "after";
-  /** Fire: which way, from the side of the piece. "any" is anywhere on the board. */
-  dir?: "orth" | "diag" | "all" | FireWay | "any";
+  /** Fire: which way, from the side of the piece: orth, diag, all, a `FireWay`, or a few directions with
+   *  commas between, such as "N,E". "any" is anywhere on the board. */
+  dir?: string;
   /** From this many squares away, up to this many. For a fire, no `max` is any distance. For the
    *  others they go with the reach: `max` in place of the 3 of "near", and `min` with any of them. */
   min?: number;
   max?: number;
-  /** Fire: one enemy, every enemy in the line, or one enemy and those beside it. */
+  /** Fire: one enemy, every enemy in the line, or one enemy and those beside it. Burst: only what took
+   *  it, or everything around as well. */
   hits?: "one" | "line" | "blast";
   /** Fire: a piece in the way stops it. Otherwise it goes over. */
   blocked?: true;
@@ -52,8 +54,15 @@ export interface Power {
   first?: true;
   /** Castle: also out of danger, and through it. */
   bold?: true;
-  /** Swap and boost: pieces of both sides. */
-  whose?: "both";
+  /** Swap, throw and boost: pieces of both sides, or only the other side's. A boost for the piece itself
+   *  and nobody else is "self". */
+  whose?: "both" | "foes" | "self";
+  /** Throw: the other way round. The first piece in a line, up to so far away, comes right beside it. */
+  pull?: true;
+  /** Freeze and shield: for this many turns. Left out: 2. */
+  turns?: number;
+  /** Again: the extra move has to take something. */
+  only?: "take";
   /** Summon: what it brings in keeps its own abilities. Without it, nothing that is brought in has any. */
   gifts?: true;
   /** Boost: shoot one square further, can't be shot, or can't be taken from the front. */
@@ -272,7 +281,7 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     verb: "throw",
     any: "any of your pieces",
     ask: "Tap where it lands.",
-    none: "There's nobody beside it to throw right now.",
+    none: "There's nobody it can throw or pull right now.",
     on: "way",
     brings: false,
     starts: { reach: "next", every: 3, pieces: ["P"], far: 3 },
@@ -288,6 +297,8 @@ export const TRAITS: Record<Trait, { label: string; starts: Omit<Power, "does"> 
   mirror: { label: "A piece mirrors it", starts: { reach: "next", every: 1, pieces: [SELF] } },
   boost: { label: "Strengthens the pieces beside it", starts: { reach: "next", every: 1, gain: "far" } },
   door: { label: "Your own pieces go past it", starts: { reach: "next", every: 1 } },
+  burst: { label: "Blows up when it's taken", starts: { reach: "next", every: 1, hits: "blast" } },
+  again: { label: "Goes again in the same turn", starts: { reach: "next", every: 1, when: "take", only: "take" } },
 };
 export const isTrait = (does: Power["does"]): does is Trait => does in TRAITS;
 /** An ability that is used on purpose. */
@@ -335,6 +346,10 @@ export const picksReach = (does: PowerAction) => POWERS[does].on !== "around";
 export const FROZEN_FOR = 2;
 export const SHIELDED_FOR = 2;
 
+/** The most turns something can be set to stay frozen or shielded, and the most squares a throw or a castle goes. */
+export const MAX_TURNS = 6;
+export const MAX_FAR = 8;
+
 const whole = (n: unknown, from: number, to: number) => Number.isInteger(n) && (n as number) >= from && (n as number) <= to;
 /** The furthest a fire can be set to reach. No number at all is any distance. */
 export const MAX_RANGE = 15;
@@ -352,10 +367,15 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "become":
     case "grow":
     case "leave": return names && !p.when ? p : undefined;
-    case "castle": return whole(p.far, 1, 3) && !p.when ? p : undefined;
-    case "throw": return whole(p.far, 1, 3) && !p.when ? p : undefined;
+    case "castle":
+    case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) ? p : undefined;
+    case "swap": return p.whose !== "self" ? p : undefined;
+    case "freeze":
+    case "shield": return p.turns === undefined || whole(p.turns, 1, MAX_TURNS) ? p : undefined;
+    case "burst": return ["one", "blast"].includes(p.hits!) && !p.when ? p : undefined;
+    case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") ? p : undefined;
     case "fire":
-      return ["orth", "diag", "all", "any", ...Object.keys(FIRE_WAYS)].includes(p.dir!) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
+      return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
     case "boost": return ["far", "shot", "front"].includes(p.gain!) ? p : undefined;
     default: return p;
   }
@@ -363,6 +383,15 @@ export function knownPower(p: Power | undefined): Power | undefined {
 /** Their places among the eight squares around a piece: left, right, behind, ahead, then the
  *  corners, behind left, behind right, ahead left and ahead right. */
 export const FIRE_WAYS: Record<FireWay, number[]> = { fwd: [3], back: [2], side: [0, 1], fdiag: [6, 7], bdiag: [4, 5] };
+/** Those places by the direction as the piece maker calls it, N being ahead. */
+const PLACES = ["W", "E", "S", "N", "SW", "SE", "NW", "NE"];
+/** Where a fire that doesn't go straight, slanted or every way goes, as places around the piece. */
+export function fireDirs(dir: string | undefined): number[] | undefined {
+  if (!dir) return undefined;
+  if (dir in FIRE_WAYS) return FIRE_WAYS[dir as FireWay];
+  const all = dir.split(",").map((d) => PLACES.indexOf(d));
+  return all.includes(-1) || new Set(all).size < all.length ? undefined : all;
+}
 const WHENS = { take: 1, before: 1, after: 1 };
 
 const listed = new WeakMap<PieceDef, Power[]>();
@@ -436,7 +465,9 @@ export const withWaitAt = (piece: Piece, i: number, wait: number): Piece => {
 };
 
 /** What an ability starts with on a new piece. "Every 5 turns" is first ready on its owner's fifth turn. */
-export const freshOf = (p: Power) => (isAction(p) && !p.times && p.every > 1 ? p.every - 1 : 0);
+export const freshOf = (p: Power) => ((isAction(p) || p.does === "again") && !p.times && p.every > 1 ? p.every - 1 : 0);
+/** Goes on taking for as long as there is something to take. */
+export const goesOn = (p: Power | undefined) => p?.does === "again" && p.only === "take" && p.every === 1 && !p.times;
 /** What it goes to once it's used, from what it stood at. */
 export const usedOf = (p: Power, was = 0) =>
   p.times ? (was < -1 ? was + 1 : p.times > 1 ? -p.times : -1) : p.every === 0 ? -1 : p.every - 1;
@@ -473,12 +504,12 @@ const forTurns = (n: number) => (n === 1 ? "for one more turn" : `for ${n} turns
 export function readyLine(piece: Piece, def: PieceDef | undefined): string | null {
   if (piece.frozen) return `Frozen ${forTurns(piece.frozen)}`;
   if (piece.shield) return `Shielded ${forTurns(piece.shield)}`;
-  const own = abilitiesOf(def).flatMap((p, i) => (isAction(p) && !isSteady(p) ? [{ p, wait: waitAt(piece, i) }] : []));
+  const own = abilitiesOf(def).flatMap((p, i) => ((isAction(p) && !isSteady(p)) || (p.does === "again" && (p.every !== 1 || p.times)) ? [{ p, wait: waitAt(piece, i) }] : []));
   if (!own.length) return null;
   if (piece.raisedOnce) return "No power, because it was brought in";
   const say = (name: string, wait: number) =>
     wait === 0 || wait < -1 ? `${name} ready${wait < -1 ? `, ${-wait - 1} left` : ""}` : wait < 0 ? `${name} used` : wait === 1 ? `${name} ready next turn` : `${name} ready in ${wait} turns`;
-  return own.length === 1 ? say("Power", own[0].wait) : own.map(({ p, wait }) => say(POWERS[p.does].button, wait)).join(". ");
+  return own.length === 1 ? say("Power", own[0].wait) : own.map(({ p, wait }) => say(isAction(p) ? POWERS[p.does].button : "Extra move", wait)).join(". ");
 }
 
 /** The lost pieces of a side that a power can bring back, one entry for each piece. */

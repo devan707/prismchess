@@ -16,6 +16,8 @@ import { askStockfish } from "@/game/chess/look-back";
 import { factsInWords, piecesInWords, plainReview } from "@/game/ai/coach-facts";
 import type { LookBack, Moment } from "@/game/ai/look-back";
 import { loadPlaybook, resetPlaybook, type Playbook } from "@/game/ai/playbook";
+import { usePaid } from "@/components/pieces/maker/Paid";
+import { SHARDS, type Chest } from "@/lib/shards";
 import { BoardMarks } from "@/components/chess/review/BoardMarks";
 import { initialStateFromDesign, replayMoves } from "@/game/rules";
 import { loadCurrentMeta } from "@/game/design";
@@ -79,7 +81,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     : outcome === "aiLost" ? `The player (${humanColor === "w" ? "White" : "Black"}) won.`
     : outcome === "draw" ? "A draw." : "The game wasn't finished.";
 
-  const runReview = async (found: LookBack, userMessage?: string) => {
+  const runReview = async (found: LookBack, onChest: (c: Chest) => void, userMessage?: string) => {
     setError(null);
     setLoading(true);
     try {
@@ -95,8 +97,11 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
           userMessage,
         },
       });
+      if (result.chest) onChest(result.chest);
       if (!result.ok) {
         setError(result.error);
+        // Their words are still there to send again.
+        if (userMessage) setInput((now) => now || userMessage.replace(/^\[Viewing [^\]]*\]\n/, ""));
         return;
       }
       setTurns((prev) => [
@@ -111,7 +116,8 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     }
   };
 
-  // When it opens: the computer looks back over the game first, then the coach explains what it found.
+  // When it opens, the computer looks back over the game. That runs on this device and is free. The
+  // coach explains what it found when the player asks for it.
   useEffect(() => {
     if (!open) { initRef.current = false; return; }
     if (initRef.current) return;
@@ -131,7 +137,6 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
         if (stop.signal.aborted) return;
         setLook(found);
         if (found.turning) show(found.turning, false);
-        void runReview(found);
       })
       .catch(() => { if (!stop.signal.aborted) setError("The computer couldn't look back over this game. You can still step through it."); });
     return () => { stop.abort(); initRef.current = false; };
@@ -142,7 +147,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [turns, loading]);
 
-  const onSend = async () => {
+  const onSend = async (onChest: (c: Chest) => void) => {
     const text = input.trim();
     if (!text || loading || !look) return;
     // Tag feedback with the move the user is currently viewing so the coach knows what they mean.
@@ -150,7 +155,7 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
       ? `[Viewing move ${viewIndex}: ${currentMoveLabel}]\n${text}`
       : text;
     setInput("");
-    await runReview(look, tagged);
+    await runReview(look, onChest, tagged);
   };
 
   const onReset = async () => {
@@ -325,28 +330,56 @@ export function PostGameAnalysis({ open, onOpenChange, state, design, aiColor, h
               )}
             </div>
 
-            <div className="border-t p-3 flex gap-2 items-end">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  currentMoveLabel
-                    ? `Ask about move ${viewIndex}, or the whole game`
-                    : "Ask about the game, like 'Why was that better?'"
-                }
-                className="min-h-[60px] max-h-32 resize-none text-sm"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void onSend(); }
-                }}
-                disabled={loading || !look}
+            {open && look && (
+              <CoachBar
+                input={input}
+                onInput={setInput}
+                loading={loading}
+                begun={turns.length > 0}
+                hint={currentMoveLabel ? `Ask about move ${viewIndex}, or the whole game` : "Ask about the game, like 'Why was that better?'"}
+                onStart={(onChest) => void runReview(look, onChest)}
+                onSend={(onChest) => void onSend(onChest)}
               />
-              <Button onClick={onSend} disabled={loading || !look || !input.trim()} size="icon" aria-label="Ask">
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              </Button>
-            </div>
+            )}
           </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The coach talks when he's asked, and each answer takes a few shards. What the computer found itself is free. */
+function CoachBar({ input, onInput, loading, begun, hint, onStart, onSend }: {
+  input: string; onInput: (text: string) => void; loading: boolean; begun: boolean; hint: string;
+  onStart: (onChest: (c: Chest) => void) => void; onSend: (onChest: (c: Chest) => void) => void;
+}) {
+  const paid = usePaid(SHARDS.coach, "The coach can talk your games through with you.");
+  const send = () => { if (input.trim() && !loading && !paid.short && paid.begin()) onSend(paid.setChest); };
+  return (
+    <div className="space-y-2 border-t p-3">
+      {!begun && (
+        <Button type="button" variant="outline" className="h-11 w-full" disabled={loading || paid.short} onClick={() => { if (paid.begin()) onStart(paid.setChest); }}>
+          <Brain className="h-4 w-4" /> Have the coach talk me through it
+        </Button>
+      )}
+      <div className="flex items-end gap-2">
+        <Textarea
+          value={input}
+          onChange={(e) => onInput(e.target.value)}
+          aria-label="Ask the coach"
+          placeholder={hint}
+          className="min-h-[60px] max-h-32 resize-none text-sm"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+          }}
+          disabled={loading}
+        />
+        <Button onClick={send} disabled={loading || !input.trim() || paid.short} size="icon" className="h-11 w-11" aria-label="Ask">
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+        </Button>
+      </div>
+      {paid.note && <p className="text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+      {paid.sheet}
+    </div>
   );
 }
