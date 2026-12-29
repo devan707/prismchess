@@ -328,6 +328,8 @@ export interface PieceType {
   runs: boolean;
   /** Shares its life with another one: see `sharesLife`. The ways are those of the other one, in a mirror. */
   shares: boolean;
+  /** Nothing about it but the squares it hits from where it stands: no facing, no size, no twin, nothing that rests or fires. */
+  simple: boolean;
   twin: ByWay<Pattern[]>;
   value: number;
 }
@@ -550,7 +552,10 @@ export class Rules {
     this.hasReturn = some((p) => p.kind === K_PRETURN);
     if (some((p) => !!p.p.fell)) this.hasNecro = true;
     this.counts = some((p) => !!this.turns || p.fresh !== 0 || !!p.p.times || p.p.every !== 1 || p.p.when === "before" || p.kind === K_PFREEZE || p.kind === K_PSHIELD);
+    for (const t of this.types) t.simple = !t.big && !t.shares && !t.slow && !t.def.faces && !t.steady.length && !t.dashes.length && t.special !== S_SHADOW && t.special !== S_TWIN;
     this.hasBreaks = this.types.some((t) => t.breaks > 0);
+    // A gate lets its own side by, and that takes a closer look.
+    if (this.types.some((t) => t.door)) for (const t of this.types) t.simple = false;
     this.hasBoost = this.types.some((t) => t.boosts.length > 0);
     if (this.hasBoost) for (const t of this.types) if (t.shots && !t.big) t.further = this.byWay(t, (way) => this.shotsFor(t.def, way, true)!);
     this.hasLeave = this.types.some((t) => t.leave >= 0);
@@ -896,6 +901,7 @@ export class Rules {
       multi: false,
       overs: false,
       shares: sharesLife(def),
+      simple: false,
       twin: [],
       runs: [...(def.options ?? []), ...dashesOf(def).flatMap(({ p }) => p.options!)].some((x) => x.steps.some((st) => st.hop === "run")),
       // The search weighs the power by itself, since it can be ready or used up.
@@ -2957,6 +2963,17 @@ export class Position {
       code = bd[from],
       T = R.types[typeOf(code)];
     if (code & FROZEN_BITS) return false;
+    if (T.simple) {
+      const h = T.hit[HOME[code & 1]][from * R.N + s];
+      if (h === 0) return false;
+      if (h > 1) {
+        const [dr, dc] = T.units[h - 2], step = dr * R.cols + dc;
+        let q = from + step;
+        while (q !== s && !bd[q]) q += step;
+        if (q !== s) return false;
+      }
+      return !(this.auraList.length && T.flips && !(this.aura[from] & (1 << (code & 1))) && this.crosses(from, s, code & 1));
+    }
     if (T.big) return this.bigHits(from, s, code, T);
     if (T.special === S_SHADOW || T.special === S_TWIN) return this.linkHit(from, s, code, T);
     let ok = false;
