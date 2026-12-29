@@ -565,7 +565,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             said={said}
             lines={lines}
             onAnswer={(i, part, v) => set({ lines: lines.map((x, k) => (k === i ? setPart(x, part, v) : x)) })}
-            onUndo={before ? () => { setF(before); setBefore(null); setSaid(null); } : undefined}
+            onUndo={before ? () => { setOpen(null); setF(before); setBefore(null); setSaid(null); } : undefined}
           />
         )}
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
