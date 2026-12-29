@@ -429,7 +429,9 @@ export const withAsks = (s: Spell, text: string): Spell => {
 function change(t: string, was: Was, name: string | undefined, missing: string | undefined): Spell | null {
   let lines = was.lines;
   const same = { name: name ?? undefined, structure: was.structure };
-  const off = /\b(remove|delete|without|take (away|off)|get rid of|no more|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b/.test(t);
+  // "Without room", "drop them off", "don't leave anyone behind": nothing goes unless they name the ability, or only say "drop it".
+  const less = t.match(/\b(?:without|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b([^.,;]*)/)?.[1];
+  const off = /\b(remove|delete|take (away|off)|get rid of|no more)\b/.test(t) || (less !== undefined && (!!abilitiesIn(less).length || /^\s*(?:it|that|this|the ability)?\s*$/.test(less)));
   if (was.structure) {
     const does = stillIn(t);
     if (!does) return name ? { ...same, lines } : missing ? { ...same, lines, missing } : null;
