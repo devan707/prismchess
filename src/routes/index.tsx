@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { WhatsNewCard } from "@/components/announcements/WhatsNewCard";
 import { GameCover } from "@/components/GameCover";
 import { AddToHomeScreenCard } from "@/components/home/AddToHomeScreen";
+import { ChestCard } from "@/components/home/ChestCard";
 import { ComeBack } from "@/components/home/ComeBack";
 import { Doors } from "@/components/home/Doors";
 import { GetStarted } from "@/components/home/GetStarted";
@@ -126,6 +127,8 @@ function Home() {
   const signature = <SignatureGames shared={(discovery?.featured ?? []).filter((g) => g !== special)} />;
   // Near the top on purpose: sharing a game puts it where everyone lands.
   const players = !noGames && <NewGames newest={discovery?.newest ?? null} popular={discovery?.popular ?? []} />;
+  // Under what players made, which it helps pay for.
+  const chest = <ChestCard player={account === "player"} />;
   const soon = <ComingSoon3D signedIn={account === "player"} />;
 
   return (
@@ -148,6 +151,7 @@ function Home() {
           {newHere && !stepsShown && <FirstPieceCard />}
           {spotlight}
           {players}
+          {chest}
           <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
           <ComeBack player={account === "unknown" ? null : account === "player"} />
@@ -173,6 +177,7 @@ function Home() {
           </div>
           {spotlight}
           {players}
+          {chest}
           <WhatsNewCard />
           {!special && <Featured title="Featured game" game={next.game} />}
           <Latest />
