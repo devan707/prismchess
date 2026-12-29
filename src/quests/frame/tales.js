@@ -99,6 +99,8 @@ export const TALES = {
   "the-road": {
     start: [{ pic: "road", lines: [["princess", "My father took this road."], ["warrior", "Then so do we. Stay in the light."]] }],
     shield: [{ pic: "shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell. I'm getting it back."]] }],
+    // Comes when the Warrior steps on his shield. Waits for its picture:
+    // found: [{ pic: "road-shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell."]] }],
     late: [{ pic: "late", lines: [["wizard", "A hawk brought me your message."], ["princess", "My hawk found you."], ["warrior", "You're late."], ["wizard", "I know."]] }],
     won: [{ pic: "across", lines: [["princess", "Will they come after us?"], ["wizard", "Not tonight. Make a fire."], ["warrior", "Good. There's something I have to tell you both."]] }],
   },
