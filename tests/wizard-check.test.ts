@@ -410,3 +410,17 @@ describe("what's missing is something they asked for", () => {
     expect((await makePiece({ text: "an invisible king for me" }, a.ask, a.look))!.made.spell!.missing).toBe("can't be seen");
   });
 });
+
+test("normal chess is what they start from, and never what's missing", async () => {
+  const text = "normal chess but the rooks can shoot 3 squares", rook = { id: "A", name: "Sniper Rook", lines: [{ k: "own", v: { does: "both", far: "any", dir: "orth" } }, { k: "attack", v: { when: "turn", hit: "one", dir: "orth", far: "1-3", often: "1" } }] };
+  const said = gameAsAnswer(buildDefaultDesign(), "Sniper Rook Chess") as { pieces?: unknown[] };
+  for (const parts of [[["normal chess", "nothing"], ["the rooks can shoot 3 squares", "pieces"]], [["a regular game of chess", "nothing"]]]) {
+    const a = him([{ ...said, pieces: [rook], parts }], [{ wrong: [{ wish: "normal chess", now: "some of it is different" }] }]);
+    const got = await makeGame({ text }, a.ask, a.look);
+    expect(got!.made.missing).toBeUndefined();
+    expect(a.asked).toHaveLength(1);
+  }
+  // What's more than that still counts.
+  const b = him([{ ...said, parts: [["normal chess with a third player", "nothing"]] }], [{ wrong: [] }]);
+  expect((await makeGame({ text: "normal chess with a third player" }, b.ask, b.look))!.made.missing).toBe("normal chess with a third player");
+});

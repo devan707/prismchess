@@ -84,12 +84,14 @@ export const partsWords = (by: string) => `"parts": every whole thing the wish a
 /** That part is there already: hitting a piece and everything beside it is what an explosion is. */
 export const blasts = (part: string, lines: Line[]) => lines.some((l) => l.k === "attack" && l.v.hit === "blast" && l.v.when !== "hit")
   && /\b(next to|beside|around|surround\w*|adjacent|nearby|explo\w*|blow\w*|blast\w*)\b/i.test(part) && !/\b(taken|captured|dies|dead|destroyed|own|my|mine|friend\w*|kings?|[2-9]|two|three|four|five)\b/i.test(part);
+/** Chess as it is, which they start from: it can't be missing. "Normal chess but the rooks can shoot." */
+export const plainChess = (part: string) => /^(?:(?:just|it'?s|its|a|the|like|playing|play)\s+)*(?:normal|regular|standard|classic(?:al)?|usual|ordinary|basic)\s+(?:game\s+of\s+)?chess(?:\s+(?:game|board|rules|set ?up))?[\s.,!]*$/i.test(part.trim());
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 export function undone(raw: unknown, lines: Line[] = []): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
     // His own question goes along with an answer in their words. That's no part of a wish.
-    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !/^(?:(?:ok(?:ay)?|yes|yeah|sure)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it))[\s.!]*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !/^(?:(?:ok(?:ay)?|yes|yeah|sure)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it))[\s.!]*$/i.test(part.trim()) && !blasts(part, lines) && !plainChess(part) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
