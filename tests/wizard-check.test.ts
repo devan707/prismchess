@@ -36,6 +36,10 @@ describe("he looks at what he made", () => {
     expect(doubts("4 squares and not 2 squares", spell({ k: "own", v: { far: "x4", dir: "all" } }))).toEqual([]);
     expect(doubts("jumps 2 squares and 1 to the side", spell({ k: "own", v: { far: "L" } }))).toEqual([]);
   });
+  test("the question he asked before isn't held against him", () => {
+    expect(wrongFrom({ wrong: [{ wish: "When it attacks, how long does it rest?", now: "every 5 turns" }, { wish: "a sword", now: "" }] })).toEqual([{ wish: "a sword", now: "" }]);
+    expect(doubts("How long does it rest? It freezes one every 4 turns", spell(KING, { k: "magic", v: { does: "freeze", often: "5" } }))).toMatchObject([{ wish: "It freezes one every 4 turns" }]);
+  });
   test("he puts it right once, and a right one is left alone", async () => {
     const a = him([{ name: "Bouncy Ball", lines: [KING, PORT] }, { name: "Bouncy Ball", lines: [KING], parts: [[BALL, "nothing"]] }]);
     const got = await makePiece({ text: BALL }, a.ask, a.look);
@@ -126,6 +130,10 @@ describe("he remembers", () => {
     expect(await makePiece({ text: "can it fly?", was: now, past }, c.ask, c.look)).toEqual({ made: { spell: null, say: "No, nothing flies here." }, free: true });
     const d = him([{ lines: now.lines, parts: [["roll dice", "nothing"]], say: "No dice here." }]);
     expect((await makePiece({ text: "roll dice", was: now, past }, d.ask, d.look))!.made).toMatchObject({ say: "No dice here.", spell: { missing: "roll dice" } });
+    // Nor does he change something else in its place.
+    const e = him([{ lines: [KING], parts: [["how long does it rest?", "nothing"], ["move in a spiral, forever", "nothing"]] }]);
+    const queen = { structure: false, lines: spell(QUEEN).lines };
+    expect(await makePiece({ text: "move in a spiral, forever", was: queen }, e.ask, null)).toMatchObject({ made: { spell: { lines: queen.lines, missing: "move in a spiral, forever" } }, free: true });
     // It can't be done and nothing changed, so it costs nothing either.
     expect((await makePiece({ text: "roll dice", was: now, past }, him([{ lines: now.lines, parts: [["roll dice", "nothing"]] }]).ask, null))!.free).toBe(true);
     // Rude: no piece and nothing said.
