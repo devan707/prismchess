@@ -323,4 +323,27 @@ describe("what 100 new wishes found", () => {
     expect(of("grenades that blow up everything next to it", KING, { k: "attack", v: { hit: "blast" } })).toEqual([]);
     expect(of("a bomb that explodes", KING, { k: "attack", v: { hit: "self" } })).toEqual([]);
   });
+  test("a second try that loses something is no better", async () => {
+    const SHOT = { k: "attack", v: { when: "turn", hit: "one", dir: "orth", far: "2-4" } };
+    const right = [KING, SHOT, { k: "attack", v: { when: "turn", hit: "one", far: "board", often: "0" } }];
+    const a = him([{ lines: right }, { lines: [KING, SHOT, { k: "attack", v: { when: "turn", hit: "pick", far: "board", often: "0" } }] }], [{ wrong: [{ wish: "any player on the board", now: "only an enemy" }] }]);
+    const got = (await makePiece({ text: "Once per game it can take any player on the board" }, a.ask, async (rules, p) => (rules.includes("looked again") ? { fair: [] } : a.look(rules, p))))!.made.spell!;
+    expect(got.lines).toHaveLength(3);
+    expect(got.missing).toBeUndefined();
+  });
+  test("a rider, a rest, a checkers piece and a ghost", async () => {
+    expect(doubts("a unicorn that moves like a knight again and again", spell({ k: "own", v: { far: "LL" } }))).toEqual([]);
+    expect(doubts("has to rest 2 turns after moving", spell({ k: "own", v: { far: "any", when: "3" } }))).toEqual([]);
+    expect(doubts("a checkers piece", spell({ k: "own", v: { far: "1", dir: "fdiag" } }))).toHaveLength(1);
+    expect(doubts("a checkers piece", spell({ k: "own", v: { does: "move", far: "1", dir: "fdiag" } }, { k: "own", v: { does: "take", far: "2", dir: "fdiag", jump: "take" } }))).toEqual([]);
+    const never = { k: "fall", v: { how: "never" } }, far = { k: "own", v: { far: "any", dir: "all", jump: "yes" } };
+    const a = him([{ lines: [KING, never] }, { lines: [far, never] }], [{ wrong: [{ wish: "cant be captured", now: "it can" }] }, { wrong: [{ wish: "walk through pieces", now: "1 square" }] }]);
+    const got = (await makePiece({ text: "ghost who can walk through pieces and cant be captured" }, a.ask, a.look))!.made.spell!;
+    expect(got.lines[0].v.far).toBe("any");
+    expect(got.missing).toContain("can't be captured");
+  });
+  test("no en passant and regardless are nothing that's missing", () => {
+    expect(checkSpell({ lines: [KING], parts: [["Cannot perform en passant captures", "nothing"], ["regardless of whether it demoted", "nothing"]] })!.missing).toBeUndefined();
+    expect(checkSpell({ lines: [KING], parts: [["let it take en passant", "nothing"]] })!.missing).toBe("let it take en passant");
+  });
 });

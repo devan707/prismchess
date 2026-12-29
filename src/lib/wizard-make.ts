@@ -81,6 +81,8 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
     look: async (s) => (saysLittle(both(text, fix)) ? [] : seen(look, "piece", readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }), (w) => !blasts(w.wish, s.lines))),
     again: async (wrong) => {
       const second = theirWords(await ask(againAsk(wish, answer, pieceInWords(first), wrong)), wrong), spell = read(second);
+      // Something of it can't be done with the rest, and it was all there before: then the first one is what he's got.
+      if (spell && whole.has(plain(first.lines)) && !whole.has(plain(spell.lines))) return first;
       return spell && { ...spell, told: sayFrom(second) };
     },
     stands: (s, wrong) => (plain(s.lines) === plain(first.lines) && whole.has(plain(s.lines)) ? stays(look, "piece", readerAsk(both(text, fix), pieceInWords(s), { shows: showsIn(s) }), wrong) : null),

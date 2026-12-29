@@ -69,7 +69,7 @@ const LIKE: Record<string, [string, string]> = { queen: ["any", "all"], rook: ["
 const digits = (t: string) => t.toLowerCase().replace(/\b(two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|third|fourth|fifth)\b/g, (w) => String(COUNT[w]));
 /** Whether one of its ways to move, or a few together, go where that piece goes. */
 function goesLike(lines: Line[], [far, dir]: [string, string]): boolean {
-  const its = lines.filter((l) => isWay(l) && l.v.far === far);
+  const its = lines.filter((l) => isWay(l) && (l.v.far === far || (far === "L" && l.v.far === "LL")));
   return far === "L" ? its.length > 0 : dirsOf(dir).every((d) => its.some((l) => dirsOf(l.v.dir ?? "all").includes(d)));
 }
 /** Words that may well mean that something goes. */
@@ -105,11 +105,15 @@ export function doubts(wish: string, s: Spell, was: Line[] = []): Wrong[] {
   // What it throws goes off, and not the one who throws it.
   if (/\b(grenades?|rockets?|missiles?|fireballs?|cannonballs?)\b|\b(?:throw|shoot|launch|toss|drop)\w* [^.;\n]{0,16}\b(?:bombs?|dynamite|explosives?)\b/.test(t) && !/\b(itself|suicid\w*|self)\b/.test(t) && s.lines.some((l) => l.k === "attack" && l.v.hit === "self" && l.v.when !== "hit" && fresh(l)))
     out.push({ wish: part(/\b(grenade|rocket|missile|fireball|cannonball|bomb|dynamite|explosive)/), now: `it blows itself up. What it throws or shoots is "hit" "blast": the enemy it hits, and everything beside that` });
+  const checkers = /\b(checkers|draughts)\b/;
+  if (!was.length && checkers.test(t) && !s.lines.some((l) => isWay(l) && l.v.jump === "take")) out.push({ wish: part(checkers), now: `it doesn't take by jumping over. A checkers piece has {"k":"own","v":{"does":"move","far":"1","dir":"fdiag"}} and {"k":"own","v":{"does":"take","far":"2","dir":"fdiag","jump":"take"}}` });
   // Every number of turns and squares is somewhere in it.
   const has = new Set(s.lines.flatMap((l) => [...Object.entries(l.v).flatMap(([p, v]) => (p === "who" || p === "what" || p === "into" ? [] : v.match(/\d+/g) ?? [])), ...(l.steps ?? []).map((x) => String(x.distance))]));
   if (s.lines.some((l) => l.v.reach === "near" || l.v.far === "near")) has.add("3");
   for (const m of t.matchAll(/(\bnot |\binstead of |\brather than |\bfrom )?\b(\d+)(?:st|nd|rd|th)? (turns?|rounds?|moves|squares?|spaces?|tiles?)\b/g)) {
     const n = m[2], turns = /^(turn|round|move)/.test(m[3]);
+    // Resting 2 turns in between is every 3 turns.
+    if (turns && has.has(String(+n + 1)) && new RegExp(`\\b(?:rests?|waits?|cool\\w*|recharg\\w*|recover\\w*)\\b[^.?;\\n]{0,14}\\b${n} ${m[3]}`).test(t)) continue;
     if (m[1] || +n < 2 || has.has(n) || said.includes(n) || (!turns && s.lines.some((l) => l.v.far?.startsWith("L") || l.k === "path"))) continue;
     out.push({ wish: part(new RegExp(`\\b${n}(?:st|nd|rd|th)? ${m[3]}`)), now: `nothing in it says ${n} ${m[3]}` });
   }
@@ -223,16 +227,20 @@ export async function lookedOver<T extends { missing?: string }>(first: T, { sur
     const all = async (x: T) => [...(sure?.(x) ?? []).filter((w) => w.sure), ...(await look(x))];
     const second = await again(wrong);
     const left = second && !seen.length ? stands?.(second, wrong) : null;
-    if (left) { made = second!; wrong = await left; }
-    const then = second && made !== second && (await all(second));
+    if (left) wrong = await left;
+    const then = second && !left && (await all(second));
     // It has to be better for it. When it isn't, the first one stays.
     if (then && then.length < wrong.length) { made = second; wrong = then; }
     // Code only wonders. When he left it as it was, the second look decides.
-    else if (seen.length) wrong = await all(first);
+    else if (seen.length) {
+      wrong = await all(first);
+      // As good either way, and what the code wondered about is put right.
+      if (then && then.length <= wrong.length && !sure?.(second).length) { made = second; wrong = then; }
+    }
   } catch { /* No time left, or no answer. What was wrong then still is. */ }
   const said = made.missing ? [made.missing] : [];
   for (const { wish } of wrong) if (!said.some((s) => alike(s, wish))) said.push(wish);
   return said.length ? { ...made, missing: said.join(", ").slice(0, 300) } : made;
 }
 /** One says what the other says. */
-export const alike = (a: string, b: string) => { const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()); return x.includes(y) || y.includes(x); };
+export const alike = (a: string, b: string) => { const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim()); return x.includes(y) || y.includes(x); };
