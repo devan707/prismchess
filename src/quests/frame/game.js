@@ -446,7 +446,7 @@ function idleParts() {
   if (part === "road") return `Follow the road${light}`;
   if (part === "men") {
     if (men.length) return fire ? "The brush is burning!" : !hinted() ? "The skeletons are coming" : men.some(x => G.fire[x.s] === 201) ? "They're in the brush. Pick your moment" : "Keep the hounds off your Archer. The torch is hers";
-    return D.THINGS.some((t, i) => t.ashes && !D.has(G, i) && !D.hidden(G, i)) ? "Something shines in the ashes" : D.hounds(G).length ? "Hounds behind you!" : "The way is clear. On to the last torch, both of you";
+    return D.THINGS.some((t, i) => t.ashes && !D.has(G, i) && !D.hidden(G, i)) ? "Something shines in the ashes" : D.hounds(G).length ? D.hounds(G).some(x => rowOf(x.s) < Math.min(rowOf(who(D.WAR)), rowOf(who(D.ARC)))) ? D.hounds(G).length > 1 ? "Hounds in front and behind!" : "A hound is coming at you!" : "Hounds behind you!" : "The way is clear. On to the last torch, both of you";
   }
   return most ? hinted() ? `The bridge is broken. Kill what you can while there's light. ${turnsOf(most)}` : `The bridge is broken${light}` : D.night(G) > FLOOR().hunt.parts[D.part(G)].rounds ? "They're all around you" : "It's dark. Hold on!";
 }
