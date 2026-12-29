@@ -248,12 +248,17 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   // ── What's open, and every change ──
   const [open, setOpen] = useState<{ i: number; part: string } | null>(null);
+  /** A new piece that moves like none of the six: how far it goes is asked next. */
+  const [unlike, setUnlike] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addingWay, setAddingWay] = useState(false);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
   const [before, setBefore] = useState<PieceFields | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The Wizard has helped with it, so he's by his answer on top. */
+  const [asked, setAsked] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
   useEffect(() => { setIdeas(freshIdeas()); }, []);
   const [credits, setCredits] = useCredits();
@@ -271,7 +276,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
     if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
-      title: from === SCRATCH ? "Start from a blank piece?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
+      title: from === SCRATCH ? "Start with no moves?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     set({ structure: false, from, lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
@@ -312,6 +317,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     }
     setBusy(true);
     setOpen(null);
+    if (begun) {
+      setAsked(true);
+      // His answer is at the top, on the page and inside a game.
+      requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    }
     try {
       const idea = begun ? undefined : ideaFor(text);
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
@@ -325,7 +335,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         spell ??= readWish(text, was);
       }
       if (!spell && resting) {
-        setSaid({ you: text, title: "The Wizard is resting until tomorrow", line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just below." });
+        setSaid({ you: text, title: "The Wizard is resting until tomorrow", line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just above." });
         return;
       }
       if (!spell) {
@@ -351,12 +361,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         you: text,
         title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named || "piece"}`,
         line: spell.missing ? (onUse ? "Here's the closest I can make." : "Here's the closest I can make. I'll pass your wish on when you save it.")
-          : about ? `${plainLine(about, { name: named })} How long should it rest?`
+          : about ? `${plainLine(about, { name: named })} ${partOf(about, spell.ask!.part)?.ask ?? ""}`.trim()
           : resting ? "The Wizard is resting until tomorrow, so this is a simple guess. Tap any word to change it."
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : undefined) : "Try it. Tap any word to change it, or tell me.",
         ask: spell.ask,
       });
-      window.scrollTo({ top: 0, behavior: begun ? "smooth" : "auto" });
+      setAsked(true);
+      if (!begun) window.scrollTo({ top: 0 });
     } finally {
       setBusy(false);
     }
@@ -453,26 +464,23 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
 
   // ── The page ──
   const bar = useBar();
-  const startRow = (pick: (from: string) => void, on?: string, scratch = true) => (
-    <div role="group" aria-label={scratch ? "Start from" : "Moves like a"} className={cn("grid", scratch ? "grid-cols-7 gap-1 sm:gap-1.5" : "grid-cols-6 gap-1.5")}>
-      {scratch && (
-        <button type="button" aria-label="Start from a blank piece" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
-          <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm border border-dashed border-foreground/40"><Plus className="h-5 w-5" /></span>
-          Blank
-        </button>
-      )}
+  const startRow = (pick: (from: string) => void, on?: string, fresh = true) => (
+    <div role="group" aria-label={fresh ? "My custom piece moves most like a" : "Moves like a"} className="grid grid-cols-6 gap-1.5">
       {STARTS.map(([p, called]) => (
         <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col gap-1 px-0 py-1.5 text-xs">
           <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
           {called}
         </button>
       ))}
+      {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 mt-0.5 text-[0.95rem]">Nothing like these</button>}
     </div>
   );
-  const wizardFirst = !seed && !onUse && !begun;
+  const startHeading = (
+    <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
+  );
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
-    <section className={cn(CARD, "space-y-2.5 pb-3.5")}>
+    <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
       <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How far does it move?</h2>
       <div role="group" aria-label="How far does it move?" className="flex flex-wrap gap-2">
         {partOf(newLine("own"), "far")!.options!.filter((o) => !o.more || o.value === "steps").map((o) => (
@@ -488,8 +496,6 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
       {count && createPortal(count, bar!)}
-      {wizardFirst && <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} />}
-      <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or build it yourself</h3>
       <div role="group" aria-label="What are you making?" className="grid grid-cols-2 gap-2">
         {([[false, "Character", { from: "set", piece: "N" }], [true, "Structure", STILL_LOOKS.boost]] as const).map(([still, called, its]) => (
           <button key={called} type="button" className="pick text-[0.95rem]" aria-pressed={structure === still} onClick={() => set({ structure: still })}>
@@ -504,13 +510,22 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         </section>
       ) : (
         <section className="space-y-2">
-          <Heading title="Start from" line="then change anything" />
-          {startRow((p) => { if (p !== SCRATCH) void startFrom(p); }, SCRATCH)}
-          {howFar}
+          {startHeading}
+          {startRow((p) => { if (p === SCRATCH) { setUnlike(true); show("[data-how-far]"); } else void startFrom(p); }, unlike ? SCRATCH : undefined)}
+          {unlike && howFar}
         </section>
+      )}
+      {!onUse && (
+        <>
+          <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or let the Wizard make it</h3>
+          <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} />
+        </>
       )}
     </div>
   );
+
+  // Building by hand comes first, and he waits under it. Once he has helped, he's by his answer on top.
+  const tell = <WizardLine onWish={(t) => void wish(t)} busy={busy} />;
 
   const card = (i: number): ReactNode => (
     <AbilityCard
@@ -526,7 +541,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     />
   );
   return (
-    <div className="lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div ref={top} className="scroll-mt-40 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       {bar && !onUse && createPortal(<div className="flex items-center">{count}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       {/* The board stays in view while the words change. */}
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">
@@ -554,11 +569,11 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
           />
         )}
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
-        <WizardLine onWish={(t) => void wish(t)} busy={busy} />
+        {asked && tell}
 
         {!structure && !said && (
           <section className="space-y-2">
-            <Heading title="Start from" line="then change anything" />
+            {startHeading}
             {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
             {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
           </section>
@@ -567,7 +582,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
           <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, open && isWay(lines[open.i]) && "prism-edge")}>
-            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How it moves</h2>
+            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How it moves <span className="ml-auto font-sans text-sm font-normal tracking-normal text-muted-foreground">Tap a word to change it</span></h2>
             <div className="divide-y [&>*+*]:mt-1 [&>*+*]:pt-1">
               {ways.map((i) => (
                 <Way
@@ -605,6 +620,8 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         ) : abilities.length < MAX_ABILITIES && (
           <Button type="button" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
         ))}
+
+        {!asked && tell}
 
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
 
@@ -713,10 +730,6 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     </div>
   );
 }
-
-const Heading = ({ title, line }: { title: string; line: string }) => (
-  <div className="flex items-baseline gap-2.5"><h2 className="title-card">{title}</h2><p className="text-sm text-muted-foreground">{line}</p></div>
-);
 
 /** The place in the page's top bar, once it's there. */
 function useBar(): HTMLElement | null {
