@@ -4,7 +4,7 @@ import { MAX_ABILITIES, SELF } from "@/game/powers";
 import type { Line } from "@/game/sentences";
 import { ASK_WORDS } from "@/game/talk";
 import { stepsSaid } from "@/game/spell-extras";
-import { checkSpell, FX_WORDS, pieceNames, vocabulary, type Spell } from "@/game/wish";
+import { ANY_PIECE, checkSpell, FX_WORDS, PARTS_WORDS, pieceNames, vocabulary, type Spell } from "@/game/wish";
 import type { Chest } from "@/lib/shards";
 
 const LineIn = z.object({ k: z.string().max(12), v: z.record(z.string().max(12), z.string().max(400)) }).passthrough();
@@ -28,20 +28,24 @@ ${FX_WORDS}
 The pictures it can wear, "look": ${pictures}
 
 Answer with one JSON object and nothing else:
-{"name": a short name of one to three words, "structure": true or false, "lines": [{"k": kind, "v": {word: value}}], "look": for a new piece always the picture that comes closest, for one that's there the one they ask for, or null, "draw": what to draw when they ask for a look, or make a new piece, and no picture is really close, or null, "fx": {part: value} or null, "missing": the part of the wish that nothing in this answer does, in the player's own words, or null, "asks": [...]}
+{"name": a short name of one to three words, "structure": true or false, "lines": [{"k": kind, "v": {word: value}}], "look": for a new piece always the picture that comes closest, for one that's there the one they ask for, or null, "draw": what to draw in a few words when no picture shows the very thing they ask for, or null, "fx": {part: value} or null, "parts": [...], "asks": [...]}
+${PARTS_WORDS}
 ${ASK_WORDS}
 Rules:
 - Leave a word out of "v" to keep its usual value. Use only the values listed.
-- Do exactly what they asked and add no ability they didn't ask for. If they don't say how it moves, make it move like a King.
+- Do exactly what they asked and add no ability they didn't ask for, also not in place of one that no sentence can do. If they don't say how it moves, make it move like a King.
+- "does" is "both" unless they say it only moves or only takes. "Moves 2 squares" or "only 2 squares" is exactly 2, "x2". "Up to 2 squares" is "2".
 - Strong abilities rest: every 3 to 10 turns, or once a game, unless they say how often.
 - "Upon capture", "when capturing" and "after it captures" are when it takes a piece. "When captured" is when it's taken.
-- Several "own" lines together say things one can't: "2 squares but not sideways" is one line for each way it may go.
-- "Any piece" to become or to put down means all of the ids. "Any normal piece except a queen" is R,B,N,P.
-- "far" of an ability is how far away it works: the square it teleports to, the enemy it freezes, the square a new piece lands on. Teleporting moves the piece itself, never another one.
+- What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". The piece it took changes, "who" is "taken", only when they say so, or when it bites, infects or converts.
+- To bring back, revive or resurrect is "from" "lost". To summon, spawn or build is "from" "new".
+- Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares for each other way: fwd, back, diag.
+- "Any piece" to become or to put down is ${ANY_PIECE}. "Any normal piece except a queen" is R,B,N,P.
+- "far" of an ability is how far away it works: the square it teleports to, the enemy it freezes, the square a new piece lands on. "A 2 by 2 radius" is "1-2". Teleporting moves the piece itself, never another one. "Go to any square on the board" is teleporting with "far" "anywhere".
 - When it's taken it can leave one piece behind, not two.
 - To have copies that can make copies too, set "with" to "yes".
-- "missing" is only for what nothing in your answer does. Go through the wish once more: what a line, "look", "draw" or "fx" does is never missing, and neither is a wish that asks for nothing, such as "anything". If all of it is done, "missing" is null.
-- If no sentence can do a part of the wish, make the closest piece and put that part in "missing". Never pretend.
+- If no sentence can do a part of the wish, make the piece without it, and that part is done by "nothing". Never pretend: a bomb that blows up when it's taken isn't a wall that looks like a bomb.
+- A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
 - They want a new look but don't say which: pick one that suits the piece.
 - A clear wish needs no "asks". A wish that says little, such as "a bird", gets a fitting piece at once and two or three "asks" with answers that suit it.
 - When there is a piece already, change only what they ask and send all of its lines back. "look", "draw" and "fx" are null unless they ask about its picture, its animations or its sounds.

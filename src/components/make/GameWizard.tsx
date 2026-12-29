@@ -11,6 +11,7 @@ import { ask } from "@/components/ui/ask";
 import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
 import { gameAsksFrom, openGameAsks, type GameAsk } from "@/game/game-talk";
 import { checkGame, gameAsAnswer, looksPicked, STOCK, type GameSpell } from "@/game/game-wish";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import { dropOwn, isOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
@@ -25,8 +26,14 @@ import type { NotCast } from "@/lib/wizard.functions";
 function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}, picked: Record<string, string> = {}): Design {
   const had = new Set(was?.customPieces.map((d) => d.id)), on = new Set<string>(design.placements.map((p) => p.pieceId));
   const spare = STOCK.filter((id) => !on.has(id) && !["K", "G", "L", "Q", "R", "B", "N", "P"].includes(id));
+  // The game's own pieces can wear another picture, and keep what the player gave them.
+  const own = Object.entries(picked).flatMap(([id, name]) => {
+    const look = on.has(id) && PIECE_LIBRARY[id] && name !== PIECE_LIBRARY[id].name && !design.art?.looks?.[id] ? lookFor(name) : undefined;
+    return look && !(look.from === "set" && look.piece === id) ? [[id, look] as const] : [];
+  });
   return {
     ...design,
+    ...(own.length ? { art: { ...design.art, looks: { ...Object.fromEntries(own), ...design.art?.looks } } } : {}),
     customPieces: design.customPieces.map((d): PieceDef => (had.has(d.id) || d.look || d.imageUrl ? d
       : { ...d, look: looks[d.name] ?? lookFor(d.name) ?? lookFor(picked[d.name]) ?? { from: "set", piece: spare.shift() ?? "A" } })),
   };
