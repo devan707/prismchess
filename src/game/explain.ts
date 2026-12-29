@@ -52,7 +52,7 @@ function towards(dirs: Dir[], fixed = false): string {
 }
 
 export const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
-const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side" };
+const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side", "half-cw": "half a turn to the right", "half-ccw": "half a turn to the left", "any-half": "half a turn to either side" };
 
 /** 1, 2, 5 as "1, 2 or 5", and 4, 5, 6 as "4 to 6". */
 const distances = (all: number[]) => {
@@ -212,7 +212,7 @@ function waysOfOptions(all: MoveOption[], fixed: boolean): Way[] | null {
       if (ways) { out.push(...ways); continue; }
       // Part of an L, so the path itself says it best.
       if (fixed || o.steps.some((x) => x.direction.kind === "absolute" && !DIRS.includes(x.direction.dir as Dir) && o.steps.length < 2)) return null;
-      const path = o.steps.map((x) => `${count(x.distance as number)} ${x.direction.kind === "absolute" ? towards(each(x.direction.dir)) : TURN[x.direction.rel]}`);
+      const path = o.steps.map((x) => `${x.distance === "unlimited" ? "any distance" : `${x.each ? "up to " : ""}${count(x.distance)}`} ${x.direction.kind === "absolute" ? towards(each(x.direction.dir)) : TURN[x.direction.rel]}`);
       const clear = o.steps.filter((x) => !x.jumps).length;
       out.push({ kind: opt.kind, first, words: `${clear ? "goes" : "jumps"} ${path.join(", then ")}, ${!clear ? "over anything in between" : clear === o.steps.length ? "and pieces in the way block it" : "and pieces can block a part of it"}`, ...(o.again ? { again: true as const } : {}) });
     }

@@ -2,10 +2,12 @@
  * The boards in the piece maker, on the game's own rules: a small picture of what the sentence that is
  * open does, and a board to try the piece on where the other side stands still.
  */
+import { compileOption } from "./customMovement";
 import { legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "./moves";
-import { abilitiesOf, isAction, isSteady, SELF, TOOK, turnOlder, type Power } from "./powers";
+import { abilitiesOf, isAction, isSteady, MAX_RANGE, SELF, TOOK, turnOlder, type Power } from "./powers";
 import { applyMove, initialStateFromDesign } from "./rules";
 import { build, isAbility, isWay, powerFrom, type Line } from "./sentences";
+import { MAX_SIDE } from "./squares";
 import type { Color, Design, GameState, Move, MoveTarget, Piece, PieceDef, PieceId, Placement, Square } from "./types";
 
 export const TRY_SIZE = 7;
@@ -14,10 +16,21 @@ const ME: Square = { r: 1, c: 3 };
 const near = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
 export const at = (s: Square) => `${s.r},${s.c}`;
 
+/** What goes far needs a bigger board, or there would be nothing to see. */
+export function roomFor(def: PieceDef): number {
+  const ways = (def.options ?? []).map((o) => {
+    const [s] = o.steps, { leaps } = compileOption(o).spec;
+    if (o.steps.length < 2) return typeof s.distance === "number" && (s.exact || s.jumps) && !s.each ? s.distance : 0;
+    return Math.min(...(leaps ?? []).map((q) => Math.max(Math.abs(q.dr), Math.abs(q.dc))), MAX_RANGE);
+  });
+  const does = abilitiesOf(def).map((p) => (p.does === "castle" ? (p.far ?? 0) + 3 : p.min ?? 0));
+  return Math.min(MAX_SIDE, Math.max(TRY_SIZE, ...ways.map((n) => n + 2), ...does.map((n) => n + 2)));
+}
 function design(def: PieceDef, put: Put[], waiting = 0): Design {
+  const size = roomFor(def);
   const seen = new Map<string, Placement>();
   for (const [pieceId, color, r, c] of put) seen.set(`${r},${c}`, { pieceId, color, r, c });
-  return { rows: TRY_SIZE, cols: TRY_SIZE, placements: [...seen.values()], reserves: { w: waiting ? { [def.id]: waiting } : {}, b: {} }, customPieces: [def] };
+  return { rows: size, cols: size, placements: [...seen.values()], reserves: { w: waiting ? { [def.id]: waiting } : {}, b: {} }, customPieces: [def] };
 }
 /** Every ability is ready from the start here, so nobody has to wait to see it. */
 function ready(state: GameState): GameState {
@@ -49,13 +62,19 @@ export function tryState(def: PieceDef): GameState {
   put.push([me, "w", 1, 3], ["P", "b", 3, 3], ["R", "b", 5, 3], ["N", "b", 6, 3], ["P", "b", 2, 1], ["N", "b", 4, 6], ["P", "b", 1, 6], ["N", "w", 0, 1]);
   const castle = has("castle"), beside = has("along") ?? has("throw"), mirror = has("mirror"), swap = has("swap");
   if (castle) {
-    const row = 1, c = castle.beside ? 4 : 6;
-    put.push([named(castle, me, "R"), "w", row, c]);
+    const row = 1, c = castle.beside ? 4 : Math.max(6, 4 + (castle.far ?? 0));
+    // Nothing may stand between them.
+    put.splice(put.findIndex(([, , r, x]) => r === row && x === 6), 1, [named(castle, me, "R"), "w", row, c]);
   }
   if (beside) put.push([named(beside, me, "P"), "w", 1, 2]);
   if (mirror) { put.splice(0, 1, [me, "w", 1, 1]); put.push([named(mirror, me, "P"), "w", 1, 5], ["P", "b", 2, 1]); }
   if (swap) put.push([named(swap, me, "R"), "w", 2, 4]);
   // One of the pieces it works on has to be there.
+  const thrown = has("throw");
+  if (thrown?.whose === "foes") put.push([thrown.pieces?.[0] ?? "P", "b", 1, 2]);
+  if (swap?.whose === "foes") put.push([swap.pieces?.[0] ?? "R", "b", 2, 4]);
+  // What jumps over pieces gets one of each side beside it.
+  if (def.options?.some((o) => o.steps.some((s) => s.hop || s.over))) put.push(["P", "b", 2, 3], ["P", "w", 2, 4], ["P", "b", 2, 2]);
   const foe = list.find((p) => (p.does === "take" || p.does === "freeze" || p.does === "turn") && (p.pieces?.length || p.reach === "next"));
   if (foe) put.push([foe.pieces?.[0] ?? "B", "b", 2, 4]);
   const back = has("return");
@@ -103,9 +122,12 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
     // Only the moves: a way to move that's open is shown by itself.
     const only = { ...def, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined, ...(l && isWay(l) ? { options: build([l], false).options } : {}) } as PieceDef;
     const show = (put: Put[]): Scene => { const state = start(only, put); return { state, from: ME, marks: moveTargetsFrom(state, ME), lit: [] }; };
-    const scene = show(basic);
-    // It needs something to jump over, so there's a friend beside it.
-    return scene.marks.length || def.immobile ? scene : show([...basic, ["P", "w", ME.r + 1, ME.c], ["P", "w", ME.r, ME.c + 1], ["P", "w", ME.r + 1, ME.c + 1]]);
+    const scene = show(basic), hop = only.options?.flatMap((o) => o.steps).find((s) => s.hop || s.over);
+    if (!hop && scene.marks.length) return scene;
+    // It needs something to jump over, so there's a piece in its way. Whose and where shows the most is the one.
+    const at = [1, ...(hop?.exact || hop?.over ? [Number(hop.distance) - 1] : [])], room = scene.state.rows;
+    const tried = (["b", "w"] as Color[]).flatMap((side) => at.map((n) => show([...basic, ...([["P", side, ME.r + n, ME.c], ["P", side, ME.r, ME.c + n], ["P", side, ME.r + n, ME.c + n], ["P", side, ME.r, ME.c - n], ["P", side, ME.r + n, ME.c - n]] as Put[]).filter(([, , r, c]) => r < room && c >= 0 && c < room)])));
+    return [scene, ...tried].reduce((a, b) => (b.marks.length > a.marks.length ? b : a));
   }
   const p = powerFrom(l);
   // This one ability by itself, used on the spot whatever it waits for.
@@ -126,6 +148,11 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
   const foe = (q: Put) => [...basic.filter(([, , r, c]) => r !== q[2] || c !== q[3]), q];
   switch (l.k) {
     case "attack": {
+      // When it's taken: on its own square, by a Rook from the other side.
+      if (l.v.when === "hit") {
+        const s = played([[me, "w", 3, 3], ["R", "b", 5, 3], ["P", "b", 2, 2], ["N", "b", 4, 4], ["P", "b", 2, 6]], { r: 5, c: 3 }, (m) => near(m.to, { r: 3, c: 3 }), "b");
+        return s ? { ...s, lit: [{ r: 3, c: 3 }, ...(l.v.hit === "taker" ? [] : [{ r: 2, c: 2 }, { r: 4, c: 4 }])] } : moving();
+      }
       if (!p || isSteady({ ...p, when: undefined })) {
         const state = start({ ...now, options: [] }, basic);
         return { state, from: ME, marks: moveTargetsFrom(state, ME), lit: [] };
@@ -144,8 +171,9 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
         return played([[me, "w", ME.r, ME.c], ["R", "b", r, c]], ME, (m) => !!m.captured && near(m.to, best.square)) ?? moving();
       }
       if (l.v.when === "end") {
-        for (let r = TRY_SIZE - 2; r > 0; r--) {
-          const s = played([[me, "w", r, 3], ["P", "b", 3, 1], ["R", "b", 4, 6]], { r, c: 3 }, (m) => m.to.r === TRY_SIZE - 1 && !!m.promotion);
+        const last = roomFor(alone) - 1;
+        for (let r = last - 1; r > 0; r--) {
+          const s = played([[me, "w", r, 3], ["P", "b", 3, 1], ["R", "b", 4, 6]], { r, c: 3 }, (m) => m.to.r === last && !!m.promotion);
           if (s) return s;
         }
         return moving();
@@ -161,15 +189,44 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
       const who = named(p, me, "R");
       return using(p!.does === "shield" ? [...basic, [p!.pieces?.length ? who : "R", "w", 1, 4]] : p!.does === "teleport" ? basic : foe([p!.pieces?.length ? who : "R", "b", 2, 4]));
     }
+    case "guard": {
+      // An enemy Rook that would take it from the front, and can't. Or one that shoots.
+      const { who, gain } = l.v, far = gain === "far", foe = gain === "shot" ? "A" : "R", r = gain === "shot" ? 4 : 5;
+      const put: Put[] = who === "self" ? [[me, "w", 2, 3], [foe, "b", r, 3]] : [[me, "w", 2, 2], [far ? "A" : "R", "w", 2, 3], ...(far ? [] : [[foe, "b", r, 3]] as Put[]), ["P", "b", 6, 5]];
+      const from = far ? { r: 2, c: 3 } : { r, c: 3 };
+      const state = start(alone, put);
+      return { state, from, marks: moveTargetsFrom(state, from, far), lit: [] };
+    }
+    case "again": {
+      // The second step, right after the first.
+      const now = { ...alone, abilities: alone.abilities?.map((x) => (x.does === "again" ? { ...x, every: 1, times: undefined } : x)) } as PieceDef;
+      const free = moveTargetsFrom(start(now, [[me, "w", ME.r, ME.c]]), ME);
+      const half = (put: Put[], want: (m: Move) => boolean): Scene | null => {
+        const before = start(now, put);
+        for (const m of legalMovesFrom(before, ME).filter(want)) {
+          const state = applyMove(before, m), at = state.pendingHand;
+          const marks = at ? moveTargetsFrom(state, at).filter((t) => !near(t.square, at)) : [];
+          if (marks.length) return { state, from: at!, marks, lit: [ME] };
+        }
+        return null;
+      };
+      const targets = free.map((t) => t.square).filter((s) => s.r >= ME.r);
+      for (const s of targets) {
+        const first: Put[] = [[me, "w", ME.r, ME.c], ["P", "b", s.r, s.c]];
+        const found = half(l.v.next === "take" ? [...first, ...([[1, 0], [1, 1], [0, 1], [2, 1], [1, -1], [2, 0], [2, 2], [0, 2]] as const).map(([dr, dc]): Put => ["P", "b", s.r + dr, s.c + dc]).filter(([, , r, c]) => r < TRY_SIZE && c >= 0 && c < TRY_SIZE && !(r === ME.r && c === ME.c))] : first, (m) => (l.v.when === "cap" ? !!m.captured : true) && near(m.to, s));
+        if (found) return found;
+      }
+      return moving();
+    }
     case "team": {
-      const { then } = l.v;
+      const { then } = l.v, side: Color = l.v.whose === "foes" ? "b" : "w";
       if (then === "castle") {
         const a = named(p, me, "R"), from = { r: ME.r, c: 2 };
-        const state = start(now, [[me, "w", from.r, from.c], [a, "w", ME.r, l.v.where === "beside" ? 3 : 6], ["R", "b", 5, 0], ["P", "b", 4, 4]]);
+        const state = start(now, [[me, "w", from.r, from.c], [a, "w", ME.r, l.v.where === "beside" ? 3 : Math.max(6, 3 + (p?.far ?? 0))], ["R", "b", 5, 0], ["P", "b", 4, 4]]);
         return { state, from, marks: powerMarks(powerMovesFrom(state, from, 0)), lit: [] };
       }
-      if (then === "swap") return using([...basic, [named(p, me, "R"), "w", 2, 4]]);
-      if (then === "throw") return using([...basic, [named(p, me, "P"), "w", ME.r, 4]]);
+      if (then === "swap") return using([...basic, [named(p, me, "R"), side, 2, 4]]);
+      if (then === "throw") return using([...basic, [named(p, me, "P"), side, ME.r, 4]]);
       const mirror = then === "mirror", from = mirror ? { r: ME.r, c: 1 } : ME;
       const put: Put[] = [[me, "w", from.r, from.c], [named(p, me, mirror ? me : "P"), "w", ME.r, mirror ? 5 : 2], ["R", "b", 6, 3], ["P", "b", 6, 1]];
       return played(put, from, (m) => !!m.mate) ?? moving(put, from);

@@ -17,7 +17,10 @@ export type StepDirRel =
   | "same"         // continue previous direction
   | "perp-cw"      // 90° clockwise from previous
   | "perp-ccw"     // 90° counter-clockwise
-  | "any-perp";    // perp-cw OR perp-ccw
+  | "any-perp"     // perp-cw OR perp-ccw
+  | "half-cw"      // half as far round: straight becomes diagonal
+  | "half-ccw"
+  | "any-half";
 
 export interface MoveStep {
   /** First step must be absolute. Subsequent steps may be absolute or relative. */
@@ -36,7 +39,8 @@ export interface MoveStep {
   over?: boolean;
   /** Goes only over the first piece in its way, see `Hop`. Counts on a single step that doesn't jump. */
   hop?: Hop;
-  /** A jump that can also stop on any square before its last one. "unlimited" is as far as the board goes. */
+  /** A jump, or the last of several steps, that can also stop on any square before its last one.
+   *  "unlimited" is as far as the board goes. */
   each?: true;
   whose?: "mine" | "foes";
   /** Whether this step can capture an enemy on the landing square.
@@ -138,12 +142,18 @@ function rotate(o: Offset, quarter: 1 | -1): Offset {
   return quarter === 1 ? { dr: o.dc, dc: -o.dr } : { dr: -o.dc, dc: o.dr };
 }
 
+const ROUND = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+const halfTurn = (prev: Offset, by: 1 | -1): Offset =>
+  DIR_OFFSETS[ROUND[(ROUND.findIndex((d) => DIR_OFFSETS[d].dr === prev.dr && DIR_OFFSETS[d].dc === prev.dc) + by + 8) % 8]];
 function relDirOffsets(prev: Offset, rel: StepDirRel): Offset[] {
   switch (rel) {
     case "same":      return [prev];
     case "perp-cw":   return [rotate(prev, 1)];
     case "perp-ccw":  return [rotate(prev, -1)];
     case "any-perp":  return [rotate(prev, 1), rotate(prev, -1)];
+    case "half-cw":   return [halfTurn(prev, 1)];
+    case "half-ccw":  return [halfTurn(prev, -1)];
+    case "any-half":  return [halfTurn(prev, 1), halfTurn(prev, -1)];
   }
 }
 
@@ -202,8 +212,8 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
   }
 
   // --- multi-step: enumerate endpoints, each with what has to be free on the way there ---
-  if (steps.some((s) => s.distance === "unlimited"))
-    return { moveSpec: {}, error: "Multi-step movement: unlimited distance is only allowed on a single step." };
+  if (steps.slice(0, -1).some((s) => s.distance === "unlimited"))
+    return { moveSpec: {}, error: "Only the last step can go any distance." };
 
   const endpoints = new Map<string, Leap>();
 
@@ -218,9 +228,11 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     }
     const step = steps[stepIdx];
     const dirs = step.direction.kind === "absolute" ? absDirOffsets(step.direction.dir) : prev ? relDirOffsets(prev, step.direction.rel) : [];
-    for (const d of dirs) {
-      const passed = step.jumps ? [] : Array.from({ length: step.distance as number }, (_, i) => ({ dr: at.dr + d.dr * (i + 1), dc: at.dc + d.dc * (i + 1) }));
-      walk(stepIdx + 1, { dr: at.dr + d.dr * (step.distance as number), dc: at.dc + d.dc * (step.distance as number) }, d, [...via, ...passed]);
+    const far = step.distance === "unlimited" ? LONGEST : step.distance;
+    // The last one may also stop on any square before its end.
+    for (const d of dirs) for (let n = stepIdx === steps.length - 1 && (step.each || step.distance === "unlimited") ? 1 : far; n <= far; n++) {
+      const passed = step.jumps ? [] : Array.from({ length: n }, (_, i) => ({ dr: at.dr + d.dr * (i + 1), dc: at.dc + d.dc * (i + 1) }));
+      walk(stepIdx + 1, { dr: at.dr + d.dr * n, dc: at.dc + d.dc * n }, d, [...via, ...passed]);
     }
   }
 
@@ -289,6 +301,9 @@ export const RELATIVE_DIR_OPTIONS: { value: StepDirRel; label: string }[] = [
   { value: "perp-cw",  label: "Turn right" },
   { value: "perp-ccw", label: "Turn left" },
   { value: "any-perp", label: "Turn right or left" },
+  { value: "half-cw",  label: "Half a turn right" },
+  { value: "half-ccw", label: "Half a turn left" },
+  { value: "any-half", label: "Half a turn, either way" },
 ];
 
 export const RANGED_TIMING_OPTIONS: { value: RangedTiming; label: string; hint: string }[] = [

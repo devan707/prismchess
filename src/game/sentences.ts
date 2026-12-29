@@ -399,6 +399,12 @@ export const TEAM_KINDS = Object.keys(TEAM);
 /** A new sentence, or one with these words. */
 export const line = (k: Exclude<LineKind, "path" | "kept">, v: Record<string, string> = {}): Line =>
   tidy({ k, v: { ...KIND[k].start, ...(k === "team" ? TEAM[v.then ?? "castle"] : {}), ...v } });
+/** How far it goes, as the maker offers it: the first ones, and the rest under More. "2" stands for up to
+ *  any number and "x2" for exactly any number. */
+export const squareKinds = (): { shown: Opt[]; others: Opt[] } => {
+  const all = KIND.own.part("far", line("own").v, {})!.options!, pick = (...ids: string[]) => ids.map((id) => all.find((x) => x.value === id)!);
+  return { shown: pick("1", "2", "x2", "any", "L").map((x) => (x.value === "2" ? { ...x, label: "Up to" } : x.value === "x2" ? { ...x, label: "Exactly" } : x)), others: pick("L3", "LL", "steps") };
+};
 export const partOf = (l: Line, part: string, c: Context = {}): PartInfo | undefined => (l.k === "path" || l.k === "kept" ? undefined : KIND[l.k].part(part, l.v, c));
 
 const knownOften = (v: string) => /^x[23]$/.test(v) || (/^\d+$/.test(v) && +v >= 0 && +v <= 28);

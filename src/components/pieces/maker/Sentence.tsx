@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { ChevronDown, ChevronRight, Minus, Pencil, Plus, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
+import { ArrowUp, ChevronDown, ChevronRight, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { MAX_RANGE, SELF } from "@/game/powers";
 import {
-  ABILITY_KINDS, KIND, partOf, partsOf, plainLine, rangeOf, setPart, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
+  ABILITY_KINDS, COMPASS, dirFrom, dirsOf, KIND, partOf, partsOf, plainLine, rangeOf, setPart, settingOf, squareKinds, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
   type AbilityKind, type Context, type Line, type LineKind, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
@@ -14,7 +14,7 @@ import { PieceChoice, QUIET, type OwnPieces } from "./PieceChoice";
 import { StepsEditor } from "./StepsEditor";
 
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
-  attack: Swords, change: Sparkles, place: Plus, magic: Wand2, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
+  attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
 };
 
 /** What the settings add up to, as plain text under them. */
@@ -56,8 +56,8 @@ function Settings({ line, parts, part, onPart, onChange, me, own }: {
 /** The choices for the setting that's open, and nothing else. */
 function Choices({ line, part, me, context, onChange, own }: { line: Line; part: string; me: PieceDef; context: Context; onChange: (next: Line) => void; own: OwnPieces }) {
   const info = partOf(line, part, context);
-  const value = line.v[part] ?? "";
-  const [more, setMore] = useState(!!info?.options?.some((x) => x.more && x.value === value));
+  const value = settingOf(line, part);
+  const [more, setMore] = useState(!!info?.options?.some((x) => x.more && x.value === value) && !info?.squares);
   const [exact, setExact] = useState(false);
   if (!info) return null;
   const set = (v: string) => onChange(setPart(line, part, v));
@@ -76,7 +76,10 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
           ))}
         </div>
       )}
-      {info.options && !team && (
+      {info.squares && <Squares ask={info.ask} value={value} onChange={set} />}
+      {info.number && <Stepper value={+value} from={info.number[0]} to={info.number[1]} onChange={(n) => set(String(n))} />}
+      {info.compass && <Directions ask={info.ask} value={value} options={info.options!} onChange={set} />}
+      {info.options && !team && !info.squares && !info.number && !info.compass && (
         <div role="group" aria-label={info.ask} className="flex flex-wrap gap-2">
           {shown.map((x) => (
             <button key={x.value} type="button" className="pick" aria-pressed={!exact && x.value === value} onClick={() => { setExact(false); set(x.value); }}>{x.label}</button>
@@ -88,6 +91,68 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
         </div>
       )}
       {info.range && value !== "board" && (exact || info.options!.some((x) => x.label === "Set it myself")) && <Range value={value} onChange={set} />}
+    </div>
+  );
+}
+
+const squares = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
+/** One number, a square less or more. */
+function Stepper({ value, from, to, onChange }: { value: number; from: number; to: number; onChange: (n: number) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" className="pick w-11 px-0" aria-label="One square less" disabled={value <= from} onClick={() => onChange(value - 1)}><Minus className="h-4 w-4" /></button>
+      <span role="status" className="min-w-[5.5rem] text-center font-semibold tabular-nums">{squares(value)}</span>
+      <button type="button" className="pick w-11 px-0" aria-label="One square more" disabled={value >= to} onClick={() => onChange(value + 1)}><Plus className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+/** How far it goes: any number of squares, up to that many or exactly. */
+export function Squares({ ask, value, onChange }: { ask: string; value: string; onChange: (v: string) => void }) {
+  const { shown, others } = squareKinds(), n = Number(value.replace("x", "")) || 0;
+  const [more, setMore] = useState(others.some((o) => o.value === value));
+  const upTo = /^\d+$/.test(value) && n > 1, exact = value[0] === "x";
+  const on = (v: string) => (v === "2" ? upTo : v === "x2" ? exact : v === value);
+  return (
+    <div className="space-y-2.5">
+      <div role="group" aria-label={ask} className="flex flex-wrap gap-2">
+        {[...shown, ...(more ? others : [])].map((o) => (
+          <button key={o.value} type="button" className="pick" aria-pressed={on(o.value)} onClick={() => { if (!on(o.value)) onChange(o.value === "2" && n > 1 ? String(n) : o.value === "x2" && n > 1 ? `x${n}` : o.value); }}>{o.label}</button>
+        ))}
+        {!more && <button type="button" className="pick" onClick={() => setMore(true)}>More</button>}
+      </div>
+      {(upTo || exact) && <Stepper value={n} from={2} to={MAX_RANGE} onChange={(k) => onChange(`${exact ? "x" : ""}${k}`)} />}
+    </div>
+  );
+}
+
+const ARROW: Record<string, number> = Object.fromEntries(COMPASS.map((d, i) => [d, i * 45]));
+const ROSE = ["NW", "N", "NE", "W", "", "E", "SW", "S", "SE"];
+const DIR_NAME: Record<string, string> = { N: "Forward", NE: "Forward right", E: "Right", SE: "Back right", S: "Back", SW: "Back left", W: "Left", NW: "Forward left" };
+/** Which way: the usual ones as buttons, and any mix of the eight on a small compass. */
+function Directions({ ask, value, options, onChange }: { ask: string; value: string; options: { value: string; label: string; more?: true }[]; onChange: (v: string) => void }) {
+  const usual = options.filter((o) => !o.more && !o.value.includes(","));
+  const [own, setOwn] = useState(!usual.some((o) => o.value === value));
+  const dirs = dirsOf(value);
+  const flip = (d: string) => { const next = dirs.includes(d) ? dirs.filter((x) => x !== d) : [...dirs, d]; if (next.length) onChange(dirFrom(next)); };
+  return (
+    <div className="space-y-2.5">
+      <div role="group" aria-label={ask} className="flex flex-wrap gap-2">
+        {usual.map((o) => <button key={o.value} type="button" className="pick" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
+        {!own && <button type="button" className="pick" onClick={() => setOwn(true)}>Set it myself</button>}
+      </div>
+      {own && value !== "any" && (
+        <div className="flex items-center gap-4">
+          <div role="group" aria-label="Every direction" className="grid w-max grid-cols-3 gap-1.5">
+            {ROSE.map((d) => (d ? (
+              <button key={d} type="button" className="pick h-11 w-11 px-0" aria-label={DIR_NAME[d]} title={DIR_NAME[d]} aria-pressed={dirs.includes(d)} disabled={dirs.length === 1 && dirs[0] === d} onClick={() => flip(d)}>
+                <ArrowUp aria-hidden className="h-5 w-5" style={{ transform: `rotate(${ARROW[d]}deg)` }} />
+              </button>
+            ) : <span key="me" aria-hidden className="flex h-11 w-11 items-center justify-center"><span className="h-2.5 w-2.5 rounded-full bg-foreground" /></span>))}
+          </div>
+          <p className="text-sm text-muted-foreground">Tap each way it can go. Up is forward.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -163,7 +228,7 @@ export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, alw
       {shown && (
         <>
           <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={toggle} onChange={change} me={me} own={own} />
-          {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} onChange={(steps) => onChange({ ...line, steps })} /></div>}
+          {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} again={line.v.again === "yes"} onChange={(steps, again) => { const { again: _, ...v } = line.v; onChange({ ...line, v: again && steps.length > 1 ? { ...v, again: "yes" } : v, steps }); }} /></div>}
           {always ? <Result line={line} me={me} /> : <Head open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move"><Result line={line} me={me} /></Head>}
         </>
       )}

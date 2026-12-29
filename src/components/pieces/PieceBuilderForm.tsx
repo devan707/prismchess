@@ -51,7 +51,7 @@ import { AccountSheet } from "./maker/AccountSheet";
 import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing, settleLost } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
-import { AbilityCard, CARD, KindPicker, QUIET, UNDER_BOARD, Way } from "./maker/Sentence";
+import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
 import { TryPiece } from "./maker/TryPiece";
 import { freshIdeas, Speech, WizardCard, WizardLine, type Said } from "./maker/Wizard";
@@ -346,7 +346,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     const l = setPart(newLine("own"), "far", far);
     change([l, ...lines]);
     if (!begun) set({ structure: false, from: SCRATCH });
-    openAt(0, l.k === "path" ? "steps" : far[0] === "L" ? null : "dir");
+    // Up to and Exactly still want a number.
+    openAt(0, l.k === "path" ? "steps" : far[0] === "L" ? null : far === "2" || far === "x2" ? "far" : "dir");
   };
   const addWay = (more: Line[]) => {
     const fresh = more.filter((l) => !lines.some((x) => same(x, l))).slice(0, MAX_WAYS - ways.length);
@@ -622,11 +623,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const howFar = (
     <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
       <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> How far does it move?</h2>
-      <div role="group" aria-label="How far does it move?" className="flex flex-wrap gap-2">
-        {partOf(newLine("own"), "far")!.options!.filter((o) => !o.more || o.value === "steps").map((o) => (
-          <button key={o.value} type="button" className="pick" onClick={() => firstWay(o.value)}>{o.label}</button>
-        ))}
-      </div>
+      <Squares ask="How far does it move?" value="" onChange={firstWay} />
     </section>
   );
 

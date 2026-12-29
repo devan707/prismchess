@@ -43,9 +43,10 @@ Rules:
 - "It moves 3 times, 2 squares each" is one path with 3 steps: {"k":"path","v":{"does":"both","when":"any"},"steps":[{"dir":"all","far":2},{"dir":"all","far":2},{"dir":"all","far":2}]}.
 - "Any piece" to become or to put down is ${ANY_PIECE}. "Any normal piece except a queen" is R,B,N,P.
 - "far" of an ability is how far away it works: the square it teleports to, the enemy it freezes, the square a new piece lands on. "A 2 by 2 radius" is "1-2". Teleporting moves the piece itself, never another one. "Go to any square on the board" is teleporting with "far" "anywhere".
-- When it's taken it can leave one piece behind, not two.
+- When it's taken it can leave one piece behind, not two. It can also blow up then: "attack" with "when" "hit".
+- What is safe from the front is "guard". What takes or moves twice in one turn is "again". Checkers take with "jump" "take", a Cannon takes with "jump" "past", a Grasshopper goes with "jump" "hop". To push or throw away an enemy that stands beside it is "team" "throw" with "whose" "foes".
 - To have copies that can make copies too, set "with" to "yes".
-- No sentence can: blow up when it's taken, push, pull or bring an enemy to another square, copy what the opponent just did, move only every other turn, be safe from the front or from one side, jump over only its own pieces, take a piece it jumps over, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
+- No sentence can: pull something closer, copy what the opponent just did, move only every other turn, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
 - A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
 - What hits from where it stands always has a "shot" that suits it, such as "dagger" for a ninja, or "none" when it punches, bites or stings.
 - They want a new look but don't say which: pick one that suits the piece.
@@ -67,7 +68,7 @@ export const castSpell = createServerFn({ method: "POST" })
     const was = data.was as { structure: boolean; lines: Line[]; name?: string; fx?: Record<string, string> } | undefined;
     // An older ability isn't one of his sentences. That stays with the plain reader, and costs nothing.
     if (was?.lines.some((l) => l.k === "kept" || (l.k === "path" && !stepsSaid(l.steps ?? [])))) return { ok: false };
-    const now = was?.lines.map(({ k, v, steps }) => (k === "path" ? { k, v, steps: stepsSaid(steps!) } : { k, v }));
+    const now = was?.lines.map(({ k, v, steps }) => (k === "path" ? { k, v: steps!.length > 1 && !steps![0].jumps ? { ...v, between: "block" } : v, steps: stepsSaid(steps!) } : { k, v }));
     const { pictures } = await import("@/lib/pictures.server");
     const { askWizard } = await import("@/lib/wizard-ask.server");
     const res = await askWizard<Spell>(rules(pictures()), async (say) => {

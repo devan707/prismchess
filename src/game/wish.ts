@@ -6,7 +6,7 @@
  * only what the sentences can say.
  */
 import { PIECE_LIBRARY } from "./pieces";
-import { MAX_ABILITIES, SELF, TOOK } from "./powers";
+import { MAX_ABILITIES, MAX_RANGE, SELF, TOOK } from "./powers";
 import type { PieceFx } from "@/fx/types";
 import { asksFrom, openAsks, type Ask } from "./talk";
 import { fxFrom, FX_WORDS, PATH_WORDS, pathLine } from "./spell-extras";
@@ -39,7 +39,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -50,7 +50,12 @@ export function vocabulary(): string {
           if (!all.has(key)) all.set(key, `${once && `once ${once}: `}piece ids with commas between${many ? "" : ", only one"}${any ? `, "" is ${any}` : ""}${self ? `, "${SELF}" is ${self}` : ""}${took ? `, "${TOOK}" is the piece it took` : ""}`);
         }
         // "steps" is a path set by hand, which can't be put in one word.
-        info.options?.forEach((o) => o.value !== "steps" && all.set(o.value, o.words));
+        info.options?.forEach((o) => o.value !== "steps" && !(info.squares && /^x|^[2-9]/.test(o.value)) && all.set(o.value, o.words));
+        if (info.squares) {
+          all.set("n", `up to n squares, any number from 2 to ${MAX_RANGE}, such as "4"`);
+          all.set("xn", `exactly n squares, never sooner, such as "x4"`);
+        }
+        if (info.compass) all.set("N,E", "any mix of N, NE, E, SE, S, SW, W and NW with commas between, N is forward and E to its right");
         if (info.range) all.set("a-b", "from a to b squares away, such as 2-4, or without the b for a or more, such as 2-");
         parts.set(p, all);
       }
@@ -156,7 +161,7 @@ function restIn(t: string): string | undefined {
 }
 const whenIn = (t: string) => (/\b(when|if|after|once|whenever|every time|each time)\b[^.,]{0,18}\b(takes|captures|kills|eats|attacks|took|capture|capturing|taking)\b|\b(up)?on (a )?captur(e|ing)\b/.test(t) ? "cap"
   : /\bbefore (it|he|she)? ?mov/.test(t) ? "before" : /\bafter (it|he|she)? ?mov/.test(t) ? "after" : "turn");
-const squaresIn = (t: string) => { const m = t.match(/\b(\d+)(?:\s*(?:to|or|-)\s*(\d+))? (?:squares?|spaces?|tiles?)\b/); return m ? (m[2] ? [+m[1], +m[2]] : [1, +m[1]]).map((n) => Math.min(10, Math.max(1, n))) : undefined; };
+const squaresIn = (t: string) => { const m = t.match(/\b(\d+)(?:\s*(?:to|or|-)\s*(\d+))? (?:squares?|spaces?|tiles?)\b/); return m ? (m[2] ? [+m[1], +m[2]] : [1, +m[1]]).map((n) => Math.min(MAX_RANGE, Math.max(1, n))) : undefined; };
 function reachIn(t: string, or: string): string {
   if (/\b(anywhere|any square|whole board|entire board|across the board|on the board|from afar|everywhere)\b/.test(t)) return "anywhere";
   if (/\b(beside|next to|adjacent|around it|near it|nearby|touching)\b/.test(t)) return "next";
@@ -173,9 +178,21 @@ const wayIn = (t: string, or: string) => {
     : /\b(any|every|all) (way|direction)s?\b/.test(t) ? "all" : straight ? "orth" : or;
 };
 
+const own = (v: Line["v"]) => line("own", v);
+/** Pieces from other kinds of chess that people ask for by name. */
+const KNOWN: [RegExp, () => Line[]][] = [
+  [/\b(knight|night) ?-?riders?\b/, () => [own({ far: "LL" })]],
+  [/\blike (?:an? |the )?(?:queen and (?:an? )?knight|amazon)\b/, () => [...START_WAYS.Q, ...START_WAYS.N]],
+  [/\blike (?:an? |the )?grass ?hoppers?\b/, () => [own({ far: "any", jump: "hop" })]],
+  [/\blike (?:an? |the )?(?:chinese )?cannons?\b/, () => [own({ far: "any", dir: "orth", does: "move" }), own({ far: "any", dir: "orth", does: "take", jump: "past" })]],
+  [/\blike (?:an? |the )?camels?\b/, () => [own({ far: "L3" })]],
+  [/\blike (?:an? |the )?(?:in )?checkers? king\b/, () => [own({ dir: "diag", does: "move" }), own({ far: "2", dir: "diag", jump: "take" })]],
+  [/\blike (?:an? |the )?(?:in )?(?:checkers?|draughts)\b/, () => [own({ dir: "fdiag", does: "move" }), own({ far: "2", dir: "fdiag", jump: "take" })]],
+];
 /** The ways it says it moves. */
 function waysIn(t: string): Line[] {
-  if (/\b(knight|night) ?-?riders?\b/.test(t)) return [line("own", { far: "LL" })];
+  const known = KNOWN.find(([r]) => r.test(t));
+  if (known) return known[1]();
   const out: Line[] = [];
   for (const m of t.matchAll(/\b(?:mov(?:es|e|ing)|jumps?|go(?:es)?|walks?|slides?|flies|works?|acts?)\b[^.,;]{0,24}?\blike (?:an? |the )?([^.;]*)/g)) {
     // "like a knight and a bishop", up to what it does next.
@@ -183,6 +200,7 @@ function waysIn(t: string): Line[] {
     for (const [r, id] of LIKE) if (r.test(said)) out.push(...START_WAYS[id]);
   }
   if (out.length) return out;
+  if (/\b(?:takes?|captures?|kills?)\b[^.,;]{0,24}\bby (?:jump|hop|leap)ing over\b|\b(?:jumps?|hops?|leaps?) over (?:an? |the )?(?:enem(?:y|ies)|pieces?) (?:to|and) (?:take|capture|kill)s?\b/.test(t)) return [...START_WAYS.K.map((l) => setPart(l, "does", "move")), own({ far: "2", jump: "take" })];
   const side = t.match(/\b([23]) squares? (?:and|then) 1 (?:to the side|sideways|square to the side)\b/);
   if (side) return [line("own", { far: side[1] === "3" ? "L3" : "L" })];
   if (/\bneeds? (a|another|some) (piece|one|friend|enemy)s? to (jump|hop|leap)\b/.test(t)) return [...START_WAYS.K.map((l) => setPart(l, "does", "move")), line("own", { far: "x2", jump: "need" })];
@@ -191,7 +209,7 @@ function waysIn(t: string): Line[] {
   const biteWay = bite ? wayIn(bite[1], "") : "";
   if (bite && biteWay) {
     const n = squaresIn(bite[1])?.[1] ?? 1, first = t.slice(0, bite.index).match(/\b(?:moves?|walks?|runs?)\b([^.,;]*)/);
-    return [...(first ? [line("own", { does: "move", far: String(Math.min(5, squaresIn(first[1])?.[1] ?? 1)), dir: wayIn(first[1], "all") })] : START_WAYS.K.map((l) => setPart(l, "does", "move"))), line("own", { does: "take", far: String(Math.min(5, n)), dir: biteWay })];
+    return [...(first ? [line("own", { does: "move", far: String(squaresIn(first[1])?.[1] ?? 1), dir: wayIn(first[1], "all") })] : START_WAYS.K.map((l) => setPart(l, "does", "move"))), line("own", { does: "take", far: String(n), dir: biteWay })];
   }
   const go = t.match(/\b(moves?|slides?|jumps?|hops?|leaps?|walks?|runs?|steps?|crawls?|flies)\b(?! (?:beside|with|along|again))([^.,;]*)/);
   if (!go) return out;
@@ -200,12 +218,14 @@ function waysIn(t: string): Line[] {
   const any = /\b(any distance|as far as|all the way|unlimited|whole)\b/.test(said) || (/slides?/.test(go[1]) && !n);
   const dir = wayIn(said, "");
   if (!n && !any && !dir) return out;
-  const far = any ? "any" : jump && n && n > 1 && n < 4 ? `x${n}` : String(Math.min(5, n ?? 1));
+  const far = any ? "any" : n && n > 1 && (/\bexactly\b/.test(said) || (jump && !/\bup to\b/.test(said))) ? `x${n}` : String(n ?? 1);
   return [line("own", { far, dir: dir || "all", ...(jump ? { jump: "yes" } : {}), ...(/\bwithout (taking|capturing)\b|\bcan'?t (take|capture)\b/.test(t) ? { does: "move" } : {}) })];
 }
 
 const STILL = /\b(wall|gate|door|tower|watchtower|fence|bridge|well|statue|castle|fort|fortress|shrine|pillar|trap|stairs|ring|tree|rock|totem|banner|flag|altar|portal|building|structure)\b/;
 
+const foes = (t: string): Line["v"] => (/\b(enem(y|ies)|opponent)/.test(t) ? { whose: "foes" } : {});
+const turnsIn = (t: string): Line["v"] => { const n = t.match(/\bfor (\d) (?:turns?|moves|rounds?)\b/)?.[1]; return n && +n > 0 && +n <= 6 ? { turns: n } : {}; };
 /** One part of a wish, as an ability. */
 function abilityIn(said: string): Line | null {
   const often = restIn(said), t = said.replace(/\bevery (other|\d+)(st|nd|rd|th)? turns?\b|\beach turn\b|\bevery turn\b/g, " ").replace(/ (when|if)ever i (want|like|choose|say)\b/, " "), when = whenIn(t), pick = pieceIn(t), who = pick.join(",");
@@ -213,16 +233,23 @@ function abilityIn(said: string): Line | null {
   const hits = t.replace(/\bwhen (it|he|she)('s| is| gets)? (taken|captured|killed|dead|destroyed)\b.*|\bwhen (it|he|she) dies\b.*/, "");
   if (hits !== t || /\bleaves?\b.*\bbehind\b/.test(t)) {
     const from = pieceIn(hits.length > 4 ? hits : t);
-    if (/\bblows? up|explod/.test(t)) return null;
+    if (/\bblows? up|explod|\b(goes|takes?) .*\b(with it|along)\b/.test(t)) return line("attack", { when: "hit", hit: /\b(what|whatever|whoever|attacker|taker|capturer|the piece that)\b/.test(t) && !/\b(around|everything|beside|next to|adjacent|near)/.test(t) ? "taker" : "self" });
     return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P") });
   }
+  if (/\b(?:can'?t|cannot|can not|never) be (?:taken|captured|killed|attacked|hit) (?:from|in) (?:the )?front\b|\bsafe from the front\b|\bfront armou?r\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "front" });
+  if (/\b(?:can'?t|cannot|can not|never) be shot\b|\bsafe from shots\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "shot" });
+  if (/\b(?:extra (?:turn|move)|(?:moves?|goes?|attacks?|takes?|captures?|jumps?) (?:twice|again|two times|2 times|once more)|(?:another|second) (?:move|turn))\b/.test(t)) {
+    const took = when === "cap" || /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t);
+    return line("again", { when: took ? "cap" : "after", next: /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t) ? "take" : "any", often: often ?? (took ? "1" : "5") });
+  }
   if (/\bcastl(e|es|ing)\b/.test(t)) return line("team", { then: "castle", who: who || "R" });
-  if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(3, squaresIn(t)?.[1] ?? 3)), often: often ?? "3" });
+  if (/\b(push(es)?|shoves?|knocks? back|kicks?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 1)), often: often ?? "1", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
+  if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 3)), often: often ?? "3", ...foes(t) });
   if (/\b(mirrors?|twin|copies every move|same move)\b/.test(t)) return line("team", { then: "mirror", who: who || SELF });
   if (/\b(along|carr(y|ies)|brings? .* with it|together|pack|side by side)\b/.test(t) && !/\bback\b/.test(t)) return line("team", { then: "along", who: who || (/another|pack|its kind|same/.test(t) ? SELF : "P") });
-  if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5" });
-  if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5") });
-  if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3") });
+  if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5", ...foes(t) });
+  if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5"), ...turnsIn(t) });
+  if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3"), ...turnsIn(t) });
   if (/\b(teleports?|warps?|blinks?|vanish(es)?|appears?|pops? up|flies anywhere)\b/.test(t)) return line("magic", { does: "port", when, far: reachIn(t, "anywhere"), often: every("5") });
   if (/\b(to|on|onto|join(s)?) (my|your|our|its) (side|team|army)\b|\b(converts?|hypnoti[sz]es?|charms?|recruits?|mind control|steals?|possess(es)?|tames?)\b/.test(t))
     return when === "cap" ? line("change", { when: "cap", who: "taken", into: "" }) : line("magic", { does: "turn", who, far: reachIn(t, "near"), often: often ?? "0" });
@@ -277,7 +304,7 @@ function nameIn(text: string): string | undefined {
 /** What still changes on a piece that's there: more, less, or one word of it. */
 export interface Was { structure: boolean; lines: Line[]; name?: string }
 
-const CANT = /\b(push(es)?|pulls?|drags?|invisible|hides?|poisons?|heals?|extra (turn|move)|(moves?|attacks?) (twice|again|2 times)|two turns|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
+const CANT = /\b(pulls?|drags?|invisible|hides?|poisons?|heals?|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
 
 const CALLED = /\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*(?:[.,!;]|\band\b|\bthen\b|$)/;
 
