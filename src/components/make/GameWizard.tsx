@@ -158,6 +158,7 @@ export function MakeGame() {
       <TwoWays makes="game" label="How do you want to make it?" on={way} onPick={setWay} />
       {way === "hand" ? <Templates /> : <WizardCard
         makes="game"
+        seen
         title="What game do you want to make?"
         line="The Wizard sets up the board and the pieces."
         hint="Chess with..."
