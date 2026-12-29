@@ -7,9 +7,9 @@
  * Values are in classical "pawn points" (P=1, N=B=3, R=5, Q=9). The AI
  * search converts to centipawns by multiplying by 100.
  */
-import { compileOption } from "./customMovement";
+import { compileOption, type MoveOption } from "./customMovement";
 import type { Color, GameState, PieceDef, PieceId } from "./types";
-import { abilitiesOf, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
+import { abilitiesOf, aroundPlaces, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -79,8 +79,10 @@ function actionPoints(def: PieceDef, p: Action): number {
   const best = powerPieces(def, p)?.map((id) => named(def, id));
   // It turns into the best of them once, and is that from then on.
   if (p.does === "become") return 0.7 * Math.max(0, Math.max(0, ...best!) - named(def, def.id));
-  return (best ? Math.max(0, ...best) : p.does === "fire" ? 5 : 7) * (p.does === "turn" ? TURNED : 1) * powerReach(p) * usesOf(p);
+  return atOnce(p) * (best ? Math.max(0, ...best) : p.does === "fire" ? 5 : 7) * (p.does === "turn" ? TURNED : 1) * powerReach(p) * usesOf(p);
 }
+/** How many pieces to count on where several come at once: some of the squares are taken. */
+export const atOnce = (p: Power) => (p.each ? Math.max(1, 0.75 * aroundPlaces(p.dir)!.length) : 1);
 /** What something that happens by itself adds. Turning into less than it was takes a little off. */
 export function traitPoints(def: PieceDef, p: Power): number {
   const ids = powerPieces(def, p) ?? [];
@@ -91,11 +93,13 @@ export function traitPoints(def: PieceDef, p: Power): number {
       return Math.max(-0.4 * own, 0.5 * (best(3) - own));
     }
     case "bite": return 0.5 * (ids.length ? best(3) : 3);
-    case "leave": return 0.8 * best(3);
+    case "leave": return 0.8 * best(3) * atOnce(p);
+    // What it adds if it never had to rest, for as often as it can.
+    case "dash": return Math.max(0.5, (waysWorth(p.options!) * usesOf(p)) / powerUses(1));
     case "boost": return p.whose === "self" ? 0.7 : 1.5;
     case "burst": return p.hits === "one" ? 1 : 1.5;
     case "again": return (p.only ? 0.35 : 0.9) * usesOf(p);
-    case "along":
+    case "along": return 0.5 + (p.all ? 0.5 : 0) + (p.near ? 0.25 : 0);
     case "mirror":
     case "door": return 0.5;
     default: return 0;
@@ -113,37 +117,8 @@ export function estimatePiecePoints(def: PieceDef): number {
   if (def.immobile && !def.special) return Math.min(14, Math.round(2 * (1 + powerPoints(def))) / 2);
   let est = 0.5;
 
-  if (def.options && def.options.length > 0) {
-    // Option-based piece. Sum approximate reach per option with kind +
-    // condition weighting. Captures only / conditional options weigh less.
-    for (const opt of def.options) {
-      // Estimate the number of "squares produced" by this option's first step.
-      const s = opt.steps[0];
-      if (!s) continue;
-      const dirCount =
-        s.direction.kind === "absolute"
-          ? s.direction.dir === "any-8" ? 8 :
-            s.direction.dir === "any-orth" || s.direction.dir === "any-diag" ? 4 : 1
-          : 2;
-      // The whole distance or nothing is one square each way, not all of them.
-      const exact = s.exact && !s.jumps && opt.steps.length === 1;
-      const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
-      // Further than any distance is worth no more than that, unless it goes over what's in the way.
-      const over = !!(s.each && s.jumps), most = over ? 1.6 : s.jumps || opt.steps.length > 1 ? 9 : 1.1;
-      let optScore = dirCount * (s.distance === "unlimited" ? (over ? 1.6 : 1.1) : Math.min(most, 0.35 * distScore));
-      if (exact && (s.distance as number) > 3) optScore *= Math.max(0.3, 1.36 - 0.12 * (s.distance as number));
-      if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3 }[s.hop];
-      // A path that pieces can block, or one that ends anywhere on a line, is worth the squares it reaches.
-      if (opt.steps.length > 1 && opt.steps.some((x) => !x.jumps || x.each || x.distance === "unlimited" || (x.direction.kind === "relative" && x.direction.rel.includes("half")) || (x.distance as number) > 3))
-        optScore = (compileOption(opt).spec.leaps ?? []).reduce((sum, q) => { const n = Math.max(Math.abs(q.dr), Math.abs(q.dc)); return sum + (n > 7 ? 0 : (0.35 * (q.via ? 0.8 : 1)) / Math.max(1, n - 1)); }, 0);
-      if (s.over && s.jumps && opt.steps.length === 1) optScore *= 0.5;
-      if (opt.again) optScore *= 1.7;
-      if (opt.kind === "capture-only") optScore *= 0.5;
-      if (opt.kind === "move-only") optScore *= 0.85;
-      if (opt.condition === "from-starting-square") optScore *= 0.25;
-      est += optScore;
-    }
-  } else {
+  if (def.options && def.options.length > 0) est += waysWorth(def.options);
+  else {
     const slides = def.movement?.slides?.length ?? 0;
     const leaps = def.movement?.leaps?.length ?? 0;
     est += slides * 1.1;
@@ -169,6 +144,40 @@ export function estimatePiecePoints(def: PieceDef): number {
   if (est < 0.5) est = 0.5;
   if (est > 14) est = 14;
   return Math.round(est * 2) / 2;
+}
+
+/** Option-based piece. Sum approximate reach per option with kind +
+ *  condition weighting. Captures only / conditional options weigh less. */
+function waysWorth(options: MoveOption[]): number {
+  let est = 0;
+  for (const opt of options) {
+    // Estimate the number of "squares produced" by this option's first step.
+    const s = opt.steps[0];
+    if (!s) continue;
+    const dirCount =
+      s.direction.kind === "absolute"
+        ? s.direction.dir === "any-8" ? 8 :
+          s.direction.dir === "any-orth" || s.direction.dir === "any-diag" ? 4 : 1
+        : 2;
+    // The whole distance or nothing is one square each way, not all of them.
+    const exact = s.exact && !s.jumps && opt.steps.length === 1;
+    const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
+    // Further than any distance is worth no more than that, unless it goes over what's in the way.
+    const over = !!(s.each && s.jumps), most = over ? 1.6 : s.jumps || opt.steps.length > 1 ? 9 : 1.1;
+    let optScore = dirCount * (s.distance === "unlimited" ? (over ? 1.6 : 1.1) : Math.min(most, 0.35 * distScore));
+    if (exact && (s.distance as number) > 3) optScore *= Math.max(0.3, 1.36 - 0.12 * (s.distance as number));
+    if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3 }[s.hop];
+    // A path that pieces can block, or one that ends anywhere on a line, is worth the squares it reaches.
+    if (opt.steps.length > 1 && opt.steps.some((x) => !x.jumps || x.each || x.distance === "unlimited" || (x.direction.kind === "relative" && x.direction.rel.includes("half")) || (x.distance as number) > 3))
+      optScore = (compileOption(opt).spec.leaps ?? []).reduce((sum, q) => { const n = Math.max(Math.abs(q.dr), Math.abs(q.dc)); return sum + (n > 7 ? 0 : (0.35 * (q.via ? 0.8 : 1)) / Math.max(1, n - 1)); }, 0);
+    if (s.over && s.jumps && opt.steps.length === 1) optScore *= 0.5;
+    if (opt.again) optScore *= 1.7;
+    if (opt.kind === "capture-only") optScore *= 0.5;
+    if (opt.kind === "move-only") optScore *= 0.85;
+    if (opt.condition === "from-starting-square") optScore *= 0.25;
+    est += optScore;
+  }
+  return est;
 }
 
 /** Resolve a piece's worth in pawn units. Override > fixed table > estimator. */
@@ -203,7 +212,7 @@ export function materialDiff(state: GameState, color: Color): number {
   }
   for (const m of state.history) {
     if (m.kind === "powerSummon" && m.resurrectPieceId) {
-      const came = getPiecePoints(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
+      const came = getPiecePoints(m.resurrectPieceId, state.registry[m.resurrectPieceId]) * (1 + (m.more?.length ?? 0));
       if (m.piece.color === color) mine += came;
       else theirs += came;
     }

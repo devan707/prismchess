@@ -1,3 +1,4 @@
+import { compileOption, type MoveOption } from "./customMovement";
 import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId } from "./types";
 
 /**
@@ -16,7 +17,7 @@ import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId } from 
 export type PowerAction =
   | "take" | "freeze" | "turn" | "blast" | "shield" | "swap" | "teleport" | "return" | "summon"
   | "fire" | "become" | "castle" | "throw";
-export type Trait = "grow" | "bite" | "leave" | "along" | "mirror" | "boost" | "door" | "burst" | "again";
+export type Trait = "grow" | "bite" | "leave" | "along" | "mirror" | "boost" | "door" | "burst" | "again" | "dash";
 /** Ways a fire goes that depend on where the other side is. */
 export type FireWay = "fwd" | "back" | "side" | "fdiag" | "bdiag";
 export type PowerReach = "next" | "near" | "line" | "anywhere";
@@ -34,6 +35,15 @@ export interface Power {
   /** Left out: instead of moving. Otherwise in the same turn: as it takes a piece, or before or
    *  after it moves. Then the turn has a second step, and nobody has to use it. */
   when?: "take" | "before" | "after";
+  /** Dash: the ways of moving that rest after it goes that way. Those that never rest are in
+   *  `PieceDef.options`. */
+  options?: MoveOption[];
+  /** Summon and leave: one on each of the free squares beside it that `dir` names, all at once. */
+  each?: true;
+  /** Along: everyone beside it comes, not only the first one that can. */
+  all?: true;
+  /** Along: one with no room on its own side gets off on the nearest free square beside where it lands. */
+  near?: true;
   /** Fire: which way, from the side of the piece: orth, diag, all, a `FireWay`, or a few directions with
    *  commas between, such as "N,E". "any" is anywhere on the board. */
   dir?: string;
@@ -299,6 +309,7 @@ export const TRAITS: Record<Trait, { label: string; starts: Omit<Power, "does"> 
   door: { label: "Your own pieces go past it", starts: { reach: "next", every: 1 } },
   burst: { label: "Blows up when it's taken", starts: { reach: "next", every: 1, hits: "blast" } },
   again: { label: "Goes again in the same turn", starts: { reach: "next", every: 1, when: "take", only: "take" } },
+  dash: { label: "A move that rests", starts: { reach: "next", every: 3 } },
 };
 export const isTrait = (does: Power["does"]): does is Trait => does in TRAITS;
 /** An ability that is used on purpose. */
@@ -363,10 +374,11 @@ export function knownPower(p: Power | undefined): Power | undefined {
   if ((p.min !== undefined && !whole(p.min, 1, MAX_RANGE)) || (p.max !== undefined && !whole(p.max, p.min ?? 1, MAX_RANGE))) return undefined;
   const names = !!p.pieces?.length;
   switch (p.does) {
-    case "summon": return p.pieces ? p : undefined;
+    case "dash": return (p.every > 1 || p.every === 0 || !!p.times) && p.every < MAX_EVERY && !p.when && !names && goodWays(p.options) ? p : undefined;
+    case "summon": return p.pieces && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
     case "become":
-    case "grow":
-    case "leave": return names && !p.when ? p : undefined;
+    case "grow": return names && !p.when ? p : undefined;
+    case "leave": return names && !p.when && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
     case "castle":
     case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) ? p : undefined;
     case "swap": return p.whose !== "self" ? p : undefined;
@@ -392,6 +404,15 @@ export function fireDirs(dir: string | undefined): number[] | undefined {
   const all = dir.split(",").map((d) => PLACES.indexOf(d));
   return all.includes(-1) || new Set(all).size < all.length ? undefined : all;
 }
+/** The squares beside a piece that something is put on, in the order they fill up. */
+export function aroundPlaces(dir: string | undefined): number[] | undefined {
+  return dir === "orth" ? [3, 2, 0, 1] : dir === "diag" ? [6, 7, 4, 5] : dir === "all" ? [3, 2, 0, 1, 6, 7, 4, 5] : fireDirs(dir);
+}
+/** For each of those eight places, all of them with the nearest first: where one that comes along looks for room. */
+const AT = [[0, 1], [0, -1], [-1, 0], [1, 0], [-1, 1], [-1, -1], [1, 1], [1, -1]];
+export const NEAREST: number[][] = AT.map(([f, s]) => AT.map(([g, t], i) => ({ i, d: (f - g) ** 2 + (s - t) ** 2 })).sort((a, b) => a.d - b.d || a.i - b.i).map((x) => x.i));
+const goodWays = (options: MoveOption[] | undefined) =>
+  Array.isArray(options) && options.length > 0 && options.length <= 10 && options.every((o) => o?.condition === "none" && Array.isArray(o.steps) && o.steps.every((s) => s?.direction) && !compileOption(o).error);
 const WHENS = { take: 1, before: 1, after: 1 };
 
 const listed = new WeakMap<PieceDef, Power[]>();
@@ -413,6 +434,23 @@ export function traitOf(def: PieceDef | undefined, does: Trait): Power | undefin
   if (!def || (!def.power && !def.abilities?.length)) return undefined;
   return abilitiesOf(def).find((p) => p.does === does);
 }
+
+/** The ways of moving that rest, with their places in `abilitiesOf`. Where two of them reach the same
+ *  square, it uses the first, which is back the soonest. */
+export function dashesOf(def: PieceDef | undefined): { p: Power; i: number }[] {
+  if (!def?.abilities?.length) return NO_DASH;
+  let list = dashed.get(def);
+  if (!list) {
+    const back = (p: Power) => (p.times ? 100 - p.times : p.every || 200);
+    list = abilitiesOf(def).flatMap((p, i) => (p.does === "dash" ? [{ p, i }] : [])).sort((a, b) => back(a.p) - back(b.p) || a.i - b.i);
+    dashed.set(def, list);
+  }
+  return list;
+}
+/** Every way a piece can move, those that rest as well. */
+export const everyWay = (def: PieceDef | undefined): MoveOption[] => [...(def?.options ?? []), ...dashesOf(def).flatMap(({ p }) => p.options!)];
+const dashed = new WeakMap<PieceDef, { p: Power; i: number }[]>();
+const NO_DASH: { p: Power; i: number }[] = [];
 
 /** An attack that is always ready and that the piece makes instead of moving. It counts as one of its
  *  moves, so it gives check and has no button. */
@@ -455,7 +493,8 @@ export const canTeam = (def: PieceDef | undefined) => !!def && !def.immobile && 
 
 // ── Ready or not. `Piece.wait` is the number of its owner's turns still to go for its first ability,
 // `wait2` and `wait3` for the others. -1 is used up. For one with a few uses a game, -2 is one left
-// and -3 is two. A piece an ability or a Necromancer brought in never has actions of its own.
+// and -3 is two. A piece an ability or a Necromancer brought in never has actions of its own, but it
+// does move like any other of its kind, so it keeps the ways of moving that rest.
 
 const SLOTS = ["wait", "wait2", "wait3"] as const;
 export const waitAt = (piece: Piece, i: number) => piece[SLOTS[i]] ?? 0;
@@ -465,7 +504,7 @@ export const withWaitAt = (piece: Piece, i: number, wait: number): Piece => {
 };
 
 /** What an ability starts with on a new piece. "Every 5 turns" is first ready on its owner's fifth turn. */
-export const freshOf = (p: Power) => ((isAction(p) || p.does === "again") && !p.times && p.every > 1 ? p.every - 1 : 0);
+export const freshOf = (p: Power) => ((isAction(p) || p.does === "again" || p.does === "dash") && !p.times && p.every > 1 ? p.every - 1 : 0);
 /** Goes on taking for as long as there is something to take. */
 export const goesOn = (p: Power | undefined) => p?.does === "again" && p.only === "take" && p.every === 1 && !p.times;
 /** What it goes to once it's used, from what it stood at. */
@@ -475,14 +514,16 @@ export const usedOf = (p: Power, was = 0) =>
 export function freshPiece(piece: Piece, def: PieceDef | undefined): Piece {
   const { wait: _a, wait2: _b, wait3: _c, ...rest } = piece;
   let out: Piece = rest;
-  abilitiesOf(def).forEach((p, i) => { if (freshOf(p)) out = withWaitAt(out, i, freshOf(p)); });
+  abilitiesOf(def).forEach((p, i) => { if (freshOf(p) && (!piece.raisedOnce || p.does === "dash")) out = withWaitAt(out, i, freshOf(p)); });
   return out;
 }
 
 export const hasPower = (piece: Piece | null | undefined, registry: GameState["registry"]) =>
   !!piece && !piece.raisedOnce && buttonsOf(registry[piece.id]).length > 0;
 /** Whether one ability of a piece can be used right now, as far as rests go. */
-export const readyAt = (piece: Piece, i: number) => !piece.raisedOnce && !piece.frozen && (waitAt(piece, i) === 0 || waitAt(piece, i) < -1);
+export const readyAt = (piece: Piece, i: number) => !piece.raisedOnce && !piece.frozen && rested(piece, i);
+/** Whether it's done resting, whatever else is in the way. */
+export const rested = (piece: Piece, i: number) => waitAt(piece, i) === 0 || waitAt(piece, i) < -1;
 
 /** The piece a turn of its owner's later: nearer to its abilities, to thawing, and to losing a shield. */
 export function turnOlder(piece: Piece): Piece {
@@ -504,12 +545,13 @@ const forTurns = (n: number) => (n === 1 ? "for one more turn" : `for ${n} turns
 export function readyLine(piece: Piece, def: PieceDef | undefined): string | null {
   if (piece.frozen) return `Frozen ${forTurns(piece.frozen)}`;
   if (piece.shield) return `Shielded ${forTurns(piece.shield)}`;
-  const own = abilitiesOf(def).flatMap((p, i) => ((isAction(p) && !isSteady(p)) || (p.does === "again" && (p.every !== 1 || p.times)) ? [{ p, wait: waitAt(piece, i) }] : []));
+  const own = abilitiesOf(def).flatMap((p, i) => ((isAction(p) && !isSteady(p)) || (p.does === "again" && (p.every !== 1 || p.times)) || p.does === "dash" ? [{ p, wait: waitAt(piece, i) }] : []));
   if (!own.length) return null;
-  if (piece.raisedOnce) return "No power, because it was brought in";
+  if (piece.raisedOnce && !own.some(({ p }) => p.does === "dash")) return "No power, because it was brought in";
   const say = (name: string, wait: number) =>
     wait === 0 || wait < -1 ? `${name} ready${wait < -1 ? `, ${-wait - 1} left` : ""}` : wait < 0 ? `${name} used` : wait === 1 ? `${name} ready next turn` : `${name} ready in ${wait} turns`;
-  return own.length === 1 ? say("Power", own[0].wait) : own.map(({ p, wait }) => say(isAction(p) ? POWERS[p.does].button : "Extra move", wait)).join(". ");
+  const list = piece.raisedOnce ? own.filter(({ p }) => p.does === "dash") : own;
+  return list.length === 1 && list[0].p.does !== "dash" ? say("Power", list[0].wait) : list.map(({ p, wait }) => say(isAction(p) ? POWERS[p.does].button : p.does === "dash" ? "Special move" : "Extra move", wait)).join(". ");
 }
 
 /** The lost pieces of a side that a power can bring back, one entry for each piece. */

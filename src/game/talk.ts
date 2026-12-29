@@ -3,7 +3,7 @@
  * what it changes, so a tap costs nothing and shows at once.
  */
 import { MAX_ABILITIES } from "./powers";
-import { isAbility, isWay, MAX_WAYS, partOf, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, wordsFor, type Line } from "./sentences";
+import { abilityCount, isAbility, isResting, isWay, MAX_WAYS, partOf, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, wordsFor, type Line } from "./sentences";
 
 /** A word of one of the sentences: the second "attack" is n 1. */
 interface Word { k: Line["k"]; n: number; part: string; value: string }
@@ -39,11 +39,12 @@ export function answered(lines: Line[], a: Answer): Line[] | null {
     if (i < 0 || !(a.word.part in lines[i].v)) return null;
     next = lines.map((l, x) => (x === i ? setPart(l, a.word!.part, a.word!.value) : l));
   }
-  if (a.ways) next = [...a.ways.slice(0, MAX_WAYS), ...next.filter((l) => !isWay(l))];
+  // How it moves now and then is something it does, whatever way it goes otherwise.
+  if (a.ways) next = [...a.ways.slice(0, MAX_WAYS), ...next.filter((l) => !isWay(l) || (isResting(l) && !a.ways!.some(isResting)))];
   if (a.add && does(a.add)) {
     if (!next.some(does)) return null;
     next = next.map((l) => (does(l) ? a.add! : l));
-  } else if (a.add) next = next.filter(isAbility).length < MAX_ABILITIES ? [...next, a.add] : next;
+  } else if (a.add) next = abilityCount(next) < MAX_ABILITIES ? [...next, a.add] : next;
   return problemWith(next, false) && problemWith(next, true) ? null : next;
 }
 
@@ -85,7 +86,7 @@ export function asksFrom(raw: unknown, lines: Line[], read: (raw: unknown) => Li
       return got ? [got] : [];
     }
     if (typeof a.q !== "string" || !a.q.trim() || !Array.isArray(a.answers) || (a.about !== "moves" && a.about !== "ability")) return [];
-    if (a.about === "ability" && !lines.some(does) && lines.filter(isAbility).length >= MAX_ABILITIES) return [];
+    if (a.about === "ability" && !lines.some(does) && abilityCount(lines) >= MAX_ABILITIES) return [];
     const answers = a.answers.flatMap((y): Answer[] => {
       const b = y as { say?: unknown; lines?: unknown } | null;
       if (typeof b?.say !== "string" || !b.say.trim()) return [];
@@ -108,18 +109,18 @@ function asNow(ways: Line[]): string {
 
 /** What's worth asking when he had no questions himself. `said` is what the wish did say. */
 export function openAsks(lines: Line[], said: { moves: boolean; often: boolean; far: boolean }): Ask[] {
-  const out: (Ask | null)[] = [];
+  const out: (Ask | null)[] = [], plain = lines.filter((x) => isWay(x) && !isResting(x));
   const i = lines.findIndex((l) => isAbility(l) && l.k !== "kept"), l = lines[i];
-  if (!said.moves && lines.some(isWay)) {
-    const now = JSON.stringify(lines.filter(isWay).map((x) => x.v));
+  if (!said.moves && plain.length) {
+    const now = JSON.stringify(plain.map((x) => x.v));
     const like = (id: string, name: string): Answer => ({ say: `Like a ${name}`, ways: START_WAYS[id].map((x) => ({ ...x })) });
     const all = [like("K", "King"), like("N", "Knight"), like("B", "Bishop"), like("R", "Rook")];
     const mine = all.findIndex((a) => JSON.stringify(a.ways!.map((x) => x.v)) === now);
-    out.push({ q: "How does it move?", pick: Math.max(0, mine), answers: mine < 0 ? [{ say: asNow(lines.filter(isWay)), ways: lines.filter(isWay) }, ...all.slice(0, 3)] : all });
+    out.push({ q: "How does it move?", pick: Math.max(0, mine), answers: mine < 0 ? [{ say: asNow(plain), ways: plain }, ...all.slice(0, 3)] : all });
   }
   // What happens when it's taken happens on its own square, and once.
   if (l && l.v.when !== "hit") {
-    if (!said.far && (l.k === "magic" || l.k === "place")) out.push(aboutWord(lines, i, "far", ["next", "near", "line", "anywhere"]));
+    if (!said.far && l.v.far !== "each" && (l.k === "magic" || l.k === "place")) out.push(aboutWord(lines, i, "far", ["next", "near", "line", "anywhere"]));
     // Something it does every time isn't in need of a rest.
     if (!said.often && l.v.often !== undefined && l.v.often !== "1" && l.v.often !== "first") {
       const usual = ["3", "5", "10", "0"];

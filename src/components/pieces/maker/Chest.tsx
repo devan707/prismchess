@@ -54,9 +54,9 @@ export function useChest() {
 }
 
 /** The chest for the top bar of a page where things are made, so they always see what they have. */
-export function MyChest() {
+export function MyChest({ visitors = true }: { visitors?: boolean }) {
   const { chest, guest, look } = useChest();
-  return (chest || guest) && <ChestButton chest={chest} onLook={() => void look()} />;
+  return (chest || (guest && visitors)) && <ChestButton chest={chest} onLook={() => void look()} />;
 }
 
 /** How many shards are left, in the page's top bar. A tap opens the chest. */
