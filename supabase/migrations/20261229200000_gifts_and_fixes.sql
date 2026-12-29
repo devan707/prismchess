@@ -1,0 +1,129 @@
+-- Two gifts of shards, and the Wizard puts his own mistakes right for free.
+-- Only adds things, so it can run before the code that uses it. The numbers are the same as in
+-- src/lib/shards.ts. A test keeps them alike.
+
+-- ── Gifts ────────────────────────────────────────────────────────────────
+-- The same as in 20261228220000_shards.sql, with two more packs: 100 for everybody who joined early,
+-- and 100 for the first thing they save that the Wizard made. These two are a present from us, so they
+-- don't come out of the community chest. A new chest doesn't either: only what's used is filled up from it.
+CREATE OR REPLACE FUNCTION public.open_chest(_user uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE
+  today date := (now() AT TIME ZONE 'America/Los_Angeles')::date;
+  c public.chests;
+  won integer;
+  raid integer;
+  got integer;
+BEGIN
+  INSERT INTO public.chests (user_id, filled_on) VALUES (_user, today) ON CONFLICT DO NOTHING;
+  IF FOUND THEN
+    -- The free drawings they had left are worth what a drawing costs.
+    INSERT INTO public.shard_packs (user_id, what, shards)
+      SELECT _user, 'credits', a.credits * 80 FROM public.ai_credits a WHERE a.user_id = _user AND a.credits > 0
+      ON CONFLICT DO NOTHING;
+    UPDATE public.chests SET extra = COALESCE((SELECT p.shards FROM public.shard_packs p WHERE p.user_id = _user AND p.what = 'credits'), 0) WHERE user_id = _user;
+    UPDATE public.ai_credits SET credits = 0 WHERE user_id = _user;
+  END IF;
+  SELECT * INTO c FROM public.chests WHERE user_id = _user FOR UPDATE;
+
+  IF c.filled_on < today THEN
+    -- When the community chest runs low, everybody's refill is the same small one.
+    c.owed := GREATEST((CASE WHEN public.community_shards() < 2000 THEN LEAST(c.size, 100) ELSE c.size END) - c.daily, 0);
+    c.filled_on := today;
+  END IF;
+  IF c.owed > 0 THEN
+    got := public.take_community_shards(c.owed);
+    c.daily := c.daily + got;
+    c.owed := c.owed - got;
+  END IF;
+
+  WITH packs AS (
+    INSERT INTO public.shard_packs (user_id, what, shards)
+      SELECT _user, b.badge, r.shards FROM public.player_badges b
+        JOIN (VALUES ('dungeon-raid-easy', 100), ('dungeon-raid-normal', 150), ('dungeon-raid-hard', 250), ('dungeon-raid-impossible', 500),
+          ('early-adopter', 100), ('first-spell', 100)) AS r (badge, shards) ON r.badge = b.badge
+       WHERE b.user_id = _user
+      ON CONFLICT DO NOTHING RETURNING shard_packs.what, shard_packs.shards
+  ) SELECT COALESCE(sum(packs.shards), 0), COALESCE(sum(packs.shards) FILTER (WHERE packs.what LIKE 'dungeon-raid-%'), 0) INTO won, raid FROM packs;
+  IF won > 0 THEN
+    PERFORM public.take_community_shards(raid);
+    c.extra := c.extra + won;
+  END IF;
+
+  UPDATE public.chests SET daily = c.daily, extra = c.extra, filled_on = c.filled_on, owed = c.owed WHERE user_id = _user;
+  RETURN jsonb_build_object('daily', c.daily, 'size', c.size, 'extra', c.extra, 'community', public.community_shards(), 'filled', COALESCE(got, 0),
+    'won', COALESCE((SELECT jsonb_agg(jsonb_build_object('what', p.what, 'shards', p.shards) ORDER BY p.created_at, p.shards) FROM public.shard_packs p WHERE p.user_id = _user AND NOT p.told), '[]'));
+END $$;
+
+-- A game is saved on the player's own device, so the page says when it was the Wizard's. The same pack
+-- as for a piece, so it comes once.
+CREATE OR REPLACE FUNCTION public.first_wizard_game(_user uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  PERFORM public.open_chest(_user);
+  INSERT INTO public.shard_packs (user_id, what, shards) VALUES (_user, 'first-spell', 100) ON CONFLICT DO NOTHING;
+  IF FOUND THEN UPDATE public.chests SET extra = extra + 100 WHERE user_id = _user; END IF;
+  RETURN public.open_chest(_user);
+END $$;
+
+-- ── "Not what I meant" ───────────────────────────────────────────────────
+-- An ask of the Wizard is kept for a day, like a drawing is, with how often he has tried to put it right.
+-- A visitor's ask has no account. It's theirs once they sign up, because only their page knows its number.
+ALTER TABLE public.paid_drawings ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE public.paid_drawings ADD COLUMN IF NOT EXISTS fixes integer NOT NULL DEFAULT 0 CHECK (fixes BETWEEN 0 AND 2);
+
+CREATE OR REPLACE FUNCTION public.keep_visitor_ask(_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  DELETE FROM public.paid_drawings WHERE user_id IS NULL AND created_at < now() - interval '1 day';
+  INSERT INTO public.paid_drawings (id, daily, extra) VALUES (_id, 0, 0);
+END $$;
+
+-- One free try to put it right, two for each ask. False when there is none left.
+CREATE OR REPLACE FUNCTION public.take_free_fix(_user uuid, _id uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  UPDATE public.paid_drawings SET fixes = fixes + 1, user_id = _user
+    WHERE id = _id AND (user_id = _user OR user_id IS NULL) AND fixes < 2 AND created_at > now() - interval '1 day';
+  RETURN FOUND;
+END $$;
+-- He couldn't answer, so it doesn't count.
+CREATE OR REPLACE FUNCTION public.return_free_fix(_user uuid, _id uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $$
+  UPDATE public.paid_drawings SET fixes = fixes - 1 WHERE id = _id AND user_id = _user AND fixes > 0
+$$;
+-- Still wrong after both: what the ask took goes back, once.
+CREATE OR REPLACE FUNCTION public.return_wrong_ask(_user uuid, _id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.paid_drawings WHERE id = _id AND user_id = _user AND fixes = 2) THEN RETURN public.open_chest(_user) || '{"back": 0}'; END IF;
+  RETURN public.return_drawing_shards(_user, _id);
+END $$;
+
+-- What he got wrong, to make him better: the wish, what was there, what he made and what they said about
+-- it. Nobody's name or account. It's gone after half a year.
+CREATE TABLE IF NOT EXISTS public.wizard_mistakes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  makes text NOT NULL CHECK (makes IN ('piece', 'game')),
+  wish text NOT NULL,
+  made jsonb NOT NULL,
+  words text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.wizard_mistakes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.wizard_mistakes FROM anon, authenticated;
+GRANT ALL ON public.wizard_mistakes TO service_role;
+
+CREATE OR REPLACE FUNCTION public.keep_mistake(_makes text, _wish text, _made jsonb, _words text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  DELETE FROM public.wizard_mistakes WHERE created_at < now() - interval '180 days';
+  INSERT INTO public.wizard_mistakes (makes, wish, made, words) VALUES (_makes, _wish, _made, _words);
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'first_wizard_game(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',
+    'return_wrong_ask(uuid, uuid)', 'keep_mistake(text, text, jsonb, text)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
+  END LOOP; END $$;

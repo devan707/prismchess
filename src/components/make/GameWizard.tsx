@@ -6,7 +6,7 @@ import { X } from "@/components/icons";
 import { lookFor } from "@/components/looks/look-for";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { ChestButton, useChest } from "@/components/pieces/maker/Chest";
-import { freshGameIdeas, WizardCard, type Said } from "@/components/pieces/maker/Wizard";
+import { askMade, freshGameIdeas, WizardCard, type AskMade, type Said } from "@/components/pieces/maker/Wizard";
 import { ask } from "@/components/ui/ask";
 import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
 import { gameAsksFrom, openGameAsks, type GameAsk } from "@/game/game-talk";
@@ -53,16 +53,16 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
   const { chest, setChest, guest, look } = useChest();
   const [busy, setBusy] = useState(false);
 
-  const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[] }> => {
+  const wish = async (text: string, was?: { design: Design; name: string; about?: string }, fix?: AskMade): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[] }> => {
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
     setBusy(true);
     try {
       const idea = was ? undefined : gameIdeaFor(text);
-      let lost = false, answer: unknown = idea?.answer, not: NotCast | undefined, community = chest?.community;
+      let lost = false, answer: unknown = idea?.answer, not: NotCast | undefined, community = chest?.community, ask: AskMade | undefined;
       if (!idea) try {
-        const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never } });
+        const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never, ...(fix ? { fix: { id: fix.id, wish: fix.wish } } : {}) } });
         if (res.chest) { setChest(res.chest); community = res.chest.community; }
-        if (res.ok) answer = JSON.parse(res.answer); else not = res.why;
+        if (res.ok) { answer = JSON.parse(res.answer); ask = askMade(res.ask, text, fix); } else not = res.why;
       } catch {
         // No word from him: he may have made it, and then it was paid for. So nothing is said about that.
         lost = true;
@@ -71,19 +71,22 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
       const read = answer === undefined ? "" : checkGame(answer, was?.design);
       if (typeof read === "string") {
         const until = notNow(not, visitor, community);
-        if (lost) return { game: null, said: { you: text, title: "The answer didn't come through", line: "Check your connection, then ask me again." } };
+        if (lost) return { game: null, said: { you: text, title: "The answer didn't come through", line: "Check your connection, then ask me again.", ...(fix ? { fix } : {}) } };
+        if (fix) return { game: null, said: not === "fixes" ? { you: text, title: until!, line: "Say it again as a new wish, or change it yourself." }
+          : { you: text, title: until ?? "I couldn't put that right", line: until ? "You can still change it yourself. Tap a piece." : "Say it in other words. It's still free.", ...(until ? {} : { fix }) } };
         return { game: null, said: { you: text, title: until ?? "I couldn't make that one", line: until
           ? (was ? "You can still change it yourself. Tap a piece." : "You can still build it yourself.")
           : `${not || answer !== undefined || visitor ? "" : "It cost you nothing. "}Say it in other words, like "chess with dragons instead of rooks".` } };
       }
       const same = !!was && plain(read.design) === plain(was.design);
+      if (fix && same && !read.missing) return { game: null, said: ask && ask.left > 0 ? { you: text, title: "That's how it is now", line: "Tell me what's different. It's still free.", fix: ask } : { you: text, title: "That's how it is now", ask: { ...fix, left: 0 } } };
       if (same && !read.missing && read.name === was.name) return { game: null, said: { you: text, title: "That's how it is now", line: "Tell me what's different, or tap a piece to change it." } };
       const game = { ...read, design: dress(read.design, was?.design, idea?.looks, looksPicked(answer)) };
       const design = game.design, raw = gameAsksFrom((answer as { asks?: unknown } | undefined)?.asks, design, read.ids, read.missing);
       // A change was said in so many words, so only he asks about that.
       const asks = raw.length || was ? raw : openGameAsks(design, text, design.customPieces.map((d) => d.id));
       return { game, asks, said: {
-        ...(asks.length ? { asks } : {}), you: text, ...(read.missing ? { missing: read.missing } : {}),
+        ...(asks.length ? { asks } : {}), you: text, ...(read.missing ? { missing: read.missing } : {}), ...(ask ? { ask } : {}),
         title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
         line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", read.about ?? "", visitor || was || asks.length ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
       } };
@@ -99,7 +102,7 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
       {showChest && <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>}
     </div>
   );
-  return { wish, busy, guest, price };
+  return { wish, busy, guest, price, setChest };
 }
 
 /** On Create: a game made by hand from a board to start with, or set up by the Wizard. One of the two is open. */

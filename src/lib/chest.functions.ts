@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { SHARDS, type Chest } from "@/lib/shards";
+import { GIFTS, SHARDS, type Chest } from "@/lib/shards";
 
 const WAIT_MS = 60_000;
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
@@ -10,7 +10,8 @@ const LOST_A_DAY = 2;
 const RESTING = "The Wizard has drawn all he can today. Your shards are back in your chest. Try again tomorrow, or pick a look here.";
 
 /** The player's own chest. The first look each day fills it up. Null for a guest, who has none.
- *  `known` is only for one that has been opened before: nobody needs one before they use it. */
+ *  `known` is only for one that has been opened before, or that has a present waiting: nobody else
+ *  needs one before they use it. */
 export const openChest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ known: z.boolean().optional() }).parse(i ?? {}))
@@ -18,11 +19,25 @@ export const openChest = createServerFn({ method: "POST" })
     if (context.claims.is_anonymous) return null;
     if (data.known) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: has } = await supabaseAdmin.from("chests" as never).select("user_id").eq("user_id", context.userId).maybeSingle();
-      if (!has) return null;
+      const [{ data: has }, { data: gift }] = await Promise.all([
+        supabaseAdmin.from("chests" as never).select("user_id").eq("user_id", context.userId).maybeSingle(),
+        supabaseAdmin.from("player_badges").select("badge").eq("user_id", context.userId).in("badge", GIFTS.map((g) => g.badge)).limit(1),
+      ]);
+      if (!has && !gift?.length) return null;
     }
     const { shards } = await import("@/lib/shards.server");
     const chest = await shards<Chest>("open_chest", { _user: context.userId });
+    if (chest.won.length) await shards("chest_told", { _user: context.userId });
+    return chest;
+  });
+
+/** They saved a game the Wizard made. The first time, that brings shards. */
+export const savedWizardGame = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Chest | null> => {
+    if (context.claims.is_anonymous) return null;
+    const { shards } = await import("@/lib/shards.server");
+    const chest = await shards<Chest>("first_wizard_game", { _user: context.userId });
     if (chest.won.length) await shards("chest_told", { _user: context.userId });
     return chest;
   });
@@ -67,10 +82,10 @@ export const drawPiece = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200), id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null }> => {
     if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", chest: null };
-    const { giveDrawingBack, shards, spendOnDrawing } = await import("@/lib/shards.server");
+    const { giveOneBack, shards, spendOnOne } = await import("@/lib/shards.server");
     const { playerMay, takeMakerAi } = await import("@/lib/maker-ai.server");
     if (!(await playerMay(context.userId, "drawing"))) return { ok: false, error: "The Wizard has drawn a lot for you today. Try again tomorrow, or pick a look here.", chest: null };
-    const { paid, ...chest } = await spendOnDrawing(context.userId, data.id, SHARDS.drawing);
+    const { paid, ...chest } = await spendOnOne(context.userId, data.id, SHARDS.drawing);
     if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
     let pictures: string[] = [], why = NOT_NOW;
     try {
@@ -89,8 +104,8 @@ export const drawPiece = createServerFn({ method: "POST" })
     if (pictures.length > 1) return { ok: true, pictures, chest: await shards<Chest>("open_chest", { _user: context.userId }).catch(() => chest) };
     try {
       // Only one came out, so half of it goes back.
-      if (pictures.length) return { ok: true, pictures, half: true, chest: await giveDrawingBack(context.userId, data.id, SHARDS.drawing / 2) };
-      return { ok: false, error: why, chest: await giveDrawingBack(context.userId, data.id) };
+      if (pictures.length) return { ok: true, pictures, half: true, chest: await giveOneBack(context.userId, data.id, SHARDS.drawing / 2) };
+      return { ok: false, error: why, chest: await giveOneBack(context.userId, data.id) };
     } catch (e) {
       console.warn("[wizard] shards not returned:", (e as Error).message);
       return pictures.length ? { ok: true, pictures, chest } : { ok: false, error: "The Wizard can't draw right now. Try again in a moment.", chest };
@@ -104,9 +119,9 @@ export const lostDrawing = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }): Promise<{ back: number; chest: Chest | null }> => {
     if (context.claims.is_anonymous) return { back: 0, chest: null };
-    const { giveDrawingBack, shards } = await import("@/lib/shards.server");
+    const { giveOneBack, shards } = await import("@/lib/shards.server");
     const { withinLimit } = await import("@/lib/rate-limit.server");
     if (!(await withinLimit(`maker:lost:${context.userId}`, LOST_A_DAY, 86_400))) return { back: 0, chest: await shards<Chest>("open_chest", { _user: context.userId }) };
-    const { back, ...chest } = await giveDrawingBack(context.userId, data.id);
+    const { back, ...chest } = await giveOneBack(context.userId, data.id);
     return { back, chest };
   });

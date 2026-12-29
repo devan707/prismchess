@@ -27,6 +27,17 @@ export const RAID_SHARDS = [
   { badge: "dungeon-raid-impossible", level: "Impossible", shards: 500 },
 ] as const;
 
+/** Presents, once for everybody they're for. They come with a badge, like a raid's do. */
+export const GIFTS = [
+  { badge: "early-adopter", shards: 100, why: "Thank you for being here early", what: "Join before 2027", line: "Our thank you for being here early", until: Date.UTC(2027, 0, 1, 8) },
+  { badge: "first-spell", shards: 100, why: "For the first one the Wizard made you", what: "Save your first piece or game from the Wizard", line: "Once" },
+] as const;
+/** The badges that bring shards. */
+export const bringsShards = (badge: string) => [...RAID_SHARDS, ...GIFTS].some((r) => r.badge === badge);
+
+/** When he got it wrong: free tries to put it right for each ask, and in a day. */
+export const FIXES = { each: 2, day: 6 } as const;
+
 export interface Chest {
   /** Today's shards, and how many it fills back up to. */
   daily: number;
@@ -45,8 +56,9 @@ export const inChest = (c: Chest) => c.daily + c.extra;
 export const count = (n: number) => n.toLocaleString("en-US");
 
 /** Why he didn't do it, when shards or the day's limit are the reason. */
-export const notNow = (why: "resting" | "empty" | undefined, visitor: boolean, community?: number) =>
-  why === "resting" ? "The Wizard is resting until tomorrow"
+export const notNow = (why: "resting" | "empty" | "fixes" | undefined, visitor: boolean, community?: number) =>
+  why === "fixes" ? "That was the last free try for today"
+  : why === "resting" ? "The Wizard is resting until tomorrow"
   : why && (visitor || !community) ? "The community chest is empty until Monday"
   : why && `The Wizard takes ${SHARDS.ask} shards, and your chest fills up tomorrow`;
 
@@ -65,8 +77,8 @@ export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
 export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
   if (!sum) return null;
-  const all = [...new Set(won.map((w) => (w.what === "credits" ? "For the free drawings you had left" : RAID_SHARDS.some((r) => r.badge === w.what) ? "You won them in Dungeon Raid" : "A reward for you")))];
-  return { got: `+${count(sum)} shards`, why: `${all.length === 1 ? all[0] : "Dungeon Raid, and the free drawings you had left"}. They stay until you use them.` };
+  const all = [...new Set(won.map((w) => (w.what === "credits" ? "For the free drawings you had left" : RAID_SHARDS.some((r) => r.badge === w.what) ? "You won them in Dungeon Raid" : GIFTS.find((g) => g.badge === w.what)?.why ?? "A reward for you")))];
+  return { got: `+${count(sum)} shards`, why: `${all.join(". ")}. They stay until you use them.` };
 }
 /** The chest filled up again today. */
 export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
@@ -85,5 +97,6 @@ export const FREE = "Playing, building by hand, the Wizard's ready answers, savi
 /** What gives shards. A new reward is one more line. */
 export const SHARD_REWARDS = [
   { what: `Your chest fills back up to ${SHARDS.chest} every day`, line: "Whatever you used the day before comes back." },
+  ...GIFTS.filter((g) => !("until" in g) || Date.now() < g.until).map((g) => ({ what: g.what, n: g.shards, line: g.line })),
   ...RAID_SHARDS.map((r) => ({ what: `Win Dungeon Raid on ${r.level}`, n: r.shards, line: "Once" })),
 ];

@@ -15,13 +15,14 @@ import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
+import { rewardShards } from "@/components/levels/reward";
 import { useGameWizard } from "@/components/make/GameWizard";
 import { Fold } from "@/components/make/Fold";
 import { GameRules } from "@/components/make/GameRules";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { MyChest } from "@/components/pieces/maker/Chest";
-import { Speech, WizardLine } from "@/components/pieces/maker/Wizard";
+import { FIX_FREE, givenUp, Speech, whatsWrong, WizardLine, type AskMade } from "@/components/pieces/maker/Wizard";
 import { AppShell } from "@/components/shell/AppShell";
 import { gamePost } from "@/lib/post";
 import { openShare } from "@/lib/social-store";
@@ -31,7 +32,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
 import { gameAnswered } from "@/game/game-talk";
-import { gameProblem } from "@/game/game-wish";
+import { gameAsAnswer, gameProblem } from "@/game/game-wish";
+import { savedWizardGame } from "@/lib/chest.functions";
+import { FIXES } from "@/lib/shards";
+import { giveUpAsk } from "@/lib/wizard.functions";
 import { buildRegistry } from "@/game/pieces";
 import { mirrorSquare } from "@/game/placing";
 import { markGoals } from "@/game/squares";
@@ -136,9 +140,9 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (wizard.guest ?? !(await getAccountUser().catch(() => null))) return setGate(`wish:${text}`);
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
     if (!roomFor(ROOM)) return toast.error("There's no room left on this device to keep another change. Delete a game you don't need first.");
-    const was = latest.current, asking = was.asks?.[0];
+    const was = latest.current, asking = was.asks?.[0], fix = was.said?.fix;
     // An answer in their own words is about what he asked.
-    const { game, said, asks } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about });
+    const { game, said, asks } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about }, fix);
     if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, log: was.said?.log } : {}) } }); return; }
     const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
     if (!here.current) {
@@ -151,8 +155,17 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
       toast.message(`The Wizard changed ${made.name}`, { description: "It waits on Create." });
       return;
     }
-    setBefore(was);
+    // Undo doesn't bring his question about it back.
+    setBefore(fix ? { ...was, said: undefined } : was);
     put(made);
+  };
+  /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
+  const giveUp = useServerFn(giveUpAsk);
+  const wrong = async (ask: AskMade) => {
+    if (ask.left > 0) { change({ asks: undefined, said: whatsWrong(ask) }); requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus()); return; }
+    const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => null);
+    if (got) wizard.setChest(got.chest);
+    change({ asks: undefined, said: givenUp(ask, got?.back ?? 0) });
   };
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
@@ -197,6 +210,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (wizard.guest !== false) return;
     const [what, ...more] = (takeThen(`game:${template.id}`) ?? "").split(":"), rest = more.join(":");
     if (what === "wish") void tell(rest);
+    else if (what === "wrong") void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each });
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "piece") setOpen(rest);
     else if (what === "play" && !problem) play();
@@ -245,12 +259,18 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     saveCurrentMeta({ id, ...words, tutorial: guideFor(d), savedId: draft.savedId });
     navigate(startOf(id));
   };
+  /** The first one of his that they save brings shards. */
+  const firstOne = useServerFn(savedWizardGame);
+  const wizardSaved = () => {
+    if (draft.wizard && wizard.guest === false) void firstOne().then((chest) => { if (chest) { wizard.setChest(chest); rewardShards(chest); } }).catch(() => {});
+  };
   const save = async () => {
     try {
       const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()), sharedId: draft.sharedId });
       change({ savedId: g.id, kept: true });
       rememberMade(g.id, template.id);
       toast.success(`Saved ${name}. It's under Create.`);
+      wizardSaved();
       if (await askAfterSaving({ ...words, design: finished(), savedId: g.id, sharedId: draft.sharedId })) void askShare();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
@@ -275,6 +295,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
       noteAnswer({ name, design: finished(), savedId: draft.savedId }, "done");
       rememberMade(res.id, template.id);
       setSharing(false);
+      wizardSaved();
       openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
@@ -300,7 +321,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     setBefore(null);
   };
 
-  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={wizard.price(false)} asking={!!draft.asks?.length} /></div>;
+  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={draft.said?.fix ? FIX_FREE : wizard.price(false)} asking={!!draft.asks?.length} fixing={!!draft.said?.fix} /></div>;
   return (
     <VariantLooks art={design.art} asMade>
       <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" className="pt-0" actions={<MyChest />}>
@@ -332,7 +353,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
+                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}

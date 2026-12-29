@@ -10,6 +10,7 @@ import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
 import type { Ask } from "@/game/talk";
 import { carryWords, dropWords, isGameWish, isPieceWish, wordsFor } from "@/game/which-maker";
+import { FIXES } from "@/lib/shards";
 import { cn } from "@/lib/utils";
 
 /** Three ideas, and never the three from the time before. */
@@ -36,7 +37,23 @@ export interface Said {
   missing?: string;
   /** What they want it to look like, when the gallery has nothing close. */
   draw?: string;
+  /** What this is the answer to, and how many free tries are left when it isn't what they meant. */
+  ask?: AskMade;
+  /** They said it isn't, and what they say next puts it right. */
+  fix?: AskMade;
 }
+export interface AskMade { id: string; wish: string; left: number }
+
+/** They tap "Not what I meant". */
+export const whatsWrong = (ask: AskMade): Said => ({ title: "What did I get wrong?", line: "Tell me below. Putting it right is free.", fix: ask });
+/** Both free tries went wrong too. */
+export const givenUp = (ask: AskMade, back: number): Said => ({
+  title: "I can't get this one right", missing: ask.wish,
+  line: `${back ? `Your ${back} shards are back. ` : ""}You can ask for it to be added.`,
+});
+export const FIX_FREE = "Putting this right is free.";
+/** What the next free try is about, once he has answered. */
+export const askMade = (id: string | undefined, wish: string, fix?: AskMade): AskMade | undefined => id ? { id, wish: fix ? `${fix.wish} (${wish})`.slice(0, 500) : wish, left: fix ? fix.left - 1 : FIXES.each } : undefined;
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
 export function WizardCard({ makes, ideas, onWish, busy, said, price, seen, title = "What do you want to make?", line = "The Wizard makes it for you.", hint = "A piece that..." }: {
@@ -123,14 +140,14 @@ export function WizardCard({ makes, ideas, onWish, busy, said, price, seen, titl
 }
 
 /** Once there's a piece, he's one line: tell him what to change. */
-export function WizardLine({ onWish, busy, price, asking }: { onWish: (text: string) => void; busy: boolean; price?: ReactNode; asking?: boolean }) {
+export function WizardLine({ onWish, busy, price, asking, fixing }: { onWish: (text: string) => void; busy: boolean; price?: ReactNode; asking?: boolean; fixing?: boolean }) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (!text.trim() || busy) return; onWish(text.trim()); setText(""); };
   return (
     <form onSubmit={send} className="flex flex-wrap gap-x-2 gap-y-1.5">
       <label className="relative block flex-1">
         <img src={faceUrl} alt="" className="absolute left-1.5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-piece-tile object-contain p-0.5" />
-        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label={asking ? "Say it in your own words" : "Tell the Wizard what to change"} placeholder={asking ? "Or say it in your own words" : "Tell the Wizard what to change"} className="h-12 pl-[3.25rem] text-base md:text-base" />
+        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label={fixing ? "What he got wrong" : asking ? "Say it in your own words" : "Tell the Wizard what to change"} placeholder={fixing ? "It should..." : asking ? "Or say it in your own words" : "Tell the Wizard what to change"} className="h-12 pl-[3.25rem] text-base md:text-base" />
       </label>
       <Button type="submit" variant="outline" size="icon" className="h-12 w-12" aria-label="Send" disabled={busy || !text.trim()}><Send /></Button>
       {price && <div className="w-full text-xs tabular-nums text-muted-foreground">{price}</div>}
@@ -140,11 +157,13 @@ export function WizardLine({ onWish, busy, price, asking }: { onWish: (text: str
 
 /** What he says about it in one or two short lines, and then what he asks: one question at a time, with
  *  answers to tap. Whatever isn't among them goes in the box below. */
-export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked }: {
+export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked, onWrong }: {
   said: Said; onAnswer?: (answer: number) => void; onEnough?: () => void; onUndo?: () => void;
   onDraw?: () => void;
   /** Sends what's missing on. `asked` is what's said once they did. */
   onAsk?: () => void; asked?: string;
+  /** It isn't what they meant. */
+  onWrong?: (ask: AskMade) => void;
 }) {
   const now = onAnswer && said.asks?.[0];
   const more = !!((said.missing && onAsk) || (said.draw && onDraw));
@@ -171,6 +190,9 @@ export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked 
           {said.draw && onDraw && <Button type="button" data-then={`draw:${said.draw}`} variant="outline" className="min-h-11" onClick={onDraw}>Draw it for me</Button>}
           {said.missing && onAsk && (asked ? <p className="text-sm text-muted-foreground">{asked}</p> : <Button type="button" variant="outline" className="min-h-11" onClick={onAsk}>Ask for it to be added</Button>)}
         </div>
+      )}
+      {said.ask && onWrong && (
+        <button type="button" data-then={`wrong:${said.ask.id}:${said.ask.wish}`} className="act -my-1 ml-[3.125rem] underline underline-offset-4" onClick={() => onWrong(said.ask!)}>Not what I meant</button>
       )}
       {now && (
         <div className="space-y-1 sm:pl-[3.125rem]">

@@ -3,7 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import type { Chest } from "@/lib/shards";
 
 type Call = "open_chest" | "chest_told" | "spend_shards" | "return_shards" | "community_shards" | "spend_community_shards" | "return_community_shards"
-  | "pay_drawing_shards" | "return_drawing_shards";
+  | "pay_drawing_shards" | "return_drawing_shards" | "first_wizard_game" | "keep_visitor_ask" | "take_free_fix" | "return_free_fix" | "return_wrong_ask" | "keep_mistake";
 export type Paid = { daily: number; extra: number };
 
 export async function shards<T>(what: Call, args: Record<string, unknown> = {}): Promise<T> {
@@ -28,10 +28,10 @@ export const spend = (user: string, n: number) => shards<Chest & { paid: Paid | 
 /** Nothing came of it, so they go back. */
 export const giveBack = (user: string, paid: Paid) => shards<Chest>("return_shards", { _user: user, _daily: paid.daily, _extra: paid.extra });
 
-/** The same for a drawing, by its own number. It can go back once, whoever asks first: the server when he
- *  couldn't draw, or the page when the answer never came. */
-export const spendOnDrawing = (user: string, id: string, n: number) => shards<Chest & { paid: Paid | null }>("pay_drawing_shards", { _user: user, _id: id, _shards: n });
-export async function giveDrawingBack(user: string, id: string, n?: number): Promise<Chest & { back: number }> {
+/** The same for a drawing, and for an ask of the Wizard, by its own number. It can go back once, whoever
+ *  asks first: the server when nothing came of it, or the page when the answer never came. */
+export const spendOnOne = (user: string, id: string, n: number) => shards<Chest & { paid: Paid | null }>("pay_drawing_shards", { _user: user, _id: id, _shards: n });
+export async function giveOneBack(user: string, id: string, n?: number): Promise<Chest & { back: number }> {
   const go = () => shards<Chest & { back: number }>("return_drawing_shards", { _user: user, _id: id, ...(n ? { _shards: n } : {}) });
   // A second time can't give anything twice.
   return go().catch(go);
