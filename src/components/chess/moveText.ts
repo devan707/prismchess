@@ -7,7 +7,7 @@ import { isPowerMove, POWERS, powerOfMove, type PowerAction } from "@/game/power
 const fileRank = (c: number, r: number) => `${FILES[c] ?? "?"}${r + 1}`;
 
 const stays = (m: Move) =>
-  !!m.from && m.kind !== "rotate" && !isPowerMove(m) && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured && !m.mate;
+  !!m.from && m.kind !== "rotate" && !isPowerMove(m) && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured && !m.cracks && !m.mate;
 const isShot = (m: Move) => m.kind === "dragonAttack" || m.kind === "archerShoot" || m.kind === "powerTake" || m.kind === "powerFire" || m.kind === "volley" || m.kind === "bite";
 /** What a power that takes nothing and brings nothing did, with the square it did it on. */
 const POWER_WORDS: Partial<Record<PowerAction, (to: string, piece: string) => string>> = {
@@ -51,6 +51,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   const power = powerOfMove(m);
   // One on several squares is one piece.
   const blown = eachOnce(m.blown ?? []);
+  const cracked = eachOnce(m.cracks ?? []);
   const raises = m.kind === "necroRaise" || m.kind === "resurrect" || (!!power && POWERS[power].brings);
   // A charge lists everything it ran over, the first of them in `captured` as well.
   const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.took ?? []).map((t) => t.piece), ...(m.partnerCaptured ? [m.partnerCaptured] : []), ...(m.kind === "powerBlast" || !manyHit(m) ? [] : blown.map((b) => b.piece))];
@@ -58,12 +59,18 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   let did: MoveLine["did"] = taken.length ? "take" : m.from ? "go" : "put";
   let others = taken;
   let what = from ? `${from} to ${to}` : `put on ${to}`;
+  const broke = `breaks the armor of ${list(cracked.map((x) => `${name(x.piece.id)} on ${fileRank(x.square.c, x.square.r)}`))}`;
   if (m.kind === "rotate") {
     did = "turn";
     what = `${from} turns to face ${wayWords(m.face!, mine)}`;
   } else if (m.kind === "bite") {
     did = "power";
     what = `${from} turns ${name(m.captured!.id)} on ${to}${m.resurrectPieceId === m.captured!.id ? " to its side" : ` into ${name(m.resurrectPieceId!)}`}`;
+  } else if (cracked.length && !taken.length) {
+    // It stays where it is, and so does what it hit.
+    did = isPowerMove(m) ? "power" : "shoot";
+    others = cracked.map((x) => x.piece);
+    what = `${from} ${broke}`;
   } else if (m.kind === "powerFire" || m.kind === "volley") {
     did = "shoot";
     what = `${from} hits ${list(taken.map((p) => name(p.id)))} ${taken.length > 1 ? "at" : "on"} ${to}`;
@@ -105,6 +112,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (m.kind === "ep") what += ", in passing";
   if (m.kind === "jumpTake" && m.epCapture) what = `${from} jumps over ${name(m.captured!.id)} on ${fileRank(m.epCapture.c, m.epCapture.r)} and takes it, to ${to}`;
   if (m.blown?.length && !manyHit(m) && m.kind !== "powerBlast") what += `, which blows up with ${list(blown.map((b) => name(b.piece.id)))}`;
+  if (cracked.length && taken.length) what += `, and ${broke}`;
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
   else if (m.shapeshiftTo && state.registry[m.piece.id]?.special !== "shapeshifter") what += `, and turns into a ${name(m.shapeshiftTo)}`;
   if (m.mate && m.kind !== "teamCastle" && m.kind !== "teamThrow") what += `, and the piece from ${fileRank(m.mate.from.c, m.mate.from.r)} goes along to ${fileRank(m.mate.to.c, m.mate.to.r)}`;

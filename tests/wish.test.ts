@@ -195,3 +195,13 @@ describe("how big it is", () => {
     expect(t.missing).toContain("four squares");
   });
 });
+
+test("armor that breaks, in a player's words", () => {
+  const ALL = "It can't be taken from any side. Its armor breaks after one hit, and that hit takes nothing.";
+  for (const t of ["A knight with armor that breaks after one hit", "A tank that moves like a king and takes two hits to kill", "A turtle whose shell breaks when it is hit", "A rook that survives the first hit"]) expect(says(t)).toEndWith(ALL);
+  expect(says("A knight in armor whose front armor breaks after one hit")).toEndWith("It can't be taken from the front. Its armor breaks after one hit, and that hit takes nothing.");
+  // Taking twice in a turn is something else.
+  expect(says("A knight that takes twice")).not.toContain("armor");
+  const got = checkSpell({ name: "Turtle", lines: [{ k: "own", v: { far: "1" } }, { k: "guard", v: { who: "self", gain: "front", strong: "once", sides: "F,R,B,L" } }] });
+  expect(got?.lines.map((l) => plainLine(l)).join(" ")).toEndWith(ALL);
+});

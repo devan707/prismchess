@@ -17,15 +17,22 @@ export function FacingArc({ way, turned, inner }: { way: number; turned?: boolea
   );
 }
 
-const STEEL = "#a9d6ff";
-/** The sides from which a piece can't be taken, by their place in SIDES: a plate on each. */
-export function ArmorSides({ sides, way, turned }: { sides: number[]; way: number; turned?: boolean }) {
+const STEEL = "#a9d6ff", HALVES = "M22 11.5Q31 6.2 41 4.7L37.5 9M78 11.5Q69 6.2 59 4.7L62 10";
+/** The sides from which a piece can't be taken, by their place in SIDES: a plate on each. Where the
+ *  armor broke, two bits of it are left. */
+export function ArmorSides({ sides, broken = [], way, turned }: { sides: number[]; broken?: number[]; way: number; turned?: boolean }) {
   return (
-    <svg aria-hidden data-armor={sides.join()} viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 z-[13] h-full w-full" style={{ transform: `rotate(${angleOf(way, turned)}deg)` }}>
+    <svg aria-hidden data-armor={sides.join()} data-broken={broken.join() || undefined} viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 z-[13] h-full w-full" style={{ transform: `rotate(${angleOf(way, turned)}deg)` }}>
       {sides.map((k) => (
         <g key={k} transform={`rotate(${k * 90} 50 50)`} fill="none" strokeLinecap="round">
           <path d="M22 11.5A47 47 0 0 1 78 11.5" stroke="rgb(10 24 40 / 0.8)" strokeWidth="9" />
           <path d="M22 11.5A47 47 0 0 1 78 11.5" stroke={STEEL} strokeWidth="5" />
+        </g>
+      ))}
+      {broken.map((k) => (
+        <g key={k} transform={`rotate(${k * 90} 50 50)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d={HALVES} stroke="rgb(10 24 40 / 0.8)" strokeWidth="8" />
+          <path d={HALVES} stroke={STEEL} strokeWidth="4" />
         </g>
       ))}
     </svg>

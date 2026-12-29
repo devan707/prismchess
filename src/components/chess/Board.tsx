@@ -15,7 +15,7 @@ import { juggernautPairs } from "@/game/juggernautPairs";
 import { FILES, findRoyals } from "@/game/board";
 import { facesOf, wayOf, WAYS } from "@/game/facing";
 import { lookAt } from "@/game/look";
-import { armorOf, inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
+import { armorOf, crackedOf, inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
 import { abilitiesOf, isAction, POWERS, type Action } from "@/game/powers";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
@@ -144,7 +144,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const turnBy = new Map(turning ? canTurn.map((way) => [squareKey(besideIt(way)), way]) : []);
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
-    (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? [])].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
+    (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? [])].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.cracks || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
   const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
     () => (powerOn === TURN ? [] : usesNow !== null ? marksFor(legalMovesFrom(state, state.pendingHand!).filter((m) => m.kind !== "handPass" && m.kind !== "rotate"))
       : powerOn !== null && selected ? marksFor(powerMovesFrom(state, selected, powerOn)) : []),
@@ -484,6 +484,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           // While they pick a move, they see what can't be taken from where.
           const way = piece ? wayOf(piece, def) : 0, edge = (k: number) => atEdge(state.board, sq, (way + k) % 8);
           const armor = piece && selected ? armorOf(state, sq).filter((k) => edge(2 * k)) : [];
+          const broken = piece?.cracked ? crackedOf(state, sq).filter((k) => edge(2 * k) && !armor.includes(k)) : [];
           const light = (r + c) % 2 === 1;
           const isSelected = inHand.has(`${r},${c}`) || (selectedPartner && selectedPartner.r === r && selectedPartner.c === c);
           const juggFoot = juggInfo?.footprint.has(`${r},${c}`) ?? false;
@@ -614,7 +615,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
               {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
               {markerKind === "bring" && <MoveMark kind="bring" />}
-              {armor.length > 0 && <ArmorSides sides={armor} way={way} turned={turned} />}
+              {armor.length + broken.length > 0 && <ArmorSides sides={armor} broken={broken} way={way} turned={turned} />}
               {piece && facesOf(def) && edge(0) && <FacingArc way={way} turned={turned} inner={armor.includes(0)} />}
               {turnBy.has(squareKey(sq)) && <TurnMark way={turnBy.get(squareKey(sq))!} turned={turned} />}
               {piece && signedAt(piece, turned) && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}

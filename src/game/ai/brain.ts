@@ -20,6 +20,7 @@ import {
   K_BIG,
   K_BITE,
   K_DASH,
+  K_HIT,
   K_DROP,
   K_PBECOME,
   K_PBLAST,
@@ -35,6 +36,7 @@ import {
   K_VOLLEY,
   Position,
   CODE,
+  CRACKED,
   RAISED,
   Rules,
   frozenOf,
@@ -448,6 +450,7 @@ export class Brain {
       // Out of play for a while, or out of reach.
       if (frozenOf(code)) sum -= frozenOf(code) * (10 + P.value[code & CODE] * 0.06);
       if (shieldOf(code)) sum += shieldOf(code) * (4 + P.value[code & CODE] * 0.02);
+      if (T.breaks && P.more[P.list[c][i]] & CRACKED) sum -= (20 + P.value[code & CODE] * 0.06 * T.squares) / T.squares;
       if (code & RAISED) continue;
       for (let j = 0; j < T.powers.length; j++) {
         const power = T.powers[j];
@@ -640,7 +643,7 @@ export class Brain {
       }
     }
     let score = mat + mg * phase + eg * (1 - phase);
-    if (R.hasPower) score += this.powers(0) - this.powers(1);
+    if (R.hasPower || R.hasBreaks) score += this.powers(0) - this.powers(1);
     // Winning against little: walk the kings together and herd theirs to the edge.
     if (w.mopUp && phase < 0.35 && kings[0] >= 0 && kings[1] >= 0 && Math.abs(mat) > 250) {
       const win = mat > 0 ? 0 : 1,
@@ -1094,6 +1097,8 @@ export class Brain {
         const wins = this.wins(m, kind);
         sc[i] = wins > 0 ? (1 << 25) + wins : wins - 200000;
       }
+      // Breaking armor wins nothing by itself, and lets the next one take.
+      else if (kind === K_HIT) sc[i] = (1 << 22) + this.hist[this.histIndex(m, us)];
       else if (m === k1) sc[i] = (1 << 23) + 1;
       else if (m === k2) sc[i] = 1 << 23;
       else {

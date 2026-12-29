@@ -197,7 +197,7 @@ export function seeMove(state: GameState, m: Move): number {
       m.kind === "castle" || m.kind === "handPass") {
     return 0;
   }
-  if (isPowerMove(m) || m.kind === "volley" || m.kind === "bite") return powerGain(state, m);
+  if (isPowerMove(m) || m.kind === "crack" || m.kind === "volley" || m.kind === "bite") return powerGain(state, m);
   const movingId = m.shapeshiftTo ?? m.promotion ?? m.piece.id;
   const movingVal = valueFor(movingId, state.registry[movingId]);
   const victimVal = (m.captured ? valueFor(m.captured.id, state.registry[m.captured.id]) : 0) + (m.took ?? []).reduce((sum, { piece }) => sum + valueFor(piece.id, state.registry[piece.id]), 0);
@@ -220,7 +220,7 @@ export function powerGain(state: GameState, m: Move): number {
   const worth = (p: Piece) => valueFor(p.id, state.registry[p.id]);
   if (m.kind === "powerTurn" && m.target) return 2 * worth(m.target);
   if (m.kind === "powerBecome" && m.promotion) return Math.max(0, valueFor(m.promotion, state.registry[m.promotion]) - worth(m.piece));
-  const taken = m.captured ? worth(m.captured) : 0;
+  const taken = (m.captured ? worth(m.captured) : 0) + (m.cracks ?? []).reduce((sum, { piece }) => sum + worth(piece) * 0.08, 0);
   if (m.kind === "bite" && m.resurrectPieceId) return taken + valueFor(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
   return eachOnce(m.blown ?? []).reduce((sum, { piece }) => sum + (piece.color === m.piece.color ? -1 : 1) * worth(piece), taken);
 }

@@ -164,8 +164,8 @@ export const HOME = [homeWay("w"), homeWay("b")];
 /** What there is to know about a piece besides its code, in `Position.more`: 0 for one that faces the other
  *  side, or else 1 more than the way it faces. Above that, whether its armor broke, and which square of a
  *  big piece it is, as `Piece.part`. */
+export const CRACKED = 16;
 const FACE = 15,
-  CRACKED = 16,
   PART = 5;
 const NO_WAY = -1;
 

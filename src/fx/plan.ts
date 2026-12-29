@@ -77,6 +77,8 @@ export type Cue =
 /** How a piece on the new board arrives on its square. */
 export type Motion =
   | { kind: "slide" | "leap"; from: Square; delay: number; ms: number }
+  /** Goes most of the way to a square and back again. */
+  | { kind: "bump"; from: Square; delay: number; ms: number }
   | { kind: "grow" | "rise" | "toss"; delay: number; ms: number };
 
 /** One sound, timed from the same numbers as the picture it belongs to. */
@@ -142,11 +144,23 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     const was = middle(bodyAt(prev.board, from)), now = middle(bodyAt(next.board, from));
     plan.motion[squareKey(from)] = same(was, now) ? { kind: "toss", delay: 0, ms: 260 } : { kind: "slide", from: { r: from.r + was.r - now.r, c: from.c + was.c - now.c }, delay: 0, ms: 260 };
     plan.sounds.push({ name: "move", delay: 120 });
+  } else if (move.kind === "crack") {
+    // It runs into the armor and goes back to where it was, or shoots at it from there.
+    const far = Math.max(Math.abs(to.r - from.r), Math.abs(to.c - from.c)) > 1 && (def?.special === "archer" || def?.special === "dragon" || !!def?.rangedCapture);
+    let hit = far ? attack(plan, shotFx(def), from, to, [], undefined, undefined) : 0;
+    if (!hit) {
+      const ms = 2 * slideMs(from, to), short = Math.max(0.35, 1 - 0.6 / Math.hypot(to.r - from.r, to.c - from.c));
+      plan.motion[squareKey(from)] = { kind: "bump", from: { r: from.r + (to.r - from.r) * short, c: from.c + (to.c - from.c) * short }, delay: 0, ms };
+      hit = Math.round(ms * 0.4);
+    }
+    breaks(plan, prev, move, hit);
   } else if (move.kind === "powerTake") {
     // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
     const pick = def?.fx?.shot ? shotFx(def) : "lightning";
     const how = pickOr(FX[pick].exit);
-    if (attack(plan, pick, from, to, lost, how, thud)) leaving = how;
+    const lands = attack(plan, pick, from, to, lost, how, thud);
+    if (lands) leaving = how;
+    breaks(plan, prev, move, lands);
   } else if (move.kind === "archerShoot" || move.kind === "dragonAttack") {
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
@@ -164,6 +178,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
       if (FX[pick].hit) plan.cues.push(sprite(FX[pick].hit!.sheet, l.at, Math.max(0, late - FX[pick].hit!.gone)));
       leave(plan, [l], how, from, Math.max(1, late));
     }
+    breaks(plan, prev, move, lands);
   } else if (move.kind === "bite") {
     const pick = def?.fx?.capture && def.fx.capture !== "none" ? captureFx(def) : "bolt";
     const lands = attack(plan, pick, from, to, [], undefined, thud);
@@ -324,6 +339,13 @@ export function soundsOf(
 
 function sprite(sheet: Sheet, square: Square, delay = 0, under = false): Cue {
   return { t: "sprite", sheet, at: square, delay, ms: SHEETS[sheet].ms, under };
+}
+
+/** The armor that an attack breaks: bits of it fly off what stays there. */
+function breaks(plan: MovePlan, prev: GameState, { cracks }: Move, delay: number): void {
+  if (!cracks?.length) return;
+  for (const { square } of cracks) plan.cues.push(sprite("glass", middle(bodyAt(prev.board, square)), delay));
+  plan.sounds.push({ name: "shatter", delay });
 }
 
 /** Adds one attack. Returns when the target square is clear. With `movesIn` the attacker

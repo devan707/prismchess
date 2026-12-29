@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "@/components/chess/MoveMarks";
 import { PieceState } from "@/components/chess/Power";
 import { ArmorSides, FacingArc, TurnMark } from "@/components/chess/Facing";
-import { armorOf } from "@/game/moves";
+import { armorOf, crackedOf } from "@/game/moves";
 import { OnSquare } from "@/components/chess/BigGlyph";
 import { atEdge, inBody, sizeOf } from "@/game/big";
 import { facesOf, turnsTo, wayOf, WAYS } from "@/game/facing";
@@ -35,6 +35,7 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
         const p = scene?.state.board[r][c], turn = spun?.get(`${r},${c}`), m = turn === undefined ? marks.get(`${r},${c}`) : undefined, me = !!scene?.from && inBody(scene.state.board, scene.from, { r, c });
         const its = p ? scene!.state.registry[p.id] : undefined, way = p ? wayOf(p, its) : 0, edge = (k: number) => atEdge(scene!.state.board, { r, c }, (way + k) % 8);
         const armor = p ? armorOf(scene!.state, { r, c }).filter((k) => edge(2 * k)) : [];
+        const broken = p?.cracked ? crackedOf(scene!.state, { r, c }).filter((k) => edge(2 * k) && !armor.includes(k)) : [];
         return (
           <div key={`${r}-${c}`} className="relative flex items-center justify-center" style={{ ...squareStyle(theme, (r + c) % 2 === 1), fontSize: `${60 / TRY_SIZE}cqw` }}>
             {(me || lit.has(`${r},${c}`)) && <span aria-hidden className="absolute inset-0" style={{ background: "var(--color-board-highlight)" }} />}
@@ -44,7 +45,7 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
               ? <ShootMark hit={m.kind === "rangedCapture"} walks={m.walks} className={`absolute z-[2] ${m.kind === "rangedCapture" ? "h-[92%] w-[92%]" : m.walks ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`} />
               : <MoveMark kind={m.kind === "power" || m.kind === "raise" ? "swap" : m.kind === "castle" ? "attack" : m.kind} />)}
             {p && <span className="absolute inset-0 z-[3] flex items-center justify-center"><OnSquare piece={p} def={its} /></span>}
-            {armor.length > 0 && <ArmorSides sides={armor} way={way} />}
+            {armor.length + broken.length > 0 && <ArmorSides sides={armor} broken={broken} way={way} />}
             {p && facesOf(its) && edge(0) && <FacingArc way={way} inner={armor.includes(0)} />}
             {turn !== undefined && <TurnMark way={turn} />}
             {p && <PieceState piece={p} />}

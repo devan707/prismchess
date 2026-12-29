@@ -1,4 +1,5 @@
 import type { SoundName } from "@/audio/sounds";
+import { abilitiesOf } from "@/game/powers";
 import type { PieceDef } from "@/game/types";
 import sheetInfo from "@/assets/fx/sheets.json";
 import type { AttackFx, CaptureSound, CaptureStyle, Exit, MoveSound } from "./types";
@@ -284,6 +285,7 @@ export function sheetsFor(def: PieceDef): Sheet[] {
   if (def.special === "portal") out.push("portal");
   if (def.special === "necromancer") out.push("raise");
   if (def.special === "juggernaut") out.push("charge");
+  if (abilitiesOf(def).some((p) => p.breaks)) out.push("glass");
   return out;
 }
 
@@ -301,5 +303,6 @@ export function soundsFor(def: PieceDef): SoundName[] {
   if (def.special === "portal") out.push("portal");
   if (def.special === "necromancer") out.push("raise");
   if (def.special === "juggernaut") out.push("charge");
+  if (abilitiesOf(def).some((p) => p.breaks)) out.push("shatter");
   return out;
 }

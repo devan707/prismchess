@@ -2781,6 +2781,7 @@ const turnedToFace = (spec: MovementSpec, def: PieceDef, piece: Piece): Movement
 
 const rangedMoveKinds = new Set<Move["kind"]>(["archerShoot", "dragonAttack", "volley", "powerFire"]);
 const attackOnlyMoveKinds = new Set<Move["kind"]>([
+  "crack",
   "archerShoot",
   "dragonAttack",
   "volley",
@@ -2836,7 +2837,9 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     if (m.kind === "drop") continue;
     const ranged = isRangedMove(m);
     const captured = !!m.captured;
-    if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
+    // It hits armor from where it stands, like a shot.
+    if (m.cracks?.length) for (const x of m.cracks) put(x.square, "rangedCapture");
+    else if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
     else if (captured) put(m.to, "capture");
     else if (m.kind === "castle" || m.kind === "juggCastle") put(m.to, "castle");
     else if (canRelocateTo(m)) put(m.to, "move");

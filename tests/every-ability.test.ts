@@ -69,6 +69,7 @@ const EVERY: [name: string, make: () => Line][] = [
   ["rests", () => { const l = pick([...Object.values(START_WAYS).flat(), anyLine("own", { when: "3" })]); return { ...l, v: { ...l.v, when: pick(["2", "2", "3", "0", "x2"]) } }; }],
   ["faces the way it moved", () => line("body", { how: "moved" })],
   ["is turned", () => anyLine("body", { how: "turn" })],
+  ["armor that breaks", () => anyLine("guard", { who: "self", gain: "front", strong: "once" })],
   ...["wide", "long", "square"].map((size): [string, () => Line] => [`is ${size}`, () => line("body", { size })]),
   ...ABILITY_KINDS.flatMap((k): [string, () => Line][] => {
     const { first } = KIND[k], start = line(k);
@@ -198,7 +199,7 @@ function play(design: Design, plies: number): void {
         const { dr, dc } = WAYS[m.face!], got = moveFor(s, m.from!, { r: m.to.r + dr, c: m.to.c + dc }, TURN);
         if (!got || isChoice(got) || got.face !== m.face) throw new Error(`can't be turned: ${JSON.stringify(m)}`);
       }
-      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "bite", "jumpTake"].includes(m.kind))) continue;
+      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "crack", "bite", "jumpTake"].includes(m.kind))) continue;
       const made = m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo), power = isPowerMove(m) ? m.ability ?? 0 : undefined;
       for (const to of [m.to, ...(m.more ?? [])]) {
         const got = moveFor(s, m.from, to, power);
@@ -210,7 +211,7 @@ function play(design: Design, plies: number): void {
     }
 
     // What happens to be loud shows more, so it's picked more often.
-    const loud = legal.filter((m) => m.captured || isPowerMove(m) || m.rest !== undefined || m.leaves || m.kind === "drop" || m.kind === "necroRaise");
+    const loud = legal.filter((m) => m.captured || m.cracks || isPowerMove(m) || m.rest !== undefined || m.leaves || m.kind === "drop" || m.kind === "necroRaise");
     const m = loud.length && rnd() < 0.6 ? pick(loud) : pick(legal);
     const next = applyMove(s, m), done = next.history.at(-1)!;
     if (R && p) {
@@ -222,6 +223,14 @@ function play(design: Design, plies: number): void {
     s.board.forEach((row, r) => row.forEach((was, c) => {
       const q = `${r},${c}`, now = next.board[r][c];
       if (who(was) !== who(now) && !may.has(q) && !turned.has(q)) throw new Error(`${q} changed from ${who(was)} to ${who(now)} after ${JSON.stringify(done)}`);
+    }));
+    // What a hit lands on stays where it is, and only its armor goes. Nobody else's breaks.
+    if (done.kind === "crack" && !done.turned && changes(s, next)) throw new Error(`a hit moved something: ${changes(s, next)}`);
+    const hit = new Set((done.cracks ?? []).flatMap((x) => bodyAt(s.board, x.square).map(key)));
+    s.board.forEach((row, r) => row.forEach((was, c) => {
+      const now = next.board[r][c], q = `${r},${c}`;
+      if (hit.has(q) && (was?.cracked || (now?.id === was?.id && !now?.cracked && !done.blown?.some((b) => key(b.square) === q)))) throw new Error(`${q} was hit and its armor is as before: ${JSON.stringify(done)}`);
+      if (!hit.has(q) && !may.has(q) && !!now?.cracked !== !!was?.cracked && who(was) === who(now)) throw new Error(`${q} wasn't hit, and its armor changed: ${JSON.stringify(done)}`);
     }));
     // Only the piece that moves turns.
     const turner = s.board[m.from?.r ?? -1]?.[m.from?.c ?? -1];

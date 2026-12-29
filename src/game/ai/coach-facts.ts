@@ -5,6 +5,7 @@
  * them into friendlier words, and `keepToFacts` drops what it makes up. Without
  * a language model, `plainReview` says the same thing.
  */
+import { eachOnce } from "../big";
 import { FILES } from "../board";
 import { describePiece } from "../describe-piece";
 import { list, pieceLines } from "../explain";
@@ -26,14 +27,17 @@ export function sayMove(m: Move, registry: Registry): string {
   if (m.kind === "castle" || m.kind === "juggCastle") return `${who} castles to ${at(m.to)}`;
   if (!m.from) return `${who} to ${at(m.to)}`;
   const from = `${who} ${at(m.from)}`;
+  // Armor that breaks takes the hit, and nothing goes.
+  const broke = m.cracks?.length ? `breaks the armor of ${list(eachOnce(m.cracks).map((x) => `the ${name(x.piece.id)} on ${at(x.square)}`), "and")}` : "";
+  if (broke && !m.captured && !m.blown) return `${from} ${broke}`;
   if (m.kind === "archerShoot") return `${from} shoots the ${name(m.captured?.id)} on ${at(m.to)}`;
   if (m.kind === "dragonAttack") return `${from} burns the ${name(m.captured?.id)} on ${at(m.to)}`;
   if (m.kind === "portalSwap") return `${from} swaps with the piece on ${at(m.to)}`;
   if (m.kind === "resurrect" || m.kind === "necroRaise")
     return `${from} raises a ${name(m.resurrectPieceId)} on ${at(m.to)}`;
   const also = `${matesOf(m).map((x) => `, and the piece beside it goes from ${at(x.from)} to ${at(x.to)}`).join("")}${m.leaves?.length ? `, which leaves a ${name(m.leaves[0].piece.id)} on ${list(m.leaves.map((l) => at(l.square)), "and")}` : ""}`;
-  const hits = m.blown && m.kind !== "powerBlast" ? `, and ${list(m.blown.map((b) => `the ${name(b.piece.id)}`), "and")} as well` : "";
-  if (m.kind === "volley" || m.kind === "powerFire") return `${from} hits the ${name(m.captured?.id)} on ${at(m.to)}${hits}${also}`;
+  const hits = (m.blown && m.captured && m.kind !== "powerBlast" ? `, and ${list(m.blown.map((b) => `the ${name(b.piece.id)}`), "and")} as well` : "") + (broke && `, and ${broke}`);
+  if (m.kind === "volley" || m.kind === "powerFire") return m.captured ? `${from} hits the ${name(m.captured.id)} on ${at(m.to)}${hits}${also}` : `${from} ${broke}, and hits ${list((m.blown ?? []).map((b) => `the ${name(b.piece.id)}`), "and")}${also}`;
   if (m.kind === "bite") return `${from} turns the ${name(m.captured?.id)} on ${at(m.to)} into a ${name(m.resurrectPieceId)} on its side`;
   if (m.kind === "powerBecome") return `${from} turns into a ${name(m.promotion)}`;
   if (m.kind === "teamCastle") return `${from} castles to ${at(m.to)}, with the piece from ${at(m.mate!.from)} on ${at(m.mate!.to)}`;
