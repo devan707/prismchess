@@ -743,11 +743,8 @@ function takeBack() {
   const list = past.slice(0, -1); replay(list); while (G.turn === 1 && past.length) replay(past.slice(0, -1)); if (HUNT && !mended(G)) heardOf.delete("bridge"); sel = -1; trail = []; path = null; news = idle(); keep(); draw();
 }
 $("danger").onclick = () => { danger = !danger; draw(); if (danger) toast(RISE ? "Red squares: a soldier can take you there next turn" : PATROL && stage() < 2 ? "No guard sees you now. Red squares show when one does" : "Red squares: an enemy can take you there next turn"); };
-/** Where this game can go on from after a loss: how many moves it had when each part with a torch of its own began, the start first. Not on a level with a clock. */
-function torches() {
-  if (!parted() || CLOCK[level]) return []; const g = D.start(QUEST, level), out = [0]; let was = 0;
-  past.forEach((m, i) => { if (!D.over(g)) D.play(g, m); if (D.part(g) !== was) { was = D.part(g); if (FLOOR().hunt.parts[was].torch !== undefined) out.push(i + 1); } }); return out;
-}
+/** Where this game can go on from after a loss. Not on a level with a clock. */
+const torches = () => !parted() || CLOCK[level] ? [] : D.restarts(past, QUEST, level);
 /** Goes on from torch i. The game is as if everything after it never happened. */
 const fallen2 = {}; function goOn(i) { const k = torches()[i] ?? 0; run++; asked++; busy = false; step = null; prize = null; replay(past.slice(0, k)); heardOf.delete("bridge"); due = []; sel = -1; trail = []; path = null; looking = null; glide.jump = true; seenAt = ""; news = idle(); keep(); draw(); if (G.turn === 1) foes(); }
 /** Letting the guards take a step without you. */
@@ -922,4 +919,4 @@ if (ESCAPE) { const bar = document.createElement("div"); bar.id = "bar"; bar.app
 document.body.classList.toggle("calm", calm);
 let knows = false; // someone who has played before doesn't need the intro
 { const s = saved(); knows = !!(s?.past?.length || s?.over || HOST.won.length); level = s?.level === "hard" && !s.v && HOST.levels.includes("impossible") ? "impossible" : HOST.levels.includes(s?.level) ? s.level : HOST.levels[0]; /* Impossible was called Hard before v 2 */ wind(); const same = s?.drawing === drawing() && Array.isArray(s.past); if (same) { used = s.used || 0; if (Number.isFinite(s.left)) left = Math.min(left, s.left); heardOf = new Set(s.cards ?? []); } replay(same ? s.past : []); news = idle(); draw();
-  if (done()) fresh(); else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }
+  if (done()) { const lights = D.over(G) < 0 ? torches() : []; if (lights.length > 1) goOn(lights.length - 1); else fresh(); } else if (G.turn === 1) foes(); if (past.length) document.addEventListener("click", openSound, { once: true }); else begin(); }

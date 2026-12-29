@@ -773,6 +773,17 @@ export const Dungeon = (() => {
     if (cells.some(s => burning(g, s) || glows(g, s)) || [1, 2, 3].some(p => lamp(g, p))) return "";
     const ways = H.map(h => walk(h, s => gone(s) || g.fire[s] === BRUSH)); return ways.every(w => w.has(end)) || [...TORCHES.filter(t => torch(g, t) >= 0), stood(g)].some(t => t >= 0 && ways.some(w => w.has(t) || near[t].some(n => w.has(n)))) ? "" : "brush";
   }
+  /** Is there a way to play the next n turns with everybody still there? So nobody goes on from a spot where a hero is gone, or as good as. */
+  function hope(g, n) {
+    const end = over(g); if (end || !n) return end >= 0;
+    return moves(g).some(m => { const z = play(clone(g), m), e = over(z); if (e) return e > 0; play(z, moves(z)[0]); return hope(z, n - 1); });
+  }
+  /** Where a road in parts can go on from after a loss: how many of these moves had been made when each part with a torch of its own began, the start first.
+   *  A torch taken while the other hero was being lost, or was about to be with no way out, is no place to go on from, so it's left out. */
+  function restarts(list, quest, level) {
+    const g = start(quest, level), out = [0]; let was = 0;
+    list.forEach((m, i) => { if (over(g)) return; play(g, m); if (g.tale[STAGE] === was) return; was = g.tale[STAGE]; if (PARTS[was].torch !== undefined && hope(g, 3)) out.push(i + 1); }); return out;
+  }
   /** 1 the heroes won, -1 they lost, 0 still going. */
   function over(g) {
     if (ESCAPE) { // nobody is left behind: one hero lost and it's over
@@ -970,7 +981,7 @@ export const Dungeon = (() => {
   const key = g => { hash(g); return h1 + "," + h2; };
   return { DR, DC, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, HOUND, MOVE, SHOOT, LIFT, WAIT, BURST, PASS, PLANT, kindOf,
     load, start, clone, carrier, shielded, movesFrom, moves, play, road, over, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
-    get WIDE() { return WIDE; }, get ROWS() { return ROWS; }, get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, stuck, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], hunt, onward, catches, burning, thicket, kindles, bolt, threats, spear, keeper, get KEEP() { return KEEP; }, keep, watch4: g => HUNT ? g.tale[WATCH] : 0, leaps, bears, lamp, torch, stood, stays: g => PARTS ? g.tale[STAYS] : 0, weedy, lit, nigh, dark, doused, walker: g => HUNT && g.tale[WALK] ? g.tale[WALK] : -1, blown: (g, s) => { const i = HUNT && g.tale[WIND] && g.tale[ACT] < 2 ? TORCHES.indexOf(s) : -1; return i >= 0 && !!(g.tale[WIND] - 1 >> i & 1); }, wind: g => HUNT ? !!g.tale[WIND] : false, get NEXT() { return NEXT; }, get HUNT() { return HUNT; }, get TORCHES() { return TORCHES; }, act: g => HUNT ? g.tale[ACT] : 0, tale: g => HUNT ? { act: g.tale[ACT], n: g.tale[N_], took: g.tale[TOOK], turn: g.tale[TURN], light: g.tale[LIGHT], fell: g.tale[FELL] } : null,
+    get WIDE() { return WIDE; }, get ROWS() { return ROWS; }, get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, stuck, hope, restarts, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], hunt, onward, catches, burning, thicket, kindles, bolt, threats, spear, keeper, get KEEP() { return KEEP; }, keep, watch4: g => HUNT ? g.tale[WATCH] : 0, leaps, bears, lamp, torch, stood, stays: g => PARTS ? g.tale[STAYS] : 0, weedy, lit, nigh, dark, doused, walker: g => HUNT && g.tale[WALK] ? g.tale[WALK] : -1, blown: (g, s) => { const i = HUNT && g.tale[WIND] && g.tale[ACT] < 2 ? TORCHES.indexOf(s) : -1; return i >= 0 && !!(g.tale[WIND] - 1 >> i & 1); }, wind: g => HUNT ? !!g.tale[WIND] : false, get NEXT() { return NEXT; }, get HUNT() { return HUNT; }, get TORCHES() { return TORCHES; }, act: g => HUNT ? g.tale[ACT] : 0, tale: g => HUNT ? { act: g.tale[ACT], n: g.tale[N_], took: g.tale[TOOK], turn: g.tale[TURN], light: g.tale[LIGHT], fell: g.tale[FELL] } : null,
     march, bones, was, strikers, strides, get RISE() { return RISE; }, pulled: (g, p) => RISE !== null && pulled(g, p), chain, held: g => RISE ? [WAR, ARC, WIZ].filter(p => pulled(g, p)).length : 0,
     hounds: g => HUNT ? Array.from({ length: g.tale[N_] }, (_, i) => ({ s: g.pack[i * 2], low: !!(g.pack[i * 2 + 1] & 1), man: !!(g.pack[i * 2 + 1] & MAN) })).filter(x => !x.man) : [], men: g => PARTS ? Array.from({ length: g.tale[N_] }, (_, i) => ({ s: g.pack[i * 2], face: g.pack[i * 2 + 1] >> 2, man: g.pack[i * 2 + 1] & MAN })).filter(x => x.man) : [], get PARTS() { return PARTS; }, part: g => PARTS ? g.tale[STAGE] : 0, night: g => PARTS ? g.tale[DIM] : 0, since: g => PARTS ? g.tale[TURN] - g.tale[BEGAN] : 0, glows, warm, hidden, wood: (g, s) => HUNT !== null && g.fire[s] === WOOD, broken: (g, s) => HUNT !== null && g.fire[s] === GONE, order: () => ROADS.map(i => TORCHES[i]), sees: (s, t) => view[s]?.[t] ?? 99 };
 })();

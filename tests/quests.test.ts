@@ -5,6 +5,7 @@ import { Dungeon } from "../src/quests/frame/engine.js";
 import escaped from "./fixtures/won-escapes.json";
 import gated from "./fixtures/won-gates.json";
 import roaded from "./fixtures/won-roads.json";
+import losses from "./fixtures/lost-roads.json";
 import lit from "./fixtures/burst-raid.json";
 import won from "./fixtures/won-raids.json";
 
@@ -567,6 +568,16 @@ test("no hound ever stays in the light: with others behind it, it slips past the
   const g = D.start(road, "normal"), put = (s: number, p: number) => { g.b[s] = p; if (p === D.HOUND) g.pack.set([s, 0], g.tale[1]++ * 2); };
   for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; put(on(50, 4), D.WAR); put(on(51, 4), D.ARC); g.tale[6] = 9; put(on(49, 4), D.HOUND); put(on(48, 4), D.HOUND); put(on(48, 3), D.HOUND); put(on(49, 3), D.HOUND);
   pass(g); expect(D.over(g)).toBe(0); expect(D.hounds(g).some((x: any) => D.lit(g, x.s))).toBe(false); expect(D.cells.filter((s: number) => g.b[s] === D.HOUND).length).toBe(D.hounds(g).length);
+});
+
+test("going on from a torch always finds both heroes there, with a way to play on", () => {
+  const spots = (list: number[]) => D.restarts(list, road, "normal"), here = (list: number[], n: number) => { const g = D.start(road, "normal"); for (const m of list.slice(0, n)) D.play(g, m); return g; };
+  expect(spots(roads.normal).length).toBe(6); // the start and every torch that begins a part
+  for (const [how, list] of Object.entries(losses) as [string, number[]][]) {
+    expect([how, D.over(here(list, list.length))]).toEqual([how, -1]);
+    for (const n of [...spots(list), ...spots(roads.normal)]) { const g = here(n <= list.length && spots(list).includes(n) ? list : roads.normal, n); expect([how, n, D.over(g), D.cells.filter((s: number) => g.b[s] && g.b[s] <= 2).length, D.hope(g, 3)]).toEqual([how, n, 0, 2, true]); }
+  }
+  for (const how of ["first", "second", "third"]) { const list = (losses as any)[how], g = here(list, list.length); expect(D.part(g)).toBe(["first", "second", "third"].indexOf(how) + 1); expect(spots(list)).not.toContain(list.length); } // one takes the torch while a hound takes the other: that's no place to go on from
 });
 
 test("the pack only runs from a new torch when both stand in its light", () => {
