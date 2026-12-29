@@ -46,8 +46,8 @@ import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as PiecesIndexRouteImport } from './routes/pieces.index'
 import { Route as PiecesSlugRouteImport } from './routes/pieces.$slug'
 import { Route as PiecesNewRouteImport } from './routes/pieces.new'
-import { Route as RealmsIdRouteImport } from './routes/realms.$id'
 import { Route as QuestsIdRouteImport } from './routes/quests.$id'
+import { Route as RealmsIdRouteImport } from './routes/realms.$id'
 import { Route as VIdRouteImport } from './routes/v.$id'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin.announcements'
 import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
@@ -260,14 +260,14 @@ const PiecesNewRoute = PiecesNewRouteImport.update({
   path: '/pieces/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RealmsIdRoute = RealmsIdRouteImport.update({
-  id: '/realms/$id',
-  path: '/realms/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const QuestsIdRoute = QuestsIdRouteImport.update({
   id: '/quests/$id',
   path: '/quests/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealmsIdRoute = RealmsIdRouteImport.update({
+  id: '/realms/$id',
+  path: '/realms/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VIdRoute = VIdRouteImport.update({
@@ -1114,18 +1114,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PiecesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/realms/$id': {
-      id: '/realms/$id'
-      path: '/realms/$id'
-      fullPath: '/realms/$id'
-      preLoaderRoute: typeof RealmsIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/quests/$id': {
       id: '/quests/$id'
       path: '/quests/$id'
       fullPath: '/quests/$id'
       preLoaderRoute: typeof QuestsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/realms/$id': {
+      id: '/realms/$id'
+      path: '/realms/$id'
+      fullPath: '/realms/$id'
+      preLoaderRoute: typeof RealmsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v/$id': {

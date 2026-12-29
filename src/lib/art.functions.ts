@@ -47,14 +47,14 @@ async function setPieceArt(pieceId: string, path: string | null) {
   // A look from the library would win over the picture, so a picture replaces it.
   const def: PieceDef = url ? { ...plain, imageUrl: url } : { ...plain, ...(look ? { look } : {}) };
   const { error } = await db.from("custom_pieces")
-    .update({ def: def as unknown as Json, image_path: path, image_url: url }).eq("id", pieceId);
+    .update({ def: def as unknown as NonNullable<Json>, image_path: path, image_url: url }).eq("id", pieceId);
   if (error) throw new Error(error.message);
   const { data: games } = await db.from("published_games").select("id, design").eq("author_id", piece.author_id);
   for (const g of games ?? []) {
     const design = g.design as unknown as { customPieces?: PieceDef[] } | null;
     if (!design?.customPieces?.some((c) => c.id === def.id)) continue;
     const customPieces = design.customPieces.map((c) => (c.id === def.id ? def : c));
-    await db.from("published_games").update({ design: { ...design, customPieces } as unknown as Json }).eq("id", g.id);
+    await db.from("published_games").update({ design: { ...design, customPieces } as unknown as NonNullable<Json> }).eq("id", g.id);
   }
 }
 
