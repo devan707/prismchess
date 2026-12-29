@@ -552,7 +552,7 @@ export const Dungeon = (() => {
   }
   // A move is one number: from, to, square in between (NONE = none), what it is, and the way it ends up facing.
   // ALLWALK: nobody moves a piece of his own choice, a hero waits or the enemies all have their turn.
-  const enc = (f, t, m, k, d) => f | t << BITS | m << 2 * BITS | k << 3 * BITS | d << 3 * BITS + 2;
+  const enc = (f, t, m, k, d) => (f | t << BITS | m << 2 * BITS | k << 3 * BITS | d << 3 * BITS + 2) >>> 0; // never negative: the server only takes numbers from 0 up
   const FROM = m => m & NONE, TO = m => m >> BITS & NONE, MID = m => m >> 2 * BITS & NONE, KIND = m => m >> 3 * BITS & 3, WAY = m => m >> 3 * BITS + 2 & 7;
   const isBurst = m => KIND(m) === LIFT && FROM(m) === TO(m), isPass = m => HUNT !== null && KIND(m) === LIFT && FROM(m) !== TO(m);
   /** Does m set fire to brush? It's written down like handing over a torch, only nobody stands there. */

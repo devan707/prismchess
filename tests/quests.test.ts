@@ -560,7 +560,7 @@ test("Medium is one long road in four parts, and each new torch puts out the one
   const seen: number[] = [], g = D.start(road, "normal"); let last = false;
   for (const m of roads.normal) { D.play(g, m); if (seen.at(-1) !== D.part(g)) seen.push(D.part(g)); if (D.part(g) === 4 && !last) { last = true; expect(D.TORCHES.every((t: number) => D.torch(g, t) < 0)).toBe(true); expect(D.lamp(g, D.WAR) || D.lamp(g, D.ARC)).toBeGreaterThan(0); } }
   expect(seen).toEqual([0, 1, 2, 3, 4]); expect(D.over(g)).toBe(1); expect(D.act(g)).toBe(2);
-  expect(D.cells.at(-1) < 512).toBe(true); expect(roads.normal.some((m: number) => m < 0) || roads.normal.length > 0).toBe(true);
+  expect(roads.normal.every((m: number) => Number.isInteger(m) && m >= 0)).toBe(true); // the server takes no negative numbers
 });
 
 test("a footbridge burns behind you, and nobody gets over it anymore", () => {
