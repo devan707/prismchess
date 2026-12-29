@@ -5,7 +5,8 @@
 //   STRIPE_WEBHOOK_SECRET   what Stripe signs its notices with
 //   STRIPE_API_URL          only for tests
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { GIFT, type Often } from "@/lib/gifts";
+import { broughtBy, GIFT, isKeep, type Keep, type Often } from "@/lib/gifts";
+import { count } from "@/lib/shards";
 
 const VERSION = "2025-03-31.basil";
 /** Digital goods made by an AI, for a person. Stripe works out the taxes by it. */
@@ -54,11 +55,11 @@ export async function stripe<T>(method: "GET" | "POST" | "DELETE", path: string,
   return said as T;
 }
 
-export interface Start { id: string; user: string; email?: string; dollars: number; often: Often; name: boolean; site: string }
+export interface Start { id: string; user: string; email?: string; dollars: number; often: Often; keep: Keep; name: boolean; site: string }
 /** What Stripe is asked for. The mark says that it's one of ours, whose it is, and which gift. */
 export function checkoutFor(g: Start, managed = true): Fields {
-  const about = { prism: MARK, gift: g.id, user: g.user, cents: g.dollars * 100, name: g.name ? "yes" : "no" };
-  const weekly = g.often === "weekly";
+  const about = { prism: MARK, gift: g.id, user: g.user, cents: g.dollars * 100, name: g.name ? "yes" : "no", keep: g.keep };
+  const weekly = g.often === "weekly", b = broughtBy(g.dollars, g.keep);
   return {
     mode: weekly ? "subscription" : "payment",
     line_items: { 0: {
@@ -68,7 +69,7 @@ export function checkoutFor(g: Start, managed = true): Fields {
         unit_amount: g.dollars * 100,
         // $5 is $5: a tax comes out of it, not on top.
         tax_behavior: "inclusive",
-        product_data: { name: "Shards for Prism Chess", description: `${g.dollars * GIFT.perDollar} shards for the community chest${weekly ? ", every week" : ""}`, tax_code: TAX_CODE },
+        product_data: { name: "Shards for Prism Chess", description: `${count(b.mine)} shards for you and ${count(b.everybody)} for everyone${weekly ? ", every week" : ""}`, tax_code: TAX_CODE },
         ...(weekly ? { recurring: { interval: "week" } } : {}),
       },
     } },
@@ -118,11 +119,11 @@ interface Intent { id: string; amount_received: number; latest_charge: { amount:
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** What we wrote on it when it began. Null for a payment that isn't a gift, like one from another page of ours. */
-export function aboutGift(m: About): { gift: string; user: string; cents: number; name: boolean } | null {
-  const cents = Number(m?.cents);
+export function aboutGift(m: About): { gift: string; user: string; cents: number; name: boolean; keep: Keep } | null {
+  const cents = Number(m?.cents), keep = Number(m?.keep);
   if (m?.prism !== MARK || !UUID.test(m.gift ?? "") || !UUID.test(m.user ?? "")) return null;
-  if (!Number.isInteger(cents) || cents < GIFT.least * 100 || cents > GIFT.most * 100) return null;
-  return { gift: m.gift!, user: m.user!, cents, name: m.name === "yes" };
+  if (!isKeep(keep) || !Number.isInteger(cents) || cents < GIFT.least * 100 || cents > GIFT.most * 100) return null;
+  return { gift: m.gift!, user: m.user!, cents, name: m.name === "yes", keep };
 }
 
 /** How the game sees a weekly gift. Null while its first payment isn't through: then there is no gift yet. */
@@ -175,7 +176,7 @@ export async function readNotice(event: { type: string; livemode: boolean; data:
     const s = await stripe<Session>("GET", `checkout/sessions/${id}`);
     const about = aboutGift(s.metadata);
     if (!about || s.mode !== "payment" || s.payment_status !== "paid" || !s.payment_intent) return;
-    const isNew = await db<boolean>("take_gift", { _id: about.gift, _user: about.user, _payment: s.id, _charge: s.payment_intent, _weekly: null, _starts: false, _cents: about.cents, _live: s.livemode, _show: about.name });
+    const isNew = await db<boolean>("take_gift", { _id: about.gift, _user: about.user, _payment: s.id, _charge: s.payment_intent, _weekly: null, _starts: false, _cents: about.cents, _live: s.livemode, _show: about.name, _keep: about.keep });
     // It may have gone back before we heard that it came.
     if (isNew) await settle(s.payment_intent, db);
   } else if (type === "invoice.paid") {
@@ -187,7 +188,7 @@ export async function readNotice(event: { type: string; livemode: boolean; data:
     if (i.amount_paid <= 0 || (i.currency === "usd" && i.amount_paid < about.cents)) return;
     const charge = i.payments?.data.find((p) => p.status === "paid")?.payment.payment_intent ?? null;
     const starts = i.billing_reason === "subscription_create";
-    const isNew = await db<boolean>("take_gift", { _id: about.gift, _user: about.user, _payment: i.id, _charge: charge, _weekly: from.subscription, _starts: starts, _cents: about.cents, _live: i.livemode, _show: about.name && starts });
+    const isNew = await db<boolean>("take_gift", { _id: about.gift, _user: about.user, _payment: i.id, _charge: charge, _weekly: from.subscription, _starts: starts, _cents: about.cents, _live: i.livemode, _show: about.name && starts, _keep: about.keep });
     await keepWeekly(from.subscription, db);
     if (isNew && charge) await settle(charge, db);
   } else if (type.startsWith("customer.subscription.")) {

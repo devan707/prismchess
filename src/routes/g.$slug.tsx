@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { LitMaker } from "@/components/give/Lit";
 import { useEditShared } from "@/components/designer/openWhereMade";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -96,6 +97,7 @@ function SharedGamePage() {
             <div className="text-xs text-muted-foreground space-y-0.5">
               <div>
                 by{" "}
+                {author && <LitMaker author={author} />}
                 {author ? (
                   <Link to="/u/$username" params={{ username: author.username }} className="underline">
                     {author.display_name ?? author.username}

@@ -5,15 +5,19 @@ import { toast } from "sonner";
 import lightKeeper from "@/assets/badges/light-keeper.webp";
 import sharedChest from "@/assets/shards/community-chest.webp";
 import { CHEST_PICTURES, chestPicture } from "@/components/give/chests";
+import { LitFace, lookAgain } from "@/components/give/Lit";
 import { useGiving } from "@/components/give/GiveLink";
 import { Heart, Loader2 } from "@/components/icons";
 import { useChest } from "@/components/pieces/maker/Chest";
+import { AvatarFace } from "@/components/profile/AvatarFace";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { broughtBy, day, dollars, drawings, GIFT, readAmount, weekday, type Giving, type Often, type Thanks } from "@/lib/gifts";
-import { chooseBonus, giftThanks, putInCommunityChest, startGift, stopGiving } from "@/lib/gifts.functions";
+import { Slider } from "@/components/ui/slider";
+import { supabase } from "@/integrations/supabase/client";
+import { broughtBy, chestLine, day, dollars, drawings, GIFT, lightFor, LIGHTS, readAmount, shardsFor, SPLITS, weekday, type Giving, type Light, type Often, type Thanks } from "@/lib/gifts";
+import { giftThanks, putInCommunityChest, startGift, stopGiving } from "@/lib/gifts.functions";
 import { signUpTo } from "@/lib/redirect-after-auth";
 import { count, type Chest } from "@/lib/shards";
 import { cn } from "@/lib/utils";
@@ -55,7 +59,7 @@ function Give() {
           {giving.weekly && <WeeklyGift giving={giving} onStopped={look} />}
           <GiftForm giving={giving} />
         </>}
-      {!!chest?.extra && <PutBack chest={chest} onPut={setChest} />}
+      {giving?.on && !!chest?.extra && <PutBack chest={chest} light={giving.light} onPut={(c) => { setChest(c); lookAgain(); look(); }} />}
     </div>
   );
 }
@@ -65,6 +69,7 @@ function GiftForm({ giving }: { giving: Giving }) {
   const [often, setOften] = useState<Often>("once");
   const [pick, setPick] = useState<number | null>(GIFT.first);
   const [typed, setTyped] = useState("");
+  const [stop, setStop] = useState(1);
   const [may, setMay] = useState(false);
   const [name, setName] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,7 +87,7 @@ function GiftForm({ giving }: { giving: Giving }) {
     if (!amount || busy) return;
     if (!may) { setWrong("Tick the first box to go on."); return; }
     setBusy(true); setWrong(null);
-    const said = await start({ data: { dollars: amount, often, name, may } }).catch(() => ({ error: "That didn't work, and nothing was charged. Check your connection and try again." }));
+    const said = await start({ data: { dollars: amount, often, keep: SPLITS[stop].keep, name, may } }).catch(() => ({ error: "That didn't work, and nothing was charged. Check your connection and try again." }));
     if ("to" in said) { window.location.assign(said.to); return; }
     setBusy(false); setWrong(said.error);
   };
@@ -92,10 +97,10 @@ function GiftForm({ giving }: { giving: Giving }) {
       <div className="space-y-2.5">
         <div role="group" aria-label="How often" className="grid grid-cols-2 gap-2">
           <Choice on={often === "once"} onClick={() => setOften("once")}>Once</Choice>
-          <Choice on={often === "weekly"} onClick={() => setOften("weekly")}>Every week<span className="block text-xs font-normal">Twice the bonus</span></Choice>
+          <Choice on={often === "weekly"} onClick={() => setOften("weekly")}>Every week</Choice>
         </div>
         <div role="group" aria-label="How much" className="grid grid-cols-4 gap-2">
-          {GIFT.picks.map((n) => <Choice key={n} on={pick === n} onClick={() => { setPick(n); setTyped(""); }}><span className="text-lg tabular-nums">${n}</span></Choice>)}
+          {GIFT.picks.map((n) => <Choice key={n} on={pick === n} onClick={() => { setPick(n); setTyped(""); }}><span className="block text-lg tabular-nums">${n}</span><span className="block text-xs font-normal tabular-nums">{count(shardsFor(n))}<span className="sr-only"> shards</span></span></Choice>)}
         </div>
         <label className="flex items-center gap-3 px-1 text-sm">
           <span className="shrink-0">Or your own amount</span>
@@ -108,12 +113,12 @@ function GiftForm({ giving }: { giving: Giving }) {
         {pick === null && !!typed && !amount && <p role="alert" className="px-1 text-sm">Whole dollars, from ${GIFT.least} to ${count(GIFT.most)}.</p>}
       </div>
 
-      {amount && <Brings dollars={amount} often={often} given={giving.given / 100} />}
+      {amount && <Split stop={stop} onStop={setStop} dollars={amount} often={often} giving={giving} />}
 
       {giving.visitor ? (
         <div className="space-y-2">
           <Button asChild className="h-12 w-full text-base font-semibold"><Link {...signUpTo("/give")}>Sign up free to give</Link></Button>
-          <p className="px-1 text-sm text-muted-foreground">Your bonus and your bigger chest need an account to live in.</p>
+          <p className="px-1 text-sm text-muted-foreground">Your shards need an account to live in.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -137,26 +142,57 @@ function GiftForm({ giving }: { giving: Giving }) {
   );
 }
 
-/** What this gift would bring, before anything is paid. */
-function Brings({ dollars: n, often, given }: { dollars: number; often: Often; given: number }) {
-  const b = broughtBy(n, often, given), weekly = often === "weekly";
+/** The slider, and what each side of it gets before anything is paid. */
+function Split({ stop, onStop, dollars: n, often, giving }: { stop: number; onStop: (n: number) => void; dollars: number; often: Often; giving: Giving }) {
+  const b = broughtBy(n, SPLITS[stop].keep, giving.given / 100, giving.light), next = LIGHTS.find((l) => l.from > b.after);
+  const each = often === "weekly" ? " every week" : "";
   return (
-    <section aria-live="polite" className="prism-panel divide-y rounded-xl border">
-      <Line picture={sharedChest} got={`+${count(b.everybody)} shards for everybody`}>That's {count(drawings(b.everybody))} drawings{weekly && ", every week"}.</Line>
-      <Line picture={CHEST_PICTURES[b.chest.id]} got={b.grows ? `Your chest becomes a ${b.chest.name.toLowerCase()}` : "Your chest fills up right away"}>
-        {b.grows ? `It fills up right away, and holds ${b.chest.holds} shards every day from now on.` : `It holds ${b.chest.holds} shards every day.`}
-      </Line>
-      <Line picture={CHEST_PICTURES[b.chest.id]} got={`+${count(b.bonus)} bonus shards for you`}>
-        {weekly ? `Then ${count(broughtBy(n, "weekly", given, false).bonus)} every week. ` : ""}They stay until you use them.
-      </Line>
-      {!given && <Line picture={lightKeeper} got="The Light keeper badge">For your first gift.</Line>}
+    <section className="space-y-3">
+      <div className="space-y-2 px-1">
+        <p className="text-[0.95rem] font-semibold tabular-nums">Who gets the {count(b.all)} shards?</p>
+        <Slider aria-label="Who gets the shards" aria-valuetext={SPLITS[stop].name} min={0} max={SPLITS.length - 1} step={1} value={[stop]} onValueChange={([v]) => onStop(v)} className="h-11" />
+        <div className="flex justify-between gap-2">
+          {SPLITS.map((s, i) => (
+            <button key={s.keep} type="button" tabIndex={-1} aria-hidden onClick={() => onStop(i)}
+              className={cn("-mt-3 min-h-11 flex-1 cursor-pointer text-sm leading-tight", i === 0 ? "text-left" : i === 1 ? "text-center" : "text-right", i === stop ? "font-semibold" : "text-muted-foreground hover:text-foreground")}>{s.name}</button>
+          ))}
+        </div>
+      </div>
+      <div aria-live="polite" className="prism-panel divide-y rounded-xl border">
+        <Line picture={CHEST_PICTURES[b.chest.id]} got={`${count(b.mine)} for you${each}`}>That's {count(drawings(b.mine))} drawings. They stay until you use them.</Line>
+        <Line picture={sharedChest} got={`${count(b.everybody)} for everyone${each}`}>That's {count(drawings(b.everybody))} drawings for all players.</Line>
+        <Line face={<MyFace light={b.light} />} got={b.light ? `${LIGHTS[b.light - 1].name} around your picture` : "A glow around your picture"}>
+          {b.light === 0 ? `It starts at ${count(LIGHTS[0].from)} shards for everyone.` : next ? `It gets brighter at ${count(next.from)} shards for everyone.` : "Thank you for all you give."}
+        </Line>
+        {b.grows && <Line picture={CHEST_PICTURES[b.chest.id]} got={`Your own chest becomes a ${b.chest.name.toLowerCase()}`}>{chestLine(b.chest.holds)} It's yours for good.</Line>}
+      </div>
     </section>
   );
 }
 
-const Line = ({ picture, got, children }: { picture: string; got: string; children: ReactNode }) => (
+/** Their own picture, with the light this would bring. */
+function MyFace({ light }: { light: Light }) {
+  const [me, setMe] = useState<{ username: string; avatar: string | null; avatar_url: string | null } | null>(null);
+  useEffect(() => {
+    let here = true;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const id = data.session?.user.id;
+      if (!id) return;
+      const { data: p } = await supabase.from("profiles").select("username, avatar, avatar_url").eq("id", id).maybeSingle();
+      if (here && p) setMe(p);
+    }).catch(() => {});
+    return () => { here = false; };
+  }, []);
+  return (
+    <LitFace light={light} className="h-8 w-8 text-sm">
+      {me?.avatar_url ? <img src={me.avatar_url} alt="" className="h-full w-full object-cover" /> : <AvatarFace avatar={me?.avatar} name={me?.username} />}
+    </LitFace>
+  );
+}
+
+const Line = ({ picture, face, got, children }: { picture?: string; face?: ReactNode; got: string; children: ReactNode }) => (
   <div className="flex items-center gap-3 px-4 py-2.5">
-    <img src={picture} alt="" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
+    {face ? <span className="flex h-11 w-11 shrink-0 items-center justify-center">{face}</span> : <img src={picture} alt="" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />}
     <p className="min-w-0 flex-1 text-sm tabular-nums"><b className="block text-[0.95rem] font-semibold">{got}</b>{children}</p>
   </div>
 );
@@ -207,7 +243,7 @@ function WeeklyGift({ giving, onStopped }: { giving: Giving; onStopped: () => vo
 }
 
 /** Giving without money: shards of their own that stay until they're used. */
-function PutBack({ chest, onPut }: { chest: Chest; onPut: (c: Chest) => void }) {
+function PutBack({ chest, light, onPut }: { chest: Chest; light: number; onPut: (c: Chest) => void }) {
   const put = useServerFn(putInCommunityChest);
   const [n, setN] = useState(""), [busy, setBusy] = useState(false);
   const many = /^\d{1,7}$/.test(n.trim()) ? Math.min(+n, chest.extra) : 0;
@@ -215,7 +251,7 @@ function PutBack({ chest, onPut }: { chest: Chest; onPut: (c: Chest) => void }) 
     setBusy(true);
     try {
       const c = await put({ data: { shards: many } });
-      if (c) { onPut(c); setN(""); toast(`${count(c.put)} shards are in the community chest. Thank you!`); }
+      if (c) { onPut(c); setN(""); toast(lightFor(c.light) > lightFor(light) ? "Thank you! Your picture is brighter now." : `${count(c.put)} shards are in the community chest. Thank you!`); }
     } catch { toast.error("That didn't work. Try again in a moment."); }
     setBusy(false);
   };
@@ -223,7 +259,7 @@ function PutBack({ chest, onPut }: { chest: Chest; onPut: (c: Chest) => void }) 
     <section className="prism-panel space-y-3 rounded-xl border p-4">
       <div className="flex items-center gap-3">
         <img src={chestPicture(chest.size)} alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
-        <p className="text-[0.95rem]"><b className="block font-semibold">Or give shards you have</b>You have {count(chest.extra)} extra shards.</p>
+        <p className="text-[0.95rem]"><b className="block font-semibold">Or give shards you have</b>You have {count(chest.extra)} bonus shards. They light up your picture too.</p>
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (many && !busy) void go(); }}>
         <Input inputMode="numeric" aria-label="How many shards" placeholder="How many" value={n} onChange={(e) => setN(e.target.value)} className="min-w-0 flex-1" />
@@ -239,11 +275,9 @@ function PutBack({ chest, onPut }: { chest: Chest; onPut: (c: Chest) => void }) 
 const EVERY = 2000, UNTIL = 60_000;
 
 function ThankYou({ id }: { id: string }) {
-  const look = useServerFn(giftThanks), choose = useServerFn(chooseBonus);
+  const look = useServerFn(giftThanks);
   const [gift, setGift] = useState<Thanks | null>(null);
   const [late, setLate] = useState(false);
-  const [chose, setChose] = useState<null | { all: boolean; put: number }>(null);
-  const [busy, setBusy] = useState(false);
   const began = useRef(Date.now());
 
   // The payment service tells us a moment after they paid.
@@ -252,7 +286,7 @@ function ThankYou({ id }: { id: string }) {
     const again = async () => {
       const found = await look({ data: { id } }).catch(() => null);
       if (!here) return;
-      if (found) { setGift(found); return; }
+      if (found) { lookAgain(); setGift(found); return; }
       if (Date.now() - began.current > UNTIL) setLate(true);
       else timer = setTimeout(() => void again(), EVERY);
     };
@@ -270,38 +304,21 @@ function ThankYou({ id }: { id: string }) {
     ) : <div className="py-10"><Waiting>Your gift is on its way into the chest.</Waiting></div>;
   }
 
-  const go = async (all: boolean) => {
-    setBusy(true);
-    try { const c = await choose({ data: { id, all } }); setChose({ all, put: c.put }); }
-    catch { toast.error("That didn't work. Try again in a moment."); }
-    setBusy(false);
-  };
   return (
     <div className="space-y-5">
       <section className="space-y-2 pt-2 text-center">
         <img src={sharedChest} alt="" width={168} height={168} className="mx-auto h-42 w-42" />
         <h2 className="font-display text-2xl font-bold">Thank you!</h2>
-        <p className="text-[0.95rem]"><strong>+{count(gift.shards)} shards</strong> for everybody. That's {count(drawings(gift.shards))} drawings.</p>
+        <p className="text-[0.95rem]">You gave <strong>{count(gift.everybody)} shards</strong> to everyone. That's {count(drawings(gift.everybody))} drawings.</p>
       </section>
       <section className="prism-panel divide-y rounded-xl border">
-        <Line picture={CHEST_PICTURES[gift.chest]} got={gift.grew ? `You have a ${gift.chest} chest now` : "Your chest is full"}>It holds {gift.holds} shards every day.</Line>
+        <Line picture={CHEST_PICTURES[gift.chest]} got={`${count(gift.mine)} shards for you`}>They're in your chest, and stay until you use them.</Line>
+        {gift.grew && <Line picture={CHEST_PICTURES[gift.chest]} got={`You have a ${gift.chest} chest now`}>{chestLine(gift.holds)}</Line>}
+        {gift.brighter && <Line face={<MyFace light={lightFor(gift.light)} />} got={`${LIGHTS[lightFor(gift.light) - 1].name} around your picture`}>Players see it wherever your picture is.</Line>}
         <Line picture={lightKeeper} got="You're a Light keeper">The badge is on your page.</Line>
       </section>
-      {chose || gift.chose ? (
-        <p role="status" className="px-1 text-center text-[0.95rem]">
-          {chose?.all ? `Your ${count(chose.put)} bonus shards are in the community chest too.` : `Your ${count(gift.bonus)} bonus shards are in your chest. They stay until you use them.`}
-        </p>
-      ) : (
-        <section className="space-y-3">
-          <p className="text-center text-[0.95rem]">You also got <strong className="tabular-nums">{count(gift.bonus)} bonus shards</strong>. What would you like to do with them?</p>
-          <div className="grid gap-2 min-[400px]:grid-cols-2">
-            <Button className="h-12 text-base" disabled={busy} onClick={() => void go(false)}>Keep my bonus</Button>
-            <Button variant="outline" className="h-12 text-base" disabled={busy} onClick={() => void go(true)}>Give it to everybody</Button>
-          </div>
-        </section>
-      )}
       {gift.weekly && <p className="px-1 text-center text-sm text-muted-foreground">You can stop your weekly gift at any time, on the <Link to="/give" className="underline underline-offset-2">community chest page</Link>.</p>}
-      {(chose || gift.chose) && <Button asChild variant="outline" className="w-full"><Link to="/create">Make something</Link></Button>}
+      <Button asChild variant="outline" className="w-full"><Link to="/create">Make something</Link></Button>
     </div>
   );
 }

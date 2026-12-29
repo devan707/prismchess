@@ -1,7 +1,7 @@
 import { count, SHARDS } from "@/lib/shards";
 
 /** Giving to the community chest. The numbers are the same as in the database, in
- *  20261230010000_giving.sql. A test keeps them alike. Call it giving or support, never a donation:
+ *  20261230021000_giving_slider.sql. A test keeps them alike. Call it giving or support, never a donation:
  *  payment services keep that word for charities. */
 export const GIFT = {
   /** In dollars. */
@@ -10,13 +10,31 @@ export const GIFT = {
   picks: [5, 15, 25, 50],
   /** The one that's picked to begin with. */
   first: 15,
-  /** What a dollar puts into the community chest. */
-  perDollar: 100,
-  /** Every this many dollars bring one chestful of bonus shards. */
-  chestful: 5,
-  /** A weekly gift brings this many times the bonus. */
-  weekly: 2,
 } as const;
+
+/** Shards for a dollar, by how much the gift is. */
+const RATES = [{ from: 5, shards: 200 }, { from: 15, shards: 300 }, { from: 25, shards: 350 }, { from: 50, shards: 400 }] as const;
+/** All the shards that a gift brings, before the slider splits them. */
+export const shardsFor = (dollars: number) => dollars * ([...RATES].reverse().find((r) => dollars >= r.from) ?? RATES[0]).shards;
+
+/** The slider's three stops, and how many of a hundred shards are the player's own. */
+export const SPLITS = [
+  { keep: 80, name: "Mostly for me" },
+  { keep: 50, name: "Half and half" },
+  { keep: 20, name: "Mostly for everyone" },
+] as const;
+export type Keep = (typeof SPLITS)[number]["keep"];
+export const isKeep = (n: unknown): n is Keep => SPLITS.some((s) => s.keep === n);
+
+/** The light around a player's picture, by the shards they gave to everybody, paid or earned. */
+export const LIGHTS = [
+  { from: 500, name: "A soft glow" },
+  { from: 3_000, name: "A brighter glow" },
+  { from: 25_000, name: "The full light" },
+] as const;
+/** 0 for none, up to 3. */
+export type Light = 0 | 1 | 2 | 3;
+export const lightFor = (given: number) => LIGHTS.filter((l) => given >= l.from).length as Light;
 
 /** What a player's own chest holds for good, by all they have given together. */
 export const CHESTS = [
@@ -31,13 +49,16 @@ export const chestFor = (dollars: number) => [...CHESTS].reverse().find((c) => d
 /** The one with this size, for the picture of a player's own chest. */
 export const chestOfSize = (size: number) => [...CHESTS].reverse().find((c) => size >= c.holds) ?? CHESTS[0];
 
+/** What a chest of this size does, in the words that every page uses. */
+export const chestLine = (holds: number) => `It fills up to ${holds} shards every day.`;
+
 export type Often = "once" | "weekly";
 
-/** What a gift brings. `before` is what they've given so far, and `starts` is for the first week. */
-export function broughtBy(dollars: number, often: Often, before = 0, starts = true) {
-  const chest = chestFor(before + dollars);
-  const chestfuls = Math.floor(dollars / GIFT.chestful) * (often === "weekly" ? GIFT.weekly : 1) + (often === "weekly" && starts ? 1 : 0);
-  return { everybody: dollars * GIFT.perDollar, chest, grows: chest.holds > chestFor(before).holds, chestfuls, bonus: chestfuls * chest.holds };
+/** What a gift brings each time it's paid. `before` is what they've given so far, in dollars, and `light` in shards. */
+export function broughtBy(dollars: number, keep: Keep, before = 0, light = 0) {
+  const all = shardsFor(dollars), mine = (all * keep) / 100, everybody = all - mine;
+  const chest = chestFor(before + dollars), after = light + everybody;
+  return { all, mine, everybody, chest, grows: chest.holds > chestFor(before).holds, light: lightFor(after), brighter: lightFor(after) > lightFor(light), after };
 }
 
 export const drawings = (shards: number) => Math.floor(shards / SHARDS.drawing);
@@ -62,7 +83,9 @@ export interface Giving {
   visitor: boolean;
   /** In cents, all of it together. */
   given: number;
+  /** Shards they gave to everybody, paid or earned. */
+  light: number;
   weekly: Weekly | null;
 }
 /** One gift that has come in, for the thank you. */
-export interface Thanks { cents: number; weekly: boolean; shards: number; bonus: number; chose: boolean; chest: ChestId; holds: number; grew: boolean }
+export interface Thanks { cents: number; weekly: boolean; everybody: number; mine: number; chest: ChestId; holds: number; grew: boolean; light: number; brighter: boolean }
