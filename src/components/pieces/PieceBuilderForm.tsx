@@ -895,10 +895,10 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSentTo(said ?? null)} />
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
-        <FullScreen title="Pick a look" line={`Have the Wizard draw your ${name.trim() || "piece"}, or pick another look under him.`} onClose={() => setSheet(null)} narrow
+        <FullScreen title="Pick a look" line={`How should your ${name.trim() || "piece"} look?`} onClose={() => setSheet(null)} narrow
           footer={
             <div className="flex items-center gap-3">
-              <span className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-md bg-piece-tile px-2 text-[2rem]" role="img" aria-label="How it looks now"><PieceById id={def.id} color="w" def={def} /><PieceById id={def.id} color="b" def={def} /></span>
+              <span className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-md bg-piece-tile px-1.5" role="img" aria-label="How it looks now"><PieceById className="h-10 w-10" id={def.id} color="w" def={def} /><PieceById className="h-10 w-10" id={def.id} color="b" def={def} /></span>
               <Button variant="outline" className="h-12 flex-1 text-base" onClick={() => setSheet(null)}>Done</Button>
             </div>
           }>
