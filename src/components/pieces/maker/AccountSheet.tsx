@@ -17,7 +17,7 @@ export function AccountSheet({ name, picture, again, onGo, onClose }: {
   useBackCloses(true, onClose);
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" onOpenAutoFocus={(e) => e.preventDefault()} className="mx-auto max-w-lg space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:border-x">
+      <SheetContent side="bottom" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} className="mx-auto max-w-lg space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:border-x">
         <div className="flex items-center gap-3.5 pr-10">
           {picture && <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-piece-tile text-[2.4rem]">{picture}</span>}
           <div className="min-w-0">

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { communityChest, openChest } from "@/lib/chest.functions";
-import { getAccountUser } from "@/lib/guest";
+import { supabase } from "@/integrations/supabase/client";
 import { signUpTo } from "@/lib/redirect-after-auth";
 import { count, inChest, RAID_SHARDS, SHARDS, wonLine, type Chest } from "@/lib/shards";
 
@@ -19,7 +19,8 @@ export function useChest() {
   const [guest, setGuest] = useState<boolean | null>(null);
   const look = useCallback(async () => {
     try {
-      const account = await getAccountUser();
+      // The session on this device, so a lost connection doesn't make a player look like a visitor.
+      const { data } = await supabase.auth.getSession(), account = !!data.session && !data.session.user.is_anonymous;
       setGuest(!account);
       if (!account) return;
       const mine = await open({});
@@ -28,19 +29,25 @@ export function useChest() {
       if (news) toast.message(news.title, { id: "won-shards", description: news.line });
     } catch { /* the count just isn't shown */ }
   }, [open]);
-  useEffect(() => { void look(); }, [look]);
-  return { chest, setChest, guest };
+  useEffect(() => {
+    void look();
+    // Left open overnight, it's full again when they come back to it.
+    const back = () => { if (document.visibilityState === "visible") void look(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [look]);
+  return { chest, setChest, guest, look };
 }
 
 /** How many shards are left, in the page's top bar. A tap opens the chest. */
-export function ChestButton({ chest }: { chest: Chest | null }) {
+export function ChestButton({ chest, onLook }: { chest: Chest | null; onLook: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         aria-label={chest ? `Your chest: ${count(inChest(chest))} shards` : "The community chest"}
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); onLook(); }}
         className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img src={woodChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
@@ -58,7 +65,7 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
   const all = chest?.community ?? seen;
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" onOpenAutoFocus={(e) => e.preventDefault()} className="mx-auto max-h-[90dvh] max-w-lg space-y-4 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <SheetContent side="bottom" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} className="mx-auto max-h-[90dvh] max-w-lg space-y-4 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-3.5">
           <img src={woodChest} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
           <div className="min-w-0 flex-1">
@@ -73,9 +80,9 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
         </div>
         {chest && chest.extra > 0 && <p className="text-[0.95rem] tabular-nums"><strong>+ {count(chest.extra)}</strong> extra shards. They stay until you use them.</p>}
         <SheetDescription className="text-[0.95rem] text-foreground/85">
-          {!chest ? "Shards pay for the Wizard's magic. Everybody's chest fills up from this one, and it's filled up again every Monday."
+          Shards pay for the Wizard's magic. Making pieces by hand is always free. {!chest ? "Everybody's chest fills up from this one, and it's filled up again every Monday."
             : all === 0 ? "The community chest is empty, so nothing fills up until Monday."
-            : "It fills back up every day."}
+            : "Your chest fills back up every day."}
         </SheetDescription>
 
         {chest && (
