@@ -19,5 +19,6 @@ export const drawCover = () => pay(["plain1"]);
 export const lostDrawing = async () => ({ back: 0, chest: chest() });
 export const getAccountUser = async () => ({ id: "1" });
 export const isGuestUser = () => false;
+export class GuestsOffError extends Error {}
 export const ensurePlayer = getAccountUser;
 export const supabase = { auth: { getSession: async () => ({ data: { session: { user: { is_anonymous: false } } } }), getUser: async () => ({ data: { user: { id: "1" } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } };
