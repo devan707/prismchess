@@ -51,7 +51,8 @@ import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
 import { ShowWish } from "./maker/AskedHim";
 import { ChestButton, useChest } from "./maker/Chest";
-import { Drawing, settleLost } from "./maker/Drawing";
+import { Drawing } from "./maker/Drawing";
+import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
@@ -110,6 +111,12 @@ const STILL_LOOKS: Record<StructureKind, PieceLook> = {
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** A picture that isn't uploaded yet, and the one for Black when it has its own. */
+type OwnArt = EditedArt & { url: string; blackUrl?: string };
+const withUrls = (a: EditedArt): OwnArt => ({ ...a, url: URL.createObjectURL(a.blob), ...(a.black ? { blackUrl: URL.createObjectURL(a.black) } : {}) });
+type ArtText = { picture?: string; black?: string };
+const artToText = async (a: EditedArt): Promise<ArtText> => ({ picture: await pictureToText(a.blob), ...(a.black ? { black: await pictureToText(a.black) } : {}) });
+
 /** The form, filled in with what was left unsaved the last time. */
 export function PieceBuilderForm(props: Props) {
   // A piece for one game is made inside that game, which has a draft of its own.
@@ -167,7 +174,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       needs: initDef.needs ?? [],
       name: initial?.name ?? (onUse ? template!.name : `${template!.name} (copy)`),
       description: seed!.description ?? "",
-      look: initDef.look,
+      look: initDef.look?.from === "upload" ? undefined : initDef.look,
       emoji: initDef.glyph && initDef.glyph !== "🖼️" ? initDef.glyph : "",
       iconMode: hasUploadedImage ? "upload" : "library",
       overrideEnabled: initDef.pointsOverride != null,
@@ -177,7 +184,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   });
   const [f, setF] = useState<PieceFields>(() => {
     if (!draft) return opened;
-    const { picture: _, talk: _t, ...fields } = draft;
+    const { picture: _, black: _b, talk: _t, ...fields } = draft;
     rememberNames(fields.needs);
     return fields;
   });
@@ -186,9 +193,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
   // A picture already on the piece, or on the piece this one starts from.
   const [kept, setKept] = useState<string | null>(hasUploadedImage ? (seed?.imageUrl ?? initDef?.imageUrl)! : null);
-  const [art, setArt] = useState<(EditedArt & { url: string }) | null>(() => {
-    const blob = draft?.picture ? textToPicture(draft.picture) : null;
-    return blob && { blob, url: URL.createObjectURL(blob) };
+  /** The one for Black that goes with it, when it has its own. */
+  const keptBlack = initDef?.look?.from === "upload" ? initDef.look.black : undefined;
+  const [art, setArt] = useState<OwnArt | null>(() => {
+    const blob = draft?.picture ? textToPicture(draft.picture) : null, black = draft?.black ? textToPicture(draft.black) : null;
+    return blob && withUrls({ blob, ...(black ? { black } : {}) });
   });
   const [artStatus, setArtStatus] = useState<Awaited<ReturnType<typeof getMyArt>>>(null);
   const [saving, setSaving] = useState(false);
@@ -210,23 +219,24 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       setKept((k) => k && a.url);
     }).catch(() => {});
   }, [editId, hasUploadedImage, myArt]);
-  useEffect(() => () => { if (art) URL.revokeObjectURL(art.url); }, [art]);
+  useEffect(() => () => { if (art) { URL.revokeObjectURL(art.url); if (art.blackUrl) URL.revokeObjectURL(art.blackUrl); } }, [art]);
   const picture = iconMode === "upload" ? art?.url ?? kept : null;
+  const blackPicture = !picture ? undefined : art ? art.blackUrl : keptBlack;
 
   // ── Kept on this device until it's saved, so leaving the page loses nothing ──
   const [resumed, setResumed] = useState(!!draft);
   const clean = useRef(snapshot(opened, false));
   const changed = useRef(false);
   const now = snapshot(f, !!art);
-  const [artText, setArtText] = useState<string | undefined>(draft?.picture);
+  const [artText, setArtText] = useState<ArtText>({ picture: draft?.picture, black: draft?.black });
   useEffect(() => {
-    if (!art) return setArtText(undefined);
+    if (!art) return setArtText({});
     let cancelled = false;
-    pictureToText(art.blob).then((t) => { if (!cancelled) setArtText(t); }).catch(() => {});
+    artToText(art).then((t) => { if (!cancelled) setArtText(t); }).catch(() => {});
     return () => { cancelled = true; };
   }, [art]);
   const talk = useRef<PieceDraft["talk"]>(draft?.talk);
-  const keepDraft = (text: string | undefined) => !!draftKey && (savePieceDraft(draftKey, { ...f, picture: text, talk: talk.current }) || savePieceDraft(draftKey, f));
+  const keepDraft = (text: ArtText) => !!draftKey && (savePieceDraft(draftKey, { ...f, ...text, talk: talk.current }) || savePieceDraft(draftKey, f));
   useEffect(() => {
     if (!draftKey) return;
     if (now !== clean.current) {
@@ -250,10 +260,10 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     return {
       id, name: name.trim(), glyph: emoji || "♟", emoji: true, facesForward: true, description: description.trim(), builtinCustom: false,
       ...built, ...(needs.length ? { needs } : {}), ...(fx ? { fx } : {}),
-      ...(iconMode === "upload" && picture ? { imageUrl: picture } : look ? { look } : {}),
+      ...(iconMode === "upload" && picture ? { imageUrl: picture, ...(blackPicture ? { look: { from: "upload", white: picture, black: blackPicture } } : {}) } : look ? { look } : {}),
     } as PieceDef;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, name, emoji, description, lines, structure, f.needs, fx, iconMode, picture, JSON.stringify(look)]);
+  }, [id, name, emoji, description, lines, structure, f.needs, fx, iconMode, picture, blackPicture, JSON.stringify(look)]);
   const guess = useMemo(() => (begun ? estimatePiecePoints(def) : 0), [def, begun]);
   const worth = f.overrideEnabled ? f.overridePts : guess;
   const problem = begun || seed ? problemWith(lines, structure) : null;
@@ -490,6 +500,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   /** The piece as it goes into a game, without a picture that still has to be uploaded. */
   const finished = (): PieceDef => {
     const { imageUrl: _, ...rest } = def;
+    // Only here on this device, until it's uploaded.
+    if (art && rest.look?.from === "upload") delete rest.look;
     return {
       ...rest,
       ...(f.overrideEnabled ? { pointsOverride: f.overridePts } : {}),
@@ -531,10 +543,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         fd.set("targetId", row.id);
         fd.set("own", "yes"); // ticked in the editor, or drawn by the game
         fd.set("file", art.blob, "piece.png");
+        if (art.black) fd.set("black", art.black, "black.png");
         if (f.drawn) fd.set("drawn", "1");
         try {
           const res = await uploadPicture({ data: fd });
           made.imageUrl = res.url;
+          if (res.black) made.look = { from: "upload", white: res.url, black: res.black };
           waiting = res.status === "pending";
           if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why)}`);
         } catch (e) {
@@ -568,10 +582,16 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
       if (noPicture) {
         // It waits with the saved piece, along with the ones the Wizard drew.
-        savePieceDraft(`edit:${row.id}`, { ...f, abilityRequest: "", picture: artText });
+        savePieceDraft(`edit:${row.id}`, { ...f, abilityRequest: "", ...artText });
         if (drawings.length && !isEdit) await keepDrawn(`edit:${row.id}`, drawings);
       }
-      if (draftKey && !(noPicture && isEdit)) { dropPieceDraft(draftKey); void dropDrawn(draftKey); }
+      if (draftKey && !(noPicture && isEdit)) {
+        dropPieceDraft(draftKey);
+        // What he drew for it stays with the piece, so it can still be changed when they come back to it.
+        const kept = `edit:${row.id}`, stay = iconMode === "upload" && drawings.length > 0 && (!!f.drawn || (isEdit && !art));
+        if (stay && draftKey !== kept) await keepDrawn(kept, drawings);
+        if (!stay || draftKey !== kept) void dropDrawn(draftKey);
+      }
       setDrawings([]);
       setResumed(false);
       clean.current = now;
@@ -598,7 +618,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     setGate({ then: /^word:\d+$/.test(place) ? (part ? `${place}:${part}` : "") : place });
   };
   const toAccount = async (how: "new" | "back") => {
-    keepDraft(art ? await pictureToText(art.blob).catch(() => undefined) : undefined);
+    keepDraft(art ? await artToText(art).catch(() => ({})) : {});
     rememberThen(gate?.then ?? "", draftKey ?? "new");
     await navigate(how === "new" ? signUpTo() : signInTo());
   };
@@ -881,12 +901,12 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           <div className="space-y-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-3">
-                {picture && <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile p-1"><img src={picture} alt="Your picture" className="max-h-full max-w-full object-contain" /></span>}
+                {picture && [picture, blackPicture].map((src, i) => src && <span key={src} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile p-1"><img src={src} alt={i ? "Your picture for Black" : "Your picture"} className="max-h-full max-w-full object-contain" /></span>)}
                 <ArtPickButton
                   kind="piece"
                   label={picture ? "Change my picture" : "Use my own picture"}
                   busy={saving}
-                  onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload", drawn: false }); }}
+                  onDone={(a) => { setArt(withUrls(a)); setArtStatus(null); set({ iconMode: "upload", drawn: false }); }}
                 />
                 <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have the Wizard draw it</Button>
                 {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
@@ -903,7 +923,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
                 chest={chest}
                 onChest={setChest}
                 onAccount={(text) => setGate({ then: `draw:${text}` })}
-                onDone={(a) => { setArt({ ...a, url: URL.createObjectURL(a.blob) }); setArtStatus(null); set({ iconMode: "upload", drawn: true }); }}
+                onDone={(a) => { setArt(withUrls(a)); setArtStatus(null); set({ iconMode: "upload", drawn: true }); }}
               />}
               <p className="text-xs text-muted-foreground">
                 Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games right away.

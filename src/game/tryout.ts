@@ -83,6 +83,7 @@ export function tryState(def: PieceDef): GameState {
     put.splice(put.findIndex(([, , r, x]) => r === row && x === 6), 1, [named(castle, me, "R"), "w", row, c]);
   }
   if (beside) put.push([named(beside, me, "P"), "w", 1, 2]);
+  if (beside?.all) put.push([named(beside, me, "P"), "w", 1, 4]);
   if (mirror) { put.splice(0, 1, [me, "w", 1, 1]); put.push([named(mirror, me, "P"), "w", 1, 5], ["P", "b", 2, 1]); }
   if (swap) put.push([named(swap, me, "R"), "w", 2, 4]);
   // One of the pieces it works on has to be there.
@@ -246,8 +247,8 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
       if (then === "pull") return using([...basic, [named(p, me, "R"), side, ME.r, 5]]);
       if (then === "throw") return using([...basic, [named(p, me, "P"), side, ME.r, 4]]);
       const mirror = then === "mirror", from = mirror ? { r: ME.r, c: 1 } : ME;
-      const put: Put[] = [[me, "w", from.r, from.c], [named(p, me, mirror ? me : "P"), "w", ME.r, mirror ? 5 : 2], ["R", "b", 6, 3], ["P", "b", 6, 1]];
-      return played(put, from, (m) => !!m.mate) ?? moving(put, from);
+      const put: Put[] = [[me, "w", from.r, from.c], [named(p, me, mirror ? me : "P"), "w", ME.r, mirror ? 5 : 2], ...(p?.all ? [[named(p, me, "P"), "w", ME.r, 4] as Put] : []), ["R", "b", 6, 3], ["P", "b", 6, 1]];
+      return played(put, from, (m) => !!(p?.all ? m.mates : m.mate)) ?? played(put, from, (m) => !!m.mate) ?? moving(put, from);
     }
     default: return p ? using([...basic, ["R", "w", 2, 4]]) : moving();
   }

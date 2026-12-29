@@ -5,6 +5,7 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
+import { matesOf } from "@/game/moves";
 import { isPowerMove } from "@/game/powers";
 import {
   captureFx,
@@ -257,7 +258,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   // A piece that goes along sets off with it, and what a taken piece leaves comes last.
   if (move.mate && move.kind !== "teamThrow") {
     const own = plan.motion[squareKey(to)];
-    plan.motion[squareKey(move.mate.to)] = { kind: "slide", from: move.mate.from, delay: own?.delay ?? 0, ms: slideMs(move.mate.from, move.mate.to) };
+    for (const m of matesOf(move)) plan.motion[squareKey(m.to)] = { kind: "slide", from: m.from, delay: own?.delay ?? 0, ms: slideMs(m.from, m.to) };
   }
   for (const { square } of move.leaves ?? []) {
     const clear = Math.max(0, ...plan.cues.filter((c) => c.t === "ghost").map((c) => c.ms));

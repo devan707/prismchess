@@ -15,7 +15,7 @@ import { dayGameAt } from "@/lib/feed";
 import { readFeed, type FeedItem, type FeedPage, type TopicItem } from "@/lib/feed.functions";
 import type { ForumAuthor } from "@/lib/forum.functions";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
-import { GameOfTheDay, NewGames, NewPieces, OpenChallenge, Said } from "./AutoCards";
+import { GameOfTheDay, GiftGiven, NewGames, NewPieces, OpenChallenge, Said } from "./AutoCards";
 import { changeTopic, forgetFeed, keepFeed, keptFeed, type Kept } from "./feed-store";
 import { useOnSight } from "./OnSight";
 import { PostCard } from "./PostCard";
@@ -83,6 +83,7 @@ export function Feed({ first }: { first: FeedPage | null }) {
     x.kind === "topic" ? <PostCard post={x} onTap={(code) => void onTap("topic", x, code)} joinTo={player ? undefined : joinPath(viewer)} onBlocked={fresh} isStaff={isModOrAdmin} staff={staff(x)} />
       : x.kind === "games" ? <NewGames item={x} />
       : x.kind === "pieces" ? <NewPieces item={x} />
+      : x.kind === "gift" ? <GiftGiven item={x} />
       : <Said item={x} />;
   const dayAt = feed ? dayGameAt(feed.items) : 0;
   // Someone waiting to play comes right after the first card, while they're there.

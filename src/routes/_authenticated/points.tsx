@@ -5,6 +5,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LEVEL_POINTS, POINTS } from "@/lib/levels";
 import { useChest } from "@/components/pieces/maker/Chest";
+import { chestPicture } from "@/components/give/chests";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
 import sharedChest from "@/assets/shards/community-chest.webp";
 import wizardFace from "@/assets/wizard/face.webp";
@@ -48,7 +49,7 @@ function Shards() {
     <div className="space-y-6">
       {chest && (
         <div className="flex items-center gap-3 px-1">
-          <img src={woodChest} alt="" width={56} height={56} className="h-14 w-14 shrink-0" />
+          <img src={chestPicture(chest.size)} alt="" width={56} height={56} className="h-14 w-14 shrink-0" />
           <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight">{count(inChest(chest))} shards</b>{chest.extra > 0 ? `${count(chest.daily)} for today, and ${count(chest.extra)} extra that stay until you use them.` : "in your chest now"}</p>
         </div>
       )}

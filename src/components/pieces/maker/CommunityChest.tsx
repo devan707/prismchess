@@ -1,4 +1,5 @@
 import sharedChest from "@/assets/shards/community-chest.webp";
+import { GiveLink } from "@/components/give/GiveLink";
 import { ChevronRight } from "@/components/icons";
 import { Bar } from "@/components/levels/Bar";
 import { count, SHARDS } from "@/lib/shards";
@@ -26,7 +27,7 @@ export function CommunityChest({ shards, mine, title: Title = "h3", about, onOpe
             {onOpen ? <button type="button" onClick={onOpen} className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">Community chest</button> : "Community chest"}
           </Title>
           <p className="mt-1 flex items-center justify-between text-[0.95rem] tabular-nums">
-            <span>{shards === null ? "Shards of light" : <><strong>{count(shards)}</strong> of {count(SHARDS.monday)} shards</>}</span>
+            <span>{shards === null ? "Shards of light" : <><strong>{count(shards)}</strong>{shards <= SHARDS.monday && ` of ${count(SHARDS.monday)}`} shards</>}</span>
             {onOpen && <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />}
           </p>
           {shards !== null && <Bar part={shards / SHARDS.monday} label="Shards in the community chest" className="mt-1.5 h-2.5" />}
@@ -38,6 +39,8 @@ export function CommunityChest({ shards, mine, title: Title = "h3", about, onOpe
             : "It's empty until Monday. Then it fills up each player's own chest again."
           : about ?? `One chest for all players. It fills ${mine ? "yours" : "each player's own chest"} up every day, and it's full again every Monday.`}
       </p>
+      {/* On Home a tap opens the chest, and the button is there. */}
+      {!onOpen && <GiveLink className="mt-3 w-full" />}
     </section>
   );
 }
