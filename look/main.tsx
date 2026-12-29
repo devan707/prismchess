@@ -2,16 +2,25 @@ import "../src/styles.css";
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
-import { PieceBuilderForm } from "../src/components/pieces/PieceBuilderForm";
-import { line } from "../src/game/sentences";
-import { rememberThen, savePieceDraft } from "../src/lib/piece-draft";
-const q = new URLSearchParams(location.search), bob = q.has("bob");
+import { PieceCard } from "../src/components/social/PieceCard";
+import { SharedCard } from "../src/components/social/SharedCard";
+import pieces from "./pieces.json";
+const q = new URLSearchParams(location.search);
 document.documentElement.className = q.has("light") ? "light" : "dark";
-if (!sessionStorage.getItem("on")) {
-  savePieceDraft("new", { name: bob ? "Bob" : "Catapult", description: "", wish: bob ? "moves two squares and freezes pieces" : "a catapult that throws my pawns", wizard: true, emoji: "", iconMode: "library", structure: false, needs: [], overrideEnabled: false, overridePts: 3, abilityRequest: "", lines: [line("own", { far: "2" })] } as never);
-  rememberThen("look", "new");
-  sessionStorage.setItem("on", "1");
-}
-const root = createRootRoute({ component: () => <QueryClientProvider client={new QueryClient()}><main className="p-4"><PieceBuilderForm way="wizard" onWay={() => {}} /></main><Toaster /></QueryClientProvider> });
+const names = q.get("n")?.split(",");
+const rows = (names ? names.map((n) => pieces.find((p) => p.name === n)!) : pieces).map((p, i) => ({
+  id: `${i}`, slug: `p${i}`, name: p.name, description: p.description, def: p.def, image_url: p.pic ? `/pics/${p.pic}.png` : null,
+  author: { username: "maker", display_name: "A player" }, like_count: 2, comment_count: 1, play_count: 14, rating_count: 0, rating_sum: 0, comments_off: false,
+})) as any[];
+const staff = q.has("staff") ? <button className="h-9 w-9">⋮</button> : undefined;
+const Page = () => (
+  <QueryClientProvider client={new QueryClient()}>
+    <main className="mx-auto max-w-6xl p-4">
+      {q.has("post")
+        ? rows.map((p) => <SharedCard key={p.id} card={{ post: { kind: "piece", id: p.id, slug: p.slug, name: p.name }, line: "", by: p.author, cover: null, piece: { def: p.def, image_url: p.image_url } }} />)
+        : <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{rows.map((p) => <PieceCard key={p.id} piece={p} staff={staff} />)}</ul>}
+    </main>
+  </QueryClientProvider>
+);
+const root = createRootRoute({ component: Page });
 createRoot(document.getElementById("root")!).render(<RouterProvider router={createRouter({ routeTree: root, history: createMemoryHistory() }) as never} />);
