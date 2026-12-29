@@ -163,8 +163,8 @@ function TermsPage() {
           can get with them helps you win a game.
         </p>
         <p>
-          When you give to the community chest, you buy shards that all players share, and you
-          get bonus shards and a chest that holds more. You see what you get before you pay. The
+          When you give, you buy shards. You choose how many are yours and how many go into the
+          community chest for all players, and you see both before you pay. The
           money goes to the developer of Prism Chess, who pays for the AI and the work on the
           game with it. It isn&rsquo;t a gift to a charity, and you can&rsquo;t take it off your taxes.
         </p>
@@ -180,7 +180,7 @@ function TermsPage() {
         <p>
           If you change your mind, <Link to="/help" hash="contact" className="underline">write to us</Link> within
           14 days and we give you your money back. The shards it brought are taken back as far as they
-          are still there, and your chest goes back to the size it had. The same happens if a
+          are still there, and your chest and the light around your picture go back to what they were. The same happens if a
           payment is reversed. Your rights under the law where you live stay as they are.
         </p>
 
