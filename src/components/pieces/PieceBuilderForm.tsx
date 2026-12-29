@@ -50,7 +50,8 @@ import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
 import { ShowWish } from "./maker/AskedHim";
 import { ChestButton, useChest } from "./maker/Chest";
-import { Drawing, settleLost } from "./maker/Drawing";
+import { Drawing } from "./maker/Drawing";
+import { settleLost } from "./maker/usePaidDrawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
@@ -573,7 +574,13 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         savePieceDraft(`edit:${row.id}`, { ...f, abilityRequest: "", ...artText });
         if (drawings.length && !isEdit) await keepDrawn(`edit:${row.id}`, drawings);
       }
-      if (draftKey && !(noPicture && isEdit)) { dropPieceDraft(draftKey); void dropDrawn(draftKey); }
+      if (draftKey && !(noPicture && isEdit)) {
+        dropPieceDraft(draftKey);
+        // What he drew for it stays with the piece, so it can still be changed when they come back to it.
+        const kept = `edit:${row.id}`, stay = !!f.drawn && iconMode === "upload" && drawings.length > 0;
+        if (stay && draftKey !== kept) await keepDrawn(kept, drawings);
+        if (!stay || draftKey !== kept) void dropDrawn(draftKey);
+      }
       setDrawings([]);
       setResumed(false);
       clean.current = now;

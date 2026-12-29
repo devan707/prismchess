@@ -1,9 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { artUrlForPath, BLACK_ART, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
 import { COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
-import { drawBlackOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
+import { forCover } from "../src/lib/cover-game.server";
+import { changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { clearDrawing, frameBox, lightEdge, sameView, STAND, standView } from "../src/lib/image-edit";
+import { coverPieces, decodePng, type Wardrobe } from "../src/lib/share-image.server";
+import type { Design, PieceDef } from "../src/game/types";
 import { isOwnPicture } from "../src/looks/resolve";
 
 const real = globalThis.fetch;
@@ -137,4 +140,66 @@ test("a picture for Black goes by our own addresses only, and its name says what
   const look = { from: "upload" as const, white, black };
   expect(cleanPieceArt({ look }).look).toEqual(look);
   expect(cleanPieceArt({ look: { ...look, black: "blob:https://x/1" } }).look).toBeUndefined();
+});
+
+test("a change goes to him with the picture itself, and a White one stays White", async () => {
+  const sent = answers({ data: [{ b64_json: "UklGRnew" }] });
+  expect(await drawChanged("secret", `data:image/webp;is=white;seal=ab;base64,${WEBP}`, "a red cape")).toBe("data:image/webp;base64,UklGRnew");
+  const form = sent[0].init.body as FormData;
+  expect(form.get("prompt")).toBe(changeAsk("a red cape", true));
+  expect(await (form.get("image") as File).text()).toBe("RIFF not really a picture");
+  expect(changeAsk("a red cape", true)).toContain("White side");
+  expect(changeAsk("a red cape", false)).not.toContain("White side");
+  expect(changeAsk('"} and a "flag', false)).toContain(JSON.stringify('"} and a "flag'));
+});
+
+const at = (n: number, name = "piece") => artUrlForPath(`00000000-0000-4000-8000-000000000000/${name}-00000000-0000-4000-8000-00000000000${n}.png`)!;
+const piece = (id: string, name: string, more: Partial<PieceDef> = {}) => ({ id, name, glyph: "🦘", moves: [], ...more }) as unknown as PieceDef;
+const game = (customPieces: PieceDef[], ids: string[]) => ({ rows: 8, cols: 8, customPieces, placements: ids.map((pieceId, c) => ({ pieceId, color: "w", r: 0, c })) }) as unknown as Design;
+
+/** Only what this needs of it. The real one reads its pictures through the build. */
+const looks = { drawing: (_: unknown, def?: PieceDef) => (def?.imageUrl ? { kind: "shared", src: def.imageUrl } : { kind: "symbol" }) } as unknown as Wardrobe;
+
+test("a cover gets the game's own pieces, and only pictures that everybody may see", async () => {
+  const asked: string[] = [];
+  const design = game([piece("u:a", "Kangaroo", { imageUrl: at(1) }), piece("u:b", "Waiting", { imageUrl: at(2) }), piece("u:c", "Not in it", { imageUrl: at(3) }), piece("u:d", "Rocket")],
+    ["K", "u:a", "u:b", "u:b", "P", "u:d"]);
+  const found = await coverPieces(design, { looks, loadArt: async (url) => { asked.push(url); return url === at(1) ? new Uint8Array(await (await fetchedPng()).arrayBuffer()) : null; } });
+  // The most seen first. No king and no pawn.
+  expect(found.map((p) => p.name)).toEqual(["Waiting", "Kangaroo", "Rocket"]);
+  const pngs = await Promise.all(found.map((p) => p.load()));
+  expect(pngs.map(Boolean)).toEqual([false, true, false]);
+  expect(asked.sort()).toEqual([at(1), at(2)]);
+  const back = (await decodePng(pngs[1]!))!;
+  expect([back.w, back.h, [...back.rgba]]).toEqual([2, 1, [255, 0, 0, 255, 0, 0, 255, 128]]);
+});
+/** Two pixels: red, and half see-through blue. */
+const fetchedPng = async () => new Blob([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8AAQg0AD3oDfnfpf5cAAAAASUVORK5CYII="), (c) => c.charCodeAt(0))]);
+
+test("a cover's words name each piece in the order its picture is sent, and nothing gets written on it", async () => {
+  const png = new Uint8Array([137, 80, 78, 71]);
+  const it = { name: "Outback Express", about: "Trains and kangaroos", pieces: [{ name: "Rocket" }, { name: "Kangaroo", png }, { name: "Train", png }] };
+  const sent = answers({ data: [{ b64_json: "UklGRnew" }] });
+  expect(await drawCoverOf("secret", it, "a boxing match")).toBe("data:image/webp;base64,UklGRnew");
+  const form = sent[0].init.body as FormData;
+  expect((form.getAll("image[]") as File[]).map((f) => f.name)).toEqual(["piece-2.png", "piece-3.png"]);
+  expect([form.get("size"), form.get("quality"), form.get("background")]).toEqual(["1216x640", "low", "opaque"]);
+  const words = String(form.get("prompt"));
+  expect(words).toBe(coverAsk(it, "a boxing match"));
+  expect(words).toContain('1. "Kangaroo", 2. "Train"');
+  expect(words).toContain('Also in the game: "Rocket"');
+  expect(words).toContain("No words, letters or numbers");
+  expect(words).toContain('"a boxing match"');
+  // One picture has its own name in the form, and a game with none is asked for in words alone.
+  await drawCoverOf("secret", { ...it, pieces: [{ name: "Train", png }] }, "");
+  expect((sent[1].init.body as FormData).getAll("image").length).toBe(1);
+  await drawCoverOf("secret", { ...it, pieces: [] }, "");
+  expect(sent[2].url).toEndWith("/generations");
+  expect(JSON.parse(String(sent[2].init.body)).prompt).toContain("ordinary chess pieces. Two or three");
+});
+
+test("four pieces at most go on a cover, and the ones a player names are among them", () => {
+  const all = ["Ant", "Bee", "Cat", "Dog", "Emu"].map((name) => ({ name }));
+  expect(forCover(all, "").map((p) => p.name)).toEqual(["Ant", "Bee", "Cat", "Dog"]);
+  expect(forCover(all, "the emu jumps over everybody").map((p) => p.name)).toEqual(["Emu", "Ant", "Bee", "Cat"]);
 });

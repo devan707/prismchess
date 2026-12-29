@@ -5,24 +5,12 @@ import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { Sparkles } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { drawBlack, drawPiece, lostDrawing } from "@/lib/chest.functions";
+import { changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
 import { drawnAs, drawnChoices, FIRST_LOOK, HUES, STYLES, type DrawingLook } from "@/lib/drawing-looks";
-import { keepDrawn } from "@/lib/drawn-pictures";
-import { getAccountUser } from "@/lib/guest";
-import { drawingNow, setDrawingNow } from "@/lib/piece-draft";
 import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
-import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
-
-/** A drawing was paid for and its pictures never came: the phone lost its connection, or the page was closed. */
-export async function settleLost(lost: (x: { data: { id: string } }) => Promise<{ back: number; chest: Chest | null }>, onChest: (chest: Chest) => void): Promise<boolean> {
-  const id = drawingNow();
-  if (!id) return false;
-  const res = await lost({ data: { id } });
-  setDrawingNow(null);
-  if (res.chest) onChest(res.chest);
-  if (res.back) toast.message("The drawing got lost on the way", { id: "lost-drawing", description: `Your ${res.back} shards are back in your chest.` });
-  return res.back > 0;
-}
+import { inChest, SHARDS, type Chest } from "@/lib/shards";
+import { SHORT, ShardsLeft } from "./ShardsLeft";
+import { usePaidDrawing } from "./usePaidDrawing";
 
 /** A drawing in the size and place it gets on the board, without what's behind it. */
 async function onBoard(url: string, black?: boolean): Promise<string> {
@@ -99,48 +87,24 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
   /** It needs an account first. */
   onAccount: (text: string) => void;
 }) {
-  const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), lost = useServerFn(lostDrawing);
+  const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), change = useServerFn(changeDrawing);
   const [text, setText] = useState(words);
   const [look, setLook] = useState<DrawingLook>(FIRST_LOOK);
-  /** The White one they tapped, before there's a Black one to go with it. */
-  const [white, setWhite] = useState<string | null>(null);
+  /** The one they tapped. */
+  const [mine, setMine] = useState<string | null>(null);
+  const [wish, setWish] = useState("");
   const [source, setSource] = useState<{ white: HTMLCanvasElement; black?: HTMLCanvasElement } | null>(null);
   const choices = useMemo(() => drawnChoices(made), [made]);
+  const picked = choices.find((c) => c.url === mine);
+  /** It's a White one, and there's no Black one yet. */
+  const alone = !!picked && !picked.black && drawnAs(picked.url) === "white";
   const none = !!chest && inChest(chest) < SHARDS.drawing;
 
-  /** Pays for one drawing. What comes back goes to the ones to pick from. */
-  const make = async (ask: (id: string) => ReturnType<typeof draw>, along: string[] = []): Promise<string[] | null> => {
-    onBusy(true);
-    try {
-      if (!(await getAccountUser())) {
-        onAccount(text.trim());
-        return null;
-      }
-      const id = crypto.randomUUID();
-      setDrawingNow(id);
-      const res = await ask(id);
-      if (res.chest) onChest(res.chest);
-      const pictures = res.ok ? [...along, ...res.pictures] : [];
-      if (res.ok && piece) await keepDrawn(piece, pictures);
-      setDrawingNow(null);
-      if (res.ok) {
-        onMade(pictures);
-        if (res.half) toast.message("Only one picture came out, so half your shards are back.");
-        return res.pictures;
-      }
-      toast.error(res.error);
-    } catch {
-      // What was paid goes back now, or the next time the page opens.
-      if (!(await settleLost(lost, onChest).catch(() => false))) toast.error("We couldn't reach the Wizard. Check your connection and try again.");
-    } finally {
-      onBusy(false);
-    }
-    return null;
-  };
+  const make = usePaidDrawing({ keep: piece, onMade, onBusy, onChest, onAccount: () => onAccount(text.trim()) });
   const go = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || none || text.trim().length < 2) return;
-    if (await make((id) => draw({ data: { text: text.trim(), id, ...look } }))) setWhite(null);
+    if (await make((id) => draw({ data: { text: text.trim(), id, ...look } }))) setMine(null);
   };
   const take = async (url: string, twin?: string) => {
     try {
@@ -152,22 +116,29 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
   };
   /** The same figure for Black. The White one is kept with it. */
   const goBlack = async () => {
-    if (busy || none || !white) return;
-    const got = await make((id) => black({ data: { white, id } }), [white]);
-    if (got) { setWhite(null); void take(white, got[0]); }
+    if (busy || none || !picked) return;
+    const got = await make((id) => black({ data: { white: picked.url, id } }), [picked.url]);
+    if (got) void take(picked.url, got[0]);
+  };
+  /** The same one with something different about it. It's picked right away, and the one before stays. */
+  const goChange = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || none || !picked || wish.trim().length < 2) return;
+    const got = await make((id) => change({ data: { picture: picked.url, text: wish.trim(), id } }), [picked.url, ...(picked.black ? [picked.black] : [])]);
+    if (got) { setMine(got[0]); setWish(""); }
   };
 
   return (
     <section className="space-y-3 rounded-lg border p-3.5" id="have-it-drawn">
       <div>
         <h2 className="text-[0.95rem] font-bold">What should it look like?</h2>
-        <p className="text-sm text-muted-foreground">{choices.length ? `Tap ${choices.length > 1 ? "one" : "it"} to use it.` : look.colors === "sides" ? `He draws two in White. Black to match takes ${SHARDS.drawing} more.` : "The Wizard draws two pictures to pick from."}</p>
+        <p className="text-sm text-muted-foreground">{choices.length ? `Tap ${choices.length > 1 ? "the one you like" : "it"} to use it or change it.` : look.colors === "sides" ? `He draws two in White. Black to match takes ${SHARDS.drawing} more.` : "The Wizard draws two pictures to pick from."}</p>
       </div>
       {choices.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           {choices.map(({ url, black: twin }, i) => (
-            <button key={url.slice(0, 160) + i} type="button" aria-pressed={white === url} onClick={() => (drawnAs(url) === "white" && !twin ? setWhite(white === url ? null : url) : void take(url, twin))}
-              aria-label={`Use picture ${i + 1}${twin ? ", White and Black" : ""}`} className="pick aspect-square p-2">
+            <button key={url.slice(0, 160) + i} type="button" aria-pressed={mine === url} onClick={() => setMine(mine === url ? null : url)}
+              aria-label={`Picture ${i + 1}${twin ? ", White and Black" : ""}`} className="pick aspect-square p-2">
               <span className="flex size-full items-center justify-center rounded-sm bg-piece-tile p-2">
                 <span className={twin ? "w-1/2" : "contents"}><Cut url={url} /></span>
                 {twin && <span className="w-1/2"><Cut url={twin} black /></span>}
@@ -176,21 +147,33 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
           ))}
         </div>
       )}
-      {white && (
-        <div className="space-y-1">
-          <Button type="button" variant="secondary" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none} onClick={() => void goBlack()}>
-            <Sparkles /> {busy ? "Drawing…" : none ? `It takes ${SHARDS.drawing} shards` : `Draw it in Black for ${SHARDS.drawing} shards`}
-          </Button>
-          <button type="button" className="act mx-auto flex underline underline-offset-4" disabled={busy} onClick={() => void take(white)}>Use this one for both sides</button>
+      {picked && (
+        <div className="space-y-2 border-b pb-4">
+          {alone ? (
+            <>
+              <Button type="button" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none} onClick={() => void goBlack()}>
+                <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `Draw it in Black for ${SHARDS.drawing} shards`}
+              </Button>
+              <button type="button" className="act mx-auto flex underline underline-offset-4" disabled={busy} onClick={() => void take(picked.url)}>Use this one for both sides</button>
+            </>
+          ) : (
+            <Button type="button" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy} onClick={() => void take(picked.url, picked.black)}>{picked.black ? "Use these two" : "Use this one"}</Button>
+          )}
+          <form onSubmit={(e) => void goChange(e)} className="space-y-2">
+            <Input value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} autoComplete="off" aria-label="What should be different?" placeholder="Give it a red cape" className="h-12 text-base md:text-base" />
+            <Button type="submit" variant="outline" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || wish.trim().length < 2}>
+              <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `Change it for ${SHARDS.drawing} shards`}
+            </Button>
+          </form>
         </div>
       )}
       <form onSubmit={(e) => void go(e)} className="space-y-2">
         <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" aria-label="What should it look like?" placeholder="A dragon made of glass" className="h-12 text-base md:text-base" />
         <Looks look={look} onChange={setLook} />
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || text.trim().length < 2}>
-          <Sparkles /> {busy ? "Drawing…" : none ? `It takes ${SHARDS.drawing} shards` : `${made.length ? "Draw two more" : "Draw it"} for ${SHARDS.drawing} shards`}
+          <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `${made.length ? "Draw two more" : "Draw it"} for ${SHARDS.drawing} shards`}
         </Button>
-        {chest && <p className="text-center text-sm tabular-nums text-muted-foreground">You have {count(inChest(chest))} shards.{none && (chest.community ? " Your chest fills up again tomorrow." : " The community chest is empty until Monday.")}</p>}
+        <ShardsLeft chest={chest} none={none} />
       </form>
       {source && <ArtEditor drawn kind="piece" source={source.white} black={source.black} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>
