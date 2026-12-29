@@ -7,7 +7,9 @@ RUN sed -i -E 's#"https://europe-west[0-9]-npm\.pkg\.dev/[^"]*"#""#' bun.lock &&
 COPY . .
 ENV VITE_SUPABASE_URL=https://test-copy.invalid VITE_SUPABASE_PUBLISHABLE_KEY=test-copy VITE_SUPABASE_PROJECT_ID=test-copy
 RUN bunx tsc --noEmit 2>&1 | tail -20; test ${PIPESTATUS[0]} -eq 0 && echo TYPES-OK
-RUN rm -f .env && bun run build
+# Lovable's newer build puts everything in .output for its own servers. This copy runs the plain one.
+RUN sed -i 's/export default defineConfig({/export default defineConfig({ nitro: false,/' vite.config.ts
+RUN rm -f .env && bun run build && ls dist/server/server.js
 RUN bun test > /tmp/t.log 2>&1; grep -aE "\(fail\)|error:|Expected|Received" /tmp/t.log | head -40; tail -6 /tmp/t.log
 RUN REPO=/app FONTS=/app/testcopy/story/fonts/ bun testcopy/story/build.mjs /app/story.html
 RUN REPO=/app FONTS=/app/testcopy/story/fonts/ bun testcopy/story/yard.mjs /app/yard.html
