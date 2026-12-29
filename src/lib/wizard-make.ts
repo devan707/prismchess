@@ -24,6 +24,9 @@ export const sayable = (lines: Line[]) => !lines.some((l) => l.k === "kept" || (
 const hisWay = (lines: Line[]) => lines.map(({ k, v, steps }) => (k === "path" ? { k, v: steps!.length > 1 && !steps![0].jumps ? { ...v, between: "block" } : v, steps: stepsSaid(steps!) } : { k, v }));
 const plain = (lines: Line[]) => JSON.stringify(lines.map(({ k, v, steps }) => [k, steps, Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
+/** The effects and the picture, by name. */
+const showsIn = (s: Spell) => [...Object.entries(s.fx ?? {}).map(([p, v]) => `${p} ${v}`), ...(s.draw ?? s.look ? [`a picture of ${s.draw ?? s.look}`] : [])].join(", ");
+
 export async function makePiece({ text, was, past = [] }: PieceWish, ask: Ask, look: Look | null): Promise<Made<PieceMade>> {
   const then = past.map((t) => ({ ...t, made: t.made && sayable(t.made.lines) ? { ...t.made, lines: hisWay(t.made.lines) } : undefined }));
   const wish = `${talkSoFar(then, "piece")}${was ? `The piece now: ${JSON.stringify({ name: was.name, structure: was.structure, lines: hisWay(was.lines), ...(was.fx ? { fx: was.fx } : {}) })}\n` : ""}The player's wish: ${JSON.stringify(text)}`;
@@ -35,9 +38,11 @@ export async function makePiece({ text, was, past = [] }: PieceWish, ask: Ask, l
   if (!first) return null;
   // Back to one from before: that's the very piece, and the wish doesn't say what it did.
   const back = !same(first) && past.some((t) => t.made && plain(t.made.lines) === plain(first.lines));
-  const spell = back || !look ? first : await lookedOver(first, {
-    sure: (s) => doubts(text, s),
-    look: async (s) => wrongFrom(await look(reader("piece"), readerAsk(text, pieceInWords(s), { before: was && pieceInWords(was), missing: s.missing }))),
+  // Only how it looks or sounds was asked for, and that he knows by name: nothing to look over.
+  const parts = (answer as { parts?: unknown }).parts, looks = same(first) && !first.missing && !!(first.fx || first.look || first.draw) && Array.isArray(parts) && parts.length > 0 && parts.every((p) => Array.isArray(p) && /^(fx|look|draw|name)$/.test(String(p[1])));
+  const spell = back || looks || !look ? first : await lookedOver(first, {
+    sure: (s) => doubts(text, s, was?.lines),
+    look: async (s) => wrongFrom(await look(reader("piece"), readerAsk(text, pieceInWords(s), { before: was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }))),
     again: async (wrong) => checkSpell(await ask(againAsk(wish, answer, pieceInWords(first), wrong)), was?.lines),
   });
   // Nothing changed, so it costs nothing.

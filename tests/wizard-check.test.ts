@@ -59,6 +59,27 @@ describe("he looks at what he made", () => {
     const a = him([{ lines: [KING] }, { lines: [KING] }]);
     expect((await makePiece({ text: "it lived 7 moves long" }, a.ask, a.look))!.made.spell!.missing).toBeUndefined();
   });
+  test("an ability nobody asked to lose", async () => {
+    const was = { name: "Emperor", structure: false, lines: spell(KING, { k: "place", v: { what: "P", often: "3" } }).lines };
+    const less = spell(KING, PORT), gone = [{ now: "it had that, and now it's gone", sure: true }];
+    expect(doubts("teleport anywhere", less, was.lines)).toMatchObject(gone);
+    expect(doubts("teleport anywhere instead", less, was.lines)).toEqual([]);
+    const a = him([{ lines: [KING, PORT] }, { lines: [KING, PORT] }]);
+    expect((await makePiece({ text: "teleport anywhere", was }, a.ask, a.look))!.made.spell!.missing).toMatch(/puts down a new Pawn/);
+  });
+  test("only a look or a sound isn't looked over, and the second look is told what it shows", async () => {
+    const was = { name: "K", structure: false, lines: spell(KING).lines };
+    const a = him([{ lines: [KING], fx: { capture: "chomp" }, parts: [["a chomp", "fx"]] }]);
+    expect((await makePiece({ text: "a chomp", was }, a.ask, a.look))!.free).toBe(false);
+    expect(a.looked).toHaveLength(0);
+    const b = him([{ lines: [KING, PORT], fx: { capture: "chomp" }, parts: [["a chomp", "fx"], ["teleports", "lines"]] }]);
+    await makePiece({ text: "teleports and a chomp", was }, b.ask, b.look);
+    expect(b.looked[0]).toContain("It shows: capture chomp");
+  });
+  test("a second try that breaks something else isn't better", async () => {
+    const a = him([{ name: "One", lines: [KING] }, { name: "Two", lines: [QUEEN] }], [{ wrong: [{ wish: "red", now: "x" }] }, { wrong: [{ wish: "slow", now: "y" }] }]);
+    expect((await makePiece({ text: "a slow king, red" }, a.ask, a.look))!.made.spell).toMatchObject({ name: "One", missing: "red" });
+  });
   test("the player gets the piece when the look fails", async () => {
     const a = him([{ lines: [KING] }], [new Error("no answer")]);
     expect((await makePiece({ text: "a slow king" }, a.ask, a.look))!.made.spell!.lines).toHaveLength(1);
