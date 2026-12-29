@@ -468,15 +468,16 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         ...(onUse || !his ? {} : { wizard: true, ...(begun ? {} : { wish: text }) }),
       });
       if (visitor && !onUse && his) setWizardTried();
-      const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
+      const changedLine = spell.lines.find((l) => !lines.some((x) => plainLine(x) === plainLine(l)));
+      const stays = begun && unchanged && !dressed;
       // New questions, or the ones that were left.
       const left = onUse ? [] : spell.asks ?? asks.slice(1).filter((a) => answered(spell!.lines, a.answers[a.pick]));
       const now: Said = {
         you: text,
-        title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named.replace(/^my\s+/i, "") || "piece"}`,
+        title: spell.missing ? `The game can't do ${stays ? "that" : "all of that"} yet` : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named.replace(/^my\s+/i, "") || "piece"}`,
         ...(spell.missing && !onUse ? { missing: spell.missing } : {}),
         ...(spell.draw && !onUse ? { draw: spell.draw } : {}),
-        line: spell.missing ? `Here's the closest I can make. What's missing: ${spell.missing.replace(/[.\s]+$/, "")}.`
+        line: spell.missing ? `${stays ? "Your piece stays as it was." : "Here's the closest I can make."} What's missing: ${spell.missing.replace(/[.\s]+$/, "")}.`
           : until ? `${until}, so this is a simple guess. You can change all of it.`
           : had ? "That's a simple guess. With a free account the Wizard does it himself."
           : say ? say
