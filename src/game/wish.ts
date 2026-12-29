@@ -84,11 +84,12 @@ export const partsWords = (by: string) => `"parts": every whole thing the wish a
 /** That part is there already: hitting a piece and everything beside it is what an explosion is. */
 export const blasts = (part: string, lines: Line[]) => lines.some((l) => l.k === "attack" && l.v.hit === "blast" && l.v.when !== "hit")
   && /\b(next to|beside|around|surround\w*|adjacent|nearby|explo\w*|blow\w*|blast\w*)\b/i.test(part) && !/\b(taken|captured|dies|dead|destroyed|own|my|mine|friend\w*|kings?|[2-9]|two|three|four|five)\b/i.test(part);
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 export function undone(raw: unknown, lines: Line[] = []): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
     // His own question goes along with an answer in their words. That's no part of a wish.
-    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !/^(?:(?:ok(?:ay)?|yes|yeah|sure)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it))[\s.!]*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
@@ -111,6 +112,8 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
     if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
+    // Jumping over the one it takes needs two squares.
+    if (l.k === "own" && v.jump === "take" && /^x?1$/.test(v.far ?? "1")) v.far = "2";
     // An ability that reaches "5" reaches up to 5.
     if (["attack", "place", "magic", "carry"].includes(l.k) && /^\d\d?$/.test(v.far ?? "")) v.far = `1-${v.far}`;
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p])) {
@@ -149,7 +152,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
   const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts, lines) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (crowned ? "turning into a King" : undefined) ?? (!structure && r.lines.some((l) => { const x = l as { k?: unknown; v?: { how?: unknown } } | null; return x?.k === "fall" && x.v?.how === "never"; }) ? "can't be captured" : undefined) ?? (nobody ? (/^[KGL]$/.test(alone) ? "capturing or picking only a King" : "working with a piece the Wizard doesn't know") : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts, lines) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (crowned ? "turning into a King" : undefined) ?? (!structure && r.lines.some((l) => { const x = l as { k?: unknown; v?: { how?: unknown } } | null; return x?.k === "fall" && x.v?.how === "never"; }) ? "can't be captured" : undefined) ?? (nobody ? (/^[KGL]$/.test(alone) ? (list(r.parts).map((x) => (Array.isArray(x) && x[1] === "lines" && typeof x[0] === "string" && /\bkings?\b/i.test(x[0]) ? x[0].trim().slice(0, 120) : "")).find(Boolean) ?? "something with only a King") : "working with a piece the Wizard doesn't know") : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */

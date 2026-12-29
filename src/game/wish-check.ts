@@ -53,12 +53,12 @@ export function gameInWords(d: Design): string {
   const name = (id: string) => d.customPieces.find((p) => p.id === id)?.name ?? id;
   const said = (side: string[][]) => side.map((r) => r.map((id) => (id ? name(id) : ".")).join(" ")).join(" / ");
   return [
-    `Board: ${size.join(" by ")}. White, the row nearest White first: ${said(rows)}. Black: ${black ? said(black) : "the same"}.`,
+    `Board: ${size.join(" by ")}. White, from its back row to its front row: ${said(rows)}. Black: ${black ? `${said(black)}, from its back row to its front row too` : "the same"}.`,
     ...(beside ? [`Waiting beside the board: ${Object.entries(beside).map(([id, n]) => `${n} ${name(id)}`).join(", ")}.`] : []),
     ...d.customPieces.map((p) => `${p.name}: ${(movesInWords(p) ?? []).join(" ")}`),
     // That a check ends the turn is how every game with more moves in a turn works.
     ...rulesInWords(d).map((x) => x.replace(" Giving check ends the turn.", "")),
-    ...(d.squares?.some((s) => s.is === "goal") ? [`Marked squares: ${[...new Set(d.squares.filter((s) => s.is === "goal").map((s) => `row ${s.r + 1}`))].join(", ")} of ${size[0]}.`] : []),
+    ...(d.squares?.some((s) => s.is === "goal") ? [`Marked squares, as row and column: ${d.squares.filter((s) => s.is === "goal").slice(0, 24).map((s) => `${s.r + 1} ${s.c + 1}`).join(", ")}.`] : []),
   ].join("\n");
 }
 
@@ -165,9 +165,11 @@ A real mistake:
 - another way to move, a clearly other distance, or another number of turns. Teleporting isn't moving like a Queen. Up to 2 squares isn't exactly 2
 - it happens at another time, or to another piece. "Upon capture", "on capture", "when capturing" and "after it captures" are when it takes a piece. "When captured", "when killed" and "when it dies" are when it's taken
 - it does something big that they didn't ask for and that the wish has no place for
-- one where they want several at once, or one enemy where they want a whole line
+- one where they want several at once, or one enemy where they want a whole line${what === "game" ? `
+- "He tells the player" something about the pieces or the rules that isn't so in "Now". Then "wish" is that sentence of his, word for word` : ""}
 No mistake, so leave it out:
 - the same thing in other words. "Straight" is along rows and columns, never diagonally. Hitting a piece and those beside it is an explosion
+- an attack that hits only enemies, where they say everything or anything
 - names, looks, drawings, animations and sounds. They're under "It shows"
 - anything about Kings being safe or left out, shields that save a piece, a piece with the same power being safe, what a frozen or turned piece can't do, the usual rules of chess, and that something can't be done when nothing says it can
 - "every 3 turns" or "instead of moving" before an ability, and where a piece it brings back lands
@@ -196,14 +198,18 @@ export const fairOnes = (raw: unknown, wrong: Wrong[]): Wrong[] => {
   const fair = (raw as { fair?: unknown } | null)?.fair;
   return Array.isArray(fair) ? wrong.filter((_, i) => fair.some((n) => Number(n) === i + 1)) : wrong;
 };
-export const readerAsk = (wish: string, now: string, { before, missing, shows }: { before?: string; missing?: string; shows?: string } = {}) =>
-  `The player's wish: ${JSON.stringify(wish)}\n${before ? `Before: ${before}\n` : ""}Now: ${now}${shows ? `\nIt shows: ${shows}` : ""}${missing ? `\nHe said already that this can't be done: ${missing}` : ""}`;
+export const readerAsk = (wish: string, now: string, { before, missing, shows, tells }: { before?: string; missing?: string; shows?: string; tells?: string } = {}) =>
+  `The player's wish: ${JSON.stringify(wish)}\n${before ? `Before: ${before}\n` : ""}Now: ${now}${shows ? `\nIt shows: ${shows}` : ""}${tells ? `\nHe tells the player: ${JSON.stringify(tells)}` : ""}${missing ? `\nHe said already that this can't be done: ${missing}` : ""}`;
 /** What he found, from an answer that may hold anything. A question of his own that came along with the
  *  answer to it is no part of the wish. */
 export function wrongFrom(raw: unknown): Wrong[] {
   const all = (raw as { wrong?: { wish?: unknown; now?: unknown }[] } | null)?.wrong, words = (x: unknown) => (typeof x === "string" ? x.trim().replace(/\s+/g, " ").replace(/[.\s]+$/, "").slice(0, 160) : "");
-  return (Array.isArray(all) ? all : []).map((x) => ({ wish: words(x?.wish), now: words(x?.now) })).filter((x) => x.wish && !x.wish.endsWith("?")).slice(0, 4);
+  return (Array.isArray(all) ? all : []).map((x) => ({ wish: words(x?.wish), now: words(x?.now) })).filter((x) => x.wish && !x.wish.endsWith("?") && !NO_WISH.test(x.wish)).slice(0, 4);
 }
+/** "Ok do that" is a yes, and nothing that can be missing. */
+export const NO_WISH = /^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|please|and|then)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it)|that|it)?[\s.!]*$/i;
+/** What he tells them, without the sentences that aren't so. */
+export const truthful = (told: string | undefined, wrong: string[]) => told?.split(/(?<=[.!?])\s+/).filter((s) => !wrong.some((w) => alike(w, s))).join(" ") || undefined;
 /** His one chance to put it right. */
 export const againAsk = (first: string, answer: unknown, now: string, wrong: Wrong[]) =>
   `${first}\nYou answered: ${JSON.stringify(answer).slice(0, 6000)}\nWhat that really does in the game: ${now}\nThat isn't what they asked for:\n${wrong.map((w) => `- ${JSON.stringify(w.wish)}: ${w.now || "it isn't there"}`).join("\n")}\nSend the whole answer again, put right, and change nothing else. What can't be said with what you have is done by "nothing" in "parts", and nothing else goes in its place.`;

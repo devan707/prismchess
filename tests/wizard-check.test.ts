@@ -3,7 +3,8 @@ import { buildDefaultDesign } from "../src/game/design";
 import { doubts, gameInWords, lookedOver, pieceInWords, wrongFrom } from "../src/game/wish-check";
 import { MOST_TURNS, remember, sayFrom, talkSoFar, type Turn } from "../src/game/wizard-talk";
 import { checkSpell } from "../src/game/wish";
-import { gameAsAnswer } from "../src/game/game-wish";
+import { checkGame, gameAsAnswer, looksPicked } from "../src/game/game-wish";
+import type { Design } from "../src/game/types";
 import { makeGame, makePiece } from "../src/lib/wizard-make";
 
 const KING = { k: "own", v: { does: "both", far: "1", dir: "all" } }, QUEEN = { k: "own", v: { does: "both", far: "any", dir: "all" } };
@@ -345,5 +346,33 @@ describe("what 100 new wishes found", () => {
   test("no en passant and regardless are nothing that's missing", () => {
     expect(checkSpell({ lines: [KING], parts: [["Cannot perform en passant captures", "nothing"], ["regardless of whether it demoted", "nothing"]] })!.missing).toBeUndefined();
     expect(checkSpell({ lines: [KING], parts: [["let it take en passant", "nothing"]] })!.missing).toBe("let it take en passant");
+  });
+  test("one of the game's own pieces that has to do more is a new piece", () => {
+    const N = [{ k: "own", v: { far: "L" } }, { k: "guard", v: { who: "self", gain: "front" } }], rows = [["R", "N", "B", "Q", "K", "B", "N", "R"], Array(8).fill("P")];
+    const got = checkGame({ name: "Armored", size: [8, 8], rows, black: null, pieces: [{ id: "N", name: "Knight", look: "Mounted knight", lines: N }, { id: "R", name: "Rook", lines: [{ k: "own", v: { far: "any", dir: "orth" } }] }] }) as { design: Design };
+    expect(got.design.customPieces.map((p) => p.name)).toEqual(["Knight"]);
+    expect(gameInWords(got.design)).toContain("can't be taken from the front");
+    expect(got.design.placements.filter((p) => p.pieceId === got.design.customPieces[0].id)).toHaveLength(4);
+    expect(got.design.placements.some((p) => p.pieceId === "R")).toBe(true);
+    expect(looksPicked({ pieces: [{ id: "N", name: "Knight", look: "Mounted knight", lines: N }] })).toEqual({ Knight: "Mounted knight" });
+  });
+  test("what he says about a game has to be so", async () => {
+    const rows = [["R", "N", "B", "Q", "K", "B", "N", "R"], Array(8).fill("P")], lie = "A piece must be hit twice, with armor that breaks.";
+    const hp = { name: "Armor", about: `Chess with armor. ${lie}`, size: [8, 8], rows, black: null, say: `I made it. ${lie}` };
+    const wrong = { wrong: [{ wish: lie, now: "every piece goes at the first hit" }, { wish: "pieces have hp", now: "they have none" }] };
+    const asked: string[] = [];
+    const got = (await makeGame({ text: "chess where pieces have hp" }, async () => hp, async (rules, p) => { if (rules.includes("complaints")) return { fair: [1, 2] }; asked.push(p); return wrong; }))!.made;
+    expect(asked[0]).toContain("He tells the player");
+    expect(got.missing).toBe("pieces have hp");
+    expect(got.say).toBe("I made it.");
+    expect((got.answer as { about: string }).about).toBe("Chess with armor.");
+  });
+  test("taking by a jump goes two squares", () => {
+    expect(spell({ k: "own", v: { does: "move", far: "1", dir: "fdiag" } }, { k: "own", v: { does: "take", far: "1", dir: "fdiag", jump: "take" } }).lines[1].v).toMatchObject({ far: "2", jump: "take" });
+  });
+  test("ok do that is no wish", () => {
+    expect(wrongFrom({ wrong: [{ wish: "ok do that", now: "" }, { wish: "do that", now: "x" }, { wish: "that dragon", now: "x" }] }).map((w) => w.wish)).toEqual(["that dragon"]);
+    expect(checkSpell({ lines: [KING], parts: [["ok do that", "nothing"]] })!.missing).toBeUndefined();
+    expect(checkSpell({ lines: [KING, { k: "team", v: { then: "along", who: "K" } }], parts: [["follows my king", "lines"]] })!.missing).toBe("follows my king");
   });
 });

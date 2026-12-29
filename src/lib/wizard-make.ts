@@ -4,7 +4,7 @@ import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wis
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
-import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, saysLittle, readerAsk, wrongFrom, type Wrong } from "@/game/wish-check";
+import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, truthful, saysLittle, readerAsk, wrongFrom, type Wrong } from "@/game/wish-check";
 import { blasts, checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -116,15 +116,21 @@ Find what you got wrong, and send the whole game again, put right.`}`;
   }
   if (typeof read === "string") return null;
   const first: GameSpell & { answer: unknown } = { ...read, answer };
+  const tells = (g: { answer: unknown; about?: string }) => [g.about, sayFrom(g.answer)].filter(Boolean).join(" ") || undefined;
+  const found: string[] = [];
   const game = look && !saysLittle(both(text, fix)) ? await lookedOver(first, {
-    look: async (g) => seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing })),
+    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) })); found.push(...wrong.map((w) => w.wish)); return wrong; },
     again: async (wrong) => {
       if (!tries) return null;
       const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);
       return typeof got === "string" ? null : { ...got, answer: second };
     },
-    stands: (g, wrong) => (plainGame(g.design) === plainGame(first.design) && !first.missing ? stays(look, "game", readerAsk(both(text, fix), gameInWords(g.design)), wrong) : null),
+    stands: (g, wrong) => (plainGame(g.design) === plainGame(first.design) && !first.missing ? stays(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { tells: tells(g) }), wrong) : null),
   }) : first;
-  const told = sayFrom(game.answer);
-  return { made: { answer: game.answer, ...(game.missing ? { missing: game.missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && plainGame(game.design) === plainGame(was.design) };
+  // What he says about it and isn't so is no part of the wish: he just doesn't say it.
+  const his = tells(game), lies = found.filter((x) => x.split(" ").length > 3 && his && alike(his, x) && !alike(both(text, fix), x) && game.missing?.includes(x));
+  const missing = lies.reduce((m, x) => m.replace(x, ""), game.missing ?? "").replace(/^(, )+|(, )+$/g, "").replace(/(, ){2,}/g, ", ");
+  const told = truthful(sayFrom(game.answer), lies), about = truthful(game.about, lies);
+  const sent = lies.length ? { ...(game.answer as object), about: about ?? null, say: told ?? null } : game.answer;
+  return { made: { answer: sent, ...(missing ? { missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && plainGame(game.design) === plainGame(was.design) };
 }
