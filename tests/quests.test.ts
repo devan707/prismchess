@@ -423,7 +423,8 @@ test("a raid from before the burst still counts, and a burst can't be made up", 
 // ── The Road: a pack that creeps closer, one torch that burns out, and the light that comes when it does ──
 const road = DUNGEONS.find((d) => d.id === "the-road")! as any;
 const roads = roaded as Record<Level, number[]>;
-const THREE_ROADS = levelsOf("the-road");
+/** Easy and Hard still have the short road with the jailer. Medium has the long one in four parts, further down. */
+const ROADS = levelsOf("the-road"), THREE_ROADS = ROADS.filter((l) => l !== "normal");
 const on = (r: number, c: number) => r * 7 + c; // this board is 7 squares wide
 const heroOn = (g: any, p: number): number => D.cells.find((s: number) => g.b[s] === p) ?? -1;
 /** An open road with only the hounds a test puts down. */
@@ -469,17 +470,17 @@ test("hounds stay away from flames, and one that stands in burning grass is gone
 });
 
 test("only Medium has brush, all of the road is behind it, and its words are only shown where there's a flame", () => {
-  for (const level of THREE_ROADS) { D.start(road, level); const has = D.FLOOR.map.some((l: string) => /[b:]/.test(l)); expect(has).toBe(level === "normal"); expect(!!D.FLOOR.hunt.flame).toBe(has); if (has) expect(D.FLOOR.map).toContain("bbbbbbb"); }
+  for (const level of ROADS) { D.start(road, level); const has = D.FLOOR.map.some((l: string) => /[b:]/.test(l)); expect(has).toBe(level === "normal"); expect(!!D.FLOOR.hunt.flame).toBe(has); if (has) expect(D.FLOOR.map).toContain("RbbbTTT"); }
   expect(road.dry.who.every((k: string) => road.words[k])).toBe(true);
 });
 
 test("the server accepts a road that was really won, on each level, and no other", () => {
-  for (const level of THREE_ROADS) {
+  for (const level of ROADS) {
     expect(roads[level].length).toBeLessThan(MOST_MOVES);
     expect(Dungeon.check(road, roads[level], level)).toBe(true);
     expect(Dungeon.check(road, roads[level].slice(0, -1), level)).toBe(false);
     expect(Dungeon.check(road, roads[level].slice(2), level)).toBe(false);
-    for (const other of THREE_ROADS) if (other !== level) expect(Dungeon.check(road, roads[level], other)).toBe(false);
+    for (const other of ROADS) if (other !== level) expect(Dungeon.check(road, roads[level], other)).toBe(false);
   }
 });
 
@@ -497,7 +498,7 @@ test("every level is another road, with its words, its torches and everything wi
     expect(q.map.slice(4).filter((l: string) => [...l].filter((c) => !"TRK".includes(c)).length === 1).length).toBeGreaterThan(3);
     return q.map.join();
   });
-  expect(new Set(maps).size).toBe(3); for (const k of [...road.who, ...road.whoLater]) expect(road.words[k].lines.length).toBeGreaterThan(0);
+  expect(new Set(maps).size).toBe(2); for (const k of road.who) expect(road.words[k].lines.length).toBeGreaterThan(0);
 });
 
 test("all looks lost when the torches go out, and the Wizard comes only while a hound is in the air, and only if both got far enough", () => {
@@ -552,9 +553,35 @@ test("the Wizard walks down the road, one free square a turn, and nobody can tak
   }
 });
 
+/** Medium's long road, with the game from the fixtures played until `when` says stop. */
+const longRoad = (when: (g: any) => boolean) => { const g = D.start(road, "normal"); for (const m of roads.normal) { if (g.turn === 0 && when(g)) return g; D.play(g, m); } return g; };
+
+test("Medium is one long road in four parts, and each new torch puts out the ones before it", () => {
+  const seen: number[] = [], g = D.start(road, "normal"); let last = false;
+  for (const m of roads.normal) { D.play(g, m); if (seen.at(-1) !== D.part(g)) seen.push(D.part(g)); if (D.part(g) === 4 && !last) { last = true; expect(D.TORCHES.every((t: number) => D.torch(g, t) < 0)).toBe(true); expect(D.lamp(g, D.WAR) || D.lamp(g, D.ARC)).toBeGreaterThan(0); } }
+  expect(seen).toEqual([0, 1, 2, 3, 4]); expect(D.over(g)).toBe(1); expect(D.act(g)).toBe(2);
+  expect(D.cells.at(-1) < 512).toBe(true); expect(roads.normal.some((m: number) => m < 0) || roads.normal.length > 0).toBe(true);
+});
+
+test("a footbridge burns behind you, and nobody gets over it anymore", () => {
+  const g = longRoad((x) => D.moves(x).some((m: number) => D.kindles(x, m) && D.wood(x, D.dec(m).to))), m = D.moves(g).find((x: number) => D.kindles(g, x) && D.wood(g, D.dec(x).to))!, s = D.dec(m).to;
+  expect(D.closed(g, true, s)).toBe(false); D.play(g, m); expect(D.burning(g, s)).toBe(true); for (let i = 0; i < 4 && !D.over(g); i++) pass(g); expect(D.wood(g, s)).toBe(false); expect(D.moves(g).some((x: number) => D.dec(x).to === s || D.dec(x).mid === s)).toBe(false);
+});
+
+test("the skeletons stay in the grass until it burns, hold their shields in front, and his shield lies in the ashes", () => {
+  const g = longRoad((x) => D.men(x).length > 0); expect(D.men(g).length).toBe(5); expect(D.hounds(g).every((x: any) => !x.man)).toBe(true); const shield = D.THINGS[0].s; expect(D.hidden(g, 0)).toBe(true); expect(D.bears(g)).toBe(false);
+  const late = longRoad((x) => D.part(x) === 3 && !D.men(x).length); expect(D.men(late).length).toBe(0);
+  const after = longRoad((x) => D.part(x) === 3 && !D.men(x).length && !D.hidden(x, 0)); expect(after.fire[shield]).not.toBe(201); expect(D.hidden(after, 0)).toBe(false);
+});
+
+test("the Wizard comes only after two rounds in the dark, and until then you can lose", () => {
+  const g = longRoad((x) => D.part(x) === 4 && !D.lamp(x, D.WAR) && !D.lamp(x, D.ARC)); expect(D.act(g)).toBeLessThan(2); expect(D.over(g)).toBe(0);
+  const lost = D.clone(g), at = heroOn(lost, D.ARC), t = D.near[at].find((x: number) => x >= 0 && !lost.b[x] && !D.closed(lost, false, x))!; lost.b[t] = D.HOUND; lost.pack.set([t, 1], lost.tale[1]++ * 2); pass(lost); expect(D.over(lost)).toBe(-1);
+});
+
 test("nothing speaks of the Wizard before he has come once", () => {
   const text = JSON.stringify([road.story.aim, road.story.mission, road.tell, road.menu, road.intro, road.guide, road.who.map((k: string) => ({ ...road.words[k], later: 0, mended: 0 }))]); expect(text).not.toMatch(/wizard/i);
-  expect(JSON.stringify(road.later)).toMatch(/Wizard/); expect(road.whoLater).toEqual(["wiz"]); expect(road.who).not.toContain("wiz");
+  expect(road.who).not.toContain("wiz");
 });
 
 test("whoever runs ahead alone in the dark meets the next hound in front of him", () => {
@@ -656,7 +683,7 @@ test("nobody walks on water, and an arrow flies over it", () => {
 
 test("the first steps on the road play out the way they say", () => {
   const g = D.start(road, "first"), hound = () => D.hounds(g)[0]; goes(g, on(10, 2), on(9, 3)); enemies(g); expect(D.lamp(g, D.WAR)).toBe(12); expect(hound().low).toBe(true);
-  goes(g, on(9, 3), on(9, 2)); enemies(g); expect(hound()).toEqual({ s: on(7, 1), low: false }); goes(g, on(10, 4), on(7, 1)); expect(D.tale(g).took).toBe(1);
+  goes(g, on(9, 3), on(9, 2)); enemies(g); expect(hound()).toMatchObject({ s: on(7, 1), low: false }); goes(g, on(10, 4), on(7, 1)); expect(D.tale(g).took).toBe(1);
 });
 
 // ── The Gate: whoever falls gets up again, and every hero pulls a chain ──────
