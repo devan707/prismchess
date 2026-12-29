@@ -8,7 +8,7 @@ import { inCheck, legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "../src
 import { estimatePiecePoints } from "../src/game/pieceValue";
 import { readyLine, type Power } from "../src/game/powers";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
-import { abilityCount, build, line, linesOf, plainLine, problemWith, START_WAYS } from "../src/game/sentences";
+import { abilityCount, build, line, linesOf, partsOf, plainLine, problemWith, START_WAYS } from "../src/game/sentences";
 import { sceneFor } from "../src/game/tryout";
 import { answered } from "../src/game/talk";
 import { checkSpell, readWish, vocabulary } from "../src/game/wish";
@@ -202,6 +202,8 @@ describe("made by hand and by the Wizard", () => {
   test("the board of the piece maker shows it ready, and where several go", () => {
     const def = { ...ball(), ...build([...START_WAYS.K, ...queen], false) } as PieceDef;
     expect(sceneFor(def, [...START_WAYS.K, ...queen], START_WAYS.K.length).marks.length).toBeGreaterThan(10);
+    // The question that "Several at once" brings up stands right under it.
+    for (const when of ["turn", "hit"]) { const parts = partsOf(line("place", { when, far: "each" })); expect(parts.indexOf("dir")).toBe(parts.indexOf("far") + 1); }
     const place = line("place", { far: "each", dir: "diag" }), lines = [...START_WAYS.K, place];
     expect(sceneFor({ ...ball(), ...build(lines, false) } as PieceDef, lines, lines.length - 1).marks.length).toBe(4);
   });

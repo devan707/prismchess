@@ -531,7 +531,9 @@ export const partsOf = (l: Line): string[] => {
   const all = [...new Set(sayLine(l, {}, true).flatMap((w) => (typeof w === "string" ? [] : [w.part])))];
   // How far and which way are what a way to move is about.
   const first = l.k === "own" ? ["far", "dir", "jump", "whose", "does", "when"] : l.k === "team" ? ["then"] : [];
-  return [...first.filter((p) => all.includes(p)), ...all.filter((p) => !first.includes(p))];
+  // Which squares around it comes right under "Several at once", which brings that question up.
+  const rest = all.filter((p) => !first.includes(p) && !(l.k === "place" && p === "dir")).flatMap((p) => (l.k === "place" && p === "far" && all.includes("dir") ? [p, "dir"] : [p]));
+  return [...first.filter((p) => all.includes(p)), ...rest];
 };
 /** What a setting is on now. A distance or a rest is said in full, and the rest as its choice is called. */
 export const valueOf = (l: Line, part: string, c: Context = {}): string => {
