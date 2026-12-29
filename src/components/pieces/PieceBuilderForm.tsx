@@ -42,19 +42,21 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { askLine, notNow } from "@/lib/shards";
+import { askLine, FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
-import { castSpell, type NotCast } from "@/lib/wizard.functions";
+import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
+import { ShowWish } from "./maker/AskedHim";
 import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing, settleLost } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
+import { ToMaker, type ForMaker } from "./maker/ToMaker";
 import { TryPiece } from "./maker/TryPiece";
-import { freshIdeas, Speech, WizardCard, WizardLine, type Said } from "./maker/Wizard";
+import { askMade, FIX_FREE, forMaker, SENT, freshIdeas, givenUp, Speech, whatsWrong, WizardCard, WizardLine, type AskMade, type Said } from "./maker/Wizard";
 
 export interface PieceBuilderInitial {
   pieceId: string;
@@ -286,7 +288,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
   useEffect(() => { setIdeas(freshIdeas(structure)); }, [structure]);
   const { chest, setChest, guest, look: lookInChest } = useChest();
-  const lost = useServerFn(lostDrawing);
+  const lost = useServerFn(lostDrawing), giveUp = useServerFn(giveUpAsk), right = useServerFn(rightAsk);
   // A drawing that was paid for when the page closed, and never came.
   useEffect(() => { if (guest === false && !onUse) void settleLost(lost, setChest).catch(() => {}); }, [guest, onUse, lost, setChest]);
   /** They were asked to sign up, and here they are. */
@@ -314,7 +316,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   };
   const heSays = (now: Said | null, left: Ask[] = []) => { setSaid(now); setAsks(left); talk.current = now ? { said: now, asks: left } : undefined; };
   /** Something went wrong with an ask. What he wanted to know still stands. */
-  const stillAsking = (now: Said) => { setBefore(null); return begun && asks.length ? heSays({ ...now, asks, log: said?.log }, asks) : heSays(now); };
+  const stillAsking = (now: Said) => { if (said?.fix) return heSays({ ...now, fix: said.fix }); setBefore(null); return begun && asks.length ? heSays({ ...now, asks, log: said?.log }, asks) : heSays(now); };
   /** One of his answers, tapped. It costs nothing. */
   const answer = (i: number) => {
     const [now, ...rest] = asks, a = now?.answers[i], next = a && answered(lines, a);
@@ -337,7 +339,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
-    set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
+    set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false, wish: undefined } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
     setOpen(null); heSays(null); setBefore(null);
     if (!begun) window.scrollTo({ top: 0 });
   };
@@ -369,8 +371,18 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     setDrawing(/^(?:an?|the|my)\b/i.test(what) || what.split(/\s+/).length > 5 ? what : /^(?:made|with|in|as|like)\b/i.test(what) ? `${name.trim() || "A chess piece"} ${what}` : `A ${what}`);
     setDrawOpen(true);
   };
+  /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
+  const [toMaker, setToMaker] = useState<ForMaker | null>(null);
+  const [sentTo, setSentTo] = useState<Said | null>(null);
+  const tellBox = () => requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus());
+  const wrong = async (ask: AskMade) => {
+    if (ask.left > 0) { heSays(whatsWrong(ask)); toTop(); return tellBox(); }
+    const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "piece", made: { structure, lines } } }).catch(() => null);
+    if (got) setChest(got.chest);
+    heSays(givenUp(ask, got?.back ?? 0));
+  };
   const wish = async (text: string) => {
-    const looksLike = pictureWish(text);
+    const fix = begun ? said?.fix : undefined, looksLike = fix ? null : pictureWish(text);
     if (onUse && looksLike !== null) {
       stillAsking({ you: text, title: "I can't draw it in here", line: "Put it in your game first. Then tap the piece and pick a new look." });
       setAsked(true);
@@ -391,6 +403,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     if (begun) { setAsked(true); toTop(); }
     try {
       const idea = begun ? undefined : ideaFor(text);
+      let ask: AskMade | undefined;
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
       // A simple guess of ours isn't his, so it isn't a visitor's free try either.
       let his = !!idea, not: NotCast | undefined, community = chest?.community;
@@ -398,13 +411,21 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         const was = begun ? { structure, lines, name, ...(fx ? { fx } : {}) } : undefined;
         if (!had) try {
           // An answer in their own words is about what he asked.
-          const res = await cast({ data: { text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never } });
+          const res = await cast({ data: {
+            text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never,
+            ...(fix ? { fix: { id: fix.id, wish: fix.wish, ...(before?.f.lines.length ? { before: { structure: before.f.structure, lines: before.f.lines } as never } : {}) } } : {}),
+          } });
           if (res.chest) { setChest(res.chest); community = res.chest.community; }
-          if (res.ok) { spell = res.spell; his = true; } else not = res.why;
+          if (res.ok) { spell = res.spell; his = true; ask = askMade(res.ask, text, fix); } else not = res.why;
         } catch { /* The plain reader has a go. */ }
-        spell ??= readWish(text, was);
+        // What was wrong isn't a wish of its own, so the plain reader leaves it.
+        if (!fix) spell ??= readWish(text, was);
       }
       const until = notNow(not, visitor, community);
+      if (!spell && fix) {
+        return not === "fixes" ? heSays({ you: text, title: until!, line: "Say it again as a new wish, or change it yourself." })
+          : heSays({ you: text, title: until ?? "I couldn't answer just now", line: until ? "You can still change it yourself." : "Tell me again. It's still free.", ...(until ? {} : { fix }) });
+      }
       if (!spell && until) {
         stillAsking({ you: text, title: until, line: begun ? "You can still change it yourself." : "You can still build it yourself." });
         return;
@@ -416,10 +437,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       const unchanged = begun && same(spell.lines, lines), newLook = begun ? lookFor(spell.look) : undefined;
       const dressed = !!(newLook || spell.draw || (spell.fx && !same({ ...fx, ...spell.fx }, fx)));
       if (begun && unchanged && !dressed && !spell.missing && (!spell.name || spell.name === name)) {
+        if (fix) return ask && ask.left > 0 ? heSays({ you: text, title: "That's how it is now", line: "Tell me what's different. It's still free.", fix: ask }) : void wrong(ask ?? { ...fix, left: 0 });
         stillAsking({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Change it yourself, or tell me what's different." });
         return;
       }
-      setBefore(begun ? { f, said, asks } : null);
+      setBefore(begun ? { f, said: fix ? null : said, asks } : null);
       if (!begun) spell = withAsks(spell, text);
       const named = spell.name && (!name || begun) ? spell.name : name;
       set({
@@ -427,7 +449,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         ...(begun ? (newLook ? { look: newLook, iconMode: "library" as const } : {}) : { look: idea?.look ?? (spell.draw ? lookFor(spell.name) : undefined) ?? lookFor(spell.look) ?? lookFor(spell.name) }),
         ...(spell.fx ? { fx: { ...fx, ...spell.fx } } : {}),
         // Inside a game a visitor only gets the plain reader, and nothing there asks for an account.
-        ...(onUse || !his ? {} : { wizard: true }),
+        ...(onUse || !his ? {} : { wizard: true, ...(begun ? {} : { wish: text }) }),
       });
       if (visitor && !onUse && his) setWizardTried();
       const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
@@ -444,6 +466,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : newLook ? "It has a new look." : spell.fx && dressed ? "Tap Try it to see it." : undefined)
           : visitor && his ? FREE_LINE : left.length ? undefined : "Try it. Change anything you like, or tell me.",
         ...(left.length ? { asks: left } : {}),
+        ...(ask && !onUse ? { ask } : {}),
         ...(begun && said?.log && left.length ? { log: [...said.log, ...(asks[0] ? [{ q: asks[0].q, a: text }] : [])] } : {}),
       }, left);
       if (!begun) window.scrollTo({ top: 0 });
@@ -475,6 +498,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     }
     if (onUse) onUse(finished()); else if (guest) setGate({ then: "save" }); else setSheet("save");
   };
+  /** What they asked him goes with a piece they share, unless they'd rather not. */
+  const [showWish, setShowWish] = useState(true);
   const doSave = async (visibility: "private" | "public") => {
     setSheet(null);
     const made = finished();
@@ -482,7 +507,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     try {
       if (!(await getAccountUser())) { setGate({ then: "save" }); return; }
       const madeWith = [...(f.wizard ? ["wizard" as const] : []), ...(f.drawn && iconMode === "upload" ? ["drawing" as const] : [])];
-      const fields = { name: name.trim(), description: description.trim(), def: made as unknown as Record<string, unknown>, visibility, madeWith };
+      const fields = { name: name.trim(), description: description.trim(), def: made as unknown as Record<string, unknown>, visibility, madeWith, ...(visibility === "public" && f.wizard && f.wish ? { wish: showWish ? f.wish : null } : {}) };
       const row = isEdit
         ? await update({ data: { pieceId: initial!.pieceId, ...fields } })
         // Preserve original-author credit when this is a remix/duplicate.
@@ -582,7 +607,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     if (then === null) return;
     setJoined(true);
     const [what, ...more] = then.split(":"), rest = more.join(":");
-    if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
+    if (what === "wrong") { if (begun) void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each }); }
+    else if (what === "wish") { if (!begun) onWay?.("wizard", true); void wish(rest); }
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
@@ -618,7 +644,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one needs no account.")
-    : chest ? askLine(chest) : undefined;
+    : said?.fix ? FIX_FREE : chest ? askLine(chest) : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
     <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
@@ -673,7 +699,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
   // By hand, he's only there when they call him. Once he has helped, he's by his answer on top.
   const withHim = f.wizard || asked;
-  const tell = <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} asking={asks.length > 0} /></div>;
+  const tell = <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} asking={asks.length > 0} fixing={!!said?.fix} /></div>;
 
   const card = (i: number): ReactNode => (
     <div key={i} data-then={`word:${i}`}><AbilityCard
@@ -716,11 +742,10 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             onEnough={() => heSays({ title: "Done", line: "Try it. Change anything you like, or tell me what else it does.", log: said.log })}
             onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks); setBefore(null); } : undefined}
             onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
-            onAsk={() => {
-              const more = said.missing;
-              if (more && !f.abilityRequest.includes(more)) set({ abilityRequest: [f.abilityRequest, more].filter(Boolean).join("\n").slice(0, 800) });
-            }}
-            asked={!!said.missing && f.abilityRequest.includes(said.missing) ? "It goes to the maker of Prism Chess when you save your piece." : undefined}
+            onWrong={onUse ? undefined : (a) => void wrong(a)}
+            onRight={onUse || guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "piece", made: { structure, lines } } }).catch(() => {})}
+            onAsk={() => setToMaker(forMaker(said, f.wish, { name, structure, lines }))}
+            asked={sentTo === said ? SENT : undefined}
           />
         )}
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
@@ -835,6 +860,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       </div>
       {account}
 
+      <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSentTo(said ?? null)} />
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
         <FullScreen title="Pick a look" line="Tap one, use a picture of your own, or have the Wizard draw it." onClose={() => setSheet(null)} narrow footer={<Button className="h-12 w-full text-base" onClick={() => setSheet(null)}>Done</Button>}>
@@ -885,10 +911,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             {([["private", "Just for me", "It's in your pieces, ready for your games."], ["public", "Share it with everyone", "Others can play it and like it."]] as const).map(([v, title, line]) => (
               <button key={v} type="button" onClick={() => void doSave(v)} className="pick w-full flex-col items-start gap-0.5 px-4 py-3 text-left">
                 <span className="text-base font-semibold text-foreground">{title}</span>
-                <span className="text-sm font-normal">{line}</span>
+                <span className="text-sm font-normal">{line}{v === "public" && f.wizard && chest?.to_share && <> Your first one from the Wizard brings you <b className="font-semibold text-foreground">{FIRST_SHARE.shards} shards</b>.</>}</span>
               </button>
             ))}
           </div>
+          {f.wizard && f.wish && <ShowWish wish={f.wish} on={showWish} onChange={setShowWish} />}
         </SheetContent>
       </Sheet>
     </div>

@@ -464,7 +464,11 @@ export const adminGetStats = createServerFn({ method: "GET" })
     const sb = context.supabase;
     const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [users, signups7, activeMatches, finished7, topVariants, topPieces] = await Promise.all([
+    const judged = async (right: boolean, week: boolean) => {
+      const q = supabaseAdmin.from("wizard_answers" as never).select("id", { count: "exact", head: true }).eq("is_right", right);
+      return (await (week ? q.gte("created_at", since7) : q.lt("created_at", since7))).count ?? 0;
+    };
+    const [users, signups7, activeMatches, finished7, topVariants, topPieces, ...said] = await Promise.all([
       sb.from("profiles").select("id", { count: "exact", head: true }),
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
@@ -476,6 +480,7 @@ export const adminGetStats = createServerFn({ method: "GET" })
         sb.from("variant_play_stats").select("variant_key, total_plays").not("variant_key", "like", "builtin:%").not("variant_key", "like", "published:%").order("total_plays", { ascending: false }).limit(10),
       ]),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
+      judged(true, true), judged(false, true), judged(true, false), judged(false, false),
     ]);
     // Those are kept under a key: "saved:<id>", "draft:8x8:32" for one tried from Create, or a bare id.
     const { oursOf } = await import("@/lib/ours");
@@ -492,6 +497,8 @@ export const adminGetStats = createServerFn({ method: "GET" })
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,
+      /** What players say of the Wizard's answers: right and wrong, this week and before. */
+      wizard: { week: said.slice(0, 2), before: said.slice(2) },
       topVariants: played,
       topPieces: topPieces.data ?? [],
     };
@@ -504,13 +511,14 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     await assertMod(context);
     const { data, error } = await context.supabase
       .from("piece_ability_requests")
-      .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by")
+      .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by, kind, details" as "id")
       // "pending" is last in the alphabet, so the ones still waiting are never cut off.
       .order("status", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    const rows = (data ?? []) as Array<{
+    const rows = (data ?? []) as unknown as Array<{
+      kind: "wish" | "bug" | null; details: unknown;
       id: string; piece_id: string | null; author_id: string; request_text: string;
       status: string; admin_note: string | null; created_at: string;
       reviewed_at: string | null; reviewed_by: string | null;
@@ -530,6 +538,7 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     const profMap = new Map((profs ?? []).map((p: any) => [p.id, p as { id: string; username: string; display_name: string | null }]));
     return rows.map((r) => ({
       ...r,
+      details: r.details ? JSON.stringify(r.details) : null,
       piece: (r.piece_id && pieceMap.get(r.piece_id)) || null,
       author: profMap.get(r.author_id) ?? null,
     }));
@@ -558,7 +567,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
         reviewed_at: new Date().toISOString(),
       })
       .eq("id", data.requestId)
-      .select("author_id, piece_id, piece:custom_pieces(name, slug)")
+      .select("author_id, piece_id, kind, piece:custom_pieces(name, slug)" as "author_id, piece_id, piece:custom_pieces(name, slug)")
       .single();
     if (error) throw new Error(error.message);
     // Players never see admin_note itself. They get it as a message they can
@@ -568,7 +577,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       const { messagePlayer, emailAnswer } = await import("./player-message.server");
       const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
       const piece = request.piece as { name: string; slug: string } | null;
-      const title = piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request";
+      const title = piece ? `About your request for "${piece.name}"` : request.piece_id || (request as { kind?: string }).kind ? "About what you sent us" : "About your skin request";
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",

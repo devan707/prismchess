@@ -19,6 +19,8 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
+const gotRight = ([right, wrong]: number[]) => (right + wrong ? `${right} of ${right + wrong} (${Math.round((100 * right) / (right + wrong))}%)` : "nobody said");
+
 function StatsPage() {
   const fetchRole = useServerFn(getMyRole);
   const fetchStats = useServerFn(adminGetStats);
@@ -42,6 +44,7 @@ function StatsPage() {
         <Stat label="Online games now" value={s.activeMatches} />
         <Stat label="Finished this week" value={s.finished7} />
       </div>
+      <p className="prism-panel rounded-xl border p-3 text-sm"><b className="font-semibold">The Wizard got it right:</b> {gotRight(s.wizard.week)} this week, {gotRight(s.wizard.before)} before. Counted from players who tapped the thumb or “Not what I meant”.</p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="prism-panel rounded-xl border p-3">
           <h2 className="title-card mb-2">Most played games</h2>

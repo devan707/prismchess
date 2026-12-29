@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { BUILTIN_GAMES } from "@/game/library";
 import type { PieceDef } from "@/game/types";
 import type { DayGame, FeedGame, FeedItem, FeedPiece } from "@/lib/feed.functions";
+import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { builtinPost, gamePost, pageOf, piecePost } from "@/lib/post";
 import { openComments } from "@/lib/social-store";
 import { shortTimeControl } from "@/lib/time-control";
@@ -58,6 +59,7 @@ function OneGame({ game: g, kind, at }: { game: FeedGame; kind: string; at: stri
     <Auto icon={<Gamepad2 />} kind={kind} at={at} foot={<SocialRow post={post} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />}>
       {g.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{g.description}</p>}
       <GameInFeed post={post} cover={g.cover_url} by={g.author} rows={g.rows} cols={g.cols} />
+      <AskedHim wish={g.wish} makes="game" className="mt-3" />
     </Auto>
   );
 }
@@ -70,6 +72,7 @@ export function NewPieces({ item: { pieces, at } }: { item: Extract<FeedItem, { 
       <Auto icon={<Sparkles />} kind="New piece" at={when(at)} foot={<SocialRow post={post} given={countsOf(p)} off={p.comments_off} />}>
         {p.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{p.description}</p>}
         <PieceInFeed post={post} def={p.def} image={p.image_url} by={p.author} />
+        <AskedHim wish={p.wish} makes="piece" className="mt-3" />
       </Auto>
     );
   }

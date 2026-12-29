@@ -45,6 +45,12 @@ export const supportKeys = () => read().map((k) => k.key);
 export const keepSupportKey = (key: string) => write([...read(), { key, at: Date.now() }]);
 export const dropSupportKeys = (keys: string[]) => write(read().filter((k) => !keys.includes(k.key)));
 
+/** Where an answer comes to someone who wrote, in words. */
+export const answerGoes = (hasAccount: boolean, here: boolean, mail: boolean) =>
+  hasAccount ? "Any answer comes to you in the game, under the bell."
+  : here ? `Any answer ${mail ? "comes by email, and also shows" : "shows"} in the game when you open it on this device.`
+  : mail ? "Any answer comes by email." : "";
+
 export interface SupportDraft {
   topic: string;
   message: string;

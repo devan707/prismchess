@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
+import { FRIEND_LINE } from "@/lib/shards";
 import { Button } from "@/components/ui/button";
 
 export interface CreatedGame {
@@ -25,6 +26,7 @@ export function InviteReady({ created, onLeave }: { created: CreatedGame; onLeav
       </Button>
       <p className="text-xs text-muted-foreground">
         {created.public ? "You can send a friend the link too." : "The link works for 7 days, for one friend."}
+        {created.guest ? "" : ` ${FRIEND_LINE}`}
         {created.guest ? " You're playing as a guest, so come back on this device and browser." : ""}
       </p>
     </div>

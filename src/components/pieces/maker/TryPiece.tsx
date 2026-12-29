@@ -4,6 +4,7 @@ import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { BarReserves } from "@/components/designer/ReservesPanel";
 import { Eraser, Plus, RotateCcw } from "@/components/icons";
 import { FullScreen } from "@/components/make/FullScreen";
+import { ToMaker, wrongInTry, type ForMaker } from "@/components/pieces/maker/ToMaker";
 import { Button } from "@/components/ui/button";
 import { choiceTitle, isChoice, moveFor, type Choice } from "@/game/choose";
 import { allLegalMoves, moveTargetsFrom, secondStepLine } from "@/game/moves";
@@ -23,6 +24,7 @@ export function TryPiece({ def, onClose, back }: { def: PieceDef; onClose: () =>
   const [asking, setAsking] = useState<Choice | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [round, setRound] = useState(0);
+  const [bug, setBug] = useState<ForMaker | null>(null);
   const TRY_SIZE = state.rows;
   const mine = useMemo(() => state.board.flatMap((row, r) => row.flatMap((p, c) => (p?.id === def.id && p.color === "w" ? [{ r, c }] : [])))[0], [state, def.id]);
 
@@ -86,6 +88,8 @@ export function TryPiece({ def, onClose, back }: { def: PieceDef; onClose: () =>
           ))}
           <Button type="button" variant="outline" className="ml-auto" onClick={again}><RotateCcw /> Start again</Button>
         </div>
+        <button type="button" className="act -ml-2 px-2 underline underline-offset-4" onClick={() => setBug(wrongInTry(def, start.board, state.history, state.board))}>Something&rsquo;s wrong with it</button>
+        <ToMaker it={bug} onClose={() => setBug(null)} />
       </div>
       {asking && (
         <PromotionDialog
