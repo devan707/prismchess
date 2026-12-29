@@ -4,7 +4,7 @@ import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.ser
 import { badgeOf, BADGES } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, PRICES, RAID_SHARDS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
+import { askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, overflow, PRICES, RAID_SHARDS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 /** Two gifts and the free fixes. It replaces open_chest. */
@@ -171,6 +171,8 @@ test("the page with the prices names everything that takes shards", () => {
   expect(askLine({ daily: 3, extra: 0, community: 0 })).toBe("An ask takes 4 shards, and you have 3 left. The community chest is empty until Monday.");
   expect(fillLine({ filled: 0, daily: 40, size: 100 })).toBeNull();
   expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 daily shards", why: "From the community chest. Yours is full again." });
+  expect(fillLine({ filled: 57, daily: 57, size: 500, low: true })?.why).toBe("From the community chest. It's low, so everyone gets the same.");
+  expect([0, 10_000, 12_400].map(overflow)).toEqual([0, 0, 2400]);
 });
 
 test("a day of ordinary use fits in a full chest", () => {
