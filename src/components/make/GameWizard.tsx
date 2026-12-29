@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { X } from "@/components/icons";
 import { lookFor } from "@/components/looks/look-for";
+import { MoreShards } from "@/components/levels/MoreShards";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { ChestButton, useChest } from "@/components/pieces/maker/Chest";
 import { askMade, freshGameIdeas, WizardCard, type AskMade, type Said } from "@/components/pieces/maker/Wizard";
@@ -19,7 +20,7 @@ import { getAccountUser } from "@/lib/guest";
 import { dropDraft, openDrafts, roomFor, saveDraft } from "@/lib/make-draft";
 import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-draft";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { askLine, notNow } from "@/lib/shards";
+import { askLine, notNow, runsLow } from "@/lib/shards";
 import type { NotCast } from "@/lib/wizard.functions";
 import { BY_HAND, heSaid, remember, type Turn } from "@/game/wizard-talk";
 import { wordsFor } from "@/game/which-maker";
@@ -103,10 +104,13 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
 
   /** What an ask costs. */
   const price = (free: boolean) => (chest || (guest && free)) && (
-    <div className="flex min-h-9 items-center justify-between gap-2">
-      <span>{chest ? askLine(chest) : free ? "Your first one needs no account." : ""}</span>
-      {showChest && <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>}
-    </div>
+    <>
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <span>{chest ? askLine(chest) : free ? "Your first one needs no account." : ""}</span>
+        {showChest && <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>}
+      </div>
+      {chest && runsLow(chest) && <MoreShards chest={chest} className="mt-1.5" />}
+    </>
   );
   return { wish, busy, guest, price, setChest };
 }
