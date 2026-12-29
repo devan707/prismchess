@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
@@ -14,7 +14,10 @@ import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
+import { useGameWizard } from "@/components/make/GameWizard";
 import { PieceSheet } from "@/components/make/PieceSheet";
+import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
+import { Speech, WizardLine } from "@/components/pieces/maker/Wizard";
 import { AppShell } from "@/components/shell/AppShell";
 import { gamePost } from "@/lib/post";
 import { openShare } from "@/lib/social-store";
@@ -24,16 +27,19 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
+import { gameProblem } from "@/game/game-wish";
 import { buildRegistry } from "@/game/pieces";
 import { STANDARD_ID } from "@/game/standard";
 import {
-  describeGame, findTemplate, lostCastling, onlyUsedLooks, putBack, slotsOf, swapPiece, type Slot, type Template,
+  describeGame, findTemplate, isOwn, lostCastling, onlyUsedLooks, ownBase, putBack, slotsOf, swapPiece, type Slot, type Template,
 } from "@/game/templates";
 import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
 import { dropDraft, loadDraft, rememberMade, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { rememberThen, takeThen } from "@/lib/piece-draft";
 import { startOf } from "@/lib/playable";
+import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { saveWork } from "@/lib/sandbox-work";
 import { DEFAULT_SET, findBoard, findSet } from "@/looks/catalog";
@@ -56,12 +62,18 @@ export const Route = createFileRoute("/make")({
   component: MakePage,
 });
 
+/** A template with nothing changed yet. A game the Wizard made starts with its own name. */
+function fresh(template: Template): MakeDraft {
+  const own = isOwn(template.id) && ownBase(template.id);
+  return own ? { name: own.name, about: own.about, design: template.build(), wizard: true } : { name: "", design: template.build() };
+}
+
 function MakePage() {
   const { template: id, piece, step } = Route.useSearch();
   const [start, setStart] = useState<{ template: Template; draft: MakeDraft } | "gone" | null>(null);
   useEffect(() => {
     const template = findTemplate(id, loadUserPresets());
-    setStart(template ? { template, draft: loadDraft(id) ?? { name: "", design: template.build() } } : "gone");
+    setStart(template ? { template, draft: loadDraft(id) ?? fresh(template) } : "gone");
   }, [id]);
 
   if (start && start !== "gone") return <Make key={start.template.id} {...start} piece={piece} step={step} />;
@@ -93,11 +105,50 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const { design } = draft;
   const registry = useMemo(() => buildRegistry(design.customPieces), [design.customPieces]);
   const slots = useMemo(() => slotsOf(design, base), [design, base]);
-  const problem = validateDesign(design, registry);
+  // What he made has been tried already. A change by hand can still end a game before it starts.
+  const problem = useMemo(() => validateDesign(design, registry) ?? (draft.wizard ? gameProblem(design) : null), [design, registry, draft.wizard]);
   const noCastling = lostCastling(design, base);
   const name = draft.name.trim() || `My ${template.name}`;
   const about = draft.about ?? describeGame(template, design, base);
   const slot = slots.find((s) => s.id === open);
+
+  // ── The Wizard ──
+  const wizard = useGameWizard();
+  const [before, setBefore] = useState<MakeDraft | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  /** A visitor tapped something that needs an account: what happens once they have one. */
+  const [gate, setGate] = useState<string | null>(null);
+  const tell = async (text: string) => {
+    if (wizard.guest ?? !(await getAccountUser().catch(() => null))) return setGate(`wish:${text}`);
+    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    const was = latest.current, { game, said } = await wizard.wish(text, { design: was.design, name, about: was.about });
+    if (!game) return change({ said });
+    // With anything changed by hand while he was thinking.
+    setBefore(latest.current);
+    change({ design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said, guide: undefined });
+  };
+  const undo = () => { if (before) change({ ...before, wizard: before.wizard, said: undefined, guide: before.guide }); setBefore(null); };
+  // A visitor sees all of the game he made, and any tap on it asks for an account.
+  const locked = wizard.guest === true && !!draft.wizard;
+  const stop = (e: MouseEvent) => {
+    const at = locked && (e.target as Element).closest?.("button, a, input, textarea, label, [data-then]");
+    if (!at) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "click") setGate(at.closest<HTMLElement>("[data-then]")?.dataset.then ?? "");
+  };
+  // Back with an account: what they tapped happens now.
+  useEffect(() => {
+    if (wizard.guest !== false) return;
+    const [what, ...more] = (takeThen(`game:${template.id}`) ?? "").split(":"), rest = more.join(":");
+    if (what === "wish") void tell(rest);
+    else if (what === "piece") setOpen(rest);
+    else if (what === "play" && !problem) play();
+    else if (what === "save") void save();
+    else if (what === "share") setSharing(true);
+    else if (what === "tell") document.getElementById("tell-wizard")?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wizard.guest]);
 
   const change = (patch: Partial<MakeDraft>) => {
     const next = { ...latest.current, kept: false, ...patch };
@@ -105,7 +156,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     setDraft(next);
     if (!saveDraft(template.id, next)) toast.error("There's no room left on this device to keep your changes. Try fewer pictures of your own.");
   };
-  const setDesign = (d: Design) => { change({ design: d }); setOpen(null); };
+  const setDesign = (d: Design) => { change({ design: d, said: undefined }); setBefore(null); setOpen(null); };
   const setArt = (art: VariantArt) => {
     const tidy = tidyArt(art);
     const { art: _old, ...rest } = design;
@@ -184,13 +235,16 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const startOver = async () => {
     if (!(await ask({ title: "Start over?", line: "Your changes on this page go away. Games you saved or shared stay.", yes: "Start over", danger: true }))) return;
     dropDraft(template.id);
-    latest.current = { name: "", design: template.build() };
+    latest.current = fresh(template);
     setDraft(latest.current);
+    setBefore(null);
   };
 
+  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={wizard.price(false)} /></div>;
   return (
     <VariantLooks art={design.art} asMade>
       <AppShell title={template.name} back="/create" width="full" className="pt-0">
+        <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
@@ -198,17 +252,25 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             <Input aria-label="Name of your game" value={draft.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} placeholder="Name your game" className="h-11" />
           }
           board={
-            <DesignerBoard
+            <div data-then={locked ? "" : undefined}><DesignerBoard
               still
               design={design}
               registry={registry}
               selectedSquare={null}
               onSelectSquare={(sq) => setOpen(design.placements.find((p) => p.r === sq?.r && p.c === sq?.c)?.pieceId ?? null)}
-            />
+            /></div>
           }
           note={problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
         >
-          <div className="space-y-6">
+          <div ref={top} className="scroll-mt-[55svh] space-y-6 beside:scroll-mt-20">
+            {(draft.said || wizard.busy || draft.wizard) && (
+              <section className="space-y-3">
+                {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
+                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onUndo={before ? undo : undefined} />}
+                {draft.wizard && tellHim}
+              </section>
+            )}
+
             <section className="space-y-2">
               <div>
                 <h2 className="title-section">Tap a piece to change it</h2>
@@ -222,11 +284,18 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
 
             <Looks art={design.art ?? {}} onArt={setArt} />
 
+            {!draft.wizard && (
+              <section className="space-y-2">
+                <h2 className="title-section">Or tell the Wizard</h2>
+                {tellHim}
+              </section>
+            )}
+
             <section className="space-y-2">
               <h2 className="title-section">Keep it</h2>
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" onClick={() => void save()} disabled={!!problem}><Save /> Save</Button>
-                <Button variant="outline" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
+                <Button variant="outline" data-then="save" onClick={() => void save()} disabled={!!problem}><Save /> Save</Button>
+                <Button variant="outline" data-then="share" onClick={() => void askShare()} disabled={!!problem}><Share2 /> {draft.sharedId ? "Update" : "Share"}</Button>
                 <Button variant="ghost" onClick={() => void fullEditor()}><Hammer /> Full editor</Button>
                 <Button variant="ghost" onClick={() => void startOver()}><RotateCcw /> Start over</Button>
               </div>
@@ -236,10 +305,19 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             </section>
 
             <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4">
-              <Button onClick={play} disabled={!!problem} className="h-14 w-full text-base font-bold [&_svg]:size-5"><Play aria-hidden /> Play it</Button>
+              <Button data-then="play" onClick={play} disabled={!!problem} className="h-14 w-full text-base font-bold [&_svg]:size-5"><Play aria-hidden /> Play it</Button>
             </div>
           </div>
         </BoardBeside>
+        </div>
+        {gate !== null && (
+          <AccountSheet
+            name={name}
+            what="game"
+            onClose={() => setGate(null)}
+            onGo={(how) => { rememberThen(gate, `game:${template.id}`); void navigate(how === "new" ? signUpTo() : signInTo()); }}
+          />
+        )}
 
         {slot && (
           <PieceSheet
@@ -278,6 +356,7 @@ function PieceTile({ slot: { id, def, was }, changed, onClick }: { slot: Slot; c
   return (
     <button
       type="button"
+      data-then={`piece:${id}`}
       onClick={onClick}
       aria-label={`Change the ${def.name}`}
       className={`flex cursor-pointer flex-col items-center rounded-md border p-1.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${changed ? "prism-edge" : "hover:border-foreground/40"}`}

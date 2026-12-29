@@ -1,22 +1,24 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import cardUrl from "@/assets/wizard/card.webp";
 import faceUrl from "@/assets/wizard/face.webp";
 import { Send } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
 import { partOf, type Line } from "@/game/sentences";
 
-const LAST = "piece-ideas:last";
 /** Three ideas, and never the three from the time before. */
-export function freshIdeas(): Idea[] {
+function fresh<T extends { text: string }>(key: string, some: (n: number, last: string[]) => T[]): T[] {
   let last: string[] = [];
-  try { last = JSON.parse(localStorage.getItem(LAST) ?? "[]") as string[]; } catch { /* the first time */ }
-  const now = someIdeas(3, Array.isArray(last) ? last : []);
-  try { localStorage.setItem(LAST, JSON.stringify(now.map((i) => i.text))); } catch { /* private mode */ }
+  try { last = JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { /* the first time */ }
+  const now = some(3, Array.isArray(last) ? last : []);
+  try { localStorage.setItem(key, JSON.stringify(now.map((i) => i.text))); } catch { /* private mode */ }
   return now;
 }
+export const freshIdeas = (): Idea[] => fresh("piece-ideas:last", someIdeas);
+export const freshGameIdeas = () => fresh("game-ideas:last", someGameIdeas);
 
 /** What he said last, and what was said to him. */
 export interface Said {
@@ -28,7 +30,9 @@ export interface Said {
 }
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
-export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]; onWish: (text: string) => void; busy: boolean; said: Said | null; price?: string }) {
+export function WizardCard({ ideas, onWish, busy, said, price, title = "What do you want to make?", line = "The Wizard makes it for you.", hint = "A piece that..." }: {
+  ideas: { text: string }[]; onWish: (text: string) => void; busy: boolean; said: Said | null; price?: ReactNode; title?: string; line?: string; hint?: string;
+}) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (text.trim() && !busy) onWish(text.trim()); };
   return (
@@ -36,8 +40,8 @@ export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]
       <div className="mb-3 flex items-center gap-3">
         <img src={cardUrl} alt="The Wizard" width={92} height={92} className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg min-[380px]:h-[5.75rem] min-[380px]:w-[5.75rem]" />
         <div>
-          <h2 className="font-display text-xl font-bold leading-tight min-[380px]:text-[1.35rem]">What do you want to make?</h2>
-          <p className="mt-1 text-[0.95rem] text-muted-foreground">The Wizard makes it for you.</p>
+          <h2 className="font-display text-xl font-bold leading-tight min-[380px]:text-[1.35rem]">{title}</h2>
+          <p className="mt-1 text-[0.95rem] text-muted-foreground">{line}</p>
         </div>
       </div>
       <form onSubmit={send} className="flex items-stretch gap-2">
@@ -48,13 +52,13 @@ export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e); }}
-          aria-label="What do you want to make?"
-          placeholder="A piece that..."
+          aria-label={title}
+          placeholder={hint}
           className="h-16 min-h-16 flex-1 resize-none text-base md:text-base"
         />
         <Button type="submit" disabled={busy || !text.trim()} className="h-auto px-4 text-base font-semibold disabled:opacity-70">{busy ? "Making…" : "Make it"}</Button>
       </form>
-      {price && <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">{price}</p>}
+      {price && <div className="mt-1.5 text-xs tabular-nums text-muted-foreground">{price}</div>}
       {said && <div className="mt-3"><Speech said={said} /></div>}
       <h3 className="mt-3 font-sans text-sm font-medium tracking-normal text-muted-foreground">Need an idea? Tap one, then change it.</h3>
       <ul className="divide-y">
@@ -75,7 +79,7 @@ export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]
 }
 
 /** Once there's a piece, he's one line: tell him what to change. */
-export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => void; busy: boolean; price?: string }) {
+export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => void; busy: boolean; price?: ReactNode }) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (!text.trim() || busy) return; onWish(text.trim()); setText(""); };
   return (
@@ -85,7 +89,7 @@ export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => 
         <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label="Tell the Wizard what to change" placeholder="Tell the Wizard what to change" className="h-12 pl-[3.25rem] text-base md:text-base" />
       </label>
       <Button type="submit" variant="outline" size="icon" className="h-12 w-12" aria-label="Send" disabled={busy || !text.trim()}><Send /></Button>
-      {price && <p className="w-full text-xs tabular-nums text-muted-foreground">{price}</p>}
+      {price && <div className="w-full text-xs tabular-nums text-muted-foreground">{price}</div>}
     </form>
   );
 }

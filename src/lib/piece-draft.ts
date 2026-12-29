@@ -101,6 +101,11 @@ export function takeThen(piece: string, now = Date.now()): string | null {
 export const wizardTried = () => { try { return !!localStorage.getItem(TRIED); } catch { return false; } };
 export const setWizardTried = () => { try { localStorage.setItem(TRIED, "1"); } catch { /* the server has a limit too */ } };
 
+/** And one game. */
+const TRIED_GAME = "wizard-tried-game";
+export const gameTried = () => { try { return !!localStorage.getItem(TRIED_GAME); } catch { return false; } };
+export const setGameTried = () => { try { localStorage.setItem(TRIED_GAME, "1"); } catch { /* the server has a limit too */ } };
+
 /** The number of a drawing that's paid for and hasn't come yet. */
 const DRAWING = "wizard-drawing";
 export const setDrawingNow = (id: string | null) => { try { if (id) localStorage.setItem(DRAWING, id); else localStorage.removeItem(DRAWING); } catch { /* private mode */ } };

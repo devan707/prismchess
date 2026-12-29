@@ -1,0 +1,144 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { X } from "@/components/icons";
+import { lookFor } from "@/components/looks/look-for";
+import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
+import { ChestButton, useChest } from "@/components/pieces/maker/Chest";
+import { freshGameIdeas, WizardCard, type Said } from "@/components/pieces/maker/Wizard";
+import { ask } from "@/components/ui/ask";
+import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
+import { checkGame, gameAsAnswer, STOCK, type GameSpell } from "@/game/game-wish";
+import { dropOwn, isOwn, keepOwn } from "@/game/templates";
+import type { Design, PieceDef } from "@/game/types";
+import { castGame } from "@/lib/game-wizard.functions";
+import { getAccountUser } from "@/lib/guest";
+import { dropDraft, openDrafts, saveDraft } from "@/lib/make-draft";
+import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-draft";
+import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
+import { count, inChest, notNow, SHARDS } from "@/lib/shards";
+import type { NotCast } from "@/lib/wizard.functions";
+
+/** New pieces get a look by their name. One that nothing fits wears a piece that isn't in this game. */
+function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}): Design {
+  const had = new Set(was?.customPieces.map((d) => d.id)), on = new Set<string>(design.placements.map((p) => p.pieceId));
+  const spare = STOCK.filter((id) => !on.has(id) && !["K", "G", "L", "Q", "R", "B", "N", "P"].includes(id));
+  return {
+    ...design,
+    customPieces: design.customPieces.map((d): PieceDef => (had.has(d.id) || d.look || d.imageUrl ? d
+      : { ...d, look: looks[d.name] ?? lookFor(d.name) ?? { from: "set", piece: spare.shift() ?? "A" } })),
+  };
+}
+/** What he needs to know of a game. Its pictures stay here. */
+const bare = (d: Design) => ({ ...d, customPieces: d.customPieces.map(({ imageUrl: _i, look: _l, fx: _f, needs: _n, ...rest }) => rest) });
+const plain = (d: Design) => JSON.stringify(gameAsAnswer(d, ""));
+
+/** Asking him for a game, or for a change to one. The game is null when there's only something to say. */
+export function useGameWizard() {
+  const cast = useServerFn(castGame);
+  const { chest, setChest, guest, look } = useChest();
+  const [busy, setBusy] = useState(false);
+
+  const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said }> => {
+    const visitor = guest ?? !(await getAccountUser().catch(() => null));
+    setBusy(true);
+    try {
+      const idea = was ? undefined : gameIdeaFor(text);
+      let answer: unknown = idea?.answer, not: NotCast | undefined, community = chest?.community;
+      if (!idea) try {
+        const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never } });
+        if (res.chest) { setChest(res.chest); community = res.chest.community; }
+        if (res.ok) answer = JSON.parse(res.answer); else not = res.why;
+      } catch { /* said below */ }
+      const read = answer === undefined ? "" : checkGame(answer, was?.design);
+      if (typeof read === "string") {
+        const until = notNow(not, visitor, community);
+        return { game: null, said: { you: text, title: until ?? "I couldn't make that one", line: until
+          ? (was ? "You can still change it yourself. Tap a piece." : "You can still start with a template, just above.")
+          : `${not || answer !== undefined || visitor ? "" : "It cost you nothing. "}Say it in other words, like "chess with dragons instead of rooks".` } };
+      }
+      const same = !!was && plain(read.design) === plain(was.design);
+      if (same && !read.missing && read.name === was.name) return { game: null, said: { you: text, title: "That's how it is now", line: "Tell me what's different, or tap a piece to change it." } };
+      if (visitor && !was) setGameTried();
+      const game = { ...read, design: dress(read.design, was?.design, idea?.looks) };
+      return { game, said: {
+        you: text,
+        title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
+        line: [read.missing ? "Here's the closest I can make." : "", read.about ?? "", visitor || was ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
+      } };
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** What an ask costs, with the chest beside it. */
+  const price = (free: boolean) => (chest || guest) && (
+    <div className="flex min-h-9 items-center justify-between gap-2">
+      <span>{chest ? `An ask takes ${SHARDS.ask} of your ${count(inChest(chest))} shards.` : free ? "Your first one needs no account." : ""}</span>
+      <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>
+    </div>
+  );
+  return { wish, busy, guest, price };
+}
+
+/** On Create, under everything that's done by hand: say what game it should be, and he sets it up. */
+export function GameWizard() {
+  const navigate = useNavigate();
+  const { wish, busy, guest, price } = useGameWizard();
+  const [ideas, setIdeas] = useState<GameIdea[]>([]);
+  const [said, setSaid] = useState<Said | null>(null);
+  const [gate, setGate] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [going, setGoing] = useState<[string, string][]>([]);
+  const look = () => setGoing(Object.entries(openDrafts()).filter(([id]) => isOwn(id)).sort(([a], [b]) => (a < b ? 1 : -1)));
+  useEffect(() => { setIdeas(freshGameIdeas()); setTried(gameTried()); look(); }, []);
+
+  const make = async (text: string) => {
+    // A visitor gets one game from him.
+    if (gameTried() && (guest ?? !(await getAccountUser().catch(() => null)))) return setGate(text);
+    setSaid(null);
+    const { game, said: now } = await wish(text);
+    if (!game) return setSaid(now);
+    const { name, about, design } = game, id = keepOwn({ name, about, design });
+    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now })) return void toast.error("There's no room left on this device for another game. Delete one you don't need.");
+    void navigate({ to: "/make", search: { template: id } });
+  };
+  // Back with an account: he makes what they asked for.
+  useEffect(() => {
+    if (guest !== false) return;
+    const text = takeThen("games");
+    if (text) void make(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest]);
+  const remove = async (id: string, name: string) => {
+    if (!(await ask({ title: `Delete ${name}?`, line: "Your changes to it go away. A copy you saved or shared stays.", yes: "Delete", danger: true }))) return;
+    dropDraft(id); dropOwn(id); look();
+  };
+
+  return (
+    <section className="space-y-3">
+      <h2 className="title-section">Or let the Wizard make it</h2>
+      <WizardCard
+        title="What game do you want to make?"
+        line="The Wizard sets up the board and the pieces."
+        hint="Chess with..."
+        ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried)}
+      />
+      {busy && <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is setting up the board. This can take half a minute.</p>}
+      {going.length > 0 && (
+        <ul className="divide-y rounded-xl border">
+          {going.map(([id, name]) => (
+            <li key={id} className="flex items-center">
+              <Link to="/make" search={{ template: id }} className="flex min-h-12 min-w-0 flex-1 items-center rounded-xl px-3 text-[0.95rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="truncate">Carry on: <span className="font-semibold">{name}</span></span></Link>
+              <button type="button" aria-label={`Delete ${name}`} onClick={() => void remove(id, name)} className="flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {gate !== null && (
+        <AccountSheet again onClose={() => setGate(null)} onGo={(how) => { rememberThen(gate, "games"); void navigate(how === "new" ? signUpTo() : signInTo()); }} />
+      )}
+    </section>
+  );
+}

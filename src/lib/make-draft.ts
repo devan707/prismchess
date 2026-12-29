@@ -13,6 +13,10 @@ export interface MakeDraft {
   /** The copies already made of it, so saving or sharing again changes those. */
   savedId?: string;
   sharedId?: string;
+  /** The Wizard helped with it. A visitor needs an account to go on with what he made. */
+  wizard?: boolean;
+  /** What he said last. */
+  said?: { you?: string; title: string; line?: string };
   /** Saved or shared as it stands, so the template starts clean next time. */
   kept?: boolean;
 }
