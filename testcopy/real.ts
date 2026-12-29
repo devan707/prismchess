@@ -27,7 +27,11 @@ async function wordsFrom(send: typeof fetch, commit: string | null) {
 }
 const BASE = { name: "My piece", structure: false, lines: [line("own", { far: "2" }), line("attack", { when: "turn", hit: "one", dir: "orth", far: "1-3", often: "1", over: "yes" })] };
 
-async function ask(send: typeof fetch, wish: string) {
+async function ask(send: typeof fetch, wish: string): Promise<string> {
+  const once = await askOnce(send, wish);
+  return once.startsWith("FAILED JSON") || once.startsWith("NOT A GAME") ? `(second try) ${await askOnce(send, wish)}` : once;
+}
+async function askOnce(send: typeof fetch, wish: string) {
   const game = wish.startsWith("G "), change = wish.startsWith("+ "), text = wish.replace(/^[G+] /, "");
   const user = game ? `The player's wish for a game: ${JSON.stringify(text)}` : `${change ? `The piece now: ${JSON.stringify(BASE)}\n` : ""}The player's wish: ${JSON.stringify(text)}`;
   const from = Date.now();

@@ -42,7 +42,7 @@ export async function askWizard<T>(system: string, make: (say: Say) => Promise<M
     }
     const signal = AbortSignal.timeout(wait);
     // Every call is counted, also when he has to put something right.
-    const say: Say = async (prompt) => {
+    const once: Say = async (prompt) => {
       const may = await takeMakerAi("wizard");
       if (may !== "ok") throw new Resting(may === "day");
       const { text } = await generateText({
@@ -53,6 +53,8 @@ export async function askWizard<T>(system: string, make: (say: Say) => Promise<M
       });
       return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     };
+    // Now and then a bracket is missing in his answer. Then he's asked the same once more.
+    const say: Say = (prompt) => once(prompt).catch((e) => { if (e instanceof SyntaxError) return once(prompt); throw e; });
     const got = await make(say);
     if (!got) return await no();
     if (got.free) chest = (await back().catch(() => undefined)) || chest;

@@ -136,10 +136,11 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   // ── Who stands where ──
   const placements: Placement[] = [], on = new Set<string>();
   const put = (side: unknown, color: Color): string | null => {
-    for (const [i, row] of rowsOf(side, cols).entries()) {
+    const all = rowsOf(side, cols), full = all.some((x) => list(x).length * 2 >= cols);
+    for (const [i, row] of all.entries()) {
       let its = list(row).map((x) => (typeof x === "string" ? x.trim() : ""));
       // A row that came out too short on a new board stands in the middle.
-      if (!was && its.length < cols && its.length * 2 >= cols) { const left = Math.floor((cols - its.length) / 2); its = Array.from({ length: cols }, (_, c) => its[c - left] ?? ""); }
+      if (!was && full && its.length < cols) { const left = Math.floor((cols - its.length) / 2); its = Array.from({ length: cols }, (_, c) => its[c - left] ?? ""); }
       if (!its.some(Boolean)) continue;
       const who = color === "w" ? "White's" : "Black's";
       if (its.length !== cols) return `${who} row ${i + 1} has ${its.length} squares, and the board is ${cols} wide.`;
@@ -225,8 +226,17 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   // He may not have noticed that a side has only one.
   const more = list(r.parts).map((x) => String(list(x)[0] ?? "")).find((x) => /\b(two|three|four|[2-9]|second|more|extra) (extra )?kings?\b/i.test(x));
   if (more) missing ??= more.slice(0, 100);
-  return { name: words(r.name, 60) ?? "New game", about: words(r.about, 300), design, missing, ids: also };
+  return { name: words(r.name, 60) ?? "New game", about: honest(words(r.about, 300), missing), design, missing, ids: also };
 }
+
+/** What he says about a game, without the sentences on what it can't do: they'd be read as its rules. */
+export function honest(said: string | undefined, missing: string | undefined): string | undefined {
+  if (!said || !missing) return said;
+  const plain = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/(ing|ed|es|s)$/, "")).filter((w) => !COMMON.has(w)));
+  const not = plain(missing);
+  return said.split(/(?<=[.!?])\s+/).filter((line) => ![...plain(line)].some((w) => not.has(w))).join(" ") || undefined;
+}
+const COMMON = new Set("game,piece,chess,board,with,that,this,each,side,where,when,then,them,they,white,black,player,make,play,normal,every,only,like,from,have,other,more,must".split(","));
 
 /** Why a game can't be played, or is over before it starts. */
 export function gameProblem(design: Design): string | null {
