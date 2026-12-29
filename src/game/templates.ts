@@ -17,7 +17,7 @@ export interface Template {
 }
 
 const LINES: Record<string, string> = {
-  [STANDARD_ID]: "The normal board and rules. Swap in your own pieces.",
+  [STANDARD_ID]: "The normal board, ready for your own pieces.",
   "mini-6": "A quick game on a small board.",
   "knights-5": "Nothing but knights around the king.",
   "menagerie-8": "Dragons, wizards and archers.",

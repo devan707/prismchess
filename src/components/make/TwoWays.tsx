@@ -15,14 +15,14 @@ const LINES: Record<"piece" | "game", Record<MakeWay, string>> = {
 };
 
 /** A few squares with pieces on them: "w" and "b" say whose, then which one. */
-const CORNER = [["bR", "", "bK", ""], ["", "bP", "", "bN"], ["wP", "", "wP", ""], ["", "wD", "", "wK"]];
+const CORNER = [["bR", "", "bK", ""], ["", "bP", "", "bN"], ["wK", "", "wD", "wP"]];
 
 function GameBoard() {
   const { board: theme } = useLooks();
   return (
-    <div className="grid aspect-square w-full grid-cols-4" style={{ containerType: "inline-size" }}>
+    <div className="grid w-full grid-cols-4" style={{ containerType: "inline-size" }}>
       {CORNER.flatMap((row, r) => row.map((p, c) => (
-        <span key={`${r}-${c}`} className="flex items-center justify-center" style={{ ...squareStyle(theme, (r + c) % 2 === 1), fontSize: "16cqw" }}>
+        <span key={`${r}-${c}`} className="flex aspect-square items-center justify-center" style={{ ...squareStyle(theme, (r + c) % 2 === 1), fontSize: "16cqw" }}>
           {p && <PieceById id={p.slice(1)} color={p[0] as "w" | "b"} def={PIECE_LIBRARY[p.slice(1)]} />}
         </span>
       )))}
@@ -44,7 +44,7 @@ export function TwoWays({ makes, on, onPick, label }: { makes: "piece" | "game";
         on && on !== w && "opacity-75 hover:opacity-100",
       )}
     >
-      <span aria-hidden className={cn("pointer-events-none block w-full overflow-hidden", on ? "aspect-[3/2]" : "aspect-square")}>{picture}</span>
+      <span aria-hidden className={cn("pointer-events-none block w-full overflow-hidden", makes === "game" ? "aspect-[4/3]" : "aspect-square")}>{picture}</span>
       <span className="block p-3">
         <span className="block font-display text-lg font-bold leading-tight">{title}</span>
         <span className="mt-1 block text-sm leading-snug text-muted-foreground">{LINES[makes][w]}</span>
