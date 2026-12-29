@@ -21,6 +21,9 @@ import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-dra
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { askLine, notNow } from "@/lib/shards";
 import type { NotCast } from "@/lib/wizard.functions";
+import { wordsFor } from "@/game/which-maker";
+import { Templates } from "./Templates";
+import { TwoWays, type MakeWay } from "./TwoWays";
 
 /** New pieces get a look by their name. One that nothing fits wears a piece that isn't in this game. */
 function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}, picked: Record<string, string> = {}): Design {
@@ -71,7 +74,7 @@ export function useGameWizard() {
         const until = notNow(not, visitor, community);
         if (lost) return { game: null, said: { you: text, title: "The answer didn't come through", line: "Check your connection, then ask me again." } };
         return { game: null, said: { you: text, title: until ?? "I couldn't make that one", line: until
-          ? (was ? "You can still change it yourself. Tap a piece." : "You can still start with a template, just above.")
+          ? (was ? "You can still change it yourself. Tap a piece." : "You can still build it yourself.")
           : `${not || answer !== undefined || visitor ? "" : "It cost you nothing. "}Say it in other words, like "chess with dragons instead of rooks".` } };
       }
       const same = !!was && plain(read.design) === plain(was.design);
@@ -100,8 +103,8 @@ export function useGameWizard() {
   return { wish, busy, guest, price };
 }
 
-/** On Create, under everything that's done by hand: say what game it should be, and he sets it up. */
-export function GameWizard() {
+/** On Create: a game made by hand from a board to start with, or set up by the Wizard. One of the two is open. */
+export function MakeGame() {
   const navigate = useNavigate();
   const { wish, busy, guest, price } = useGameWizard();
   const [ideas, setIdeas] = useState<GameIdea[]>([]);
@@ -109,10 +112,15 @@ export function GameWizard() {
   const [gate, setGate] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [going, setGoing] = useState<[string, string][]>([]);
+  const [way, setWay] = useState<MakeWay>("hand");
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const look = () => setGoing(Object.entries(openDrafts()).filter(([id]) => isOwn(id)).sort(([a], [b]) => (a < b ? 1 : -1)));
-  useEffect(() => { setIdeas(freshGameIdeas()); setTried(gameTried()); look(); }, []);
+  useEffect(() => {
+    setIdeas(freshGameIdeas()); setTried(gameTried()); look();
+    // They come from the piece maker with words for him.
+    if (wordsFor("game")) setWay("wizard");
+  }, []);
 
   const make = async (text: string) => {
     // A visitor gets one game from him.
@@ -136,7 +144,7 @@ export function GameWizard() {
   useEffect(() => {
     if (guest !== false) return;
     const text = takeThen("games");
-    if (text) void make(text);
+    if (text) { setWay("wizard"); void make(text); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest]);
   const remove = async (id: string, name: string) => {
@@ -146,14 +154,15 @@ export function GameWizard() {
 
   return (
     <section className="space-y-3">
-      <h2 className="title-section">Or let the Wizard make it</h2>
-      <WizardCard
+      <h2 className="title-section">Make a game</h2>
+      <TwoWays makes="game" label="How do you want to make it?" on={way} onPick={setWay} />
+      {way === "hand" ? <Templates /> : <WizardCard
         makes="game"
         title="What game do you want to make?"
         line="The Wizard sets up the board and the pieces."
         hint="Chess with..."
         ideas={ideas} onWish={(t) => void make(t)} busy={busy} said={said} price={price(!tried)}
-      />
+      />}
       {busy && <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is setting up the board. This can take half a minute.</p>}
       {going.length > 0 && (
         <ul className="divide-y rounded-xl border">

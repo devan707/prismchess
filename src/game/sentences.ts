@@ -377,6 +377,19 @@ export const wordsFor = (l: Line, part: string, c: Context = {}): string | undef
   const info = partOf(l, part, c);
   return info && wordsOf(l, part, info, c);
 };
+/** Its settings, in the order they're asked. */
+export const partsOf = (l: Line): string[] => {
+  const all = [...new Set(sayLine(l, {}, true).flatMap((w) => (typeof w === "string" ? [] : [w.part])))];
+  // How far and which way are what a way to move is about.
+  const first = l.k === "own" ? ["far", "dir", "jump", "does", "when"] : l.k === "team" ? ["then"] : [];
+  return [...first.filter((p) => all.includes(p)), ...all.filter((p) => !first.includes(p))];
+};
+/** What a setting is on now. A distance or a rest is said in full, and the rest as its choice is called. */
+export const valueOf = (l: Line, part: string, c: Context = {}): string => {
+  const info = partOf(l, part, c), inFull = !!info?.range || part === "often" || (part === "far" && l.v.far !== "steps");
+  const s = (inFull ? undefined : info?.options?.find((x) => x.value === l.v[part])?.label) ?? wordsFor(l, part, c) ?? "";
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 /** The whole sentence as plain text. */
 export const plainLine = (l: Line, c: Context = {}) => {
   const s = sayLine(l, c).map((w) => (typeof w === "string" ? w : w.words)).join("");

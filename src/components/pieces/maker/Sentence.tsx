@@ -1,11 +1,11 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { ChevronRight, Minus, Pencil, Plus, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
+import { ChevronDown, ChevronRight, Minus, Pencil, Plus, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { MAX_RANGE, SELF } from "@/game/powers";
 import {
-  ABILITY_KINDS, KIND, partOf, rangeOf, sayLine, setPart, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
-  type AbilityKind, type Context, type Line, type LineKind, type StructureKind, type Word,
+  ABILITY_KINDS, KIND, partOf, partsOf, plainLine, rangeOf, setPart, valueOf, STRUCTURE_KINDS, TEAM_KINDS, line as newLine,
+  type AbilityKind, type Context, type Line, type LineKind, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
 import { cn } from "@/lib/utils";
@@ -16,43 +16,44 @@ import { StepsEditor } from "./StepsEditor";
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
   attack: Swords, change: Sparkles, place: Plus, magic: Wand2, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
 };
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** One sentence. Every word in it that can be changed is a button. */
-function Words({ words, part, open, onPart }: { words: Word[]; part: string | null; open: boolean; onPart: (part: string) => void }) {
-  const out: ReactNode[] = [];
-  words.forEach((w, i) => {
-    const first = i === 0;
-    if (typeof w === "string") {
-      // The comma after a word stays on its line.
-      const after = typeof words[i - 1] === "object" ? /^[.,]+/.exec(w)?.[0] ?? "" : "";
-      const rest = w.slice(after.length);
-      if (rest) out.push(<Fragment key={i}>{first ? cap(rest) : rest}</Fragment>);
-      return;
-    }
-    const next = words[i + 1], after = typeof next === "string" ? /^[.,]+/.exec(next)?.[0] : undefined;
-    out.push(
-      <span key={i} className="whitespace-nowrap">
-        <button
-          type="button"
-          data-part={w.part}
-          aria-pressed={open && part === w.part}
-          onClick={() => onPart(w.part)}
-          className={cn(
-            "inline max-w-full cursor-pointer whitespace-normal rounded-sm box-decoration-clone px-0.5 py-1.5 text-left font-semibold leading-[1.75] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            open && part === w.part ? "bg-foreground px-1.5 py-0.5 text-background" : "text-maker-word underline decoration-[1.5px] underline-offset-[5px] hover:text-foreground",
-          )}
-        >
-          {first ? cap(w.words) : w.words}
-        </button>
-        {after}
-      </span>,
-    );
-  });
-  return <p className="text-[1.05rem] leading-[1.75]">{out}</p>;
+/** What the settings add up to, as plain text under them. */
+const Result = ({ line, me }: { line: Line; me: PieceDef }) => (
+  <p role="status" className="mt-2.5 text-[0.95rem] leading-snug text-muted-foreground">{plainLine(line, { name: me.name }).replace(/^It /, "Now it ")}</p>
+);
+
+/** Every setting of a line, its choices right under it when it's open. */
+function Settings({ line, parts, part, onPart, onChange, me, own }: {
+  line: Line; parts: string[]; part: string | null; onPart: (part: string) => void; onChange: (next: Line) => void; me: PieceDef; own: OwnPieces;
+}) {
+  const context = { name: me.name };
+  return (
+    <div className="mt-2 divide-y rounded-md border">
+      {parts.map((p) => {
+        const info = partOf(line, p, context)!, on = part === p;
+        const [label, hint] = info.ask.split(/(?<=\?) /);
+        return (
+          <div key={p}>
+            <button
+              type="button"
+              data-part={p}
+              aria-expanded={on}
+              onClick={() => onPart(p)}
+              className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="min-w-0 flex-1 text-[0.95rem] text-muted-foreground">{label}</span>
+              <span className="max-w-[55%] text-right text-[0.95rem] font-semibold leading-snug">{valueOf(line, p, context)}</span>
+              <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", on && "rotate-180")} />
+            </button>
+            {on && <div className="space-y-2.5 px-3 pb-3">{hint && <p className="text-sm text-muted-foreground">{hint}</p>}<Choices line={line} part={p} me={me} context={context} onChange={onChange} own={own} /></div>}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
-/** The choices for the word that was tapped, and nothing else. */
+/** The choices for the setting that's open, and nothing else. */
 function Choices({ line, part, me, context, onChange, own }: { line: Line; part: string; me: PieceDef; context: Context; onChange: (next: Line) => void; own: OwnPieces }) {
   const info = partOf(line, part, context);
   const value = line.v[part] ?? "";
@@ -63,8 +64,7 @@ function Choices({ line, part, me, context, onChange, own }: { line: Line; part:
   const shown = info.options?.filter((x) => more || !x.more || x.value === value) ?? [];
   const team = line.k === "team" && part === "then";
   return (
-    <div className="mt-2.5 space-y-2.5 border-t pt-3">
-      <h3 className="font-sans text-sm font-semibold tracking-normal">{info.ask}</h3>
+    <div className="space-y-2.5">
       {info.pick && <PieceChoice ask={info.ask} pick={info.pick} value={value} onChange={set} own={own} />}
       {team && (
         <div role="group" aria-label={info.ask} className="space-y-1.5">
@@ -138,7 +138,7 @@ export function TeamPicture({ line, me }: { line: Line; me: PieceDef }) {
 
 interface CardProps {
   line: Line;
-  /** The word that's open, when this sentence is. */
+  /** The setting that's open, when this line is. */
   part: string | null;
   open: boolean;
   onOpen: (part: string | null) => void;
@@ -147,64 +147,71 @@ interface CardProps {
   me: PieceDef;
   own: OwnPieces;
 }
+/** Open, with none of its settings open yet. */
+export const ALL = "all";
 
-/** One way to move, inside the card of how it moves. */
-export function Way({ line, part, open, onOpen, onChange, onRemove, me, own }: CardProps) {
-  const context = { name: me.name };
-  if (line.k === "path") return (
-    <div className="relative">
-      <p className="pr-10 text-[1.05rem] leading-[1.75]">
-        <button type="button" aria-expanded={open} onClick={() => onOpen(open ? null : "steps")} className="cursor-pointer text-left font-semibold text-maker-word underline decoration-[1.5px] underline-offset-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {cap(sayLine(line).join(""))}
-        </button>
-      </p>
-      {open && onRemove && <Remove label="Take off this way to move" onClick={onRemove} />}
-      {open && (
-        <div className="mt-2.5 space-y-3 border-t pt-3">
-          <div role="group" aria-label="What can it do there?" className="flex flex-wrap gap-2">
-            {[["both", "Move or take"], ["move", "Only move"], ["take", "Only take"]].map(([v, l]) => (
-              <button key={v} type="button" className="pick" aria-pressed={line.v.does === v} onClick={() => onChange({ ...line, v: { ...line.v, does: v } })}>{l}</button>
-            ))}
-            <button type="button" className="pick" aria-pressed={line.v.when === "first"} onClick={() => onChange({ ...line, v: { ...line.v, when: line.v.when === "first" ? "any" : "first" } })}>Only its first move</button>
-          </div>
-          <StepsEditor steps={line.steps!} onChange={(steps) => onChange({ ...line, steps })} />
-        </div>
-      )}
-    </div>
-  );
+/** One way to move, inside the card of how it moves. With `always`, its settings stay in view. */
+export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, always }: CardProps & { always?: boolean }) {
+  const path = line.k === "path", shown = open || always;
+  // A path has the same settings, and its steps under them.
+  const flat = path ? newLine("own", { far: "steps", does: line.v.does, when: line.v.when }) : line;
+  const change = (next: Line) => onChange(path && next.v.far === "steps" ? { ...line, v: { ...line.v, does: next.v.does, when: next.v.when } } : next);
+  const toggle = (p: string) => onOpen(open && part === p ? (always ? null : ALL) : p);
   return (
-    <div className="relative">
-      <div className={onRemove && open ? "pr-10" : undefined}><Words words={sayLine(line, context, open)} part={part} open={open} onPart={(p) => onOpen(open && part === p ? null : p)} /></div>
-      {open && onRemove && <Remove label="Take off this way to move" onClick={onRemove} />}
-      {open && part && <Choices key={part} line={line} part={part} me={me} context={context} onChange={onChange} own={own} />}
+    <div>
+      {!always && <Head words={shown ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move" />}
+      {shown && (
+        <>
+          <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={toggle} onChange={change} me={me} own={own} />
+          {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} onChange={(steps) => onChange({ ...line, steps })} /></div>}
+          <Result line={line} me={me} />
+        </>
+      )}
     </div>
   );
 }
 
-const Remove = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button type="button" aria-label={label} title={label} onClick={onClick} className="absolute -right-2 -top-1.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <Trash2 className="h-[1.1rem] w-[1.1rem]" />
-  </button>
-);
+/** What it says now, with a button to change it. Open, there's one to close it and one to take it off. */
+function Head({ words, open, onOpen, onRemove, what, children }: { words?: string; open: boolean; onOpen: (part: string | null) => void; onRemove?: () => void; what: string; children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">{children}{words && <p onClick={() => onOpen(ALL)} data-part={ALL} className="cursor-pointer py-1 text-[0.95rem] leading-snug">{words}</p>}</div>
+      {open && onRemove && (
+        <button type="button" aria-label={`Take off ${what}`} title={`Take off ${what}`} onClick={onRemove} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Trash2 className="h-[1.1rem] w-[1.1rem]" />
+        </button>
+      )}
+      <button type="button" data-part={ALL} aria-expanded={open} aria-label={open ? `Done with ${what}` : `Change ${what}`} onClick={() => onOpen(open ? null : ALL)} className="pick shrink-0">{open ? "Done" : "Change"}</button>
+    </div>
+  );
+}
 
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
 export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own }: CardProps) {
-  const context = { name: me.name };
-  const Icon = ICON[line.k];
+  const Icon = ICON[line.k], kept = line.k === "kept";
+  const name = kept ? "Ability" : KIND[line.k as "own"].name;
+  const title = (
+    <h2 className="flex items-center gap-2 text-[0.95rem] font-bold">
+      {Icon && <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-muted-foreground" />}
+      {name}
+    </h2>
+  );
+  if (kept) return (
+    <section className={CARD}>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">{title}<p className="py-1 text-[0.95rem] leading-snug">{plainLine(line)}</p></div>
+        {onRemove && <button type="button" className="pick shrink-0" onClick={onRemove}>Take off</button>}
+      </div>
+    </section>
+  );
   return (
     <section data-open={open || undefined} className={cn(CARD, open && "prism-edge")}>
-      <div className="relative">
-        <h2 className="flex items-center gap-2 text-[0.95rem] font-bold">
-          {Icon && <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-muted-foreground" />}
-          {line.k === "kept" ? "Ability" : KIND[line.k as "own"].name}
-        </h2>
-        {(open || line.k === "kept") && onRemove && <Remove label={`Take off ${line.k === "kept" ? "this ability" : KIND[line.k as "own"].name}`} onClick={onRemove} />}
-      </div>
-      <Words words={sayLine(line, context, open)} part={part} open={open} onPart={(p) => onOpen(open && part === p ? null : p)} />
+      <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
+      {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={(p) => onOpen(part === p ? ALL : p)} onChange={onChange} me={me} own={own} />}
+      {open && <Result line={line} me={me} />}
       {line.k === "team" && !(open && part === "then") && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
-      {open && part && <Choices key={part} line={line} part={part} me={me} context={context} onChange={onChange} own={own} />}
     </section>
   );
 }

@@ -6,13 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AppShell } from "@/components/shell/AppShell";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { PIECE_LIBRARY } from "@/game/pieces";
 import type { PieceDef } from "@/game/types";
 import { loadSavedGames, deleteSavedGame, type SavedGame } from "@/game/library";
 import { listMyPublishedGames, unpublishGame } from "@/lib/social.functions";
 import { listMyPieces, deletePiece } from "@/lib/piece-builder.functions";
 import { getAccountUser } from "@/lib/guest";
 import { publishedDesign as designOf } from "@/lib/published-design";
-import { Hammer, Lock, Play, Crown, Users } from "@/components/icons";
+import { ChevronRight, Lock, Play, Users } from "@/components/icons";
 import { RowMenu } from "@/components/social/RowMenu";
 import { LikedList } from "@/components/social/LikedList";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
@@ -22,9 +23,8 @@ import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
-import { GameWizard } from "@/components/make/GameWizard";
+import { MakeGame } from "@/components/make/GameWizard";
 import { NewBoards } from "@/components/make/NewBoards";
-import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { openWhereMade, useEditShared } from "@/components/designer/openWhereMade";
@@ -157,27 +157,20 @@ function Create() {
     <AppShell title="Create" width="cards">
       <div className="space-y-6">
         <FirstPieceCard from="create" />
-        <Templates />
-        <GameWizard />
+        <MakeGame />
 
         <section className="space-y-3">
-          <h2 className="title-section">Or build your own</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <Link to="/sandbox">
-              <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
-                <Hammer className="h-8 w-8 text-primary" />
-                <div className="title-card">Design a game</div>
-                <div className="text-xs text-muted-foreground">Board and pieces</div>
-              </Card>
-            </Link>
-            <Link to="/pieces/new">
-              <Card className="flex h-32 flex-col items-center justify-center gap-1.5 p-3 text-center transition hover:border-foreground/40">
-                <Crown className="h-8 w-8 text-primary" />
-                <div className="title-card">Design a piece</div>
-                <div className="text-xs text-muted-foreground">How it moves and looks</div>
-              </Card>
-            </Link>
-          </div>
+          <h2 className="title-section">Make a piece</h2>
+          <Link to="/pieces/new" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="flex items-center gap-3 p-3 transition hover:border-foreground/40">
+              <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile text-[2.6rem]"><PieceById id="D" color="w" def={PIECE_LIBRARY.D} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="title-card block">Design a piece</span>
+                <span className="block text-sm text-muted-foreground">Build it yourself, or ask the Wizard.</span>
+              </span>
+              <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
+            </Card>
+          </Link>
         </section>
 
         <NewBoards />
@@ -200,7 +193,7 @@ function Create() {
                   {drafts.length > 0 && <p className="text-xs text-muted-foreground">Games you saved. Nobody else sees one until you share it.</p>}
                 </div>
                 {drafts.length === 0 ? (
-                  <EmptyState art="games" title="No games yet" line="Start with a template to make your first." />
+                  <EmptyState art="games" title="No games yet" line="Pick a board above to make your first." />
                 ) : (
                   <Card className="divide-y">
                     {drafts.map((g) => (

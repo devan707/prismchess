@@ -5,6 +5,7 @@ import { emailAskAudience } from "@/lib/email-ask";
 import { closeReminder, myProgress, reminderFits } from "@/lib/get-started";
 import { MAKER_BAR, PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { PieceSavedDialog, type PieceSavedPrompt } from "@/components/pieces/PieceSavedDialog";
+import type { MakeWay } from "@/components/make/TwoWays";
 import { AppShell } from "@/components/shell/AppShell";
 import { useState } from "react";
 import { getMyPieceBySlug, getPieceBySlug } from "@/lib/piece-builder.functions";
@@ -15,10 +16,12 @@ import { addPieceToWork } from "@/lib/sandbox-work";
 import type { PieceDef } from "@/game/types";
 
 export const Route = createFileRoute("/pieces/new")({
-  validateSearch: (search: Record<string, unknown>): { from?: string; for?: "game" } => ({
+  validateSearch: (search: Record<string, unknown>): { from?: string; for?: "game"; way?: MakeWay } => ({
     from: typeof search.from === "string" ? search.from : undefined,
     // Came from the full editor, with a game open there.
     for: search.for === "game" ? "game" : undefined,
+    // By hand or with the Wizard. Without it, the page asks.
+    way: search.way === "hand" || search.way === "wizard" ? search.way : undefined,
   }),
   head: () => ({
     meta: [
@@ -31,7 +34,7 @@ export const Route = createFileRoute("/pieces/new")({
 
 function NewPiece() {
   const navigate = useNavigate();
-  const { from, for: forGame } = Route.useSearch();
+  const { from, for: forGame, way } = Route.useSearch();
   const getMine = useServerFn(getMyPieceBySlug);
   const getPublic = useServerFn(getPieceBySlug);
   const fetchProfile = useServerFn(getMyProfile);
@@ -114,6 +117,8 @@ function NewPiece() {
           // `key` forces a fresh form state once the template arrives.
           key={template?.pieceId ?? "blank"}
           template={template}
+          way={way}
+          onWay={(next, replace) => void navigate({ to: "/pieces/new", search: (was) => ({ ...was, way: next }), replace, resetScroll: false })}
           onSaved={(_id, def, slug) => void afterSave(def, slug)}
         />
       )}
