@@ -90,8 +90,9 @@ function ReportsPage() {
       row={r}
       onResolve={async (status, note) => {
         try {
-          await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
-          toast.success(status !== "pending" ? `Marked ${status}` : note ? "Reply sent" : "Waiting again");
+          const { emailed } = await resolveAbility({ data: { requestId: r.id, status, adminNote: note || undefined } });
+          if (emailed === "failed") toast.warning("They have it in the game, but the email didn't go out.");
+          else toast.success(status !== "pending" ? `Marked ${status}` : note ? "Reply sent" : "Waiting again");
           reload();
         } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
       }}
@@ -212,7 +213,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
       {row.status === "pending" ? (
         <div className="space-y-2">
           <Textarea
-            placeholder="Reply to the player. They get a message and a bell notice."
+            placeholder="Reply to the player. They get a message, a bell notice and an email."
             value={note}
             onChange={(e) => setNote(e.target.value.slice(0, 1000))}
             rows={2}

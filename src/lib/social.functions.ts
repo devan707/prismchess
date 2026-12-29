@@ -292,10 +292,16 @@ export const sendDm = createServerFn({ method: "POST" })
         url: `/messages/${data.threadId}`,
         tag: `dm:${data.threadId}`,
       });
-      const { bellAboutMessage } = await import("./player-message.server");
-      await bellAboutMessage(recipient, data.threadId, senderName).catch((e) =>
-        console.warn("[dm] bell notice failed:", (e as Error).message),
-      );
+      const { bellAboutMessage, emailAboutMessage } = await import("./player-message.server");
+      const rang = await bellAboutMessage(recipient, data.threadId, senderName).catch((e) => {
+        console.warn("[dm] bell notice failed:", (e as Error).message);
+        return false;
+      });
+      // As with the bell: one email per conversation until it's read.
+      if (rang) {
+        const { afterAnswer } = await import("./after-answer.server");
+        afterAnswer("dm email", emailAboutMessage(recipient, context.userId, { id: inserted.id, threadId: data.threadId }));
+      }
     }
 
     return inserted;
@@ -305,12 +311,17 @@ export const markDmRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ threadId: UuidSchema }).parse(i))
   .handler(async ({ data, context }) => {
-    await context.supabase
+    const { data: read } = await context.supabase
       .from("dm_messages")
       .update({ read_at: new Date().toISOString() })
       .eq("thread_id", data.threadId)
       .neq("sender_id", context.userId)
-      .is("read_at", null);
+      .is("read_at", null)
+      .select("id, created_at");
+    if (read?.length) {
+      const [{ messagesWereRead }, { afterAnswer }] = await Promise.all([import("./player-message.server"), import("./after-answer.server")]);
+      afterAnswer("dm email", messagesWereRead(read));
+    }
     // Reading the conversation answers its bell notice too.
     await context.supabase
       .from("notifications")

@@ -213,7 +213,7 @@ export const adminAnswerSupport = createServerFn({ method: "POST" })
     // The database shows these rows to admins only.
     const { data: ticket } = await context.supabase
       .from("support_messages")
-      .select("id, user_id, reply_key_hash, reply_until")
+      .select("id, user_id, reply_key_hash, reply_until, reply_email")
       .eq("id", data.id)
       .maybeSingle();
     if (!ticket) throw new Error("Not allowed.");
@@ -227,6 +227,9 @@ export const adminAnswerSupport = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error("Couldn't send it. Try again.");
 
+    const { messagePlayer, emailAnswer } = await import("./player-message.server");
+    const title = "An answer to your support message";
+    let threadId: string | null = null;
     if (reach === "device") {
       const { daysFromNow, AFTER_ANSWER_DAYS } = await import("./support-key.server");
       const until = daysFromNow(AFTER_ANSWER_DAYS);
@@ -235,9 +238,7 @@ export const adminAnswerSupport = createServerFn({ method: "POST" })
       }
     } else {
       const player = ticket.user_id!;
-      const { messagePlayer } = await import("./player-message.server");
-      const threadId = await messagePlayer(context.supabase, context.userId, player, data.body);
-      const title = "An answer to your support message";
+      threadId = await messagePlayer(context.supabase, context.userId, player, data.body);
       const link = threadId ? `/messages/${threadId}` : null;
       const { error: noticeError } = await context.supabase
         .from("notifications").insert({ user_id: player, kind: "support_reply", title, body: data.body, link });
@@ -255,10 +256,15 @@ export const adminAnswerSupport = createServerFn({ method: "POST" })
         tag: "support_reply",
       });
     }
+    const emailed = await emailAnswer(
+      { subject: title, body: data.body, threadId },
+      reach === "account" ? ticket.user_id : null,
+      ticket.reply_email,
+    );
     await context.supabase.rpc("log_admin_action", {
       _action: "support.answer", _target_type: "support_message", _target_id: ticket.id, _details: { via: reach } as never,
     });
-    return { ok: true };
+    return { ok: true, emailed };
   });
 
 export const adminSetSupportStatus = createServerFn({ method: "POST" })
