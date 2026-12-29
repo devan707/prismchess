@@ -1,6 +1,6 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
 import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
-import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
+import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
 import { buildRegistry } from "./pieces";
 import { abilitiesOf, freshPiece, lostPieces } from "./powers";
 import { crowned, ruledWinner, rulesAtStart, type RuledEnd } from "./game-rules";
@@ -132,10 +132,7 @@ export function positionKey(s: GameState): string {
       .map((p, c) => {
         if (!p) return "";
         if (castles || registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
-          const touched = history.some(
-            (m) => (m.from?.r === r && m.from.c === c) || (m.to.r === r && m.to.c === c),
-          );
-          if (!touched) rights.push(`${r},${c}!`);
+          if (untouched(s, { r, c })) rights.push(`${r},${c}!`);
         }
         return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}`;
       })

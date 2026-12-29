@@ -6,7 +6,7 @@ import { CAPTURE_CHOICES, CAPTURE_SOUNDS, EXIT_CHOICES, FX, MOVE_SOUNDS, SHOT_CH
 import type { PieceFx } from "@/fx/types";
 import type { MoveStep, StepDirAbs, StepDirRel } from "./customMovement";
 import { MAX_RANGE } from "./powers";
-import type { Line } from "./sentences";
+import { isResting, restWord, type Line } from "./sentences";
 
 // ── A way made of steps ────────────────────────────────────────────────────
 
@@ -40,7 +40,8 @@ export function pathLine(v: Record<string, unknown> | undefined, steps: unknown)
     out.push({ direction, distance: any ? "unlimited" : far, ...(to && far > 1 ? { each: true as const } : {}), jumps, captures: true });
   }
   const does = ["both", "move", "take"].includes(String(v?.does)) ? String(v!.does) : "both";
-  return { k: "path", v: { does, when: v?.when === "first" ? "first" : "any", ...(v?.again === "yes" && jumps && out.length > 1 && out.every((s) => !s.each && s.distance !== "unlimited") ? { again: "yes" } : {}) }, steps: out };
+  const when = String(v?.when);
+  return { k: "path", v: { does, when: when === "first" ? when : isResting({ k: "path", v: { when } }) ? restWord(when) : "any", ...(v?.again === "yes" && jumps && out.length > 1 && out.every((s) => !s.each && s.distance !== "unlimited") ? { again: "yes" } : {}) }, steps: out };
 }
 
 /** The other way around, so he can change it. Null when it holds something he has no word for. */

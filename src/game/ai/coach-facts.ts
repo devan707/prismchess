@@ -8,6 +8,7 @@
 import { FILES } from "../board";
 import { describePiece } from "../describe-piece";
 import { list, pieceLines } from "../explain";
+import { matesOf } from "../moves";
 import { POWERS, powerOfMove } from "../powers";
 import type { Color, GameState, Move, PieceDef, PieceId, Square } from "../types";
 import type { LookBack, Moment } from "./look-back";
@@ -30,7 +31,7 @@ export function sayMove(m: Move, registry: Registry): string {
   if (m.kind === "portalSwap") return `${from} swaps with the piece on ${at(m.to)}`;
   if (m.kind === "resurrect" || m.kind === "necroRaise")
     return `${from} raises a ${name(m.resurrectPieceId)} on ${at(m.to)}`;
-  const also = `${m.mate ? `, and the piece beside it goes from ${at(m.mate.from)} to ${at(m.mate.to)}` : ""}${m.leaves?.length ? `, which leaves a ${name(m.leaves[0].piece.id)} on ${at(m.leaves[0].square)}` : ""}`;
+  const also = `${matesOf(m).map((x) => `, and the piece beside it goes from ${at(x.from)} to ${at(x.to)}`).join("")}${m.leaves?.length ? `, which leaves a ${name(m.leaves[0].piece.id)} on ${list(m.leaves.map((l) => at(l.square)), "and")}` : ""}`;
   const hits = m.blown && m.kind !== "powerBlast" ? `, and ${list(m.blown.map((b) => `the ${name(b.piece.id)}`), "and")} as well` : "";
   if (m.kind === "volley" || m.kind === "powerFire") return `${from} hits the ${name(m.captured?.id)} on ${at(m.to)}${hits}${also}`;
   if (m.kind === "bite") return `${from} turns the ${name(m.captured?.id)} on ${at(m.to)} into a ${name(m.resurrectPieceId)} on its side`;
