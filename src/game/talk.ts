@@ -3,7 +3,7 @@
  * what it changes, so a tap costs nothing and shows at once.
  */
 import { MAX_ABILITIES } from "./powers";
-import { isAbility, isWay, MAX_WAYS, partOf, problemWith, setPart, START_WAYS, type Line } from "./sentences";
+import { isAbility, isWay, MAX_WAYS, partOf, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, wordsFor, type Line } from "./sentences";
 
 /** A word of one of the sentences: the second "attack" is n 1. */
 interface Word { k: Line["k"]; n: number; part: string; value: string }
@@ -12,7 +12,7 @@ export interface Answer {
   word?: Word;
   /** In place of how it moves. */
   ways?: Line[];
-  /** One more ability. */
+  /** One more ability, or in a structure what it does instead. */
   add?: Line;
 }
 export interface Ask<A = Answer> {
@@ -28,6 +28,9 @@ const MOST_ANSWERS = 4;
 const REST = "How long does it rest?";
 const at = (lines: Line[], w: Word) => lines.map((l, i) => (l.k === w.k ? i : -1)).filter((i) => i >= 0)[w.n] ?? -1;
 
+/** A structure does one thing. */
+const does = (l: Line) => (STRUCTURE_KINDS as readonly string[]).includes(l.k);
+
 /** The sentences with this answer in them, or null when it doesn't fit any more. */
 export function answered(lines: Line[], a: Answer): Line[] | null {
   let next = lines;
@@ -37,27 +40,32 @@ export function answered(lines: Line[], a: Answer): Line[] | null {
     next = lines.map((l, x) => (x === i ? setPart(l, a.word!.part, a.word!.value) : l));
   }
   if (a.ways) next = [...a.ways.slice(0, MAX_WAYS), ...next.filter((l) => !isWay(l))];
-  if (a.add) next = next.filter(isAbility).length < MAX_ABILITIES ? [...next, a.add] : next;
+  if (a.add && does(a.add)) {
+    if (!next.some(does)) return null;
+    next = next.map((l) => (does(l) ? a.add! : l));
+  } else if (a.add) next = next.filter(isAbility).length < MAX_ABILITIES ? [...next, a.add] : next;
   return problemWith(next, false) && problemWith(next, true) ? null : next;
 }
 
 /** A question about one word, with the sentence's own answers. */
 function aboutWord(lines: Line[], i: number, part: string, values: string[], pick?: string): Ask | null {
   const l = lines[i], info = l && partOf(l, part);
-  if (!info?.options) return null;
+  if (!info?.options && !info?.pick) return null;
   const n = lines.slice(0, i).filter((x) => x.k === l.k).length;
   const answers = [...new Set(values)].flatMap((v): Answer[] => {
-    const o = info.options!.find((x) => x.value === v);
-    return o ? [{ say: o.label, word: { k: l.k, n, part, value: v } }] : [];
+    const word = { k: l.k, n, part, value: v };
+    if (info.options) return info.options.filter((x) => x.value === v).map((x) => ({ say: x.label, word }));
+    const next = setPart(l, part, v), say = wordsFor(next, part);
+    return next.v[part] === v && say ? [{ say: say[0].toUpperCase() + say.slice(1), word }] : [];
   }).slice(0, MOST_ANSWERS);
   const mine = answers.findIndex((a) => a.word!.value === (pick ?? l.v[part]));
-  return answers.length > 1 ? { q: part === "often" ? REST : info.ask, pick: Math.max(0, mine), answers } : null;
+  return answers.length > 1 ? { q: part === "often" ? REST : info.ask.replace(/\?.*/, "?"), pick: Math.max(0, mine), answers } : null;
 }
 
 export const ASK_WORDS = `"asks": what you'd ask them back, at most ${MOST_ASKS}, the most important first, or []. Only what they left open and what really changes the piece. Nothing they said already. Each is one of
   {"line": index in lines, "part": word, "values": [2 to 4 values], "pick": the value you'd choose}
   {"q": a short question, "about": "moves", "answers": [{"say": one to four words, "lines": [the lines for how it moves]}], "pick": index}
-  {"q": a short question, "about": "ability", "answers": [{"say": one to five words, "lines": [one more ability line]}], "pick": index}`;
+  {"q": a short question, "about": "ability", "answers": [{"say": one to five words, "lines": [one more ability line, or for a structure the line it has instead]}], "pick": index}`;
 
 /** The questions in his answer that hold up. `read` turns raw lines into sentences the rules know. */
 export function asksFrom(raw: unknown, lines: Line[], read: (raw: unknown) => Line[]): Ask[] {
@@ -70,7 +78,7 @@ export function asksFrom(raw: unknown, lines: Line[], read: (raw: unknown) => Li
       return got ? [got] : [];
     }
     if (typeof a.q !== "string" || !a.q.trim() || !Array.isArray(a.answers) || (a.about !== "moves" && a.about !== "ability")) return [];
-    if (a.about === "ability" && lines.filter(isAbility).length >= MAX_ABILITIES) return [];
+    if (a.about === "ability" && !lines.some(does) && lines.filter(isAbility).length >= MAX_ABILITIES) return [];
     const answers = a.answers.flatMap((y): Answer[] => {
       const b = y as { say?: unknown; lines?: unknown } | null;
       if (typeof b?.say !== "string" || !b.say.trim()) return [];
