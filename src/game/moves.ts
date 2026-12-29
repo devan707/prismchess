@@ -1,12 +1,12 @@
 import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { SIDEWAYS, cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart, squareEq } from "./board";
 import { counts, movesPer, otherSide } from "./game-rules";
-import { aheadBy, aroundWay, facesOf, facingTo, homeWay, specFacing, turnsTo, wayOf, wayTo } from "./facing";
+import { aheadBy, aroundWay, facesOf, facingTo, homeWay, sideOf, SIDES, specFacing, turnsTo, wayOf, WAYS, wayTo } from "./facing";
 import { otherHalf } from "./juggernautPairs";
 import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, MAX_ABILITIES, POWERS, powerPieces,
-  readyAt, rested, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
+  readyAt, rested, SELF, SHIELDED_FOR, sidesOf, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -317,18 +317,20 @@ function addShots(state: GameState, from: Square, piece: Piece, def: PieceDef, m
   if (def.abilities?.length) abilitiesOf(def).forEach((p, i) => { if (isSteady(p)) moves.push(...firesFrom(state, from, p, i)); });
 }
 
-/** Whether a piece stands beside something that strengthens it that way. It never helps a King. */
-function strengthOf(state: GameState, at: Square, gain: NonNullable<Power["gain"]>): boolean {
+/** Whether a piece has that strength, of its own or from something beside it. It never helps a King.
+ *  With `from`, against something that stands there, or comes from that way. */
+function strengthOf(state: GameState, at: Square, gain: NonNullable<Power["gain"]>, from?: Offset): boolean {
   const { board, registry } = state;
   const p = board[at.r]?.[at.c];
   if (!p || !hasStrength(registry) || registry[p.id]?.royal) return false;
-  const own = abilitiesOf(registry[p.id]);
-  if (own.length && own.some((x) => x.does === "boost" && x.gain === gain && x.whose === "self")) return true;
+  const own = abilitiesOf(registry[p.id]), side = from && SIDES[sideOf(wayOf(p, registry[p.id]), from.dr, from.dc)];
+  const helps = (x: Power) => x.does === "boost" && x.gain === gain && (!side || sidesOf(x).includes(side));
+  if (own.length && own.some((x) => x.whose === "self" && helps(x))) return true;
   for (let r = at.r - 1; r <= at.r + 1; r++)
     for (let c = at.c - 1; c <= at.c + 1; c++) {
       const t = (r !== at.r || c !== at.c) && board[r]?.[c];
       if (!t) continue;
-      if (abilitiesOf(registry[t.id]).some((x) => x.does === "boost" && x.gain === gain && (x.whose === "both" || (x.whose !== "self" && t.color === p.color)))) return true;
+      if (abilitiesOf(registry[t.id]).some((x) => (x.whose === "both" || (x.whose !== "self" && t.color === p.color)) && helps(x))) return true;
     }
   return false;
 }
@@ -367,7 +369,7 @@ function firesFrom(state: GameState, from: Square, p: Power, i: number): Move[] 
     const t = board[sq.r]?.[sq.c];
     if (!t || t.color === piece.color || t.shield || isFixture(t, registry)) return 0;
     if (isImmobileBarricade(t, registry) && !canDestroyBarricade(piece, registry)) return 0;
-    if (frontStops(state, sq, from, piece) || strengthOf(state, sq, "shot")) return 0;
+    if (frontStops(state, sq, from, piece) || strengthOf(state, sq, "shot", awayFrom(sq, from))) return 0;
     return registry[t.id]?.royal ? 2 : 1;
   };
   const out: Move[] = [];
@@ -2449,20 +2451,23 @@ function secondStepFrom(state: GameState, from: Square, use: number): Move[] {
   return out;
 }
 
-/** Whether the piece on `to` can't be taken from the front, and the attack comes from there. */
+const awayFrom = (at: Square, from: Square): Offset => ({ dr: from.r - at.r, dc: from.c - at.c });
+/** Whether the piece on `to` can't be taken from the side that the attack comes from. */
 function frontStops(state: GameState, to: Square, from: Square, piece: Piece): boolean {
   const t = state.board[to.r]?.[to.c];
   // Knights leap onto their target and treat juggernauts like ordinary
   // capturable pieces. Trebuchets also crack front armor.
   if (!t || piece.id === "N" || isTrebuchet(state.registry[piece.id])) return false;
-  if (t.id !== "J" && !isImmobileBarricade(t, state.registry) && !strengthOf(state, to, "front")) return false;
-  return attackerInFrontArc(to, from, wayOf(t, state.registry[t.id]));
+  if ((t.id === "J" || isImmobileBarricade(t, state.registry)) && attackerInFrontArc(to, from, homeWay(t.color))) return true;
+  return strengthOf(state, to, "front", awayFrom(to, from));
 }
-/** Whether armor in front of the piece on `at` stops something that runs into it from that side. */
-function stopsFrom(state: GameState, at: Square, side: Offset): boolean {
-  const t = state.board[at.r]?.[at.c];
-  return !!t && strengthOf(state, at, "front") && aheadBy(wayOf(t, state.registry[t.id]), side.dr, side.dc) > 0;
-}
+/** Whether the armor of the piece on `at` stops something that runs into it from that side. */
+const stopsFrom = (state: GameState, at: Square, side: Offset): boolean => strengthOf(state, at, "front", side);
+/** The sides from which the piece there can't be taken, by their place in SIDES. */
+export const armorOf = (state: GameState, at: Square): number[] => {
+  const p = state.board[at.r]?.[at.c], way = p ? wayOf(p, state.registry[p.id]) : 0;
+  return p ? [0, 1, 2, 3].filter((k) => strengthOf(state, at, "front", WAYS[(way + 2 * k) % 8])) : [];
+};
 
 /** Juggernauts and barricades can't be taken from the front, except by the few pieces that can. */
 function armourStops(state: GameState, m: Move): boolean {
@@ -2471,7 +2476,7 @@ function armourStops(state: GameState, m: Move): boolean {
   if (m.captured && m.from && m.kind !== "ep") {
     if (frontStops(state, takenAt(m), m.from, m.piece)) return true;
     // Beside a tower that keeps shots away.
-    if ((m.kind === "archerShoot" || m.kind === "dragonAttack" || m.kind === "powerTake") && strengthOf(state, m.to, "shot")) return true;
+    if ((m.kind === "archerShoot" || m.kind === "dragonAttack" || m.kind === "powerTake") && strengthOf(state, m.to, "shot", awayFrom(m.to, m.from))) return true;
   }
   // Juggernaut charges that would trample a front-protected barricade are also blocked.
   if (m.juggTrampled && m.from) {

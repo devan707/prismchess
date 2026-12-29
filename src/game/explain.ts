@@ -1,12 +1,12 @@
 /** The rules in plain words, worked out from the pieces themselves. Nobody writes
  *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
-import { facesOf } from "./facing";
+import { facesOf, type Side } from "./facing";
 import { crowned, movesPer } from "./game-rules";
 import { allLegalMoves, isTrebuchet, promotionOptionsFor, takes } from "./moves";
 import { isShaped } from "./squares";
 import { buildRegistry, nameOfPiece, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
-import { abilitiesOf, dashesOf, goesOn, MAX_RANGE, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
+import { abilitiesOf, dashesOf, goesOn, MAX_RANGE, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, sidesOf, TOOK, type Action, type Power } from "./powers";
 import type { Design, GameState, Hop, MovementSpec, Offset, PieceDef, PieceId } from "./types";
 import { canCastle, canCastleJuggernaut } from "./castling";
 
@@ -315,7 +315,7 @@ export function abilityInWords(p: Power, fixed = false): string[] {
         ...(p.near ? ["With no room on its side, it gets off on the nearest free square beside it."] : []),
       ];
       case "mirror": return [`When it moves, ${some === "a copy of itself" ? "another one of its kind" : (some ?? "your piece")} on the mirrored square makes the same move in a mirror, if there's room.`];
-      case "boost": return [`${whose} ${p.gain === "far" ? "shoot 1 square further" : p.gain === "shot" ? "can't be shot" : "can't be taken from the front"}. That doesn't help a King.`];
+      case "boost": return [`${whose} ${p.gain === "far" ? "shoot 1 square further" : `${p.gain === "shot" ? "can't be shot" : "can't be taken"}${sidesInWords(sidesOf(p))}`}. That doesn't help a King.`];
       case "burst": return [p.hits === "one" ? "Whatever takes it goes with it. A King is safe from that." : "When it's taken, it blows up with every piece beside it. Kings are safe from that."];
       case "again": return [p.when === "take"
         ? `When it takes a piece, it can ${p.only ? (goesOn(p) ? "take again, as long as it finds something to take" : "take one more") : "move once more"}${goesOn(p) || p.every === 1 && !p.times ? "" : `, ${often(p)}`}.`
@@ -460,6 +460,14 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
   return [...lines, ...facingInWords(def), ...shots, ...gifts.filter((l) => !own.includes(l)), ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
 }
+
+/** " from the front or the left". Nothing for every side. */
+export const sidesInWords = (sides: readonly Side[]): string => {
+  const has = (s: Side) => sides.includes(s);
+  if (sides.length === 4) return "";
+  const at = [...(has("F") ? ["the front"] : []), ...(has("L") && has("R") ? ["the sides"] : has("L") ? ["the left"] : has("R") ? ["the right"] : []), ...(has("B") ? ["behind"] : [])];
+  return ` from ${list(at)}`;
+};
 
 /** Which way it faces, when that isn't always the other side. */
 export function facingInWords(def: PieceDef): string[] {

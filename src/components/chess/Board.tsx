@@ -6,14 +6,14 @@ import type { GameState, Move, MoveTarget, Piece, PieceId, Square } from "@/game
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPose } from "./juggernautPose";
-import { FacingArc, TurnButtons, TurnMark } from "./Facing";
+import { ArmorSides, FacingArc, TurnButtons, TurnMark } from "./Facing";
 import { EndTurn, PieceState, PowerSign, PowerSwitch, readyButtons, TurnButton } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { FILES, findRoyals } from "@/game/board";
 import { facesOf, wayOf, WAYS } from "@/game/facing";
 import { lookAt } from "@/game/look";
-import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
+import { armorOf, inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
 import { abilitiesOf, isAction, POWERS, type Action } from "@/game/powers";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
@@ -460,6 +460,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const sq: Square = { r, c };
           const piece = state.board[r][c];
           const def = piece ? state.registry[piece.id] : undefined;
+          // While they pick a move, they see what can't be taken from where.
+          const armor = piece && selected ? armorOf(state, sq) : [];
           const light = (r + c) % 2 === 1;
           const isSelected = (selected && selected.r === r && selected.c === c) || (selectedPartner && selectedPartner.r === r && selectedPartner.c === c);
           const juggFoot = juggInfo?.footprint.has(`${r},${c}`) ?? false;
@@ -584,7 +586,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
               {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
               {markerKind === "bring" && <MoveMark kind="bring" />}
-              {piece && facesOf(def) && <FacingArc way={wayOf(piece, def)} turned={turned} />}
+              {armor.length > 0 && <ArmorSides sides={armor} way={wayOf(piece!, def)} turned={turned} />}
+              {piece && facesOf(def) && <FacingArc way={wayOf(piece, def)} turned={turned} inner={armor.includes(0)} />}
               {turnBy.has(squareKey(sq)) && <TurnMark way={turnBy.get(squareKey(sq))!} turned={turned} />}
               {piece && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}
               {piece && <PieceState piece={piece} />}

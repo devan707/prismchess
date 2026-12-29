@@ -45,6 +45,7 @@ function anyValue(l: Line, part: string): string | undefined {
     return (info.pick.many ? some : some.slice(0, 1)).join(",") || (info.pick.any !== undefined ? "" : pick(NAMED));
   }
   if (info.squares) return pick(["1", "any", "2", "3", "x2", "x3", "L", "L3", "LL"]);
+  if (info.sides) return pick(["F", "R", "B", "L", "F,R", "B,L", "F,R,L", "R,B,L", "F,R,B,L"]);
   if (info.compass && rnd() < 0.2) return pick(["N,E", "NE,W", "SW,W,NE", "N,S"]);
   if (info.range && rnd() < 0.3) return pick(["1-2", "2-4", "2-", "3-3"]);
   if (info.number) return String(info.number[0] + Math.floor(rnd() * (Math.min(6, info.number[1]) - info.number[0] + 1)));
@@ -54,7 +55,7 @@ function anyValue(l: Line, part: string): string | undefined {
 }
 function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): Line {
   let l = line(k, set);
-  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", many: "", room: "" })) {
+  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "" })) {
     if (part in set || rnd() < 0.35) continue;
     const v = anyValue(l, part);
     if (v !== undefined) l = setPart(l, part, v);

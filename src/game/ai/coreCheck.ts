@@ -10,7 +10,7 @@
  * `tests/every-ability.test.ts` mixes the pieces that players can really make, and checks more than this.
  */
 import type { Design, GameRules, GameState, Hop, Move, PieceDef, PieceId } from "../types";
-import { wayOf } from "../facing";
+import { SIDES, wayOf } from "../facing";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, gameStatus, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
@@ -18,7 +18,7 @@ import { canBeKing, ruledWinner, withRules } from "../game-rules";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
-import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { MAX_EVERY, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
 import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
 let seed = (import.meta.main && Number(process.argv[3] ?? 1) | 0) || 1;
@@ -318,6 +318,7 @@ function anyAbility(some: PieceId[]): Power {
     if (rnd() < 0.2) p.times = pick([2, 3]);
   }
   if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.5 ? { whose: pick(["both", "self"]) } : {}) });
+  if (does === "boost" && p.gain !== "far" && rnd() < 0.6) { const sides = sidesText(p.gain!, SIDES.filter(() => rnd() < 0.5)); if (sides) p.sides = sides; }
   if (["summon", "become", "leave"].includes(does) || rnd() < 0.3) p.pieces = [...named, ...(rnd() < 0.2 ? [SELF] : [])];
   if (does === "grow") p.pieces = rnd() < 0.5 ? [TOOK] : [...named.slice(0, 2), ...(rnd() < 0.3 ? [TOOK] : [])];
   if (does === "bite" && rnd() < 0.7) p.pieces = [rnd() < 0.5 ? SELF : named[0]];

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { moveLine } from "../src/components/chess/moveText";
 import { isChoice, moveFor } from "../src/game/choose";
 import { legalMovesFrom, moveTargetsFrom, powerMovesFrom, rotationsFrom, TURN } from "../src/game/moves";
+import { abilitiesOf, knownPower } from "../src/game/powers";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
 import type { Design, GameState, PieceDef } from "../src/game/types";
 import type { MoveOption } from "../src/game/customMovement";
@@ -87,4 +88,12 @@ test("a Black piece has its left and right where Black sees them", () => {
   const s = { ...game(dash("E"), [["u:t", "b", 3, 3], ["R", "w", 3, 2], ["R", "w", 3, 4]]), turn: "b" as const };
   const at = (x: GameState) => powerMovesFrom({ ...x, board: x.board.map((row) => row.map((p) => (p?.id === "u:t" ? { id: p.id, color: p.color } : p))) }, { r: 3, c: 3 }).map((m) => [m.to.r, m.to.c]);
   expect(at(s)).toEqual([[3, 2]]);
+});
+test("armor on some sides leaves the others open, and one side always is", () => {
+  const armor = (sides: string) => ({ does: "boost" as const, reach: "next" as const, every: 1, whose: "self" as const, gain: "front" as const, sides });
+  const s = game({ abilities: [armor("R,B,L")] }, [["u:t", "w", 3, 3], ["R", "b", 3, 6], ["R", "b", 3, 1], ["R", "b", 5, 3], ["R", "b", 1, 3]]);
+  const by = (x: GameState) => [[3, 6], [3, 1], [5, 3], [1, 3]].map(([r, c]) => goes({ ...x, turn: "b" }, r, c).some(([a, b]) => a === 3 && b === 3));
+  expect(by(s)).toEqual([false, false, true, false]);
+  expect(abilitiesOf(s.registry["u:t"])[0].sides).toBe("R,B,L");
+  expect(knownPower(armor("F,R,B,L"))).toBeUndefined();
 });

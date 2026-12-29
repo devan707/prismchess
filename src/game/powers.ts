@@ -1,3 +1,4 @@
+import { SIDES, type Side } from "./facing";
 import { compileOption, type MoveOption } from "./customMovement";
 import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId } from "./types";
 
@@ -75,8 +76,11 @@ export interface Power {
   only?: "take";
   /** Summon: what it brings in keeps its own abilities. Without it, nothing that is brought in has any. */
   gifts?: true;
-  /** Boost: shoot one square further, can't be shot, or can't be taken from the front. */
+  /** Boost: shoot one square further, can't be shot, or ("front") can't be taken. */
   gain?: "far" | "shot" | "front";
+  /** Boost: from which sides it can't be taken or shot, such as "F,R", in the order of SIDES in facing.ts.
+   *  Left out: the front for "front", and every side for "shot". */
+  sides?: string;
 }
 
 /** In a list of pieces: a copy of the piece that has the power. */
@@ -388,10 +392,20 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") ? p : undefined;
     case "fire":
       return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
-    case "boost": return ["far", "shot", "front"].includes(p.gain!) ? p : undefined;
+    case "boost": return ["far", "shot", "front"].includes(p.gain!) && (p.sides === undefined || (p.gain !== "far" && p.sides === sidesText(p.gain!, sidesIn(p.sides)))) ? p : undefined;
     default: return p;
   }
 }
+/** The sides in a setting such as "F,R", in their order. */
+export const sidesIn = (text: string): Side[] => { const all = text.split(","); return SIDES.filter((s) => all.includes(s)); };
+/** From which sides a boost works. */
+export const sidesOf = (p: Pick<Power, "gain" | "sides">): readonly Side[] => (p.sides ? sidesIn(p.sides) : p.gain === "front" ? ["F"] : SIDES);
+/** Sides as a setting: nothing for the usual ones, or for what can't be. What can't be taken has a side
+ *  left where it can. */
+export const sidesText = (gain: string, sides: readonly Side[]): string | undefined => {
+  const all = sides.join(",");
+  return gain === "far" || !all || all === (gain === "front" ? "F" : SIDES.join(",")) || (gain === "front" && sides.length > 3) ? undefined : all;
+};
 /** Their places among the eight squares around a piece: left, right, behind, ahead, then the
  *  corners, behind left, behind right, ahead left and ahead right. */
 export const FIRE_WAYS: Record<FireWay, number[]> = { fwd: [3], back: [2], side: [0, 1], fdiag: [6, 7], bdiag: [4, 5] };

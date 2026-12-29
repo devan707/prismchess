@@ -73,6 +73,16 @@ export const aroundWay = (way: number): Offset[] => AROUND[way];
  *  and 0 is exactly beside it. */
 export const aheadBy = (way: number, dr: number, dc: number): number => WAYS[way].dr * dr + WAYS[way].dc * dc;
 
+/** The four sides of a piece as it sees them, clockwise: what's ahead of it is its front, what's behind it its
+ *  back, and what's exactly beside it its right or its left. */
+export const SIDES = ["F", "R", "B", "L"] as const;
+export type Side = (typeof SIDES)[number];
+/** The place among SIDES of something that far away. */
+export const sideOf = (way: number, dr: number, dc: number): number => {
+  const ahead = aheadBy(way, dr, dc);
+  return ahead > 0 ? 0 : ahead < 0 ? 2 : aheadBy((way + 2) % 8, dr, dc) > 0 ? 1 : 3;
+};
+
 const WORDS = ["forward", "forward to the right", "right", "back to the right", "back", "back to the left", "left", "forward to the left"];
 /** A way in words, as the player of that color sees it. */
 export const wayWords = (way: number, color: Color): string => WORDS[(way - homeWay(color) + 8) % 8];

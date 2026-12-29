@@ -15,10 +15,10 @@ import type { Color, GameState, Hop, Move, MoveKind, MovementSpec, PieceDef, Pie
 import { compileOption, type MoveOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import {
-  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR,
+  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR, sidesOf,
   TOOK, traitOf, usedOf, worksOn, type Power,
 } from "../powers";
-import { aheadBy, aroundWay, facesOf, homeWay, specFacing, turnsTo, wayBy, wayOf, WAYS, type Faces } from "../facing";
+import { aheadBy, aroundWay, facesOf, homeWay, sideOf, SIDES, specFacing, turnsTo, wayBy, wayOf, WAYS, type Faces } from "../facing";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
 import { counts, movesPer } from "../game-rules";
 import { otherHalf } from "../juggernautPairs";
@@ -271,7 +271,8 @@ export interface PieceType {
   /** Where, when that's several at once. */
   leaves: ByWay<Int16Array[]> | null;
   team: Team | null;
-  boosts: { gain: string; both: boolean; self: boolean }[];
+  /** `sides` has a bit for each place in SIDES. */
+  boosts: { gain: string; both: boolean; self: boolean; sides: number }[];
   /** What goes when it's taken: 0 nothing, 1 what took it by going there, 2 everything around it. */
   burst: number;
   door: boolean;
@@ -571,7 +572,7 @@ export class Rules {
     if (leave?.each) t.leaves = this.ringOf(t, leave);
     const team = list.find((p) => p.does === "along" || p.does === "mirror");
     if (team) t.team = { mirror: team.does === "mirror", all: !!team.all, near: !!team.near, ok: this.teammates(t, team) };
-    t.boosts = list.filter((p) => p.does === "boost").map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self" }));
+    t.boosts = list.filter((p) => p.does === "boost").map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self", sides: sidesOf(p).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0) }));
     t.burst = { one: 1, line: 0, blast: 2 }[traitOf(t.def, "burst")?.hits ?? "line"];
     t.door = !!traitOf(t.def, "door");
   }
@@ -2595,7 +2596,7 @@ export class Position {
     const t = this.bd[s];
     if (!t || (t & 1) === (code & 1) || t & SHIELD_BITS) return 0;
     const V = this.R.types[typeOf(t)];
-    if (V.solid || (V.wall && !T.breaksBarricade) || this.armoured(s, t, from, T) || this.boosted(s, "shot")) return 0;
+    if (V.solid || (V.wall && !T.breaksBarricade) || this.armoured(s, t, from, T) || this.boosted(s, "shot", this.side(s, from))) return 0;
     return V.royal ? 2 : 1;
   }
   /** How far a fire of this piece goes right now. */
@@ -2635,15 +2636,15 @@ export class Position {
     return [...gone].sort((a, b) => a - b);
   }
   /** Whether a piece stands beside something that strengthens it that way. Never a king. */
-  private boosted(s: number, gain: string): boolean {
+  private boosted(s: number, gain: string, sides = 15): boolean {
     const R = this.R;
     if (!R.hasBoost) return false;
     const t = this.bd[s];
     if (!t || R.types[typeOf(t)].royal) return false;
-    if (R.types[typeOf(t)].boosts.some((x) => x.self && x.gain === gain)) return true;
+    if (R.types[typeOf(t)].boosts.some((x) => x.self && x.gain === gain && x.sides & sides)) return true;
     for (const q of R.adj8[s]) {
       const b = this.bd[q];
-      if (b && R.types[typeOf(b)].boosts.some((x) => x.gain === gain && !x.self && (x.both || ((b ^ t) & 1) === 0))) return true;
+      if (b && R.types[typeOf(b)].boosts.some((x) => x.gain === gain && !x.self && x.sides & sides && (x.both || ((b ^ t) & 1) === 0))) return true;
     }
     return false;
   }
@@ -2701,10 +2702,17 @@ export class Position {
     return T.solid || T.special === S_JUGG || T.wall || this.stopsFrom(q, color === 0 ? -1 : 1, 0);
   }
 
-  /** Whether armor in front of the piece on `q` stops something that runs into it from that side, as the
+  /** The side of the piece on `s` that something on `from` is on, as a bit. */
+  private side(s: number, from: number): number {
+    const cols = this.R.cols;
+    return 1 << sideOf(this.way(s, this.bd[s]), ((from / cols) | 0) - ((s / cols) | 0), (from % cols) - (s % cols));
+  }
+  /** Whether the armor of the piece on `q` stops something that runs into it from that side, as the
    *  board is when White's pieces go up it. */
   private stopsFrom(q: number, ahead: number, aside: number): boolean {
-    return this.boosted(q, "front") && (this.R.wide ? aheadBy(this.way(q, this.bd[q]), aside, ahead) : aheadBy(this.way(q, this.bd[q]), ahead, aside)) > 0;
+    if (!this.R.hasBoost || !this.bd[q]) return false;
+    const way = this.way(q, this.bd[q]);
+    return this.boosted(q, "front", 1 << (this.R.wide ? sideOf(way, aside, ahead) : sideOf(way, ahead, aside)));
   }
 
   shift(s: number, dr: number, dc: number): number {
@@ -2760,8 +2768,8 @@ export class Position {
     if (victim & SHIELD_BITS) return true;
     if (T.pierces) return false;
     const V = this.R.types[typeOf(victim)];
-    if (V.special !== S_JUGG && !V.wall && !this.boosted(victimSq, "front")) return false;
-    return this.ahead(this.way(victimSq, victim), victimSq, from) > 0;
+    if ((V.special === S_JUGG || V.wall) && this.ahead(this.way(victimSq, victim), victimSq, from) > 0) return true;
+    return this.R.hasBoost && this.boosted(victimSq, "front", this.side(victimSq, from));
   }
 
   /** What `m` takes, as a piece code (0 if nothing). */
@@ -2926,7 +2934,7 @@ export class Position {
         const q = reach[j],
           t = bd[q];
         if (!t || ((t & 1) !== side && !both) || t & stop || !power.ok[typeOf(t)]) continue;
-        if (kind === K_PTAKE && (this.armoured(q, t, s, T) || this.boosted(q, "shot"))) continue;
+        if (kind === K_PTAKE && (this.armoured(q, t, s, T) || this.boosted(q, "shot", this.side(q, s)))) continue;
         if (kind === K_PTURN && R.farSide(q, us) && this.walks(R.types[typeOf(t)])) continue;
         if (
           kind === K_PSWAP &&
@@ -3126,7 +3134,7 @@ export class Position {
             continue;
           }
           const b = this.shift(s, 2 * dr, 2 * dc);
-          if (b >= 0 && bd[b] && canTake(b, bd[b]) && !this.boosted(b, "shot")) out[n++] = mk(s, b, K_DRAGON);
+          if (b >= 0 && bd[b] && canTake(b, bd[b]) && !this.boosted(b, "shot", this.side(b, s))) out[n++] = mk(s, b, K_DRAGON);
         }
         return n;
       }
@@ -3238,7 +3246,7 @@ export class Position {
         for (const [dr, dc] of DIAG4)
           for (let k = 2; k <= 3; k++) {
             const q = this.shift(s, dr * k, dc * k);
-            if (q >= 0 && bd[q] && hits(q, bd[q]) && !this.boosted(q, "shot")) out[n++] = mk(s, q, K_SHOOT);
+            if (q >= 0 && bd[q] && hits(q, bd[q]) && !this.boosted(q, "shot", this.side(q, s))) out[n++] = mk(s, q, K_SHOOT);
           }
         return n;
       }
@@ -3291,7 +3299,7 @@ export class Position {
   private shootAt(squares: Int16Array, s: number, T: PieceType, us: number, out: Int32Array, n: number, extra: boolean): number {
     for (const q of squares) {
       const t = this.bd[q];
-      if (!t || !this.canTake(s, T, q, t, us) || this.boosted(q, "shot")) continue;
+      if (!t || !this.canTake(s, T, q, t, us) || this.boosted(q, "shot", this.side(q, s))) continue;
       const V = this.R.types[typeOf(t)];
       if ((!T.breaksBarricade && V.wall) || (extra && V.royal)) continue;
       const bite = this.bites(T, q, t, us);

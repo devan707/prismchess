@@ -7,12 +7,27 @@ const GOLD = "#f2b632", EDGE = "rgb(38 26 4 / 0.75)";
 export const angleOf = (way: number, turned?: boolean) => ((way + (turned ? 4 : 0)) % 8) * 45;
 
 /** Which way a piece faces: an arc on that side of its square. */
-export function FacingArc({ way, turned }: { way: number; turned?: boolean }) {
+export function FacingArc({ way, turned, inner }: { way: number; turned?: boolean; /** Its armor is drawn there too, so it moves in a little. */ inner?: boolean }) {
   const arc = "M20 13.5A47 47 0 0 1 80 13.5";
   return (
-    <svg aria-hidden data-faces={way} viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 z-[13] h-full w-full" style={{ transform: `rotate(${angleOf(way, turned)}deg)` }}>
+    <svg aria-hidden data-faces={way} viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 z-[13] h-full w-full" style={{ transform: `rotate(${angleOf(way, turned)}deg)${inner ? " scale(0.86)" : ""}` }}>
       <path d={arc} fill="none" stroke={EDGE} strokeWidth="11" strokeLinecap="round" />
       <path d={arc} fill="none" stroke={GOLD} strokeWidth="6.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const STEEL = "#a9d6ff";
+/** The sides from which a piece can't be taken, by their place in SIDES: a plate on each. */
+export function ArmorSides({ sides, way, turned }: { sides: number[]; way: number; turned?: boolean }) {
+  return (
+    <svg aria-hidden data-armor={sides.join()} viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 z-[13] h-full w-full" style={{ transform: `rotate(${angleOf(way, turned)}deg)` }}>
+      {sides.map((k) => (
+        <g key={k} transform={`rotate(${k * 90} 50 50)`} fill="none" strokeLinecap="round">
+          <path d="M22 11.5A47 47 0 0 1 78 11.5" stroke="rgb(10 24 40 / 0.8)" strokeWidth="9" />
+          <path d="M22 11.5A47 47 0 0 1 78 11.5" stroke={STEEL} strokeWidth="5" />
+        </g>
+      ))}
     </svg>
   );
 }

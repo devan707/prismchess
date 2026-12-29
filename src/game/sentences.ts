@@ -7,10 +7,10 @@
  * way for a piece that was made before. Anything it can't say exactly is kept as it is.
  */
 import { compileOption, type MoveOption, type MoveStep, type RangedAttack, type StepDirAbs } from "./customMovement";
-import type { Faces } from "./facing";
-import { abilityInWords, aPiece, AROUND, count, list, pathInWords } from "./explain";
+import type { Faces, Side } from "./facing";
+import { abilityInWords, aPiece, AROUND, count, list, pathInWords, sidesInWords } from "./explain";
 import { ALL_BUILTIN_IDS, nameOfPiece, PIECE_LIBRARY } from "./pieces";
-import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, SELF, TOOK, type Power, type PowerReach } from "./powers";
+import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, SELF, sidesIn, sidesOf, sidesText, TOOK, type Power, type PowerReach } from "./powers";
 import type { Hop, Offset, PieceDef, PieceId } from "./types";
 
 export type AbilityKind = "attack" | "change" | "place" | "magic" | "guard" | "again" | "team";
@@ -47,6 +47,8 @@ export interface PartInfo {
   number?: [from: number, to: number];
   /** Any mix of the eight directions, such as "N,E". */
   compass?: true;
+  /** Any mix of the four sides of a piece, such as "F,L", and how many it can have at most. */
+  sides?: number;
 }
 /** Names that a sentence needs. */
 export interface Context { name?: string }
@@ -158,6 +160,19 @@ const sidesPart = (v: Line["v"]): PartInfo => ({ ask: "Where around it?", compas
 /** "4" is up to 4 squares and "x4" exactly 4. */
 const SQUARES = /^x?\d+$/;
 const squaresOpt = (far: string): Opt => { const n = +far.replace("x", ""); return n === 1 ? o("1", "1 square", "1 square") : far[0] === "x" ? o(far, `exactly ${n} squares`, `Exactly ${n}`) : o(far, `up to ${n} squares`, `Up to ${n}`); };
+
+/** From which sides armor helps. Saved pieces from before it could be set have none, which is the usual ones. */
+const armorPart = (v: Line["v"]): PartInfo | undefined => {
+  if (v.gain === "far") return undefined;
+  const now = v.sides ?? "", sides: readonly Side[] = sidesOf({ gain: v.gain as Power["gain"], ...(now ? { sides: now } : {}) }), words = sidesInWords(sides).trim() || "from any side";
+  return { ask: "From which sides?", sides: v.gain === "front" ? 3 : 4, options: [o(now, words, words)] };
+};
+const armorOpts = [o("front", "can't be taken", "Can't be taken"), o("shot", "can't be shot", "Can't be shot")];
+/** The sides a line of armor is set to. */
+export const armoredSides = (l: Line): readonly Side[] => sidesOf({ gain: l.v.gain as Power["gain"], ...(l.v.sides ? { sides: l.v.sides } : {}) });
+/** Its sides, said when they aren't every one of them. */
+const armorSay = (v: Line["v"], open: boolean) => (v.gain === "far" || (!open && v.gain === "shot" && !v.sides) ? [] : [" ", "sides"]);
+const armorSides = (v: Line["v"]): Pick<Power, "sides"> => (v.sides ? { sides: v.sides } : {});
 
 const ids = (v: string): PieceId[] => (v ? v.split(",") : []);
 const MANY = 4;
@@ -324,12 +339,13 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
     })[part],
   },
   guard: {
-    name: "Armor", line: "Safe from the front, or from shots", first: "gain",
+    name: "Armor", line: "Safe from the sides you pick, or from shots", first: "gain",
     start: { who: "self", gain: "front" },
-    say: () => ["who", " ", "gain", "."],
+    say: (v, open) => ["who", " ", "gain", ...armorSay(v, open), "."],
     part: (part, v) => ({
+      sides: armorPart(v),
       gain: { ask: "What does it do?", options: [
-        o("front", "can't be taken from the front", "Safe from the front"), o("shot", "can't be shot", "Can't be shot"),
+        ...armorOpts,
         ...(v.who === "self" ? [] : [o("far", "shoot 1 square further", "Shoot 1 further")]),
       ] },
       who: { ask: "Who gets it?", options: [o("self", "It", "This piece"), o("mine", "Your pieces beside it", "Your pieces beside it"), o("both", "All pieces beside it", "Everyone beside it")] },
@@ -378,10 +394,11 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   // Structures
   boost: {
     name: "Strengthen", line: "Help the pieces beside it", first: "gain", start: { gain: "far", who: "mine" },
-    say: () => ["who", " beside it ", "gain", "."],
-    part: (part) => ({
+    say: (v, open) => ["who", " beside it ", "gain", ...armorSay(v, open), "."],
+    part: (part, v) => ({
+      sides: armorPart(v),
       who: { ask: "Whose pieces?", options: [o("mine", "Your pieces", "Yours"), o("both", "All pieces", "Both sides")] },
-      gain: { ask: "What do they get?", options: [o("far", "shoot 1 square further", "Shoot 1 further"), o("shot", "can't be shot", "Can't be shot"), o("front", "can't be taken from the front", "Safe from the front")] },
+      gain: { ask: "What do they get?", options: [o("far", "shoot 1 square further", "Shoot 1 further"), armorOpts[1], armorOpts[0]] },
     })[part],
   },
   block: {
@@ -470,6 +487,10 @@ export function tidy(l: Line): Line {
   if (v.dir === "N" || v.dir === "S" || v.dir?.includes(",")) v.dir = dirFrom(dirsOf(v.dir)) || "all";
   if (l.k === "attack" && v.when === "hit" && v.hit !== "taker") v.hit = "self";
   if (l.k === "attack" && v.when !== "hit" && v.hit === "taker") v.hit = "one";
+  if (l.k === "guard" || l.k === "boost") {
+    const sides = v.sides ? sidesText(v.gain, sidesIn(v.sides)) : undefined;
+    if (sides) v.sides = sides; else delete v.sides;
+  }
   if (l.k === "stand" && v.n === "on") { v.from = "on"; v.n = "2"; }
   for (const p of Object.keys(v)) {
     const info = KIND[l.k].part(p, v, {});
@@ -506,6 +527,7 @@ export function setPart(l: Line, part: string, value: string): Line {
   if (l.k === "change" && part === "when" && l.v.when !== value) v.into = value === "cap" ? TOOK : value === "end" ? "Q,R,B,N" : value === "hit" ? "P" : "Q";
   if (l.k === "change" && part === "who" && l.v.who !== value) v.into = value === "taken" ? SELF : TOOK;
   if (l.k === "place" && part === "from" && value === "lost") v.what = "";
+  if (part === "gain" && value !== l.v.gain) delete v.sides;
   if (l.k === "attack" && part === "hit") {
     if (value === "self") v.often = "0";
     if (value === "pick") Object.assign(v, { reach: v.reach ?? "anywhere", often: v.often === "1" ? "0" : v.often });
@@ -640,7 +662,7 @@ export function powerFrom(l: Line): Power | undefined {
       return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), ...(v.far === "each" ? { reach: "next", ...ring(v) } : reach(v.far)), ...rest(v), ...when(v), ...(v.with === "yes" && canGift(v) ? { gifts: true as const } : {}) };
     case "magic":
       return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), ...reach(v.far), ...rest(v), ...when(v), ...((v.does === "freeze" || v.does === "shield") && v.turns && v.turns !== "2" ? { turns: +v.turns } : {}) };
-    case "guard": return { does: "boost", ...STILL, ...(v.who === "mine" ? {} : { whose: v.who as "self" | "both" }), gain: v.gain as Power["gain"] };
+    case "guard": return { does: "boost", ...STILL, ...(v.who === "mine" ? {} : { whose: v.who as "self" | "both" }), gain: v.gain as Power["gain"], ...armorSides(v) };
     case "again": return { does: "again", reach: "next", ...rest(v), ...when(v), ...(v.next === "take" ? { only: "take" as const } : {}) };
     case "team":
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
@@ -649,7 +671,7 @@ export function powerFrom(l: Line): Power | undefined {
       return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who), ...(v.many === "all" ? { all: true as const } : {}), ...(v.room === "near" ? { near: true as const } : {}) };
     case "carry": return { does: "swap", ...reach(v.far), ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}) };
     case "block": return v.who === "foes" ? { does: "door", ...STILL } : undefined;
-    case "boost": return { does: "boost", ...STILL, ...(v.who === "both" ? { whose: "both" as const } : {}), gain: v.gain as Power["gain"] };
+    case "boost": return { does: "boost", ...STILL, ...(v.who === "both" ? { whose: "both" as const } : {}), gain: v.gain as Power["gain"], ...armorSides(v) };
     default: return undefined;
   }
 }
@@ -767,7 +789,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "along":
       case "mirror": return line("team", { then: p.does, who, ...(p.all ? { many: "all" } : {}), ...(p.near ? { room: "near" } : {}) });
       case "door": return line("block", { who: "foes" });
-      case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain! }) : line("boost", { who: p.whose ?? "mine", gain: p.gain! });
+      case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) }) : line("boost", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) });
     }
   })();
   return made && samePower(powerFrom(made), p) ? made : { k: "kept", v: {}, raw: p };

@@ -39,7 +39,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "many", "room"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -55,6 +55,7 @@ export function vocabulary(): string {
           all.set("n", `up to n squares, any number from 2 to ${MAX_RANGE}, such as "4"`);
           all.set("xn", `exactly n squares, never sooner, such as "x4"`);
         }
+        if (info.sides) { all.clear(); all.set("F,R", "any mix of F front, R right, B behind and L left with commas between"); }
         if (info.compass) all.set("N,E", "any mix of N, NE, E, SE, S, SW, W and NW with commas between, N is forward and E to its right");
         if (info.range) all.set("a-b", "from a to b squares away, such as 2-4, or without the b for a or more, such as 2-");
         parts.set(p, all);
@@ -265,6 +266,22 @@ const STILL = /\b(wall|gate|door|tower|watchtower|fence|bridge|well|statue|castl
 
 const foes = (t: string): Line["v"] => (/\b(enem(y|ies)|opponent)/.test(t) ? { whose: "foes" } : {});
 const turnsIn = (t: string): Line["v"] => { const n = t.match(/\bfor (\d) (?:turns?|moves|rounds?)\b/)?.[1]; return n && +n > 0 && +n <= 6 ? { turns: n } : {}; };
+/** The sides of itself that a wish names. */
+const sidesSaid = (t: string): string[] => [["F", /\bfront\b|\bahead\b/], ["B", /\bback\b|\bbehind\b|\brear\b/], ["L", /\bsides?\b|\bleft\b/], ["R", /\bsides?\b|\bright\b/]].flatMap(([s, r]) => ((r as RegExp).test(t) ? [s as string] : []));
+/** What it can't be taken or shot from. */
+function armorIn(t: string): Line["v"] | undefined {
+  // "It can only be taken from behind" is armor everywhere else.
+  const only = t.match(/\bcan (?:only be|be) (?:taken|captured|killed|attacked|hit|shot) (?:only )?(?:from|in) ([^.;]*)|\b(?:weak|vulnerable|weak spot|open)\b[^.;]{0,16}\b(?:from|in|on|at) ([^.;]*)/);
+  if (only && (/\bonly\b/.test(only[0]) || only[2])) {
+    const open = sidesSaid(only[1] ?? only[2]);
+    if (open.length && open.length < 4) return { gain: /\bshot\b/.test(only[0]) ? "shot" : "front", sides: ["F", "R", "B", "L"].filter((s) => !open.includes(s)).join(",") };
+  }
+  const no = t.match(/\b(?:(?:can'?t|cannot|can not|never) be (taken|captured|killed|attacked|hit|shot)|(?:is |are )?safe (?:from|on|at)|armou?r(?:ed)? (?:from|in|on|at))\b([^.;]*)|\b(front|back|side) armou?r\b/);
+  if (!no) return undefined;
+  const at = sidesSaid(no[3] ?? no[2] ?? ""), shot = no[1] === "shot" || /^\s*shots\b/.test(no[2] ?? "");
+  if (shot) return { gain: "shot", ...(at.length ? { sides: at.join(",") } : {}) };
+  return at.length ? { gain: "front", sides: at.join(",") } : undefined;
+}
 /** One part of a wish, as an ability. */
 function abilityIn(said: string): Line | null {
   const often = restIn(said), t = said.replace(/\bevery (other|\d+)(st|nd|rd|th)? turns?\b|\beach turn\b|\bevery turn\b/g, " ").replace(/ (when|if)ever i (want|like|choose|say)\b/, " "), when = whenIn(t), pick = pieceIn(t), who = pick.join(",");
@@ -276,8 +293,8 @@ function abilityIn(said: string): Line | null {
     if (/\bblows? up|explod|\b(goes|takes?) .*\b(with it|along)\b/.test(t)) return line("attack", { when: "hit", hit: /\b(what|whatever|whoever|attacker|taker|capturer|the piece that)\b/.test(t) && !/\b(around|everything|beside|next to|adjacent|near)/.test(t) ? "taker" : "self" });
     return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P"), ...ring });
   }
-  if (/\b(?:can'?t|cannot|can not|never) be (?:taken|captured|killed|attacked|hit) (?:from|in) (?:the )?front\b|\bsafe from the front\b|\bfront armou?r\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "front" });
-  if (/\b(?:can'?t|cannot|can not|never) be shot\b|\bsafe from shots\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "shot" });
+  const armor = armorIn(t);
+  if (armor) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", ...armor });
   if (/\b(?:extra (?:turn|move)|(?:moves?|goes?|attacks?|takes?|captures?|jumps?) (?:twice|again|two times|2 times|once more)|(?:another|second) (?:move|turn))\b/.test(t)) {
     const took = when === "cap" || /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t);
     return line("again", { when: took ? "cap" : "after", next: /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t) ? "take" : "any", often: often ?? (took ? "1" : "5") });
