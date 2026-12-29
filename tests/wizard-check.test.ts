@@ -126,6 +126,8 @@ describe("he remembers", () => {
     expect(await makePiece({ text: "can it fly?", was: now, past }, c.ask, c.look)).toEqual({ made: { spell: null, say: "No, nothing flies here." }, free: true });
     const d = him([{ lines: now.lines, parts: [["roll dice", "nothing"]], say: "No dice here." }]);
     expect((await makePiece({ text: "roll dice", was: now, past }, d.ask, d.look))!.made).toMatchObject({ say: "No dice here.", spell: { missing: "roll dice" } });
+    // It can't be done and nothing changed, so it costs nothing either.
+    expect((await makePiece({ text: "roll dice", was: now, past }, him([{ lines: now.lines, parts: [["roll dice", "nothing"]] }]).ask, null))!.free).toBe(true);
     // Rude: no piece and nothing said.
     expect(await makePiece({ text: "something rude" }, him([{ lines: [], say: null }]).ask, null)).toBeNull();
   });
