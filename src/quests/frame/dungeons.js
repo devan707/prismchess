@@ -426,7 +426,7 @@ export const DUNGEONS = [
           "T.T..TT",
           "T..u..T",
           "T.....T",
-          "T.T...T",
+          "ThT..hT",
           "T...T.T",
           "T.....T",
           "T..t..T",
@@ -436,7 +436,7 @@ export const DUNGEONS = [
         things: [{ at: [20, 2], is: "shield", gives: "shield", by: "W", ashes: true, extra: true, got: "Your shield! One of them was carrying it" }],
         road: [[[61.4, 3], [57, 3], [53, 3], [51.6, 3.8], [50, 4], [48.6, 5], [47, 4], [46, 2.6], [45, 1], [43.6, 1.8], [42, 2.4], [40.6, 2.4], [39, 2], [38, 3.4], [37.2, 5.4]], [[29.4, 4.6], [28, 3], [26, 2.4], [24, 2], [22, 2], [16, 2], [11, 2], [8.6, 3], [6, 3.7], [4, 4]]],
         hunt: { joins: "Z", last: "Z", ready: 0, flame: 2, ember: 3, fuels: [8, 10, 12, 12, 5, 4, 8], reach: 2, save: 9, stay: 0, daze: 0, parts: [
-          { is: "walk", every: 5, most: 1, from: [[60, 1], [60, 5], [60, 3]] },
+          { is: "walk", every: 3, most: 3, from: [[60, 1], [60, 5]] },
           { is: "walk", torch: 1, together: true, hounds: [[48, 3], [50, 1], [49, 3]], every: 4, most: 5, from: [[55, 1], [55, 5], [55, 3]] },
           { is: "walk", torch: 2, together: true, hounds: [[44, 5], [41, 1], [46, 3]], every: 4, most: 5, from: [[50, 4], [49, 2], [49, 5]] },
           { is: "brush", torch: 3, row: 38, together: true, hounds: [[42, 1], [42, 3], [42, 4], [42, 5], [41, 0], [41, 6], [35, 2], [35, 4], [32, 4]], every: 1, most: 15, from: [[43, 2], [43, 3], [43, 4], [43, 5], [42, 5]] },
