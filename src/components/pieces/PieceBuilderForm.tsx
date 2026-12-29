@@ -689,7 +689,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
             onAnswer={asks.length ? answer : undefined}
             onEnough={() => heSays({ title: "Done", line: "Try it. Tap any word to change it, or tell me what else it does.", log: said.log })}
             onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks); setBefore(null); } : undefined}
-            onDraw={() => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
+            onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
             onAsk={() => {
               const more = said.missing;
               if (more && !f.abilityRequest.includes(more)) set({ abilityRequest: [f.abilityRequest, more].filter(Boolean).join("\n").slice(0, 800) });
