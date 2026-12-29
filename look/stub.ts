@@ -1,0 +1,43 @@
+// Stands in for the server, with the real pictures from draw.mjs. What it says no to is set with window.no.
+const made = fetch("/made.json").then((r) => r.json()), w = window as any, q = new URLSearchParams(location.search);
+let left = Number(q.get("left") ?? 100), n = 0;
+w.guest = q.has("guest"); w.sent = []; w.asks = [];
+const chest = () => ({ daily: left, size: 100, extra: 0, community: 7400, won: [] });
+const mark = (url: string, is?: string) => url.replace(";base64,", `${is ? `;is=${is}` : ""};seal=s${++n};base64,`);
+const pay = async (x: any, names: string[], is?: string) => {
+  w.asks.push({ ...x.data, picture: x.data.picture?.slice(0, 40), white: x.data.white?.slice(0, 40) });
+  await new Promise((r) => setTimeout(r, Number(w.slow ?? 500)));
+  const no = w.no; w.no = null;
+  if (no === "lost") throw new Error("gone");
+  if (no) return { ok: false, chest: null, ...no };
+  if (!x.data.again) left -= 15;
+  const m = await made;
+  return { ok: true, pictures: names.map((k) => mark(m[k], is)), ...(x.data.again ? {} : { redraw: true }), chest: x.data.again ? null : chest() };
+};
+export const useServerFn = (f: unknown) => f;
+export const createServerFn = () => { const f: any = async () => null; for (const k of ["middleware", "inputValidator", "validator", "handler"]) f[k] = () => f; return f; };
+export const createMiddleware = () => { const f: any = {}; for (const k of ["middleware", "client", "server"]) f[k] = () => f; return f; };
+export const openChest = async () => chest();
+export const communityChest = async () => 7400;
+export const beforeDrawing = async (x: any) => (x.data.text === "cool" ? { q: "What should your Queen be?", a: ["A dragon", "A storm", "A giant"] } : null);
+const which = (x: any) => (x.data.piece.name === "King" ? ["king1", "king2"] : x.data.piece.name === "Knight" ? ["ice1", "ice2"] : ["queen1", "queen2"]);
+export const drawPiece = (x: any) => pay(x, x.data.again ? ["queen-again", "queen1"] : which(x), x.data.colors === "sides" ? "white" : undefined);
+export const drawBlack = (x: any) => pay(x, ["king1-black"], "black").then((r: any) => ({ ...r, pictures: r.pictures?.map((u: string) => u.replace(";is=black", `;is=black;of=${/;seal=(\w+)/.exec(x.data.white)![1]}`)) }));
+export const changeDrawing = (x: any) => pay(x, ["queen-again"]);
+export const drawCover = async () => null;
+export const lostDrawing = async (x: any) => { w.lost = x.data; return x.data.free ? { back: 0, free: true, chest: null } : { back: 15, chest: chest() }; };
+export const getAccountUser = async () => (w.guest ? null : { id: "1" });
+export const isGuestUser = () => w.guest;
+export const ensurePlayer = getAccountUser;
+export const getMyArt = async () => null;
+export const removeArt = async () => ({ ok: true });
+export const uploadArt = async ({ data }: { data: FormData }) => {
+  const f = data.get("file") as File, b = data.get("black") as File | null;
+  w.sent.push({ kind: data.get("kind"), drawn: data.get("drawn"), white: `${f.type} ${f.size}`, black: b && `${b.type} ${b.size}` });
+  const at = "/api/public/piece-img/11111111-1111-4111-8111-111111111111/look-";
+  return { url: `${at}1.png`, ...(b ? { black: `${at}black-1.png` } : {}), status: "approved", why: null, again: null };
+};
+export const askSecondLook = async () => ({ ok: true });
+export const getTurnedDown = async () => null;
+export const supabase: any = { auth: { getSession: async () => ({ data: { session: w.guest ? null : { user: { is_anonymous: false } } } }), getUser: async () => ({ data: { user: w.guest ? null : { id: "1" } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) }, from: () => { const f: any = { then: (r: any) => r({ data: [], error: null }) }; for (const k of ["select", "eq", "in", "order", "limit", "maybeSingle", "or", "ilike", "neq", "range"]) f[k] = () => f; return f; }, rpc: async () => ({ data: null, error: null }) };
+export const giving = async () => null, getStanding = async () => null, builtinCounts = async () => ({}), likePost = async () => null, mySocial = async () => null, readPost = async () => null;
