@@ -67,12 +67,12 @@ export { FX_WORDS };
 /** Every piece it can turn into or put down, for "any piece". */
 export const ANY_PIECE = BRINGABLE.join(",");
 /** What he answers about the wish, part by part. It's what keeps "missing" honest. */
-export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", is done when your answer doesn't have it`;
+export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", and what's true anyway are done, never "nothing"`;
 /** The parts of the wish that nothing does. */
 export function undone(raw: unknown): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
-    return typeof part === "string" && part.trim() && by === "nothing" ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^no en.?passant/i.test(part.trim()) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
@@ -86,7 +86,8 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")).concat([...also.values()]));
   const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; parts?: unknown; asks?: unknown } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
-  const structure = r.structure === true;
+  // Something that only does what characters do isn't a structure, whatever he calls it.
+  const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !(kinds.some((k) => isWay({ k } as Line) || (ABILITY_KINDS as unknown[]).includes(k)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
   const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
     const l = x as { k?: unknown; v?: unknown; steps?: unknown };
     if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
@@ -124,7 +125,7 @@ function whole(lines: Line[], structure: boolean): Line[] {
     const does = lines.filter(isAbility).slice(0, 1);
     return does.length ? [...does, lines.find((l) => l.k === "stand") ?? line("stand"), lines.find((l) => l.k === "fall") ?? line("fall", does[0].k === "flip" ? { how: "never" } : {})] : [];
   }
-  const ways = lines.filter(isWay).slice(0, MAX_WAYS);
+  const ways = lines.filter(isWay).filter((l, i, all) => all.findIndex((x) => JSON.stringify([x.k, x.v, x.steps]) === JSON.stringify([l.k, l.v, l.steps])) === i).slice(0, MAX_WAYS);
   return [...(ways.length ? ways : START_WAYS.K), ...lines.filter(isAbility).slice(0, MAX_ABILITIES)];
 }
 

@@ -48,7 +48,6 @@ test("a change keeps the pieces that were there, with their pictures", () => {
 
 test("what can't be played is turned down, with the reason", () => {
   const no = (over: object) => { const x = checkGame(game(over)); expect(typeof x).toBe("string"); return x as string; };
-  expect(no({ rows: [["R", "N", "K", "Q", "K", "B", "N", "R"], P8] })).toContain("royal");
   expect(no({ rows: [BACK.slice(0, 7), P8] })).toContain("8 wide");
   expect(no({ rows: [BACK, P8, P8, P8, P8] })).toContain("same squares");
   expect(no({ rows: [["Q9", ...BACK.slice(1)], P8] })).toContain("Q9");
@@ -171,6 +170,11 @@ test("each side has one king, whatever he forgets", () => {
   const z = { id: "n1", name: "Zombie", lines: [{ k: "own", v: {} }] };
   const horde = fine(checkGame(game({ black: [Array(8).fill("n1"), Array(8).fill("n1")], pieces: [z] }))).design;
   expect(horde.placements.filter((p) => p.color === "b" && p.pieceId === "K")).toEqual([{ r: 7, c: 4, pieceId: "K", color: "b" }]);
+  const two = fine(checkGame(game({ rows: [["R", "N", "B", "K", "G", "B", "N", "R"], P8] }))).design;
+  expect(two.placements.filter((p) => p.color === "w" && ["K", "H", "G"].includes(p.pieceId)).map((p) => p.pieceId)).toEqual(["K", "H"]);
+  const all = fine(checkGame(game({ rows: [Array(8).fill("n1"), Array(8).fill("n1")], pieces: [{ ...z, king: true }] }))).design;
+  expect(all.customPieces.map((d) => [d.name, !!d.royal])).toEqual([["Zombie", false], ["King", true]]);
+  expect(all.placements.filter((p) => p.pieceId === all.customPieces[1].id).map((p) => [p.r, p.c])).toEqual([[0, 4], [7, 4]]);
   const bees = fine(checkGame(game({ rows: [["R", "N", "B", "n1", "K", "B", "N", "R"], P8], pieces: [{ ...z, king: true }] }))).design;
   expect(bees.customPieces[0].royal).toBeFalsy();
   const own = fine(checkGame(game({ rows: [["R", "N", "B", "Q", "n1", "B", "N", "R"], P8], pieces: [{ ...z, king: true }] }))).design;

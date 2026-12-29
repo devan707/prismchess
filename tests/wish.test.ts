@@ -99,7 +99,7 @@ test("when it does something, said first", () => {
 test("what's missing is the parts that nothing does", () => {
   const spell = (parts: unknown, more = {}) => checkSpell({ lines: [{ k: "own", v: {} }], parts, ...more })?.missing;
   expect(spell([["moves 1", "lines"], ["looks like a shark", "look"]])).toBeUndefined();
-  expect(spell([["moves 1", "lines"], ["let it enposant.", "nothing"], ["and dance", "nothing"]])).toBe("let it enposant, and dance");
+  expect(spell([["moves 1", "lines"], ["let it enposant.", "nothing"], ["No en passant", "nothing"], ["and dance", "nothing"]])).toBe("let it enposant, and dance");
   expect(spell(["odd", [null, "nothing"], ["", "nothing"]])).toBeUndefined();
   expect(spell(undefined, { missing: "en passant" })).toBe("en passant");
 });
@@ -111,4 +111,11 @@ test("a piece that could only take can move too", () => {
 
 test("an ability that reaches 5 reaches up to 5", () => {
   expect(checkSpell({ lines: [{ k: "own", v: {} }, { k: "magic", v: { does: "port", far: "5", often: "1" } }] })?.lines[1].v.far).toBe("1-5");
+});
+
+test("a cannon that moves and shoots isn't a structure, and the same line counts once", () => {
+  const own = { k: "own", v: { far: "1" } }, shot = { k: "attack", v: { far: "1-4" } };
+  expect(checkSpell({ structure: true, lines: [own, shot] })).toMatchObject({ structure: false });
+  expect(checkSpell({ structure: true, lines: [{ k: "block", v: { who: "all" } }] })).toMatchObject({ structure: true });
+  expect(checkSpell({ lines: [own, own, own] })?.lines).toHaveLength(1);
 });

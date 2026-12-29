@@ -156,18 +156,32 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   };
   const wrong = put(r.rows, "w") ?? put(rowsOf(r.black, cols).length ? r.black : r.rows, "b");
   if (wrong) return wrong;
-  // One king on each side. With a normal king on the board too, a new piece isn't one, and a side without any gets one.
+  // One king on each side: the one nearest the middle of its first row, a normal one before any other.
   const royal = (id: PieceId) => KINGS.includes(id) || !!made.get(id)?.royal;
+  const mid = Math.floor(cols / 2), crowned = new Map<PieceId, PieceId>();
   for (const color of ["w", "b"] as const) {
-    const its = placements.filter((p) => p.color === color);
-    if (its.some((p) => KINGS.includes(p.pieceId))) for (const p of its) if (made.get(p.pieceId)?.royal) made.set(p.pieceId, { ...made.get(p.pieceId)!, royal: false });
+    const home = color === "w" ? 0 : rows - 1, its = placements.filter((p) => p.color === color), kings = its.filter((p) => royal(p.pieceId));
+    if (!its.length) continue;
+    if (!kings.length) {
+      const there = its.find((p) => p.r === home && p.c === mid);
+      if (there) there.pieceId = "K"; else { placements.push({ r: home, c: mid, pieceId: "K", color }); on.add(`${home},${mid}`); }
+    }
+    if (kings.length < 2) continue;
+    const far = (p: Placement) => (p.pieceId === "K" ? 0 : KINGS.includes(p.pieceId) ? 100 : 200) + Math.abs(p.r - home) * 5 + Math.abs(p.c - mid);
+    const [king, ...rest] = [...kings].sort((a, b) => far(a) - far(b));
+    // The others are the same piece without a crown. A normal king's double is the King's Hand.
+    for (const p of rest) if (KINGS.includes(p.pieceId)) p.pieceId = "H";
+    const own = made.get(king.pieceId);
+    if (own && rest.some((p) => p.pieceId === own.id)) {
+      if (!crowned.has(own.id)) {
+        const id = ownId("King", crowned.size, taken);
+        taken.add(id); crowned.set(own.id, id); made.set(id, { ...own, id, name: "King" });
+      }
+      king.pieceId = crowned.get(own.id)!;
+    }
   }
-  for (const color of ["w", "b"] as const) {
-    const its = placements.filter((p) => p.color === color);
-    if (!its.length || its.some((p) => royal(p.pieceId))) continue;
-    const at = color === "w" ? 0 : rows - 1, c = Math.floor(cols / 2), there = placements.find((p) => p.r === at && p.c === c);
-    if (there) there.pieceId = "K"; else { placements.push({ r: at, c, pieceId: "K", color }); on.add(`${at},${c}`); }
-  }
+  for (const id of new Set([...crowned.keys(), ...placements.filter((p) => KINGS.includes(p.pieceId)).flatMap((k) => placements.filter((p) => p.color === k.color && made.get(p.pieceId)?.royal).map((p) => p.pieceId))]))
+    made.set(id, { ...made.get(id)!, royal: false });
 
   const waiting = (from: unknown) => {
     const out: Record<PieceId, number> = {};

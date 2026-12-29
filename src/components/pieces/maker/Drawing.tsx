@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
@@ -9,7 +9,7 @@ import { drawPiece, lostDrawing } from "@/lib/chest.functions";
 import { keepDrawn } from "@/lib/drawn-pictures";
 import { getAccountUser } from "@/lib/guest";
 import { drawingNow, setDrawingNow } from "@/lib/piece-draft";
-import { openPicture } from "@/lib/image-edit";
+import { clearBackground, openPicture } from "@/lib/image-edit";
 import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
 
 /** A drawing was paid for and its pictures never came: the phone lost its connection, or the page was closed. */
@@ -21,6 +21,23 @@ export async function settleLost(lost: (x: { data: { id: string } }) => Promise<
   if (res.chest) onChest(res.chest);
   if (res.back) toast.message("The drawing got lost on the way", { id: "lost-drawing", description: `Your ${res.back} shards are back in your chest.` });
   return res.back > 0;
+}
+
+/** He draws on one flat, bright color. Here it's gone already, the way the piece will look on the board. */
+function Cut({ url }: { url: string }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    let on = true;
+    void (async () => {
+      const blob = await (await fetch(url)).blob(), canvas = await openPicture(new File([blob], "piece", { type: blob.type }), 400);
+      const ctx = canvas.getContext("2d")!, own = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      own.data.set(clearBackground(own, 35).data);
+      ctx.putImageData(own, 0, 0);
+      return canvas.toDataURL();
+    })().catch(() => url).then((x) => { if (on) setSrc(x); });
+    return () => { on = false; };
+  }, [url]);
+  return src ? <img src={src} alt="" className="max-h-full max-w-full object-contain" /> : null;
 }
 
 /** "Have it drawn": say what it looks like, get two pictures, and take one into the editor. */
@@ -90,7 +107,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
       {made.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           {made.map((url, i) => (
-            <button key={i} type="button" onClick={() => void take(url)} aria-label={`Use picture ${i + 1}`} className="pick aspect-square p-2"><img src={url} alt="" className="max-h-full max-w-full object-contain" /></button>
+            <button key={i} type="button" onClick={() => void take(url)} aria-label={`Use picture ${i + 1}`} className="pick aspect-square p-2"><span className="grid size-full place-items-center rounded-sm bg-piece-tile p-2"><Cut url={url} /></span></button>
           ))}
         </div>
       )}
