@@ -129,10 +129,12 @@ function specsForSpecial(def?: PieceDef): {
 
 /** Room for the longest shot, 10 squares, on both sides. */
 const LARGEST = 21;
+/** On a tiny board more squares than this are only a blur, so what goes farther runs off its edge. */
+const TINY = 13;
 const NO_OPTIONS: MoveOption[] = [];
 
 /** What a piece can reach on an empty board just big enough to show it. */
-function useReach({ def, options, rangedSpec, least, ends }: Omit<Props, "size"> & { least: number; ends?: boolean }) {
+function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size"> & { least: number; tiny?: boolean }) {
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? NO_OPTIONS;
   const special = useMemo(() => specsForSpecial(def), [def]);
@@ -145,9 +147,13 @@ function useReach({ def, options, rangedSpec, least, ends }: Omit<Props, "size">
     effOptions.length === 0 ? (def?.capture ?? special?.capture) : undefined;
 
   return useMemo(() => {
-    const size = sizeFor([...effOptions.map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, LARGEST, ends);
-    return { size, center: Math.floor(size / 2), ...reachOf({ options: effOptions, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size) };
-  }, [effOptions, legacyMovement, legacyCapture, effRanged, least, ends]);
+    const at = (most: number) => {
+      const size = sizeFor([...effOptions.map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, most, tiny);
+      return { size, center: Math.floor(size / 2), ...reachOf({ options: effOptions, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size) };
+    };
+    const small = tiny ? at(TINY) : undefined;
+    return small && small.map.size + small.shots.size > 0 ? small : at(LARGEST);
+  }, [effOptions, legacyMovement, legacyCapture, effRanged, least, tiny]);
 }
 
 /** The lines a piece slides along: off the edge where it goes on past the picture, else to the middle
@@ -168,7 +174,7 @@ function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: num
 /** How a piece moves, the size of a thumbnail: the same marks and colors as the big picture, without
  *  words. Nothing for a piece that never moves, or can't be drawn. */
 export function TinyReach({ def, className }: { def: PieceDef; className?: string }) {
-  const { size, center, map, shots, slides, conditional, error } = useReach({ def, least: 7, ends: true });
+  const { size, center, map, shots, slides, conditional, error } = useReach({ def, least: 7, tiny: true });
   const { board: theme } = useLooks();
   const id = useId();
   if (error || map.size + shots.size === 0) return null;
