@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, EyeOff } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { listArtForReview, reviewArt, type ArtReviewItem, type ArtStatus } from "@/lib/art.functions";
+import { listArtForReview, recheckArt, reviewArt, type ArtReviewItem, type ArtStatus } from "@/lib/art.functions";
 
 import { AppShell } from "@/components/shell/AppShell";
 export const Route = createFileRoute("/_authenticated/admin/art")({
@@ -22,9 +22,11 @@ const KIND = { piece: "Piece", cover: "Game cover", avatar: "Profile picture", l
 function ArtReviewPage() {
   const list = useServerFn(listArtForReview);
   const review = useServerFn(reviewArt);
+  const recheck = useServerFn(recheckArt);
   const [tab, setTab] = useState<ArtStatus>("pending");
   const [items, setItems] = useState<ArtReviewItem[] | null>(null);
   const [waiting, setWaiting] = useState(0);
+  const [flagged, setFlagged] = useState(0);
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -33,6 +35,7 @@ function ArtReviewPage() {
       const res = await list({ data: { status: tab } });
       setItems(res.items);
       setWaiting(res.waiting);
+      setFlagged(res.flagged);
     } catch (e) {
       setRefused(e instanceof Error ? e.message : "Couldn't load the pictures.");
     }
@@ -45,9 +48,22 @@ function ArtReviewPage() {
       await review({ data: { id: item.id, approve } });
       setItems((all) => all?.filter((x) => x.id !== item.id) ?? null);
       if (item.status === "pending") setWaiting((n) => Math.max(0, n - 1));
-      toast.success(approve ? "Everyone can see it now." : "Hidden from other players.", {
+      if (item.status === "approved" && item.looksLike) setFlagged((n) => Math.max(0, n - 1));
+      toast.success(approve ? item.status === "approved" ? "It stays up." : "Everyone can see it now." : "Hidden from other players.", {
         action: { label: "Undo", onClick: () => { void review({ data: { id: item.id, approve: !approve } }).then(load); } },
       });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That didn't work.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const askAgain = async (item: ArtReviewItem) => {
+    setBusy(item.id);
+    try {
+      const said = await recheck({ data: { id: item.id } });
+      setItems((all) => all?.map((x) => (x.id === item.id ? { ...x, ...said } : x)) ?? null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "That didn't work.");
     } finally {
@@ -59,7 +75,7 @@ function ArtReviewPage() {
   const current = TABS.find((t) => t.key === tab)!;
 
   return (
-    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Pictures that pass the automatic check show right away. The rest wait here, and nobody else sees them.">
+    <AppShell title="Pictures" back="/more" width="wide" intro="Players' own art. Pictures that pass the automatic check show right away. The rest wait here with the reason, and nobody else sees them.">
       <div className="space-y-4">
       <div role="tablist" aria-label="Pictures" className="flex gap-1.5">
         {TABS.map((t) => (
@@ -70,7 +86,7 @@ function ArtReviewPage() {
             onClick={() => setTab(t.key)}
             className="pick flex-1 px-2"
           >
-            {t.label}{t.key === "pending" && waiting > 0 ? ` (${waiting})` : ""}
+            {t.label}{t.key === "pending" && waiting > 0 ? ` (${waiting})` : t.key === "approved" && flagged > 0 ? ` (${flagged} to check)` : ""}
           </button>
         ))}
       </div>
@@ -95,6 +111,13 @@ function ArtReviewPage() {
                   {KIND[it.kind]} by {it.owner}, {new Date(it.created_at).toLocaleDateString()}
                 </div>
               </div>
+              {it.secondLook && <p className="text-sm font-semibold">The player asked for a person to look.</p>}
+              <p className="break-words text-sm">{it.check}</p>
+              {it.looksLike && (
+                <p className="break-words rounded-md bg-muted p-2 text-sm">
+                  Might be <strong>{it.looksLike}</strong>. That's the check's guess, and the player isn't told.
+                </p>
+              )}
               {it.reports.length > 0 && (
                 <div className="rounded-md bg-destructive/10 p-2 text-xs space-y-1">
                   <div className="font-semibold">Reported {it.reports.length === 1 ? "once" : `${it.reports.length} times`}</div>
@@ -102,7 +125,7 @@ function ArtReviewPage() {
                 </div>
               )}
               <div className="flex gap-2 mt-auto pt-1">
-                {(it.status !== "approved" || it.reports.length > 0) && (
+                {(it.status !== "approved" || it.reports.length > 0 || it.looksLike) && (
                   <Button className="flex-1" disabled={busy === it.id} onClick={() => decide(it, true)}>
                     <Check /> {it.status === "approved" ? "It's fine" : "Approve"}
                   </Button>
@@ -113,6 +136,11 @@ function ArtReviewPage() {
                   </Button>
                 )}
               </div>
+              {it.status === "pending" && (
+                <Button variant="ghost" className="min-h-11" disabled={busy === it.id} onClick={() => void askAgain(it)}>
+                  {busy === it.id ? "One moment…" : "Ask the check again"}
+                </Button>
+              )}
             </div>
           </li>
         ))}
