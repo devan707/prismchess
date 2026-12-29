@@ -509,15 +509,17 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertMod(context);
-    const { data, error } = await context.supabase
+    const all = () => context.supabase
       .from("piece_ability_requests")
-      .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by, kind, details" as "id")
-      // "pending" is last in the alphabet, so the ones still waiting are never cut off.
-      .order("status", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(200);
+      .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by, kind, details" as "id");
+    // The ones still waiting are asked for by themselves, so they are never cut off.
+    const [open, done] = await Promise.all([
+      all().eq("status", "pending").order("created_at").limit(1000),
+      all().neq("status", "pending").order("created_at", { ascending: false }).limit(200),
+    ]);
+    const error = open.error ?? done.error;
     if (error) throw new Error(error.message);
-    const rows = (data ?? []) as unknown as Array<{
+    const rows = [...(open.data ?? []), ...(done.data ?? [])] as unknown as Array<{
       kind: "wish" | "bug" | null; details: unknown;
       id: string; piece_id: string | null; author_id: string; request_text: string;
       status: string; admin_note: string | null; created_at: string;
@@ -526,14 +528,18 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     const pieceIds = Array.from(new Set(rows.map((r) => r.piece_id).filter((id): id is string => !!id)));
     const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
     // Read as the staff member, so a private piece comes back empty and stays private.
-    const [{ data: pieces }, { data: profs }] = await Promise.all([
+    const [{ data: pieces }, { data: profs }, { data: levels }] = await Promise.all([
       pieceIds.length
         ? context.supabase.from("custom_pieces").select("id, name, slug").in("id", pieceIds)
         : Promise.resolve({ data: [] as Array<{ id: string; name: string; slug: string }> }),
       authorIds.length
         ? context.supabase.from("profiles").select("id, username, display_name").in("id", authorIds)
         : Promise.resolve({ data: [] as Array<{ id: string; username: string; display_name: string | null }> }),
+      authorIds.length
+        ? context.supabase.from("player_levels").select("user_id, level").in("user_id", authorIds)
+        : Promise.resolve({ data: [] as Array<{ user_id: string; level: number }> }),
     ]);
+    const levelOf = new Map((levels ?? []).map((l) => [l.user_id, l.level]));
     const pieceMap = new Map((pieces ?? []).map((p: any) => [p.id, p as { id: string; name: string; slug: string }]));
     const profMap = new Map((profs ?? []).map((p: any) => [p.id, p as { id: string; username: string; display_name: string | null }]));
     return rows.map((r) => ({
@@ -541,6 +547,7 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
       details: r.details ? JSON.stringify(r.details) : null,
       piece: (r.piece_id && pieceMap.get(r.piece_id)) || null,
       author: profMap.get(r.author_id) ?? null,
+      level: levelOf.get(r.author_id) ?? 1,
     }));
   });
 
