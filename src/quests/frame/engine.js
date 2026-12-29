@@ -450,7 +450,13 @@ export const Dungeon = (() => {
         const s = room.sort((a, b) => lone(b) - lone(a) || a - b)[0]; if (s === undefined) continue; g.b[s] = HOUND; g.stun[s] = 0; g.pack.set([s, 1], T[N_]++ * 2); told?.push(["eyes", s]);
       }
     }
-    if (p.every && since > 0 && since % p.every === 0 && T[N_] < p.most) { const s = p.from.map((_, i) => p.from[(i + since * 2) % p.from.length]).find(([r, c]) => !g.b[r * WIDE + c] && off(r * WIDE + c) >= 2 && !lit(g, r * WIDE + c)); if (s) place(g, s, 0, told, "come"); }
+    // Beside soldiers the hounds keep coming for as long as one of them stands. After that they come up from behind: every tail[0] turns one shows up tail[1] squares behind whoever goes last, until there are tail[2]. They start once somebody is as far up as row tail[3].
+    const dogs = Array.from({ length: T[N_] }, (_, i) => g.pack[i * 2 + 1] & MAN).filter(x => !x).length, calmed = p.men && dogs === T[N_];
+    if (calmed && p.tail && here.some(h => (h / WIDE | 0) <= p.tail[3]) && since % p.tail[0] === 0 && dogs < p.tail[2]) {
+      const last = here.reduce((a, b) => (dist[DOOR][b] > dist[DOOR][a] ? b : a)), back = flood([last], () => true, 12), s = cells.filter(s => !g.b[s] && !lit(g, s) && ground(g, s) && back[s] >= p.tail[1] && back[s] < 99 && dist[DOOR][s] > dist[DOOR][last] && off(s) >= 3).sort((a, b) => back[a] - back[b] || b - a)[0];
+      if (s !== undefined) { g.b[s] = HOUND; g.stun[s] = 0; g.pack.set([s, 0], T[N_]++ * 2); told?.push(["come", s]); }
+    }
+    if (p.every && since > 0 && since % p.every === 0 && dogs < p.most && !calmed) { const s = p.from.map((_, i) => p.from[(i + since * 2) % p.from.length]).find(([r, c]) => !g.b[r * WIDE + c] && off(r * WIDE + c) >= 2 && !lit(g, r * WIDE + c)); if (s) place(g, s, 0, told, "come"); }
     return told;
   }
 

@@ -101,6 +101,9 @@ export const TALES = {
     shield: [{ pic: "shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell. I'm getting it back."]] }],
     // Comes when the Warrior steps on his shield. Waits for its picture:
     // found: [{ pic: "road-shield", lines: [["warrior", "That's my shield!"], ["warrior", "He took it when he threw me in that cell."]] }],
+    // At the river with the last torch, and the moment that torch dies. Both wait for their pictures:
+    // river: [{ pic: "road-river", lines: [["princess", "The bridge is gone."], ["warrior", "Then we hold here."]] }],
+    // dark: [{ pic: "road-dark", lines: [["warrior", "Stay behind me."]] }],
     late: [{ pic: "late", lines: [["wizard", "A hawk brought me your message."], ["princess", "My hawk found you."], ["warrior", "You're late."], ["wizard", "I know."]] }],
     won: [{ pic: "across", lines: [["princess", "Will they come after us?"], ["wizard", "Not tonight. Make a fire."], ["warrior", "Good. There's something I have to tell you both."]] }],
   },

@@ -50,6 +50,7 @@
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
 //      fuel   how many turns a torch burns. after: the same once the Wizard's light has come.
+//             Beside soldiers the hounds come one every `every` turns until the last soldier is gone. tail: [every, behind, most, row], then, once somebody is as far up as `row`, they come up behind whoever goes last.
 //      hints  a road in parts says in words what fire can do. Only for Easy: on the other levels the board shows it.
 //      flame  how many turns brush and grass burn, on a map that has them. Every enemy turn the fire goes one square further.
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
@@ -440,7 +441,7 @@ export const DUNGEONS = [
           { is: "walk", torch: 2, together: true, hounds: [[44, 5], [41, 1], [46, 3]], every: 4, most: 5, from: [[50, 4], [49, 2], [49, 5]] },
           { is: "brush", torch: 3, row: 38, together: true, hounds: [[42, 1], [42, 3], [42, 4], [42, 5], [41, 0], [41, 6], [35, 2], [35, 4], [32, 4]], every: 1, most: 15, from: [[43, 2], [43, 3], [43, 4], [43, 5], [42, 5]] },
           { is: "road", torch: 4 },
-          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 1], [28, 4], [29, 2]] },
+          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 2]], every: 4, most: 3, from: [[29, 3]], tail: [3, 3, 3, 22] }, // Hard: hounds: [[28, 1], [28, 4], [29, 2]], all at once
           { is: "stand", torch: 6, last: true, rounds: 2, ring: 6, hounds: [[8, 3], [7, 5], [7, 2], [9, 0]] },
         ] },
       },

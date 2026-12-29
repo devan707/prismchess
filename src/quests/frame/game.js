@@ -297,6 +297,8 @@ const far = (a, b) => Math.max(Math.abs((a / WIDE | 0) - (b / WIDE | 0)), Math.a
 const SPARK = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><path d="M20 8c1 6 8 8 8 15a8 8 0 0 1-16 0c0-4 2.500-5.500 3-8.500 1.500 1 2.500 2.500 2.800 4C19.500 16 20.500 12 20 8z"/></svg>`;
 /** On every enemy the hero you picked can take now. */
 const HIT = `<svg class="canhit" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M29 8l3 3-14 14-3-3zM12 21l7 7M9 31l6-6"/></svg>`;
+/** Eyes between the trees on the last stand, once it's dark. More of them every round. They only look. */
+const watching = V => { if (!lastStand(V) || !D.dark(V) || mended(V)) return []; const here = D.cells.filter(s => V.b[s] && V.b[s] <= 3), out = []; for (let s = 0; s < WIDE * ROWS(); s++) if ("T ".includes(FLOOR().map[s / WIDE | 0][s % WIDE]) && here.some(h => far(h, s) <= 8)) out.push(s); return out.sort((a, b) => (a * 37 % 23) - (b * 37 % 23) || a - b).slice(0, 4 * Math.max(1, D.night(V))); };
 /** Her arrow, on fire. */
 const HOTARROW = `<svg class="hotarrow" viewBox="0 0 40 40"><path class="shaft" d="M4 36L24 16M4 36l1-7M4 36l7-1"/><g class="lick"><path fill="#ff8a1f" d="M30 1c1 6 8 7 7 14-.6 5-5 7.500-9 7-5-.6-7.500-5-6-9.500 1-3 3.500-4 4.500-6 .8 1 1.200 2 1.200 3.200C29.500 7.500 30.500 4.500 30 1z"/><path fill="#ffe08a" d="M30 10c.5 3 3.500 4 3 7-.3 2-2 3-3.800 2.800-2-.3-3-2-2.500-4 .5-1.600 2.800-2.800 3.300-5.800z"/></g></svg>`;
 /** The eyes of a hound that's about to jump. */
@@ -315,6 +317,7 @@ function draw() {
   for (const s of new Set(D.bones(V).map(x => x.s))) h += fallen(V, s);
   if (RISE) opened(V); if (HUNT && FLOOR().hunt.flame) { const soon = new Set(D.catches(V)); for (const s of D.cells) { const is = dryAt(V, s); if (is) h += dryLand(s, is, !busy && !won && soon.has(s)); } }
   const free = parted() && !busy && !won && !lesson && !step && G.turn === 0, bridge = free ? burnable() : undefined, sparks = new Set(free ? kindling().map(n => D.dec(n).to) : []); if (bridge !== undefined) sparks.add(D.dec(bridge).to);
+  if (parted() && !won) for (const s of watching(V)) h += `<div class="watcher" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%;animation-delay:${-(s * 7 % 30) / 10}s">${EYES}</div>`;
   for (const s of sparks) h += `<div class="spark" style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%">${SPARK}</div>`;
   for (const s of D.cells) {
     const p = V.b[s], pos = `style="left:${s % WIDE * CELL}%;top:${(s / WIDE | 0) * 100 / ROWS()}%"`;
@@ -431,9 +434,9 @@ function idleParts() {
   if (part === "road") return `Follow the road${light}`;
   if (part === "men") {
     if (men.length) return fire ? "The grass is burning!" : !hinted() ? "The skeletons are coming" : men.some(x => G.fire[x.s] === 201) ? "They're in the dry grass. Pick your moment" : "Keep the hounds off your Archer. The torch is hers";
-    return D.THINGS.some((t, i) => t.ashes && !D.has(G, i) && !D.hidden(G, i)) ? "Something shines in the ashes" : D.hounds(G).length ? "They're gone. Now the hounds" : "The way is clear. On to the last torch, both of you";
+    return D.THINGS.some((t, i) => t.ashes && !D.has(G, i) && !D.hidden(G, i)) ? "Something shines in the ashes" : D.hounds(G).length ? "Hounds behind you!" : "The way is clear. On to the last torch, both of you";
   }
-  return most ? `The bridge is broken. Kill what you can while there's light. ${turnsOf(most)}` : D.night(G) > FLOOR().hunt.parts[D.part(G)].rounds ? "They're all around you" : "It's dark. Hold on!";
+  return most ? hinted() ? `The bridge is broken. Kill what you can while there's light. ${turnsOf(most)}` : `The bridge is broken${light}` : D.night(G) > FLOOR().hunt.parts[D.part(G)].rounds ? "They're all around you" : "It's dark. Hold on!";
 }
 /** The same for a quest where everybody has to get out. */
 function idleEscape() {
@@ -543,6 +546,7 @@ async function commit(n) {
   if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && (D.keep(G) !== D.KEEP || D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= 3))) { draw(); look(D.keep(G)); ping(D.keep(G)); await wait(900); wants("shield"); }
   else if (HUNT && pack?.some(x => x[0] === "march" && x[1] === D.KEEP) && !D.over(G)) { draw(); look(D.keep(G)); ping(D.keep(G)); toast("The jailer is coming for you"); await wait(1100); } // on later plays, without the card
   if (pack && unspanned() && D.cells.some(s => G.b[s] && G.b[s] <= 3 && D.dist[D.DOOR][s] <= 6)) { draw(); glide(0); await wait(700); if (mine !== run) return; await mend(); await wait(1200); if (mine !== run) return; seenAt = ""; } // before anybody can step on it, or the Crossbowman shoots along it
+  if (parted() && pack && lastStand(G) && !D.over(G)) wants(D.dark(G) ? "dark" : "river"); // their backs to the water, then the last torch dies
   if (TALE?.fell && !lichStands()) wants("fell");
   if (due.length && !G.turn && !lesson && !D.over(G) && breath()) { // the turn is over, and what brought the card is on the board
     const id = due[0]; draw(); await wait(id === "late" ? 300 : 650); if (mine !== run) return; await story(id); if (mine !== run) return;
@@ -593,7 +597,7 @@ const howl = () => dog("hound-howl", .5, 0, "pack");
 async function chase(told) {
   if (past.length < 3) lastDog = {}; let going = []; const falls = !parted() && told.some(x => x[0] === "eyes" || x[0] === "wind"), quiet = async () => { await Promise.all(going); going = []; };
   for (const [kind, from, to, what] of told) {
-    if (kind === "out") { const e = man(D.cells.find(s => G.b[s] === from)); e?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-out", .6); if (!falls) continue; }
+    if (kind === "out") { const e = man(D.cells.find(s => G.b[s] === from)); e?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-out", .6); if (lastStand(G) && !told.some(x => x[0] === "part")) { await quiet(); music(0); await wait(900); howl(); await wait(1100); } if (!falls) continue; }
     if (kind === "wind") { $("up").hidden = $("down").hidden = true; $("say").textContent = "The wind blew out every torch"; hear("torch-out", .8); $("men").querySelectorAll("[data-thing=torch] .fire,[data-thing=torch] .fire+path").forEach(x => x.remove()); }
     if (kind === "wind" || kind === "out" && falls) { music(0); const n = $("men").querySelector(".nightfall"); n?.classList.add("black"); n?.querySelector(".dusk")?.removeAttribute("mask"); await wait(kind === "wind" ? 1100 : 500); continue; }
     if (kind === "spread") { for (const [list, is] of [[from, "blaze"], [to, ""]]) for (const s of list) $("men").querySelector(`[data-dry="${s}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(s, is || burnt(s)))); if (from.length) { hear("fire-breath", .3); await wait(320); } continue; }
