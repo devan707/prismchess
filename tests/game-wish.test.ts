@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { buildDefaultDesign } from "../src/game/design";
 import { checkGame, gameAsAnswer, gameProblem, gameVocabulary, looksPicked, STOCK, type GameSpell } from "../src/game/game-wish";
+import { gameAsksFrom } from "@/game/game-talk";
 import { GAME_IDEAS } from "../src/game/game-ideas";
 import { dropOwn, findTemplate, isOwn, keepOwn, TEMPLATES } from "../src/game/templates";
 import { openDrafts, saveDraft } from "../src/lib/make-draft";
@@ -194,6 +195,11 @@ test("what a game can't do isn't told as one of its rules", () => {
   const race = fine(checkGame(game({ about: "The first king to reach the furthest row wins. Bees come out of the hive.", parts: [["the first king to reach the other side wins", "nothing"]] })));
   expect(race.about).toBe("Bees come out of the hive.");
   expect(fine(checkGame(game({ about: "Bees come out of the hive." }))).about).toBe("Bees come out of the hive.");
+  const two = fine(checkGame(game({ about: "Each side is led by a Regent and a Lich King. The board is small.", parts: [["two kings each", "nothing"]] })));
+  expect(two.about).toBe("The board is small.");
+  const ask = [{ q: "Which kings would you like?", answers: [{ say: "Regent" }, { say: "King", swap: { R: "Q" } }] }];
+  expect(gameAsksFrom(ask, two.design, two.ids, two.missing)).toEqual([]);
+  expect(gameAsksFrom(ask, two.design, two.ids)).toHaveLength(1);
   // One lone king in the first row, and the horde behind it.
   const one = fine(checkGame(game({ black: [["K"], P8] }))).design;
   expect(one.placements.filter((p) => p.color === "b" && p.r === 7).map((p) => [p.c, p.pieceId])).toEqual([[3, "K"]]);
