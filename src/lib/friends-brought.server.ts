@@ -48,7 +48,8 @@ export async function friendPresents(user: string): Promise<boolean> {
   return rows.some((r) => r.played_at);
 }
 
-async function played(user: string): Promise<boolean> {
+/** They finished a game: one that the server watched, or one that plays again here without a fault. */
+export async function played(user: string): Promise<boolean> {
   const games = (await rpc<{ id: string; with_person: boolean; counts: boolean }[]>("finished_games", { _user: user })).filter((g) => g.counts);
   if (games.some((g) => g.with_person)) return true;
   if (!games.length) return false;

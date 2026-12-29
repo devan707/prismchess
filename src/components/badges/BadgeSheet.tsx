@@ -4,9 +4,10 @@ import { Bar } from "@/components/levels/Bar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useBackCloses } from "@/hooks/useBackCloses";
-import type { Badge, BadgeGroup } from "@/lib/badges";
+import { wayTo } from "@/lib/badge-way";
+import type { Badge } from "@/lib/badges";
+import { shardsFor } from "@/lib/shards";
 import secret from "@/assets/badges/secret.webp";
-import { QUESTS } from "@/quests/quests";
 
 export interface OpenBadge {
   badge: Badge;
@@ -20,23 +21,12 @@ export interface OpenBadge {
 export const hidden = (b: OpenBadge) => b.badge.group === "Secret" && !b.have;
 export const pictureOf = (b: OpenBadge) => (hidden(b) ? { picture: secret } : b.badge);
 
-const WAY: Partial<Record<BadgeGroup, { to: string; label: string }>> = {
-  Playing: { to: "/lobby", label: "Play a game" },
-  Making: { to: "/create", label: "Make something" },
-  Community: { to: "/discover", label: "Open Community" },
-  Quests: { to: "/lobby", label: "Play a quest" },
-  Limited: { to: "/lobby", label: "Play a game" },
-  Secret: { to: "/lobby", label: "Play a game" },
-};
-const BUG = { to: "/help", label: "Report a bug" };
-
 /** One badge, large: what it's for, how far along they are, and the way there. */
 export function BadgeSheet({ open: it, onClose }: { open: OpenBadge | null; onClose: () => void }) {
   useBackCloses(!!it, onClose);
   if (!it) return null;
   const { badge, have, progress, theirs } = it;
-  const quest = badge.group === "Quests" ? QUESTS.find((q) => badge.id.startsWith(`${q.id}-`)) : undefined;
-  const way = badge.id === "found-a-bug" ? BUG : quest ? { to: `/quests/${quest.id}`, label: `Play ${quest.name}` } : WAY[badge.group];
+  const way = wayTo(badge);
   const more = !have && !hidden(it) && progress && progress.goal > 1 ? progress : null;
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -50,6 +40,7 @@ export function BadgeSheet({ open: it, onClose }: { open: OpenBadge | null; onCl
             <p className="mt-2 text-sm tabular-nums text-muted-foreground">{more.done} of {more.goal}</p>
           </div>
         )}
+        {!have && <p className="mt-4 text-sm font-medium tabular-nums">Brings {shardsFor(badge.id)} bonus shards</p>}
         {have && !theirs && <p className="mt-4 text-sm font-medium">You have this one</p>}
         <div className="mx-auto mt-6 grid max-w-xs gap-2">
           {!have && way && <Button asChild className="h-11"><Link to={way.to as never} onClick={onClose}>{way.label}</Link></Button>}

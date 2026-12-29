@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { Sparkles } from "@/components/icons";
+import { MoreShards } from "@/components/levels/MoreShards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { drawPiece, lostDrawing } from "@/lib/chest.functions";
@@ -119,6 +120,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
         </Button>
         {chest && <p className="text-center text-sm tabular-nums text-muted-foreground">You have {count(inChest(chest))} shards.{none && (chest.community ? " Your chest fills up again tomorrow." : " The community chest is empty until Monday.")}</p>}
       </form>
+      {chest && none && <MoreShards chest={chest} />}
       {source && <ArtEditor drawn kind="piece" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>
   );

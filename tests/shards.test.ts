@@ -1,14 +1,16 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.server";
-import { badgeOf } from "../src/lib/badges";
+import { badgeOf, BADGES } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { askLine, bringsShards, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, notNow, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
+import { askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, PRICES, RAID_SHARDS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 /** Two gifts and the free fixes. It replaces open_chest. */
 const gifts = readFileSync("supabase/migrations/20261229200000_gifts_and_fixes.sql", "utf8");
+/** Every badge and every level. It replaces open_chest again. */
+const free = readFileSync("supabase/migrations/20261229230000_free_shards.sql", "utf8");
 const kept = new Map<string, string>();
 beforeEach(() => {
   kept.clear();
@@ -23,12 +25,16 @@ test("the game and the database agree on what a chest holds and what comes into 
   // A free drawing from before is worth what a drawing took then. Nobody loses by the lower price.
   expect(sql).toContain("a.credits * 80");
   expect(SHARDS.drawing).toBeLessThanOrEqual(80);
-  for (const file of [sql, gifts]) expect([...file.matchAll(/\('(dungeon-raid-\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]])).toEqual(RAID_SHARDS.map((r) => [r.badge, r.shards]));
+  for (const file of [sql, gifts, free]) expect([...file.matchAll(/\('(dungeon-raid-\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]])).toEqual(RAID_SHARDS.map((r) => [r.badge, r.shards]));
   expect(gifts).toContain(`('${EARLY.badge}', ${EARLY.shards})`);
   expect(gifts).toContain(`'${FIRST_SHARE.what}', ${FIRST_SHARE.shards} WHERE`);
   expect(gifts).toContain(`'friend-joined', ${FRIEND.shards} FROM`);
   expect(gifts).toContain(`'friend:' || f.friend, ${FRIEND.shards} FROM`);
   expect(gifts).toContain(`count(*) < ${FRIEND.month} FROM`);
+  for (const line of gifts.matchAll(/^ +UNION ALL SELECT _user.*$/gm)) expect(free).toContain(line[0]);
+  expect(free).toContain(`('${EARLY.badge}', ${EARLY.shards})`);
+  expect(free).toContain(`COALESCE(r.shards, ${BADGE_SHARDS})`);
+  expect(free).toContain(`'level:' || n, ${LEVEL_STEP} * (n - 1)`);
   expect(gifts).toContain(`fixes BETWEEN 0 AND ${FIXES.each}`);
   expect(gifts).toContain(`fixes < ${FIXES.each}`);
   expect(gifts).toContain(`fixes = ${FIXES.each}`);
@@ -63,8 +69,21 @@ test("the pictures that are paid for stay, the new ones first", () => {
 test("the thank you ends when the badge for being early does", () => {
   const badges = readdirSync("supabase/migrations").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).filter((s) => s.includes("'early-adopter'")).join("");
   expect(badges).toContain("2027-01-01");
-  expect(bringsShards(EARLY.badge)).toBe(true);
-  expect(bringsShards("some-other-badge")).toBe(false);
+});
+
+test("every badge and level brings shards, and more for the hard ones", () => {
+  expect(shardsFor(EARLY.badge)).toBe(100);
+  expect(shardsFor("dungeon-raid-impossible")).toBe(500);
+  expect(shardsFor("first-comment")).toBe(25);
+  expect([2, 3, 4, 10].map(levelShards)).toEqual([50, 100, 150, 450]);
+});
+
+test("a badge that goes by the word of the player's device waits until the server has seen a real game", () => {
+  const waits = [...free.match(/own_word text\[\] := ARRAY\[([^\]]+)\]/)![1].matchAll(/'([\w-]+)'/g)].map((m) => m[1]).sort();
+  const solo = ["games", "wins", "streak", "pawn_mates", "hard_wins", "sets", "quick_mates", "long_games", "stalemates"];
+  expect(waits).toEqual(BADGES.filter((b) => b.count && solo.includes(b.count)).map((b) => b.id).sort());
+  // Nobody can say that about themselves.
+  expect(free).not.toMatch(/GRANT .*authenticated/);
 });
 
 test("the free fixes are only for the server too, and a visitor's ask can be put right after signing up", () => {
@@ -90,9 +109,13 @@ test("only the server can open a chest", () => {
 
 test("new shards are said once, with where they're from", () => {
   expect(shardNews([])).toBeNull();
-  expect(shardNews([{ what: "dungeon-raid-normal", shards: 150 }, { what: "dungeon-raid-hard", shards: 250 }])).toEqual({ got: "+400 shards", why: "You won them in Dungeon Raid. They stay until you use them." });
+  expect(shardNews([{ what: "dungeon-raid-normal", shards: 150 }, { what: "dungeon-raid-hard", shards: 250 }])).toEqual({ got: "+400 bonus shards", why: "You won them in Dungeon Raid. They stay until you use them." });
   expect(shardNews([{ what: "credits", shards: 720 }])!.why).toContain("free drawings");
-  expect(shardNews([{ what: "credits", shards: 800 }, { what: "dungeon-raid-hard", shards: 250 }])!.got).toBe("+1,050 shards");
+  expect(shardNews([{ what: "credits", shards: 800 }, { what: "dungeon-raid-hard", shards: 250 }])!.got).toBe("+1,050 bonus shards");
+  const old = ["the-escape-easy", "first-game", "level:2", "level:3"].map((what) => ({ what, shards: 50 }));
+  expect(shardNews(old)!.why).toBe("For 2 badges and levels 2 to 3. They stay until you use them.");
+  expect(shardNews([{ what: "first-comment", shards: 25 }])).toEqual({ got: "+25 bonus shards", why: "For the First comment badge. They stay until you use them." });
+  expect(shardNews([{ what: "early-adopter", shards: 100 }, { what: "level:2", shards: 50 }])!.why).toBe("For level 2. Thank you for being here early. They stay until you use them.");
 });
 
 test("what a visitor tapped waits a day, and happens once", () => {
@@ -118,7 +141,7 @@ test("a visitor's one try is remembered, and a browser that stores nothing still
 });
 
 test("Supabase turns down an UPDATE or DELETE without a WHERE, so there is none", () => {
-  const plain = (sql + gifts).replace(/--.*$/gm, "");
+  const plain = (sql + gifts + free).replace(/--.*$/gm, "");
   const changes = [...plain.matchAll(/\b(?:UPDATE public\.\w+(?:\s+AS)?(?:\s+\w+)? SET|DELETE FROM)\b[^;$]*/g)].map((m) => m[0]);
   expect(changes.length).toBeGreaterThan(8);
   for (const c of changes) expect(c).toMatch(/\bWHERE\b/);
@@ -139,7 +162,9 @@ test("a drawing on its way is remembered until it's here", () => {
 test("the page with the prices names everything that takes shards", () => {
   const { ask, drawing, coach, guide, small, picture } = SHARDS;
   expect(PRICES.map((p) => p.n).sort()).toEqual([ask, drawing, coach, guide, small, picture].sort());
-  expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, FRIEND.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), ...RAID_SHARDS.map((r) => r.shards)]);
+  expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, FRIEND.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), BADGE_SHARDS, ...RAID_SHARDS.map((r) => r.shards)]);
+  expect(runsLow({ daily: 10, extra: 4 })).toBe(true);
+  expect(runsLow({ daily: 0, extra: 15 })).toBe(false);
   expect(SHARD_REWARDS[0].what).toContain("100");
   expect(askLine({ daily: 90, extra: 6, community: 9 })).toBe("An ask takes 4 of your 96 shards.");
   expect(askLine({ daily: 0, extra: 0, community: 9 })).toBe("An ask takes 4 shards, and you have none left. Your chest fills up tomorrow.");

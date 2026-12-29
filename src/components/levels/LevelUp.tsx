@@ -2,6 +2,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { LEVEL_POINTS, newLook, TOP_LEVEL } from "@/lib/levels";
+import { count, levelShards } from "@/lib/shards";
+import woodChest from "@/quests/frame/img/chest-easy.webp";
 import { FramedPicture } from "./FramedPicture";
 
 export interface Reached {
@@ -17,6 +19,8 @@ const RAYS = ["#e9a7a3", "#e8cf97", "#a9d9b5", "#9fcbe6", "#c9b1e8"];
 export function LevelUp({ reached: r, onClose }: { reached: Reached; onClose: () => void }) {
   useBackCloses(true, onClose);
   const frame = newLook(r.from, r.level);
+  let got = 0;
+  for (let l = r.from + 1; l <= r.level; l++) got += levelShards(l);
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
@@ -39,6 +43,7 @@ export function LevelUp({ reached: r, onClose }: { reached: Reached; onClose: ()
             <Dialog.Description className="mt-3 text-base text-white/90">
               {r.points.toLocaleString()} points. Everyone sees your new level.
             </Dialog.Description>
+            <p className="mx-auto mt-4 flex w-fit items-center gap-2 text-base font-semibold tabular-nums"><img src={woodChest} alt="" width={36} height={36} className="h-9 w-9" /> +{count(got)} bonus shards</p>
             {frame && (
               <div className="mt-6 flex items-center gap-4 rounded-xl border border-white/15 bg-white/5 p-3 text-left">
                 <img src={frame.frame} alt="" className="h-12 w-12" />

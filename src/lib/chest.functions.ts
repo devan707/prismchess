@@ -2,15 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { EARLY, SHARDS, type Chest } from "@/lib/shards";
+import { SHARDS, type Chest } from "@/lib/shards";
 
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
 const LOST_A_DAY = 2;
 const RESTING = "The Wizard has drawn all he can today. Your shards are back in your chest. Try again tomorrow, or pick a look here.";
 
 /** The player's own chest. The first look each day fills it up. Null for a guest, who has none.
- *  `known` is only for one that has been opened before, or that has a present waiting: nobody else
- *  needs one before they use it. */
+ *  `known` is only for one that has been opened before, or that has something coming, as every badge
+ *  does: nobody else needs one before they use it. */
 export const openChest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ known: z.boolean().optional() }).parse(i ?? {}))
@@ -23,11 +23,12 @@ export const openChest = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [{ data: has }, { data: gift }] = await Promise.all([
         supabaseAdmin.from("chests" as never).select("user_id").eq("user_id", context.userId).maybeSingle(),
-        supabaseAdmin.from("player_badges").select("badge").eq("user_id", context.userId).eq("badge", EARLY.badge).limit(1),
+        supabaseAdmin.from("player_badges").select("badge").eq("user_id", context.userId).limit(1),
       ]);
       if (!has && !gift?.length) return null;
     }
-    const { shards } = await import("@/lib/shards.server");
+    const { checkPlayed, shards } = await import("@/lib/shards.server");
+    await checkPlayed(context.userId).catch(() => {});
     const chest = await shards<Chest>("open_chest", { _user: context.userId });
     if (chest.won.length) await shards("chest_told", { _user: context.userId });
     return chest;

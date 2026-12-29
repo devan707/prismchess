@@ -36,3 +36,13 @@ export async function giveOneBack(user: string, id: string, n?: number): Promise
   // A second time can't give anything twice.
   return go().catch(go);
 }
+
+/** Badges for games against the computer go by what the player's own device wrote down. They bring shards once
+ *  the server has played one of those games again, or watched one online. It's looked at until it's true, and never after. */
+export async function checkPlayed(user: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("player_levels").select("*").eq("user_id", user).maybeSingle();
+  if (!data || (data as { played?: boolean }).played !== false) return;
+  const { played } = await import("@/lib/friends-brought.server");
+  if (await played(user)) await supabaseAdmin.from("player_levels").update({ played: true } as never).eq("user_id", user);
+}
