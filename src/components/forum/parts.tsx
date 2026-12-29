@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Gamepad2, Heart, Megaphone, Star } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
+import { LitFace } from "@/components/give/Lit";
 import { LevelTag } from "@/components/levels/LevelTag";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,11 @@ export const errorText = (e: unknown, fallback = "Something went wrong. Try agai
 
 export function Avatar({ author, className = "h-8 w-8 text-sm" }: { author: ForumAuthor | null; className?: string }) {
   return (
-    <span aria-hidden className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ${className}`}>
+    <LitFace name={author?.username} className={className}>
       {author?.avatar_url
         ? <img src={author.avatar_url} alt="" loading="lazy" className="h-full w-full object-cover" />
         : <AvatarFace avatar={author?.avatar} name={author?.name} />}
-    </span>
+    </LitFace>
   );
 }
 

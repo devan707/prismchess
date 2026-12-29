@@ -119,7 +119,7 @@ function UserProfilePage() {
     <AppShell title={shownName} back="/friends">
       <div className="space-y-6 px-1 py-2">
         <div className="flex items-center gap-4">
-          <FramedPicture level={data.level} avatar={profile.avatar} avatarUrl={profile.avatar_url} name={shownName} className="h-20 w-20 text-2xl" />
+          <FramedPicture level={data.level} avatar={profile.avatar} avatarUrl={profile.avatar_url} name={shownName} username={profile.username} className="h-20 w-20 text-2xl" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               {profile.has_chosen_name && <p className="truncate font-semibold">@{profile.username}</p>}
