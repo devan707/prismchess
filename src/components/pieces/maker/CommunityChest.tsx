@@ -20,13 +20,14 @@ export function CommunityChest({ shards, mine, title: Title = "h3", about, onOpe
   return (
     <section className={cn("prism-panel rounded-xl border p-4", onOpen && "relative", className)}>
       <div className="flex items-center gap-3.5">
-        <img src={sharedChest} alt="" width={104} height={104} className={cn("-my-1 h-[6.5rem] w-[6.5rem] shrink-0", shards === 0 && "opacity-45 grayscale")} />
+        <img src={sharedChest} alt="" width={104} height={104} className={cn("-my-1 h-[5.5rem] w-[5.5rem] shrink-0 sm:h-[6.5rem] sm:w-[6.5rem]", shards === 0 && "opacity-45 grayscale")} />
         <div className="min-w-0 flex-1">
           <Title className="font-display text-xl font-bold leading-tight tracking-normal">
-            {onOpen ? <button type="button" onClick={onOpen} className="flex w-full cursor-pointer items-center justify-between gap-2 text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">Community chest <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden /></button> : "Community chest"}
+            {onOpen ? <button type="button" onClick={onOpen} className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">Community chest</button> : "Community chest"}
           </Title>
-          <p className="mt-1 text-[0.95rem] tabular-nums">
-            {shards === null ? "Shards of light" : <><strong>{count(shards)}</strong> of {count(SHARDS.monday)} shards</>}
+          <p className="mt-1 flex items-center justify-between text-[0.95rem] tabular-nums">
+            <span>{shards === null ? "Shards of light" : <><strong>{count(shards)}</strong> of {count(SHARDS.monday)} shards</>}</span>
+            {onOpen && <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />}
           </p>
           {shards !== null && <Bar part={shards / SHARDS.monday} label="Shards in the community chest" className="mt-1.5 h-2.5" />}
         </div>
