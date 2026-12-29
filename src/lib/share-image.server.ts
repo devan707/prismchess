@@ -419,15 +419,19 @@ export async function drawShareCard(card: ShareCard, kit: Kit): Promise<Uint8Arr
   return encodePng(cv.px);
 }
 
-/** The game's own pieces, the most seen first, for the Wizard to put on its cover. The ordinary six
- *  aren't among them. A picture that isn't approved yet stays out: then only the name goes along. */
-export async function coverPieces(design: Design, kit: Kit): Promise<{ name: string; load: () => Promise<Uint8Array | undefined> }[]> {
-  const p = await pack(), registry = buildRegistry(design.customPieces ?? []), seen = new Map<string, number>();
-  for (const { pieceId } of (design.placements ?? []).slice(0, 256)) {
-    if (registry[pieceId] && !STANDARD_PIECE_IDS.includes(pieceId)) seen.set(pieceId, (seen.get(pieceId) ?? 0) + 1);
-  }
-  return [...seen].sort((a, b) => b[1] - a[1]).map(([id]) => ({
-    name: registry[id].name,
+/** The game's own pieces, for the Wizard to put on its cover: the most seen first, and after them the ordinary
+ *  ones that wear something else in this game, the king first. `there` is false for one that isn't on the board
+ *  at the start. A picture that isn't approved yet stays out: then only the name goes along. */
+export async function coverPieces(design: Design, kit: Kit): Promise<{ name: string; there: boolean; load: () => Promise<Uint8Array | undefined> }[]> {
+  const p = await pack(), own = design.customPieces ?? [], registry = buildRegistry(own), seen = new Map<string, number>();
+  for (const { pieceId } of (design.placements ?? []).slice(0, 256)) seen.set(pieceId, (seen.get(pieceId) ?? 0) + 1);
+  const ordinary = (id: string) => STANDARD_PIECE_IDS.includes(id), times = (id: string) => seen.get(id) ?? 0;
+  const ids = [
+    ...[...new Set([...seen.keys(), ...own.map((d) => d.id)])].filter((id) => registry[id] && !ordinary(id)).sort((a, b) => times(b) - times(a)),
+    ...STANDARD_PIECE_IDS.filter((id) => seen.has(id) && design.art?.looks?.[id]),
+  ];
+  return ids.map((id) => ({
+    name: registry[id].name, there: seen.has(id),
     load: async () => {
       const d = kit.looks.drawing({ id, color: "w" }, registry[id], design.art);
       const art = d.kind === "symbol" ? null : await pictureAt(p, d.src, kit);

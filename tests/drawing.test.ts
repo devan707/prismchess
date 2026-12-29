@@ -163,10 +163,13 @@ const looks = { drawing: (_: unknown, def?: PieceDef) => (def?.imageUrl ? { kind
 test("a cover gets the game's own pieces, and only pictures that everybody may see", async () => {
   const asked: string[] = [];
   const design = game([piece("u:a", "Kangaroo", { imageUrl: at(1) }), piece("u:b", "Waiting", { imageUrl: at(2) }), piece("u:c", "Not in it", { imageUrl: at(3) }), piece("u:d", "Rocket")],
-    ["K", "u:a", "u:b", "u:b", "P", "u:d"]);
+    ["P", "K", "u:a", "u:b", "u:b", "u:d"]);
+  design.art = { looks: { K: { from: "library", id: "christmas/santa" } } } as Design["art"];
   const found = await coverPieces(design, { looks, loadArt: async (url) => { asked.push(url); return url === at(1) ? new Uint8Array(await (await fetchedPng()).arrayBuffer()) : null; } });
-  // The most seen first. No king and no pawn.
-  expect(found.map((p) => p.name)).toEqual(["Waiting", "Kangaroo", "Rocket"]);
+  // The most seen first. The king wears something of his own here, and the pawn doesn't.
+  expect(found.map((p) => p.name)).toEqual(["Waiting", "Kangaroo", "Rocket", "Not in it", "King"]);
+  expect(found.map((p) => p.there)).toEqual([true, true, true, false, true]);
+  found.splice(3);
   const pngs = await Promise.all(found.map((p) => p.load()));
   expect(pngs.map(Boolean)).toEqual([false, true, false]);
   expect(asked.sort()).toEqual([at(1), at(2)]);
@@ -199,7 +202,7 @@ test("a cover's words name each piece in the order its picture is sent, and noth
 });
 
 test("four pieces at most go on a cover, and the ones a player names are among them", () => {
-  const all = ["Ant", "Bee", "Cat", "Dog", "Emu"].map((name) => ({ name }));
-  expect(forCover(all, "").map((p) => p.name)).toEqual(["Ant", "Bee", "Cat", "Dog"]);
-  expect(forCover(all, "the emu jumps over everybody").map((p) => p.name)).toEqual(["Emu", "Ant", "Bee", "Cat"]);
+  const all = ["Ant", "Bee", "Cat", "Dog", "Emu"].map((name) => ({ name, there: name !== "Bee" }));
+  expect(forCover(all, "").map((p) => p.name)).toEqual(["Ant", "Cat", "Dog", "Emu"]);
+  expect(forCover(all, "the bee flies over the emu").map((p) => p.name)).toEqual(["Bee", "Emu", "Ant", "Cat"]);
 });

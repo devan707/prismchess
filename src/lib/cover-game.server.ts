@@ -2,10 +2,10 @@
 import type { Design } from "@/game/types";
 import { ON_COVER, type CoverGame } from "@/lib/drawing.server";
 
-/** The ones the player names come first, then the ones there are most of. */
-export function forCover<T extends { name: string }>(pieces: T[], words: string): T[] {
+/** The ones the player names come first, also when they only turn up later in the game. */
+export function forCover<T extends { name: string; there: boolean }>(pieces: T[], words: string): T[] {
   const said = words.toLowerCase(), named = (p: T) => said.includes(p.name.toLowerCase());
-  return [...pieces.filter(named), ...pieces.filter((p) => !named(p))].slice(0, ON_COVER);
+  return [...pieces.filter(named), ...pieces.filter((p) => p.there && !named(p))].slice(0, ON_COVER);
 }
 
 /** Null when it isn't theirs. */
