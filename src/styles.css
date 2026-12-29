@@ -98,6 +98,7 @@
   --piece-tile: oklch(0.46 0.03 265);
   /* A heart someone gave: the rose of the prism light. */
   --heart: oklch(0.78 0.13 12);
+  --keeper: oklch(0.86 0.13 88);
 
   /* A hazy pastel light along the top edge of a panel. */
   --panel-light:
@@ -148,6 +149,7 @@
   color-scheme: light;
   --maker-word: oklch(0.45 0.13 55);
   --heart: oklch(0.56 0.19 12);
+  --keeper: oklch(0.79 0.16 78);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
   --card: oklch(0.985 0.005 90 / 0.85);
@@ -765,4 +767,25 @@
   54% { transform: translate(calc(var(--bit-x) * .85), calc(var(--bit-y) * .85)) rotate(calc(var(--bit-turn) * .95)); opacity: 1; animation-timing-function: ease-in; }
   64% { transform: translate(var(--bit-x), var(--bit-y)) rotate(var(--bit-turn)); opacity: 1; }
   100% { transform: translate(var(--bit-x), var(--bit-y)) rotate(var(--bit-turn)); opacity: 0; }
+}
+
+/* A Light keeper's light, around their round picture: soft, brighter, and with rays. It grows with the picture. */
+[data-light] { position: relative; isolation: isolate; }
+[data-light]::before, [data-light="3"]::after {
+  content: ""; position: absolute; z-index: -1; border-radius: 9999px; pointer-events: none;
+}
+[data-light="1"]::before {
+  inset: -14%;
+  background: radial-gradient(closest-side, var(--keeper) 76%, color-mix(in oklab, var(--keeper) 35%, transparent) 84%, transparent);
+  opacity: .7;
+}
+[data-light="2"]::before, [data-light="3"]::before {
+  inset: -26%;
+  background: radial-gradient(closest-side, var(--keeper) 70%, color-mix(in oklab, var(--keeper) 50%, transparent) 78%, transparent);
+}
+[data-light="3"]::after {
+  inset: -42%;
+  background: repeating-conic-gradient(from -4deg, var(--keeper) 0 8deg, transparent 8deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 60%, transparent 98%);
+  mask: radial-gradient(closest-side, #000 60%, transparent 98%);
 }

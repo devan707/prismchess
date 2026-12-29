@@ -134,7 +134,7 @@ export function GiftGiven({ item: { by, shards, weekly, at } }: { item: Extract<
       <div className="flex items-center gap-3 pb-1">
         <img src={sharedChest} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 shrink-0" />
         <p className="min-w-0 break-words text-sm">
-          <strong>{by.display_name || by.username}</strong> added {count(shards)} shards{weekly && ", and will every week"}. That's {count(drawings(shards))} drawings for all of us.
+          <strong>{by.display_name || by.username}</strong> {weekly ? "gives" : "gave"} {count(shards)} shards{weekly && " every week"}. That's {count(drawings(shards))} drawings for everyone.
         </p>
       </div>
     </Auto>

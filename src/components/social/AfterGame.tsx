@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare } from "@/components/icons";
+import { LitFace } from "@/components/give/Lit";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { RateGame } from "@/components/social/RateGame";
 import { HeartButton } from "@/components/social/SocialRow";
@@ -55,9 +56,9 @@ function Shown({ it, tapped, skip, onDone, className }: { it: GameOver; tapped?:
       {it.score && <RateGame post={post} rated={it.rated} score={it.score} comments={it.off ? null : comments} maker={post.kind === "game"} tapped={tapped} skip={skip} onDone={onDone} />}
       {latest && (
         <div className="flex items-start gap-2.5 rounded-lg bg-muted/50 p-2.5 text-left">
-          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs">
+          <LitFace name={latest.author?.username} className="h-8 w-8 text-xs">
             <AvatarFace avatar={latest.author?.avatar} name={latest.author ? name : null} />
-          </span>
+          </LitFace>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="truncate text-sm font-medium text-foreground">{name}</span>
