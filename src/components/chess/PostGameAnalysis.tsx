@@ -379,6 +379,7 @@ function CoachBar({ input, onInput, loading, begun, hint, onStart, onSend }: {
         </Button>
       </div>
       {paid.note && <p className="text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+      {paid.more}
       {paid.sheet}
     </div>
   );

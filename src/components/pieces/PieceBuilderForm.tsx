@@ -42,7 +42,7 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { askLine, FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
+import { FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
@@ -50,6 +50,7 @@ import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
 import { ShowWish } from "./maker/AskedHim";
+import { AskPrice } from "./maker/AskPrice";
 import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing } from "./maker/Drawing";
 import { settleLost } from "./maker/usePaidDrawing";
@@ -673,7 +674,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one needs no account.")
-    : said?.fix ? FIX_FREE : chest ? askLine(chest) : undefined;
+    : said?.fix ? FIX_FREE : chest ? <AskPrice chest={chest} /> : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
     <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
