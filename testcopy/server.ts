@@ -195,6 +195,13 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(async (input: any, init?: any) => {
   if (!String(input?.url ?? input).startsWith("https://ai.gateway.lovable.dev/")) return realFetch(input, init);
   if (isReal(String(init?.body ?? ""))) return real(realFetch, String(init!.body), init?.signal);
+  if (/\/v1\/images\/(generations|edits)$/.test(String(input?.url ?? input))) {
+    const asked = String(init?.body ?? "");
+    console.log("DRAW", asked.slice(-900));
+    const n = asked.includes("clearly different") ? "rainDw" : "glassDw";
+    await new Promise((r) => setTimeout(r, 4000));
+    return Response.json({ data: [{ b64_json: Buffer.from(await Bun.file(`${import.meta.dir}/drawn/${n}.webp`).arrayBuffer()).toString("base64") }] });
+  }
   // Nothing is really drawn here: two pictures made beforehand stand in, whatever is asked for.
   if (String(init?.body ?? "").includes('"modalities":["image"')) {
     const n = String(init.body).includes("clearly different") ? "rainDw" : "glassDw";
