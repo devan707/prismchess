@@ -96,6 +96,11 @@ function PrivacyPage() {
             request logs used for security, abuse prevention, and debugging.
           </li>
           <li>
+            <strong>Gifts:</strong> if you give to the community chest, how much, when, whether
+            it&rsquo;s weekly, and Stripe&rsquo;s number for the payment. We never see your card. Your name
+            shows in the community feed only if you tick that.
+          </li>
+          <li>
             <strong>Support messages:</strong> what you write in the support form, and the
             email address you give if you want a reply. If you write without an account, your
             device keeps a random key, so only that device can show you the answer.
@@ -162,6 +167,11 @@ function PrivacyPage() {
             words and the piece go to an AI service reached through Lovable. We don&rsquo;t send
             your name or anything about your account. If you tell him he got it right or wrong,
             we keep what you asked for and what he made, without your name, for up to 180 days, to make him better.
+          </li>
+          <li>
+            <strong>Payments:</strong> Stripe, only when you give to the community chest. We send it your
+            account email, your player number, and the amount. What you type on its page goes to
+            Stripe under its own privacy policy.
           </li>
           <li>
             <strong>Videos:</strong> a post can hold a YouTube video, and Home can play our
