@@ -1,10 +1,10 @@
 import type { Board, Color, GameState, Leap, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { SIDEWAYS, cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart, squareEq } from "./board";
 import { counts, movesPer, otherSide } from "./game-rules";
-import { compileOption } from "./customMovement";
+import { compileOption, type MoveOption } from "./customMovement";
 import {
-  abilitiesOf, canBeBrought, canTeam, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, POWERS, powerPieces,
-  readyAt, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
+  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, POWERS, powerPieces,
+  readyAt, rested, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -1004,14 +1004,9 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     if (promos.length && onFarSide(board, to, piece.color)) for (const promotion of promos) moves.push({ from, to, piece, captured, promotion, ...more });
     else moves.push({ from, to, piece, captured, ...more });
   };
-  if (def.options && def.options.length > 0) {
-    const onStartingSquare = !state.history.some(
-      (m) =>
-        (m.from && m.from.r === from.r && m.from.c === from.c) ||
-        (m.to.r === from.r && m.to.c === from.c),
-    );
-    const seen = new Set<string>(); // dedupe across overlapping options
-    for (const opt of def.options) {
+  const seen = new Set<string>(); // dedupe across overlapping options
+  const goWays = (options: MoveOption[], onStartingSquare: boolean, more?: Partial<Move>) => {
+    for (const opt of options) {
       if (opt.condition === "from-starting-square" && !onStartingSquare) continue;
       const compiled = compileOption(opt);
       if (compiled.error) continue;
@@ -1021,18 +1016,24 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       for (const t of targets) {
         const k = `${t.r},${t.c}`;
         if (t.takes) {
-          if (!seen.has(`${k}|j`)) push({ r: t.r, c: t.c }, board[t.takes.r][t.takes.c], { kind: "jumpTake", epCapture: t.takes });
+          if (!seen.has(`${k}|j`)) push({ r: t.r, c: t.c }, board[t.takes.r][t.takes.c], { kind: "jumpTake", epCapture: t.takes, ...more });
           seen.add(`${k}|j`);
           continue;
         }
+        if (seen.has(k)) continue;
+        seen.add(k);
         const occ = board[t.r][t.c];
-        const isCap = !!occ && occ.color !== piece.color;
-        const sig = `${k}|${isCap ? "c" : "m"}`;
-        if (seen.has(sig)) continue;
-        seen.add(sig);
-        push(t, isCap ? occ : null);
+        push(t, occ && occ.color !== piece.color ? occ : null, more);
       }
     }
+  };
+  if (def.options && def.options.length > 0) {
+    const onStartingSquare = !state.history.some(
+      (m) =>
+        (m.from && m.from.r === from.r && m.from.c === from.c) ||
+        (m.to.r === from.r && m.to.c === from.c),
+    );
+    goWays(def.options, onStartingSquare);
   } else if (def.movement || def.capture) {
     const moveSpec = turnedToFace(def.movement ?? {}, def, piece.color, wide);
     const captureSpec = def.capture ? turnedToFace(def.capture, def, piece.color, wide) : moveSpec;
@@ -1051,7 +1052,10 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
         push(t, occ);
       }
     }
+    for (const m of moves) seen.add(`${m.to.r},${m.to.c}`);
   }
+  // The ways that rest, where it can't go without them.
+  for (const { p, i } of dashesOf(def)) if (rested(piece, i)) goWays(p.options!, false, { ability: i, rest: restAfter(p, waitAt(piece, i)) });
 
   addShots(state, from, piece, def, moves);
 
@@ -1273,10 +1277,20 @@ function leftBehind(state: GameState, m: Move, after: Board): Move["leaves"] {
     const def = state.registry[piece.id], id = !piece.raisedOnce && !def?.royal && powerPieces(def, traitOf(def, "leave") ?? { does: "door", reach: "next", every: 1 })?.[0];
     if (!id || !canBeBrought(state.registry[id])) continue;
     const [left, right, back, ahead, ...corners] = aroundFor(piece.color, boardIsWide(state.board));
+    const free = (sq: Square) => after[sq.r]?.[sq.c] === null && !out.some((x) => same(x.square, sq)) && !stuckAt(state, id, sq, piece.color);
+    const put = (at: Square) => out.push({ square: at, piece: { id, color: piece.color, raisedOnce: true } });
+    const all = traitOf(def, "leave")!;
+    if (all.each) {
+      for (const k of aroundPlaces(all.dir)!) {
+        const at = plus(square, aroundFor(piece.color, boardIsWide(state.board))[k]);
+        if (free(at)) put(at);
+      }
+      continue;
+    }
     const spot = [{ dr: 0, dc: 0 }, back, corners[0], corners[1], left, right, corners[2], corners[3], ahead]
       .map((o) => plus(square, o))
-      .find((sq) => after[sq.r]?.[sq.c] === null && !out.some((x) => same(x.square, sq)) && !stuckAt(state, id, sq, piece.color));
-    if (spot) out.push({ square: spot, piece: { id, color: piece.color, raisedOnce: true } });
+      .find(free);
+    if (spot) put(spot);
   }
   return out.length ? out : undefined;
 }
@@ -1472,12 +1486,13 @@ function moveOnBoard(board: Board, move: Move): Board {
   }
   if (move.kind === "powerReturn" || move.kind === "powerSummon") {
     // The piece with the power stays where it is.
-    b[move.to.r][move.to.c] = { id: move.resurrectPieceId!, color: move.piece.color, ...(move.gifted ? {} : { raisedOnce: true }) };
+    for (const { r, c } of [move.to, ...(move.more ?? [])]) b[r][c] = { id: move.resurrectPieceId!, color: move.piece.color, ...(move.gifted ? {} : { raisedOnce: true }) };
     return b;
   }
   if (move.kind === "bite") {
     const half = move.captured!.id === "J" ? juggHalfAt(b, move.to, move.captured!.color) : mirrorTwinAt(b, move.to, move.captured);
     if (half) b[half.r][half.c] = null;
+    if (move.rest !== undefined && move.from) b[move.from.r][move.from.c] = withWaitAt(b[move.from.r][move.from.c]!, move.ability!, move.rest);
     b[move.to.r][move.to.c] = { id: move.resurrectPieceId!, color: move.piece.color, raisedOnce: true };
     return b;
   }
@@ -1642,7 +1657,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   if (move.from) {
     b[move.from.r][move.from.c] = null;
   }
-  let piece: Piece = move.piece;
+  let piece: Piece = move.rest !== undefined ? withWaitAt(move.piece, move.ability!, move.rest) : move.piece;
   if (move.shapeshiftTo) {
     piece = { id: move.shapeshiftTo, color: move.piece.color, ...shieldOf(move.piece) };
   } else if (move.promotion) {
@@ -1808,10 +1823,18 @@ function hasWaiting(state: GameState): boolean {
   return on;
 }
 
+const BRINGS = new Set<Move["kind"]>(["powerReturn", "powerSummon", "powerTurn", "necroRaise", "bite"]);
+/** What a way that rests waits once it's used, with the turn it is used in still to be counted. */
+const restAfter = (p: Power, was: number) => { const used = usedOf(p, was); return used < 0 ? used : used + 1; };
+
 /** Its pieces wait one turn less once a turn of the mover's is over, and a used ability starts
  *  waiting. Mutates `board`, which is the position after the move and before the Prism. */
 function countTurn(state: GameState, move: Move, board: Board, over: boolean): void {
-  if (move.gifted) board[move.to.r][move.to.c] = freshPiece(board[move.to.r][move.to.c]!, state.registry[move.resurrectPieceId!]);
+  // What comes into play has its own rests to start with, if any.
+  for (const { r, c } of [...(BRINGS.has(move.kind) ? [move.to, ...(move.more ?? [])] : []), ...(move.leaves ?? []).map((x) => x.square)]) {
+    const p = board[r][c];
+    if (p) board[r][c] = freshPiece(p, state.registry[p.id]);
+  }
   if (over)
     board.forEach((row, r) =>
       row.forEach((p, c) => {
@@ -2269,6 +2292,13 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
   const ids = !brings ? [] : [...new Set(does === "return" ? lostPieces(state, turn).map((p) => p.id) : named)]
     .filter((id) => canBeBrought(registry[id]) && (!named || named.includes(id)));
   if (brings && !ids.length) return [];
+  if (power.each && does === "summon") {
+    const around = aroundPlaces(power.dir)!.map((k) => plus(from, aroundFor(turn, boardIsWide(board))[k]));
+    return ids.flatMap((id) => {
+      const [to, ...more] = around.filter((sq) => board[sq.r]?.[sq.c] === null && !stuck(id, sq));
+      return to ? [{ ...base, to, resurrectPieceId: id, ...(more.length ? { more } : {}), ...(power.gifts ? { gifted: true as const } : {}) }] : [];
+    });
+  }
   const out: Move[] = [];
   board.forEach((row, r) =>
     row.forEach((there, c) => {
@@ -2467,6 +2497,7 @@ function prismExposes(state: GameState, m: Move): boolean {
   if (!hasPrism(state)) return false;
   const exposed = (over: boolean) => {
     const board = applyMoveToBoard(state.board, m);
+    if (hasWaiting(state)) countTurn(state, m, board, over);
     // Nothing changed sides, so the position is the one that was already checked.
     if (!applyPrismFlips(board, m, state.registry, over)) return false;
     return inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, m] }, state.turn);
