@@ -139,7 +139,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     const was = latest.current, asking = was.asks?.[0];
     // An answer in their own words is about what he asked.
     const { game, said, asks, past, told } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about }, was.past);
-    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, log: was.said?.log } : {}) }, ...(told ? { past } : {}) }); return; }
+    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, ...(told ? {} : { log: was.said?.log }) } : {}) }, ...(told ? { past } : {}) }); return; }
     const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, past, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
     if (!here.current) {
       // They left the page. It goes where they'd look for it, unless that has changed meanwhile.

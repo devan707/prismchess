@@ -405,7 +405,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           if (res.chest) { setChest(res.chest); community = res.chest.community; }
           say = res.ok ? res.say : undefined;
           // Only a question. The piece stays as it is, and so does the way back.
-          if (res.ok && !res.spell) return heSays({ you: text, title: "", line: say, ...(asks.length ? { asks, log: said?.log } : {}) }, asks, remember(past, { you: text, he: say ?? "" }));
+          if (res.ok && !res.spell) return heSays({ you: text, title: "", line: say, ...(asks.length ? { asks } : {}) }, asks, remember(past, { you: text, he: say ?? "" }));
           if (res.ok) { spell = res.spell; his = true; } else not = res.why;
         } catch { /* The plain reader has a go. */ }
         spell ??= readWish(text, was);

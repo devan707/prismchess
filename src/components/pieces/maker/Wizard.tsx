@@ -150,7 +150,7 @@ export function Speech({ said, earlier, onAnswer, onEnough, onUndo, onDraw, onAs
   const now = onAnswer && said.asks?.[0];
   const [all, setAll] = useState(false);
   // The last one is what's shown below, unless he has said something else since.
-  const turns = (earlier ?? []).filter((t) => t.he), old = turns.at(-1)?.you === said.you ? turns.slice(0, -1) : turns;
+  const turns = (earlier ?? []).filter((t) => t.he), last = turns.at(-1)?.you.replace(/…$/, ""), old = said.you && last && (said.you.startsWith(last) || last.endsWith(said.you)) ? turns.slice(0, -1) : turns;
   const more = !!((said.missing && onAsk) || (said.draw && onDraw));
   const question = now && <p className={cn("text-base font-semibold leading-snug", more ? "pt-1" : "mt-1")}>{now.q}</p>;
   return (
