@@ -50,7 +50,7 @@ export async function isModerator(userId: string): Promise<boolean> {
   return (data ?? []).some((r) => r.role === "admin" || r.role === "moderator");
 }
 
-async function fileAt(path: string): Promise<Uint8Array | null> {
+export async function fileAt(path: string): Promise<Uint8Array | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin.storage.from(ART_BUCKET).download(path);
   return data ? new Uint8Array(await data.arrayBuffer()) : null;
