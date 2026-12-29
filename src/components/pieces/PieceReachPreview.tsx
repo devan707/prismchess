@@ -1,9 +1,11 @@
 import { useId, useMemo, type CSSProperties } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
-import { FirstMoveMark, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, ShootMark } from "@/components/chess/MoveMarks";
+import { FirstMoveMark, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
 import { squareStyle, useLooks } from "@/looks/context";
 import { cn } from "@/lib/utils";
+import { often } from "@/game/explain";
+import { dashesOf } from "@/game/powers";
 import { reachOf, sizeFor, type Slide } from "./reach";
 
 interface Props {
@@ -137,6 +139,8 @@ const NO_OPTIONS: MoveOption[] = [];
 function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size"> & { least: number; tiny?: boolean }) {
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? NO_OPTIONS;
+  // Ways it can only go now and then.
+  const resting = useMemo(() => (options ? NO_OPTIONS : dashesOf(def).flatMap(({ p }) => p.options!)), [def, options]);
   const special = useMemo(() => specsForSpecial(def), [def]);
   const effRanged: MovementSpec | undefined =
     rangedSpec ?? def?.rangedCapture?.spec ?? special?.ranged;
@@ -148,12 +152,12 @@ function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size">
 
   return useMemo(() => {
     const at = (most: number) => {
-      const size = sizeFor([...effOptions.map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, most, tiny);
-      return { size, center: Math.floor(size / 2), ...reachOf({ options: effOptions, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size) };
+      const size = sizeFor([...[...effOptions, ...resting].map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, most, tiny);
+      return { size, center: Math.floor(size / 2), ...reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size) };
     };
     const small = tiny ? at(TINY) : undefined;
     return small && small.map.size + small.shots.size > 0 ? small : at(LARGEST);
-  }, [effOptions, legacyMovement, legacyCapture, effRanged, least, tiny]);
+  }, [effOptions, resting, legacyMovement, legacyCapture, effRanged, least, tiny]);
 }
 
 /** The lines a piece slides along: off the edge where it goes on past the picture, else to the middle
@@ -174,7 +178,7 @@ function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: num
 /** How a piece moves, the size of a thumbnail: the same marks and colors as the big picture, without
  *  words. Nothing for a piece that never moves, or can't be drawn. */
 export function TinyReach({ def, className }: { def: PieceDef; className?: string }) {
-  const { size, center, map, shots, slides, conditional, error } = useReach({ def, least: 7, tiny: true });
+  const { size, center, map, shots, slides, conditional, rests, error } = useReach({ def, least: 7, tiny: true });
   const { board: theme } = useLooks();
   const id = useId();
   if (error || map.size + shots.size === 0) return null;
@@ -200,7 +204,7 @@ export function TinyReach({ def, className }: { def: PieceDef; className?: strin
         const kind = map.get(key)!, color = MARK_COLOR[kind];
         return kind === "capture"
           ? <circle key={key} {...at} r={0.3} fill="none" stroke={color} strokeWidth={0.18} />
-          : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
+          : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) || rests.has(key) ? 0.5 : 1} />;
       })}
       {places(shots).map(({ key, ...at }) => (
         <g key={key} fill="none">
@@ -214,7 +218,9 @@ export function TinyReach({ def, className }: { def: PieceDef; className?: strin
 }
 
 export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }: Props) {
-  const { size, center, map, shots, slides, conditional, error } = useReach({ def, options, rangedSpec, least });
+  const { size, center, map, shots, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
+  // The key says how often it can go the ways that rest.
+  const rest = new Set((options ? [] : dashesOf(def)).map(({ p }) => often(p)));
   const { board: theme } = useLooks();
   const used = new Set<string>([...map.values(), ...(shots.size ? ["shoot"] : [])]);
 
@@ -247,6 +253,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
                   {shot && <ShootMark walks={kind === "capture" ? undefined : kind} className="absolute inset-0 z-[2] m-auto h-[70%] w-[70%]" />}
                   {kind && (!shot || kind === "capture") && <MoveMark kind={kind} />}
                   {kind && conditional.has(key) && <FirstMoveMark />}
+                  {rests.has(key) && <RestMark />}
                 </>
               )}
             </div>
@@ -270,6 +277,9 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
           )}
           {conditional.size > 0 && (
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
+          )}
+          {rests.size > 0 && (
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c) => c.toUpperCase())}</li>
           )}
         </ul>
       )}

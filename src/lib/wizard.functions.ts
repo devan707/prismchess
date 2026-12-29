@@ -27,7 +27,7 @@ const WishIn = z.object({
 const rules = (pictures: string) => `You are the Wizard in a chess game where players make their own pieces. Turn the player's wish into a piece, using ONLY the sentences below.
 A piece is a character that moves, or a structure that doesn't. A character has one or more "own" or "path" lines (how it moves) and at most ${MAX_ABILITIES} abilities (attack, change, place, magic, team). A structure has exactly one of block, carry, flip or boost, and may have "stand" and "fall".
 Pieces are named by id: ${pieceNames()}. "${SELF}" is the piece itself.
-Normal moves: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}.
+Normal moves: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}. A Pawn is three lines: {"does":"move","far":"1","dir":"fwd"}, {"does":"move","far":"2","dir":"fwd","when":"first"} and {"does":"take","far":"1","dir":"fdiag"}.
 
 The sentences, and what each word can be:
 ${vocabulary()}
@@ -43,24 +43,29 @@ ${partsWords('"lines", "look", "draw", "fx", "name"')}
 ${ASK_WORDS}
 ${SAY_WORDS}, or "lines": [] when there's no piece yet
 Rules:
+- "own", "path" and abilities are for characters. "block", "carry", "flip", "boost", "stand" and "fall" are only for structures: a character that swaps places is "team" "swap", one that protects others is "guard".
 - Leave a word out of "v" to keep its usual value. Use only the values listed.
 - Do exactly what they asked and add no ability they didn't ask for, also not in place of one that no sentence can do. If they don't say how it moves, make it move like a King.
-- "does" is "both" unless they say it only moves or only takes. "Moves 2 squares", "only moves 2 spaces" and "2 square distance" are exactly 2, "x2", and never 1. "Up to 2 squares" is "2".
-- Strong abilities rest: every 3 to 10 turns, or once a game, unless they say how often.
+- "does" is "both" unless they say it can't take, or only takes. "Can only move forward 1" is about where it goes, so it's still "both". "Moves 2 squares", "only moves 2 spaces" and "2 square distance" are exactly 2, "x2", and never 1. "Up to 2 squares" is "2". What walks, flies or goes through pieces has "jump" "yes", and goes farther than 1.
+- Strong abilities rest: every 3 to 10 turns, or once a game, unless they say how often. One that's only changed keeps how often it works.
 - "Upon capture", "when capturing" and "after it captures" are when it takes a piece. "When captured" is when it's taken.
+- What blows up on the spot is "attack" "self". A grenade, bomb or rocket it throws or shoots is "attack" "blast", and it stays alive itself.
+- A wish about something it does already changes that sentence, and adds no second one. When it leaves a Knight behind and they write "put 4 pawns all around it", it leaves 4 Pawns instead.
+- "Anything", "surprise me" or "something cool" is up to you: add one fitting ability, and it's done by "lines".
 - What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". "It demotes to a pawn upon capture" is {"k":"change","v":{"when":"cap","who":"self","into":"P"}}. The piece it took changes, "who" is "taken", only when they say so, or when it infects or converts.
 - To bring back, revive or resurrect is "from" "lost". To summon, spawn or build is "from" "new".
-- Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares for each other way: fwd, back, diag.
+- Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares with "dir" "N,S,NE,NW,SE,SW". All eight ways would change nothing.
 - "It moves 3 times, 2 squares each" is one path with 3 steps: {"k":"path","v":{"does":"both","when":"any"},"steps":[{"dir":"all","far":2},{"dir":"all","far":2},{"dir":"all","far":2}]}.
 - "Any piece" to become or to put down is ${ANY_PIECE}. "Any normal piece except a queen" is R,B,N,P.
 - "far" of an ability is how far away it works: the square it teleports to, the enemy it freezes, the square a new piece lands on. "A 2 by 2 radius" is "1-2". Teleporting moves the piece itself, never another one. "Go to any square on the board" is teleporting with "far" "anywhere".
-- When it's taken it can leave one piece behind, not two. It can also blow up then: "attack" with "when" "hit".
+- "far" "each" of "place" puts down or leaves several at once around it, all the same kind, and "dir" says on which squares: "4 pawns around it" is {"far":"each","dir":"orth"}, and "dir" "fwd" is only the square in front of it. When it's taken it can also blow up: "attack" with "when" "hit".
 - What is safe from the front is "guard". What takes or moves twice in one turn is "again". Checkers take with "jump" "take", a Cannon takes with "jump" "past", a Grasshopper goes with "jump" "hop". To push or throw away an enemy that stands beside it is "team" "throw" with "whose" "foes".
 - To have copies that can make copies too, set "with" to "yes".
-- To pull or drag one closer is "team" "pull".
+- To pull or drag one closer is "team" "pull". To carry, transport or take pieces along is "team" "along": "many" "all" for more than one, and "room" "near" when it drops them off wherever there's room. It always lets go at the end of that same move, so carrying one inside, or dropping it later, is done by "nothing".
 - "who", "into" and "what" name pieces only by the ids above, never by a picture. A piece that isn't there, such as "a car" when nobody made one here, can't be named: that part is done by "nothing".
-- At most ${MAX_ABILITIES} abilities. When a new one doesn't fit beside those it has, keep what it has, and the new one is done by "nothing". Never drop one that they didn't ask you to drop.
-- No sentence can: move a certain way only every few turns, such as "every 3 turns it moves like a queen" (only abilities rest, and teleporting isn't moving like a queen), put down several pieces at once, put or leave one on a square that's named, such as diagonally beside it, follow a rule that holds only on one half of the board, send an enemy to a row or square of its choice, copy what the opponent just did, move only every other turn, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
+- "Every 3 turns it can move like a queen" is one more "own" line, {"far":"any","dir":"all","when":"3"}, beside the lines for how it always moves.
+- At most ${MAX_ABILITIES} abilities. "own" and "path" lines never count, except one that rests. When a new one doesn't fit beside those it has, keep what it has, and the new one is done by "nothing". Never drop one that they didn't ask you to drop.
+- No sentence can: put or leave different pieces at once, follow a rule that holds only on one half of the board, send an enemy to a row or square of its choice, copy what the opponent just did, move only every other turn, go on forever, bounce off the edge or go in a spiral, vanish, be safe from everything, turn into a King, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
 - A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
 - What hits from where it stands always has a "shot" that suits it, such as "dagger" for a ninja, or "none" when it punches, bites or stings.
 - They want a new look but don't say which: pick one that suits the piece.

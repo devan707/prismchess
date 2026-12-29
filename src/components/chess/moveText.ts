@@ -87,7 +87,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   } else if (raises) {
     did = "raise";
     others = m.resurrectPieceId ? [{ id: m.resurrectPieceId, color: mine, undead: !!m.resurrectOriginalOwner && m.resurrectOriginalOwner !== mine }] : [];
-    what = `${from} ${power ? `uses its power to ${POWERS[power].verb}` : "raises"} ${m.resurrectPieceId ? name(m.resurrectPieceId) : "a piece"} on ${to}`;
+    what = `${from} ${power ? `uses its power to ${POWERS[power].verb}` : "raises"} ${m.resurrectPieceId ? name(m.resurrectPieceId) : "a piece"} on ${list([m.to, ...(m.more ?? [])].map((q) => fileRank(q.c, q.r)))}`;
   } else if (taken.length) {
     // A pair takes on two squares, and a charge along the way.
     what = `${from} takes ${list(taken.map((p) => name(p.id)))}${taken.length > 1 ? `, to ${to}` : ` on ${to}`}`;
@@ -99,7 +99,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
   else if (m.shapeshiftTo && state.registry[m.piece.id]?.special !== "shapeshifter") what += `, and turns into a ${name(m.shapeshiftTo)}`;
   if (m.mate && m.kind !== "teamCastle" && m.kind !== "teamThrow") what += `, and the piece from ${fileRank(m.mate.from.c, m.mate.from.r)} goes along to ${fileRank(m.mate.to.c, m.mate.to.r)}`;
-  for (const { square, piece } of m.leaves ?? []) what += `, and ${name(piece.id)} is left on ${fileRank(square.c, square.r)}`;
+  if (m.leaves?.length) what += `, and ${name(m.leaves[0].piece.id)} is left on ${list(m.leaves.map(({ square }) => fileRank(square.c, square.r)))}`;
   const wentTo = did === "go" || did === "put" || did === "take";
   const turned = m.turned?.map(({ piece, square }) => ({
     piece,
