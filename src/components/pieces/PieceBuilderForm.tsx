@@ -29,7 +29,8 @@ import {
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
 import { readWish, type Spell } from "@/game/wish";
-import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
+import { getMyArt, removeArt, uploadArt } from "@/lib/art.functions";
+import { playerNote } from "@/lib/picture-verdict";
 import { getAccountUser } from "@/lib/guest";
 import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, savePieceDraft, textToPicture, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
@@ -170,7 +171,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     const blob = draft?.picture ? textToPicture(draft.picture) : null;
     return blob && { blob, url: URL.createObjectURL(blob) };
   });
-  const [artStatus, setArtStatus] = useState<ArtStatus | null>(null);
+  const [artStatus, setArtStatus] = useState<Awaited<ReturnType<typeof getMyArt>>>(null);
   const [saving, setSaving] = useState(false);
   const save = useServerFn(savePiece);
   const update = useServerFn(updatePiece);
@@ -186,7 +187,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     // Also lets this browser see the maker's own picture while it waits.
     myArt({ data: { kind: "piece", targetId: editId } }).then((a) => {
       if (!a) return;
-      setArtStatus(a.status);
+      setArtStatus(a);
       setKept((k) => k && a.url);
     }).catch(() => {});
   }, [editId, hasUploadedImage, myArt]);
@@ -418,11 +419,13 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         const fd = new FormData();
         fd.set("kind", "piece");
         fd.set("targetId", row.id);
+        fd.set("own", "yes"); // ticked in the editor, or drawn by the game
         fd.set("file", art.blob, "piece.png");
         try {
           const res = await uploadPicture({ data: fd });
           made.imageUrl = res.url;
           waiting = res.status === "pending";
+          if (res.status === "rejected") toast.error(`Your piece is saved. ${playerNote("rejected", res.why)}`);
         } catch (e) {
           // The piece itself is safe, so say what is missing instead of failing it all.
           toast.error(`Your piece is saved, but the picture isn't. ${e instanceof Error ? e.message : ""}`);
@@ -692,7 +695,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
                 <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have it drawn</Button>
                 {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
               </div>
-              {picture && !art && <ArtStatusNote status={artStatus} />}
+              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} />}
               {drawOpen && <Drawing
               key={drawing}
               words={drawing}

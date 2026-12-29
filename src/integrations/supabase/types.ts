@@ -205,38 +205,59 @@ export type Database = {
         Row: {
           bytes: number | null
           created_at: string
+          failed_checks: number
           id: string
           kind: string
+          looks_like: string | null
+          next_check_at: string | null
           owner_id: string
           path: string
           reviewed_at: string | null
           reviewed_by: string | null
+          second_look_at: string | null
           status: string
           target_id: string
+          verdict: string | null
+          verdict_kind: string | null
+          verdict_reason: string | null
         }
         Insert: {
           bytes?: number | null
           created_at?: string
+          failed_checks?: number
           id?: string
           kind: string
+          looks_like?: string | null
+          next_check_at?: string | null
           owner_id: string
           path: string
           reviewed_at?: string | null
           reviewed_by?: string | null
+          second_look_at?: string | null
           status?: string
           target_id: string
+          verdict?: string | null
+          verdict_kind?: string | null
+          verdict_reason?: string | null
         }
         Update: {
           bytes?: number | null
           created_at?: string
+          failed_checks?: number
           id?: string
           kind?: string
+          looks_like?: string | null
+          next_check_at?: string | null
           owner_id?: string
           path?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
+          second_look_at?: string | null
           status?: string
           target_id?: string
+          verdict?: string | null
+          verdict_kind?: string | null
+          verdict_reason?: string | null
         }
         Relationships: []
       }

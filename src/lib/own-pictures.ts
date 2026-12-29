@@ -4,6 +4,7 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import type { Design } from "@/game/types";
 import { uploadArt } from "@/lib/art.functions";
 import { getAccountUser } from "@/lib/guest";
+import { playerNote } from "@/lib/picture-verdict";
 import type { PieceLook } from "@/looks/types";
 
 /**
@@ -79,10 +80,12 @@ export function useSendPictures() {
         if (!blob) throw new Error("We couldn't read that picture.");
         const form = new FormData();
         form.set("kind", "look");
+        form.set("own", "yes"); // ticked in the editor
         form.set("file", blob, "look.png");
         const res = await upload({ data: form });
         next[id] = { from: "upload", white: res.url };
         waiting ||= res.status === "pending";
+        if (res.status === "rejected") toast.message(playerNote("rejected", res.why));
         try { localStorage.setItem(SENT, JSON.stringify([[name, res.url], ...sent()].slice(0, KEEP))); } catch { /* full, or private mode */ }
       } catch (e) {
         const piece = PIECE_LIBRARY[id]?.name ?? design.customPieces.find((p) => p.id === id)?.name ?? "piece";

@@ -1,9 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
+import { SecondLook } from "@/components/art/SecondLook";
 import { houseRules } from "@/lib/house-rules";
 
 export const Route = createFileRoute("/house-rules")({
+  // Where "Your picture isn't up" leads.
+  validateSearch: (s: Record<string, unknown>): { picture?: string } =>
+    typeof s.picture === "string" && /^[0-9a-f-]{36}$/.test(s.picture) ? { picture: s.picture } : {},
   head: () => ({
     meta: [
       { title: "House rules · Prism Chess" },
@@ -14,8 +18,10 @@ export const Route = createFileRoute("/house-rules")({
 });
 
 function HouseRules() {
+  const { picture } = Route.useSearch();
   return (
     <AppShell title="House rules" back="/more" width="narrow">
+      {picture && <SecondLook id={picture} />}
       <Card className="space-y-4 p-5 leading-relaxed">
         <ul className="space-y-4">
           {houseRules().map((rule) => (
