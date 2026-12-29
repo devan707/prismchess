@@ -222,3 +222,11 @@ test("magic on everyone in reach, in a player's words", () => {
   expect(says("A priest that shields all my pieces beside it every 5 turns")).toEndWith("it shields itself and every friend for 2 turns, next to it, every 5 turns.");
   expect(says("A witch that freezes an enemy every other turn")).toContain("freezes an enemy");
 });
+
+test("the plain reader takes an ability off only when that's what they say", () => {
+  const was = { structure: false, name: "Car", lines: checkSpell({ name: "Car", lines: [{ k: "own", v: { does: "both", far: "any", dir: "straight" } }, { k: "team", v: { then: "along", who: "Q,R,B,N", room: "near" } }] })!.lines };
+  for (const text of ["Bring all of them, and let those without room get off close by", "Drop them off close by when there's no room", "don't leave anyone behind"])
+    expect([text, readWish(text, was)?.lines.some((l) => l.k === "team") ?? true]).toEqual([text, true]);
+  for (const text of ["drop it", "remove the last ability", "it doesn't carry pieces along", "without carrying anyone along"])
+    expect([text, readWish(text, was)?.lines.some((l) => l.k === "team")]).toEqual([text, false]);
+});
