@@ -4,9 +4,12 @@ import { count, SHARDS } from "@/lib/shards";
 import { cn } from "@/lib/utils";
 
 /** The one chest that all players share: how full it is, and what it's for. */
-export function CommunityChest({ shards, title: Title = "h3", className }: {
+export function CommunityChest({ shards, mine, title: Title = "h3", className }: {
   /** Null until it's known. */
-  shards: number | null; title?: React.ElementType; className?: string;
+  shards: number | null;
+  /** They have a chest of their own. */
+  mine?: boolean;
+  title?: React.ElementType; className?: string;
 }) {
   return (
     <section className={cn("prism-panel rounded-xl border p-4", className)}>
@@ -15,7 +18,7 @@ export function CommunityChest({ shards, title: Title = "h3", className }: {
         <div className="min-w-0 flex-1">
           <Title className="font-display text-xl font-bold leading-tight tracking-normal">Community chest</Title>
           <p className="mt-1 text-[0.95rem] tabular-nums">
-            {shards === null ? "One chest for all players" : <><strong>{count(shards)}</strong> of {count(SHARDS.monday)} shards</>}
+            {shards === null ? "Shards of light" : <><strong>{count(shards)}</strong> of {count(SHARDS.monday)} shards</>}
           </p>
           {shards !== null && <Bar part={shards / SHARDS.monday} label="Shards in the community chest" className="mt-1.5 h-2.5" />}
         </div>
@@ -23,7 +26,7 @@ export function CommunityChest({ shards, title: Title = "h3", className }: {
       <p className="mt-3 text-[0.95rem] text-foreground/85">
         {shards === 0
           ? "It's empty until Monday, so no chest fills up before then. The shards you still have work as always."
-          : "All players share it. It fills up every player's own chest each day, and it's full again every Monday."}
+          : `One chest for all players. It fills ${mine ? "yours" : "each player's own chest"} up every day, and it's full again every Monday.`}
       </p>
     </section>
   );

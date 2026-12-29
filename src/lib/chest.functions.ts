@@ -17,7 +17,10 @@ export const openChest = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ known: z.boolean().optional() }).parse(i ?? {}))
   .handler(async ({ data, context }): Promise<Chest | null> => {
     if (context.claims.is_anonymous) return null;
-    if (data.known) {
+    // A friend who joined from a link, or who brought one, has something coming once the friend has played.
+    const { friendPresents } = await import("@/lib/friends-brought.server");
+    const friends = await friendPresents(context.userId).catch(() => false);
+    if (data.known && !friends) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [{ data: has }, { data: gift }] = await Promise.all([
         supabaseAdmin.from("chests" as never).select("user_id").eq("user_id", context.userId).maybeSingle(),

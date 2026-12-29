@@ -4,7 +4,7 @@ import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.ser
 import { badgeOf } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { askLine, bringsShards, EARLY, fillLine, FIRST_SHARE, FIXES, notNow, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
+import { askLine, bringsShards, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, notNow, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 /** Two gifts and the free fixes. It replaces open_chest. */
@@ -24,6 +24,9 @@ test("the game and the database agree on what a chest holds and what comes into 
   for (const file of [sql, gifts]) expect([...file.matchAll(/\('(dungeon-raid-\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]])).toEqual(RAID_SHARDS.map((r) => [r.badge, r.shards]));
   expect(gifts).toContain(`('${EARLY.badge}', ${EARLY.shards})`);
   expect(gifts).toContain(`'${FIRST_SHARE.what}', ${FIRST_SHARE.shards} WHERE`);
+  expect(gifts).toContain(`'friend-joined', ${FRIEND.shards} FROM`);
+  expect(gifts).toContain(`'friend:' || f.friend, ${FRIEND.shards} FROM`);
+  expect(gifts).toContain(`count(*) < ${FRIEND.month} FROM`);
   expect(gifts).toContain(`fixes BETWEEN 0 AND ${FIXES.each}`);
   expect(gifts).toContain(`fixes < ${FIXES.each}`);
   expect(gifts).toContain(`fixes = ${FIXES.each}`);
@@ -126,7 +129,7 @@ test("a drawing on its way is remembered until it's here", () => {
 test("the page with the prices names everything that takes shards", () => {
   const { ask, drawing, coach, guide, small, picture } = SHARDS;
   expect(PRICES.map((p) => p.n).sort()).toEqual([ask, drawing, coach, guide, small, picture].sort());
-  expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), ...RAID_SHARDS.map((r) => r.shards)]);
+  expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([FIRST_SHARE.shards, FRIEND.shards, ...(Date.now() < EARLY.until ? [EARLY.shards] : []), ...RAID_SHARDS.map((r) => r.shards)]);
   expect(SHARD_REWARDS[0].what).toContain("100");
   expect(askLine({ daily: 90, extra: 6, community: 9 })).toBe("An ask takes 4 of your 96 shards.");
   expect(askLine({ daily: 0, extra: 0, community: 9 })).toBe("An ask takes 4 shards, and you have none left. Your chest fills up tomorrow.");

@@ -72,6 +72,11 @@ function PrivacyPage() {
             and pieces, even without an account.
           </li>
           <li>
+            <strong>Links from friends:</strong> a link that a player shares says which player shared it,
+            as a number and never as a name. Your browser remembers it for 30 days. If you make an account,
+            we keep whose link it was, so that you both get shards. We don&rsquo;t tell them who you are.
+          </li>
+          <li>
             <strong>Guests:</strong> If you play from an invite link without an account, we
             make a temporary guest profile with a made-up name, and keep the game and its
             moves. We delete guest profiles that aren&rsquo;t being used. A game against

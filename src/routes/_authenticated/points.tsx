@@ -53,7 +53,7 @@ function Shards() {
         </div>
       )}
       <p className="px-1 text-sm text-muted-foreground">Shards of light pay for what the AI makes for you. {FREE}</p>
-      {chest && <CommunityChest shards={chest.community} title="h2" />}
+      {chest && <CommunityChest shards={chest.community} mine title="h2" />}
       <section>
         <h2 className="title-section mb-2">How it works</h2>
         <ol className="prism-panel divide-y rounded-xl border">
