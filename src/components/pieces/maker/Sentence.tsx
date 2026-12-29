@@ -150,7 +150,7 @@ function Directions({ ask, value, options, onChange }: { ask: string; value: str
               </button>
             ) : <span key="me" aria-hidden className="flex h-11 w-11 items-center justify-center"><span className="h-2.5 w-2.5 rounded-full bg-foreground" /></span>))}
           </div>
-          <p className="text-sm text-muted-foreground">Tap each way it can go. Up is forward.</p>
+          <p className="text-sm text-muted-foreground">Tap each way you want. Up is forward.</p>
         </div>
       )}
     </div>
@@ -184,7 +184,7 @@ export function TeamPicture({ line, me }: { line: Line; me: PieceDef }) {
   const A = me, B = mate, _ = null;
   const [from, to] = ({
     castle: line.v.where === "beside" ? [[A, B, _, _, _], [_, B, A, _, _]] : [[A, _, _, _, B], [_, B, A, _, _]],
-    along: [[B, A, _, _, _], [_, _, B, A, _]],
+    along: line.v.many === "all" ? [[B, A, B, _, _], [_, _, B, A, B]] : [[B, A, _, _, _], [_, _, B, A, _]],
     swap: [[A, _, _, B, _], [B, _, _, A, _]],
     throw: [[A, B, _, _, _], [A, _, _, _, B]],
     pull: [[A, _, _, _, B], [A, B, _, _, _]],

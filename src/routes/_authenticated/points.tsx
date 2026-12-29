@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Bot, Hammer, Heart, MessageSquare, Play, Swords, type LucideIcon } from "@/components/icons";
+import { Shard, Shards as Amount } from "@/components/levels/Shards";
 import { LevelTag } from "@/components/levels/LevelTag";
 import { AppShell } from "@/components/shell/AppShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -52,7 +53,7 @@ function Shards() {
       {chest && (
         <div className="flex items-center gap-3 px-1">
           <img src={chestPicture(chest.size)} alt="" width={56} height={56} className="h-14 w-14 shrink-0" />
-          <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight">{count(inChest(chest))} shards</b>in your chest now</p>
+          <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight"><Shard className="mr-1.5" />{count(inChest(chest))} shards</b>in your chest now</p>
         </div>
       )}
       {chest && <TwoKinds chest={chest} />}
@@ -84,7 +85,7 @@ function List({ title, rows }: { title: string; rows: { what: string; n?: number
         {rows.map((r) => (
           <li key={r.what} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
             <span className="min-w-0 flex-1">{r.what}{r.line && <span className="block text-xs text-muted-foreground">{r.line}</span>}</span>
-            {r.n !== undefined && <b className="text-base font-semibold tabular-nums">{r.plus && "+"}{r.n}</b>}
+            {r.n !== undefined && <b className="text-base font-semibold"><Amount n={r.n} plus={r.plus} /></b>}
           </li>
         ))}
       </ul>
@@ -119,7 +120,7 @@ function Points() {
           <h2 className="title-section mb-2">Points for each level</h2>
           <ul className="prism-panel grid grid-cols-2 gap-x-2 gap-y-4 rounded-xl border p-4 min-[380px]:grid-cols-3">
             {LEVEL_POINTS.slice(1).map((points, i) => (
-              <li key={points} className="text-sm font-semibold tabular-nums"><span className="flex items-center gap-2"><LevelTag level={i + 2} /> {points.toLocaleString()}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">+{levelShards(i + 2)} shards</span></li>
+              <li key={points} className="text-sm font-semibold tabular-nums"><span className="flex items-center gap-2"><LevelTag level={i + 2} /> {points.toLocaleString()}</span><span className="mt-1 block text-xs font-normal text-muted-foreground"><Amount n={levelShards(i + 2)} plus /></span></li>
             ))}
           </ul>
           <p className="mt-3 px-1 text-sm text-muted-foreground">Levels never go down, and losing a game costs nothing. Higher levels get their ideas looked at first.</p>

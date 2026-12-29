@@ -3,7 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import type { Chest } from "@/lib/shards";
 
 type Call = "open_chest" | "chest_told" | "spend_shards" | "return_shards" | "community_shards" | "spend_community_shards" | "return_community_shards"
-  | "my_giving" | "light_keepers" | "put_in_community_chest" | "pay_drawing_shards" | "return_drawing_shards" | "keep_visitor_ask" | "take_free_fix" | "return_free_fix" | "return_wrong_ask" | "keep_mistake" | "right_ask";
+  | "my_giving" | "light_keepers" | "put_in_community_chest" | "pay_drawing_shards" | "return_drawing_shards" | "keep_visitor_ask" | "take_free_fix" | "return_free_fix" | "return_wrong_ask" | "offer_redraw" | "take_free_redraw" | "return_free_redraw" | "keep_mistake" | "right_ask";
 export type Paid = { daily: number; extra: number };
 
 export async function shards<T>(what: Call, args: Record<string, unknown> = {}): Promise<T> {

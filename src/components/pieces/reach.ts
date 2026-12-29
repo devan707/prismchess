@@ -8,6 +8,8 @@ export interface Slide { dr: number; dc: number; n: number; endless: boolean }
 
 interface Moves {
   options?: MoveOption[];
+  /** Ways it can only go now and then. */
+  resting?: MoveOption[];
   /** For pieces from before options. */
   movement?: MovementSpec;
   capture?: MovementSpec;
@@ -15,12 +17,14 @@ interface Moves {
 }
 
 /** Every square a piece in the middle of an empty board of this size can reach, as "row,column". */
-export function reachOf({ options = [], movement, capture, ranged }: Moves, size: number) {
+export function reachOf({ options = [], resting = [], movement, capture, ranged }: Moves, size: number) {
   const center = Math.floor(size / 2);
   const map = new Map<string, Reach>();
   const shots = new Set<string>();
   /** Squares it reaches only before it first moves. */
   const conditional = new Set<string>();
+  /** Squares it reaches only by a way that rests. */
+  const rests = new Set<string>();
   const slides = new Map<string, Slide>();
   let error: string | undefined;
   const inside = (r: number, c: number) => r >= 0 && r < size && c >= 0 && c < size;
@@ -58,9 +62,23 @@ export function reachOf({ options = [], movement, capture, ranged }: Moves, size
     if (c.error) error ??= c.error;
     else add(c.spec, o.kind === "move-only" ? "move" : o.kind === "capture-only" ? "capture" : "attack", o.condition !== "none");
   }
+  if (resting.length) {
+    // A square it can go to anyway stays as it is.
+    const always = new Map(map);
+    for (const o of resting) add(compileOption(o).spec, o.kind === "move-only" ? "move" : o.kind === "capture-only" ? "capture" : "attack", false);
+    for (const key of map.keys()) { const was = always.get(key); if (was) map.set(key, was); else rests.add(key); }
+  }
   if (movement) add(movement, capture ? "move" : "attack", false);
   if (movement && capture) add(capture, "capture", false);
   for (const o of ranged?.leaps ?? []) if (inside(center + o.dr, center + o.dc)) shots.add(`${center + o.dr},${center + o.dc}`);
 
-  return { map, shots, slides: [...slides.values()], conditional, error };
+  return { map, shots, slides: [...slides.values()], conditional, rests, error };
+}
+
+/** How many squares across a picture has to be for the longest jump or shot in these. With `ends`
+ *  there's a square to spare past a short slide, so it doesn't look like one that goes on. */
+export function sizeFor(specs: (MovementSpec | undefined)[], least: number, most: number, ends = false) {
+  const far = Math.max(0, ...specs.flatMap((s) => s?.leaps ?? []).flatMap((o) => [Math.abs(o.dr), Math.abs(o.dc)]));
+  const slide = ends ? Math.max(0, ...specs.flatMap((s) => s?.slides ?? []).map((o) => (o.max && o.max > 1 && o.max < 5 ? o.max + 1 : 0))) : 0;
+  return Math.max(least, Math.min(most, 2 * Math.max(far, slide) + 1));
 }

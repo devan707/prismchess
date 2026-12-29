@@ -4,7 +4,8 @@ import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.ser
 import { badgeOf, BADGES } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, overflow, PRICES, RAID_SHARDS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
+import { keepRedraw, redrawFor } from "../src/lib/free-redraw";
+import { askLine, BADGE_SHARDS, EARLY, fillLine, FIRST_SHARE, FIXES, FRIEND, LEVEL_STEP, levelShards, notNow, overflow, PRICES, RAID_SHARDS, REDRAWS, SHARD_REWARDS, runsLow, SHARDS, shardNews, shardsFor } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 /** Two gifts and the free fixes. It replaces open_chest. */
@@ -187,4 +188,34 @@ test("a day of ordinary use fits in a full chest", () => {
   // One piece from start to end: made, changed five times, drawn once. Or a day with the coach and no drawing.
   expect(SHARDS.ask * 5 + SHARDS.drawing).toBeLessThanOrEqual(SHARDS.chest);
   expect(SHARDS.ask * 8 + SHARDS.coach * 8 + SHARDS.guide + SHARDS.small * 4 + SHARDS.picture * 4).toBeLessThanOrEqual(SHARDS.chest);
+});
+
+/** One free redraw for each paid picture. It replaces three functions of the files before. */
+const redraw = readFileSync("supabase/migrations/20261230040000_free_redraw.sql", "utf8");
+
+test("the game and the database agree on the free redraws, and only the server can take one", () => {
+  expect(REDRAWS.each).toBe(1);
+  expect(redraw).toContain(`count(*) >= ${REDRAWS.day}`);
+  expect(redraw).toContain(`fixes < ${FIXES.each}`);
+  // An ask of the Wizard is told from a drawing by what it takes.
+  expect(redraw).toContain(`daily + extra <= ${SHARDS.ask}`);
+  expect(SHARDS.ask).toBeLessThan(SHARDS.drawing);
+  const made = [...redraw.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)].map((m) => m[1]);
+  const locked = [...redraw.match(/ARRAY\[(.*?)\]/)![1].matchAll(/'(\w+)\(/g)].map((m) => m[1]);
+  expect(locked.sort()).toEqual(made.sort());
+});
+
+test("the last drawing can be drawn again for a day, also after leaving the page", () => {
+  const it = { id: "a", at: Date.now(), job: { is: "change", text: "a cape", of: "ab" } as const };
+  keepRedraw("p1", it);
+  expect(redrawFor("p1")).toEqual(it);
+  expect(redrawFor("p2")).toBeNull();
+  expect(redrawFor(null)).toBeNull();
+  keepRedraw("p1", { ...it, at: Date.now() - 86_400_001 });
+  expect(redrawFor("p1")).toBeNull();
+  keepRedraw("p1", it);
+  keepRedraw("p1", null);
+  expect(redrawFor("p1")).toBeNull();
+  kept.set("wizard-redraw:p3", "{broken");
+  expect(redrawFor("p3")).toBeNull();
 });

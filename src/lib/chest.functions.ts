@@ -2,14 +2,20 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { COLORS_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS, type DrawAsk } from "@/lib/drawing-looks";
+import { COLORS_IDS, COVER_STYLE_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS, type DrawAsk } from "@/lib/drawing-looks";
 import { SHARDS, type Chest } from "@/lib/shards";
 
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
 const LOST_A_DAY = 2;
 const RESTING = "The Wizard has drawn all he can today. Your shards are back in your chest. Try again tomorrow.";
+const A_LOT = "The Wizard has drawn a lot for you today. Try again tomorrow.";
 const NOT_HIS = "The Wizard only goes on with pictures he drew.";
 const ACCOUNT = "Drawing needs a free account.";
+const STILL_FREE = "The Wizard can't draw right now. Your free redraw is still there.";
+
+/** Drawn once more for free: the number of the one that's paid for, and what was wrong with it. */
+const Again = z.object({ id: z.string().uuid(), wrong: z.string().trim().min(2).max(200) }).optional();
+type Again = z.infer<typeof Again>;
 
 /** The player's own chest. The first look each day fills it up. Null for a guest, who has none.
  *  `known` is only for one that has been opened before, or that has something coming, as every badge
@@ -43,35 +49,57 @@ export const communityChest = createServerFn({ method: "GET" }).handler(async ()
   return shards<number>("community_shards");
 });
 
-type Drawn = { ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null };
+/** `redraw`: it can be drawn once more for free. */
+type Drawn = { ok: true; pictures: string[]; half?: boolean; redraw?: boolean; chest: Chest | null } | { ok: false; error: string; /** Its free redraw is gone. */ used?: boolean; chest: Chest | null };
 
-/** Pays for one drawing and has it made. What didn't come out goes back. */
-async function paidDrawing(user: string, id: string, draw: (key: string) => Promise<string | null>[]): Promise<Drawn> {
-  const { giveOneBack, shards, spendOnOne } = await import("@/lib/shards.server");
-  const { playerMay, takeMakerAi } = await import("@/lib/maker-ai.server");
-  if (!(await playerMay(user, "drawing"))) return { ok: false, error: "The Wizard has drawn a lot for you today. Try again tomorrow.", chest: null };
-  const { paid, ...chest } = await spendOnOne(user, id, SHARDS.drawing);
-  if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
-  let pictures: string[] = [], asked = 0, why = NOT_NOW;
+type Draw = (key: string) => Promise<string | null>[];
+
+/** Has it drawn, unless everybody's limit is reached. */
+async function drawAll(draw: Draw): Promise<{ pictures: string[]; asked: number; resting: boolean }> {
+  const { takeMakerAi } = await import("@/lib/maker-ai.server");
   try {
     const key = process.env.LOVABLE_API_KEY;
     const may = key ? await takeMakerAi("drawing") : "unknown";
-    if (may === "day") why = RESTING;
-    if (key && may === "ok") {
-      const all = await Promise.allSettled(draw(key));
-      asked = all.length;
-      pictures = all.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
-      for (const r of all) if (r.status === "rejected") console.warn("[wizard] drawing failed:", (r.reason as Error).message);
-    }
+    if (!key || may !== "ok") return { pictures: [], asked: 0, resting: may === "day" };
+    const all = await Promise.allSettled(draw(key));
+    for (const r of all) if (r.status === "rejected") console.warn("[wizard] drawing failed:", (r.reason as Error).message);
+    return { pictures: all.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : [])), asked: all.length, resting: false };
   } catch (e) {
     console.warn("[wizard] drawing failed:", (e as Error).message);
+    return { pictures: [], asked: 0, resting: false };
   }
+}
+
+/** "Not what I meant": the same drawing once more, and nobody pays. It counts for the day's limits like any other. */
+async function freeDrawing(user: string, id: string, draw: Draw): Promise<Drawn> {
+  const { shards } = await import("@/lib/shards.server");
+  const { playerMay } = await import("@/lib/maker-ai.server");
+  if (!(await playerMay(user, "drawing"))) return { ok: false, error: A_LOT, chest: null };
+  const may = await shards<"ok" | "used" | "day">("take_free_redraw", { _user: user, _id: id });
+  if (may !== "ok") return may === "day" ? { ok: false, error: "That was the last free redraw for today.", chest: null } : { ok: false, error: "There's no free redraw left for this one.", used: true, chest: null };
+  const { pictures, resting } = await drawAll(draw);
+  if (pictures.length) return { ok: true, pictures, chest: null };
+  await shards("return_free_redraw", { _user: user, _id: id }).catch((e) => console.warn("[wizard] free redraw not returned:", (e as Error).message));
+  return { ok: false, error: resting ? "The Wizard has drawn all he can today. Try again tomorrow." : STILL_FREE, chest: null };
+}
+
+/** Pays for one drawing and has it made. What didn't come out goes back. When all of it did, it can be drawn once more for free. */
+async function paidDrawing(user: string, id: string, draw: Draw): Promise<Drawn> {
+  const { giveOneBack, shards, spendOnOne } = await import("@/lib/shards.server");
+  const { playerMay } = await import("@/lib/maker-ai.server");
+  if (!(await playerMay(user, "drawing"))) return { ok: false, error: A_LOT, chest: null };
+  const { paid, ...chest } = await spendOnOne(user, id, SHARDS.drawing);
+  if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
+  const { pictures, asked, resting } = await drawAll(draw);
   // They may have asked him something else in the meantime, so the count is a new one.
-  if (pictures.length && pictures.length === asked) return { ok: true, pictures, chest: await shards<Chest>("open_chest", { _user: user }).catch(() => chest) };
+  if (pictures.length && pictures.length === asked) {
+    const more = await shards<boolean>("offer_redraw", { _user: user, _id: id }).catch(() => false);
+    return { ok: true, pictures, ...(more ? { redraw: true } : {}), chest: await shards<Chest>("open_chest", { _user: user }).catch(() => chest) };
+  }
   try {
     // Only one of two came out, so half of it goes back.
     if (pictures.length) return { ok: true, pictures, half: true, chest: await giveOneBack(user, id, Math.ceil(SHARDS.drawing / 2)) };
-    return { ok: false, error: why, chest: await giveOneBack(user, id) };
+    return { ok: false, error: resting ? RESTING : NOT_NOW, chest: await giveOneBack(user, id) };
   } catch (e) {
     console.warn("[wizard] shards not returned:", (e as Error).message);
     return pictures.length ? { ok: true, pictures, chest } : { ok: false, error: "The Wizard can't draw right now. Try again in a moment.", chest };
@@ -106,6 +134,8 @@ export const beforeDrawing = createServerFn({ method: "POST" })
     }
   });
 
+const drawing = (user: string, id: string, again: Again, draw: Draw) => again ? freeDrawing(user, again.id, draw) : paidDrawing(user, id, draw);
+
 /** Two pictures to pick from. Nothing is kept here: the one they pick goes through the same editor
  *  and the same check as a picture of their own. `id` is the page's own number for this drawing. */
 export const drawPiece = createServerFn({ method: "POST" })
@@ -114,67 +144,75 @@ export const drawPiece = createServerFn({ method: "POST" })
     text: z.string().trim().min(2).max(200), id: z.string().uuid(),
     // A page opened before there was something to choose doesn't send these.
     colors: z.enum(COLORS_IDS).default(FIRST_LOOK.colors), style: z.enum(STYLE_IDS).default(FIRST_LOOK.style),
-    piece: PieceIn.optional(),
+    piece: PieceIn.optional(), again: Again,
   }).parse(i))
-  .handler(async ({ data: { text, id, piece, ...look }, context }): Promise<Drawn> => {
+  .handler(async ({ data: { text, id, piece, again, ...look }, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { drawOne, sealed } = await import("@/lib/drawing.server");
     const one = async (key: string, take: number) => {
-      const url = await drawOne(key, text, take, look, piece);
+      const url = await drawOne(key, text, take, look, piece, again?.wrong);
       return url && sealed(url, look.colors === "sides" ? { is: "white" } : {});
     };
-    return paidDrawing(context.userId, id, (key) => [one(key, 0), one(key, 1)]);
+    return drawing(context.userId, id, again, (key) => [one(key, 0), one(key, 1)]);
   });
 
 /** The White one they picked, once more in Black. It takes as much as two new pictures, because he has to
  *  look at the White one for it. */
 export const drawBlack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ white: z.string().max(4_000_000), id: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ white: z.string().max(4_000_000), id: z.string().uuid(), again: Again }).parse(i))
   .handler(async ({ data, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { drawBlackOf, isSealed, sealed } = await import("@/lib/drawing.server");
     if (!(await isSealed(data.white))) return { ok: false, error: NOT_HIS, chest: null };
     const seal = sealOf(data.white)!;
-    return paidDrawing(context.userId, data.id, (key) => [drawBlackOf(key, data.white).then((url) => url && sealed(url, { is: "black", of: seal }))]);
+    return drawing(context.userId, data.id, data.again, (key) => [drawBlackOf(key, data.white, data.again?.wrong).then((url) => url && sealed(url, { is: "black", of: seal }))]);
   });
 
 /** One of his pictures with something different about it, in the player's words. The one before stays too. */
 export const changeDrawing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ picture: z.string().max(4_000_000), text: z.string().trim().min(2).max(200), id: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ picture: z.string().max(4_000_000), text: z.string().trim().min(2).max(200), id: z.string().uuid(), again: Again }).parse(i))
   .handler(async ({ data, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { drawChanged, isSealed, sealed } = await import("@/lib/drawing.server");
     if (!(await isSealed(data.picture))) return { ok: false, error: NOT_HIS, chest: null };
     const marks = drawnAs(data.picture) === "white" ? { is: "white" } : undefined;
-    return paidDrawing(context.userId, data.id, (key) => [drawChanged(key, data.picture, data.text).then((url) => url && sealed(url, marks))]);
+    return drawing(context.userId, data.id, data.again, (key) => [drawChanged(key, data.picture, data.text, data.again?.wrong).then((url) => url && sealed(url, marks))]);
   });
 
 /** A cover for the player's own shared game, with the game's own pieces on it. Saving it goes the same
  *  way as a picture of their own, check included. */
 export const drawCover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ gameId: z.string().uuid(), text: z.string().trim().max(200), id: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({
+    gameId: z.string().uuid(), text: z.string().trim().max(300), id: z.string().uuid(),
+    // A page opened before there were styles doesn't send one.
+    style: z.enum(COVER_STYLE_IDS).default("storybook"), again: Again,
+  }).parse(i))
   .handler(async ({ data, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { gameForCover } = await import("@/lib/cover-game.server");
-    const game = await gameForCover(data.gameId, context.userId, data.text);
+    const game = await gameForCover(data.gameId, context.userId, `${data.text} ${data.again?.wrong ?? ""}`);
     if (!game) return { ok: false, error: "You can only change your own pictures.", chest: null };
     const { drawCoverOf } = await import("@/lib/drawing.server");
-    return paidDrawing(context.userId, data.id, (key) => [drawCoverOf(key, game, data.text)]);
+    return drawing(context.userId, data.id, data.again, (key) => [drawCoverOf(key, game, data.text, data.style, data.again?.wrong)]);
   });
 
-/** The answer never came: the phone lost its connection, or the page was closed. What it cost goes back,
+/** The answer never came: the phone lost its connection, or the page was closed. What it cost goes back, or the free redraw does,
  *  a few times a day at most, because only the page knows that the pictures didn't arrive. */
 export const lostDrawing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }): Promise<{ back: number; chest: Chest | null }> => {
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), free: z.boolean().optional() }).parse(i))
+  .handler(async ({ data, context }): Promise<{ back: number; free?: boolean; chest: Chest | null }> => {
     if (context.claims.is_anonymous) return { back: 0, chest: null };
     const { giveOneBack, shards } = await import("@/lib/shards.server");
     const { withinLimit } = await import("@/lib/rate-limit.server");
     if (!(await withinLimit(`maker:lost:${context.userId}`, LOST_A_DAY, 86_400))) return { back: 0, chest: await shards<Chest>("open_chest", { _user: context.userId }) };
+    if (data.free) {
+      await shards("return_free_redraw", { _user: context.userId, _id: data.id });
+      return { back: 0, free: true, chest: null };
+    }
     const { back, ...chest } = await giveOneBack(context.userId, data.id);
     return { back, chest };
   });

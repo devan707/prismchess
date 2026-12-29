@@ -18,7 +18,7 @@ import { PieceById } from "./PieceGlyph";
 
 /** The one thing about it that no move shows: it shoots, or it works some magic. */
 function Gift({ id, def }: { id: string; def: PieceDef }) {
-  const does = [...new Set(abilitiesOf(def).flatMap((p) => (isAction(p) && !isSteady(p) ? [POWERS[p.does].short] : [])))];
+  const does = [...new Set(abilitiesOf(def).flatMap((p) => (p.does === "dash" ? ["Special move"] : isAction(p) && !isSteady(p) ? [POWERS[p.does].short] : [])))];
   if (does.length)
     return (
       <span className="flex items-center gap-1 font-normal">
