@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { musicByItself, onSoundPrefs, SOUND_DEFAULTS, soundPrefs, toggleSound } from "@/audio/prefs";
 import { SoundToggle } from "@/components/audio/SoundSettings";
 import { MessageSquare } from "@/components/icons";
+import { Shard } from "@/components/levels/Shards";
 import { BackArrow } from "@/components/shell/PageBar";
 import { ShareGameButton } from "@/components/social/ShareGameButton";
 import { HeartButton } from "@/components/social/SocialRow";
@@ -124,7 +125,7 @@ export function QuestPlay({ quest }: { quest: Quest }) {
         const kept = await keepWin(w);
         prize(kept, w.level);
         const inside = RAID_SHARDS.find((r) => r.badge === chestOf(w.quest, w.level).id)?.shards;
-        if (alive && kept === "kept" && inside) toast.message(`${inside} shards were inside`, { description: "They're for the Wizard. He makes chess pieces from your words." });
+        if (alive && kept === "kept" && inside) toast.message(<><Shard className="mr-1.5" />{inside} shards were inside</>, { description: "They're for the Wizard. He makes chess pieces from your words." });
       } catch {
         prize("failed", w.level);
       }
