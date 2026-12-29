@@ -30,13 +30,14 @@ export function useKeepGame() {
   const publish = useServerFn(publishGame);
   const sendPictures = useSendPictures();
 
-  /** A guide written for this game. It takes shards, so only when the maker taps for it. */
-  const tutorialFor = async ({ name, description }: Words, design: Design): Promise<{ guide?: GameTutorial; error?: string; chest?: Chest }> => {
+  /** A guide written for this game. The first one comes with sharing it, another one takes shards. */
+  const tutorialFor = async ({ name, description }: Words, design: Design, first = false): Promise<{ guide?: GameTutorial; error?: string; chest?: Chest }> => {
     try {
       const res = await write({
         data: {
           name,
           description,
+          first,
           pieceLegend: pieceLegend(design),
           rows: design.rows,
           cols: design.cols,

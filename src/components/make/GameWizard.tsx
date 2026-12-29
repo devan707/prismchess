@@ -9,6 +9,7 @@ import { ChestButton, useChest } from "@/components/pieces/maker/Chest";
 import { freshGameIdeas, WizardCard, type Said } from "@/components/pieces/maker/Wizard";
 import { ask } from "@/components/ui/ask";
 import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
+import { gameAsksFrom, openGameAsks, type GameAsk } from "@/game/game-talk";
 import { checkGame, gameAsAnswer, looksPicked, STOCK, type GameSpell } from "@/game/game-wish";
 import { dropOwn, isOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
@@ -42,7 +43,7 @@ export function useGameWizard() {
   const { chest, setChest, guest, look } = useChest();
   const [busy, setBusy] = useState(false);
 
-  const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said }> => {
+  const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[] }> => {
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
     if (was && was.design.cols > was.design.rows) return { game: null, said: { you: text, title: "I can't change a wide board yet", line: "This one is wider than it's tall. You can change it yourself: tap a piece, or open the full editor." } };
     setBusy(true);
@@ -69,10 +70,13 @@ export function useGameWizard() {
       const same = !!was && plain(read.design) === plain(was.design);
       if (same && !read.missing && read.name === was.name) return { game: null, said: { you: text, title: "That's how it is now", line: "Tell me what's different, or tap a piece to change it." } };
       const game = { ...read, design: dress(read.design, was?.design, idea?.looks, looksPicked(answer)) };
-      return { game, said: {
-        you: text, ...(read.missing ? { missing: read.missing } : {}),
+      const design = game.design, raw = gameAsksFrom((answer as { asks?: unknown } | undefined)?.asks, design, read.ids);
+      // A change was said in so many words, so only he asks about that.
+      const asks = raw.length || was ? raw : openGameAsks(design, text, design.customPieces.map((d) => d.id));
+      return { game, asks, said: {
+        ...(asks.length ? { asks } : {}), you: text, ...(read.missing ? { missing: read.missing } : {}),
         title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
-        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", read.about ?? "", visitor || was ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
+        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", read.about ?? "", visitor || was || asks.length ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
       } };
     } finally {
       setBusy(false);
@@ -109,10 +113,10 @@ export function GameWizard() {
     setSaid(null);
     // Looked at before he's paid, and not after.
     if (!roomFor(GAME_ROOM)) return setSaid({ you: text, title: "There's no room left on this device", line: "Delete a game you don't need, then ask me again." });
-    const { game, said: now } = await wish(text);
+    const { game, said: now, asks } = await wish(text);
     if (!game) return setSaid(now);
     const { name, about, design } = game, id = keepOwn({ name, about, design });
-    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now })) {
+    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now, asks })) {
       if (id) dropOwn(id);
       return void toast.error("There's no room left on this device for another game. Delete one you don't need.");
     }

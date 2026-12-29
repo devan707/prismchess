@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
 import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { ChevronRight } from "@/components/icons";
 import { Bar } from "@/components/levels/Bar";
+import { rewardShards } from "@/components/levels/reward";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { communityChest, openChest } from "@/lib/chest.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { signUpTo } from "@/lib/redirect-after-auth";
-import { count, inChest, RAID_SHARDS, SHARDS, wonLine, type Chest } from "@/lib/shards";
+import { count, inChest, RAID_SHARDS, SHARDS, type Chest } from "@/lib/shards";
 
 /** Everything on the page that shows the chest, so that they all change together. */
 const showing = new Set<(c: Chest | null) => void>();
@@ -28,10 +29,9 @@ export function useChest() {
       const { data } = await supabase.auth.getSession(), account = !!data.session && !data.session.user.is_anonymous;
       setGuest(!account);
       if (!account) return;
-      const mine = await open({});
+      const mine = await open({ data: {} });
       setChest(mine);
-      const news = mine && wonLine(mine.won);
-      if (news) toast.message(news.title, { id: "won-shards", description: news.line });
+      if (mine) rewardShards(mine);
     } catch { /* the count just isn't shown */ }
   }, [open]);
   useEffect(() => {
@@ -94,8 +94,7 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
             <Row name="Ask the Wizard" n={SHARDS.ask} />
             <Row name="Have a picture drawn" n={SHARDS.drawing} />
-            <Row name="Ask the coach about a game" n={SHARDS.coach} />
-            <Row name="Have a game's guide written" n={SHARDS.guide} />
+            <Link to="/points" search={{ show: "shards" }} className="flex min-h-11 items-center justify-between gap-3 text-[0.95rem] font-medium underline-offset-4 hover:underline">All prices, and how to get more <ChevronRight className="h-4 w-4" aria-hidden /></Link>
           </dl>
         )}
         {chest && all !== 0 && <p className="text-[0.95rem] tabular-nums text-foreground/85">There are <strong className="text-foreground">{count(chest.community)}</strong> shards in the community chest. Everybody's chest fills up from it, and it's filled up again every Monday.</p>}

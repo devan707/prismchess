@@ -38,6 +38,7 @@ const TutorialInput = z.object({
     }))
     .max(20)
     .default([]),
+  first: z.boolean().default(false),
   /** The game's rules, worked out from the board. */
   rules: z.array(z.string().max(400)).max(12).default([]),
 });
@@ -130,7 +131,8 @@ ${data.rules.map((r) => `- ${r}`).join("\n") || "- As in normal chess."}
 Write the tutorial JSON now.`;
 
     const { paidHelp } = await import("@/lib/paid-help.server");
-    return paidHelp(SHARDS.guide, async (key) => {
+    // The first one comes with sharing a game. Another one is what they ask for.
+    return paidHelp(data.first ? 0 : SHARDS.guide, async (key) => {
       const { text } = await generateText({
         model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system,

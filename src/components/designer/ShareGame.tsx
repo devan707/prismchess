@@ -32,18 +32,18 @@ interface Props {
 }
 
 /** The last look before a game goes to everyone: what it says about itself, and the
- *  guide new players get. It starts with what the pieces say. The maker can change it, or have it written. */
+ *  guide new players get. The first version is written for the maker, who can change it. */
 export function ShareGame({ open, onOpenChange, name, about, onAbout, design, guide, onGuide, write, updating, busy, onShare }: Props) {
   const [writing, setWriting] = useState(false);
   const turn = useRef(0);
   const plain = (text: string) => buildBaseTutorial({ name, description: text.trim(), design });
-  const start = async (onChest: (c: Chest) => void) => {
+  const start = async (onChest?: (c: Chest) => void) => {
     const mine = ++turn.current;
     setWriting(true);
-    const made = await write({ name, description: about.trim() }, design);
-    if (made.chest) onChest(made.chest);
+    const made = await write({ name, description: about.trim() }, design, !onChest);
+    if (made.chest) onChest?.(made.chest);
     // Closed meanwhile. What was paid for is still theirs.
-    if (made.guide) onGuide(made.guide); else if (mine === turn.current) toast.error(made.error);
+    if (made.guide) onGuide(made.guide); else if (!onChest) onGuide(plain(about)); else if (mine === turn.current) toast.error(made.error);
     if (mine === turn.current) setWriting(false);
   };
   // The first page starts as these words, and follows them until the maker rewrites it.
@@ -52,9 +52,10 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
     const [first, ...rest] = guide?.slides ?? [];
     if (guide && first && first.body === plain(about).slides[0].body) onGuide({ ...guide, slides: [{ ...first, body: plain(text).slides[0].body }, ...rest] });
   };
-  // The plain guide is there from the start.
+  // Written once, when the box opens. After that only when the maker asks for it.
   useEffect(() => {
-    if (open && !guide) onGuide(plain(about));
+    // With nothing said about the game yet, the plain guide is the start.
+    if (open && !guide) { if (about.trim()) void start(); else onGuide(plain("")); }
     if (!open) { turn.current++; setWriting(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -103,7 +104,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
         </p>
       </div>
       {writing ? (
-        <p role="status" className="py-4 text-center text-sm text-muted-foreground">Writing it…</p>
+        <p role="status" className="py-4 text-center text-sm text-muted-foreground">Writing the guide…</p>
       ) : (
         <ol className="divide-y rounded-md border">
           {slides.map((s, i) => {
@@ -145,7 +146,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
         </ol>
       )}
       <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={writing || !canWrite || paid.short} onClick={() => { if (paid.begin()) onWrite(paid.setChest); }}>
-        <Wand2 /> {guide?.generatedBy === "ai" ? "Write it again for me" : "Write it for me"}
+        <Wand2 /> {guide ? "Write it again for me" : "Write it for me"}
       </Button>
       {paid.note && <p className="px-3 text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
       {paid.sheet}

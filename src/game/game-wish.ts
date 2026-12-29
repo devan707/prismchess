@@ -21,6 +21,8 @@ export interface GameSpell {
   design: Design;
   /** The part of the wish the game can't do yet, in the player's words. */
   missing?: string;
+  /** What the names he gave to new pieces stand for. */
+  ids: Map<string, PieceId>;
 }
 
 const MAX_BESIDE = 16;
@@ -184,7 +186,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   }, gone);
   const problem = gameProblem(design);
   if (problem) return problem;
-  return { name: words(r.name, 60) ?? "New game", about: words(r.about, 300), design, missing };
+  return { name: words(r.name, 60) ?? "New game", about: words(r.about, 300), design, missing, ids: also };
 }
 
 /** Why a game can't be played, or is over before it starts. */

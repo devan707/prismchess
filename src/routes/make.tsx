@@ -28,6 +28,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
+import { gameAnswered } from "@/game/game-talk";
 import { gameProblem } from "@/game/game-wish";
 import { buildRegistry } from "@/game/pieces";
 import { STANDARD_ID } from "@/game/standard";
@@ -129,9 +130,11 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (wizard.guest ?? !(await getAccountUser().catch(() => null))) return setGate(`wish:${text}`);
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
     if (!roomFor(ROOM)) return toast.error("There's no room left on this device to keep another change. Delete a game you don't need first.");
-    const was = latest.current, { game, said } = await wizard.wish(text, { design: was.design, name, about: was.about });
-    if (!game) { if (here.current) change({ said }); return; }
-    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
+    const was = latest.current, asking = was.asks?.[0];
+    // An answer in their own words is about what he asked.
+    const { game, said, asks } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about });
+    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, log: was.said?.log } : {}) } }); return; }
+    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
     if (!here.current) {
       // They left the page. It goes where they'd look for it, unless that has changed meanwhile.
       if (JSON.stringify(loadDraft(template.id)?.design) === JSON.stringify(was.design)) saveDraft(template.id, made);
@@ -147,8 +150,21 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   };
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  /** One of his answers, tapped. It costs nothing. */
+  const answer = (i: number) => {
+    const was = latest.current, [now, ...rest] = was.asks ?? [], a = now?.answers[i];
+    if (!a) return change({ asks: undefined, said: undefined });
+    const got = gameAnswered(was.design, name, was.about, a);
+    if (typeof got === "string") return void toast.error(`That doesn't work here. ${got}`);
+    const log = [...(was.said?.log ?? []), { q: now.q, a: a.say }];
+    setBefore(was);
+    put({
+      ...was, kept: false, design: got.design, about: got.about, guide: undefined, asks: rest.length ? rest : undefined,
+      said: rest.length ? { title: "", asks: rest, log } : { title: "That's all I wanted to know", line: "Play it, tap a piece to change it, or tell me what else.", log },
+    });
+  };
   /** All of it back as it was, with nothing of his left in it. */
-  const undo = () => { if (before) put({ ...before, said: undefined, kept: false }); setBefore(null); };
+  const undo = () => { if (before) put({ ...before, kept: false }); setBefore(null); };
   /** What he can't do yet goes to the people who make the game. */
   const send = useServerFn(sendSupportMessage);
   const [sent, setSent] = useState<string | null>(null);
@@ -175,6 +191,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (wizard.guest !== false) return;
     const [what, ...more] = (takeThen(`game:${template.id}`) ?? "").split(":"), rest = more.join(":");
     if (what === "wish") void tell(rest);
+    else if (what === "say") answer(Number(rest) || 0);
     else if (what === "piece") setOpen(rest);
     else if (what === "play" && !problem) play();
     else if (what === "save") void save();
@@ -189,7 +206,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     setDraft(next);
     if (!saveDraft(template.id, next)) toast.error("There's no room left on this device to keep your changes. Try fewer pictures of your own.");
   };
-  const setDesign = (d: Design) => { change({ design: d, said: undefined }); setBefore(null); setOpen(null); };
+  const setDesign = (d: Design) => { const { asks, said } = latest.current; change({ design: d, said: asks?.length ? { title: "", asks, log: said?.log } : undefined }); setBefore(null); setOpen(null); };
   const setArt = (art: VariantArt) => {
     const tidy = tidyArt(art);
     const { art: _old, ...rest } = design;
@@ -277,7 +294,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     setBefore(null);
   };
 
-  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={wizard.price(false)} /></div>;
+  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={wizard.price(false)} asking={!!draft.asks?.length} /></div>;
   return (
     <VariantLooks art={design.art} asMade>
       <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" className="pt-0">
@@ -303,7 +320,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onUndo={before ? undo : undefined} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
+                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}

@@ -489,7 +489,6 @@ function Sandbox() {
     try {
       const words = { name, description: desc };
       const tutorial = guide ? fitGuide(guide, design) : buildBaseTutorial({ ...words, design });
-      setGuide(tutorial);
       // The copy kept for a closed tab makes room for the real one.
       saveWork({ ...work, unsaved: false });
       const game = keep.keepHere(words, design, { id: savedId, tutorial, sharedId: publishedGameId ?? undefined, remixedFromId });

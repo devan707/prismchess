@@ -55,9 +55,9 @@ test("an answer from the AI is checked before it's a piece", () => {
   expect(checkSpell(null)).toBeNull();
   expect(checkSpell({ lines: "x" })).toBeNull();
   expect(checkSpell({ structure: false, lines: [{ k: "rm", v: {} }] })?.lines).toHaveLength(1);
-  const s = checkSpell({ name: "Fire Cat", structure: false, lines: [{ k: "own", v: { far: "L" } }, { k: "attack", v: { hit: "line", far: "1-", often: 3, who: "ZZZ" } }, { k: "boost", v: {} }], ask: { line: 1, part: "often", values: ["3", "5", "bogus"] } })!;
+  const s = checkSpell({ name: "Fire Cat", structure: false, lines: [{ k: "own", v: { far: "L" } }, { k: "attack", v: { hit: "line", far: "1-", often: 3, who: "ZZZ" } }, { k: "boost", v: {} }], asks: [{ line: 1, part: "often", values: ["3", "5", "bogus"], pick: "5" }] })!;
   expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
-  expect(s.ask).toEqual({ line: 1, part: "often", values: ["3", "5"] });
+  expect(s.asks?.map((a) => [a.q, a.pick, a.answers.map((x) => x.say)])).toEqual([["How long does it rest?", 1, ["3 turns", "5 turns"]]]);
   expect(problemWith(s.lines, false)).toBeNull();
   expect(vocabulary().length).toBeLessThan(16000);
 });
