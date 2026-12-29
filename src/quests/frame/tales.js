@@ -29,6 +29,8 @@ export const PAINTED = {
   wall: { file: "tale-campfire-5-wall", to: [540, 520, 1.2] },
   embers: { file: "tale-campfire-6-embers" },
   mountain: { file: "tale-campfire-7-mountain", to: [620, 560, 1.12] },
+  // He finds his armor here. Before it he wears the torn shirt, on the board too (see TORN in page.ts).
+  camp: { file: "tale-campfire-8-camp", from: [540, 660, 1.02], to: [500, 600, 1.12] },
   gate: { file: "tale-gate-start" },
   risen: { file: "tale-gate-gets-up" },
   // The same one, without the Warrior in it.
@@ -198,6 +200,7 @@ export const TALES = {
       { past: true, pic: "wall", lines: [["warrior", "I was on the wall that night. I saw who led the dead."], ["princess", "Don't."], ["warrior", "It was your uncle."]] },
       { pic: "embers", lines: [["princess", "He rode out beside my father."], ["warrior", "And came back without him."]] },
       { pic: "mountain", lines: [["princess", "Then we go where they went."]] },
+      { pic: "camp", lines: [["princess", "My father's camp."], ["warrior", "Nobody came back for this."]] },
     ],
   },
 };
