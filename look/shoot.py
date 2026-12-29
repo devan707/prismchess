@@ -8,7 +8,7 @@ async def main():
             c = c or await b.new_context(viewport={"width": w, "height": 844}, device_scale_factor=2)
             g = await c.new_page()
             g.on("pageerror", lambda e: notes.append("page error: " + str(e)[:300])); g.on("console", lambda m: notes.append("console: " + m.text[:300]) if m.type == "error" else None)
-            await g.goto("http://localhost:5199/" + q); await g.get_by_role("button", name="Change the Queen").wait_for(timeout=40000); return g
+            await g.goto("http://localhost:5199/" + q); await g.locator('[aria-label="Change the Queen"], button:has-text("Queen")').first.wait_for(state="attached", timeout=40000); await g.wait_for_timeout(500); return g
         async def shot(g, n): await g.wait_for_timeout(900); await g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=70)
         async def tap(g, name, wait=900): await g.get_by_role("button", name=re.compile("^" + name)).first.click(timeout=8000); await g.wait_for_timeout(wait)
         js = lambda g, x: g.evaluate(x)
