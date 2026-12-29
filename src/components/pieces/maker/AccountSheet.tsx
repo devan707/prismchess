@@ -5,9 +5,11 @@ import { useBackCloses } from "@/hooks/useBackCloses";
 import { SHARDS } from "@/lib/shards";
 
 /** What a visitor sees when they tap something that needs an account. Their piece waits, and what they tapped happens afterwards. */
-export function AccountSheet({ name, picture, again, onGo, onClose }: {
-  /** The piece they made, when there is one. */
+export function AccountSheet({ name, what = "piece", picture, again, onGo, onClose }: {
+  /** The piece or game they made, when there is one. */
   name?: string;
+  /** What it is, while it has no name. */
+  what?: string;
   picture?: ReactNode;
   /** They had their one try, and ask for more. */
   again?: boolean;
@@ -23,7 +25,7 @@ export function AccountSheet({ name, picture, again, onGo, onClose }: {
           <div className="min-w-0">
             <SheetTitle className="font-display text-xl font-bold leading-tight">Sign up free to keep going</SheetTitle>
             <SheetDescription className="mt-1 text-[0.95rem]">
-              {again ? "That was your free try. An account gets you a chest of your own." : `Your ${name || "piece"} waits right here.`}
+              {again ? "That was your free try. An account gets you a chest of your own." : `Your ${name || what} waits right here.`}
             </SheetDescription>
           </div>
         </div>

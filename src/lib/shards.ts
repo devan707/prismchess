@@ -34,6 +34,12 @@ export interface Chest {
 export const inChest = (c: Chest) => c.daily + c.extra;
 export const count = (n: number) => n.toLocaleString("en-US");
 
+/** Why he didn't do it, when shards or the day's limit are the reason. */
+export const notNow = (why: "resting" | "empty" | undefined, visitor: boolean, community?: number) =>
+  why === "resting" ? "The Wizard is resting until tomorrow"
+  : why && (visitor || !community) ? "The community chest is empty until Monday"
+  : why && `The Wizard takes ${SHARDS.ask} shards, and your chest fills up tomorrow`;
+
 /** What to say about shards that came since the last time. */
 export function wonLine(won: Chest["won"]): { title: string; line: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
