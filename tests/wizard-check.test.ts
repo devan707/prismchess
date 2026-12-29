@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildDefaultDesign } from "../src/game/design";
-import { doubts, gameInWords, lookedOver, pieceInWords, theySaid, wrongFrom } from "../src/game/wish-check";
+import { doubts, gameInWords, lookedOver, pieceInWords, theirsOnly, theySaid, wrongFrom } from "../src/game/wish-check";
 import { MOST_TURNS, remember, sayFrom, talkSoFar, type Turn } from "../src/game/wizard-talk";
 import { checkSpell } from "../src/game/wish";
 import { checkGame, gameAsAnswer, looksPicked } from "../src/game/game-wish";
@@ -12,12 +12,12 @@ const PORT = { k: "magic", v: { when: "turn", does: "port", far: "anywhere", oft
 const BALL = "once in 3 turns it can move like a queen";
 const spell = (...lines: unknown[]) => checkSpell({ lines })!;
 /** Him and his second look, with what they're to say, and what they were asked. */
-const him = (answers: unknown[], looks: unknown[] = []) => {
+const him = (answers: unknown[], looks: unknown[] = [], { fair = null, theirs = null }: { fair?: unknown; theirs?: unknown } = {}) => {
   const asked: string[] = [], looked: string[] = [];
   return { asked, looked,
     ask: async (p: string) => { asked.push(p); const a = answers.shift(); if (a instanceof Error) throw a; return a; },
     // Whoever goes over what was found agrees with it here.
-    look: async (rules: string, p: string) => { if (rules.includes("complaints")) return null; looked.push(p); const a = looks.shift() ?? { wrong: [] }; if (a instanceof Error) throw a; return a; } };
+    look: async (rules: string, p: string) => { if (rules.includes("complaints")) return fair; if (rules.includes("a list of parts")) { if (theirs instanceof Error) throw theirs; return theirs; } looked.push(p); const a = looks.shift() ?? { wrong: [] }; if (a instanceof Error) throw a; return a; } };
 };
 
 describe("he looks at what he made", () => {
@@ -389,13 +389,24 @@ describe("what's missing is something they asked for", () => {
   test("ninjas that nobody asked to strike from the shadows", async () => {
     const wrong = { wrong: [{ wish: "strike from the shadows", now: "it isn't there" }] };
     const game = { ...(gameAsAnswer(buildDefaultDesign(), "Ninja Chess") as object), parts: [["ninjas instead of knights", "pieces"], ["strike from the shadows", "nothing"]] };
-    const a = him([game], [wrong]), got = await makeGame({ text: NINJAS }, a.ask, a.look);
+    const a = him([game], [wrong], { fair: { fair: [] }, theirs: { theirs: [] } }), got = await makeGame({ text: NINJAS }, a.ask, a.look);
     expect(got!.made.missing).toBeUndefined();
     expect(JSON.stringify(got!.made.answer)).not.toContain("shadows");
     expect(a.asked).toHaveLength(1);
     const b = him([game, game], [wrong, wrong]);
     expect((await makeGame({ text: `${NINJAS}, and they strike from the shadows` }, b.ask, b.look))!.made.missing).toBe("strike from the shadows");
-    const c = him([{ lines: [KING], parts: [["leaps like a cat", "nothing"]] }], [{ wrong: [{ wish: "leaps like a cat", now: "" }] }]);
+    const c = him([{ lines: [KING], parts: [["leaps like a cat", "nothing"]] }], [{ wrong: [] }], { theirs: { theirs: [] } });
     expect((await makePiece({ text: "a slow monk" }, c.ask, c.look))!.made.spell!.missing).toBeUndefined();
+  });
+  test("what they said in other words is still theirs, and with no answer it stays", async () => {
+    const answer = { lines: [KING], parts: [["moves like a king", "lines"], ["can't be seen", "nothing"], ["strikes from the shadows", "nothing"]] }, wish = "an invisible king";
+    const left = async (theirs: unknown, said = wish) => ((await theirsOnly(answer, said, async () => { if (theirs instanceof Error) throw theirs; return theirs; })) as typeof answer).parts.map(([p]) => p);
+    expect(await left({ theirs: [1] })).toEqual(["moves like a king", "can't be seen"]);
+    for (const none of [null, {}, { theirs: "1" }, new Error("too slow")]) expect(await left(none)).toHaveLength(3);
+    expect(((await theirsOnly(answer, wish, null)) as typeof answer).parts).toHaveLength(3);
+    // In their own words there's nothing to ask.
+    expect(await left({ theirs: [] }, "a king that can't be seen and strikes from the shadows")).toHaveLength(3);
+    const a = him([answer], [], { theirs: { theirs: [1] } });
+    expect((await makePiece({ text: "an invisible king for me" }, a.ask, a.look))!.made.spell!.missing).toBe("can't be seen");
   });
 });
