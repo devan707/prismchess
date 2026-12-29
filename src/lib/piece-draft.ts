@@ -2,6 +2,8 @@ import type { PieceFx } from "@/fx/types";
 import { compileRangedAttack, type MoveOption, type RangedAttack } from "@/game/customMovement";
 import type { Power } from "@/game/powers";
 import { linesOf, type Line } from "@/game/sentences";
+import type { Said } from "@/components/pieces/maker/Wizard";
+import type { Ask } from "@/game/talk";
 import type { PieceDef, PieceId } from "@/game/types";
 import type { PieceLook } from "@/looks/types";
 
@@ -35,6 +37,8 @@ export interface PieceFields {
 export interface PieceDraft extends PieceFields {
   /** Their own picture, as a data address, until it can be sent. */
   picture?: string;
+  /** What the Wizard said last, with what he still asks. */
+  talk?: { said: Said; asks?: Ask[] };
 }
 
 /** What a draft had before the piece maker wrote in sentences. */

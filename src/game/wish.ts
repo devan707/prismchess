@@ -7,6 +7,9 @@
  */
 import { PIECE_LIBRARY } from "./pieces";
 import { MAX_ABILITIES, SELF, TOOK } from "./powers";
+import type { PieceFx } from "@/fx/types";
+import { asksFrom, openAsks, type Ask } from "./talk";
+import { fxFrom, FX_WORDS, PATH_WORDS, pathLine } from "./spell-extras";
 import {
   ABILITY_KINDS, BRINGABLE, isAbility, isWay, KIND, line, MAX_WAYS, partOf, plainLine, powerFrom, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, tidy,
   type AbilityKind, type Line, type StructureKind,
@@ -18,8 +21,14 @@ export interface Spell {
   lines: Line[];
   /** The part of the wish the game can't do yet, in the player's words. */
   missing?: string;
-  /** One thing worth asking: a word of one of the sentences, and what it could be. */
-  ask?: { line: number; part: string; values: string[] };
+  /** What he asks back, one after another. */
+  asks?: Ask[];
+  /** The name of the picture in the gallery that fits it. */
+  look?: string;
+  /** What to draw, when they want a look that isn't in the gallery. */
+  draw?: string;
+  /** How its attacks look and sound. */
+  fx?: PieceFx;
 }
 
 // ── What the AI is told, and what it may answer ────────────────────────────
@@ -34,7 +43,7 @@ export function vocabulary(): string {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
-        if (info.pick) all.set("*", `piece ids with commas between${info.pick.many ? "" : ", only one"}${info.pick.any ? `, "" is ${info.pick.any}` : ""}${info.pick.self ? `, "${SELF}" is ${info.pick.self}` : ""}${info.pick.took ? `, "${TOOK}" is the piece it took` : ""}`);
+        if (info.pick) all.set(`*${Object.keys(info.pick).filter((x) => (info.pick as unknown as Record<string, unknown>)[x]).join()}`, `piece ids with commas between${info.pick.many ? "" : ", only one"}${info.pick.any ? `, "" is ${info.pick.any}` : ""}${info.pick.self ? `, "${SELF}" is ${info.pick.self}` : ""}${info.pick.took ? `, "${TOOK}" is the piece it took` : ""}`);
         info.options?.forEach((o) => all.set(o.value, o.words));
         if (info.range) all.set("a-b", "from a to b squares away, such as 2-3");
         parts.set(p, all);
@@ -44,35 +53,39 @@ export function vocabulary(): string {
     seen(first);
     // Some words are there only once another one is set.
     for (const p of Object.keys(first.v)) partOf(first, p)?.options?.forEach((o) => seen(setPart(first, p, o.value)));
-    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${[...all].map(([v, w]) => `${v === "*" ? "" : `"${v}" `}${w}`).join("; ")}`).join("\n")}`;
-  }).join("\n");
+    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${[...all].map(([v, w]) => `${v[0] === "*" ? "" : `"${v}" `}${w}`).join("; ")}`).join("\n")}`;
+  }).join("\n") + `\n${PATH_WORDS}`;
 }
+/** How a piece's attacks can look and sound. */
+export { FX_WORDS };
 export const pieceNames = () => ["K", ...BRINGABLE].map((id) => `${id} ${PIECE_LIBRARY[id].name}`).join(", ");
 
 const KINDS = new Set<string>(["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"]);
 /** Sentences the rules know, from an answer that may hold anything. */
-/** `was` is the piece it changes: the player's own pieces it names already may stay in it. */
-export function checkSpell(raw: unknown, was: Line[] = []): Spell | null {
-  const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")));
-  const r = raw as { structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; ask?: { line?: unknown; part?: unknown; values?: unknown } } | null;
+/** `was` is the piece it changes: the player's own pieces it names already may stay in it. `also` are
+ *  the other new pieces of the same game, by the names he gave them. */
+export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, string> = new Map()): Spell | null {
+  const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")).concat([...also.values()]));
+  const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; asks?: unknown } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
   const structure = r.structure === true;
-  let lines = r.lines.flatMap((x): Line[] => {
-    const l = x as { k?: unknown; v?: unknown };
+  const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
+    const l = x as { k?: unknown; v?: unknown; steps?: unknown };
+    if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
-    const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 80)]));
+    const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p]))
-      v[p] = v[p].split(",").map((s) => s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)).join(",");
+      v[p] = v[p].split(",").map((s) => also.get(s.trim()) ?? s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)).join(",");
     return [line(l.k as "own", v)];
   });
+  let lines = read(r.lines);
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
   lines = whole(lines, structure);
   if (problemWith(lines, structure)) return null;
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
-  const a = r.ask, at = Number(a?.line);
-  const info = a && lines[at] && typeof a.part === "string" && a.part in lines[at].v ? partOf(lines[at], a.part) : undefined;
-  const values = info?.options && Array.isArray(a?.values) ? a.values.map(String).filter((v) => info.options!.some((o) => o.value === v)).slice(0, 4) : [];
-  return { name: text(r.name, 40), structure, lines, missing: text(r.missing, 300), ...(values.length > 1 ? { ask: { line: at, part: a!.part as string, values } } : {}) };
+  const asks = structure ? [] : asksFrom(r.asks, lines, read);
+  const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
+  return { name: text(r.name, 40), structure, lines, missing: text(r.missing, 300), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */
@@ -108,7 +121,7 @@ function restIn(t: string): string | undefined {
   if (/\b(every|each) (turn|time)\b|\balways\b/.test(t)) return "1";
   return undefined;
 }
-const whenIn = (t: string) => (/\b(when|if|after|once|whenever|every time|each time)\b[^.,]{0,18}\b(takes|captures|kills|eats|attacks|took|capture|capturing|taking)\b/.test(t) ? "cap"
+const whenIn = (t: string) => (/\b(when|if|after|once|whenever|every time|each time)\b[^.,]{0,18}\b(takes|captures|kills|eats|attacks|took|capture|capturing|taking)\b|\b(up)?on (a )?captur(e|ing)\b/.test(t) ? "cap"
   : /\bbefore (it|he|she)? ?mov/.test(t) ? "before" : /\bafter (it|he|she)? ?mov/.test(t) ? "after" : "turn");
 const squaresIn = (t: string) => { const m = t.match(/\b(\d+)(?:\s*(?:to|or|-)\s*(\d+))? (?:squares?|spaces?|tiles?)\b/); return m ? (m[2] ? [+m[1], +m[2]] : [1, +m[1]]).map((n) => Math.min(10, Math.max(1, n))) : undefined; };
 function reachIn(t: string, or: string): string {
@@ -180,10 +193,10 @@ function abilityIn(said: string): Line | null {
   if (/\b(brings? .*back|revives?|resurrects?|raises?|returns?)\b/.test(t)) return line("place", { from: "lost", when, what: who, far: reachIn(t, "next"), often: every("0") });
   const infect = /\b(bites?|infects?|zombif|makes? more|multipl|turns? (what|whatever|the piece|a piece|pieces|enemies|anything) .*into (another|a|an|more))\b/.test(t);
   if (infect && /\b(tak(es|en)|captur|bites?|infects?|eats?|kills?|into)\b/.test(t)) return line("change", { when: "cap", who: "taken", into: pick[0] ?? SELF });
-  if (/\b(turns?|transforms?|changes?|becomes?|morphs?|evolves?|shape\s?shifts?|promotes?)\b/.test(t)) {
-    const end = /\b(far end|other (side|end)|last (row|rank)|end of the board|promotes?|across the board)\b/.test(t);
+  if (/\b(turns?|transforms?|changes?|becomes?|morphs?|evolves?|shape\s?shifts?|promotes?|demotes?)\b/.test(t)) {
+    const end = /\b(far end|other (side|end)|last (row|rank)|(at|on|reaches|reaching) the end|end of the board|promotes?|across the board)\b/.test(t);
     const took = /\b(what(ever)?|the piece|anything) (it|he|she) (takes|captures|kills|eats|took)\b/.test(t);
-    if (end) return line("change", { when: "end", into: who || "Q,R,B,N" });
+    if (end) return line("change", { when: "end", into: who || (/\b(any|every) (other )?piece\b/.test(t) ? BRINGABLE.filter((id) => id !== "P").join(",") : "Q,R,B,N") });
     if (took || when === "cap") return line("change", { when: "cap", who: "self", into: took && !who ? TOOK : who || TOOK });
     if (who) return line("change", { when: "turn", into: who, often: often ?? "1" });
   }
@@ -234,7 +247,7 @@ const CALLED = /\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an
 
 /** A wish in plain words, or null when none of it could be read. */
 export function readWish(text: string, was?: Was): Spell | null {
-  const t = digits(` ${text.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
+  const t = digits(` ${text.toLowerCase().replace(/\s*\n+\s*/g, ". ").replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
   const name = was ? t.match(CALLED)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
   const missing = CANT.test(t) ? text.trim() : undefined;
   // "Call it Frost Dragon and let it freeze an enemy": the name isn't about a Dragon.
@@ -252,7 +265,7 @@ export function readWish(text: string, was?: Was): Spell | null {
   const said = waysIn(does), ways = said.length ? said : called ? LIKE.filter(([r, id]) => id !== "K" && r.test(called[1])).slice(0, 1).flatMap(([, id]) => START_WAYS[id]) : [];
   const lines = abilitiesIn(does).filter((l) => !(l.k === "attack" && said.some((w) => w.v.does === "take")) && !(l.k === "change" && l.v.who === "taken" && said.some((w) => w.v.does === "take")));
   if (!said.length && !lines.length) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
-  return asked({ name, structure: false, lines: whole([...ways, ...lines], false), missing }, t);
+  return { name, structure: false, lines: whole([...ways, ...lines], false), missing };
 }
 
 /** Every ability in a wish. "…and" can join two of them, or belong to one. */
@@ -273,11 +286,16 @@ function abilitiesIn(t: string): Line[] {
   return out.filter((l) => { const k = JSON.stringify([l.k, l.v]); return !seen.has(k) && !!seen.add(k); }).filter((l) => powerFrom(l) || l.k === "attack" || l.k === "change").slice(0, MAX_ABILITIES);
 }
 
-function asked(s: Spell, t: string): Spell {
-  // How long a strong attack rests makes the most difference, so that's the one thing he asks.
-  const i = s.lines.findIndex((l) => isAbility(l) && (l.v.often === "3" || l.v.often === "5") && ((l.k === "attack" && l.v.hit !== "one") || (l.k === "team" && l.v.then === "throw")));
-  return i >= 0 && restIn(t) === undefined ? { ...s, ask: { line: i, part: "often", values: ["3", "5", "0"] } } : s;
+/** What a wish says about the things he'd ask. */
+export function saidIn(text: string) {
+  const t = digits(` ${text.toLowerCase()} `);
+  return { moves: waysIn(t).length > 0 || LIKE.some(([r]) => r.test(t.split(/\b(?:that|which|who)\b/)[0])), often: restIn(t) !== undefined, far: !!squaresIn(t) || /\b(anywhere|beside|next to|adjacent|around|nearby|in (?:a|the) (?:line|row))\b/.test(t) };
 }
+/** With what's still open asked back. */
+export const withAsks = (s: Spell, text: string): Spell => {
+  const asks = s.structure || s.asks ? s.asks : openAsks(s.lines, saidIn(text));
+  return asks?.length ? { ...s, asks } : s;
+};
 
 function change(t: string, was: Was, name: string | undefined, missing: string | undefined): Spell | null {
   let lines = was.lines;

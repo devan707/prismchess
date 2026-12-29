@@ -4,7 +4,7 @@ import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.ser
 import { badgeOf } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { RAID_SHARDS, SHARDS, wonLine } from "../src/lib/shards";
+import { fillLine, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 const kept = new Map<string, string>();
@@ -55,10 +55,10 @@ test("only the server can open a chest", () => {
 });
 
 test("new shards are said once, with where they're from", () => {
-  expect(wonLine([])).toBeNull();
-  expect(wonLine([{ what: "dungeon-raid-normal", shards: 150 }, { what: "dungeon-raid-hard", shards: 250 }])).toEqual({ title: "400 extra shards are in your chest", line: "You won them in Dungeon Raid. They stay until you use them." });
-  expect(wonLine([{ what: "credits", shards: 720 }])!.line).toContain("free drawings");
-  expect(wonLine([{ what: "credits", shards: 800 }, { what: "dungeon-raid-hard", shards: 250 }])!.title).toBe("1,050 extra shards are in your chest");
+  expect(shardNews([])).toBeNull();
+  expect(shardNews([{ what: "dungeon-raid-normal", shards: 150 }, { what: "dungeon-raid-hard", shards: 250 }])).toEqual({ got: "+400 shards", why: "You won them in Dungeon Raid. They stay until you use them." });
+  expect(shardNews([{ what: "credits", shards: 720 }])!.why).toContain("free drawings");
+  expect(shardNews([{ what: "credits", shards: 800 }, { what: "dungeon-raid-hard", shards: 250 }])!.got).toBe("+1,050 shards");
 });
 
 test("what a visitor tapped waits a day, and happens once", () => {
@@ -100,4 +100,18 @@ test("one player can use every shard they could have, and not everybody's day", 
 test("a drawing on its way is remembered until it's here", () => {
   setDrawingNow("a"); expect(drawingNow()).toBe("a");
   setDrawingNow(null); expect(drawingNow()).toBeNull();
+});
+
+test("the page with the prices names everything that takes shards", () => {
+  const { ask, drawing, coach, guide, small, picture } = SHARDS;
+  expect(PRICES.map((p) => p.n).sort()).toEqual([ask, drawing, coach, guide, small, picture].sort());
+  expect(SHARD_REWARDS.map((r) => r.n)).toEqual([100, 100, 150, 250, 500]);
+  expect(fillLine({ filled: 0, daily: 40, size: 100 })).toBeNull();
+  expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 shards", why: "Your chest is full again." });
+});
+
+test("a day of ordinary use fits in a full chest", () => {
+  // One piece from start to end: made, changed five times, drawn once. Or a day with the coach and no drawing.
+  expect(SHARDS.ask * 5 + SHARDS.drawing).toBeLessThanOrEqual(SHARDS.chest);
+  expect(SHARDS.ask * 8 + SHARDS.coach * 8 + SHARDS.guide + SHARDS.small * 4 + SHARDS.picture * 4).toBeLessThanOrEqual(SHARDS.chest);
 });

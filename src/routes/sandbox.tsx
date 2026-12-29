@@ -54,6 +54,8 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
+import { usePaid } from "@/components/pieces/maker/Paid";
+import { SHARDS } from "@/lib/shards";
 import { suggestGameDescription } from "@/lib/tutorial.functions";
 import { getMyPublishedGame, getPublishedGame } from "@/lib/social.functions";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
@@ -104,6 +106,7 @@ function Sandbox() {
   const lifted = useRef(new Map<string, Placement>());
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
   const suggestDesc = useServerFn(suggestGameDescription);
+  const paid = usePaid(SHARDS.small, "The Wizard can write a line about your game.");
   const ship = useServerFn(shipGameOpponent);
   const keep = useKeepGame();
   const fetchMyGame = useServerFn(getMyPublishedGame);
@@ -428,6 +431,7 @@ function Sandbox() {
 
   const handleAiDescription = async () => {
     if (validationError) { toast.error(validationError); return; }
+    if (!paid.begin()) return;
     setAiBusy(true);
     try {
       const res = await suggestDesc({
@@ -438,9 +442,9 @@ function Sandbox() {
           cols: design.cols,
         },
       });
+      if (res.chest) paid.setChest(res.chest);
       if (res.ok) {
         setDescription(res.description);
-        toast.success("Description suggested by AI.");
       } else {
         toast.error(res.error);
       }
@@ -478,15 +482,13 @@ function Sandbox() {
     const desc = description.trim();
     if (!desc) {
       setTab("save");
-      toast.error("Add a description so other players know what makes this game special. You can ask the AI to help.");
+      toast.error("Add a description so other players know what makes this game special. "Write it for me" can help.");
       return;
     }
     setSaving(true);
     try {
-      toast.info("Saving, and writing the guide…");
       const words = { name, description: desc };
-      const tutorial = guide ? fitGuide(guide, design) : await keep.tutorialFor(words, design);
-      setGuide(tutorial);
+      const tutorial = guide ? fitGuide(guide, design) : buildBaseTutorial({ ...words, design });
       // The copy kept for a closed tab makes room for the real one.
       saveWork({ ...work, unsaved: false });
       const game = keep.keepHere(words, design, { id: savedId, tutorial, sharedId: publishedGameId ?? undefined, remixedFromId });
@@ -752,10 +754,12 @@ function Sandbox() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="game-desc">How it works</Label>
-                  <Button type="button" size="sm" variant="ghost" onClick={handleAiDescription} disabled={aiBusy || !!validationError}>
+                  <Button type="button" size="sm" variant="ghost" onClick={handleAiDescription} disabled={aiBusy || !!validationError || paid.short}>
                     <Wand2 /> {aiBusy ? "Writing…" : "Write it for me"}
                   </Button>
                 </div>
+                {paid.note && <p className="text-right text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+                {paid.sheet}
                 <Textarea
                   id="game-desc"
                   value={description}

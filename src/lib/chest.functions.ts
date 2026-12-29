@@ -9,11 +9,18 @@ const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your c
 const LOST_A_DAY = 2;
 const RESTING = "The Wizard has drawn all he can today. Your shards are back in your chest. Try again tomorrow, or pick a look here.";
 
-/** The player's own chest. The first look each day fills it up. Null for a guest, who has none. */
+/** The player's own chest. The first look each day fills it up. Null for a guest, who has none.
+ *  `known` is only for one that has been opened before: nobody needs one before they use it. */
 export const openChest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<Chest | null> => {
+  .inputValidator((i: unknown) => z.object({ known: z.boolean().optional() }).parse(i ?? {}))
+  .handler(async ({ data, context }): Promise<Chest | null> => {
     if (context.claims.is_anonymous) return null;
+    if (data.known) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: has } = await supabaseAdmin.from("chests" as never).select("user_id").eq("user_id", context.userId).maybeSingle();
+      if (!has) return null;
+    }
     const { shards } = await import("@/lib/shards.server");
     const chest = await shards<Chest>("open_chest", { _user: context.userId });
     if (chest.won.length) await shards("chest_told", { _user: context.userId });

@@ -22,10 +22,12 @@ const SETUP: Record<ArtKind, { title: string; help: string; width: number; heigh
 const MAX_ZOOM = 8;
 
 /** Button that asks for a photo or drawing, then opens the editor on it. */
-export function ArtPickButton({ kind, onDone, label, busy, variant = "outline", className = "" }: {
+export function ArtPickButton({ kind, onDone, label, takes = "1 shard", busy, variant = "outline", className = "" }: {
   kind: ArtKind;
   onDone: (art: EditedArt) => void | Promise<void>;
   label: string;
+  /** What it costs, said on the button. */
+  takes?: string;
   busy?: boolean;
   variant?: "outline" | "default";
   className?: string;
@@ -45,7 +47,7 @@ export function ArtPickButton({ kind, onDone, label, busy, variant = "outline", 
   return (
     <>
       <Button type="button" variant={variant} className={`min-h-11 ${className}`} disabled={busy} onClick={() => input.current?.click()}>
-        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : label}
+        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : <>{label} <span className="ml-1 text-xs font-normal text-muted-foreground">{takes}</span></>}
       </Button>
       <input
         ref={input}
