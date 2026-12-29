@@ -649,7 +649,7 @@ export const Dungeon = (() => {
 
   /** Only the Wizard is left, the chest lies on the other color, and nobody else can carry it: he lands on one color only, so it can't be won anymore.
    *  The enemies don't reckon with this (see over), so they play as they always have. */
-  function stuck(g) {
+  function outOfReach(g) {
     if (ESCAPE || HOME < 0 || carrier(g) >= 0) return false; let wiz = -1;
     for (const s of cells) { const p = g.b[s]; if (!p || p === DRA) continue; if (p !== WIZ) return false; wiz = s; }
     const color = s => ((s / WIDE | 0) + s % WIDE) & 1; return wiz >= 0 && color(wiz) !== color(g.chest);
@@ -839,7 +839,7 @@ export const Dungeon = (() => {
   }
   const key = g => { hash(g); return h1 + "," + h2; };
   return { DR, DC, RULES, W, WORTH, WAR, ARC, WIZ, SKE, NEC, ASS, LICH, UWAR, UARC, UWIZ, USKE, UASS, DRA, BOW, HOUND, MOVE, SHOOT, LIFT, WAIT, BURST, PASS, kindOf,
-    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over: g => over(g) || (stuck(g) ? -1 : 0), stuck, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
+    load, start, clone, carrier, shielded, movesFrom, moves, play, road, over: g => over(g) || (outOfReach(g) ? -1 : 0), outOfReach, dec, enc, think, plot, answer, might, check, LEVELS, key, score, lights, burst, powerOf: p => p > 0 && p <= 3 && power[p] || null, has, closed, light, rounds, watch, facing, drawn, ROUND, NOTICED, CHASE, BACK, get GUARDS() { return GUARDS; }, get FLOOR() { return now.quest; },
     get WIDE() { return WIDE; }, get ROWS() { return ROWS; }, get HOME() { return HOME; }, get DOOR() { return DOOR; }, get THINGS() { return THINGS; }, get ALL() { return ALL; }, get cells() { return cells; }, get near() { return near; }, get dist() { return dist; }, isOpen: s => !!open[s], hunt, bolt, threats, spear, keeper, get KEEP() { return KEEP; }, watch4: g => HUNT ? g.tale[WATCH] : 0, leaps, bears, lamp, torch, lit, nigh, dark, doused, walker: g => HUNT && g.tale[WALK] ? g.tale[WALK] : -1, blown: (g, s) => { const i = HUNT && g.tale[WIND] && g.tale[ACT] < 2 ? TORCHES.indexOf(s) : -1; return i >= 0 && !!(g.tale[WIND] - 1 >> i & 1); }, wind: g => HUNT ? !!g.tale[WIND] : false, get NEXT() { return NEXT; }, get HUNT() { return HUNT; }, get TORCHES() { return TORCHES; }, act: g => HUNT ? g.tale[ACT] : 0, tale: g => HUNT ? { act: g.tale[ACT], n: g.tale[N_], took: g.tale[TOOK], turn: g.tale[TURN], light: g.tale[LIGHT], fell: g.tale[FELL] } : null,
     march, bones, was, strikers, strides, get RISE() { return RISE; }, pulled: (g, p) => RISE !== null && pulled(g, p), chain, held: g => RISE ? [WAR, ARC, WIZ].filter(p => pulled(g, p)).length : 0,
     hounds: g => HUNT ? Array.from({ length: g.tale[N_] }, (_, i) => ({ s: g.pack[i * 2], low: !!g.pack[i * 2 + 1] })) : [], sees: (s, t) => view[s]?.[t] ?? 99 };
