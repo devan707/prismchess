@@ -35,7 +35,6 @@ function Words({ words, part, open, onPart }: { words: Word[]; part: string | nu
       <span key={i} className="whitespace-nowrap">
         <button
           type="button"
-          data-part={w.part}
           aria-pressed={open && part === w.part}
           onClick={() => onPart(w.part)}
           className={cn(

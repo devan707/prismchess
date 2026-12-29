@@ -51,9 +51,7 @@ export const pieceNames = () => ["K", ...BRINGABLE].map((id) => `${id} ${PIECE_L
 
 const KINDS = new Set<string>(["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"]);
 /** Sentences the rules know, from an answer that may hold anything. */
-/** `was` is the piece it changes: the player's own pieces it names already may stay in it. */
-export function checkSpell(raw: unknown, was: Line[] = []): Spell | null {
-  const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")));
+export function checkSpell(raw: unknown): Spell | null {
   const r = raw as { structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; ask?: { line?: unknown; part?: unknown; values?: unknown } } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
   const structure = r.structure === true;
@@ -62,7 +60,7 @@ export function checkSpell(raw: unknown, was: Line[] = []): Spell | null {
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 80)]));
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p]))
-      v[p] = v[p].split(",").map((s) => s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)).join(",");
+      v[p] = v[p].split(",").map((s) => s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id)).join(",");
     return [line(l.k as "own", v)];
   });
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));

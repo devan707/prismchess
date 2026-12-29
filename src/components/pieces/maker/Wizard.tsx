@@ -28,7 +28,7 @@ export interface Said {
 }
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
-export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]; onWish: (text: string) => void; busy: boolean; said: Said | null; price?: string }) {
+export function WizardCard({ ideas, onWish, busy, said }: { ideas: Idea[]; onWish: (text: string) => void; busy: boolean; said: Said | null }) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (text.trim() && !busy) onWish(text.trim()); };
   return (
@@ -54,7 +54,6 @@ export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]
         />
         <Button type="submit" disabled={busy || !text.trim()} className="h-auto px-4 text-base font-semibold disabled:opacity-70">{busy ? "Making…" : "Make it"}</Button>
       </form>
-      {price && <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">{price}</p>}
       {said && <div className="mt-3"><Speech said={said} /></div>}
       <h3 className="mt-3 font-sans text-sm font-medium tracking-normal text-muted-foreground">Need an idea? Tap one, then change it.</h3>
       <ul className="divide-y">
@@ -75,17 +74,16 @@ export function WizardCard({ ideas, onWish, busy, said, price }: { ideas: Idea[]
 }
 
 /** Once there's a piece, he's one line: tell him what to change. */
-export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => void; busy: boolean; price?: string }) {
+export function WizardLine({ onWish, busy }: { onWish: (text: string) => void; busy: boolean }) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (!text.trim() || busy) return; onWish(text.trim()); setText(""); };
   return (
-    <form onSubmit={send} className="flex flex-wrap gap-x-2 gap-y-1.5">
+    <form onSubmit={send} className="flex gap-2">
       <label className="relative block flex-1">
         <img src={faceUrl} alt="" className="absolute left-1.5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-piece-tile object-contain p-0.5" />
-        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label="Tell the Wizard what to change" placeholder="Tell the Wizard what to change" className="h-12 pl-[3.25rem] text-base md:text-base" />
+        <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label="Tell the Wizard what to change" placeholder="Tell the Wizard what to change" className="h-12 pl-[3.25rem] text-base md:text-base" />
       </label>
       <Button type="submit" variant="outline" size="icon" className="h-12 w-12" aria-label="Send" disabled={busy || !text.trim()}><Send /></Button>
-      {price && <p className="w-full text-xs tabular-nums text-muted-foreground">{price}</p>}
     </form>
   );
 }

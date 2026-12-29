@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { IDEAS } from "@/game/ideas";
-import { build, isAbility, line, plainLine, problemWith, sameRules } from "@/game/sentences";
+import { build, isAbility, plainLine, problemWith, sameRules } from "@/game/sentences";
 import { checkSpell, readWish, vocabulary } from "@/game/wish";
 
 const says = (t: string, was?: Parameters<typeof readWish>[1]) => readWish(t, was)?.lines.map((l) => plainLine(l)).join(" ") ?? null;
@@ -80,11 +80,4 @@ test("a new name and a change in one go", () => {
   expect(dragon.name).toBe("Frost Dragon");
   expect(dragon.lines.map((l) => plainLine(l))).toContain("Instead of moving, it freezes an enemy for 2 turns, next to it, every 4 turns.");
   expect(readWish("name it Bob", { ...was })!.name).toBe("Bob");
-});
-
-test("a piece that names the player's own pieces keeps them when the Wizard changes it, and he can't bring in others", () => {
-  const was = [line("own"), line("place", { what: "u:mine01" })];
-  const kept = checkSpell({ structure: false, lines: [{ k: "own", v: {} }, { k: "place", v: { what: "u:mine01" } }] }, was)!;
-  expect(kept.lines[1].v.what).toBe("u:mine01");
-  expect(JSON.stringify(checkSpell({ structure: false, lines: [{ k: "own", v: {} }, { k: "place", v: { what: "u:other9" } }] }, was)?.lines ?? "")).not.toContain("u:other9");
 });
