@@ -208,8 +208,9 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
           const kind = map.get(key)!, color = MARK_COLOR[kind];
           return kind === "capture"
             ? <circle key={key} {...at} r={0.3} fill="none" stroke={color} strokeWidth={0.18} />
-            : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) || rests.has(key) ? 0.5 : 1} />;
+            : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
         })}
+        {places(rests).map(({ key, ...at }) => <circle key={key} {...at} r={0.43} fill="none" stroke="var(--color-board-magic)" strokeWidth={0.1} />)}
         {places(shots).map(({ key, ...at }) => (
           <g key={key} fill="none">
             <circle {...at} r={0.36} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.24} />
