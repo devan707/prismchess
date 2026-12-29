@@ -1462,6 +1462,12 @@ export class Position {
       const from = mvFrom(m), to = mvTo(m), p = this.mirror(from), q = this.mirror(to);
       if (to !== p) give(this.bd[to]);
       if (q !== from && q !== to) give(this.bd[q]);
+    } else if (kind === K_JCHARGE) {
+      // The first one it runs over, whatever the best of them is.
+      const from = mvFrom(m), p = this.partner(from, us), unit = (this.R.wide ? 1 : this.R.cols) * (us === 0 ? 1 : -1);
+      let first = 0;
+      for (let s = unit, end = mvTo(m) - from; !first && Math.abs(s) <= Math.abs(end); s += unit) first = this.bd[from + s] || this.bd[p + s];
+      give(first);
     } else give(this.victim(m));
   }
   /** Deep in the question whether there's any move at all, nobody asks it again. */

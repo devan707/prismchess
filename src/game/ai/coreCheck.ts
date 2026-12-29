@@ -7,6 +7,7 @@
  * random pieces, some of them with squares cut out, and at every position compares the full list of legal moves,
  * the board after a move, whose turn it is, and check. Run it after any change
  * to `moves.ts`; it prints the first differences it finds and exits 1.
+ * `tests/every-ability.test.ts` mixes the pieces that players can really make, and checks more than this.
  */
 import type { Design, GameRules, GameState, Hop, Move, PieceDef, PieceId } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
@@ -19,14 +20,16 @@ import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
 import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
-let seed = Number(process.argv[3] ?? 1) | 0 || 1;
-const rnd = () => {
+let seed = (import.meta.main && Number(process.argv[3] ?? 1) | 0) || 1;
+/** Starts the random numbers over, so a game that went wrong can be played again. */
+export const reseed = (n: number) => { seed = n | 0 || 1; };
+export const rnd = () => {
   seed ^= seed << 13;
   seed ^= seed >>> 17;
   seed ^= seed << 5;
   return (seed >>> 0) / 4294967296;
 };
-const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+export const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
 
 /** Goes a set distance or not at all, and only when nothing is in the way. */
 const exactly = (
@@ -266,7 +269,7 @@ const STRUCTURES: PieceDef[] = [
   { id: "u:lamp", name: "Lamp", glyph: "l", immobile: true, falls: "never", special: "prism", turnsOnly: "foes" },
 ];
 const QUEEN: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: "unlimited", jumps: false, captures: true }] };
-const favored = (process.argv[4]?.split(",") ?? []) as Power["does"][];
+const favored = ((import.meta.main && process.argv[4]?.split(",")) || []) as Power["does"][];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
   const does = favored.length && rnd() < 0.6 ? pick(favored) : pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again", "dash", "dash", "dash", "summon"]) as Power["does"];
@@ -420,7 +423,7 @@ function randomDesign(): Design {
   return withRules({ rows, cols, placements, reserves, customPieces, ...(squares.length ? { squares } : {}) }, rules);
 }
 /** Rules with every setting picked at random. */
-function anyRules(own: PieceDef[]): GameRules {
+export function anyRules(own: PieceDef[]): GameRules {
   const r: GameRules = {}, on = (p: number) => rnd() < p;
   const could = ["K", "G", "L", "Q", "R", "B", "N", "A", "D", "S", "H", "W", "M", "u:zebra", "u:hopper", "u:mix"].filter((id) => canBeKing(own.find((p) => p.id === id) ?? PIECE_LIBRARY[id]));
   if (on(0.3)) r.royals = on(0.3) ? [] : [pick(could), ...(on(0.4) ? [pick(could)] : [])];
@@ -436,14 +439,14 @@ function anyRules(own: PieceDef[]): GameRules {
   return r;
 }
 
-function snapshot(p: Position, R: Rules): string {
+export function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|${p.left}|${p.given}|${R.types.flatMap((t, i) => [0, 1].filter((c) => p.reserves[c][i] > 0).map((c) => `${t.id}${c}${p.reserves[c][i]}`)).sort()}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
       out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? `r${[0, 1, 2].filter((i) => R.types[typeOf(p.bd[s])].powers[i]?.kind === K_DASH).map((i) => waitIn(p.bd[s], i))}` : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
   return out;
 }
-function snapshotState(s: GameState): string {
+export function snapshotState(s: GameState): string {
   const sq = (x: { r: number; c: number } | null | undefined) => (x ? x.r * s.cols + x.c : -1);
   let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|${s.left ?? 1}|${s.checks ? [s.checks.w, s.checks.b] : "0,0"}|${(["w", "b"] as const).flatMap((c, i) => Object.entries(s.reserves[c]).filter(([, n]) => n > 0).map(([id, n]) => `${id}${i}${n}`)).sort()}|`;
   s.board.forEach((row, r) =>

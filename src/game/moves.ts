@@ -1278,7 +1278,7 @@ function leftBehind(state: GameState, m: Move, after: Board): Move["leaves"] {
     if (!id || !canBeBrought(state.registry[id])) continue;
     const [left, right, back, ahead, ...corners] = aroundFor(piece.color, boardIsWide(state.board));
     const free = (sq: Square) => after[sq.r]?.[sq.c] === null && !out.some((x) => same(x.square, sq)) && !stuckAt(state, id, sq, piece.color);
-    const put = (at: Square) => out.push({ square: at, piece: { id, color: piece.color, raisedOnce: true } });
+    const put = (at: Square) => out.push({ square: at, piece: freshPiece({ id, color: piece.color, raisedOnce: true }, state.registry[id]) });
     const all = traitOf(def, "leave")!;
     if (all.each) {
       for (const k of aroundPlaces(all.dir)!) {
@@ -1830,8 +1830,8 @@ const restAfter = (p: Power, was: number) => { const used = usedOf(p, was); retu
 /** Its pieces wait one turn less once a turn of the mover's is over, and a used ability starts
  *  waiting. Mutates `board`, which is the position after the move and before the Prism. */
 function countTurn(state: GameState, move: Move, board: Board, over: boolean): void {
-  // What comes into play has its own rests to start with, if any.
-  for (const { r, c } of [...(BRINGS.has(move.kind) ? [move.to, ...(move.more ?? [])] : []), ...(move.leaves ?? []).map((x) => x.square)]) {
+  // What comes into play has its own rests to start with, if any. What's left behind has them already.
+  for (const { r, c } of BRINGS.has(move.kind) ? [move.to, ...(move.more ?? [])] : []) {
     const p = board[r][c];
     if (p) board[r][c] = freshPiece(p, state.registry[p.id]);
   }
@@ -2197,7 +2197,7 @@ function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, Pie
 
 /** The pieces a Prism turned to the other side with this move, as they stand on `after`. */
 export function turnedBy(state: GameState, move: Move, after: Board): { square: Square; piece: Piece }[] {
-  if (!hasPrism(state)) return [];
+  if (!hasPrism(state) && !putsPrism(state, move)) return [];
   const before = applyMoveToBoard(state.board, move);
   return after.flatMap((row, r) =>
     row.flatMap((piece, c) => (piece && before[r][c] && before[r][c]!.color !== piece.color ? [{ square: { r, c }, piece }] : [])),
@@ -2492,9 +2492,12 @@ function hasPrism(state: GameState): boolean {
   return on;
 }
 
+/** Whether a Prism is put on the board just now. It changes pieces from that moment on. */
+const putsPrism = (state: GameState, m: Move) => m.kind === "drop" && state.registry[m.piece.id]?.special === "prism";
+
 /** Whether the turn would end with the mover's own king in check once the Prism has changed pieces. */
 function prismExposes(state: GameState, m: Move): boolean {
-  if (!hasPrism(state)) return false;
+  if (!hasPrism(state) && !putsPrism(state, m)) return false;
   const exposed = (over: boolean) => {
     const board = applyMoveToBoard(state.board, m);
     if (hasWaiting(state)) countTurn(state, m, board, over);
@@ -2538,7 +2541,7 @@ function obeysRules(state: GameState, m: Move): boolean {
   // or some second step puts that right.
   // Royal hand-pieces (Regent/Lich King) must satisfy king-safety on BOTH
   // steps — they can never move into or pass through check.
-  const prism = hasPrism(state);
+  const prism = hasPrism(state) || putsPrism(state, m);
   const twoSteps = m.piece.id === "H" || m.piece.id === "G" || m.piece.id === "L";
   const isFirstStep = !state.pendingHand && twoSteps && m.kind !== "handDouble" && !endsTurn(state, m);
   const crowned = !!state.registry[m.piece.id]?.royal;
