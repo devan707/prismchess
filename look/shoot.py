@@ -4,7 +4,7 @@ OUT = os.environ["OUT"]; notes = []
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        async def page(q="?light", w=390, c=None):
+        async def page(q="?pale", w=390, c=None):
             c = c or await b.new_context(viewport={"width": w, "height": 844}, device_scale_factor=2)
             g = await c.new_page()
             g.on("pageerror", lambda e: notes.append("page error: " + str(e)[:300])); g.on("console", lambda m: notes.append("console: " + m.text[:300]) if m.type == "error" else None)
@@ -45,7 +45,7 @@ async def main():
             g = await page("?light", c=g.context); await g.wait_for_timeout(1500); notes.append("back with an account: " + str(await g.get_by_label("What should it look like?").input_value())); await shot(g, "g2-back")
         async def narrow():
             for w in (360, 320, 1280):
-                g = await page("" , w); await tap(g, "Change the Queen"); a = await wide(g); await shot(g, f"m{w}"); await tap(g, "Have the Wizard draw it"); notes.append(f"{w} wider than the screen: {a} {await wide(g)}"); await shot(g, f"w{w}")
+                g = await page("?pale" , w); await tap(g, "Change the Queen"); a = await wide(g); await shot(g, f"m{w}"); await tap(g, "Have the Wizard draw it"); notes.append(f"{w} wider than the screen: {a} {await wide(g)}"); await shot(g, f"w{w}")
         async def before():
             g = await page(); await tap(g, "Change the Rook"); await tap(g, "Pick a new look"); await g.locator("[role=dialog] button").nth(8).click(); await g.wait_for_timeout(700); notes.append("gallery look " + await js(g, looks))
             await tap(g, "Change the Bishop"); await tap(g, "Change how it moves"); await shot(g, "b1-moves")

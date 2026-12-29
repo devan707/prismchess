@@ -6,7 +6,7 @@ import { Toaster } from "sonner";
 import { Route as Make } from "../src/routes/make";
 import { useSendPictures } from "../src/lib/own-pictures";
 import { loadDraft } from "../src/lib/make-draft";
-if (location.search.includes("light")) document.documentElement.classList.remove("dark");
+if (location.search.includes("pale")) document.documentElement.classList.add("light");
 /** What another player gets of the game. */
 function Send() {
   const send = useSendPictures();

@@ -12,6 +12,6 @@ if [ "$1" != "look" ]; then
 F=($(ls tests/*.test.ts* | sort)); N=${#F[@]}; T=($A)
 for i in 0 1 2; do timeout 400 bun test --timeout 30000 ${F[@]:$((i*N/3)):$((N/3+1))} > /tmp/cs/test$i.log 2>&1 & T+=($!); done; wait ${T[@]}
 fi
-if [ "$1" = "look" ]; then timeout 300 node_modules/.bin/tsc --noEmit; echo "tsc exit $?"; timeout 400 node_modules/.bin/vite build > /tmp/cs/build.log 2>&1; echo "build exit $?"; tail -4 /tmp/cs/build.log; fi
+if [ "$1" != "x" ]; then timeout 300 node_modules/.bin/tsc --noEmit; echo "tsc exit $?"; timeout 400 node_modules/.bin/vite build > /tmp/cs/build.log 2>&1; echo "build exit $?"; tail -4 /tmp/cs/build.log; fi
 for f in $OUT/*.jpg; do base64 -w0 $f > ${f%.jpg}.txt; rm $f; done
 tail -8 /tmp/cs/tsc.log 2>/dev/null; cat $OUT/shoot.log; [ "$1" = "look" ] || for i in 0 1 2; do grep -E "^\(fail\)|^ *[0-9]+ (pass|fail)|^error" /tmp/cs/test$i.log; done; tail -5 $OUT/vite.log
