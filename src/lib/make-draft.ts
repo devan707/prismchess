@@ -17,6 +17,8 @@ export interface MakeDraft {
   sharedId?: string;
   /** The Wizard helped with it. A visitor needs an account to go on with what he made. */
   wizard?: boolean;
+  /** What they asked him for, in their words. */
+  wish?: string;
   /** What he said last. */
   said?: Said;
   /** What he still asks, with what each answer changes. */
@@ -82,6 +84,23 @@ export function rememberMade(gameId: string, template: string) {
     const all = JSON.parse(localStorage.getItem(MADE) ?? "{}") as Record<string, string>;
     localStorage.setItem(MADE, JSON.stringify({ ...all, [gameId]: template }));
   } catch { /* private mode, or full: it opens in the full editor */ }
+}
+
+const WISHES = "wizard-wishes";
+/** A saved game the Wizard made, with what they asked him for, so sharing it later still knows. */
+export function rememberWish(gameId: string, wish: string) {
+  try {
+    const all = JSON.parse(localStorage.getItem(WISHES) ?? "{}") as Record<string, string>;
+    localStorage.setItem(WISHES, JSON.stringify({ ...all, [gameId]: wish }));
+  } catch { /* private mode, or full: it's shared without */ }
+}
+/** Null when it isn't one of his. */
+export function wishOf(gameId: string | undefined): string | null {
+  try {
+    return (gameId && (JSON.parse(localStorage.getItem(WISHES) ?? "{}") as Record<string, string>)[gameId]) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function madeFrom(gameId: string): string | null {

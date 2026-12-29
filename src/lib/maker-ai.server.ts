@@ -8,7 +8,7 @@ export const MAKER_LIMITS = { wizard: 1000, drawing: 80 } as const;
 export const MAKER_MONTH = { wizard: 6000, drawing: 600 } as const;
 /** Asks a day from one account. Shards that go back don't slow anybody down, and one player can't use
  *  up everybody's day. It's more than a chest full of won shards pays for. */
-export const MAKER_PLAYER = { wizard: 200, drawing: 15 } as const;
+export const MAKER_PLAYER = { wizard: 200, drawing: 17 } as const;
 
 export async function playerMay(user: string, what: keyof typeof MAKER_PLAYER): Promise<boolean> {
   const { withinLimit } = await import("@/lib/rate-limit.server");

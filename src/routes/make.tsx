@@ -15,7 +15,6 @@ import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
-import { rewardShards } from "@/components/levels/reward";
 import { useGameWizard } from "@/components/make/GameWizard";
 import { Fold } from "@/components/make/Fold";
 import { GameRules } from "@/components/make/GameRules";
@@ -33,7 +32,6 @@ import { Input } from "@/components/ui/input";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
 import { gameAnswered } from "@/game/game-talk";
 import { gameAsAnswer, gameProblem } from "@/game/game-wish";
-import { savedWizardGame } from "@/lib/chest.functions";
 import { FIXES } from "@/lib/shards";
 import { giveUpAsk } from "@/lib/wizard.functions";
 import { buildRegistry } from "@/game/pieces";
@@ -46,7 +44,7 @@ import {
 import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
-import { dropDraft, loadDraft, rememberMade, roomFor, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { dropDraft, loadDraft, rememberMade, rememberWish, roomFor, saveDraft, type MakeDraft, wishOf } from "@/lib/make-draft";
 import { sendSupportMessage } from "@/lib/support.functions";
 import { rememberThen, takeThen } from "@/lib/piece-draft";
 import { startOf } from "@/lib/playable";
@@ -259,18 +257,13 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     saveCurrentMeta({ id, ...words, tutorial: guideFor(d), savedId: draft.savedId });
     navigate(startOf(id));
   };
-  /** The first one of his that they save brings shards. */
-  const firstOne = useServerFn(savedWizardGame);
-  const wizardSaved = () => {
-    if (draft.wizard && wizard.guest === false) void firstOne().then((chest) => { if (chest) { wizard.setChest(chest); rewardShards(chest); } }).catch(() => {});
-  };
   const save = async () => {
     try {
       const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()), sharedId: draft.sharedId });
       change({ savedId: g.id, kept: true });
       rememberMade(g.id, template.id);
+      if (draft.wizard) rememberWish(g.id, draft.wish ?? "");
       toast.success(`Saved ${name}. It's under Create.`);
-      wizardSaved();
       if (await askAfterSaving({ ...words, design: finished(), savedId: g.id, sharedId: draft.sharedId })) void askShare();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save it.");
@@ -286,16 +279,18 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     toast.message("Sharing with everyone needs a free account. Your game waits here.");
     navigate({ to: "/auth", search: { redirect: window.location.pathname + window.location.search } as never });
   };
+  /** What they asked him goes with a game they share, unless they'd rather not. */
+  const [showWish, setShowWish] = useState(true);
+  const his = draft.wizard ? draft.wish ?? "" : wishOf(draft.savedId);
   const share = async () => {
     setBusy(true);
     try {
-      const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId });
+      const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId, ...(his !== null ? { wizard: true, wish: showWish && his ? his : null } : {}) });
       change({ sharedId: res.id, kept: true });
       if (draft.savedId) noteShared(draft.savedId, res.id);
       noteAnswer({ name, design: finished(), savedId: draft.savedId }, "done");
       rememberMade(res.id, template.id);
       setSharing(false);
-      wizardSaved();
       openShare({ post: gamePost({ id: res.id, slug: res.slug, name }), name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
       const why = e instanceof Error ? e.message : "Couldn't share it. Try again.";
@@ -439,6 +434,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           updating={!!draft.sharedId}
           busy={busy}
           onShare={() => void share()}
+          wish={his ? { words: his, on: showWish, onChange: setShowWish } : undefined}
         />
       </AppShell>
     </VariantLooks>

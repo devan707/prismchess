@@ -15,19 +15,21 @@ export interface SharedCard {
   cover: string | null;
   /** A piece draws itself. */
   piece: { def: Json; image_url: string | null } | null;
+  /** What its maker asked the Wizard for. */
+  wish?: string | null;
 }
 
 export async function sharedCards(posts: SharedIds[]): Promise<(p: SharedIds) => SharedCard | null> {
   const ids = (k: keyof SharedIds) => [...new Set(posts.flatMap((p) => (p[k] ? [p[k]] : [])))];
   const [gameIds, pieceIds] = [ids("shared_game_id"), ids("shared_piece_id")];
   const [games, pieces] = await Promise.all([
-    gameIds.length ? db.from("published_games").select("id, slug, name, description, cover_url, author_id").in("id", gameIds).eq("is_hidden", false) : { data: [] },
-    pieceIds.length ? db.from("custom_pieces").select("id, slug, name, description, def, image_url, author_id").in("id", pieceIds).eq("visibility", "public").eq("is_hidden", false) : { data: [] },
+    gameIds.length ? db.from("published_games").select("id, slug, name, description, cover_url, author_id, wish" as "id, slug, name, description, cover_url, author_id").in("id", gameIds).eq("is_hidden", false) : { data: [] },
+    pieceIds.length ? db.from("custom_pieces").select("id, slug, name, description, def, image_url, author_id, wish" as "id, slug, name, description, def, image_url, author_id").in("id", pieceIds).eq("visibility", "public").eq("is_hidden", false) : { data: [] },
   ]);
   const by = await publicProfiles([...(games.data ?? []), ...(pieces.data ?? [])].map((x) => x.author_id));
   const cards = new Map<string, SharedCard>();
-  for (const g of games.data ?? []) cards.set(g.id, { post: gamePost(g), line: g.description, by: by.get(g.author_id) ?? null, cover: g.cover_url, piece: null });
-  for (const p of pieces.data ?? []) cards.set(p.id, { post: piecePost(p), line: p.description, by: by.get(p.author_id ?? "") ?? null, cover: null, piece: { def: p.def, image_url: p.image_url } });
+  for (const g of games.data ?? []) cards.set(g.id, { post: gamePost(g), line: g.description, by: by.get(g.author_id) ?? null, cover: g.cover_url, piece: null, wish: (g as { wish?: string | null }).wish });
+  for (const p of pieces.data ?? []) cards.set(p.id, { post: piecePost(p), line: p.description, by: by.get(p.author_id ?? "") ?? null, cover: null, piece: { def: p.def, image_url: p.image_url }, wish: (p as { wish?: string | null }).wish });
   return (p) => {
     const ours = oursOf(p.shared_builtin_id);
     if (ours) return { post: builtinPost(ours), line: ours.description, by: null, cover: null, piece: null };

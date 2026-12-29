@@ -133,7 +133,7 @@ export function MakeGame() {
     const { game, said: now, asks } = await wish(text);
     if (!game) return setSaid(now);
     const { name, about, design } = game, id = keepOwn({ name, about, design });
-    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now, asks })) {
+    if (!id || !saveDraft(id, { name, about, design, wizard: true, wish: text, said: now, asks })) {
       if (id) dropOwn(id);
       return void toast.error("There's no room left on this device for another game. Delete one you don't need.");
     }

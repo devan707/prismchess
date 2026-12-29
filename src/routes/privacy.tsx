@@ -155,7 +155,8 @@ function PrivacyPage() {
           <li>
             <strong>The Wizard:</strong> when you ask the Wizard for a piece or a picture, your
             words and the piece go to an AI service reached through Lovable. We don&rsquo;t send
-            your name or anything about your account.
+            your name or anything about your account. If you tell him he got it wrong, we keep
+            what you asked for and what he made, without your name, for up to 180 days, to make him better.
           </li>
           <li>
             <strong>Videos:</strong> a post can hold a YouTube video, and Home can play our

@@ -3,9 +3,17 @@
 -- src/lib/shards.ts. A test keeps them alike.
 
 -- ── Gifts ────────────────────────────────────────────────────────────────
+-- What a player asked the Wizard for, shown with what he made, so that others learn what to ask. Only
+-- when its maker shares it and leaves that on.
+ALTER TABLE public.custom_pieces ADD COLUMN IF NOT EXISTS wish text CHECK (length(wish) <= 400);
+ALTER TABLE public.published_games ADD COLUMN IF NOT EXISTS wish text CHECK (length(wish) <= 400);
+-- For a game the same mark as for a piece.
+ALTER TABLE public.published_games ADD COLUMN IF NOT EXISTS made_with text[] NOT NULL DEFAULT '{}'
+  CHECK (made_with <@ ARRAY['wizard', 'drawing']);
+
 -- The same as in 20261228220000_shards.sql, with two more packs: 100 for everybody who joined early,
--- and 100 for the first thing they save that the Wizard made. These two are a present from us, so they
--- don't come out of the community chest. A new chest doesn't either: only what's used is filled up from it.
+-- and 100 for the first thing they share with everyone that the Wizard made. These two are a present
+-- from us, so they don't come out of the community chest. A new chest doesn't either: only what's used is filled up from it.
 CREATE OR REPLACE FUNCTION public.open_chest(_user uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE
@@ -41,8 +49,11 @@ BEGIN
     INSERT INTO public.shard_packs (user_id, what, shards)
       SELECT _user, b.badge, r.shards FROM public.player_badges b
         JOIN (VALUES ('dungeon-raid-easy', 100), ('dungeon-raid-normal', 150), ('dungeon-raid-hard', 250), ('dungeon-raid-impossible', 500),
-          ('early-adopter', 100), ('first-spell', 100)) AS r (badge, shards) ON r.badge = b.badge
+          ('early-adopter', 100)) AS r (badge, shards) ON r.badge = b.badge
        WHERE b.user_id = _user
+      UNION ALL SELECT _user, 'wizard-share', 100 WHERE
+           EXISTS (SELECT 1 FROM public.custom_pieces p WHERE p.author_id = _user AND 'wizard' = ANY (p.made_with) AND p.visibility = 'public' AND NOT p.is_hidden)
+        OR EXISTS (SELECT 1 FROM public.published_games g WHERE g.author_id = _user AND 'wizard' = ANY (g.made_with) AND NOT g.is_hidden)
       ON CONFLICT DO NOTHING RETURNING shard_packs.what, shard_packs.shards
   ) SELECT COALESCE(sum(packs.shards), 0), COALESCE(sum(packs.shards) FILTER (WHERE packs.what LIKE 'dungeon-raid-%'), 0) INTO won, raid FROM packs;
   IF won > 0 THEN
@@ -52,18 +63,8 @@ BEGIN
 
   UPDATE public.chests SET daily = c.daily, extra = c.extra, filled_on = c.filled_on, owed = c.owed WHERE user_id = _user;
   RETURN jsonb_build_object('daily', c.daily, 'size', c.size, 'extra', c.extra, 'community', public.community_shards(), 'filled', COALESCE(got, 0),
+    'to_share', NOT EXISTS (SELECT 1 FROM public.shard_packs p WHERE p.user_id = _user AND p.what = 'wizard-share'),
     'won', COALESCE((SELECT jsonb_agg(jsonb_build_object('what', p.what, 'shards', p.shards) ORDER BY p.created_at, p.shards) FROM public.shard_packs p WHERE p.user_id = _user AND NOT p.told), '[]'));
-END $$;
-
--- A game is saved on the player's own device, so the page says when it was the Wizard's. The same pack
--- as for a piece, so it comes once.
-CREATE OR REPLACE FUNCTION public.first_wizard_game(_user uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
-BEGIN
-  PERFORM public.open_chest(_user);
-  INSERT INTO public.shard_packs (user_id, what, shards) VALUES (_user, 'first-spell', 100) ON CONFLICT DO NOTHING;
-  IF FOUND THEN UPDATE public.chests SET extra = extra + 100 WHERE user_id = _user; END IF;
-  RETURN public.open_chest(_user);
 END $$;
 
 -- ── "Not what I meant" ───────────────────────────────────────────────────
@@ -76,6 +77,7 @@ CREATE OR REPLACE FUNCTION public.keep_visitor_ask(_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
   DELETE FROM public.paid_drawings WHERE user_id IS NULL AND created_at < now() - interval '1 day';
+  DELETE FROM public.wizard_mistakes WHERE created_at < now() - interval '180 days';
   INSERT INTO public.paid_drawings (id, daily, extra) VALUES (_id, 0, 0);
 END $$;
 
@@ -122,7 +124,7 @@ BEGIN
 END $$;
 
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'first_wizard_game(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',
+  FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',
     'return_wrong_ask(uuid, uuid)', 'keep_mistake(text, text, jsonb, text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);

@@ -42,12 +42,13 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { askLine, FIXES, notNow } from "@/lib/shards";
+import { askLine, FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { castSpell, giveUpAsk, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
+import { ShowWish } from "./maker/AskedHim";
 import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing, settleLost } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
@@ -337,7 +338,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     }))) return;
     const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
-    set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
+    set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false, wish: undefined } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
     setOpen(null); heSays(null); setBefore(null);
     if (!begun) window.scrollTo({ top: 0 });
   };
@@ -445,7 +446,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         ...(begun ? (newLook ? { look: newLook, iconMode: "library" as const } : {}) : { look: idea?.look ?? (spell.draw ? lookFor(spell.name) : undefined) ?? lookFor(spell.look) ?? lookFor(spell.name) }),
         ...(spell.fx ? { fx: { ...fx, ...spell.fx } } : {}),
         // Inside a game a visitor only gets the plain reader, and nothing there asks for an account.
-        ...(onUse || !his ? {} : { wizard: true }),
+        ...(onUse || !his ? {} : { wizard: true, ...(begun ? {} : { wish: text }) }),
       });
       if (visitor && !onUse && his) setWizardTried();
       const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
@@ -494,6 +495,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     }
     if (onUse) onUse(finished()); else if (guest) setGate({ then: "save" }); else setSheet("save");
   };
+  /** What they asked him goes with a piece they share, unless they'd rather not. */
+  const [showWish, setShowWish] = useState(true);
   const doSave = async (visibility: "private" | "public") => {
     setSheet(null);
     const made = finished();
@@ -501,7 +504,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     try {
       if (!(await getAccountUser())) { setGate({ then: "save" }); return; }
       const madeWith = [...(f.wizard ? ["wizard" as const] : []), ...(f.drawn && iconMode === "upload" ? ["drawing" as const] : [])];
-      const fields = { name: name.trim(), description: description.trim(), def: made as unknown as Record<string, unknown>, visibility, madeWith };
+      const fields = { name: name.trim(), description: description.trim(), def: made as unknown as Record<string, unknown>, visibility, madeWith, ...(visibility === "public" && f.wizard && f.wish ? { wish: showWish ? f.wish : null } : {}) };
       const row = isEdit
         ? await update({ data: { pieceId: initial!.pieceId, ...fields } })
         // Preserve original-author credit when this is a remix/duplicate.
@@ -906,10 +909,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             {([["private", "Just for me", "It's in your pieces, ready for your games."], ["public", "Share it with everyone", "Others can play it and like it."]] as const).map(([v, title, line]) => (
               <button key={v} type="button" onClick={() => void doSave(v)} className="pick w-full flex-col items-start gap-0.5 px-4 py-3 text-left">
                 <span className="text-base font-semibold text-foreground">{title}</span>
-                <span className="text-sm font-normal">{line}</span>
+                <span className="text-sm font-normal">{line}{v === "public" && f.wizard && chest?.to_share && <> Your first one from the Wizard brings you <b className="font-semibold text-foreground">{FIRST_SHARE.shards} shards</b>.</>}</span>
               </button>
             ))}
           </div>
+          {f.wizard && f.wish && <ShowWish wish={f.wish} on={showWish} onChange={setShowWish} />}
         </SheetContent>
       </Sheet>
     </div>

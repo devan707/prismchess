@@ -5,8 +5,11 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LEVEL_POINTS, POINTS } from "@/lib/levels";
 import { useChest } from "@/components/pieces/maker/Chest";
+import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
+import sharedChest from "@/assets/shards/community-chest.webp";
+import wizardFace from "@/assets/wizard/face.webp";
 import woodChest from "@/quests/frame/img/chest-easy.webp";
-import { count, FREE, inChest, PRICES, SHARD_REWARDS } from "@/lib/shards";
+import { count, FREE, inChest, PRICES, SHARD_REWARDS, SHARDS } from "@/lib/shards";
 
 export const Route = createFileRoute("/_authenticated/points")({
   head: () => ({ meta: [{ title: "Points and shards · Prism Chess" }, { name: "robots", content: "noindex" }] }),
@@ -33,6 +36,12 @@ function PointsPage() {
   );
 }
 
+const STEPS = [
+  { picture: sharedChest, when: "Every Monday", line: `The community chest is filled with ${count(SHARDS.monday)} shards.` },
+  { picture: woodChest, when: "Every day", line: "It fills your own chest back up." },
+  { picture: wizardFace, when: "Any time", line: "You use your shards when the AI makes something for you." },
+];
+
 function Shards() {
   const { chest } = useChest();
   return (
@@ -44,6 +53,19 @@ function Shards() {
         </div>
       )}
       <p className="px-1 text-sm text-muted-foreground">Shards of light pay for what the AI makes for you. {FREE}</p>
+      {chest && <CommunityChest shards={chest.community} title="h2" />}
+      <section>
+        <h2 className="title-section mb-2">How it works</h2>
+        <ol className="prism-panel divide-y rounded-xl border">
+          {STEPS.map(({ picture, when, line }) => (
+            <li key={when} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <img src={picture} alt="" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
+              <span className="min-w-0 flex-1"><b className="block font-semibold">{when}</b>{line}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-2 px-1 text-sm text-muted-foreground">The AI costs us money each time, so all players share one chest.</p>
+      </section>
       <List title="What they're for" rows={PRICES.map((p) => ({ what: p.what, n: p.n }))} />
       <List title="How to get them" rows={SHARD_REWARDS.map((r) => ({ ...r, plus: true }))} />
     </div>

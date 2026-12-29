@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import sharedChest from "@/assets/shards/community-chest.webp";
 import woodChest from "@/quests/frame/img/chest-easy.webp";
 import { ChevronRight } from "@/components/icons";
+import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
 import { Bar } from "@/components/levels/Bar";
 import { rewardShards } from "@/components/levels/reward";
 import { Button } from "@/components/ui/button";
@@ -66,7 +68,7 @@ export function ChestButton({ chest, onLook }: { chest: Chest | null; onLook: ()
         onClick={() => { setOpen(true); onLook(); }}
         className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={woodChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
+        <img src={chest ? woodChest : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
       </button>
       {open && <ChestSheet chest={chest} onClose={() => setOpen(false)} />}
     </>
@@ -82,23 +84,19 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="bottom" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} className="mx-auto max-h-[90dvh] max-w-lg space-y-4 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <div className="flex items-center gap-3.5">
-          <img src={woodChest} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
-          <div className="min-w-0 flex-1">
-            <SheetTitle className="font-display text-xl font-bold">{chest ? "Your chest" : "The community chest"}</SheetTitle>
-            {chest ? (
-              <>
-                <p className="text-[0.95rem] tabular-nums"><strong>{count(chest.daily)}</strong> of {count(chest.size)} shards for today</p>
-                <Bar part={chest.daily / chest.size} label="Shards for today" className="mt-1.5" />
-              </>
-            ) : <p className="text-[0.95rem] tabular-nums">{all === null ? "Shards of light" : <><strong>{count(all)}</strong> shards in it now</>}</p>}
+        {chest ? (
+          <div className="flex items-center gap-3.5">
+            <img src={woodChest} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
+            <div className="min-w-0 flex-1">
+              <SheetTitle className="font-display text-xl font-bold">Your chest</SheetTitle>
+              <p className="text-[0.95rem] tabular-nums"><strong>{count(chest.daily)}</strong> of {count(chest.size)} shards for today</p>
+              <Bar part={chest.daily / chest.size} label="Shards for today" className="mt-1.5" />
+              {chest.extra > 0 && <p className="mt-1.5 text-[0.95rem] tabular-nums"><strong>+ {count(chest.extra)}</strong> extra. They stay until you use them.</p>}
+            </div>
           </div>
-        </div>
-        {chest && chest.extra > 0 && <p className="text-[0.95rem] tabular-nums"><strong>+ {count(chest.extra)}</strong> extra shards. They stay until you use them.</p>}
+        ) : <CommunityChest shards={all} title={SheetTitle} className="mt-4" />}
         <SheetDescription className="text-[0.95rem] text-foreground/85">
-          Shards pay for what the AI makes for you. Building by hand is always free. {!chest ? "Everybody's chest fills up from this one, and it's filled up again every Monday."
-            : all === 0 ? "The community chest is empty, so nothing fills up until Monday."
-            : "Your chest fills back up every day."}
+          Shards pay for what the AI makes for you. Building by hand is always free.
         </SheetDescription>
 
         {chest && (
@@ -108,7 +106,7 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
             <Link to="/points" search={{ show: "shards" }} className="flex min-h-11 items-center justify-between gap-3 text-[0.95rem] font-medium underline-offset-4 hover:underline">All prices, and how to get more <ChevronRight className="h-4 w-4" aria-hidden /></Link>
           </dl>
         )}
-        {chest && all !== 0 && <p className="text-[0.95rem] tabular-nums text-foreground/85">There are <strong className="text-foreground">{count(chest.community)}</strong> shards in the community chest. Everybody's chest fills up from it, and it's filled up again every Monday.</p>}
+        {chest && <CommunityChest shards={all} />}
         {chest ? (
           <div className="space-y-2">
             <h3 className="font-sans text-sm font-semibold tracking-normal">Win extra shards in Dungeon Raid</h3>
