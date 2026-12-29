@@ -75,7 +75,7 @@ export function ChestButton({ chest, onLook }: { chest: Chest | null; onLook: ()
   );
 }
 
-function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => void }) {
+export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => void }) {
   useBackCloses(true, onClose);
   const look = useServerFn(communityChest);
   const [seen, setSeen] = useState<number | null>(null);
