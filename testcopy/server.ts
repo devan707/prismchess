@@ -211,6 +211,10 @@ globalThis.fetch = Object.assign(async (input: any, init?: any) => {
     await new Promise((r) => setTimeout(r, 1200));
     if (answer) return Response.json({ id: "x", object: "chat.completion", created: 1, model: "test", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
   }
+  const say = (content: string) => Response.json({ id: "x", object: "chat.completion", created: 1, model: "test", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
+  if (String(init?.body ?? "").includes("What the computer found:")) return say("You played well until the turning point. Look at that move again, and try the better one on the board.");
+  if (String(init?.body ?? "").includes("Write a friendly description")) return say("A twist on chess where a few new pieces change everything.");
+  if (String(init?.body ?? "").includes("Reply with one emoji")) return say("🦉");
   if (!String(init?.body ?? "").includes("Check this picture.")) return new Response("Off on the test copy", { status: 503 });
   return Response.json({ id: "x", object: "chat.completion", created: 1, model: "test", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "FINE" } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
 }, realFetch) as typeof fetch;
@@ -276,6 +280,7 @@ const STEPS: Array<[string, string, string]> = [
   ["/chest?set=tomorrow", "3. The next day", "The chest from step 2, filled back up."],
   ["/chest?set=raid", "4. After winning Dungeon Raid", "Extra shards for Medium and Hard."],
   ["/chest?set=empty", "5. An empty community chest", "Nothing fills up until Monday."],
+  ["/players?as=1&to=/points?show=shards", "5b. What gives shards and what takes them", "One page for points and shards. It's also on your profile and under More."],
   ["/players?as=1&to=/badges", "6. The three new badges", "First spell, Painted and 10 pieces, under Making."],
 ];
 // Puts Test Player's chest and the community chest where a step begins.

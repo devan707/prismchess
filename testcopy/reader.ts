@@ -10,5 +10,20 @@ export default function read(prompt: string): string | null {
   if (spell) return JSON.stringify(spell);
   // The real one understands more. Here a wish the plain reader can't follow becomes a simple jumper with its name.
   const last = text.toLowerCase().split(/\b(?:that|who|which|with|and)\b/)[0].match(/[a-z]{3,}/g)?.pop();
-  return last && !now ? JSON.stringify({ name: last[0].toUpperCase() + last.slice(1), structure: false, lines: [{ k: "own", v: { far: "2", dir: "all", jump: "yes" } }] }) : null;
+  if (!last || now) return null;
+  const name = last[0].toUpperCase() + last.slice(1);
+  return JSON.stringify({
+    name, structure: false, lines: [{ k: "own", v: { far: "2", dir: "all", jump: "yes" } }],
+    asks: [
+      { q: `What can the ${name} do?`, about: "ability", pick: 0, answers: [
+        { say: "Snatch a piece", lines: [{ k: "attack", v: { hit: "pick", who: "", reach: "near", often: "5" } }] },
+        { say: "Freeze an enemy", lines: [{ k: "magic", v: { does: "freeze", far: "near", often: "5" } }] },
+        { say: "Bring back a lost piece", lines: [{ k: "place", v: { from: "lost", what: "", far: "next", often: "0" } }] },
+        { say: "Teleport", lines: [{ k: "magic", v: { does: "port", far: "anywhere", often: "5" } }] } ] },
+      { q: `How does the ${name} move?`, about: "moves", pick: 0, answers: [
+        { say: "2 squares, over pieces", lines: [{ k: "own", v: { far: "2", dir: "all", jump: "yes" } }] },
+        { say: "Like a Knight", lines: [{ k: "own", v: { far: "L" } }] },
+        { say: "Like a Bishop", lines: [{ k: "own", v: { far: "any", dir: "diag" } }] } ] },
+    ],
+  });
 }
