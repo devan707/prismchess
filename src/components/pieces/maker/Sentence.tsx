@@ -181,7 +181,7 @@ function Head({ words, open, onOpen, onRemove, what, children }: { words?: strin
           <Trash2 className="h-[1.1rem] w-[1.1rem]" />
         </button>
       )}
-      <button type="button" data-part={ALL} aria-expanded={open} aria-label={open ? `Done with ${what}` : `Change ${what}`} onClick={() => onOpen(open ? null : ALL)} className="pick shrink-0">{open ? "Done" : "Change"}</button>
+      <button type="button" data-part={ALL} aria-expanded={open} aria-label={open ? `Done with ${what}` : `Edit ${what}`} onClick={() => onOpen(open ? null : ALL)} className="pick shrink-0">{open ? "Done" : "Edit"}</button>
     </div>
   );
 }
