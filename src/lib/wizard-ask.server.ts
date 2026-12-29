@@ -6,25 +6,26 @@ import { playerMay, takeMakerAi } from "@/lib/maker-ai.server";
 import { withinLimit, withinVisitorLimit } from "@/lib/rate-limit.server";
 import { giveOneBack, shards, spendOnOne, whoAsks } from "@/lib/shards.server";
 import { FIXES, SHARDS, type Chest } from "@/lib/shards";
+import type { Ask, Look, Made } from "@/lib/wizard-make";
 import type { NotCast } from "@/lib/wizard.functions";
 
 /** Asks in a day from one address without an account. The page itself gives each visitor one piece and one game. */
 const PER_VISITOR = 10;
 /** Room for him to think of the answer. */
-const WAIT_MS = 20_000;
+const WAIT_MS = 25_000;
+/** Who does it. The second look is a small one that thinks a little: it knows only the wish and what came
+ *  of it, and costs a twentieth of a cent at most. Its thoughts count as words too. */
+const HE = "google/gemini-3-flash-preview", LOOKS = "openai/gpt-6-luna", LOOK_WORDS = 2_000, LOOK_MS = 8_000;
 
 /** `ask` is its number: with it he puts it right for free when it isn't what they meant. */
 export type Asked<T> = { ok: true; made: T; chest?: Chest; ask?: string } | { ok: false; why?: NotCast; chest?: Chest };
-/** `null` when nothing came of it. `free` when it changed nothing. */
-export type Made<T> = { made: T; free?: boolean } | null;
-export type Say = (prompt: string) => Promise<unknown>;
 
 /** What was wrong with it: the number of the ask, and what they wished for then. */
 export interface Fix { id: string; wish: string }
 
 /** An account pays with its own shards, a visitor's try is on the community chest. With `fix` he puts an
  *  earlier answer right, and nobody pays. It counts for the day's limits like any other ask. */
-export async function askWizard<T>(system: string, make: (say: Say) => Promise<Made<T>>, { words = 1200, wait = WAIT_MS, fix }: { words?: number; wait?: number; fix?: string } = {}): Promise<Asked<T>> {
+export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) => Promise<Made<T>>, { words = 1200, wait = WAIT_MS, fix }: { words?: number; wait?: number; fix?: string } = {}): Promise<Asked<T>> {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) return { ok: false };
   let chest: Chest | undefined, back: (() => Promise<Chest | void>) | null = null, ask: string | undefined = fix;
@@ -53,21 +54,28 @@ export async function askWizard<T>(system: string, make: (say: Say) => Promise<M
       back = () => shards<void>("return_community_shards", { _shards: SHARDS.ask });
     }
     const signal = AbortSignal.timeout(wait);
-    // Every call is counted, also when he has to put something right.
-    const once: Say = async (prompt) => {
-      const may = await takeMakerAi("wizard");
-      if (may !== "ok") throw new Resting(may === "day");
+    const call = async (model: string, system: string, prompt: string, most: number, until: AbortSignal) => {
       const { text } = await generateText({
-        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
-        system, prompt, maxOutputTokens: words, temperature: 0.3,
+        model: createLovableAiGatewayProvider(key)(model),
+        system, prompt, maxOutputTokens: most,
+        // The ones that think take no temperature.
+        ...(model.startsWith("openai/") ? { providerOptions: { lovable: { reasoningEffort: "low" } } } : { temperature: 0.3 }),
         // Nobody waits long for a second try.
-        maxRetries: 0, abortSignal: signal,
+        maxRetries: 0, abortSignal: until,
       });
       return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     };
+    // Every ask is counted, also when he has to put something right.
+    const once: Ask = async (prompt) => {
+      const may = await takeMakerAi("wizard");
+      if (may !== "ok") throw new Resting(may === "day");
+      return call(HE, system, prompt, words, signal);
+    };
     // Now and then a bracket is missing in his answer. Then he's asked the same once more.
-    const say: Say = (prompt) => once(prompt).catch((e) => { if (e instanceof SyntaxError) return once(prompt); throw e; });
-    const got = await make(say);
+    const askHim: Ask = (prompt) => once(prompt).catch((e) => { if (e instanceof SyntaxError) return once(prompt); throw e; });
+    // A look costs next to nothing, there are two at most, and it never holds up the piece for long.
+    const look: Look = (rules, prompt) => call(LOOKS, rules, prompt, LOOK_WORDS, AbortSignal.any([signal, AbortSignal.timeout(LOOK_MS)]));
+    const got = await make(askHim, look);
     if (!got) return await no();
     // Nothing changed, so it costs nothing. Another try that changes nothing was still a try.
     if (got.free && !fix) { chest = (await back().catch(() => undefined)) || chest; ask = undefined; }
