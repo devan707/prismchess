@@ -398,7 +398,7 @@ export const TEAM_KINDS = Object.keys(TEAM);
 
 /** A new sentence, or one with these words. */
 export const line = (k: Exclude<LineKind, "path" | "kept">, v: Record<string, string> = {}): Line =>
-  tidy({ k, v: { ...KIND[k].start, ...(k === "team" ? TEAM[v.then ?? "castle"] : {}), ...v } });
+  tidy({ k, v: { ...KIND[k].start, ...(k === "team" ? TEAM[v.then ?? "castle"] : {}), ...(v.then === "throw" && v.whose && v.whose !== "mine" ? { who: "" } : {}), ...v } });
 /** How far it goes, as the maker offers it: the first ones, and the rest under More. "2" stands for up to
  *  any number and "x2" for exactly any number. */
 export const squareKinds = (): { shown: Opt[]; others: Opt[] } => {
@@ -418,6 +418,7 @@ export function tidy(l: Line): Line {
   if (l.k === "own" && v.jump === "take" && !L_JUMP.test(v.far) && v.far !== "1") v.does = "both";
   if (v.dir?.includes(",")) v.dir = dirFrom(dirsOf(v.dir)) || "all";
   if (l.k === "attack" && v.when === "hit" && v.hit !== "taker") v.hit = "self";
+  if (l.k === "attack" && v.when !== "hit" && v.hit === "taker") v.hit = "one";
   if (l.k === "stand" && v.n === "on") { v.from = "on"; v.n = "2"; }
   for (const p of Object.keys(v)) {
     const info = KIND[l.k].part(p, v, {});
@@ -447,6 +448,8 @@ export function setPart(l: Line, part: string, value: string): Line {
   if (l.k === "own" && part === "far" && value === "steps") return pathFrom(l);
   const v = { ...l.v, [part]: value };
   if (l.k === "team" && part === "then" && l.v.then !== value) Object.assign(v, KIND.team.start, TEAM[value], { then: value });
+  // Pushing an enemy is about any of them, until it's set otherwise.
+  if (l.k === "team" && part === "whose" && v.then === "throw") v.who = value === "mine" ? v.who || "P" : v.who === "P" ? "" : v.who;
   if (l.k === "change" && part === "when" && l.v.when !== value) v.into = value === "cap" ? TOOK : value === "end" ? "Q,R,B,N" : value === "hit" ? "P" : "Q";
   if (l.k === "change" && part === "who" && l.v.who !== value) v.into = value === "taken" ? SELF : TOOK;
   if (l.k === "place" && part === "from" && value === "lost") v.what = "";

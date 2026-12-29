@@ -26,6 +26,14 @@ export function roomFor(def: PieceDef): number {
   const does = abilitiesOf(def).map((p) => (p.does === "castle" ? (p.far ?? 0) + 3 : p.min ?? 0));
   return Math.min(MAX_SIDE, Math.max(TRY_SIZE, ...ways.map((n) => n + 2), ...does.map((n) => n + 2)));
 }
+/** Where it starts from: the usual square, or one it can go somewhere from. */
+export function startOf(def: PieceDef): Square {
+  const size = roomFor(def), ways = def.options?.filter((o) => o.steps.every((s) => !s.hop && !s.over)) ?? [];
+  if (!ways.length || def.immobile) return ME;
+  const all = [ME, ...Array.from({ length: size * size }, (_, i) => ({ r: Math.floor(i / size), c: i % size })).filter((q) => q.r > 0 && q.r < size - 1 && q.c > 0 && q.c < size - 1), ...Array.from({ length: size }, (_, c) => ({ r: size - 1, c }))];
+  const only = { ...def, options: ways, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined } as PieceDef;
+  return all.find((q) => moveTargetsFrom(start(only, [[def.id, "w", q.r, q.c]]), q).some((t) => !near(t.square, q))) ?? ME;
+}
 function design(def: PieceDef, put: Put[], waiting = 0): Design {
   const size = roomFor(def);
   const seen = new Map<string, Placement>();
@@ -58,6 +66,12 @@ export function tryState(def: PieceDef): GameState {
   if (def.immobile) {
     put.push([me, "w", 3, 3], ["R", "w", 1, 1], ["A", "w", 1, 4], ["N", "w", 2, 2], ["R", "b", 6, 3], ["N", "b", 5, 5], ["P", "b", 4, 1], ["B", "b", 6, 0]);
     return start(def, put, def.defaultReserve ? Math.max(0, def.defaultReserve - 1) : 0);
+  }
+  const mine = startOf(def);
+  if (!near(mine, ME)) {
+    // Something to take, and nothing in its way.
+    const alone: Put = [me, "w", mine.r, mine.c], [to] = moveTargetsFrom(start(def, [alone]), mine);
+    return start(def, [alone, ...(to ? [["P", "b", to.square.r, to.square.c] as Put] : [])]);
   }
   put.push([me, "w", 1, 3], ["P", "b", 3, 3], ["R", "b", 5, 3], ["N", "b", 6, 3], ["P", "b", 2, 1], ["N", "b", 4, 6], ["P", "b", 1, 6], ["N", "w", 0, 1]);
   const castle = has("castle"), beside = has("along") ?? has("throw"), mirror = has("mirror"), swap = has("swap");
@@ -121,8 +135,8 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
   if (!l || isWay(l) || l.k === "stand" || l.k === "fall") {
     // Only the moves: a way to move that's open is shown by itself.
     const only = { ...def, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined, ...(l && isWay(l) ? { options: build([l], false).options } : {}) } as PieceDef;
-    const show = (put: Put[]): Scene => { const state = start(only, put); return { state, from: ME, marks: moveTargetsFrom(state, ME), lit: [] }; };
-    const scene = show(basic), hop = only.options?.flatMap((o) => o.steps).find((s) => s.hop || s.over);
+    const from = startOf(only), show = (put: Put[]): Scene => { const state = start(only, put); return { state, from, marks: moveTargetsFrom(state, from), lit: [] }; };
+    const scene = show(near(from, ME) ? basic : [[me, "w", from.r, from.c], ...show([[me, "w", from.r, from.c]]).marks.slice(0, 1).map((m): Put => ["P", "b", m.square.r, m.square.c])]), hop = only.options?.flatMap((o) => o.steps).find((s) => s.hop || s.over);
     if (!hop && scene.marks.length) return scene;
     // It needs something to jump over, so there's a piece in its way. Whose and where shows the most is the one.
     const at = [1, ...(hop?.exact || hop?.over ? [Number(hop.distance) - 1] : [])], room = scene.state.rows;
