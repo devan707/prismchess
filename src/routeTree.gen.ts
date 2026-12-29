@@ -17,6 +17,7 @@ import { Route as ChessRouteImport } from './routes/chess'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EmailRouteImport } from './routes/email'
+import { Route as GiveRouteImport } from './routes/give'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HouseRulesRouteImport } from './routes/house-rules'
 import { Route as LearnRouteImport } from './routes/learn'
@@ -71,6 +72,7 @@ import { Route as PiecesSlugEditRouteImport } from './routes/pieces.$slug_.edit'
 import { Route as ApiPublicHooksAiTrialRouteImport } from './routes/api/public/hooks/ai-trial'
 import { Route as ApiPublicHooksCleanupStaleChallengesRouteImport } from './routes/api/public/hooks/cleanup-stale-challenges'
 import { Route as ApiPublicHooksPlayNoticesRouteImport } from './routes/api/public/hooks/play-notices'
+import { Route as ApiPublicHooksStripeRouteImport } from './routes/api/public/hooks/stripe'
 import { Route as ApiPublicPieceImgSplatRouteImport } from './routes/api/public/piece-img/$'
 import { Route as ApiPublicShareImgSplatRouteImport } from './routes/api/public/share-img/$'
 import { Route as ApiPublicVideoImgIdRouteImport } from './routes/api/public/video-img.$id'
@@ -112,6 +114,11 @@ const DiscoverRoute = DiscoverRouteImport.update({
 const EmailRoute = EmailRouteImport.update({
   id: '/email',
   path: '/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiveRoute = GiveRouteImport.update({
+  id: '/give',
+  path: '/give',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelpRoute = HelpRouteImport.update({
@@ -378,12 +385,11 @@ const PiecesSlugEditRoute = PiecesSlugEditRouteImport.update({
   path: '/pieces/$slug/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicHooksAiTrialRoute =
-  ApiPublicHooksAiTrialRouteImport.update({
-    id: '/api/public/hooks/ai-trial',
-    path: '/api/public/hooks/ai-trial',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const ApiPublicHooksAiTrialRoute = ApiPublicHooksAiTrialRouteImport.update({
+  id: '/api/public/hooks/ai-trial',
+  path: '/api/public/hooks/ai-trial',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksCleanupStaleChallengesRoute =
   ApiPublicHooksCleanupStaleChallengesRouteImport.update({
     id: '/api/public/hooks/cleanup-stale-challenges',
@@ -396,6 +402,11 @@ const ApiPublicHooksPlayNoticesRoute =
     path: '/api/public/hooks/play-notices',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksStripeRoute = ApiPublicHooksStripeRouteImport.update({
+  id: '/api/public/hooks/stripe',
+  path: '/api/public/hooks/stripe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPieceImgSplatRoute = ApiPublicPieceImgSplatRouteImport.update({
   id: '/api/public/piece-img/$',
   path: '/api/public/piece-img/$',
@@ -420,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
+  '/give': typeof GiveRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
   '/learn': typeof LearnRoute
@@ -474,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
+  '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
   '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
@@ -486,6 +499,7 @@ export interface FileRoutesByTo {
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
+  '/give': typeof GiveRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
   '/learn': typeof LearnRoute
@@ -538,6 +552,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
+  '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
   '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
@@ -552,6 +567,7 @@ export interface FileRoutesById {
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/email': typeof EmailRoute
+  '/give': typeof GiveRoute
   '/help': typeof HelpRoute
   '/house-rules': typeof HouseRulesRoute
   '/learn': typeof LearnRoute
@@ -606,6 +622,7 @@ export interface FileRoutesById {
   '/api/public/hooks/ai-trial': typeof ApiPublicHooksAiTrialRoute
   '/api/public/hooks/cleanup-stale-challenges': typeof ApiPublicHooksCleanupStaleChallengesRoute
   '/api/public/hooks/play-notices': typeof ApiPublicHooksPlayNoticesRoute
+  '/api/public/hooks/stripe': typeof ApiPublicHooksStripeRoute
   '/api/public/piece-img/$': typeof ApiPublicPieceImgSplatRoute
   '/api/public/share-img/$': typeof ApiPublicShareImgSplatRoute
   '/api/public/video-img/$id': typeof ApiPublicVideoImgIdRoute
@@ -620,6 +637,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/discover'
     | '/email'
+    | '/give'
     | '/help'
     | '/house-rules'
     | '/learn'
@@ -674,6 +692,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
+    | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
     | '/api/public/video-img/$id'
@@ -686,6 +705,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/discover'
     | '/email'
+    | '/give'
     | '/help'
     | '/house-rules'
     | '/learn'
@@ -738,6 +758,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
+    | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
     | '/api/public/video-img/$id'
@@ -751,6 +772,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/discover'
     | '/email'
+    | '/give'
     | '/help'
     | '/house-rules'
     | '/learn'
@@ -805,6 +827,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/ai-trial'
     | '/api/public/hooks/cleanup-stale-challenges'
     | '/api/public/hooks/play-notices'
+    | '/api/public/hooks/stripe'
     | '/api/public/piece-img/$'
     | '/api/public/share-img/$'
     | '/api/public/video-img/$id'
@@ -819,6 +842,7 @@ export interface RootRouteChildren {
   CreateRoute: typeof CreateRoute
   DiscoverRoute: typeof DiscoverRoute
   EmailRoute: typeof EmailRoute
+  GiveRoute: typeof GiveRoute
   HelpRoute: typeof HelpRoute
   HouseRulesRoute: typeof HouseRulesRoute
   LearnRoute: typeof LearnRoute
@@ -848,6 +872,7 @@ export interface RootRouteChildren {
   ApiPublicHooksAiTrialRoute: typeof ApiPublicHooksAiTrialRoute
   ApiPublicHooksCleanupStaleChallengesRoute: typeof ApiPublicHooksCleanupStaleChallengesRoute
   ApiPublicHooksPlayNoticesRoute: typeof ApiPublicHooksPlayNoticesRoute
+  ApiPublicHooksStripeRoute: typeof ApiPublicHooksStripeRoute
   ApiPublicPieceImgSplatRoute: typeof ApiPublicPieceImgSplatRoute
   ApiPublicShareImgSplatRoute: typeof ApiPublicShareImgSplatRoute
   ApiPublicVideoImgIdRoute: typeof ApiPublicVideoImgIdRoute
@@ -909,6 +934,13 @@ declare module '@tanstack/react-router' {
       path: '/email'
       fullPath: '/email'
       preLoaderRoute: typeof EmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/give': {
+      id: '/give'
+      path: '/give'
+      fullPath: '/give'
+      preLoaderRoute: typeof GiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/help': {
@@ -1289,6 +1321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPlayNoticesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/stripe': {
+      id: '/api/public/hooks/stripe'
+      path: '/api/public/hooks/stripe'
+      fullPath: '/api/public/hooks/stripe'
+      preLoaderRoute: typeof ApiPublicHooksStripeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/piece-img/$': {
       id: '/api/public/piece-img/$'
       path: '/api/public/piece-img/$'
@@ -1404,6 +1443,7 @@ const rootRouteChildren: RootRouteChildren = {
   CreateRoute: CreateRoute,
   DiscoverRoute: DiscoverRoute,
   EmailRoute: EmailRoute,
+  GiveRoute: GiveRoute,
   HelpRoute: HelpRoute,
   HouseRulesRoute: HouseRulesRoute,
   LearnRoute: LearnRoute,
@@ -1430,9 +1470,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   MultiplayerJoinTokenRoute: MultiplayerJoinTokenRoute,
   PiecesSlugEditRoute: PiecesSlugEditRoute,
+  ApiPublicHooksAiTrialRoute: ApiPublicHooksAiTrialRoute,
   ApiPublicHooksCleanupStaleChallengesRoute:
     ApiPublicHooksCleanupStaleChallengesRoute,
   ApiPublicHooksPlayNoticesRoute: ApiPublicHooksPlayNoticesRoute,
+  ApiPublicHooksStripeRoute: ApiPublicHooksStripeRoute,
   ApiPublicPieceImgSplatRoute: ApiPublicPieceImgSplatRoute,
   ApiPublicShareImgSplatRoute: ApiPublicShareImgSplatRoute,
   ApiPublicVideoImgIdRoute: ApiPublicVideoImgIdRoute,
