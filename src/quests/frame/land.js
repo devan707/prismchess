@@ -38,16 +38,34 @@ const LAND = (() => {
     for (let i = 0; i < pts.length - 1; i++) { const p = pts[Math.max(0, i - 1)], a = pts[i], b = pts[i + 1], n = pts[Math.min(pts.length - 1, i + 2)]; d += `C${f(a[0] + (b[0] - p[0]) / 6)} ${f(a[1] + (b[1] - p[1]) / 6)} ${f(b[0] - (n[0] - a[0]) / 6)} ${f(b[1] - (n[1] - a[1]) / 6)} ${f(b[0])} ${f(b[1])}`; }
     return d;
   }
-  /** The whole picture. way: the squares of the road, from the start to the bridge. ways: where the pack comes in. */
-  function draw(map, way = [], ways = []) {
-    const R = map.length, C = Math.max(...map.map(l => l.length)), W = C * U, at = (r, c) => map[r]?.[c] ?? " ", rnd = dice(11), wet = map.findIndex(l => l.includes("~")), dry = map.findLastIndex(l => l.includes("~")) + 1, col = map[wet]?.indexOf("=") ?? -1;
+  /** A creek: one line of water through the squares below the river that are ~, and under the footbridges (w) and the flat stones (o), which don't burn. */
+  function creek(map, dry, C) {
+    const wet = (r, c) => r >= dry && "~wo".includes(map[r]?.[c] || " "); let d = "";
+    for (let r = dry; r < map.length; r++) for (let c = 0; c < C; c++) {
+      if (!wet(r, c)) continue; const at = `M${(c + .5) * U} ${(r + .5) * U}`; if (wet(r, c + 1)) d += `${at}q20 ${r % 2 ? 5 : -5} 40 0`; if (wet(r + 1, c)) d += `${at}q${r % 2 ? 5 : -5} 20 0 40`;
+      if (!c) d += `${at}h-30`; if (c === C - 1) d += `${at}h30`; if (!wet(r - 1, c) && !wet(r, c - 1) && !wet(r, c + 1)) d += `${at}v-24`;
+    }
+    return d && `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="#0a1f1c" stroke-width="35"/><path d="${d}" stroke="#7fa3a5" stroke-width="31" opacity=".5"/><path d="${d}" stroke="#14507a" stroke-width="28"/><path d="${d}" stroke="#1d6696" stroke-width="15" opacity=".7"/><path d="${d}" transform="translate(-4 3)" stroke="#a9d4f0" stroke-width="1.6" stroke-dasharray="9 17" opacity=".55"/><path d="${d}" transform="translate(6 -5)" stroke="#a9d4f0" stroke-width="1.3" stroke-dasharray="6 21" opacity=".45"/></g>`;
+  }
+  /** A tree that came down across the road, its roots on the left. */
+  function trunk(x, y, w) {
+    let h = `<ellipse cx="${x + w / 2}" cy="${y + 13}" rx="${w / 2 + 4}" ry="6" fill="#000" opacity=".5"/>`; for (const [a, b, c] of [[.42, -17, -8], [.6, 15, 7], [.78, -14, 9], [.9, 13, 10]]) h += `<path d="M${f(x + w * a)} ${y}l${c} ${b}" stroke="#6b4a2b" stroke-width="4" stroke-linecap="round"/><circle cx="${f(x + w * a + c)}" cy="${y + b}" r="9" fill="url(#l-pine1)" stroke="#06181a"/><circle cx="${f(x + w * a + c + 8)}" cy="${y + b * .7}" r="7" fill="url(#l-pine0)" stroke="#06181a"/>`;
+    h += `<path d="M${x + 6} ${y - 11}L${x + w} ${y - 6}V${y + 7}L${x + 6} ${y + 11}z" fill="url(#l-wood)" stroke="#1d1206" stroke-width="1.6"/><path d="M${x + 14} ${y - 5}L${x + w * .7} ${y - 2}M${x + 22} ${y + 4}L${x + w * .9} ${y + 2}M${x + 40} ${y}h26" stroke="#4a3118" stroke-width="1.2"/>`;
+    for (const [a, b] of [[-7, -15], [-13, -5], [-13, 6], [-6, 16]]) h += `<path d="M${x + 7} ${y}Q${x} ${y + b / 2} ${x + a} ${y + b}" fill="none" stroke="#7a5530" stroke-width="4.500" stroke-linecap="round"/>`; return h + `<ellipse cx="${x + 6}" cy="${y}" rx="5" ry="11.500" fill="#8f6a40" stroke="#1d1206" stroke-width="1.4"/>`;
+  }
+  /** The whole picture. way: the squares of the road, from the start to the bridge. ways: where the pack comes in. roads: the road in pieces instead, each a list of points. */
+  function draw(map, way = [], ways = [], roads = null) {
+    const R = map.length, C = Math.max(...map.map(l => l.length)), W = C * U, at = (r, c) => map[r]?.[c] ?? " ", rnd = dice(11), wet = map.findIndex(l => l.includes("~")), dry = wet < 0 ? 0 : wet + map.slice(wet).findIndex(l => !l.includes("~")), col = map[wet]?.indexOf("=") ?? -1;
     let h = DEFS + `<rect width="${W}" height="${wet * U + 6}" fill="#14302c"/>`;
     for (let r = dry; r < R; r++) for (let c = 0; c < C; c++) {
       h += `<rect x="${c * U}" y="${r * U}" width="${U + .4}" height="${U + .4}" fill="${(r + c) % 2 ? "#2b4f41" : "#46705a"}"/>`; let dark = "", pale = "";
       for (let i = 0; i < 8; i++) { const b = `M${f((c + rnd()) * U)} ${f((r + rnd()) * U)}q${f(rnd() * 2 - 1)} -3 ${f(rnd() * 3 - 1.5)} -${f(3 + rnd() * 3)}`; if (rnd() < .5) pale += b; else dark += b; }
       h += `<path d="${pale}" stroke="#8fc2a0" stroke-width=".8" opacity=".4"/><path d="${dark}" stroke="#17352b" stroke-width=".8" opacity=".5"/>`;
     }
-    if (way.length > 2) { const pts = way.map(([r, c]) => [(c + .5) * U, (r + .5) * U]), d = curve([[pts[0][0], R * U + 4], ...pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1), [pts.at(-1)[0], dry * U - 4]]); h += `<path d="${d}" stroke="#c9ad7e" stroke-width="25" opacity=".26"/><path d="${d}" stroke="#e8d3a6" stroke-width="16" opacity=".16"/>${[-5, 5].map(k => `<path d="${d}" transform="translate(${k} 0)" stroke="#3a2c18" stroke-width="2" stroke-dasharray="8 4" opacity=".3"/>`).join("")}`; }
+    const path = d => `<path d="${d}" stroke="#c9ad7e" stroke-width="25" opacity=".26"/><path d="${d}" stroke="#e8d3a6" stroke-width="16" opacity=".16"/>${[-5, 5].map(k => `<path d="${d}" transform="translate(${k} 0)" stroke="#3a2c18" stroke-width="2" stroke-dasharray="8 4" opacity=".3"/>`).join("")}`;
+    if (roads) for (const q of roads) h += path(curve(q.map(([r, c]) => [(c + .5) * U, (r + .5) * U])));
+    else if (way.length > 2) { const pts = way.map(([r, c]) => [(c + .5) * U, (r + .5) * U]); h += path(curve([[pts[0][0], R * U + 4], ...pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1), [pts.at(-1)[0], dry * U - 4]])); }
+    h += creek(map, dry, C);
     for (const [r, c] of ways) { const a = c === 0 ? 90 : c === C - 1 ? -90 : 0, x = (c + .5) * U, y = (r + .5) * U; h += `<g transform="translate(${x} ${y}) rotate(${a})">${paw(-5, 11, 0)}${paw(5, 3, 0)}${paw(-5, -7, 0)}</g>`; }
     if (wet > 0) {
       h += `<rect y="${wet * U}" width="${W}" height="${(dry - wet) * U}" fill="url(#l-water)"/>`; const mc = col > C / 2 ? 1.9 : C - 2.4, my = (wet + 1.4) * U;
@@ -68,7 +86,7 @@ const LAND = (() => {
       for (let c = 0; c < C; c++) if (c !== col) h += pine((c + .5 + (c % 3 - 1) * .08) * U, U * .42, U * (.95 + (c % 2) * .14), c);
     }
     for (let r = dry; r < R; r++) for (let c = 0; c < C; c++) {
-      const k = at(r, c), x = (c + .5) * U, y = (r + .5) * U; if (k === "T") h += pine(x, y + 3, U * 1.08, r * 7 + c * 3); if (k === "R") h += rock(x, y, 38); if (k === "K" && at(r - 1, c) !== "K") h += wagon(x, y + (at(r + 1, c) === "K" ? 22 : 2));
+      const k = at(r, c), x = (c + .5) * U, y = (r + .5) * U; if (k === "T") h += pine(x, y + 3, U * 1.08, r * 7 + c * 3); if (k === "R") h += rock(x, y, 38); if (k === "o") for (const [a, b, q] of [[-13, 1, 9], [0, -3, 9.5], [13, 2, 9]]) h += `<ellipse cx="${x + a}" cy="${y + b + 3}" rx="${q}" ry="8" fill="#0a1f1c" opacity=".7"/><ellipse cx="${x + a}" cy="${y + b}" rx="${q}" ry="8" fill="url(#l-stone)" stroke="#162024" stroke-width="1.2"/><path d="M${x + a - 5} ${y + b - 3}q4 -3 9 -1" fill="none" stroke="#eef4f6" opacity=".6"/>`; if (k === "F" && at(r, c - 1) !== "F") { let n = 1; while (at(r, c + n) === "F") n++; h += trunk(c * U + 4, y, n * U + 4); } if (k === "K" && at(r - 1, c) !== "K") h += wagon(x, y + (at(r + 1, c) === "K" ? 22 : 2));
     }
     return `<svg class="land" viewBox="0 0 ${W} ${R * U}" aria-hidden="true">${h}</svg>`;
   }
