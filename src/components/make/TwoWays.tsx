@@ -39,12 +39,12 @@ export function TwoWays({ makes, on, onPick, label }: { makes: "piece" | "game";
       aria-pressed={on ? on === w : undefined}
       onClick={() => onPick(w)}
       className={cn(
-        "prism-panel flex cursor-pointer flex-col overflow-hidden rounded-xl border border-input text-left transition hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "prism-panel flex cursor-pointer flex-col overflow-hidden rounded-xl border border-input text-left transition hover:border-foreground/60 lg:flex-row lg:items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         on === w && "prism-edge",
         on && on !== w && "opacity-75 hover:opacity-100",
       )}
     >
-      <span aria-hidden className={cn("pointer-events-none block w-full overflow-hidden", makes === "game" ? "aspect-[4/3]" : "aspect-square")}>{picture}</span>
+      <span aria-hidden className={cn("pointer-events-none block w-full shrink-0 overflow-hidden lg:w-56", makes === "game" ? "aspect-[4/3]" : "aspect-square")}>{picture}</span>
       <span className="block p-3">
         <span className="block font-display text-lg font-bold leading-tight">{title}</span>
         <span className="mt-1 block text-sm leading-snug text-muted-foreground">{LINES[makes][w]}</span>
