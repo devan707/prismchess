@@ -28,7 +28,7 @@ ${FX_WORDS}
 The pictures it can wear, "look": ${pictures}
 
 Answer with one JSON object and nothing else:
-{"name": a short name of one to three words, "structure": true or false, "lines": [{"k": kind, "v": {word: value}}], "look": the picture that fits a new piece best, or the one they ask for, or null, "draw": what to draw when they ask for a look, or make a new piece, and no picture is close, or null, "fx": {part: value} or null, "missing": the part of the wish that nothing in this answer does, in the player's own words, or null, "asks": [...]}
+{"name": a short name of one to three words, "structure": true or false, "lines": [{"k": kind, "v": {word: value}}], "look": for a new piece always the picture that comes closest, for one that's there the one they ask for, or null, "draw": what to draw when they ask for a look, or make a new piece, and no picture is really close, or null, "fx": {part: value} or null, "missing": the part of the wish that nothing in this answer does, in the player's own words, or null, "asks": [...]}
 ${ASK_WORDS}
 Rules:
 - Leave a word out of "v" to keep its usual value. Use only the values listed.
