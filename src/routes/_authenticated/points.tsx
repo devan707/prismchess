@@ -6,11 +6,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LEVEL_POINTS, POINTS } from "@/lib/levels";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { chestPicture } from "@/components/give/chests";
+import { useGiving } from "@/components/give/GiveLink";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
+import { TwoKinds } from "@/components/pieces/maker/TwoKinds";
 import sharedChest from "@/assets/shards/community-chest.webp";
 import wizardFace from "@/assets/wizard/face.webp";
 import woodChest from "@/quests/frame/img/chest-easy.webp";
-import { count, FREE, inChest, PRICES, SHARD_REWARDS, SHARDS } from "@/lib/shards";
+import { count, FREE, inChest, PRICES, SHARD_REWARDS, SHARDS, levelShards } from "@/lib/shards";
 
 export const Route = createFileRoute("/_authenticated/points")({
   head: () => ({ meta: [{ title: "Points and shards · Prism Chess" }, { name: "robots", content: "noindex" }] }),
@@ -50,9 +52,10 @@ function Shards() {
       {chest && (
         <div className="flex items-center gap-3 px-1">
           <img src={chestPicture(chest.size)} alt="" width={56} height={56} className="h-14 w-14 shrink-0" />
-          <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight">{count(inChest(chest))} shards</b>{chest.extra > 0 ? `${count(chest.daily)} for today, and ${count(chest.extra)} extra that stay until you use them.` : "in your chest now"}</p>
+          <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight">{count(inChest(chest))} shards</b>in your chest now</p>
         </div>
       )}
+      {chest && <TwoKinds chest={chest} />}
       <p className="px-1 text-sm text-muted-foreground">Shards of light pay for what the AI makes for you. {FREE}</p>
       {chest && <CommunityChest shards={chest.community} mine title="h2" />}
       <section>
@@ -89,10 +92,13 @@ function List({ title, rows }: { title: string; rows: { what: string; n?: number
   );
 }
 
+const GIVING: (typeof WAYS)[number] = { title: "For everyone", limit: "once a week", rows: [[Heart, "Give to the community chest", POINTS.give]] };
+
 function Points() {
+  const { giving } = useGiving();
   return (
       <div className="space-y-6">
-        {WAYS.map(({ title, limit, rows }) => (
+        {(giving?.on ? [...WAYS, GIVING] : WAYS).map(({ title, limit, rows }) => (
           <section key={title}>
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <h2 className="title-section">{title}</h2>
@@ -113,7 +119,7 @@ function Points() {
           <h2 className="title-section mb-2">Points for each level</h2>
           <ul className="prism-panel grid grid-cols-2 gap-x-2 gap-y-4 rounded-xl border p-4 min-[380px]:grid-cols-3">
             {LEVEL_POINTS.slice(1).map((points, i) => (
-              <li key={points} className="flex items-center gap-2 text-sm font-semibold tabular-nums"><LevelTag level={i + 2} /> {points.toLocaleString()}</li>
+              <li key={points} className="text-sm font-semibold tabular-nums"><span className="flex items-center gap-2"><LevelTag level={i + 2} /> {points.toLocaleString()}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">+{levelShards(i + 2)} shards</span></li>
             ))}
           </ul>
           <p className="mt-3 px-1 text-sm text-muted-foreground">Levels never go down, and losing a game costs nothing.</p>

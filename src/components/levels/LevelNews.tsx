@@ -8,7 +8,6 @@ import { isGuestUser } from "@/lib/guest";
 import { DID, type Did } from "@/lib/levels";
 import { checkIn } from "@/lib/levels.functions";
 import { openChest } from "@/lib/chest.functions";
-import { bringsShards } from "@/lib/shards";
 import { reward, rewardShards } from "./reward";
 import { LevelUp, type Reached } from "./LevelUp";
 
@@ -43,8 +42,8 @@ export function LevelNews() {
         got: badges.length > 1 ? `${badges.length} new badges` : badges[0].name, why: badges.length > 1 ? badges.map((b) => b.name).join(", ") : "New badge",
         onSee: () => void router.navigate({ to: "/badges" }), ms: 6000,
       });
-      // The chest fills up on the first look of a day, and some badges bring a pack.
-      const packs = news.badges.some(bringsShards) || !!did && /^You shared/.test(did.what);
+      // The chest fills up on the first look of a day, and every badge and new level brings some.
+      const packs = news.badges.length > 0 || news.level > news.from_level || !!did && /^You shared/.test(did.what);
       // Their first finished game may bring one for a friend's link.
       if (!did || packs || /^You finished/.test(did.what)) {
         const chest = await openChest({ data: { known: !packs } }).catch(() => null);

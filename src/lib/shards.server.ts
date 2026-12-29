@@ -3,7 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import type { Chest } from "@/lib/shards";
 
 type Call = "open_chest" | "chest_told" | "spend_shards" | "return_shards" | "community_shards" | "spend_community_shards" | "return_community_shards"
-  | "my_giving" | "choose_bonus" | "put_in_community_chest" | "pay_drawing_shards" | "return_drawing_shards" | "keep_visitor_ask" | "take_free_fix" | "return_free_fix" | "return_wrong_ask" | "keep_mistake" | "right_ask";
+  | "my_giving" | "light_keepers" | "put_in_community_chest" | "pay_drawing_shards" | "return_drawing_shards" | "keep_visitor_ask" | "take_free_fix" | "return_free_fix" | "return_wrong_ask" | "keep_mistake" | "right_ask";
 export type Paid = { daily: number; extra: number };
 
 export async function shards<T>(what: Call, args: Record<string, unknown> = {}): Promise<T> {
@@ -35,4 +35,14 @@ export async function giveOneBack(user: string, id: string, n?: number): Promise
   const go = () => shards<Chest & { back: number }>("return_drawing_shards", { _user: user, _id: id, ...(n ? { _shards: n } : {}) });
   // A second time can't give anything twice.
   return go().catch(go);
+}
+
+/** Badges for games against the computer go by what the player's own device wrote down. They bring shards once
+ *  the server has played one of those games again, or watched one online. It's looked at until it's true, and never after. */
+export async function checkPlayed(user: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("player_levels").select("*").eq("user_id", user).maybeSingle();
+  if (!data || (data as { played?: boolean }).played !== false) return;
+  const { played } = await import("@/lib/friends-brought.server");
+  if (await played(user)) await supabaseAdmin.from("player_levels").update({ played: true } as never).eq("user_id", user);
 }

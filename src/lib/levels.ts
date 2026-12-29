@@ -38,7 +38,7 @@ export function toNext(points: number, level: number): { next: number; left: num
 
 /** What gives points, as the points page lists it. The database does the counting, in `point_sources`. */
 export const POINTS = {
-  play: 2, like: 3, share: 10, person: 5, computer: 2, talk: 2, bigDay: 50, smallDay: 20,
+  play: 2, like: 3, share: 10, person: 5, computer: 2, talk: 2, give: 10, bigDay: 50, smallDay: 20,
 } as const;
 
 // ── Something that may have given points ───────────────────────────────────
