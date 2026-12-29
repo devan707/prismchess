@@ -3,7 +3,7 @@
 export const SHARDS = {
   /** Asking the Wizard. */
   ask: 4,
-  /** Two pictures to pick from. */
+  /** Two pictures to pick from, one that's changed or made in Black, or a game's cover. */
   drawing: 15,
   /** The coach's review of a game, and each question to him. */
   coach: 4,
@@ -89,7 +89,7 @@ export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
 export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
   if (!sum) return null;
-  const all = [...new Set(won.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : CAME[w.what]) ?? "A reward for you"))];
+  const all = [...new Set(won.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : w.what.startsWith("gift:") ? "For your gift to the community chest" : CAME[w.what]) ?? "A reward for you"))];
   return { got: `+${count(sum)} shards`, why: `${all.join(". ")}. They stay until you use them.` };
 }
 /** The chest filled up again today, and who from: the chest that everybody shares. */
@@ -99,7 +99,7 @@ export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
 /** What takes shards, in one list for every place that says it. */
 export const PRICES = [
   { what: "Ask the Wizard for a piece or a game", n: SHARDS.ask },
-  { what: "Have a picture drawn", n: SHARDS.drawing },
+  { what: "Have a picture or a cover drawn, or a picture changed", n: SHARDS.drawing },
   { what: "Ask the coach about a game", n: SHARDS.coach },
   { what: "Have a game's guide written again", n: SHARDS.guide },
   { what: "Have a line or an emoji picked for you", n: SHARDS.small },

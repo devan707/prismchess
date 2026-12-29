@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { GiveLink, useGiving } from "@/components/give/GiveLink";
 import { ExternalLink, Heart, MessageSquarePlus } from "@/components/icons";
 import { AppShell } from "@/components/shell/AppShell";
 import { VersionLine } from "@/components/shell/VersionLine";
@@ -18,10 +19,10 @@ export const Route = createFileRoute("/about")({
   component: About,
 });
 
-/** The only place the game mentions money. Call it support, never a donation:
- *  payment services keep that word for charities. */
+/** Call it support, never a donation: payment services keep that word for charities. */
 function About() {
   const [telling, setTelling] = useState(false);
+  const { giving } = useGiving();
   return (
     <AppShell title="About" back="/more" width="narrow">
       <Card className="space-y-4 p-5 leading-relaxed">
@@ -34,8 +35,17 @@ function About() {
         <p className="border-t pt-4">
           Prism Chess is free while it's in development, and the plan is to keep it up for a very long time.
         </p>
-        <p>If you love it and want to see it stay alive, help pay for the hosting.</p>
-        <Out to={SUPPORT_URL}><Heart /> Support Prism Chess</Out>
+        {giving?.on ? (
+          <>
+            <p>If you love it and want to see it stay alive, give to the community chest. Gifts pay for the AI and support me.</p>
+            <GiveLink className="w-full" />
+          </>
+        ) : (
+          <>
+            <p>If you love it and want to see it stay alive, help pay for the hosting.</p>
+            <Out to={SUPPORT_URL}><Heart /> Support Prism Chess</Out>
+          </>
+        )}
         <p className="border-t pt-4">Are you a developer? The code is open on GitHub, and collaborators are welcome.</p>
         <Out to={CODE_URL} variant="secondary">Help on GitHub</Out>
       </Card>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import sharedChest from "@/assets/shards/community-chest.webp";
-import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { chestPicture } from "@/components/give/chests";
 import { ChevronRight } from "@/components/icons";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
 import { Bar } from "@/components/levels/Bar";
@@ -68,7 +68,7 @@ export function ChestButton({ chest, onLook }: { chest: Chest | null; onLook: ()
         onClick={() => { setOpen(true); onLook(); }}
         className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={chest ? woodChest : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
+        <img src={chest ? chestPicture(chest.size) : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
       </button>
       {open && <ChestSheet chest={chest} onClose={() => setOpen(false)} />}
     </>
@@ -86,7 +86,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
       <SheetContent side="bottom" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} className="mx-auto max-h-[90dvh] max-w-lg space-y-4 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         {chest ? (
           <div className="flex items-center gap-3.5">
-            <img src={woodChest} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
+            <img src={chestPicture(chest.size)} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
             <div className="min-w-0 flex-1">
               <SheetTitle className="font-display text-xl font-bold">Your chest</SheetTitle>
               <p className="text-[0.95rem] tabular-nums"><strong>{count(chest.daily)}</strong> of {count(chest.size)} shards for today</p>
@@ -103,7 +103,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
         {chest && (
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
             <Row name="Ask the Wizard" n={SHARDS.ask} />
-            <Row name="Have a picture drawn" n={SHARDS.drawing} />
+            <Row name="Have a picture drawn or changed" n={SHARDS.drawing} />
             <Link to="/points" search={{ show: "shards" }} className="flex min-h-11 items-center justify-between gap-3 text-[0.95rem] font-medium underline-offset-4 hover:underline">All prices, and how to get more <ChevronRight className="h-4 w-4" aria-hidden /></Link>
           </dl>
         )}

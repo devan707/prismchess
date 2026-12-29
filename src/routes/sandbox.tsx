@@ -554,7 +554,10 @@ function Sandbox() {
       setSharing(false);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
-      toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
+      if (res.updated) toast.success("Updated for everyone.");
+      else toast.success("Shared. The link is copied.", {
+        duration: 10_000, action: { label: "Add a cover", onClick: () => void navigate({ to: "/g/$slug", params: { slug: res.slug }, hash: "cover" }) },
+      });
       // What was trained here goes along with a new game. For a game that's already out, the
       // maker decides that under Practice.
       const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
