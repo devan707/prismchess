@@ -28,7 +28,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("signin");
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).has("join") ? "signup" : "signin"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +40,10 @@ function AuthPage() {
   // Asking for a link to choose a new password, and the address it went to.
   const [forgot, setForgot] = useState(() => new URLSearchParams(window.location.search).has("forgot"));
   const [sentTo, setSentTo] = useState<string | null>(null);
+
+  /** Where the link to confirm a new account went. */
+  const [confirmAt, setConfirmAt] = useState<string | null>(null);
+  const pieceWaits = !!redirectTo?.startsWith("/pieces/");
 
   const signupChoices = (): SignupChoices => ({
     age_confirmed: true,
@@ -112,7 +116,8 @@ function AuthPage() {
     setBusy(false);
     if (error) return toast.error(error.message);
     if (!data.session) {
-      toast.success("Check your email for a link to confirm your account.");
+      setConfirmAt(email);
+      window.scrollTo({ top: 0 });
       return;
     }
     toast.success("Account created! Let's finish setting up.");
@@ -120,12 +125,9 @@ function AuthPage() {
   };
 
   const google = async () => {
-    if (tab === "signup") {
-      if (!canSignUp) return;
-      rememberSignupChoices(signupChoices());
-    } else {
-      forgetSignupChoices();
-    }
+    // A new player ticks the boxes on the setup page, unless they did here.
+    if (tab === "signup" && canSignUp) rememberSignupChoices(signupChoices());
+    else forgetSignupChoices();
     setBusy(true);
     const result = await lovable.auth.signInWithOAuth("google", {
       // Back to this page, which sends new players on to setup.
@@ -177,6 +179,13 @@ function AuthPage() {
             <TabsTrigger value="signup">Create an account</TabsTrigger>
           </TabsList>
 
+          {!forgot && !(confirmAt && tab === "signup") && (
+            <>
+              <Button variant="outline" className="mt-4 h-12 w-full text-base font-semibold" onClick={google} disabled={busy}>Continue with Google</Button>
+              <div className="my-4 flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with your email</div>
+            </>
+          )}
+
           <TabsContent value="signin">
             {forgot ? (
               sentTo ? (
@@ -220,6 +229,15 @@ function AuthPage() {
           </TabsContent>
 
           <TabsContent value="signup">
+            {confirmAt ? (
+              <div className="space-y-4" role="status">
+                <h2 className="title-card">Check your email</h2>
+                <p className="text-[0.95rem]">We&rsquo;ve sent a link to <span className="break-all font-medium">{confirmAt}</span>. Open it to finish your account.{pieceWaits && " Your piece waits in this browser."}</p>
+                <p className="text-sm text-muted-foreground">Did it open somewhere else? Come back here and sign in, and you carry on where you were. It may land in spam.</p>
+                <Button type="button" className="w-full" onClick={() => { setConfirmAt(null); setTab("signin"); }}>I&rsquo;ve opened it, sign in</Button>
+                <button type="button" onClick={() => setConfirmAt(null)} className="mx-auto flex min-h-11 items-center text-sm text-muted-foreground underline hover:text-foreground">Use another email</button>
+              </div>
+            ) : (
             <form onSubmit={signUp} className="space-y-4">
               <div>
                 <Label className="mb-1.5 block" htmlFor="email-u">Email</Label>
@@ -233,16 +251,9 @@ function AuthPage() {
               {consentRows}
               <Button type="submit" className="w-full" disabled={busy || !canSignUp}>Create account</Button>
             </form>
+            )}
           </TabsContent>
         </Tabs>
-
-        <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-          <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
-        </div>
-
-        <Button variant="outline" className="w-full" onClick={google} disabled={busy || (tab === "signup" && !canSignUp)}>
-          Continue with Google
-        </Button>
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
           <Link to="/terms" className="underline">Terms</Link>
