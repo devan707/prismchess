@@ -22,7 +22,7 @@ for f in sorted(glob.glob(A+"*-dark-*.png")):
     g=B+os.path.basename(f)
     if not os.path.exists(g): print("no before",f); continue
     x,y=op(f,cap=99999),op(g,cap=99999); s=x.size==y.size; h=min(x.height,y.height); d=ImageChops.difference(x.crop((0,0,x.width,h)),y.crop((0,0,x.width,h))).convert("L").point(lambda v:255*(v>12)); box=d.getbbox(); print("dark",os.path.basename(f),"same size" if s else (x.size,y.size),"same" if not box else ("differs",box,round(100*d.histogram()[255]/(d.width*d.height),2),"%"))
-for n in("home","home-in","play","community","christmas","game","start","s-playing"):
+for n in("home","home-in","play","community","games","create","christmas","start","s-playing","points","profile"):
     for t,D in(("old",B),("new",A)):
         f=f"{D}{n}-light-390.png"
         if os.path.exists(f): save(op(f,cap=5000,raw=True),f"pic-{n}-{t}",82)

@@ -9,10 +9,11 @@ def call(m,path,body=None,key=K,**hd):
     try: t=urllib.request.urlopen(r,timeout=30).read(); return json.loads(t) if t else None
     except urllib.error.HTTPError as e: print(m,path[:60],e.code,e.read()[:200]); return None
 E="look-test@example.com"; W="look-test-only-1"
+ok=call("GET","/auth/v1/health"); print("sign-in service",bool(ok))
 u=call("POST","/auth/v1/admin/users",{"email":E,"password":W,"email_confirm":True})
 s=call("POST","/auth/v1/token?grant_type=password",{"email":E,"password":W},key=A)
 if s:
-    json.dump({"key":f"sb-{(v or h).split('.')[0]}-auth-token","session":s},open("/tmp/u/session.json","w")); me=s["user"]["id"]
+    json.dump({"key":f"sb-{h.split('.')[0]}-auth-token","session":s},open("/tmp/u/session.json","w")); me=s["user"]["id"]
     call("PATCH",f"/rest/v1/profiles?id=eq.{me}",{"username":"looktester","display_name":"Look Tester","onboarded":True,"age_confirmed":True,"tos_accepted_at":"2026-12-29T00:00:00Z","tos_version":"2026-12-28","privacy_version":"2026-12-28","email_choice_at":"2026-12-29T00:00:00Z","welcomed_at":"2026-12-29T00:00:00Z"})
     g=call("GET","/rest/v1/published_games?select=design,slug,name,cover_url&limit=9") or []; print("games there",[x["slug"] for x in g])
     if g:

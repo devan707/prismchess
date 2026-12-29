@@ -9,7 +9,7 @@ for v in main light-mode; do
 done
 python3 $K/seed.py
 go() { # name folder port
-  cd /tmp/u/$2; setsid node_modules/.bin/vite dev --port $3 --strictPort --host 127.0.0.1 > /tmp/u/$1.server.log 2>&1 & S=$!
+  cd /tmp/u/$2; export VITE_SUPABASE_URL=$SUPABASE_URL; setsid node_modules/.bin/vite dev --port $3 --strictPort --host 127.0.0.1 > /tmp/u/$1.server.log 2>&1 & S=$!
   for i in $(seq 60); do curl -s -o /dev/null -m 20 http://127.0.0.1:$3/ && break; sleep 2; done
   timeout ${4} python3 $K/shoot.py $1 $3; tail -3 /tmp/u/$1.server.log | cut -c1-300; kill -- -$S 2>/dev/null; cd $P; sleep 2
 }
