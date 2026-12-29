@@ -102,7 +102,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
         </SheetDescription>
 
         {chest && <MoreShards chest={chest} title="Get bonus shards" give={false} />}
-        {chest && <CommunityChest shards={all} mine />}
+        {chest && <CommunityChest shards={all} mine low={chest.low} />}
         {chest && (
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
             <Row name="Ask the Wizard" n={SHARDS.ask} />
