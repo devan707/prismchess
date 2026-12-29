@@ -5,7 +5,7 @@ import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
 import { againAsk, doubts, gameInWords, lookedOver, pieceInWords, reader, saysLittle, readerAsk, wrongFrom } from "@/game/wish-check";
-import { checkSpell, type Spell } from "@/game/wish";
+import { blasts, checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
 export type Ask = (prompt: string) => Promise<unknown>;
@@ -42,7 +42,12 @@ That's not what they meant. What they say about it: ${JSON.stringify(text)}
 Find what you got wrong, and send the whole piece again, put right.`}`;
   const answer = await ask(wish), say = sayFrom(answer);
   // An empty answer is a no, unless he said something.
-  const first = (answer as { lines?: unknown[] } | null)?.lines?.length ? checkSpell(answer, was?.lines) : null;
+  // When nothing they asked for can be made, the piece stays the way it was.
+  const read = (a: unknown) => {
+    const s = checkSpell(a, was?.lines);
+    return s?.missing && was?.lines.length && (a as { parts?: unknown[] }).parts?.length && idle(a) ? { ...s, structure: was.structure, lines: was.lines } : s;
+  };
+  const first = (answer as { lines?: unknown[] } | null)?.lines?.length ? read(answer) : null;
   const same = (s: Spell) => !!was && plain(s.lines) === plain(was.lines), nothing = (s: Spell) => same(s) && !s.missing && !s.look && !s.draw && !s.fx && (!s.name || s.name === was!.name);
   // What was wrong is no question: with a fix he has to make something.
   if (say && !fix && (!first || nothing(first) || (asking(text) && idle(answer) && (!was || same(first))))) return { made: { spell: null, say }, free: true };
@@ -53,9 +58,9 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   const parts = (answer as { parts?: unknown }).parts, looks = same(first) && !first.missing && !!(first.fx || first.look || first.draw) && Array.isArray(parts) && parts.length > 0 && parts.every((p) => Array.isArray(p) && /^(fx|look|draw|name)$/.test(String(p[1])));
   const kept: Spell & { told?: string } = back || looks || !look ? first : await lookedOver<Spell & { told?: string }>(first, {
     sure: (s) => doubts(text, s, fix ? [] : was?.lines),
-    look: async (s) => (saysLittle(both(text, fix)) ? [] : wrongFrom(await look(reader("piece"), readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) })))),
+    look: async (s) => (saysLittle(both(text, fix)) ? [] : wrongFrom(await look(reader("piece"), readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }))).filter((w) => !blasts(w.wish, s.lines))),
     again: async (wrong) => {
-      const second = await ask(againAsk(wish, answer, pieceInWords(first), wrong)), spell = checkSpell(second, was?.lines);
+      const second = await ask(againAsk(wish, answer, pieceInWords(first), wrong)), spell = read(second);
       return spell && { ...spell, told: sayFrom(second) };
     },
   });
