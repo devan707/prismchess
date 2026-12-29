@@ -6,12 +6,13 @@ import { OwnWork } from "@/components/art/OwnWork";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  clearBackground, contentBox, drawView, edgeColours, exportView, frameBox, hasClearParts, holdView, openPicture, standView, viewFor,
+  clearBackground, contentBox, drawView, edgeColours, exportView, frameBox, hasClearParts, holdView, openPicture, sameView, standView, viewFor,
   type View,
 } from "@/lib/image-edit";
 import type { ArtKind as AnyKind } from "@/lib/art.functions";
 
-export type EditedArt = { blob: Blob };
+/** `black` when Black has a picture of its own. */
+export type EditedArt = { blob: Blob; black?: Blob };
 /** A look for one game is made in the same way as a piece's own picture. */
 type ArtKind = Exclude<AnyKind, "look" | "post">;
 
@@ -70,8 +71,10 @@ export function ArtPickButton({ kind, onDone, label, takes = "1 shard", busy, va
   );
 }
 
-export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
+export function ArtEditor({ kind, source, black, onClose, onDone, drawn }: {
   kind: ArtKind; source: HTMLCanvasElement; onClose: () => void; onDone: (art: EditedArt) => void;
+  /** The same figure for Black. It moves along with the White one. */
+  black?: HTMLCanvasElement;
   /** The game drew it for them, so there is nothing to tick. */
   drawn?: boolean;
 }) {
@@ -106,6 +109,10 @@ export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
 
   const hold = useCallback((v: View) => holdView(source, aspect, v, !isPiece), [source, aspect, isPiece]);
   const [view, setView] = useState<View>(() => hold(home));
+  const blackHome = useMemo(() => {
+    const box = black && contentBox(black.getContext("2d")!.getImageData(0, 0, black.width, black.height));
+    return box ? standView(black, box) : null;
+  }, [black]);
   // Line it up again when the cut changes what is left of it.
   useEffect(() => { setView(hold(home)); }, [home, hold]);
 
@@ -113,8 +120,11 @@ export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
   const small = useRef<(HTMLCanvasElement | null)[]>([]);
   useEffect(() => {
     if (frame.current) drawView(frame.current, picture, view, { round: isPiece && round });
-    for (const c of small.current) if (c) drawView(c, picture, view, { round });
-  }, [picture, view, round, isPiece]);
+    small.current.forEach((c, n) => {
+      if (c && n === 1 && black && blackHome) drawView(c, black, sameView(view, home, blackHome), { edge: true });
+      else if (c) drawView(c, picture, view, { round });
+    });
+  }, [picture, view, round, isPiece, black, blackHome, home]);
 
   // One finger moves, two fingers pinch, and the wheel zooms.
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -150,7 +160,8 @@ export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
   const save = async () => {
     setSaving(true);
     try {
-      onDone({ blob: await exportView(picture, view, setup, setup.type, isPiece && round) });
+      const blob = await exportView(picture, view, setup, setup.type, isPiece && round);
+      onDone({ blob, ...(black && blackHome ? { black: await exportView(black, sameView(view, home, blackHome), setup, setup.type, false, true) } : {}) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "We couldn't save that picture.");
       setSaving(false);
@@ -158,7 +169,9 @@ export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
   };
 
   const minZoom = isPiece ? 0.4 : 1;
-  const tile = (n: number, side: "w" | "b") => (
+  const tile = (n: number, side: "w" | "b") => black ? (
+    <canvas ref={(c) => { small.current[n] = c; }} width={144} height={144} className="h-full w-full" aria-hidden />
+  ) : (
     <span className="flex h-full w-full items-center justify-center rounded-full border p-2" style={{ background: side === "w" ? "#fdf6e3" : "#12211d" }}>
       <canvas ref={(c) => { small.current[n] = c; }} width={96} height={96} className="h-full w-full" aria-hidden />
     </span>
@@ -216,13 +229,13 @@ export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
                 )}
               </div>
             )}
-            <Toggle on={round} onChange={setRound}>Round frame</Toggle>
+            {!black && <Toggle on={round} onChange={setRound}>Round frame</Toggle>}
             <div className="flex items-center gap-3">
               <span className="flex">
                 <Square>{tile(0, "w")}</Square>
                 <Square dark>{tile(1, "b")}</Square>
               </span>
-              <p className="text-sm text-muted-foreground">On the board it stands on a light disc for White and a dark one for Black.</p>
+              <p className="text-sm text-muted-foreground">{black ? "White and Black on the board." : "On the board it stands on a light disc for White and a dark one for Black."}</p>
             </div>
           </>
         )}

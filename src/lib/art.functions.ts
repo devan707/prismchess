@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { PieceDef } from "@/game/types";
-import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
+import { artPathFromUrl, artUrlForPath, BLACK_ART, isBlackArt } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
 import { playerNote, staffLine, type Answer } from "@/lib/picture-verdict";
 import { helpNotNow, SHARDS } from "@/lib/shards";
@@ -36,16 +36,22 @@ const MAX_WAITING = 10;
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
+/** Two pictures of one piece stand as well as the worse of them. */
+const BAD: ArtStatus[] = ["approved", "pending", "rejected"];
+const worse = <T extends { status: ArtStatus }>(rows: T[]): T => rows.reduce((a, b) => (BAD.indexOf(b.status) > BAD.indexOf(a.status) ? b : a));
+
 /** Put a picture on a piece (or take it off), also inside its maker's own
  *  published games, the same way editing the piece does. */
-async function setPieceArt(pieceId: string, path: string | null) {
+async function setPieceArt(pieceId: string, path: string | null, black?: string) {
   const db = await admin();
   const { data: piece } = await db.from("custom_pieces").select("author_id, def").eq("id", pieceId).maybeSingle();
   if (!piece) return;
   const { imageUrl: _url, look, ...plain } = (piece.def ?? {}) as unknown as PieceDef;
   const url = path ? artUrlForPath(path) : null;
-  // A look from the library would win over the picture, so a picture replaces it.
-  const def: PieceDef = url ? { ...plain, imageUrl: url } : { ...plain, ...(look ? { look } : {}) };
+  // A look from the library would win over the picture, so a picture replaces it. With one for each
+  // side, the look holds both, and the White one is there for everything that shows a single picture.
+  const def: PieceDef = !url ? { ...plain, ...(look && look.from !== "upload" ? { look } : {}) }
+    : { ...plain, imageUrl: url, ...(black ? { look: { from: "upload" as const, white: url, black: artUrlForPath(black) } } : {}) };
   const { error } = await db.from("custom_pieces")
     .update({ def: def as unknown as NonNullable<Json>, image_path: path, image_url: url }).eq("id", pieceId);
   if (error) throw new Error(error.message);
@@ -70,8 +76,10 @@ export const uploadArt = createServerFn({ method: "POST" })
     if (input.get("own") !== "yes") throw new Error("Reload this page, then tick that you made the picture or may use it.");
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
+    // The same piece for Black, when it has a picture of its own.
+    const black = meta.kind === "piece" ? input.get("black") : null;
     // The price of a drawing holds its check already.
-    return { ...meta, file, drawn: input.get("drawn") === "1" };
+    return { ...meta, files: [file, ...(black instanceof File ? [black] : [])], drawn: input.get("drawn") === "1" };
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -113,59 +121,71 @@ export const uploadArt = createServerFn({ method: "POST" })
     }
 
     const rule = RULES[data.kind];
-    if (data.file.size > MAX_BYTES) throw new Error("That picture is too big.");
+    if (data.files.some((f) => f.size > MAX_BYTES)) throw new Error("That picture is too big.");
     const { checkImage } = await import("@/lib/image-check");
-    const img = checkImage(new Uint8Array(await data.file.arrayBuffer()));
-    if (!img || img.type !== rule.type || (data.kind === "post" ? img.width > rule.width || img.height > rule.height : img.width !== rule.width || img.height !== rule.height)) {
-      throw new Error("We couldn't read that picture. Try another one.");
-    }
+    const imgs = await Promise.all(data.files.map(async (f) => {
+      const img = checkImage(new Uint8Array(await f.arrayBuffer()));
+      if (!img || img.type !== rule.type || (data.kind === "post" ? img.width > rule.width || img.height > rule.height : img.width !== rule.width || img.height !== rule.height)) {
+        throw new Error("We couldn't read that picture. Try another one.");
+      }
+      return img;
+    }));
 
     // The check costs a shard. A chest that can't be reached never keeps anyone from saving.
     let back = async () => {};
     if (!mod && !data.drawn) {
       const { giveBack, spend } = await import("@/lib/shards.server");
-      const got = await spend(userId, SHARDS.picture).catch(() => null);
-      if (got && !got.paid) throw new Error(helpNotNow(SHARDS.picture, got));
+      const price = SHARDS.picture * imgs.length;
+      const got = await spend(userId, price).catch(() => null);
+      if (got && !got.paid) throw new Error(helpNotNow(price, got));
       if (got?.paid) { const paid = got.paid; back = async () => { await giveBack(userId, paid).catch((e) => console.warn("[pictures] shard not returned:", (e as Error).message)); }; }
     }
 
-    // A fresh address every time, so an approved picture can never be swapped.
+    // A fresh address every time, so an approved picture can never be swapped. Both sides of a piece
+    // go in together or not at all, and each is checked by itself.
     const { checkAndSettle, checkIsDue, showCover } = await import("@/lib/picture-review.server");
-    const path = `${userId}/${data.kind}-${crypto.randomUUID()}.${img.ext}`;
-    const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
-    if (upErr) { await back(); throw new Error("The picture didn't upload. Try again."); }
-    let status: ArtStatus = mod ? "approved" : "pending";
-    const { data: row, error } = await (await artTable()).insert({
-      owner_id: userId, kind: data.kind, target_id: targetId, path, status, bytes: img.bytes.length,
-      ...(mod ? { reviewed_by: userId, reviewed_at: new Date().toISOString() } : { next_check_at: checkIsDue() }),
-    }).select("id").single();
-    if (error) {
-      await db.storage.from(ART_BUCKET).remove([path]);
-      await back();
-      throw new Error("The picture didn't upload. Try again.");
+    const rows: { id: string; path: string; bytes: Uint8Array }[] = [];
+    for (const [side, img] of imgs.entries()) {
+      const path = `${userId}/${side ? BLACK_ART : data.kind}-${crypto.randomUUID()}.${img.ext}`;
+      const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
+      const { data: row, error } = upErr ? { data: null, error: upErr } : await (await artTable()).insert({
+        owner_id: userId, kind: data.kind, target_id: targetId, path, status: mod ? "approved" : "pending", bytes: img.bytes.length,
+        ...(mod ? { reviewed_by: userId, reviewed_at: new Date().toISOString() } : { next_check_at: checkIsDue() }),
+      }).select("id").single();
+      if (error || !row) {
+        if (!upErr) await db.storage.from(ART_BUCKET).remove([path]);
+        await purge(rows);
+        await back();
+        throw new Error("The picture didn't upload. Try again.");
+      }
+      rows.push({ id: row.id as string, path, bytes: img.bytes });
     }
+    const [first, second] = rows;
 
-    if (data.kind === "piece") await setPieceArt(targetId, path);
+    if (data.kind === "piece") await setPieceArt(targetId, first.path, second?.path);
 
     // Earlier tries nobody approved have no use any more. Same for old profile pictures.
     // A look belongs to one design, and the player's other games still use the others.
     // Each picture in a post counts by itself.
     if (data.kind !== "look" && data.kind !== "post") {
-      let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).neq("id", row.id).neq("status", "replaced");
+      let old = (await artTable()).select("id, path").eq("kind", data.kind).eq("target_id", targetId).not("id", "in", `(${rows.map((r) => r.id).join(",")})`).neq("status", "replaced");
       if (data.kind !== "avatar") old = old.neq("status", "approved");
       await purge((await old).data ?? []);
     }
 
-    let why: string | null = null;
+    let all: { id: string; status: ArtStatus; why: string | null }[] = rows.map((r) => ({ id: r.id, status: "approved", why: null }));
     if (mod) {
-      if (data.kind === "cover") await showCover(targetId, row.id, path);
+      if (data.kind === "cover") await showCover(targetId, first.id, first.path);
     } else {
-      ({ status, why } = await checkAndSettle({ id: row.id, owner_id: userId, kind: data.kind, target_id: targetId, path, failed_checks: 0 }, img.bytes));
+      all = await Promise.all(rows.map(async ({ id, path, bytes }) => ({
+        id, ...(await checkAndSettle({ id, owner_id: userId, kind: data.kind, target_id: targetId, path, failed_checks: 0 }, bytes)),
+      })));
     }
     // Nothing was checked, so nothing is paid.
-    if (why === "failed") await back();
+    if (all.every((r) => r.why === "failed")) await back();
     await giveArtPass(userId);
-    return { id: row.id as string, url: artUrlForPath(path), status, why, again: status === "rejected" ? (row.id as string) : null };
+    const { id, status, why } = worse(all);
+    return { id, url: artUrlForPath(first.path), ...(second ? { black: artUrlForPath(second.path) } : {}), status, why, again: status === "rejected" ? id : null };
   });
 
 /** Where the owner's newest picture for a piece, game or profile stands. */
@@ -174,13 +194,16 @@ export const getMyArt = createServerFn({ method: "GET" })
   .inputValidator((i: unknown) => z.object({ kind: Kind, targetId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { artTable, giveArtPass } = await import("@/lib/art.server");
-    const { data: row } = await (await artTable()).select("id, path, status, verdict, verdict_kind, reviewed_by, second_look_at")
+    const { data: rows } = await (await artTable()).select("id, path, status, verdict, verdict_kind, reviewed_by, second_look_at")
       .eq("kind", data.kind).eq("target_id", data.targetId).eq("owner_id", context.userId).neq("status", "replaced")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!row) return null;
+      .order("created_at", { ascending: false }).limit(2);
+    // Black goes in right after White, so it only counts when it's the newest one.
+    const [newest, before] = rows ?? [], pair = !!newest && !!before && isBlackArt(newest.path) && !isBlackArt(before.path);
+    if (!newest) return null;
     await giveArtPass(context.userId);
+    const row = pair ? worse([before, newest].map((r) => ({ ...r, status: r.status as ArtStatus }))) : newest;
     const status = row.status as ArtStatus;
-    return { url: artUrlForPath(row.path), status, why: whyHeld(row), again: mayAskAgain(row) ? row.id : null };
+    return { url: artUrlForPath((pair ? before : newest).path), status, why: whyHeld(row), again: mayAskAgain(row) ? row.id : null };
   });
 
 /** Why it's held, as one of our own kinds. The check's own words never leave the staff page. */
@@ -291,7 +314,7 @@ export const listArtForReview = createServerFn({ method: "GET" })
       const owner = who ? who.display_name ?? who.username : "a deleted player";
       return {
         id: r.id, kind: r.kind, status: r.status, created_at: r.created_at, url: artUrlForPath(r.path), owner,
-        name: r.kind === "piece" ? piece?.name ?? "A deleted piece" : r.kind === "cover" ? game?.name ?? "A deleted game" : r.kind === "look" ? "A piece in one of their games" : r.kind === "post" ? topic?.title ?? "A post that isn't there" : owner,
+        name: r.kind === "piece" ? `${piece?.name ?? "A deleted piece"}${isBlackArt(r.path) ? " (Black)" : ""}` : r.kind === "cover" ? game?.name ?? "A deleted game" : r.kind === "look" ? "A piece in one of their games" : r.kind === "post" ? topic?.title ?? "A post that isn't there" : owner,
         link: r.kind === "piece" ? (piece?.visibility === "public" ? `/pieces/${piece.slug}` : null) : r.kind === "cover" && game ? `/g/${game.slug}` : topic ? `/forum/${topic.id}` : null,
         reports: (reports.data ?? []).filter((x) => x.target_type === r.kind && x.target_id === r.target_id).map((x) => x.reason),
         check: staffLine({ answer: r.verdict as Answer | null, kind: r.verdict_kind, reason: r.verdict_reason, again: !!r.next_check_at }),

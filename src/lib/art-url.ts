@@ -24,6 +24,10 @@ export function artUrlForPath(path: string): string {
   return `/api/public/piece-img/${path}`;
 }
 
+/** The picture of a piece for Black, when it has one of its own. Its name says so, for whoever stands in for it. */
+export const BLACK_ART = "piece-black";
+export const isBlackArt = (path: string) => path.includes(`/${BLACK_ART}-`);
+
 /** A look that points at a picture that isn't ours. */
 const strayLook = (look: PieceLook | undefined): boolean =>
   look?.from === "upload" && (!isOwnArtUrl(look.white) || (look.black !== undefined && !isOwnArtUrl(look.black)));

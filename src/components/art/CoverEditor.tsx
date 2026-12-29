@@ -1,12 +1,16 @@
 import { GameCover } from "@/components/GameCover";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { X } from "@/components/icons";
+import { Sparkles, X } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ArtPickButton, type EditedArt } from "@/components/art/ArtEditor";
+import { DrawnCover } from "@/components/art/DrawnCover";
 import { ArtStatusNote } from "@/components/art/ArtStatusNote";
 import { getMyArt, removeArt, uploadArt, type ArtStatus } from "@/lib/art.functions";
+
+/** Where on the game's page the cover is made. */
+export const COVER_SPOT = "cover";
 
 /** Lets the maker of a game give it a cover. */
 export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: string }) {
@@ -15,21 +19,34 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   const remove = useServerFn(removeArt);
   const [cover, setCover] = useState<{ url: string; status: ArtStatus; why: string | null; again: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  /** It stays on the page once it was opened, so closing it while he draws can't lose anything or pay twice. */
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (drawing) setOpened(true); }, [drawing]);
+  const here = useRef<HTMLElement>(null);
+  // Right after sharing the game, "Add a cover" brings them here.
+  useEffect(() => {
+    if (window.location.hash !== `#${COVER_SPOT}`) return;
+    setDrawing(true);
+    here.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   useEffect(() => {
     load({ data: { kind: "cover", targetId: gameId } }).then(setCover).catch(() => {});
   }, [load, gameId]);
 
-  const save = async ({ blob }: EditedArt) => {
+  const save = async ({ blob }: EditedArt, drawn = false) => {
     setBusy(true);
     try {
       const form = new FormData();
       form.set("kind", "cover");
       form.set("targetId", gameId);
-      form.set("own", "yes"); // ticked in the editor
+      form.set("own", "yes"); // ticked in the editor, or drawn by the game
+      if (drawn) form.set("drawn", "1");
       form.set("file", blob, "cover.jpg");
       const res = await upload({ data: form });
       setCover(res);
+      if (drawn) setDrawing(false);
       if (res.status === "rejected") toast.error("Your cover isn't up. The reason is under it.");
       else toast.success(res.status === "approved" ? "Your cover is up." : "Saved. Others see it once we've looked at it.");
     } catch (e) {
@@ -52,7 +69,7 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   };
 
   return (
-    <section className="prism-panel rounded-xl border p-4 space-y-3">
+    <section id={COVER_SPOT} ref={here} className="prism-panel scroll-mt-20 rounded-xl border p-4 space-y-3">
       <h2 className="title-section">Your cover</h2>
       {cover ? (
 <GameCover name={gameName} id={`pub:${gameId}`} src={cover.url} className="aspect-[1200/630] w-full max-w-md rounded-md border" />
@@ -61,11 +78,13 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
       )}
       <ArtStatusNote status={cover?.status} why={cover?.why} again={cover?.again} />
       <div className="flex flex-wrap gap-2">
-        <ArtPickButton kind="cover" label={cover ? "Change cover" : "Add a cover"} busy={busy} onDone={save} />
+        <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawing} onClick={() => setDrawing(!drawing)}><Sparkles /> Have the Wizard draw it</Button>
+        <ArtPickButton kind="cover" label="Use my own picture" busy={busy} onDone={(art) => save(art)} />
         {cover && (
           <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={clear}><X className="h-4 w-4 mr-1" /> Remove</Button>
         )}
       </div>
+      {opened && <div hidden={!drawing}><DrawnCover gameId={gameId} gameName={gameName} saving={busy} onDone={(art) => void save(art, true)} /></div>}
     </section>
   );
 }
