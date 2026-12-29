@@ -18,7 +18,7 @@ import { getAccountUser } from "@/lib/guest";
 import { dropDraft, openDrafts, roomFor, saveDraft } from "@/lib/make-draft";
 import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-draft";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { count, inChest, notNow, SHARDS } from "@/lib/shards";
+import { askLine, notNow } from "@/lib/shards";
 import type { NotCast } from "@/lib/wizard.functions";
 
 /** New pieces get a look by their name. One that nothing fits wears a piece that isn't in this game. */
@@ -86,7 +86,7 @@ export function useGameWizard() {
   /** What an ask costs, with the chest beside it. */
   const price = (free: boolean) => (chest || (guest && free)) && (
     <div className="flex min-h-9 items-center justify-between gap-2">
-      <span>{chest ? `An ask takes ${SHARDS.ask} of your ${count(inChest(chest))} shards.` : free ? "Your first one needs no account." : ""}</span>
+      <span>{chest ? askLine(chest) : free ? "Your first one needs no account." : ""}</span>
       <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>
     </div>
   );

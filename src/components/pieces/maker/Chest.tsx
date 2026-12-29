@@ -85,7 +85,7 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
         </div>
         {chest && chest.extra > 0 && <p className="text-[0.95rem] tabular-nums"><strong>+ {count(chest.extra)}</strong> extra shards. They stay until you use them.</p>}
         <SheetDescription className="text-[0.95rem] text-foreground/85">
-          Shards pay for what the AI makes for you. What you make by hand is always free. {!chest ? "Everybody's chest fills up from this one, and it's filled up again every Monday."
+          Shards pay for what the AI makes for you. Building by hand is always free. {!chest ? "Everybody's chest fills up from this one, and it's filled up again every Monday."
             : all === 0 ? "The community chest is empty, so nothing fills up until Monday."
             : "Your chest fills back up every day."}
         </SheetDescription>

@@ -23,7 +23,7 @@ export function reachLine(m: Pick<SupportMessage, "reach" | "reply_until" | "rep
   }
 }
 
-/** Opens your own mail app. The game sends nothing itself. */
+/** Opens your own mail app, for someone the game can't reach. */
 const mailTo = (m: SupportMessage, answer = "") =>
   `mailto:${m.reply_email}?subject=${encodeURIComponent("Your message to Prism Chess")}&body=${encodeURIComponent(`${answer}\n\nYou wrote:\n${m.message}`)}`;
 
@@ -35,11 +35,12 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
   const inGame = m.reach === "account" || m.reach === "device";
   const latest = m.answers.at(-1);
 
-  const run = async (work: () => Promise<unknown>, done?: string) => {
+  const run = async (work: () => Promise<{ ok: true; emailed?: string }>, done?: string) => {
     setBusy(true);
     try {
-      await work();
-      if (done) toast.success(done);
+      const { emailed } = await work();
+      if (emailed === "failed") toast.warning("They have it in the game, but the email didn't go out.");
+      else if (done) toast.success(done);
       setText(null);
       onChange();
     } catch (e) {
@@ -84,8 +85,8 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
       <p className="text-xs text-muted-foreground">{reachLine(m)}</p>
       {inGame && latest && m.reply_email && (
         <p className="text-xs text-muted-foreground">
-          They also left an email, and the game doesn't send answers there.{" "}
-          <a href={mailTo(m, latest.body)} className="text-foreground underline">Email your answer</a> from your own address.
+          They also left an email, and answers go there too. If one didn't go out,{" "}
+          <a href={mailTo(m, latest.body)} className="text-foreground underline">email it yourself</a>.
         </p>
       )}
 

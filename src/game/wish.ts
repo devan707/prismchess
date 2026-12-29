@@ -242,7 +242,7 @@ function stillIn(t: string): Line | null {
   if (/\b(can'?t be (shot|hit)|from (shots|arrows|fire)|protect|safe|shield|cover)\b/.test(t)) return line("boost", { gain: "shot" });
   if (/\b(swaps?|trades?|switch|teleport|carr(y|ies)|transports?|moves? (my|a|your) pieces?)\b/.test(t)) return line("carry", { who: "mine", far: reachIn(t, "anywhere"), often: restIn(t) ?? "1" });
   if (/\b(sides?|flips?|converts?|turns? (enem|piece))\b/.test(t)) return line("flip", { who: /\b(enem(y|ies)|only)\b/.test(t) ? "foes" : "both" });
-  if (/\b(block|stop|walk through|pass|go through|in the way|only my|only your|wall|fence|gate|door)\b/.test(t)) return line("block", { who: /\b(only|except|let|lets) (my|mine|your|our|friend)|(my|your|our) (own )?pieces can\b/.test(t) ? "foes" : "all" });
+  if (/\b(block|stop|walk through|pass|go through|in the way|only my|only your|wall|fence|gate|door)\b/.test(t)) return line("block", { who: /\b(only|except|let|lets) (my|mine|your|our|friend)|(my|your|our) (own )?pieces can\b|\b(only|just) (blocks?|stops?)\b|\b(blocks?|stops?) (only|just)\b|\bnot (the enemy|enemies)\b/.test(t) ? "foes" : "all" });
   return null;
 }
 
@@ -287,7 +287,8 @@ export function readWish(text: string, was?: Was): Spell | null {
 
 /** Every ability in a wish. "…and" can join two of them, or belong to one. */
 function abilitiesIn(t: string): Line[] {
-  const all = t.split(/[.;]|, (?:and|then|but)\b|\band (?:it |then |also |can |also can )+|,(?= (?:it|when|once|every|and)\b)/).map((s) => ` ${s.trim()} `).filter((s) => s.trim());
+  // "When it takes a piece, it turns into a Pawn": the first part says when, and does nothing by itself.
+  const all = t.replace(/((?:^|[.;]|\band)\s*(?:when|whenever|if|after|once|upon|on|each time|every time|at|before)\b[^.,;]{0,48}),(?=\s+(?:it|he|she|this|the piece)\b)/g, "$1").split(/[.;]|, (?:and|then|but)\b|\band (?:it |then |also |can |also can )+|,(?= (?:it|when|once|every|and)\b)/).map((s) => ` ${s.trim()} `).filter((s) => s.trim());
   const out: Line[] = [];
   let rest = "";
   for (const s of all) {

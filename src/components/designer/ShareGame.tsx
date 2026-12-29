@@ -148,7 +148,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
       <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={writing || !canWrite || paid.short} onClick={() => { if (paid.begin()) onWrite(paid.setChest); }}>
         <Wand2 /> {guide ? "Write it again for me" : "Write it for me"}
       </Button>
-      {paid.note && <p className="px-3 text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+      {paid.note && !writing && <p className="px-3 text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
       {paid.sheet}
     </section>
   );

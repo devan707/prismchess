@@ -178,6 +178,8 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
         marketing_opt_in: z.boolean().optional(),
         community_updates_opt_in: z.boolean().optional(),
         play_email_opt_in: z.boolean().optional(),
+        answer_email_opt_in: z.boolean().optional(),
+        message_email_opt_in: z.boolean().optional(),
         gameplay_notify_opt_in: z.boolean().optional(),
       })
       .parse(input),
@@ -187,6 +189,8 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
       marketing_opt_in?: boolean;
       community_updates_opt_in?: boolean;
       play_email_opt_in?: boolean;
+      answer_email_opt_in?: boolean;
+      message_email_opt_in?: boolean;
       gameplay_notify_opt_in?: boolean;
       email_choice_at?: string;
     } = {};
@@ -196,10 +200,17 @@ export const updateNotificationPrefs = createServerFn({ method: "POST" })
     }
     if (typeof data.community_updates_opt_in === "boolean") patch.community_updates_opt_in = data.community_updates_opt_in;
     if (typeof data.play_email_opt_in === "boolean") patch.play_email_opt_in = data.play_email_opt_in;
+    if (typeof data.answer_email_opt_in === "boolean") patch.answer_email_opt_in = data.answer_email_opt_in;
+    if (typeof data.message_email_opt_in === "boolean") patch.message_email_opt_in = data.message_email_opt_in;
     if (typeof data.gameplay_notify_opt_in === "boolean") patch.gameplay_notify_opt_in = data.gameplay_notify_opt_in;
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await context.supabase.from("profiles").update(patch).eq("id", context.userId);
     if (error) throw new Error(error.message);
+    const address = context.claims.email as string | undefined;
+    if (address && (patch.play_email_opt_in || patch.answer_email_opt_in || patch.message_email_opt_in)) {
+      const [{ allowEmailAgain }, { afterAnswer }] = await Promise.all([import("./email.server"), import("./after-answer.server")]);
+      afterAnswer("email choice", allowEmailAgain(address));
+    }
     return { ok: true };
   });
 

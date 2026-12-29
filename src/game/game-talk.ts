@@ -84,8 +84,8 @@ export function openGameAsks(design: Design, text: string, fresh: PieceId[]): Ga
   const def = design.customPieces.find((d) => d.id === fresh[0]);
   if (def) {
     const { lines, structure } = linesOf(def);
-    if (!structure && lines.every((l) => isWay(l) || isAbility(l))) for (const a of openAsks(lines, { ...said, moves: said.moves && fresh.length === 1 && /\bmoves?|jumps?\b/i.test(text) }).filter((x) => x.q !== "Where does it go?")) {
-      out.push({ ...a, q: a.q.replace(/^How does it move\?$/, `How does the ${def.name} move?`).replace(/^How long does it rest\?$/, `How long does the ${def.name} rest after that?`).replace(/^How far\?$/, `How far does the ${def.name} reach?`), answers: a.answers.map((x) => ({ say: x.say, piece: def.id, change: x })) });
+    if (!structure && lines.every((l) => isWay(l) || isAbility(l))) for (const a of openAsks(lines, { ...said, moves: said.moves && fresh.length === 1 && /\bmoves?|jumps?\b/i.test(text) }).filter((x) => !/where does it go\?$/i.test(x.q))) {
+      out.push({ ...a, q: a.q.replace(/^How does it move\?$/, `How does the ${def.name} move?`).replace(/^When it /, `When the ${def.name} `), answers: a.answers.map((x) => ({ say: x.say, piece: def.id, change: x })) });
     }
   }
   const { rows } = design, between = rows - new Set(design.placements.map((p) => p.r)).size;

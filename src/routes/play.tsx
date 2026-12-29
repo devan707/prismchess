@@ -436,7 +436,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
     // Putting a piece's card away with the back button stays here: see useBackCloses.
     shouldBlockFn: async ({ current, next }) =>
       next.pathname !== current.pathname &&
-      !(await ask({ title: "Leave this game?", line: "It isn't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
+      !(await ask({ title: "Leave this game?", line: "Your moves aren't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
   // The piece from the first lessons: what they made comes after the game.
   const [fromLessons] = useState(() => { const f = loadFirstPiece(); return f?.step === 4 && !!f.savedId && f.savedId === loadCurrentMeta()?.savedId; });
@@ -657,7 +657,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
             ways={[
               ...(canDraw ? [{ icon: Handshake, label: both ? "Call it a draw" : offering ? "Asking…" : "Offer a draw", line: both ? "If you both agree, nobody wins." : "If the computer says yes, nobody wins.", onPick: () => void handleDraw(), disabled: !both && !canOfferDraw }] : []),
               { icon: Flag, label: both ? `${SIDE[state.turn]} resigns` : "Resign", line: `${both ? SIDE[OTHER[state.turn]] : "The computer"} gets the win.`, onPick: () => void handleResign(), danger: true },
-              { icon: DoorOpen, label: "Leave the game", line: "It isn't saved, so you'd start over.", onPick: () => void handleQuit() },
+              { icon: DoorOpen, label: "Leave the game", line: "Your moves aren't saved, so you'd start over.", onPick: () => void handleQuit() },
             ]}
           />
         )}

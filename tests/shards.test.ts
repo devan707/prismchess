@@ -4,7 +4,7 @@ import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.ser
 import { badgeOf } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
-import { fillLine, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
+import { askLine, fillLine, PRICES, RAID_SHARDS, SHARD_REWARDS, SHARDS, shardNews } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 const kept = new Map<string, string>();
@@ -105,7 +105,11 @@ test("a drawing on its way is remembered until it's here", () => {
 test("the page with the prices names everything that takes shards", () => {
   const { ask, drawing, coach, guide, small, picture } = SHARDS;
   expect(PRICES.map((p) => p.n).sort()).toEqual([ask, drawing, coach, guide, small, picture].sort());
-  expect(SHARD_REWARDS.map((r) => r.n)).toEqual([100, 100, 150, 250, 500]);
+  expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([100, 150, 250, 500]);
+  expect(SHARD_REWARDS[0].what).toContain("100");
+  expect(askLine({ daily: 90, extra: 6, community: 9 })).toBe("An ask takes 4 of your 96 shards.");
+  expect(askLine({ daily: 0, extra: 0, community: 9 })).toBe("An ask takes 4 shards, and you have none left. Your chest fills up tomorrow.");
+  expect(askLine({ daily: 3, extra: 0, community: 0 })).toBe("An ask takes 4 shards, and you have 3 left. The community chest is empty until Monday.");
   expect(fillLine({ filled: 0, daily: 40, size: 100 })).toBeNull();
   expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 shards", why: "Your chest is full again." });
 });

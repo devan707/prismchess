@@ -17,7 +17,7 @@ export interface Reward {
 }
 
 const waiting: Reward[] = [];
-let showing = false;
+let showing = false, held = false;
 
 function next() {
   const r = waiting.shift();
@@ -35,7 +35,11 @@ function next() {
 }
 export function reward(...all: Reward[]) {
   waiting.push(...all);
-  if (!showing) next();
+  if (showing || held) return;
+  // "Saved" is read first, and then what it brought.
+  held = toast.getToasts().length > 0;
+  if (held) setTimeout(() => { held = false; if (!showing) next(); }, 3000);
+  else next();
 }
 
 const chestPicture = <img src={woodChest} alt="" width={44} height={44} className="h-11 w-11 shrink-0" />;
