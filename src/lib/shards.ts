@@ -5,7 +5,7 @@ import { badgeOf } from "@/lib/badges";
 export const SHARDS = {
   /** Asking the Wizard. */
   ask: 4,
-  /** Two pictures to pick from. */
+  /** Two pictures to pick from, one that's changed or made in Black, or a game's cover. */
   drawing: 15,
   /** The coach's review of a game, and each question to him. */
   coach: 4,
@@ -115,7 +115,7 @@ export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
 /** What takes shards, in one list for every place that says it. */
 export const PRICES = [
   { what: "Ask the Wizard for a piece or a game", n: SHARDS.ask },
-  { what: "Have a picture drawn", n: SHARDS.drawing },
+  { what: "Have a picture or a cover drawn, or a picture changed", n: SHARDS.drawing },
   { what: "Ask the coach about a game", n: SHARDS.coach },
   { what: "Have a game's guide written again", n: SHARDS.guide },
   { what: "Have a line or an emoji picked for you", n: SHARDS.small },

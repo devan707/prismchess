@@ -1,5 +1,5 @@
 import type { Color, Design, PieceDef } from "@/game/types";
-import { buildRegistry } from "@/game/pieces";
+import { buildRegistry, STANDARD_PIECE_IDS } from "@/game/pieces";
 import { goneAt, isShaped } from "@/game/squares";
 import type { Drawing } from "@/looks/resolve";
 import type { SideFinish, VariantArt } from "@/looks/types";
@@ -419,6 +419,27 @@ export async function drawShareCard(card: ShareCard, kit: Kit): Promise<Uint8Arr
   return encodePng(cv.px);
 }
 
+/** The game's own pieces, for the Wizard to put on its cover: the most seen first, and after them the ordinary
+ *  ones that wear something else in this game, the king first. `there` is false for one that isn't on the board
+ *  at the start. A picture that isn't approved yet stays out: then only the name goes along. */
+export async function coverPieces(design: Design, kit: Kit): Promise<{ name: string; there: boolean; load: () => Promise<Uint8Array | undefined> }[]> {
+  const p = await pack(), own = design.customPieces ?? [], registry = buildRegistry(own), seen = new Map<string, number>();
+  for (const { pieceId } of (design.placements ?? []).slice(0, 256)) seen.set(pieceId, (seen.get(pieceId) ?? 0) + 1);
+  const ordinary = (id: string) => STANDARD_PIECE_IDS.includes(id), times = (id: string) => seen.get(id) ?? 0;
+  const ids = [
+    ...[...new Set([...seen.keys(), ...own.map((d) => d.id)])].filter((id) => registry[id] && !ordinary(id)).sort((a, b) => times(b) - times(a)),
+    ...STANDARD_PIECE_IDS.filter((id) => seen.has(id) && design.art?.looks?.[id]),
+  ];
+  return ids.map((id) => ({
+    name: registry[id].name, there: seen.has(id),
+    load: async () => {
+      const d = kit.looks.drawing({ id, color: "w" }, registry[id], design.art);
+      const art = d.kind === "symbol" ? null : await pictureAt(p, d.src, kit);
+      return art && "rgba" in art ? encodePng(art.rgba, art.w, art.h, 4) : undefined;
+    },
+  }));
+}
+
 // ── PNG ───────────────────────────────────────────────────────────────────
 const CRC = new Uint32Array(256).map((_, n) => {
   let c = n;
@@ -436,17 +457,17 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
   view.setUint32(8 + data.length, (c ^ 0xffffffff) >>> 0);
   return out;
 }
-async function encodePng(px: Uint8Array): Promise<Uint8Array> {
-  const raw = new Uint8Array((W * 3 + 1) * H);
-  for (let y = 0; y < H; y++) {
-    const o = y * (W * 3 + 1), s = y * W * 3;
+async function encodePng(px: Uint8Array, w = W, h = H, channels: 3 | 4 = 3): Promise<Uint8Array> {
+  const row = w * channels, raw = new Uint8Array((row + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const o = y * (row + 1), s = y * row;
     // Rows that repeat the one above (squares, background) pack to almost nothing.
     raw[o] = y ? 2 : 0;
-    for (let i = 0; i < W * 3; i++) raw[o + 1 + i] = y ? px[s + i] - px[s + i - W * 3] : px[s + i];
+    for (let i = 0; i < row; i++) raw[o + 1 + i] = y ? px[s + i] - px[s + i - row] : px[s + i];
   }
   const head = new Uint8Array(13);
   const v = new DataView(head.buffer);
-  v.setUint32(0, W); v.setUint32(4, H); head[8] = 8; head[9] = 2;
+  v.setUint32(0, w); v.setUint32(4, h); head[8] = 8; head[9] = channels === 4 ? 6 : 2;
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", await deflate(raw)), chunk("IEND", new Uint8Array())];
   const out = new Uint8Array(parts.reduce((n, c) => n + c.length, 0));
   let at = 0;
