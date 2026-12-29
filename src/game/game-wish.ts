@@ -232,9 +232,9 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
 /** What he says about a game, without the sentences on what it can't do: they'd be read as its rules. */
 export function honest(said: string | undefined, missing: string | undefined): string | undefined {
   if (!said || !missing) return said;
-  const plain = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/(ing|ed|es|s)$/, "")).filter((w) => !COMMON.has(w)));
+  const plain = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/(.{3})(ing|ed|es|s)$/, "$1")).filter((w) => !COMMON.has(w)));
   const not = plain(missing);
-  return said.split(/(?<=[.!?])\s+/).filter((line) => ![...plain(line)].some((w) => not.has(w))).join(" ") || undefined;
+  return (said.match(/[^.!?]+[.!?]*/g) ?? []).map((line) => line.trim()).filter((line) => ![...plain(line)].some((w) => not.has(w))).join(" ") || undefined;
 }
 const COMMON = new Set("game,piece,chess,board,with,that,this,each,side,where,when,then,them,they,white,black,player,make,play,normal,every,only,like,from,have,other,more,must".split(","));
 

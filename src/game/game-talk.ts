@@ -62,6 +62,8 @@ export function gameAsksFrom(raw: unknown, design: Design, ids: Map<string, Piec
   return raw.flatMap((x): GameAsk[] => {
     const a = x as { q?: unknown; answers?: unknown; pick?: unknown } | null;
     if (typeof a?.q !== "string" || !a.q.trim() || !Array.isArray(a.answers)) return [];
+    // Nothing to ask about what the game can't do anyway.
+    if (!honest(a.q, missing)) return [];
     let still = 0;
     const answers = a.answers.flatMap((y): GameAnswer[] => {
       const b = y as { say?: unknown; swap?: unknown; tall?: unknown; beside?: unknown; about?: unknown } | null;
