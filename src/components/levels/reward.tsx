@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import sharedChest from "@/assets/shards/community-chest.webp";
-import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { chestPicture } from "@/components/give/chests";
 import { fillLine, shardNews, type Chest } from "@/lib/shards";
 
 /** Something a player just got: points, a badge, shards. They all look the same and come one at a
@@ -47,5 +47,5 @@ const chest = (src: string) => <img src={src} alt="" width={44} height={44} clas
 /** Shards that came since the last look: won ones, and what the community chest filled up. */
 export function rewardShards(mine: Chest, onSee?: () => void) {
   const won = shardNews(mine.won), filled = fillLine(mine);
-  reward(...[won && { ...won, picture: chest(woodChest) }, filled && { ...filled, picture: chest(sharedChest) }].filter((x) => x !== null).map((x) => ({ ...x, onSee, ms: 6000 })));
+  reward(...[won && { ...won, picture: chest(chestPicture(mine.size)) }, filled && { ...filled, picture: chest(sharedChest) }].filter((x) => x !== null).map((x) => ({ ...x, onSee, ms: 6000 })));
 }

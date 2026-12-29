@@ -105,7 +105,7 @@ export function shardNews(won: Chest["won"]): { got: string; why: string } | nul
     levels.length > 1 ? `levels ${Math.min(...levels)} to ${Math.max(...levels)}` : levels[0] && `level ${levels[0]}`,
   ].filter(Boolean).join(" and ");
   const other = won.filter((w) => CAME[w.what] || !(badgeOf(w.what) || w.what.startsWith("level:")));
-  const all = [...new Set([...(earned ? [`For ${earned}`] : []), ...other.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : CAME[w.what]) ?? "A reward for you")])];
+  const all = [...new Set([...(earned ? [`For ${earned}`] : []), ...other.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : w.what.startsWith("gift:") ? "For your gift to the community chest" : CAME[w.what]) ?? "A reward for you")])];
   return { got: `+${count(sum)} bonus shards`, why: `${all.join(". ")}. They stay until you use them.` };
 }
 /** The chest filled up again today, and who from: the chest that everybody shares. */

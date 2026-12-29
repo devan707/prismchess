@@ -1,8 +1,9 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import wizardFace from "@/assets/wizard/face.webp";
 import { BadgePicture } from "@/components/badges/BadgePicture";
+import { GiveLink } from "@/components/give/GiveLink";
 import { ChevronRight, Star, Users } from "@/components/icons";
 import { DID } from "@/lib/levels";
 import { getStanding, type Standing } from "@/lib/levels.functions";
@@ -13,16 +14,14 @@ import { openShare } from "@/lib/social-store";
 import { cn } from "@/lib/utils";
 import { SETS } from "@/looks/catalog";
 
-/** Giving to the community chest goes here, under the free ways, once players can. Until then nothing shows. */
-const Give: ComponentType | null = null;
-
 /** Where the player stands, asked once for all the places on a page, and again after they did something. */
 let asked: { at: number; standing: Promise<Standing> } | null = null;
 if (typeof window !== "undefined") window.addEventListener(DID, () => { asked = null; });
 const KEEP = 60_000;
 
-/** The three quickest ways for this player to get more shards, and a tap goes there. */
-export function MoreShards({ chest, title = "Get more", className }: { chest: Chest; title?: string; className?: string }) {
+/** The three quickest ways for this player to get more shards, and a tap goes there. Giving stands under
+ *  them once it's open, but not where the community chest right below has it (`give`). */
+export function MoreShards({ chest, title = "Get more", give = true, className }: { chest: Chest; title?: string; give?: boolean; className?: string }) {
   const fetchStanding = useServerFn(getStanding);
   const [me, setMe] = useState<Standing | null>(null);
   useEffect(() => {
@@ -39,7 +38,7 @@ export function MoreShards({ chest, title = "Get more", className }: { chest: Ch
       <ul className="divide-y overflow-hidden rounded-lg border">
         {ways.map((w) => <li key={w.kind}><Row way={w} /></li>)}
       </ul>
-      {Give && <Give />}
+      {give && <GiveLink variant="outline" className="h-11 w-full" />}
     </section>
   );
 }

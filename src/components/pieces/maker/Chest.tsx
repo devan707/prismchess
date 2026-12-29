@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import sharedChest from "@/assets/shards/community-chest.webp";
-import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { chestPicture } from "@/components/give/chests";
 import { ChevronRight } from "@/components/icons";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
 import { TwoKinds } from "@/components/pieces/maker/TwoKinds";
@@ -69,7 +69,7 @@ export function ChestButton({ chest, onLook }: { chest: Chest | null; onLook: ()
         onClick={() => { setOpen(true); onLook(); }}
         className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={chest ? woodChest : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
+        <img src={chest ? chestPicture(chest.size) : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
       </button>
       {open && <ChestSheet chest={chest} onClose={() => setOpen(false)} />}
     </>
@@ -88,7 +88,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
         {chest ? (
           <>
             <div className="flex items-center gap-3.5">
-              <img src={woodChest} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
+              <img src={chestPicture(chest.size)} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
               <div className="min-w-0 flex-1">
                 <SheetTitle className="font-display text-xl font-bold">Your chest</SheetTitle>
                 <p className="text-[0.95rem] tabular-nums"><strong>{count(inChest(chest))}</strong> shards</p>
@@ -101,7 +101,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
           Shards pay for what the AI makes for you. Building by hand is always free.
         </SheetDescription>
 
-        {chest && <MoreShards chest={chest} title="Get bonus shards" />}
+        {chest && <MoreShards chest={chest} title="Get bonus shards" give={false} />}
         {chest && <CommunityChest shards={all} mine />}
         {chest && (
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
