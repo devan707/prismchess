@@ -131,7 +131,7 @@ export function PieceSheet({ design, slot, first, drawings, asked, onAccount, no
                 kind="piece"
                 label="Use your own picture"
                 takes="when you share it"
-                className="h-14 w-full justify-start gap-3 border-border bg-transparent px-3 text-base font-semibold shadow-none [&_svg]:mr-0 [&_svg]:size-5"
+                className="grid h-auto min-h-14 w-full grid-cols-[auto_1fr] justify-items-start gap-x-3 gap-y-0 border-border bg-transparent px-3 py-2 text-base font-semibold shadow-none [&>span]:ml-0 [&>span]:text-sm [&>svg]:row-span-2 [&>svg]:mr-0 [&>svg]:size-5"
                 onDone={(art) => wear(art)}
               />
               <Row icon={<Shuffle />} name="Swap it for another piece" line={def.royal ? "Another king, or a piece players made." : "A Dragon, a Wizard, or one players made."} onClick={() => setStep("swap")} />
