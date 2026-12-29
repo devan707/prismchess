@@ -77,7 +77,7 @@ export function useGameWizard() {
       const same = !!was && plain(read.design) === plain(was.design);
       if (same && !read.missing && read.name === was.name) return { game: null, said: { you: text, title: "That's how it is now", line: "Tell me what's different, or tap a piece to change it." } };
       const game = { ...read, design: dress(read.design, was?.design, idea?.looks, looksPicked(answer)) };
-      const design = game.design, raw = gameAsksFrom((answer as { asks?: unknown } | undefined)?.asks, design, read.ids);
+      const design = game.design, raw = gameAsksFrom((answer as { asks?: unknown } | undefined)?.asks, design, read.ids, read.missing);
       // A change was said in so many words, so only he asks about that.
       const asks = raw.length || was ? raw : openGameAsks(design, text, design.customPieces.map((d) => d.id));
       return { game, asks, said: {

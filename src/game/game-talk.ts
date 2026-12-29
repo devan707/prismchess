@@ -1,5 +1,5 @@
 /** What the Wizard asks back about a whole game. As with a piece, every answer carries what it changes. */
-import { checkGame, gameAsAnswer } from "./game-wish";
+import { checkGame, gameAsAnswer, honest } from "./game-wish";
 import { PIECE_LIBRARY } from "./pieces";
 import { isAbility, isWay, linesOf } from "./sentences";
 import { answered, openAsks, type Answer, type Ask } from "./talk";
@@ -50,7 +50,7 @@ export function gameAnswered(design: Design, name: string, about: string | undef
 }
 
 /** The questions in his answer that make sense for this game. `ids` are the names he gave to new pieces. */
-export function gameAsksFrom(raw: unknown, design: Design, ids: Map<string, PieceId>): GameAsk[] {
+export function gameAsksFrom(raw: unknown, design: Design, ids: Map<string, PieceId>, missing?: string): GameAsk[] {
   if (!Array.isArray(raw)) return [];
   const own = new Set(design.customPieces.map((d) => d.id)), stood = new Set(design.placements.map((p) => p.pieceId));
   const real = (x: string) => { const id = ids.get(x) ?? x; return PIECE_LIBRARY[id] || own.has(id) ? id : undefined; };
@@ -67,11 +67,12 @@ export function gameAsksFrom(raw: unknown, design: Design, ids: Map<string, Piec
       const b = y as { say?: unknown; swap?: unknown; tall?: unknown; beside?: unknown; about?: unknown } | null;
       if (typeof b?.say !== "string" || !b.say.trim()) return [];
       const swap = pairs(b.swap, (v) => real(String(v))), beside = pairs(b.beside, (v) => (Number(v) >= 0 && Number(v) <= 16 ? Math.floor(Number(v)) : undefined));
+      const about = typeof b.about === "string" ? honest(b.about.trim().slice(0, 300), missing) : undefined;
       const tall = Number.isInteger(b.tall) && (b.tall as number) !== design.rows ? (b.tall as number) : undefined;
       // An answer that was to change something we can't change isn't offered as if it did nothing.
       if ((b.swap && (!swap || !Object.keys(swap).some((id) => stood.has(id)))) || (b.beside && !beside)) return [];
       if (!swap && !beside && !tall && still++) return [];
-      return [{ say: b.say.trim().slice(0, 40), ...(swap ? { swap } : {}), ...(beside ? { beside } : {}), ...(tall ? { tall } : {}), ...(typeof b.about === "string" && b.about.trim() ? { about: b.about.trim().slice(0, 300) } : {}) }];
+      return [{ say: b.say.trim().slice(0, 40), ...(swap ? { swap } : {}), ...(beside ? { beside } : {}), ...(tall ? { tall } : {}), ...(about ? { about } : {}) }];
     }).slice(0, 4);
     const pick = Math.round(Number(a.pick));
     return answers.length > 1 ? [{ q: a.q.trim().slice(0, 90), pick: pick >= 0 && pick < answers.length ? pick : 0, answers }] : [];

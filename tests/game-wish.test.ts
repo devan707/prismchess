@@ -189,3 +189,12 @@ test("a row that's too short stands in the middle of a new board, and a second k
   expect(checkGame(game({ size: [10, 10] }), big && fine(checkGame(game({}))).design)).toContain("10 wide");
   expect(fine(checkGame(game({ parts: [["two kings each", "pieces"]] }))).missing).toBe("two kings each");
 });
+
+test("what a game can't do isn't told as one of its rules", () => {
+  const race = fine(checkGame(game({ about: "The first king to reach the furthest row wins. Bees come out of the hive.", parts: [["the first king to reach the other side wins", "nothing"]] })));
+  expect(race.about).toBe("Bees come out of the hive.");
+  expect(fine(checkGame(game({ about: "Bees come out of the hive." }))).about).toBe("Bees come out of the hive.");
+  // One lone king in the first row, and the horde behind it.
+  const one = fine(checkGame(game({ black: [["K"], P8] }))).design;
+  expect(one.placements.filter((p) => p.color === "b" && p.r === 7).map((p) => [p.c, p.pieceId])).toEqual([[3, "K"]]);
+});
