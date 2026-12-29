@@ -115,6 +115,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (m.kind === "castle" || m.kind === "juggCastle") what = `castles, ${what}`;
   if (m.kind === "ep") what += ", in passing";
   if (m.kind === "jumpTake" && m.epCapture) what = `${from} jumps over ${name(m.captured!.id)} on ${fileRank(m.epCapture.c, m.epCapture.r)} and takes it, to ${to}`;
+  if (m.kind === "run") what = `${from} runs over ${list([{ square: m.epCapture ?? m.to, piece: m.captured! }, ...(m.took ?? [])].map((x) => `${name(x.piece.id)} on ${fileRank(x.square.c, x.square.r)}`))}, to ${to}`;
   if (m.blown?.length && !manyHit(m) && m.kind !== "powerBlast") what += `, which blows up with ${list(blown.map((b) => name(b.piece.id)))}`;
   if (cracked.length && taken.length) what += `, and ${broke}`;
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;

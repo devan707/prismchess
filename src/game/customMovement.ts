@@ -199,8 +199,8 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     const dirs = absDirOffsets(s.direction.dir);
     let moveSpec: MovementSpec;
     if (s.hop && !s.jumps) {
-      const far = typeof s.distance === "number" ? { max: Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
-      moveSpec = { slides: dirs.map((d) => ({ dr: d.dr, dc: d.dc, ...far, hop: s.hop, ...(s.whose && s.hop !== "take" ? { whose: s.whose } : {}) })) };
+      const far = typeof s.distance === "number" ? { max: s.hop === "run" ? s.distance : Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
+      moveSpec = { slides: dirs.map((d) => ({ dr: d.dr, dc: d.dc, ...far, hop: s.hop, ...(s.whose && (s.hop === "behind" || s.hop === "past") ? { whose: s.whose } : {}) })) };
     } else if (s.distance === "unlimited" && !s.jumps) {
       const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc }));
       moveSpec = { slides };

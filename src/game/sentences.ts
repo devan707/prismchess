@@ -264,6 +264,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
           o("past", "It needs a piece to jump over, and can go on from there", "It needs one, and can go on from there", true),
         ]),
         o("take", "It does that only by jumping over an enemy, which it takes, and lands right behind it", "It takes what it jumps over", true),
+        ...(v.does === "move" ? [] : [o("run", "It takes every enemy in its way and goes on", "It takes every enemy in its way", true)]),
       ] },
       whose: { ask: "Over whose pieces?", options: [o("any", "It can jump over any piece", "Any piece"), o("mine", "It jumps only over your own pieces", "Your own"), o("foes", "It jumps only over enemies", "Enemies")] },
       when: { ask: "When?", options: [
@@ -488,6 +489,7 @@ export function tidy(l: Line): Line {
   if (l.k === "own" && v.jump === "need" && v.far[0] !== "x") v.jump = "hop";
   if (l.k === "own" && (v.jump === "hop" || v.jump === "past") && v.far[0] === "x") v.jump = "need";
   if (l.k === "own" && v.jump === "take" && !L_JUMP.test(v.far) && v.far !== "1") v.does = "both";
+  if (l.k === "own" && v.jump === "run" && v.does === "move") v.jump = "no";
   if (l.k === "own") {
     // A rest that's said the way an ability says it.
     if (v.often && (v.when ?? "any") === "any") v.when = v.often;
@@ -606,7 +608,7 @@ const DOES = { both: "move-or-capture", move: "move-only", take: "capture-only" 
 const step = (dir: StepDirAbs, distance: number | "unlimited", more: Partial<MoveStep> = {}): MoveStep => ({ direction: { kind: "absolute", dir }, distance, jumps: false, captures: true, ...more });
 const bent = (n: number): MoveStep[] => [step("any-orth", n, { jumps: true }), { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: true, captures: true }];
 
-const HOPS: Record<string, Hop> = { hop: "behind", past: "past", take: "take" };
+const HOPS: Record<string, Hop> = { hop: "behind", past: "past", take: "take", run: "run" };
 function optionsFrom(l: Line): MoveOption[] {
   const { v } = l, base = { kind: DOES[v.does], condition: v.when === "first" ? "from-starting-square" as const : "none" as const };
   if (l.k === "path") return [{ ...base, steps: l.steps!, ...(v.again === "yes" ? { again: true as const } : {}) }];
@@ -617,7 +619,7 @@ function optionsFrom(l: Line): MoveOption[] {
   if (v.far === "1") return one(1);
   const n = v.far === "any" ? "unlimited" as const : Number(v.far.replace("x", ""));
   const hop = HOPS[v.jump];
-  if (hop) return one(n, { hop, ...(hop !== "take" && v.whose && v.whose !== "any" ? { whose: v.whose as "mine" | "foes" } : {}), ...(v.far[0] === "x" ? { exact: true } : {}) });
+  if (hop) return one(n, { hop, ...((hop === "behind" || hop === "past") && v.whose && v.whose !== "any" ? { whose: v.whose as "mine" | "foes" } : {}), ...(v.far[0] === "x" ? { exact: true } : {}) });
   // Over anything, any distance or far: one way with every square on it.
   if (v.jump === "yes" && v.far[0] !== "x" && (n === "unlimited" || n > 5)) return one(n, { jumps: true, each: true });
   if (n === "unlimited") return one(n);
@@ -762,6 +764,7 @@ export function problemWith(lines: Line[], structure: boolean): string | null {
   if (lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "self") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "When it takes a piece, either it changes or the other one does.";
   if (twice((l) => powerFrom(l)?.does === "burst")) return "It can blow up in only one way when it's taken.";
   if (lines.some((l) => l.k === "own" && l.v.jump === "take" && l.v.far !== "1") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "What it jumps over is taken for good, so it can't turn into something.";
+  if (lines.some((l) => l.k === "own" && l.v.jump === "run" && l.v.far !== "1") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "What it runs over is taken for good, so it can't turn into something.";
   if (twice((l) => powerFrom(l)?.does === "leave")) return "It can leave only one thing when it's taken.";
   if (twice((l) => l.k === "team" && (l.v.then === "along" || l.v.then === "mirror"))) return "Only one piece can move along with it.";
   const body = lines.find((l) => l.k === "body"), size = sizeFrom(body);

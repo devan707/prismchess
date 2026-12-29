@@ -102,6 +102,7 @@ function sentence(w: Way, fixed: boolean): string {
     const within = w.far === "unlimited" ? "" : w.exact ? ` and lands exactly ${count(w.far as number)} away` : `, up to ${count(w.far as number)} away`;
     how = w.hop === "take" ? `jumps over an enemy ${to} and takes it, landing right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
       : w.hop === "behind" ? `goes ${to} up to ${whom} and lands right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
+      : w.hop === "run" ? `goes ${w.far === "unlimited" ? "any distance" : `${w.exact ? "exactly" : "up to"} ${count(w.far as number)}`} ${to}, taking every enemy in its way`
       : w.hop === "past" ? `goes ${to} to any square past ${whom} on its way${within}`
       : w.each ? `goes ${w.far === "unlimited" ? "any distance" : `up to ${count(w.far as number)}`} ${to}, over anything in between`
       : w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
@@ -424,7 +425,7 @@ export function inShort(def: PieceDef): string {
     const to = w.dirs && towards(w.dirs, !def.facesForward);
     const how = w.bent ? (isKnight(w) ? "jumps in an L" : "jumps in a long L")
       : !to ? (w.words?.startsWith("goes") ? "goes along a path" : "jumps along a path")
-      : w.hop ? (w.hop === "take" ? `jumps over an enemy ${to} to take it` : `hops over a piece ${to}`)
+      : w.hop ? (w.hop === "take" ? `jumps over an enemy ${to} to take it` : w.hop === "run" ? `runs over enemies ${to}` : `hops over a piece ${to}`)
       : w.jumps ? `${w.over ? "hops" : "jumps"} ${squaresAway(w.jumps)} ${to}`
       : w.far === "unlimited" ? `any distance ${to}`
       : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
@@ -461,6 +462,7 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   const joined = [...join(ways), ...rests.flatMap((x) => (x ? join(x) : []))];
   if (joined.some((w) => w.dirs && !w.jumps && !w.exact && !w.hop && !w.each && w.far !== 1))
     lines.push(joined.some((w) => w.jumps || w.hop || w.each || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
+  if (joined.some((w) => w.hop === "run")) lines.push("Where it takes everything in its way, only your own pieces, shields and armor stop it.");
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
   return [...lines, ...facingInWords(def), ...shots, ...gifts.filter((l) => !own.includes(l)), ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
 }

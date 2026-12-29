@@ -5,9 +5,9 @@ import { expect, test } from "bun:test";
 import { moveLine } from "../src/components/chess/moveText";
 import { planMove } from "../src/fx/plan";
 import { isChoice, moveFor } from "../src/game/choose";
-import { allLegalMoves, powerMovesFrom } from "../src/game/moves";
+import { allLegalMoves, inCheck, legalMovesFrom, powerMovesFrom } from "../src/game/moves";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
-import { build, line } from "../src/game/sentences";
+import { build, line, plainLine, problemWith, setPart, waysFrom } from "../src/game/sentences";
 import { pieceLines } from "../src/game/explain";
 import type { Design, GameState, PieceDef } from "../src/game/types";
 import type { Line } from "../src/game/sentences";
@@ -66,4 +66,65 @@ test("a shield on everyone in reach is on the piece itself too", () => {
   const after = applyMove(s, powerMovesFrom(s, { r: 3, c: 3 }, 0)[0]);
   expect(after.board.flatMap((row) => row.flatMap((p) => (p?.shield ? [p.id] : []))).sort()).toEqual(["N", "u:Monk"]);
   expect(moveLine(after, after.history[0]).said).toBe("White Monk d4 shields itself and Knight on e5");
+});
+
+// ── Takes every enemy in its way ───────────────────────────────────────────
+const RUN = (v: Line["v"] = {}): Line => line("own", { far: "any", dir: "orth", jump: "run", ...v });
+const ends = (s: GameState, r: number, c: number) => legalMovesFrom(s, { r, c }).filter((m) => !m.kind || m.kind === "run").map((m) => `${m.to.r}${m.to.c}${m.captured ? `x${[m.captured, ...(m.took ?? []).map((x) => x.piece)].map((p) => p.id).join("")}` : ""}`).sort();
+
+test("a piece two squares wide runs forward over everything as our Juggernaut does", () => {
+  const cart: PieceDef = { ...made("u:Cart", [RUN({ far: "5", dir: "fwd" }), line("body", { size: "wide" })]), facesForward: true };
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let several = 0;
+  for (let i = 0; i < 300; i++) {
+    const c = 1 + Math.floor(rnd() * 5), r = Math.floor(rnd() * 5), put: [string, "w" | "b", number, number][] = [["K", "w", 0, 7], ["K", "b", 7, 7]];
+    for (let y = r + 1; y < 8; y++) for (const x of [c, c + 1]) if (rnd() < 0.35) put.push([["N", "B", "R", "Q", "A", "P"][Math.floor(rnd() * 6)], rnd() < 0.8 ? "b" : "w", y, x]);
+    const boards = (id: string, def: PieceDef[]) => {
+      const s = game([[id, "w", r, c], [id, "w", r, c + 1], ...put], def);
+      return legalMovesFrom(s, { r, c }).filter((m) => m.to.r > r && m.to.c === c).map((m) => {
+        if (m.took || (m.juggTrampled?.length ?? 0) > 1) several++;
+        return applyMove(s, m).board.map((row) => row.map((p) => (p ? `${p.color}${p.id === id ? "it" : p.id}` : ".")).join(" ")).join("/");
+      }).sort();
+    };
+    expect(boards("u:Cart", [cart])).toEqual(boards("J", []));
+  }
+  expect(several).toBeGreaterThan(100);
+});
+
+test("it goes on through enemies and lands where it likes, and its own side, shields and armor stop it", () => {
+  const bull = made("u:Bull", [RUN()]);
+  const s = game([["K", "w", 0, 0], ["K", "b", 7, 0], ["u:Bull", "w", 2, 2], ["N", "b", 2, 4], ["R", "b", 2, 5], ["P", "w", 5, 2], ["B", "b", 4, 2]], [bull]);
+  expect(ends(s, 2, 2)).toEqual(["02", "12", "20", "21", "23", "24xN", "25xNR", "26xNR", "27xNR", "32", "42xB"]);
+  const after = applyMove(s, legalMovesFrom(s, { r: 2, c: 2 }).find((m) => m.to.r === 2 && m.to.c === 6)!);
+  expect(after.board[2].map((p) => p?.id ?? null)).toEqual([null, null, null, null, null, null, "u:Bull", null]);
+  expect(after.captured.w.map((p) => p.id)).toEqual(["N", "R"]);
+  expect(moveLine(after, after.history[0]).said).toBe("White Bull c3 runs over Knight on e3 and Rook on f3, to g3");
+  expect(planMove(s, after)!.cues.filter((x) => x.t === "ghost")).toHaveLength(2);
+  // A shield further on is where it ends, and one that comes first it can't take at all.
+  const shielded = (at: number) => ({ ...s, board: s.board.map((row) => row.map((p, c) => (p?.color === "b" && c === at && p.id !== "K" ? { ...p, shield: 2 } : p))) });
+  expect(ends(shielded(5), 2, 2).filter((x) => x[0] === "2")).toEqual(["20", "21", "23", "24xN"]);
+  expect(ends(shielded(4), 2, 2).filter((x) => x[0] === "2")).toEqual(["20", "21", "23"]);
+  // Our Juggernaut's front is armor. From the side both halves go at once, and count once.
+  const j = game([["K", "w", 0, 0], ["K", "b", 7, 0], ["u:Bull", "w", 2, 2], ["J", "b", 2, 4], ["J", "b", 2, 5], ["J", "b", 5, 2], ["J", "b", 5, 3]], [bull]);
+  expect(ends(j, 2, 2)).toEqual(["02", "12", "20", "21", "23", "24xJ", "25xJ", "26xJ", "27xJ", "32", "42"]);
+  expect(applyMove(j, legalMovesFrom(j, { r: 2, c: 2 }).find((m) => m.to.c === 7)!).captured.w.map((p) => p.id)).toEqual(["J", "J"]);
+});
+
+test("nobody can hide a King behind another piece from it", () => {
+  const bull = made("u:Bull", [RUN()]);
+  const s = game([["K", "w", 0, 0], ["K", "b", 6, 2], ["u:Bull", "w", 2, 2], ["N", "b", 4, 2], ["R", "b", 5, 7]], [bull]), black = { ...s, turn: "b" as const };
+  expect(inCheck(black, "b")).toBe(true);
+  // Going between doesn't help. Going away does, and so would taking it.
+  expect(allLegalMoves(black).every((m) => m.piece.id === "K" && m.to.c !== 2)).toBe(true);
+});
+
+test("what it says and what goes with it", () => {
+  const l = RUN();
+  expect(plainLine(l)).toBe("It moves or takes any distance, straight. It takes every enemy in its way and goes on.");
+  expect(pieceLines(made("u:Bull", [l]))!.join(" ")).toBe("It goes any distance in a straight line, taking every enemy in its way. Where it takes everything in its way, only your own pieces, shields and armor stop it.");
+  expect(waysFrom(made("u:Bull", [l]).options!)).toEqual([l]);
+  // One that takes nothing has nothing to run over.
+  expect(setPart(l, "does", "move").v.jump).toBe("no");
+  expect(problemWith([l, line("change", { when: "cap", who: "taken", into: "P" })], false)).toContain("taken for good");
 });

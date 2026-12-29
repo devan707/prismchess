@@ -211,6 +211,14 @@ test("going through armor, and staying on its side beside a Prism, in a player's
   expect(says("A monk that can't be turned by a prism")).toEndWith("It can't be turned by a Prism.");
 });
 
+test("taking everything in its way, in a player's words", () => {
+  const ON = "It takes every enemy in its way and goes on.";
+  expect(says("A tank that moves like a rook and tramples everything in its way")).toBe(`It moves or takes any distance, straight. ${ON}`);
+  expect(says("A bulldozer that moves 4 squares forward and takes every piece in its way")).toBe(`It moves or takes up to 4 squares, forward. ${ON}`);
+  expect(says("an elephant that moves like a king and tramples enemies diagonally")).toBe(`It moves or takes 1 square, any way. It moves or takes any distance, diagonally. ${ON}`);
+  expect(says("A dragon that burns every enemy in the line")).not.toContain(ON);
+});
+
 test("a portal for the King as well, and a wall right in front of your own", () => {
   expect(says("A portal that swaps places with my pieces, even my king")).toContain("Your King can trade places too.");
   expect(says("A portal that swaps places with my pieces")).not.toContain("King");

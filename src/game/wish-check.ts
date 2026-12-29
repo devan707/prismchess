@@ -97,7 +97,7 @@ export function doubts(wish: string, s: Spell, was: Line[] = []): Wrong[] {
   if (load(was)?.v.many === "all" && load(s.lines)?.v.many === "all" && one.test(t)) out.push({ wish: part(one), now: "it still takes all of them along" });
   // Going through others takes a jump, and more than one square to jump over.
   const past = /\b(?:go|goes|walk|walks|move|moves|pass|passes|fly|flies|phase|phases)\b[^.;\n]{0,12}\bthrough (?:the |other |any |all )?(?:pieces?|walls?|others|anything|everything|enem\w+|everyone|things)\b/;
-  if (past.test(t) && !s.lines.some((l) => (l.k === "path" && l.v.between !== "block") || (isWay(l) && l.v.jump === "yes" && l.v.far !== "1"))) out.push({ wish: part(past), now: `it goes 1 square at a time, or others block it, so it can't go through anything. One "own" line with "jump" "yes" and "far" "any" or a number above 1 does that` });
+  if (past.test(t) && !s.lines.some((l) => (l.k === "path" && l.v.between !== "block") || (isWay(l) && (l.v.jump === "yes" || l.v.jump === "run") && l.v.far !== "1"))) out.push({ wish: part(past), now: `it goes 1 square at a time, or others block it, so it can't go through anything. One "own" line with "jump" "yes" and "far" "any" or a number above 1 does that` });
   // Upon capture is when it takes one, and not its end.
   const fresh = (l: Line) => !was.some((x) => plainLine(x) === plainLine(l));
   if (/\b(?:up)?on (?:a )?captur(?:e|ing)\b|\bwhen (?:it |they )?captur(?:es?|ing)\b|\bafter (?:it |they )?captur(?:es?|ing)\b/.test(t) && !/\b(captured|taken|dies?|dead|death|killed|destroyed)\b/.test(t) && s.lines.some((l) => l.k === "change" && l.v.when === "hit" && fresh(l)))

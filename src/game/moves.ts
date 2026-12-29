@@ -1,6 +1,6 @@
 import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { SIDEWAYS, cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart, squareEq } from "./board";
-import { bodyAt, cellsOf, firstOf, FOE, FREE, GATE, goBig, goesOut, inBody, isFirst, isTrain, OFF, ringOf, shapeOf, sideBetween, sizeOf, STOP, swings, wentBy } from "./big";
+import { bodyAt, cellsOf, firstOf, FOE, FREE, GATE, goBig, goesOut, inBody, isFirst, isTrain, OFF, ranOver, ringOf, shapeOf, sideBetween, sizeOf, STOP, swings, wentBy } from "./big";
 import { counts, movesPer, otherSide } from "./game-rules";
 import { aheadBy, aroundWay, facesOf, facingTo, homeWay, sideOf, SIDES, specFacing, turnsTo, wayOf, wayTo } from "./facing";
 import { otherHalf } from "./juggernautPairs";
@@ -67,7 +67,9 @@ function isOpen(p: Piece | null, color: Color, registry: Record<PieceId, PieceDe
 /** Where what a move takes stood. */
 const takenAt = (m: Move): Square => m.epCapture ?? m.to;
 /** A piece going somewhere, and not a shot, a castle or an ability. */
-const goes = (m: Move) => !m.kind || m.kind === "jumpTake";
+const goes = (m: Move) => !m.kind || m.kind === "jumpTake" || m.kind === "run";
+/** Everything that a move takes, but for the other half of a pair or the rest of a big piece. */
+const takenBy = (m: Move): { square: Square; piece: Piece }[] => (m.captured ? [{ square: takenAt(m), piece: m.captured }, ...(m.took ?? [])] : []);
 
 /** Whether a piece stands between the two ends of a straight jump. */
 function passesPiece(board: Board, from: Square, o: Offset): boolean {
@@ -83,8 +85,9 @@ function emitFromSpec(
   piece: Piece,
   spec: MovementSpec,
   mode: "move" | "capture" | "both",
-): (Square & { takes?: Square })[] {
-  const out: (Square & { takes?: Square })[] = [];
+  stops: (at: Square) => boolean = () => false,
+): (Square & { takes?: Square; ran?: Square[] })[] {
+  const out: (Square & { takes?: Square; ran?: Square[] })[] = [];
   const { rows, cols } = rowsCols(board);
   const inB = (r: number, c: number) => board[r]?.[c] !== undefined;
 
@@ -121,6 +124,29 @@ function emitFromSpec(
       let r = from.r + d.dr;
       let c = from.c + d.dc;
       let steps = 0;
+      if (d.hop === "run") {
+        // Through every enemy, until something stops it.
+        const ran: Square[] = [], gone = new Set<string>();
+        for (; inB(r, c) && steps < max; r += d.dr, c += d.dc, steps++) {
+          const t = board[r][c], left = gone.has(`${r},${c}`), here = !d.exact || steps + 1 === max;
+          if (isOpen(t, piece.color, registry)) continue;
+          if (!t || left) {
+            if (here && accept({ r, c }, ran.length ? board[ran[0].r][ran[0].c] : null)) {
+              // Where the rest of the only one it takes stands, it's an ordinary move.
+              out.push(ran.length > 1 || (ran.length && !left) ? { r, c, ran: [...ran] } : { r, c });
+            }
+            continue;
+          }
+          if (isFixture(t, registry) || !accept({ r, c }, t)) break;
+          const halts = t.color === piece.color || stops({ r, c });
+          if (halts && ran.length) break;
+          ran.push({ r, c });
+          for (const q of [{ r, c }, ...restOf(board, { r, c }, t, registry)]) gone.add(`${q.r},${q.c}`);
+          if (here) out.push(ran.length > 1 ? { r, c, ran: [...ran] } : { r, c });
+          if (halts) break;
+        }
+        continue;
+      }
       if (d.hop) {
         // Up to the first piece, which it goes over, and then the squares behind that.
         while (inB(r, c) && steps < max && (!board[r][c] || isOpen(board[r][c], piece.color, registry))) { r += d.dr; c += d.dc; steps++; }
@@ -383,7 +409,7 @@ function pastArmor(state: GameState, moves: Move[]): Move[] {
   const hits = new Map<string, Move>();
   const goesOn = left.flatMap((m): Move[] => {
     if (!m.captured || !m.from || m.kind === "ep" || m.juggTrampled || m.cracks) return [m];
-    const cracks = [{ square: takenAt(m), piece: m.captured }, ...(m.took ?? [])].filter((x) => x.piece.color !== m.piece.color && breaksOn(state, x.square, m.from!, m.piece));
+    const cracks = takenBy(m).filter((x) => x.piece.color !== m.piece.color && breaksOn(state, x.square, m.from!, m.piece));
     if (!cracks.length) return [m];
     // A pair stops there, as it does for armor that never breaks.
     if (m.kind === "shadowLink" || m.kind === "twinLink") return [];
@@ -1086,9 +1112,15 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       if (compiled.error) continue;
       const mode: "move" | "capture" | "both" =
         opt.kind === "move-only" ? "move" : opt.kind === "capture-only" ? "capture" : "both";
-      const targets = emitFromSpec(board, state.registry, from, piece, turnedToFace(compiled.spec, def, piece), mode);
+      const targets = emitFromSpec(board, state.registry, from, piece, turnedToFace(compiled.spec, def, piece), mode, (at) => haltsRun(state, at, from, piece));
       for (const t of targets) {
         const k = `${t.r},${t.c}`;
+        if (t.ran) {
+          const [first, ...took] = t.ran.map((square) => ({ square, piece: board[square.r][square.c]! }));
+          if (!seen.has(`${k}|r`)) push({ r: t.r, c: t.c }, first.piece, { kind: "run", epCapture: first.square, ...(took.length ? { took } : {}), ...more });
+          seen.add(`${k}|r`);
+          continue;
+        }
         if (t.takes) {
           if (!seen.has(`${k}|j`)) push({ r: t.r, c: t.c }, board[t.takes.r][t.takes.c], { kind: "jumpTake", epCapture: t.takes, ...more });
           seen.add(`${k}|j`);
@@ -1174,25 +1206,29 @@ function bigMovesFrom(state: GameState, from: Square, piece: Piece, def: PieceDe
       const { spec, error } = compileOption(o);
       return error || (o.condition === "from-starting-square" && !fresh) ? [] : [{ spec: turnedToFace(spec, def, piece), move: o.kind !== "capture-only", capture: o.kind !== "move-only" }];
     });
-    goBig(ways, def, first, shape, way, look, (r, c, to, takes) => {
-      const k = `${r},${c},${to}`, cells = cellsOf({ r, c }, shapeOf(size, to));
+    goBig(ways, def, first, shape, way, look, (r, c, to, takes, ran) => {
+      const k = `${r},${c},${to}${ran ? "|r" : ""}`, cells = cellsOf({ r, c }, shapeOf(size, to));
       if (seen.has(k) || (r === first.r && c === first.c && to === way)) return;
       seen.add(k);
       const lands = train ? cells.reduce((a, b) => (aheadBy(to, b.r - a.r, b.c - a.c) > 0 ? b : a)) : cells[at];
       const under: { square: Square; piece: Piece }[] = [], skip = new Set<string>();
       if (takes)
-        for (const q of cells) {
+        for (const q of ran ? ranOver(def, first, shape, way, { r, c }, to) : cells) {
           const t = board[q.r][q.c];
           if (!t || t.color === color || skip.has(`${q.r},${q.c}`)) continue;
           under.push({ square: q, piece: t });
+          skip.add(`${q.r},${q.c}`);
           // Two halves of the same piece are taken together.
           for (const x of restOf(board, q, t, registry)) skip.add(`${x.r},${x.c}`);
         }
       const [hit, ...took] = under;
       moves.push({
-        from, to: lands, piece, captured: hit?.piece ?? null, cells, ...more,
+        from, to: lands, piece, captured: hit?.piece ?? null, cells, ...(ran ? { kind: "run" as const } : {}), ...more,
         ...(hit && !same(hit.square, lands) ? { epCapture: hit.square } : {}), ...(took.length ? { took } : {}), ...(follows ? { face: to } : {}),
       });
+    }, {
+      who: (r, c) => Math.min(...[{ r, c }, ...restOf(board, { r, c }, board[r][c]!, registry)].map((q) => q.r * 256 + q.c)),
+      stops: (r, c) => haltsRun(state, { r, c }, from, piece),
     });
   };
   goWays(def.options ?? [], untouched(state, from));
@@ -1418,7 +1454,7 @@ function matesFor(state: GameState, { from: at, to, cells }: Move, piece: Piece,
 /** What the taken pieces leave behind, in the order they fell. `after` is the board without them. */
 function leftBehind(state: GameState, m: Move, after: Board): Move["leaves"] {
   if (m.kind === "bite" || m.kind === "juggShift" || m.kind === "juggCharge" || m.kind === "shadowLink" || m.kind === "twinLink") return undefined;
-  const fell = [...(m.captured ? [{ square: m.epCapture ?? m.to, piece: m.captured }] : []), ...(m.took ?? []), ...(m.blown ?? []).filter((x) => isFirst(x.piece))];
+  const fell = [...takenBy(m), ...(m.blown ?? []).filter((x) => isFirst(x.piece))];
   const out: NonNullable<Move["leaves"]> = [];
   for (const { square, piece } of fell) {
     const def = state.registry[piece.id], id = !piece.raisedOnce && !def?.royal && powerPieces(def, traitOf(def, "leave") ?? { does: "door", reach: "next", every: 1 })?.[0];
@@ -1598,6 +1634,15 @@ function killJuggHalf(b: Board, before: Board, sq: Square, captured: Piece | nul
   if (captured?.id !== "J") return;
   const half = juggHalfAt(before, sq, captured.color), t = half && b[half.r][half.c];
   if (half && t?.id === "J" && t.color === captured.color) b[half.r][half.c] = null;
+}
+
+/** Takes everything off that a move took, where nothing else stands by now. */
+function clearTaken(b: Board, before: Board, m: Move): void {
+  for (const { square: q, piece } of takenBy(m)) {
+    if (b[q.r][q.c] === before[q.r][q.c]) b[q.r][q.c] = null;
+    killJuggHalf(b, before, q, piece);
+    killMirrorTwin(b, q, piece);
+  }
 }
 
 /** A shield stays on a piece that turns into another one. */
@@ -1807,10 +1852,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   let piece: Piece = move.rest !== undefined ? withWaitAt(move.piece, move.ability!, move.rest) : move.piece;
   if (move.cells) {
     standOn(b, board, move, piece);
-    for (const { square, piece: gone } of [{ square: takenAt(move), piece: move.captured }, ...(move.took ?? [])]) {
-      killJuggHalf(b, board, square, gone);
-      killMirrorTwin(b, square, gone);
-    }
+    clearTaken(b, board, move);
     return b;
   }
   if (move.shapeshiftTo) {
@@ -1819,6 +1861,10 @@ function moveOnBoard(board: Board, move: Move): Board {
     piece = { id: move.promotion, color: move.piece.color, ...shieldOf(move.piece) };
   } else if (move.face !== undefined) piece = facingTo(piece, move.face);
   b[move.to.r][move.to.c] = piece;
+  if (move.kind === "run") {
+    clearTaken(b, board, move);
+    return b;
+  }
   if (move.epCapture) b[move.epCapture.r][move.epCapture.c] = null;
   // Side/rear capture of a juggernaut destroys its partner too.
   killJuggHalf(b, board, takenAt(move), move.captured);
@@ -1864,7 +1910,7 @@ function threatsFrom(state: GameState, from: Square, emptyOnly = false): { squar
       );
       const probeState = { ...state, board: probeBoard } as GameState;
       // Only the few moves that take here need the slow check for the king's safety.
-      const takes = (m: Move) => !!m.captured && (m.kind === "jumpTake" ? takenAt(m) : m.to).r === r && (m.kind === "jumpTake" ? takenAt(m) : m.to).c === c;
+      const at = { r, c }, takes = (m: Move) => !!m.captured && (m.kind === "run" ? takenBy(m).some((x) => same(x.square, at)) : same(m.kind === "jumpTake" ? takenAt(m) : m.to, at));
       const hits = pseudoMovesFrom(probeState, from).filter((m) => {
         const partnerHit = (m.kind === "shadowLink" || m.kind === "twinLink") &&
           !!m.partnerTo && m.partnerTo.r === r && m.partnerTo.c === c && !!m.partnerCaptured;
@@ -1884,14 +1930,13 @@ function threatsFrom(state: GameState, from: Square, emptyOnly = false): { squar
  *  start inside the aura). A royal standing inside the aura still dies on capture,
  *  because the king is removed before the end-of-turn prism sweep flips the
  *  attacker. Landing-in-aura alone does not cancel the threat. */
-function prismStops(state: GameState, m: Move, aura: Set<string>, whole = false): boolean {
+function prismStops(state: GameState, m: Move, aura: Set<string>, to: Square = m.kind === "jumpTake" ? takenAt(m) : m.to): boolean {
   // Royals, prisms, juggernauts, portals, wizards, and necromancers are
   // flip-exempt, so passing through the aura never cancels their attacks.
   const def = state.registry[m.piece.id];
   if (!m.from || !def || m.piece.part || neverTurns(def)) return false;
   if (aura.has(`${m.from.r},${m.from.c}`)) return false;
-  // One that jumps over what it takes is stopped only by what comes before that.
-  const to = m.kind === "jumpTake" && !whole ? takenAt(m) : m.to;
+  // One that jumps over what it takes, or goes on through it, is stopped only by what comes before that.
   const dr = to.r - m.from.r, dc = to.c - m.from.c;
   const aR = Math.abs(dr), aC = Math.abs(dc);
   if (!(aR === 0 || aC === 0 || aR === aC)) return false;
@@ -1922,7 +1967,8 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
         const partnerHits =
           (m.kind === "shadowLink" || m.kind === "twinLink") &&
           !!m.partnerTo && m.partnerTo.r === sq.r && m.partnerTo.c === sq.c;
-        if (m.kind === "jumpTake" ? same(takenAt(m), sq) : m.cells ? m.cells.some((q) => same(q, sq)) : ((m.to.r === sq.r && m.to.c === sq.c) || partnerHits) && m.kind !== "drop") {
+        const run = m.kind === "run" && [m.to, ...(m.cells ?? []), ...takenBy(m).map((x) => x.square)].some((q) => same(q, sq));
+        if (m.kind === "jumpTake" ? same(takenAt(m), sq) : m.kind === "run" ? run : m.cells ? m.cells.some((q) => same(q, sq)) : ((m.to.r === sq.r && m.to.c === sq.c) || partnerHits) && m.kind !== "drop") {
           if (state.registry[p.id]?.special === "dragon" && !m.captured) continue;
           if (m.kind === "portalSwap") continue;
           if (m.kind === "resurrect" || m.kind === "necroRaise") continue;
@@ -1930,7 +1976,7 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
           if (m.kind === "castle" || m.kind === "juggCastle") continue;
           // A shield where the other half would land stops them both.
           if (m.captured?.shield || m.partnerCaptured?.shield || m.took?.some((x) => x.piece.shield)) continue;
-          if (hasAura && prismStops(state, m, aura)) continue;
+          if (hasAura && prismStops(state, m, aura, run ? sq : undefined)) continue;
           return true;
         }
       }
@@ -2090,7 +2136,7 @@ function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
     const targetPool = state.turn === "w" ? w : b;
     // For juggCharge/juggShift, `captured` is also the first entry in juggTrampled — don't double-count.
     if (move.captured && move.kind !== "juggCharge" && move.kind !== "juggShift") {
-      for (const { square, piece } of [{ square: takenAt(move), piece: move.captured }, ...(move.took ?? [])]) {
+      for (const { square, piece } of takenBy(move)) {
         targetPool.push(piece);
         if (piece.id === "J") targetPool.push({ id: "J", color: piece.color });
         // Mirrored twins die in pairs (Shadow Knight, Twin Tower).
@@ -2141,7 +2187,7 @@ function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
   let nextCorpses = [...prevCorpses];
   // The other half of a pair and the rest of a big piece die with it.
   if (move.captured && move.kind !== "necroRaise")
-    for (const { square, piece } of [{ square: takenAt(move), piece: move.captured }, ...(move.took ?? [])])
+    for (const { square, piece } of takenBy(move))
       // What a Juggernaut runs over stands somewhere else: see below.
       if (!piece.raisedOnce) for (const q of [square, ...(move.juggTrampled && piece.part ? [] : restOf(state.board, square, piece, state.registry))]) nextCorpses.push({ square: q, pieceId: piece.id, originalOwner: piece.color });
   for (const { square, piece } of move.blown ?? [])
@@ -2288,7 +2334,7 @@ function crossesAura(state: GameState, m: Move): boolean {
   const def = state.registry[m.piece.id];
   if (!m.from || !hasPrism(state) || !def || m.piece.part || neverTurns(def)) return false;
   const aura = prismAuraCells(state.board, state.registry, m.piece.color);
-  return !aura.has(`${m.to.r},${m.to.c}`) && prismStops(state, m, aura, true);
+  return !aura.has(`${m.to.r},${m.to.c}`) && prismStops(state, m, aura, m.to);
 }
 
 function applyPrismFlips(board: Board, move: Move, registry: Record<PieceId, PieceDef>, endOfTurn: boolean = true): boolean {
@@ -2616,6 +2662,9 @@ function frontStops(state: GameState, to: Square, from: Square, piece: Piece): b
   const side = sideAt(state, to, from);
   return (side === 0 && (t.id === "J" || isImmobileBarricade(t, state.registry))) || strengthOf(state, to, "front", side);
 }
+/** Whether a shield or armor keeps a piece from going on through the one on `at`. */
+const haltsRun = (state: GameState, at: Square, from: Square, piece: Piece): boolean =>
+  !!state.board[at.r][at.c]!.shield || frontStops(state, at, from, piece) || (hasBreaking(state.registry) && breaksOn(state, at, from, piece));
 /** Whether the armor of the piece on `at` stops something that runs into it from that side. */
 function stopsFrom(state: GameState, at: Square, dr: number, dc: number): boolean {
   const p = state.board[at.r]?.[at.c];
@@ -2718,8 +2767,13 @@ export function prismForbids(state: GameState, from: Square, to: Square): boolea
 function obeysRules(state: GameState, m: Move): boolean {
   if (armourStops(state, m)) return false;
   // What the Prism stops isn't check, so it can't take a king either.
-  const takesRoyal = [m.captured, m.partnerCaptured, ...(m.took ?? []).map((x) => x.piece)].some((p) => p && state.registry[p.id]?.royal);
-  if (takesRoyal && prismStops(state, m, prismAuraCells(state.board, state.registry, m.piece.color))) return false;
+  const royal = (p: Piece | null | undefined) => !!p && !!state.registry[p.id]?.royal;
+  const kings: (Square | undefined)[] = takenBy(m).filter((x) => royal(x.piece)).map((x) => (m.kind === "run" ? x.square : undefined));
+  if (royal(m.partnerCaptured)) kings.push(undefined);
+  if (kings.length) {
+    const aura = prismAuraCells(state.board, state.registry, m.piece.color);
+    if (kings.some((at) => prismStops(state, m, aura, at))) return false;
+  }
   // First-of-two King's Hand move: the king only has to be safe once the
   // turn is over, so this step may leave it in check as long as staying here
   // or some second step puts that right.

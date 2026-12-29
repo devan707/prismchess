@@ -67,6 +67,7 @@ function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): L
 /** One of everything that an ability can be: each first word of each sentence. */
 const EVERY: [name: string, make: () => Line][] = [
   ["rests", () => { const l = pick([...Object.values(START_WAYS).flat(), anyLine("own", { when: "3" })]); return { ...l, v: { ...l.v, when: pick(["2", "2", "3", "0", "x2"]) } }; }],
+  ["takes everything in its way", () => anyLine("own", { far: pick(["any", "any", "3", "4", "x3"]), jump: "run", does: pick(["both", "both", "take"]) })],
   ["faces the way it moved", () => line("body", { how: "moved" })],
   ["is turned", () => anyLine("body", { how: "turn" })],
   ["armor that breaks", () => anyLine("guard", { who: "self", gain: "front", strong: "once" })],
@@ -199,7 +200,7 @@ function play(design: Design, plies: number): void {
         const { dr, dc } = WAYS[m.face!], got = moveFor(s, m.from!, { r: m.to.r + dr, c: m.to.c + dc }, TURN);
         if (!got || isChoice(got) || got.face !== m.face) throw new Error(`can't be turned: ${JSON.stringify(m)}`);
       }
-      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "crack", "bite", "jumpTake"].includes(m.kind))) continue;
+      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "crack", "bite", "jumpTake", "run"].includes(m.kind))) continue;
       const made = m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo), power = isPowerMove(m) ? m.ability ?? 0 : undefined;
       for (const to of [m.to, ...(m.more ?? [])]) {
         const got = moveFor(s, m.from, to, power);

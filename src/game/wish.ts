@@ -253,8 +253,17 @@ function aroundIn(t: string): Line["v"] | undefined {
   if (!said && !/\baround|beside|next to\b/.test(t)) return undefined;
   return { far: "each", dir: count === 8 ? "all" : count === 4 && said === "all" ? "orth" : (said ?? (count === 2 ? "side" : count > 4 ? "all" : "orth")) };
 }
+/** It takes all of them, and not only the first: "tramples everything in its way". */
+const TRAMPLES = /\b(?:tramples?|trampling|mows? (?:down|through)|pl(?:ough|ow)s? through|barrels? through|bulldoz\w*|(?:runs?|rolls?|drives?) (?:over|down)|(?:smash|crash)(?:es)? through)\b|\b(?:takes?|captures?|kills?|crush(?:es)?|destroys?|goes through)\b[^.,;]{0,12}\b(?:every|all|each|any)[^.,;]{0,24}\b(?:in (?:its|the|her|his) (?:way|path|line)|along the way|on (?:its|the) way|it (?:passes|goes) (?:through|over))\b/;
 /** The ways it says it moves. */
 function waysIn(t: string): Line[] {
+  if (!TRAMPLES.test(t)) return plainWays(t);
+  // How far and where to is said around it, if it's said.
+  const rest = t.replace(TRAMPLES, ", "), all = plainWays(rest), far = all.some((l) => l.k === "own" && l.v.far !== "1" && l.v.far[0] !== "L");
+  if (far) return all.map((l) => (l.k === "own" && l.v.far !== "1" && l.v.far[0] !== "L" ? setPart(l, "jump", "run") : l));
+  return [...all, own({ far: String(squaresIn(t)?.[1] ?? "any"), dir: wayIn(t, "orth"), jump: "run" })];
+}
+function plainWays(t: string): Line[] {
   const known = KNOWN.find(([r]) => r.test(t));
   if (known) return known[1]();
   const out: Line[] = [];
@@ -373,6 +382,8 @@ function abilityIn(said: string): Line | null {
     if (all && /\b(around|beside|next to|adjacent|surrounding)\b/.test(t) && !/\b(line|row|column)\b/.test(t)) return line("attack", { hit: "blast", when, dir: "all", far: "1-3", often: every("5") });
     const s = squaresIn(t), far = /\b(anywhere|on the board|any enemy)\b/.test(t) ? "board" : s ? `${s[0]}-${s[1]}` : /\b(next to|beside|adjacent)\b/.test(t) ? "1-1" : all || /\b(line|row|column|across|any distance|laser)\b/.test(t) ? "1-" : "1-3";
     const row = all && /\b(line|row|column|file|rank|diagonal|path|way)\b/.test(t);
+    // That's how it moves: see `waysIn`.
+    if (row && TRAMPLES.test(t) && !/\b(shoots?|fires?|hits?|burns?|zaps?|blasts?|laser|beam)\b/.test(t)) return null;
     if (who && far !== "board" && !row) return line("attack", { hit: "pick", when, who, reach: reachIn(t, "near"), often: every("5") });
     return line("attack", { hit: row ? "line" : all && far !== "board" ? "blast" : "one", when, dir: wayIn(t, row ? "orth" : "all"), far, often: far === "board" ? (often ?? "0") : every(row || far === "1-" ? "3" : "1") });
   }

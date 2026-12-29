@@ -67,6 +67,7 @@ const BASE_PIECES: PieceDef[] = [
   { id: "u:grass", name: "Grasshopper", glyph: "g", options: [over("behind", "any-8", "unlimited"), over("past", "N", 4, { whose: "mine" }, "move-only")] },
   { id: "u:cannon", name: "Cannon", glyph: "c", options: [exactly("any-orth", 1, { kind: "move-only" }), over("past", "any-orth", "unlimited", {}, "capture-only"), over("past", "any-diag", 3, { exact: true, whose: "foes" })] },
   { id: "u:checker", name: "Checker", glyph: "k", options: [over("take", "any-diag", 2), over("take", "any-orth", "unlimited"), over("take", "N", 3, { exact: true }), exactly("any-diag", 1, { kind: "move-only" })] },
+  { id: "u:truck", name: "Truck", glyph: "t", options: [over("run", "any-orth", "unlimited"), over("run", "any-diag", 3, { exact: true }), over("run", "NE", 4, {}, "capture-only"), over("run", "NW", 4, {}, "move-only")] },
   { id: "u:horse", name: "Horse", glyph: "h", options: [lame("any-orth", 1, 1), lame("any-orth", 2, 1, true), lame("any-diag", 1, 2)] },
   {
     id: "u:zebra",
@@ -273,7 +274,7 @@ const STRUCTURES: PieceDef[] = [
 const QUEEN: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: "unlimited", jumps: false, captures: true }] };
 /** Kinds of abilities to look at more often. "big" is for pieces on more than one square. */
 const asked = (import.meta.main && process.argv[4]?.split(",")) || [], manyBig = asked.includes("big"), manyBreak = asked.includes("breaks");
-const favored = asked.filter((x) => x !== "big" && x !== "breaks") as Power["does"][];
+const favored = asked.filter((x) => x !== "big" && x !== "breaks" && x !== "run") as Power["does"][];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
   const does = favored.length && rnd() < 0.6 ? pick(favored) : pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again", "dash", "dash", "dash", "summon"]) as Power["does"];
@@ -332,6 +333,13 @@ function anyAbility(some: PieceId[]): Power {
   return knownPower(p) ?? anyAbility(some);
 }
 
+const manyRun = asked.includes("run" as never);
+/** Lets some that slide go on through every enemy. */
+function anyRuns(p: PieceDef): PieceDef {
+  if (!p.options || rnd() > (manyRun ? 0.7 : 0.12)) return p;
+  return { ...p, options: p.options.map((o) => (o.steps.length === 1 && !o.steps[0].jumps && !o.steps[0].hop && o.steps[0].distance !== 1 && rnd() < 0.7 ? { ...o, steps: [{ ...o.steps[0], hop: "run" }] } : o)) };
+}
+
 /** Lets a piece turn, any of the ways its maker can pick. */
 export function anyFaces(piece: PieceDef): PieceDef {
   // And some stand on more than one square.
@@ -344,7 +352,7 @@ export function anyFaces(piece: PieceDef): PieceDef {
 function withPowers(pieces: PieceDef[]): PieceDef[] {
   const some = (from: PieceId[]) => from.filter(() => rnd() < 0.3);
   const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "M", "T", "H", "Z", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
-  return pieces.map(anyFaces).map((p) => {
+  return pieces.map(anyRuns).map(anyFaces).map((p) => {
     if (p.special || (!favored.length && rnd() < 0.5)) return p;
     if (rnd() < 0.7) return { ...p, abilities: Array.from({ length: pick([1, 1, 2, 3]) }, () => anyAbility(some(any))), ...(rnd() < 0.3 ? { promotes: some(any) } : {}) };
     const does = pick(Object.keys(POWERS) as PowerAction[]);
@@ -545,14 +553,16 @@ if (import.meta.main) {
         fail("moves", s, `missing ${missing.slice(0, 4)} extra ${extra.slice(0, 4)}`);
       if (legal.length === 0) break;
       // Compare the result of a few moves, then play one.
+      const running = manyRun ? legal.filter((x) => x.kind === "run") : [];
       for (let i = 0; i < 4; i++) {
-        const m = pick(legal),
+        const m = pick(i < 2 && running.length ? running : legal),
           c = got.get(moveKeyOf(m, R));
         if (c === undefined) continue;
         applied++;
-        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "bite" || m.kind === "volley" || m.kind === "rotate" || m.kind === "crack") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "run" || m.kind === "bite" || m.kind === "volley" || m.kind === "rotate" || m.kind === "crack") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
         if (m.face !== undefined) used.faced = (used.faced ?? 0) + 1;
         if (m.cells) used[`big ${s.registry[m.piece.id].size}`] = (used[`big ${s.registry[m.piece.id].size}`] ?? 0) + 1;
+        if (m.kind === "run" && m.cells) used["run, big"] = (used["run, big"] ?? 0) + 1;
         if (m.took) used["took several"] = (used["took several"] ?? 0) + 1;
         if (m.captured?.part) used["took a big one"] = (used["took a big one"] ?? 0) + 1;
         if (m.rest !== undefined) used.rests = (used.rests ?? 0) + 1;

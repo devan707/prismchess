@@ -1,5 +1,5 @@
 import { WAYS, aheadBy, facesOf, wayBy } from "./facing";
-import type { Board, MovementSpec, Offset, Piece, PieceDef, Square } from "./types";
+import type { Board, MovementSpec, Offset, Piece, PieceDef, SlideDir, Square } from "./types";
 
 /**
  * Pieces that stand on more than one square.
@@ -144,11 +144,21 @@ export const FREE = 0, FOE = 1, GATE = 2, STOP = 3, OFF = 4;
 /** One of the ways it goes, already turned to face the way it faces. */
 export interface Going { spec: MovementSpec; move: boolean; capture: boolean }
 
+/** What one that takes every enemy in its way has to know about an enemy on a square. */
+export interface Meets {
+  /** The same number for every square of the same piece, and for the two halves of a pair. */
+  who: (r: number, c: number) => number;
+  /** Whether a shield or armor stops it there. */
+  stops: (r: number, c: number) => boolean;
+}
+const PLAIN: Meets = { who: (r, c) => r * 256 + c, stops: () => false };
+
 /** Every place a big piece can go: the first square of the body there, the way it faces then, and whether it
- *  takes anything. The same place can come up more than once. */
+ *  takes anything. The same place can come up more than once. `ran` says that it takes something it went
+ *  through and doesn't stand on: `ranOver` has the squares. */
 export function goBig(
   ways: Going[], def: PieceDef, first: Square, shape: number, way: number,
-  look: (r: number, c: number) => number, go: (r: number, c: number, way: number, takes: boolean) => void,
+  look: (r: number, c: number) => number, go: (r: number, c: number, way: number, takes: boolean, ran: boolean) => void, meets: Meets = PLAIN,
 ): void {
   const train = isTrain(def), turns = !train && facesOf(def)?.how === "moved";
   const h = ROWS[shape], w = COLS[shape];
@@ -167,6 +177,27 @@ export function goBig(
       }
     return worst;
   };
+  /** On through every enemy: `enters` are the squares it comes onto with each step, and `stands` all of its own. */
+  const run = (g: Going, d: SlideDir, enters: (k: number) => Square[], stands: (k: number) => Square[], land: (k: number, takes: boolean, ran: boolean) => void) => {
+    const took = new Set<number>(), max = d.max && d.max > 0 ? d.max : 256;
+    for (let k = 1; k <= max; k++) {
+      const met = new Set<number>(), on = stands(k);
+      let stopped = false;
+      for (const { r, c } of enters(k)) {
+        const x = at(r, c);
+        if (x >= STOP) return;
+        if (x !== FOE || took.has(meets.who(r, c))) continue;
+        met.add(meets.who(r, c));
+        if (meets.stops(r, c)) stopped = true;
+      }
+      // Armor keeps it from going on. It can still run into that first, as any other move does.
+      if ((met.size && !g.capture) || (stopped && took.size)) return;
+      for (const id of met) took.add(id);
+      const here = new Set(on.filter((q) => at(q.r, q.c) === FOE).map((q) => meets.who(q.r, q.c)));
+      if ((!d.exact || k === max) && !on.some((q) => at(q.r, q.c) === GATE) && (took.size ? g.capture : g.move)) land(k, took.size > 0, [...took].some((id) => !here.has(id)));
+      if (stopped) return;
+    }
+  };
   if (train) {
     const step = shape === 1 ? { dr: 0, dc: 1 } : { dr: 1, dc: 0 };
     const last = { r: first.r + step.dr, c: first.c + step.dc }, up = aheadBy(way, step.dr, step.dc) > 0;
@@ -175,7 +206,7 @@ export function goBig(
     const land = (l: Square, t: Square, g: Going) => {
       const a = at(l.r, l.c), b = at(t.r, t.c), takes = a === FOE || b === FOE;
       if (a > FOE || b > FOE || !(takes ? g.capture : g.move)) return;
-      go(Math.min(l.r, t.r), Math.min(l.c, t.c), wayBy(l.r - t.r, l.c - t.c), takes);
+      go(Math.min(l.r, t.r), Math.min(l.c, t.c), wayBy(l.r - t.r, l.c - t.c), takes, false);
     };
     for (const g of ways) {
       for (const o of g.spec.leaps ?? []) {
@@ -203,8 +234,16 @@ export function goBig(
         land(on(n), on(n - 1), g);
       }
       for (const d of g.spec.slides ?? []) {
-        if (d.hop || !d.dr === !d.dc) continue;
+        if (!d.dr === !d.dc) continue;
         const lead = aheadBy(way, d.dr, d.dc) < 0 ? back : front, max = d.max && d.max > 0 ? d.max : 256;
+        if (d.hop === "run") {
+          const on = (k: number): Square => ({ r: lead.r + k * d.dr, c: lead.c + k * d.dc });
+          run(g, d, (k) => [on(k)], (k) => [on(k), on(k - 1)], (k, takes, ran) => {
+            const l = on(k), t = on(k - 1);
+            go(Math.min(l.r, t.r), Math.min(l.c, t.c), wayBy(d.dr, d.dc), takes, ran);
+          });
+        }
+        if (d.hop) continue;
         for (let k = 1; k <= max; k++) {
           const l = { r: lead.r + k * d.dr, c: lead.c + k * d.dc }, x = at(l.r, l.c);
           if (x >= STOP) break;
@@ -217,7 +256,7 @@ export function goBig(
   }
   const land = (dr: number, dc: number, x: number, g: Going) => {
     if (x > FOE || !(x === FOE ? g.capture : g.move) || (!dr && !dc)) return;
-    go(first.r + dr, first.c + dc, turns ? wayBy(dr, dc) : way, x === FOE);
+    go(first.r + dr, first.c + dc, turns ? wayBy(dr, dc) : way, x === FOE, false);
   };
   for (const g of ways) {
     for (const o of g.spec.leaps ?? []) {
@@ -232,6 +271,10 @@ export function goBig(
       land(o.dr, o.dc, block(o.dr, o.dc), g);
     }
     for (const d of g.spec.slides ?? []) {
+      if (d.hop === "run") {
+        const on = (k: number) => cellsOf({ r: first.r + k * d.dr, c: first.c + k * d.dc }, shape);
+        run(g, d, on, on, (k, takes, ran) => go(first.r + k * d.dr, first.c + k * d.dc, turns ? wayBy(d.dr, d.dc) : way, takes, ran));
+      }
       // Over the first piece in its way: not for one that's more than a square wide.
       if (d.hop) continue;
       const max = d.max && d.max > 0 ? d.max : 256;
@@ -243,6 +286,15 @@ export function goBig(
       }
     }
   }
+}
+
+/** The squares that a big piece comes onto when it runs from one place to another in a straight line, in that
+ *  order. Some of them can come up more than once. */
+export function ranOver(def: PieceDef, first: Square, shape: number, way: number, to: Square, toWay: number): Square[] {
+  const by = wentBy(isTrain(def), first, shape, way, to, shapeOf(sizeOf(def)!, toWay), toWay);
+  const n = Math.max(Math.abs(by.dr), Math.abs(by.dc)), d = { dr: by.dr / n, dc: by.dc / n };
+  const from = isTrain(def) ? [frontOf(first, shape, toWay === (way + 4) % 8 ? toWay : way)] : cellsOf(first, shape);
+  return Array.from({ length: n }, (_, i) => from.map((q) => ({ r: q.r + d.dr * (i + 1), c: q.c + d.dc * (i + 1) }))).flat();
 }
 
 /** How far it went: for a train the end that led, and for any other all of it. */

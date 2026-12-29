@@ -73,12 +73,13 @@ export interface SlideDir extends Offset {
    *  hop, that is where it lands and the piece it hops over may stand anywhere on the way. */
   exact?: boolean;
   /** Goes only over the first piece in its way: to the square right behind it, on from there as far as
-   *  it likes, or right behind an enemy that it takes by jumping over it. */
+   *  it likes, or right behind an enemy that it takes by jumping over it. Or it doesn't stop at the first
+   *  one and takes every enemy in its way. */
   hop?: Hop;
   /** Only over a piece of its own side, or of the other. */
   whose?: "mine" | "foes";
 }
-export type Hop = "behind" | "past" | "take";
+export type Hop = "behind" | "past" | "take" | "run";
 
 export interface MovementSpec {
   slides?: SlideDir[];
@@ -184,7 +185,9 @@ export type MoveKind =
   /** Attacks from where it stands to break the armor of what's on `to`, and takes nothing: see `cracks`. */
   | "crack"
   /** Lands behind the enemy it takes, which stood on `epCapture`. */
-  | "jumpTake";
+  | "jumpTake"
+  /** Takes enemies that it goes through on its way: the first is `captured`, the others are in `took`. */
+  | "run";
 
 export interface Move {
   /** Null only for drops. */
@@ -239,7 +242,7 @@ export interface Move {
   /** A piece on more than one square: all the squares it stands on after this move, in the order of `Piece.part`.
    *  `to` is where the square of it on `from` went, or for a train the end that led. */
   cells?: Square[];
-  /** What else it landed on, besides `captured`. */
+  /** What else it landed on or went through, besides `captured`. */
   took?: { square: Square; piece: Piece }[];
   /** The pieces whose armor breaks with this attack, in place of being taken. */
   cracks?: { square: Square; piece: Piece }[];

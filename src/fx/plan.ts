@@ -254,7 +254,11 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     plan.motion[squareKey(to)] = FX[pick].leap
       ? { kind: "leap", from: start, delay: Math.max(0, lands - 400), ms: 400 }
       : { kind: "slide", from: start, delay: sets, ms };
-    if (!lands) {
+    if (!lands && move.kind === "run" && !seen) {
+      // Each of them goes as it's reached.
+      const n = Math.max(1, Math.hypot(to.r - from.r, to.c - from.c));
+      for (const l of lost) leave(plan, [l], leaving, from, Math.max(40, (ms * Math.min(n, Math.hypot(l.at.r - from.r, l.at.c - from.c))) / n - 40), true);
+    } else if (!lands) {
       const clear = seen ? wait + touch(ms) - seen + early : touch(ms) - 40;
       leave(plan, lost, leaving, from, clear, true);
     }
@@ -262,7 +266,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     if (move.blown?.length && !isPowerMove(move)) {
       const boom = touch(ms) + sets;
       plan.sounds.push({ name: "explosion", delay: boom });
-      for (const q of [{ square: move.epCapture && move.kind === "jumpTake" ? move.epCapture : to }, ...move.blown]) plan.cues.push(sprite("explosion", q.square, boom));
+      for (const q of [{ square: move.epCapture && (move.kind === "jumpTake" || move.kind === "run") ? move.epCapture : to }, ...move.blown]) plan.cues.push(sprite("explosion", q.square, boom));
     }
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
