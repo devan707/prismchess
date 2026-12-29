@@ -163,6 +163,11 @@ function TermsPage() {
           can get with them helps you win a game.
         </p>
         <p>
+          We fill the community chest and decide how its shards are shared and refilled. We can
+          change that at any time, including how much your chest fills each day. Shards you
+          bought for yourself stay yours.
+        </p>
+        <p>
           When you give, you buy shards. You choose how many are yours and how many go into the
           community chest for all players, and you see both before you pay. The
           money goes to the developer of Prism Chess, who pays for the AI and the work on the
