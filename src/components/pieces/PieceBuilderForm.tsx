@@ -577,7 +577,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       if (draftKey && !(noPicture && isEdit)) {
         dropPieceDraft(draftKey);
         // What he drew for it stays with the piece, so it can still be changed when they come back to it.
-        const kept = `edit:${row.id}`, stay = !!f.drawn && iconMode === "upload" && drawings.length > 0;
+        const kept = `edit:${row.id}`, stay = iconMode === "upload" && drawings.length > 0 && (!!f.drawn || (isEdit && !art));
         if (stay && draftKey !== kept) await keepDrawn(kept, drawings);
         if (!stay || draftKey !== kept) void dropDrawn(draftKey);
       }

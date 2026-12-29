@@ -20,6 +20,9 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   const [cover, setCover] = useState<{ url: string; status: ArtStatus; why: string | null; again: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [drawing, setDrawing] = useState(false);
+  /** It stays on the page once it was opened, so closing it while he draws can't lose anything or pay twice. */
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (drawing) setOpened(true); }, [drawing]);
   const here = useRef<HTMLElement>(null);
   // Right after sharing the game, "Add a cover" brings them here.
   useEffect(() => {
@@ -81,7 +84,7 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
           <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={clear}><X className="h-4 w-4 mr-1" /> Remove</Button>
         )}
       </div>
-      {drawing && <DrawnCover gameId={gameId} gameName={gameName} saving={busy} onDone={(art) => void save(art, true)} />}
+      {opened && <div hidden={!drawing}><DrawnCover gameId={gameId} gameName={gameName} saving={busy} onDone={(art) => void save(art, true)} /></div>}
     </section>
   );
 }
