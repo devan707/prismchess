@@ -734,7 +734,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
           <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, open && isWay(lines[open.i]) && "prism-edge")}>
-            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> Set how it moves</h2>
+            <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> {withHim ? "How it moves" : "Set how it moves"}</h2>
             <div className="divide-y [&>*+*]:mt-2 [&>*+*]:pt-2">
               {ways.map((i) => (
                 <div key={i} data-then={`word:${i}`}><Way
