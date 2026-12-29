@@ -574,6 +574,17 @@ test("the pack only runs from a new torch when both stand in its light", () => {
   expect(near(on(54, 2))).toBe(true); expect(near(on(58, 5))).toBe(false);
 });
 
+test("with no way on, that stage is lost, and never while a way is left", () => {
+  const at = (war: number, arc: number, burnt: boolean, more?: (g: any) => void) => { const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s]) g.b[s] = 0; g.b[war] = D.WAR; g.b[arc] = D.ARC; for (const t of D.order().slice(0, 4)) g.tale[9] &= ~(1 << D.TORCHES.indexOf(t)); if (burnt) g.fire[on(39, 2)] = 203; more?.(g); return g; };
+  const lost = (g: any, why: string) => { expect(D.stuck(g)).toBe(why); expect(D.over(g)).toBe(why ? -1 : 0); };
+  lost(D.start(road, "normal"), ""); lost(at(on(38, 2), on(38, 3), true), "brush"); lost(at(on(38, 2), on(40, 3), true), "bridge"); lost(at(on(40, 2), on(40, 3), true), "bridge");
+  lost(at(on(38, 2), on(38, 3), true, g => { g.tale[6 + D.WAR] = 1; }), ""); // a torch is left
+  lost(at(on(38, 2), on(38, 3), true, g => { g.fire[on(37, 1)] = 1; }), ""); lost(at(on(38, 2), on(38, 3), true, g => { g.fire[on(37, 1)] = 241; }), ""); // flames, then glowing ash
+  lost(at(on(35, 2), on(35, 3), true, g => { for (const c of [1, 2, 3]) g.fire[on(36, c)] = g.fire[on(37, c)] = 0; }), "brush"); // halfway through
+  lost(at(on(29, 2), on(29, 3), true), ""); lost(at(on(29, 2), on(32, 3), true), ""); // the next torch can still be carried back to light it
+  lost(at(on(42, 1), on(42, 3), false, g => { g.tale[9] |= 1 << D.TORCHES.indexOf(D.order()[3]); }), ""); // the torch at the footbridge still lies there
+});
+
 test("a footbridge burns behind you, and nobody gets over it anymore", () => {
   const g = longRoad((x) => D.moves(x).some((m: number) => D.kindles(x, m) && D.wood(x, D.dec(m).to))), m = D.moves(g).find((x: number) => D.kindles(g, x) && D.wood(g, D.dec(x).to))!, s = D.dec(m).to;
   expect(D.closed(g, true, s)).toBe(false); D.play(g, m); expect(D.burning(g, s)).toBe(true); for (let i = 0; i < 4 && !D.over(g); i++) pass(g); expect(D.wood(g, s)).toBe(false); expect(D.moves(g).some((x: number) => D.dec(x).to === s || D.dec(x).mid === s)).toBe(false);

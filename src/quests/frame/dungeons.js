@@ -50,6 +50,7 @@
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
 //      fuel   how many turns a torch burns. after: the same once the Wizard's light has come.
+//      hints  a road in parts says in words what fire can do. Only for Easy: on the other levels the board shows it.
 //      flame  how many turns brush and grass burn, on a map that has them. Every enemy turn the fire goes one square further.
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
 //      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once. then, most: the same two after the Wizard's light.
