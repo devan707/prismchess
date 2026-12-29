@@ -341,7 +341,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
     start: { then: "castle", who: "R", where: "line", far: "2", often: "first", safe: "yes" },
     say: (v, open) => ({
       castle: ["It moves ", "far", " toward ", "who", " ", "where", ", and ", "then", ", ", "often", ".", ...(open || v.safe === "no" ? [" ", "safe", "."] : [])],
-      along: ["When it moves, ", "who", " beside it ", "then", ".", ...(open || v.many || v.room ? [" It takes ", "many", ", and one with no room ", "room", "."] : [])],
+      along: ["When it moves, ", "who", " beside it ", "then", ".", ...(open || v.many || v.room ? [" It brings ", "many", ", and one with no room ", "room", "."] : [])],
       swap: ["Instead of moving, it ", "then", " with ", "who", " ", "where", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       throw: ["Instead of moving, it ", "then", " ", "who", " beside it ", "far", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       pull: ["Instead of moving, it ", "then", " ", "who", " in line with it, ", "far", ", right beside it, ", "often", ".", ...(open || (v.whose ?? "mine") !== "foes" ? [" It works on ", "whose", "."] : [])],

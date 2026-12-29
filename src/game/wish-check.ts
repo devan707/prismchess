@@ -136,6 +136,31 @@ export function wrongFrom(raw: unknown): Wrong[] {
   const all = (raw as { wrong?: { wish?: unknown; now?: unknown }[] } | null)?.wrong, words = (x: unknown) => (typeof x === "string" ? x.trim().replace(/\s+/g, " ").replace(/[.\s]+$/, "").slice(0, 160) : "");
   return (Array.isArray(all) ? all : []).map((x) => ({ wish: words(x?.wish), now: words(x?.now) })).filter((x) => x.wish && !x.wish.endsWith("?")).slice(0, 4);
 }
+/** Little words, which say nothing about whose idea it was. */
+const LITTLE = new Set("the and for with from into onto that this them they their then than are was has have had not but its his her him she you your can could would should will when who what which where all any each every one does did some other more most only also just very like make made get gets let lets want".split(" "));
+const wordsOf = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 2 && !LITTLE.has(w));
+/** One word written a little differently: "ninjas" and "ninja", "granades" and "grenades". */
+function near(a: string, b: string) {
+  if (a.slice(0, 4) === b.slice(0, 4)) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 2) return false;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) row = row.reduce<number[]>((next, up, j) => [...next, j ? Math.min(up + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i], []);
+  return row[b.length] <= 2;
+}
+/** Whether they said it themselves. He likes to add a little, such as ninjas that strike from the shadows,
+ *  and then says that it's missing. With a number in it, or in writing without spaces, there's no telling. */
+export function theySaid(part: string, said: string) {
+  const its = wordsOf(part);
+  if (!its.length || /\d|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(part)) return true;
+  const theirs = wordsOf(said);
+  return its.some((w) => theirs.some((x) => near(w, x)));
+}
+/** His answer without what only he thought of and didn't do. */
+export function theirsOnly(answer: unknown, said: string): unknown {
+  const parts = (answer as { parts?: unknown } | null)?.parts;
+  if (!Array.isArray(parts)) return answer;
+  return { ...(answer as object), parts: parts.filter((x) => !(Array.isArray(x) && x[1] === "nothing" && typeof x[0] === "string" && !theySaid(x[0], said))) };
+}
 /** His one chance to put it right. */
 export const againAsk = (first: string, answer: unknown, now: string, wrong: Wrong[]) =>
   `${first}\nYou answered: ${JSON.stringify(answer).slice(0, 6000)}\nWhat that really does in the game: ${now}\nThat isn't what they asked for:\n${wrong.map((w) => `- ${JSON.stringify(w.wish)}: ${w.now || "it isn't there"}`).join("\n")}\nSend the whole answer again, put right, and change nothing else. What can't be said with what you have is done by "nothing" in "parts", and nothing else goes in its place.`;

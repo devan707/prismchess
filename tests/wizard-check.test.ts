@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildDefaultDesign } from "../src/game/design";
-import { doubts, gameInWords, lookedOver, pieceInWords, wrongFrom } from "../src/game/wish-check";
+import { doubts, gameInWords, lookedOver, pieceInWords, theySaid, wrongFrom } from "../src/game/wish-check";
 import { MOST_TURNS, remember, sayFrom, talkSoFar, type Turn } from "../src/game/wizard-talk";
 import { checkSpell } from "../src/game/wish";
 import { gameAsAnswer } from "../src/game/game-wish";
@@ -258,5 +258,25 @@ describe("what the second round with the new abilities found", () => {
     for (const wish of ["it can only take 1 square away", "it takes a pawn", "make it faster"]) expect(doubts(wish, now, bus.lines).filter((d) => d.now.includes("along"))).toEqual([]);
     expect(doubts("make it only take one", spell(QUEEN, RIDE("one")), bus.lines)).toEqual([]);
     expect(doubts("make it only take one", spell(QUEEN), spell(QUEEN).lines)).toEqual([]);
+  });
+});
+
+describe("what's missing is something they asked for", () => {
+  const NINJAS = "chess with ninjas instead of knights";
+  test("their own words count, also written a little differently", () => {
+    expect(theySaid("strike from the shadows", NINJAS)).toBe(false);
+    for (const [part, said] of [["ninja pieces", NINJAS], ["throws grenades", "it trows granades at people"], ["rests for 4 turns", "it needs four turns"], ["it does that", "x"], ["einfriert", "er soll einfrieren"]]) expect(theySaid(part, said)).toBe(true);
+  });
+  test("ninjas that nobody asked to strike from the shadows", async () => {
+    const wrong = { wrong: [{ wish: "strike from the shadows", now: "it isn't there" }] };
+    const game = { ...(gameAsAnswer(buildDefaultDesign(), "Ninja Chess") as object), parts: [["ninjas instead of knights", "pieces"], ["strike from the shadows", "nothing"]] };
+    const a = him([game], [wrong]), got = await makeGame({ text: NINJAS }, a.ask, a.look);
+    expect(got!.made.missing).toBeUndefined();
+    expect(JSON.stringify(got!.made.answer)).not.toContain("shadows");
+    expect(a.asked).toHaveLength(1);
+    const b = him([game, game], [wrong, wrong]);
+    expect((await makeGame({ text: `${NINJAS}, and they strike from the shadows` }, b.ask, b.look))!.made.missing).toBe("strike from the shadows");
+    const c = him([{ lines: [KING], parts: [["leaps like a cat", "nothing"]] }], [{ wrong: [{ wish: "leaps like a cat", now: "" }] }]);
+    expect((await makePiece({ text: "a slow monk" }, c.ask, c.look))!.made.spell!.missing).toBeUndefined();
   });
 });
