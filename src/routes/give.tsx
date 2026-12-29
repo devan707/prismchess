@@ -10,6 +10,7 @@ import { useGiving } from "@/components/give/GiveLink";
 import { Heart, Loader2 } from "@/components/icons";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { AvatarFace } from "@/components/profile/AvatarFace";
+import { addNews, noNews, waitForGift } from "@/components/rewards/news";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -274,6 +275,16 @@ function PutBack({ chest, light, onPut }: { chest: Chest; light: number; onPut: 
 
 const EVERY = 2000, UNTIL = 60_000;
 
+/** The light going from them into the big chest, once for each gift. This page is under it. */
+async function celebrate(id: string, gift: Thanks) {
+  try {
+    if (localStorage.getItem("pc:gift") === id) return;
+    localStorage.setItem("pc:gift", id);
+  } catch { return; }
+  const { data } = await supabase.auth.getSession(), who = data.session?.user.id;
+  if (who) addNews({ ...noNews(who), gift: { everybody: gift.everybody, light: gift.light } });
+}
+
 function ThankYou({ id }: { id: string }) {
   const look = useServerFn(giftThanks);
   const [gift, setGift] = useState<Thanks | null>(null);
@@ -283,15 +294,16 @@ function ThankYou({ id }: { id: string }) {
   // The payment service tells us a moment after they paid.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined, here = true;
+    const arrived = waitForGift();
     const again = async () => {
       const found = await look({ data: { id } }).catch(() => null);
       if (!here) return;
-      if (found) { lookAgain(); setGift(found); return; }
-      if (Date.now() - began.current > UNTIL) setLate(true);
+      if (found) { lookAgain(); await celebrate(id, found); arrived(); if (here) setGift(found); return; }
+      if (Date.now() - began.current > UNTIL) { arrived(); setLate(true); }
       else timer = setTimeout(() => void again(), EVERY);
     };
     void again();
-    return () => { here = false; clearTimeout(timer); };
+    return () => { here = false; clearTimeout(timer); arrived(); };
   }, [id, look]);
 
   if (!gift) {

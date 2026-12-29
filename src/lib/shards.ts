@@ -71,10 +71,15 @@ export interface Chest {
   to_share?: boolean;
   /** How many came in just now, for a new day. */
   filled?: number;
+  /** The community chest is low, so everybody gets the same part of it until it's fuller. */
+  low?: boolean;
 }
 
 export const inChest = (c: Pick<Chest, "daily" | "extra">) => c.daily + c.extra;
 export const count = (n: number) => n.toLocaleString("en-US");
+
+/** What players gave on top of a full community chest. */
+export const overflow = (shards: number) => Math.max(shards - SHARDS.monday, 0);
 
 /** Why he didn't do it, when shards or the day's limit are the reason. */
 export const notNow = (why: "resting" | "empty" | "fixes" | undefined, visitor: boolean, community?: number) =>
@@ -94,6 +99,7 @@ export const askLine = (c: Pick<Chest, "daily" | "extra" | "community">) => {
 export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
   `That takes ${price} ${price === 1 ? "shard" : "shards"}. ${c.community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
 
+export const THEY_STAY = "They stay until you use them.";
 /** What to say about shards that came since the last time. */
 export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
@@ -106,11 +112,11 @@ export function shardNews(won: Chest["won"]): { got: string; why: string } | nul
   ].filter(Boolean).join(" and ");
   const other = won.filter((w) => CAME[w.what] || !(badgeOf(w.what) || w.what.startsWith("level:")));
   const all = [...new Set([...(earned ? [`For ${earned}`] : []), ...other.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : w.what.startsWith("gift:") ? "For your gift to the community chest" : CAME[w.what]) ?? "A reward for you")])];
-  return { got: `+${count(sum)} bonus shards`, why: `${all.join(". ")}. They stay until you use them.` };
+  return { got: `+${count(sum)} bonus shards`, why: `${all.join(". ")}. ${THEY_STAY}` };
 }
 /** The chest filled up again today, and who from: the chest that everybody shares. */
-export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
-  c.filled ? { got: `+${count(c.filled)} daily shards`, why: `From the community chest. Yours ${c.daily >= c.size ? "is full again" : "filled up a little"}.` } : null;
+export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size" | "low">) =>
+  c.filled ? { got: `+${count(c.filled)} daily shards`, why: `From the community chest. ${c.daily >= c.size ? "Yours is full again." : c.low ? "It's low, so everyone gets the same." : "Yours filled up a little."}` } : null;
 
 /** What takes shards, in one list for every place that says it. */
 export const PRICES = [

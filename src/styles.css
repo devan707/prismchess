@@ -772,20 +772,8 @@
 /* A Light keeper's light, around their round picture: soft, brighter, and with rays. It grows with the picture. */
 [data-light] { position: relative; isolation: isolate; }
 [data-light]::before, [data-light="3"]::after {
-  content: ""; position: absolute; z-index: -1; border-radius: 9999px; pointer-events: none;
+  content: ""; position: absolute; inset: -39.5%; z-index: -1; pointer-events: none;
+  background: url("./assets/rewards/halo.webp") center / 100% 100% no-repeat;
 }
-[data-light="1"]::before {
-  inset: -14%;
-  background: radial-gradient(closest-side, var(--keeper) 76%, color-mix(in oklab, var(--keeper) 35%, transparent) 84%, transparent);
-  opacity: .7;
-}
-[data-light="2"]::before, [data-light="3"]::before {
-  inset: -26%;
-  background: radial-gradient(closest-side, var(--keeper) 70%, color-mix(in oklab, var(--keeper) 50%, transparent) 78%, transparent);
-}
-[data-light="3"]::after {
-  inset: -42%;
-  background: repeating-conic-gradient(from -4deg, var(--keeper) 0 8deg, transparent 8deg 30deg);
-  -webkit-mask: radial-gradient(closest-side, #000 60%, transparent 98%);
-  mask: radial-gradient(closest-side, #000 60%, transparent 98%);
-}
+[data-light="1"]::before { opacity: .5; }
+[data-light="3"]::after { background-image: url("./assets/rewards/halo-rays.webp"); }

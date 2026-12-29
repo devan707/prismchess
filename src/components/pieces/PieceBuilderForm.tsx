@@ -311,10 +311,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [gate, setGate] = useState<{ then: string; again?: boolean } | null>(null);
   const [drawing, setDrawing] = useState("");
   const [drawings, setDrawings] = useState<string[]>([]);
-  const [drawOpen, setDrawOpen] = useState(false);
+  /** On "Pick a look", under the Wizard. */
+  const [other, setOther] = useState<"ready" | "picture" | "emoji">("ready");
   const [drawBusy, setDrawBusy] = useState(false);
   // The ones that are paid for and not used yet.
-  useEffect(() => { if (draftKey) void loadDrawn(draftKey).then((all) => { if (all.length) { setDrawings((was) => (was.length ? was : all)); setDrawOpen(true); } }); }, [draftKey]);
+  useEffect(() => { if (draftKey) void loadDrawn(draftKey).then((all) => { if (all.length) { setDrawings((was) => (was.length ? was : all)); } }); }, [draftKey]);
   /** Brings it into view. Something tall shows from its top. */
   const show = (what: string) => requestAnimationFrame(() => {
     const it = document.querySelector(what);
@@ -383,7 +384,6 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   /** "Draw it made of glass": what it is goes in front. */
   const askDrawing = (what: string) => {
     setDrawing(/^(?:an?|the|my)\b/i.test(what) || what.split(/\s+/).length > 5 ? what : /^(?:made|with|in|as|like)\b/i.test(what) ? `${name.trim() || "A chess piece"} ${what}` : `A ${what}`);
-    setDrawOpen(true);
   };
   /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
   const [toMaker, setToMaker] = useState<ForMaker | null>(null);
@@ -643,7 +643,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     else if (!begun) return;
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "try" || what === "look") setSheet(what);
-    else if (what === "draw") { setDrawing(rest); setDrawOpen(true); setSheet("look"); }
+    else if (what === "draw") { setDrawing(rest); setSheet("look"); }
     else if (what === "save") askSave();
     else if (what === "tell") document.getElementById("tell-wizard")?.focus();
     else if (what === "ability") setAdding(true);
@@ -895,41 +895,57 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSentTo(said ?? null)} />
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
-        <FullScreen title="Pick a look" line="Tap one, use a picture of your own, or have the Wizard draw it." onClose={() => setSheet(null)} narrow footer={<Button className="h-12 w-full text-base" onClick={() => setSheet(null)}>Done</Button>}>
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-3">
-                {picture && [picture, blackPicture].map((src, i) => src && <span key={src} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile p-1"><img src={src} alt={i ? "Your picture for Black" : "Your picture"} className="max-h-full max-w-full object-contain" /></span>)}
-                <ArtPickButton
-                  kind="piece"
-                  label={picture ? "Change my picture" : "Use my own picture"}
-                  busy={saving}
-                  onDone={(a) => { setArt(withUrls(a)); setArtStatus(null); set({ iconMode: "upload", drawn: false }); }}
-                />
-                <Button type="button" variant="outline" className="min-h-11" aria-expanded={drawOpen} onClick={() => setDrawOpen(!drawOpen)}><Sparkles /> Have the Wizard draw it</Button>
-                {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
-              </div>
-              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} />}
-              {drawOpen && <Drawing
-                key={drawing}
-                words={drawing}
-                made={drawings}
-                onMade={(more) => setDrawings((was) => withDrawn(more, was))}
-                piece={draftKey}
-                busy={drawBusy}
-                onBusy={setDrawBusy}
-                chest={chest}
-                onChest={setChest}
-                onAccount={(text) => setGate({ then: `draw:${text}` })}
-                onDone={(a) => { setArt(withUrls(a)); setArtStatus(null); set({ iconMode: "upload", drawn: true }); }}
-              />}
-              <p className="text-xs text-muted-foreground">
-                Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games right away.
-                Others see it once it passes a quick automatic check.
-              </p>
+        <FullScreen title="Pick a look" line={`How should your ${name.trim() || "piece"} look?`} onClose={() => setSheet(null)} narrow
+          footer={
+            <div className="flex items-center gap-3">
+              <span className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-md bg-piece-tile px-1.5" role="img" aria-label="How it looks now"><PieceById className="h-10 w-10" id={def.id} color="w" def={def} /><PieceById className="h-10 w-10" id={def.id} color="b" def={def} /></span>
+              <Button variant="outline" className="h-12 flex-1 text-base" onClick={() => setSheet(null)}>Done</Button>
             </div>
-            <LookPicker value={iconMode === "library" ? look : null} onChange={(next) => set({ look: next, iconMode: "library" })} />
-            <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />
+          }>
+          <div className="space-y-6">
+            <Drawing
+              key={drawing}
+              words={drawing}
+              about={{ name, wish: f.wish || description }}
+              made={drawings}
+              onMade={(more) => setDrawings((was) => withDrawn(more, was))}
+              piece={draftKey}
+              busy={drawBusy}
+              onBusy={setDrawBusy}
+              chest={chest}
+              onChest={setChest}
+              onAccount={(text) => setGate({ then: `draw:${text}` })}
+              onDone={(a) => { setArt(withUrls(a)); setArtStatus(null); set({ iconMode: "upload", drawn: true }); }}
+            />
+            <section className="space-y-3">
+              <h2 className="title-card">Or pick another look</h2>
+              <div role="group" aria-label="Another look" className="grid grid-cols-3 gap-1.5">
+                {([["ready", "Ready-made"], ["picture", "My picture"], ["emoji", "Emoji"]] as const).map(([way, called]) => (
+                  <button key={way} type="button" className="pick whitespace-nowrap px-1.5" aria-pressed={other === way} onClick={() => setOther(way)}>{called}</button>
+                ))}
+              </div>
+              {other === "ready" && <LookPicker flat value={iconMode === "library" ? look : null} onChange={(next) => set({ look: next, iconMode: "library" })} />}
+              {other === "picture" && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {picture && !f.drawn && [picture, blackPicture].map((src, i) => src && <span key={src} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-piece-tile p-1"><img src={src} alt={i ? "Your picture for Black" : "Your picture"} className="max-h-full max-w-full object-contain" /></span>)}
+                    <ArtPickButton
+                      kind="piece"
+                      label={picture && !f.drawn ? "Change my picture" : "Use my own picture"}
+                      busy={saving}
+                      onDone={(a) => { setArt(withUrls(a)); setArtStatus(null); set({ iconMode: "upload", drawn: false }); }}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Only use art you made or are allowed to use, and no photos of people without their okay. It works in your own games right away.
+                    Others see it once it passes a quick automatic check.
+                  </p>
+                </div>
+              )}
+              {other === "emoji" && <EmojiFinder value={f.look ? "" : emoji} onPick={(e) => set({ emoji: e, look: undefined, iconMode: "library" })} name={name} description={description} />}
+              {picture && !art && <ArtStatusNote status={artStatus?.status} why={artStatus?.why} again={artStatus?.again} />}
+              {iconMode === "library" && (art || kept) && <button type="button" className={QUIET} onClick={() => set({ iconMode: "upload" })}>Back to my picture</button>}
+            </section>
           </div>
         </FullScreen>
       )}
