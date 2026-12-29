@@ -1,4 +1,5 @@
-import { legalMovesFrom, turnsInto } from "./moves";
+import { wayTo } from "./facing";
+import { legalMovesFrom, TURN, turnsInto } from "./moves";
 import { abilitiesOf, isAction, isPowerMove, POWERS } from "./powers";
 import type { GameState, Move, PieceId, Square } from "./types";
 
@@ -24,11 +25,13 @@ export const choiceTitle = (state: GameState, c: Pick<Choice, "from" | "power"> 
 const madeOf = (m: Move) => m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo);
 
 /** The move that goes from one square to the other, or what to ask first. Null when there is none.
- *  With `power`, it's what that ability of the piece does there instead of where the piece can go. */
+ *  With `power`, it's what that ability of the piece does there instead of where the piece can go, and
+ *  with TURN the piece turns to face that way. That square doesn't have to be on the board. */
 export function moveFor(state: GameState, from: Square, to: Square, power?: number, pick?: PieceId): Move | Choice | null {
+  if (power === TURN) return legalMovesFrom(state, from).find((m) => m.kind === "rotate" && m.face === wayTo(from, to)) ?? null;
   const there = legalMovesFrom(state, from).filter(
     // One that puts down several at once is any of their squares.
-    (m) => [m.to, ...(m.more ?? [])].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
+    (m) => [m.to, ...(m.more ?? [])].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && m.kind !== "rotate" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
   );
   // A piece that can both go there and shoot there goes.
   const can = there.filter((m) => m.kind === there[0].kind);

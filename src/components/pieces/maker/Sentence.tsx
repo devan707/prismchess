@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { ArrowUp, ChevronDown, ChevronRight, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
+import { ArrowUp, ChevronDown, ChevronRight, Compass, Minus, Pencil, Plus, RefreshCw, Shield, Shuffle, Sparkles, Swords, Trash2, Undo, Users, Wand2, Zap, type LucideIcon } from "@/components/icons";
 import { PIECE_LIBRARY } from "@/game/pieces";
 import { MAX_RANGE, SELF } from "@/game/powers";
 import {
@@ -14,7 +14,7 @@ import { PieceChoice, QUIET, type OwnPieces } from "./PieceChoice";
 import { StepsEditor } from "./StepsEditor";
 
 const ICON: Partial<Record<LineKind, LucideIcon>> = {
-  attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
+  body: Compass, attack: Swords, change: Sparkles, place: Plus, magic: Wand2, guard: Shield, again: RefreshCw, team: Users, boost: Zap, block: Shield, carry: Shuffle, flip: Undo, kept: Sparkles,
 };
 
 /** What the settings add up to, as plain text under them. */
@@ -257,7 +257,7 @@ export const UNDER_BOARD = "scroll-mt-[calc(min(34dvh,17rem)+6rem)] lg:scroll-mt
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
-export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own }: CardProps) {
+export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, own, note }: CardProps & { /** What to know about it as it is now. */ note?: string }) {
   const Icon = ICON[line.k], kept = line.k === "kept";
   const name = kept ? "Ability" : KIND[line.k as "own"].name;
   const title = (
@@ -279,6 +279,7 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
       <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
       {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={(p) => onOpen(part === p ? ALL : p)} onChange={onChange} me={me} own={own} />}
       {open && <Result line={line} me={me} />}
+      {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}
       {line.k === "team" && !(open && part === "then") && <div className="mt-1.5"><TeamPicture line={line} me={me} /></div>}
     </section>
   );

@@ -239,6 +239,7 @@ export function ownMovesFrom(slot: Slot): PieceDef {
     ...(def.abilities?.length ? { abilities: def.abilities } : {}),
     ...(def.falls ? { falls: def.falls } : {}),
     ...(def.turnsOnly ? { turnsOnly: def.turnsOnly } : {}),
+    ...(def.faces ? { faces: def.faces } : {}),
     // A Pawn still turns into something at the far end.
     ...(def.promotes || def.id === "P" ? { promotes: def.promotes ?? ["Q", "R", "B", "N"] } : {}),
     pointsOverride: def.pointsOverride,

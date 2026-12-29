@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { PieceFx } from "@/fx/types";
 import { ideaFor } from "@/game/ideas";
 import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
-import { estimatePiecePoints } from "@/game/pieceValue";
+import { estimatePiecePoints, facingMatters } from "@/game/pieceValue";
 import { MAX_ABILITIES } from "@/game/powers";
 import {
   abilityCount, build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
@@ -330,9 +330,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     set({ lines: next });
     heSays(left.length ? { title: "", asks: left, log } : { title: "That's all I wanted to know", line: "Try it. Change anything you like, or tell me what else it does.", log }, left);
   };
-  const setLine = (i: number, l: Line) => change(lines.map((x, k) => (k === i ? l : x)));
+  const setLine = (i: number, l: Line) => change(i === lines.length ? [...lines, l] : lines.map((x, k) => (k === i ? l : x)));
   const drop = (i: number) => { setOpen(null); change(lines.filter((_, k) => k !== i)); };
-  const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) ? [] : [i]));
+  const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) || l.k === "body" ? [] : [i]));
+  /** Which way it faces has a card of its own. Until it's changed it's in none of its lines. */
+  const bodyAt = lines.findIndex((l) => l.k === "body"), body = lines[bodyAt] ?? newLine("body"), atBody = bodyAt < 0 ? lines.length : bodyAt;
   const used = abilityCount(lines);
 
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
@@ -626,7 +628,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     else if (what === "tell") document.getElementById("tell-wizard")?.focus();
     else if (what === "ability") setAdding(true);
     else if (what === "way") setAddingWay(true);
-    else if (what === "word" && lines[+more[0]] && more[1]) openAt(+more[0], more[1]);
+    else if (what === "word" && +more[0] <= lines.length && more[1]) openAt(+more[0], more[1]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest, ready]);
 
@@ -710,14 +712,15 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const withHim = f.wizard || asked;
   const tell = <div data-then="tell"><WizardLine onWish={(t) => void wish(t)} busy={busy} price={price} asking={asks.length > 0} fixing={!!said?.fix} /></div>;
 
-  const card = (i: number): ReactNode => (
+  const card = (i: number, it = lines[i], note?: string): ReactNode => (
     <div key={i} data-then={`word:${i}`}><AbilityCard
-      line={lines[i]}
+      line={it}
+      note={note}
       open={open?.i === i}
       part={open?.i === i ? open.part : null}
       onOpen={(part) => openAt(i, part)}
       onChange={(l) => setLine(i, l)}
-      onRemove={isAbility(lines[i]) ? () => (structure ? (setOpen(null), change([])) : drop(i)) : undefined}
+      onRemove={isAbility(it) ? () => (structure ? (setOpen(null), change([])) : drop(i)) : undefined}
       me={def}
       own={own}
     /></div>
@@ -771,7 +774,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
-          <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, UNDER_BOARD, open && isWay(lines[open.i]) && "prism-edge")}>
+          <section data-open={(open && ways.includes(open.i)) || undefined} className={cn(CARD, UNDER_BOARD, open && ways.includes(open.i) && "prism-edge")}>
             <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> {withHim ? "How it moves" : "Set how it moves"}</h2>
             <div className="divide-y [&>*]:py-1.5">
               {ways.map((i) => (
@@ -800,7 +803,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           </section>
         )}
 
-        {others.map(card)}
+        {!structure && ways.length > 0 && card(atBody, body, def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
+        {others.map((i) => card(i))}
 
         {!structure && (adding ? (
           <section className="space-y-2" id="ability-kinds">

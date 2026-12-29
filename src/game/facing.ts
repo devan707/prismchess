@@ -73,6 +73,10 @@ export const aroundWay = (way: number): Offset[] => AROUND[way];
  *  and 0 is exactly beside it. */
 export const aheadBy = (way: number, dr: number, dc: number): number => WAYS[way].dr * dr + WAYS[way].dc * dc;
 
+const WORDS = ["forward", "forward to the right", "right", "back to the right", "back", "back to the left", "left", "forward to the left"];
+/** A way in words, as the player of that color sees it. */
+export const wayWords = (way: number, color: Color): string => WORDS[(way - homeWay(color) + 8) % 8];
+
 /** By the signs of a step, rows first: the way it goes. */
 const BY_SIGNS = [5, 4, 3, 6, 0, 2, 7, 0, 1];
 /** The way a step this far goes, or the nearest of the eight. A Knight's jump is a slanted one. */

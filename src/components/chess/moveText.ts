@@ -1,11 +1,12 @@
 import type { Color, GameState, Move, Piece, PieceId } from "@/game/types";
 import { FILES } from "@/game/board";
+import { wayWords } from "@/game/facing";
 import { isPowerMove, POWERS, powerOfMove, type PowerAction } from "@/game/powers";
 
 const fileRank = (c: number, r: number) => `${FILES[c] ?? "?"}${r + 1}`;
 
 const stays = (m: Move) =>
-  !!m.from && !isPowerMove(m) && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured && !m.mate;
+  !!m.from && m.kind !== "rotate" && !isPowerMove(m) && m.from.c === m.to.c && m.from.r === m.to.r && !m.captured && !m.mate;
 const isShot = (m: Move) => m.kind === "dragonAttack" || m.kind === "archerShoot" || m.kind === "powerTake" || m.kind === "powerFire" || m.kind === "volley" || m.kind === "bite";
 /** What a power that takes nothing and brings nothing did, with the square it did it on. */
 const POWER_WORDS: Partial<Record<PowerAction, (to: string, piece: string) => string>> = {
@@ -23,7 +24,9 @@ export interface MoveLine {
   from: string;
   to: string;
   /** What it did there. All but `go` and `put` have a mark of their own on the board. */
-  did: "go" | "put" | "take" | "shoot" | "swap" | "raise" | "power";
+  did: "go" | "put" | "take" | "shoot" | "swap" | "raise" | "power" | "turn";
+  /** For one that turned: the way it faces now, by its number in facing.ts. */
+  way?: number;
   /** The pieces it did it to. */
   others: Piece[];
   /** What a pawn became. */
@@ -52,7 +55,10 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   let did: MoveLine["did"] = taken.length ? "take" : m.from ? "go" : "put";
   let others = taken;
   let what = from ? `${from} to ${to}` : `put on ${to}`;
-  if (m.kind === "bite") {
+  if (m.kind === "rotate") {
+    did = "turn";
+    what = `${from} turns to face ${wayWords(m.face!, mine)}`;
+  } else if (m.kind === "bite") {
     did = "power";
     what = `${from} turns ${name(m.captured!.id)} on ${to}${m.resurrectPieceId === m.captured!.id ? " to its side" : ` into ${name(m.resurrectPieceId!)}`}`;
   } else if (m.kind === "powerFire" || m.kind === "volley") {
@@ -118,6 +124,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
     ...(m.promotion ? { became: { id: m.promotion, color: mine } } : m.kind === "bite" ? { became: { id: m.resurrectPieceId!, color: mine } } : m.shapeshiftTo && state.registry[m.piece.id]?.special !== "shapeshifter" ? { became: { id: m.shapeshiftTo, color: mine } } : {}),
     ...(m.kind === "ep" ? { inPassing: true } : {}),
     ...(turned?.length ? { turned } : {}),
+    ...(did === "turn" ? { way: m.face } : {}),
     said: `${mine === "w" ? "White" : "Black"} ${name(m.piece.id)} ${what}`,
   };
 }

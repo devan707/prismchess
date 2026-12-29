@@ -1,7 +1,7 @@
 /** Says in words how a piece moves, worked out from its rules, for the few pieces that
  *  `pieceLines` in explain.ts has no exact words for. */
 import { compileOption } from "./customMovement";
-import { giftsInWords } from "./explain";
+import { facingInWords, giftsInWords } from "./explain";
 import type { Leap, MovementSpec, Offset, PieceDef } from "./types";
 
 const STRAIGHT = ["1,0", "0,1", "-1,0", "0,-1"];
@@ -119,6 +119,7 @@ export function describePiece(def: PieceDef): string {
     if (capture === null) said.push(move && `To move or capture: ${move}.`);
     else said.push(move && `To move only: ${move}.`, capture && `To capture only: ${capture}.`);
   }
+  said.push(...facingInWords(def));
   if (def.rangedCapture)
     said.push(
       `It can also capture without moving, on squares it shoots at: ${describeSpec(def.rangedCapture.spec, faces)}.`,

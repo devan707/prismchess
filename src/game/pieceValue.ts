@@ -8,8 +8,9 @@
  * search converts to centipawns by multiplying by 100.
  */
 import { compileOption, type MoveOption } from "./customMovement";
-import type { Color, GameState, PieceDef, PieceId } from "./types";
-import { abilitiesOf, aroundPlaces, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
+import { facesOf, turned, type Faces } from "./facing";
+import type { Color, GameState, Offset, PieceDef, PieceId } from "./types";
+import { abilitiesOf, aroundPlaces, everyWay, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -66,6 +67,19 @@ export const usesOf = (p: Power) =>
 const plain = (def: PieceDef): PieceDef => ({ ...def, power: undefined, abilities: undefined });
 /** What a piece is worth that an ability names. */
 const named = (def: PieceDef, id: PieceId) => (id === def.id ? estimatePiecePoints(plain(def)) : (FIXED_PIECE_POINTS[id] ?? 3));
+
+/** Whether it makes a difference which way a piece faces: something it does goes only some ways, or its
+ *  armor is in front. */
+export function facingMatters(def: PieceDef, faces: Faces = facesOf(def) ?? { how: "moved" }): boolean {
+  const list = abilitiesOf(def), by = faces.by === 2 ? 2 : 1;
+  if (list.some((p) => (p.does === "boost" && p.gain === "front" && p.whose === "self") || (p.dir && !["all", "any", ...(by === 2 ? ["orth", "diag"] : [])].includes(p.dir)))) return true;
+  const same = (all: Offset[]) => { const has = new Set(all.map((q) => `${q.dr},${q.dc}`)); return all.every((q) => { const t = turned(q, by); return has.has(`${t.dr},${t.dc}`); }); };
+  const specs = [...everyWay(def).map((o) => [`${o.kind} ${o.condition} ${JSON.stringify({ ...o.steps[0], direction: 0 })}`, compileOption(o).spec] as const), ...(def.rangedCapture ? [["shot", def.rangedCapture.spec] as const] : [])];
+  // Ways that do the same thing count together: four that each go straight one way are a Rook's.
+  const kinds = new Map<string, Offset[]>();
+  for (const [k, { leaps, slides }] of specs) for (const [what, all] of [["leaps", leaps], ["slides", slides]] as const) kinds.set(k + what, [...(kinds.get(k + what) ?? []), ...(all ?? [])]);
+  return ![...kinds.values()].every(same);
+}
 
 /** What a power adds to a piece's worth. */
 export function powerPoints(def: PieceDef): number {
@@ -140,6 +154,9 @@ export function estimatePiecePoints(def: PieceDef): number {
   }
   if (def.rangedCapture) est += 1.5;
   if (def.promotes?.length) est += 0.5;
+  const faces = facesOf(def);
+  // One that turns can point what it has where it's needed.
+  if (faces && facingMatters(def, faces)) est += faces.how === "turn" && faces.after ? 1 : 0.5;
   est += powerPoints(def);
   if (est < 0.5) est = 0.5;
   if (est > 14) est = 14;

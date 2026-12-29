@@ -7,6 +7,7 @@
  * way for a piece that was made before. Anything it can't say exactly is kept as it is.
  */
 import { compileOption, type MoveOption, type MoveStep, type RangedAttack, type StepDirAbs } from "./customMovement";
+import type { Faces } from "./facing";
 import { abilityInWords, aPiece, AROUND, count, list, pathInWords } from "./explain";
 import { ALL_BUILTIN_IDS, nameOfPiece, PIECE_LIBRARY } from "./pieces";
 import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, SELF, TOOK, type Power, type PowerReach } from "./powers";
@@ -14,7 +15,7 @@ import type { Hop, Offset, PieceDef, PieceId } from "./types";
 
 export type AbilityKind = "attack" | "change" | "place" | "magic" | "guard" | "again" | "team";
 export type StructureKind = "block" | "carry" | "flip" | "boost";
-export type LineKind = "own" | "path" | AbilityKind | StructureKind | "stand" | "fall" | "kept";
+export type LineKind = "own" | "path" | "body" | AbilityKind | StructureKind | "stand" | "fall" | "kept";
 export interface Line {
   k: LineKind;
   /** What each changeable word is set to. Pieces are their ids with commas between, and "" is any. */
@@ -54,7 +55,7 @@ export type Word = string | { part: string; words: string };
 export const MAX_WAYS = 10;
 export const ABILITY_KINDS: AbilityKind[] = ["attack", "change", "place", "magic", "guard", "again", "team"];
 export const STRUCTURE_KINDS: StructureKind[] = ["block", "carry", "flip", "boost"];
-export const isAbility = (l: Line) => l.k !== "own" && l.k !== "path" && l.k !== "stand" && l.k !== "fall";
+export const isAbility = (l: Line) => l.k !== "own" && l.k !== "path" && l.k !== "body" && l.k !== "stand" && l.k !== "fall";
 export const isWay = (l: Line) => l.k === "own" || l.k === "path";
 
 const o = (value: string, words: string, label: string, more?: boolean): Opt => ({ value, words, label, ...(more ? { more: true as const } : {}) });
@@ -245,6 +246,16 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
         o("any", "any time", "Any time"), o("first", "only on its first move", "Only its first move"), ...RESTS,
         ...(REST.test(v.when) && !RESTS.some((x) => x.value === v.when) ? [o(v.when, `every ${v.when} turns`, `Every ${v.when} turns`)] : []),
       ] },
+    })[part],
+  },
+  body: {
+    name: "Which way it faces", line: "", first: "how",
+    start: { how: "ahead", by: "any", when: "instead" },
+    say: (v) => ["It ", "how", ...(v.how === "turn" ? [". You can turn it ", "by", ", ", "when"] : []), v.how === "ahead" ? "." : ". Forward is the way it faces."],
+    part: (part, v): PartInfo | undefined => ({
+      how: { ask: "Which way does it face?", options: [o("ahead", "always faces the other side", "Always ahead"), o("moved", "faces the way it last moved", "The way it last moved"), o("turn", "faces the way you turn it", "You turn it")] },
+      by: v.how === "turn" ? { ask: "How far does it turn at once?", options: [o("any", "any way", "Any way"), o("2", "a quarter at a time", "A quarter"), o("1", "an eighth at a time", "An eighth")] } : undefined,
+      when: v.how === "turn" ? { ask: "When can it turn?", options: [o("instead", "instead of moving", "Instead of moving"), o("after", "after it moves, in the same turn", "After it moves")] } : undefined,
     })[part],
   },
   attack: {
@@ -635,8 +646,13 @@ export function powerFrom(l: Line): Power | undefined {
   }
 }
 
+/** How a piece turns, if it does. */
+const facesFrom = (l: Line | undefined): Faces | undefined =>
+  !l || l.v.how === "ahead" ? undefined : l.v.how === "moved" ? { how: "moved" } : { how: "turn", ...(l.v.by === "any" ? {} : { by: +l.v.by as 1 | 2 }), ...(l.v.when === "after" ? { after: true as const } : {}) };
+const bodyOf = ({ faces: f }: PieceDef): Line[] => (f ? [line("body", { how: f.how, ...(f.how === "turn" ? { by: f.by ? String(f.by) : "any", when: f.after ? "after" : "instead" } : {}) })] : []);
+
 /** The parts of a piece that its sentences decide. */
-export type Built = Pick<PieceDef, "options" | "rangedCapture" | "promotes" | "abilities" | "immobile" | "special" | "falls" | "turnsOnly" | "defaultReserve"> & { __rangedSource?: RangedAttack; __lines?: Line[] };
+export type Built = Pick<PieceDef, "options" | "rangedCapture" | "promotes" | "abilities" | "immobile" | "special" | "falls" | "turnsOnly" | "defaultReserve" | "faces"> & { __rangedSource?: RangedAttack; __lines?: Line[] };
 
 export function build(lines: Line[], structure: boolean): Built {
   const abilities = lines.flatMap((l) => powerFrom(l) ?? []).slice(0, MAX_ABILITIES);
@@ -656,11 +672,13 @@ export function build(lines: Line[], structure: boolean): Built {
     const [minDistance, maxDistance] = rangeOf(l.v.far);
     return stepDirs(l.v.dir).map((direction) => ({ direction, minDistance, maxDistance: maxDistance! }));
   });
+  const faces = facesFrom(lines.find((l) => l.k === "body"));
   const into = [...new Set(lines.flatMap((l) => (l.k === "change" && l.v.when === "end" ? ids(l.v.into) : [])))];
   return {
     options: lines.filter((l) => isWay(l) && !isResting(l)).flatMap(optionsFrom),
     ...(bands.length ? { rangedCapture: { spec: { leaps: shotSquares(bands) }, timing: "replace" as const }, __rangedSource: { enabled: true, timing: "replace" as const, options: bands } } : {}),
     ...(into.length ? { promotes: into } : {}),
+    ...(faces ? { faces } : {}),
     ...kept,
   };
 }
@@ -827,12 +845,13 @@ export function linesOf(def: PieceDef): { structure: boolean; lines: Line[] } {
     ...shotsFrom(def),
     ...abilities,
     ...(def.promotes?.length ? [line("change", { when: "end", into: def.promotes.join(",") })] : []),
+    ...bodyOf(def),
   ] };
 }
 const sound = (l: Line) => !!l && (l.k === "kept" ? !!knownPower(l.raw) : l.k === "path" ? Array.isArray(l.steps) : l.k in KIND) && !!l.v && typeof l.v === "object";
 /** Whether two sets of rules are the same, however they were written down. */
 export const sameRules = (a: Partial<PieceDef>, b: Partial<PieceDef>) => {
-  const key = (d: Partial<PieceDef>) => flat([d.options ?? [], d.rangedCapture?.spec.leaps?.map((q) => `${q.dr},${q.dc}`).sort(), d.promotes ?? [], abilitiesOf(d as PieceDef), !!d.immobile, d.special, d.falls, d.turnsOnly, d.defaultReserve]);
+  const key = (d: Partial<PieceDef>) => flat([d.options ?? [], d.rangedCapture?.spec.leaps?.map((q) => `${q.dr},${q.dc}`).sort(), d.promotes ?? [], abilitiesOf(d as PieceDef), !!d.immobile, d.special, d.falls, d.turnsOnly, d.defaultReserve, d.faces]);
   return key(a) === key(b);
 };
 

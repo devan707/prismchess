@@ -131,7 +131,10 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   const thud = lost.length ? captureSound(def) : undefined;
   let leaving: Exit | undefined;
 
-  if (move.kind === "powerTake") {
+  if (move.kind === "rotate") {
+    plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: 260 };
+    plan.sounds.push({ name: "move", delay: 120 });
+  } else if (move.kind === "powerTake") {
     // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
     const pick = def?.fx?.shot ? shotFx(def) : "lightning";
     const how = pickOr(FX[pick].exit);

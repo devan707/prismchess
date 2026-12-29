@@ -135,7 +135,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
     const state = start(def, put);
     return { state, from, marks: moveTargetsFrom(state, from), lit: [] };
   };
-  if (!l || isWay(l) || l.k === "stand" || l.k === "fall") {
+  if (!l || isWay(l) || l.k === "body" || l.k === "stand" || l.k === "fall") {
     // Only the moves: a way to move that's open is shown by itself.
     const only = movesOnly(l && isWay(l) ? { ...def, abilities: undefined, ...build([l], false) } : def);
     const from = startOf(only), show = (put: Put[]): Scene => { const state = start(only, put); return { state, from, marks: moveTargetsFrom(state, from), lit: [] }; };

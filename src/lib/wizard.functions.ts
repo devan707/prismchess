@@ -25,7 +25,7 @@ const WishIn = z.object({
 
 /** Everything he may answer with comes from the sentences themselves, and is checked again afterwards. */
 const rules = (pictures: string) => `You are the Wizard in a chess game where players make their own pieces. Turn the player's wish into a piece, using ONLY the sentences below.
-A piece is a character that moves, or a structure that doesn't. A character has one or more "own" or "path" lines (how it moves) and at most ${MAX_ABILITIES} abilities (attack, change, place, magic, team). A structure has exactly one of block, carry, flip or boost, and may have "stand" and "fall".
+A piece is a character that moves, or a structure that doesn't. A character has one or more "own" or "path" lines (how it moves) and at most ${MAX_ABILITIES} abilities (attack, change, place, magic, guard, again, team). It may also have one "body" line, which way it faces, and that isn't an ability. A structure has exactly one of block, carry, flip or boost, and may have "stand" and "fall".
 Pieces are named by id: ${pieceNames()}. "${SELF}" is the piece itself.
 Normal moves: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}.
 
@@ -58,6 +58,7 @@ Rules:
 - What is safe from the front is "guard". What takes or moves twice in one turn is "again". Checkers take with "jump" "take", a Cannon takes with "jump" "past", a Grasshopper goes with "jump" "hop". To push or throw away an enemy that stands beside it is "team" "throw" with "whose" "foes".
 - To have copies that can make copies too, set "with" to "yes".
 - To pull or drag one closer is "team" "pull".
+- "Rotate", "turn on the spot" and "face another way" are "body": "how" "turn" when the player turns it, "moved" when it faces the way it goes. Everything a piece does forward, back, left or right goes by the way it faces, and so does its armor. "Turn" that changes a piece's side is "magic". Add no "body" line when they say nothing about it.
 - "who", "into" and "what" name pieces only by the ids above, never by a picture. A piece that isn't there, such as "a car" when nobody made one here, can't be named: that part is done by "nothing".
 - "Every 3 turns it can move like a queen" is one more "own" line, {"far":"any","dir":"all","when":"3"}, beside the lines for how it always moves. Each such line counts as an ability.
 - At most ${MAX_ABILITIES} abilities. When a new one doesn't fit beside those it has, keep what it has, and the new one is done by "nothing". Never drop one that they didn't ask you to drop.

@@ -22,7 +22,8 @@ import { isChoice, moveFor } from "../src/game/choose";
 import { pieceLines } from "../src/game/explain";
 import { rulesProblem, withRules } from "../src/game/game-rules";
 import { reachOf } from "../src/components/pieces/reach";
-import { allLegalMoves, applyMoveToState, inCheck } from "../src/game/moves";
+import { WAYS } from "../src/game/facing";
+import { allLegalMoves, applyMoveToState, inCheck, TURN } from "../src/game/moves";
 import { getPiecePoints } from "../src/game/pieceValue";
 import { isPowerMove, SELF } from "../src/game/powers";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
@@ -63,6 +64,8 @@ function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): L
 /** One of everything that an ability can be: each first word of each sentence. */
 const EVERY: [name: string, make: () => Line][] = [
   ["rests", () => { const l = pick([...Object.values(START_WAYS).flat(), anyLine("own", { when: "3" })]); return { ...l, v: { ...l.v, when: pick(["2", "2", "3", "0", "x2"]) } }; }],
+  ["faces the way it moved", () => line("body", { how: "moved" })],
+  ["is turned", () => anyLine("body", { how: "turn" })],
   ...ABILITY_KINDS.flatMap((k): [string, () => Line][] => {
     const { first } = KIND[k], start = line(k);
     if (k === "place") return [["new", { from: "new" }], ["several", { from: "new", far: "each" }], ["lost", { from: "lost" }], ["left", { when: "hit" }], ["left, several", { when: "hit", far: "each" }]].map(([n, v]) => [`place ${n}`, () => anyLine(k, v as Line["v"])]);
@@ -73,13 +76,13 @@ const EVERY: [name: string, make: () => Line][] = [
 const piece = (id: string, lines: Line[], structure = false): PieceDef | null => {
   if (problemWith(lines, structure)) return null;
   const { __lines: _l, __rangedSource: _r, ...rules } = build(lines, structure) as ReturnType<typeof build> & { __lines?: unknown; __rangedSource?: unknown };
-  return { id, name: id.slice(2), description: "", emoji: "o", ...rules, ...(rnd() < 0.3 && !structure ? { facesForward: true } : {}) } as PieceDef;
+  return { id, name: id.slice(2), description: "", emoji: "o", ...rules, ...(!structure && (rules.faces || rnd() < 0.3) ? { facesForward: true } : {}) } as PieceDef;
 };
 /** Null for what no piece can have together, such as two things that happen when it's taken. */
 function made(id: string, has: (() => Line)[]): PieceDef | null {
   for (let tries = 0; tries < 60; tries++) {
     const ways = rnd() < 0.5 ? pick(Object.values(START_WAYS)) : [anyLine("own"), ...(rnd() < 0.4 ? [anyLine("own")] : [])];
-    const more = has.map((f) => f()), lines = [...ways, ...more.filter(isWay), ...more.filter((l) => !isWay(l))];
+    const more = has.map((f) => f()), lines = [...ways, ...more.filter(isWay), ...more.filter((l) => !isWay(l)), ...(rnd() < 0.4 ? [anyLine("body")] : [])];
     if (abilityCount(lines) > 3) continue;
     const def = piece(id, lines);
     if (def) return def;
@@ -170,6 +173,10 @@ function play(design: Design, plies: number): void {
 
     // Eight of them each time, or the boards with a thousand would take all day.
     for (const m of legal.length > 8 ? Array.from({ length: 8 }, () => pick(legal)) : legal) {
+      if (m.kind === "rotate") {
+        const { dr, dc } = WAYS[m.face!], got = moveFor(s, m.from!, { r: m.to.r + dr, c: m.to.c + dc }, TURN);
+        if (!got || isChoice(got) || got.face !== m.face) throw new Error(`can't be turned: ${JSON.stringify(m)}`);
+      }
       if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "bite", "jumpTake"].includes(m.kind))) continue;
       const made = m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo), power = isPowerMove(m) ? m.ability ?? 0 : undefined;
       for (const to of [m.to, ...(m.more ?? [])]) {
@@ -194,6 +201,12 @@ function play(design: Design, plies: number): void {
     s.board.forEach((row, r) => row.forEach((was, c) => {
       const q = `${r},${c}`, now = next.board[r][c];
       if (who(was) !== who(now) && !may.has(q) && !turned.has(q)) throw new Error(`${q} changed from ${who(was)} to ${who(now)} after ${JSON.stringify(done)}`);
+    }));
+    // Only the piece that moves turns.
+    const turner = s.board[m.from?.r ?? -1]?.[m.from?.c ?? -1];
+    if (m.kind !== "rotate" && !done.turned) s.board.forEach((row, r) => row.forEach((was, c) => {
+      const now = next.board[r][c];
+      if (was && now && was !== turner && who(was) === who(now) && !may.has(`${r},${c}`) && was.face !== now.face) throw new Error(`${r},${c} turned after ${JSON.stringify(done)}`);
     }));
     if (!paired && count(next) !== count(s) - went(s, done) + came(done)) throw new Error(`${count(s)} pieces, ${went(s, done)} taken and ${came(done)} new, but now ${count(next)} after ${JSON.stringify(done)}\n${changes(s, next)}`);
 

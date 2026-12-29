@@ -31,6 +31,7 @@ function choiceKey(m: Move): string {
     sq(m.rookFrom),
     (m.juggTo ?? []).map(sq).join(";"),
     m.ability ?? "",
+    m.kind === "rotate" ? m.face : "",
   ].join("|");
 }
 

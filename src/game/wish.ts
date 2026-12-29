@@ -35,7 +35,7 @@ export interface Spell {
 
 /** Every sentence and every choice, written out from the sentences themselves so it can't go stale. */
 export function vocabulary(): string {
-  const kinds = ["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"] as const;
+  const kinds = ["own", "body", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"] as const;
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
@@ -83,7 +83,7 @@ export function undone(raw: unknown): string | undefined {
 }
 export const pieceNames = () => ["K", ...BRINGABLE].map((id) => `${id} ${PIECE_LIBRARY[id].name}`).join(", ");
 
-const KINDS = new Set<string>(["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"]);
+const KINDS = new Set<string>(["own", "body", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"]);
 /** Sentences the rules know, from an answer that may hold anything. */
 /** `was` is the piece it changes: the player's own pieces it names already may stay in it. `also` are
  *  the other new pieces of the same game, by the names he gave them. */
@@ -114,7 +114,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const nobody = unknown;
   // Nothing goes off when it's taken yet, and leaving something behind isn't that.
   if (/\b(explo|blow|blast|deton)/i.test(undone(r.parts) ?? "")) lines = lines.filter((l) => l.v.when !== "hit");
-  lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
+  lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || l.k === "body" || (ABILITY_KINDS as string[]).includes(l.k)));
   lines = whole(lines, structure);
   // One that only takes would hardly ever move, and nobody asks for that.
   if (!structure && lines.filter(isWay).every((l) => l.v.does === "take")) lines = lines.map((l) => (isWay(l) ? { ...l, v: { ...l.v, does: "both" } } : l));
@@ -144,7 +144,7 @@ function whole(lines: Line[], structure: boolean): Line[] {
   const ways = lines.filter(isWay).filter((l, i, all) => all.findIndex((x) => JSON.stringify([x.k, x.v, x.steps]) === JSON.stringify([l.k, l.v, l.steps])) === i).slice(0, MAX_WAYS);
   // A way that rests takes the room of an ability.
   let room = MAX_ABILITIES;
-  const kept = [...ways, ...lines.filter(isAbility)].filter((l) => (!isAbility(l) && !isResting(l)) || room-- > 0);
+  const kept = [...ways, ...lines.filter(isAbility), ...lines.filter((l) => l.k === "body" && l.v.how !== "ahead").slice(0, 1)].filter((l) => (!isAbility(l) && !isResting(l)) || room-- > 0);
   return kept.some(isWay) ? kept : [...START_WAYS.K, ...kept];
 }
 
@@ -368,8 +368,18 @@ export function readWish(text: string, was?: Was): Spell | null {
   const [resting, does] = restingIn(called ? t.slice(called[0].length - 1) : t);
   const said = waysIn(does), ways = said.length ? said : called && !resting.length ? LIKE.filter(([r, id]) => id !== "K" && r.test(called[1])).slice(0, 1).flatMap(([, id]) => START_WAYS[id]) : [];
   const lines = abilitiesIn(does).filter((l) => !(l.k === "attack" && said.some((w) => w.v.does === "take")) && !(l.k === "change" && l.v.who === "taken" && said.some((w) => w.v.does === "take")));
-  if (!said.length && !lines.length && !resting.length) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
-  return { name, structure: false, lines: whole([...(ways.length ? ways : START_WAYS.K), ...resting, ...lines], false), missing };
+  const body = bodyIn(t);
+  if (!said.length && !lines.length && !resting.length && !body) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
+  return { name, structure: false, lines: whole([...(ways.length ? ways : START_WAYS.K), ...resting, ...lines, ...(body ? [body] : [])], false), missing };
+}
+
+/** Which way it faces, when a wish says something about that. */
+function bodyIn(t: string): Line | undefined {
+  const moved = /\bfac(?:es|ing) (?:the (?:way|direction)|where|wherever) (?:it|he|she) (?:last |just )?(?:mov|go|went|walk)/.test(t);
+  const turns = /\b(?:rotat(?:e|es|ing)|(?:can|to) (?:turn|spin)(?: (?:it|him|her)(?:self)?)?(?: around| left| right| in place| on the spot|(?= (?:instead|after|a quarter|an eighth|90|45)))|turns? (?:in place|on the spot|around on its square))\b/.test(t);
+  if (/\b(?:always faces?|can'?t (?:turn|rotate)|(?:doesn'?t|never|no) (?:turns?|rotat\w*))\b/.test(t) && !moved) return line("body");
+  if (moved) return line("body", { how: "moved" });
+  return turns ? line("body", { how: "turn", by: /\b(?:quarter|90)\b/.test(t) ? "2" : /\b(?:eighth|45)\b/.test(t) ? "1" : "any", when: /\bafter (?:it|he|she)? ?mov/.test(t) ? "after" : "instead" }) : undefined;
 }
 
 /** Every ability in a wish. "…and" can join two of them, or belong to one. */
@@ -412,6 +422,8 @@ function change(t: string, was: Was, name: string | undefined, missing: string |
     return { ...same, lines: whole([does, ...lines.filter((l) => !isAbility(l))], true), missing };
   }
   const [resting, left] = off ? [[], t] : restingIn(t);
+  const body = bodyIn(t);
+  if (body) return { ...same, lines: whole([...lines.filter((l) => l.k !== "body"), body], false), missing };
   const found = abilitiesIn(left), ways = waysIn(left);
   if (off) {
     const l = found[0], i = lastOf(lines, (x) => isAbility(x) && (!l || (x.k === l.k && (l.k !== "magic" || x.v.does === l.v.does))));
@@ -420,11 +432,11 @@ function change(t: string, was: Was, name: string | undefined, missing: string |
   let done = false;
   if (ways.length) {
     const more = /\b(also|too|as well|add|and)\b/.test(t);
-    lines = [...(more ? lines.filter(isWay) : []), ...ways, ...lines.filter(isAbility)];
+    lines = [...(more ? lines.filter(isWay) : []), ...ways, ...lines.filter((l) => !isWay(l))];
     done = true;
   }
   if (resting.length) {
-    lines = [...lines.filter(isWay).filter((l) => !resting.some((r) => JSON.stringify({ ...r.v, when: "" }) === JSON.stringify({ ...l.v, when: "" }) && isResting(l))), ...resting, ...lines.filter(isAbility)];
+    lines = [...lines.filter(isWay).filter((l) => !resting.some((r) => JSON.stringify({ ...r.v, when: "" }) === JSON.stringify({ ...l.v, when: "" }) && isResting(l))), ...resting, ...lines.filter((l) => !isWay(l))];
     done = true;
   }
   const often = resting.length ? undefined : restIn(t);

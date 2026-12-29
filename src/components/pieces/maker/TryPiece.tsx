@@ -48,6 +48,7 @@ export function TryPiece({ def, onClose, back }: { def: PieceDef; onClose: () =>
   const line = tool ? (tool === "off" ? "Tap a piece to take it off." : `Tap a square to put a Pawn there.`)
     : step ?? (!mine ? "It's gone. Start again to try once more."
       : buttonsOf(def).length ? "Tap your piece. Its abilities are the buttons under the board."
+      : def.faces?.how === "turn" && !def.faces.after ? "Tap your piece, then a square, or Turn under the board."
       : def.immobile ? "It stays where it is. Move the pieces around it."
       : abilitiesOf(def).length || def.rangedCapture ? "Tap your piece, then a square." : "Tap your piece, then a square. The other side stands still.");
   const waiting = Object.values(state.reserves.w).some((n) => n > 0);

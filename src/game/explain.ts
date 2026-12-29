@@ -1,6 +1,7 @@
 /** The rules in plain words, worked out from the pieces themselves. Nobody writes
  *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
+import { facesOf } from "./facing";
 import { crowned, movesPer } from "./game-rules";
 import { allLegalMoves, isTrebuchet, promotionOptionsFor, takes } from "./moves";
 import { isShaped } from "./squares";
@@ -454,7 +455,16 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (joined.some((w) => w.dirs && !w.jumps && !w.exact && !w.hop && !w.each && w.far !== 1))
     lines.push(joined.some((w) => w.jumps || w.hop || w.each || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
-  return [...lines, ...shots, ...gifts.filter((l) => !own.includes(l)), ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
+  return [...lines, ...facingInWords(def), ...shots, ...gifts.filter((l) => !own.includes(l)), ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
+}
+
+/** Which way it faces, when that isn't always the other side. */
+export function facingInWords(def: PieceDef): string[] {
+  const f = facesOf(def);
+  if (!f) return [];
+  const far = f.by === 2 ? "a quarter of the way round" : f.by === 1 ? "an eighth of the way round" : "any way";
+  return [f.how === "moved" ? "It faces the way it last moved. Forward is wherever it faces."
+    : `${f.after ? "After it moves, you can turn it" : "Instead of moving, you can turn it"} ${far}. Forward is wherever it faces.`];
 }
 
 /** What any piece does, one idea on a line: ours as we wrote it, a player's worked out from its moves. */

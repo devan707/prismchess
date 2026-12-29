@@ -6,12 +6,14 @@ import type { GameState, Move, MoveTarget, Piece, PieceId, Square } from "@/game
 import { PieceGlyph } from "./PieceGlyph";
 import { JuggernautGlyph } from "./JuggernautGlyph";
 import { juggernautPose } from "./juggernautPose";
-import { EndTurn, PieceState, PowerSign, PowerSwitch, readyButtons } from "./Power";
+import { FacingArc, TurnButtons, TurnMark } from "./Facing";
+import { EndTurn, PieceState, PowerSign, PowerSwitch, readyButtons, TurnButton } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { FILES, findRoyals } from "@/game/board";
+import { facesOf, wayOf, WAYS } from "@/game/facing";
 import { lookAt } from "@/game/look";
-import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, tooLate } from "@/game/moves";
+import { inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
 import { abilitiesOf, isAction, POWERS, type Action } from "@/game/powers";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
@@ -129,17 +131,27 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   // An ability that comes in the same turn as a move: which one it is, while the turn waits for it.
   // Going again is a move like any other.
   const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 && abilitiesOf(state.registry[state.board[state.pendingHand.r]?.[state.pendingHand.c]?.id ?? ""])[state.pendingUse!]?.does !== "again" ? state.pendingUse! : null;
+  // The ways the piece in hand can be turned right now, and whether they're on the board to tap.
+  const canTurn = useMemo(() => {
+    const p = selected && state.board[selected.r]?.[selected.c], ph = state.pendingHand;
+    if (!p || disabled || looking || p.color !== humanColor || p.color !== state.turn || (ph && (ph.r !== selected.r || ph.c !== selected.c))) return [];
+    return rotationsFrom(state, selected).map((m) => m.face!);
+  }, [state, selected, disabled, looking, humanColor]);
+  const turning = canTurn.length > 0 && (powerOn === TURN || (!!state.pendingHand && state.pendingUse === TURN));
+  const besideIt = (way: number): Square => ({ r: selected!.r + WAYS[way].dr, c: selected!.c + WAYS[way].dc });
+  const turnBy = new Map(turning ? canTurn.map((way) => [squareKey(besideIt(way)), way]) : []);
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
     (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? [])].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
   const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
-    () => (usesNow !== null ? marksFor(legalMovesFrom(state, state.pendingHand!).filter((m) => m.kind !== "handPass"))
+    () => (powerOn === TURN ? [] : usesNow !== null ? marksFor(legalMovesFrom(state, state.pendingHand!).filter((m) => m.kind !== "handPass" && m.kind !== "rotate"))
       : powerOn !== null && selected ? marksFor(powerMovesFrom(state, selected, powerOn)) : []),
     [powerOn, usesNow, selected, state],
   );
   const abilityOf = (sq: Square | null, i: number | null) => (sq && i !== null ? abilitiesOf(registry[state.board[sq.r]?.[sq.c]?.id ?? ""])[i] as Action | undefined : undefined);
   const pickPower = (i: number) => {
     if (powerOn !== null) { toast.dismiss(POWER); setPowerOn(null); return; }
+    if (i === TURN) { toast.message("Tap the way it should face.", { id: POWER }); setPowerOn(TURN); return; }
     const moves = powerMovesFrom(state, selected!, i);
     const { ask, none, on } = POWERS[abilityOf(selected, i)!.does];
     // Nothing to tap when the only question is what it turns into.
@@ -320,7 +332,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const sayStep = () => {
     saidStep.current = true;
     const use = abilityOf(pendingHand, usesNow);
-    toast.message(use && isAction(use) ? `${POWERS[use.does].ask.replace(/\.$/, "")}, or end your turn.`
+    toast.message(turning ? "Tap the way it should face, or end your turn." : use && isAction(use) ? `${POWERS[use.does].ask.replace(/\.$/, "")}, or end your turn.`
       : staying ? "Make your second move, or tap the same square to stay." : "Make your second move.", { id: SECOND_STEP });
   };
   const latestSay = useRef(sayStep);
@@ -350,11 +362,15 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const squareOf = (from: Square, i: number, sq: Square) =>
     POWERS[abilityOf(from, i)!.does].on === "around" && targetKindBySquare.has(squareKey(sq)) ? from : sq;
 
+  const turnIt = (to: Square) => { if (onMove(selected!, to, TURN)) { toast.dismiss(POWER); setSelected(null); } };
   const handleSquareClick = (sq: Square) => {
     if (disabled) {
       if (looksOnly) look(sq);
       return;
     }
+    if (turnBy.has(squareKey(sq))) { turnIt(sq); return; }
+    // Anywhere else puts its moves back, and turns nothing.
+    if (powerOn === TURN) { setPowerOn(null); toast.dismiss(POWER); return; }
     if (looked) {
       // Picked before it was their turn. This first tap only picks.
       setLooked(null);
@@ -568,6 +584,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
               {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
               {markerKind === "bring" && <MoveMark kind="bring" />}
+              {piece && facesOf(def) && <FacingArc way={wayOf(piece, def)} turned={turned} />}
+              {turnBy.has(squareKey(sq)) && <TurnMark way={turnBy.get(squareKey(sq))!} turned={turned} />}
               {piece && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}
               {piece && <PieceState piece={piece} />}
               {isDropTarget && (
@@ -643,11 +661,13 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
       <FxLayer under runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} />
     </div>
   );
+  const turnButtons = turning ? <TurnButtons ways={canTurn.filter((way) => { const q = besideIt(way); return !real(q.r, q.c); })} color={humanColor} turned={turned} onTurn={(way) => turnIt(besideIt(way))} />
+    : canTurn.length > 0 ? <TurnButton onPick={() => pickPower(TURN)} /> : null;
   return (
     <div className="relative w-full board-width">
       {grid}
-      {abilities.length > 0 && <PowerSwitch abilities={abilities} on={powerOn} onPick={pickPower} />}
-      {owesStep && usesNow !== null && <EndTurn onEnd={() => { if (onMove(pendingHand!, pendingHand!)) setSelected(null); }} />}
+      {!owesStep && (abilities.length > 0 || canTurn.length > 0) && <PowerSwitch abilities={abilities} on={powerOn} onPick={pickPower} turns={turnButtons} />}
+      {owesStep && (usesNow !== null || canTurn.length > 0) && <EndTurn turns={turnButtons} onEnd={() => { if (onMove(pendingHand!, pendingHand!)) setSelected(null); }} />}
       <FxLayer runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} onDone={fx.done} />
     </div>
   );

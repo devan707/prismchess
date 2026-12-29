@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "@/components/chess/MoveMarks";
 import { PieceState } from "@/components/chess/Power";
+import { FacingArc, TurnMark } from "@/components/chess/Facing";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
+import { facesOf, turnsTo, wayOf, WAYS } from "@/game/facing";
 import type { Line } from "@/game/sentences";
 import { at, sceneFor, TRY_SIZE as SMALLEST } from "@/game/tryout";
 import type { PieceDef } from "@/game/types";
@@ -16,6 +18,9 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
   const TRY_SIZE = scene?.state.rows ?? SMALLEST, LIST = Array.from({ length: TRY_SIZE }, (_, i) => i);
   const marks = new Map(scene?.marks.map((m) => [at(m.square), m]));
   const lit = new Set(scene?.lit.map(at));
+  // How it's turned, while that's what they're setting.
+  const spun = open !== null && (lines[open]?.k ?? "body") === "body" && def.faces?.how === "turn" && scene?.from
+    ? new Map(turnsTo(def.faces, 0).map((way) => [`${scene.from!.r + WAYS[way].dr},${scene.from!.c + WAYS[way].dc}`, way])) : undefined;
   const prism = scene?.state.board.flatMap((row, r) => row.flatMap((p, c) => (p && scene.state.registry[p.id]?.special === "prism" ? [{ r, c }] : []))) ?? [];
   return (
     <div
@@ -25,7 +30,7 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
       style={{ gridTemplateColumns: `repeat(${TRY_SIZE}, minmax(0, 1fr))`, containerType: "inline-size" }}
     >
       {[...LIST].reverse().map((r) => LIST.map((c) => {
-        const p = scene?.state.board[r][c], m = marks.get(`${r},${c}`), me = scene?.from?.r === r && scene.from.c === c;
+        const p = scene?.state.board[r][c], turn = spun?.get(`${r},${c}`), m = turn === undefined ? marks.get(`${r},${c}`) : undefined, me = scene?.from?.r === r && scene.from.c === c;
         return (
           <div key={`${r}-${c}`} className="relative flex items-center justify-center" style={{ ...squareStyle(theme, (r + c) % 2 === 1), fontSize: `${60 / TRY_SIZE}cqw` }}>
             {(me || lit.has(`${r},${c}`)) && <span aria-hidden className="absolute inset-0" style={{ background: "var(--color-board-highlight)" }} />}
@@ -35,6 +40,8 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
               ? <ShootMark hit={m.kind === "rangedCapture"} walks={m.walks} className={`absolute z-[2] ${m.kind === "rangedCapture" ? "h-[92%] w-[92%]" : m.walks ? "h-[56%] w-[56%]" : "h-[46%] w-[46%]"}`} />
               : <MoveMark kind={m.kind === "power" || m.kind === "raise" ? "swap" : m.kind === "castle" ? "attack" : m.kind} />)}
             {p && <span className="absolute inset-0 z-[3] flex items-center justify-center"><PieceGlyph piece={p} def={scene!.state.registry[p.id]} /></span>}
+            {p && facesOf(scene!.state.registry[p.id]) && <FacingArc way={wayOf(p, scene!.state.registry[p.id])} />}
+            {turn !== undefined && <TurnMark way={turn} />}
             {p && <PieceState piece={p} />}
           </div>
         );
