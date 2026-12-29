@@ -22,6 +22,7 @@ import { openShareMine, useSocial } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
+import { GameWizard } from "@/components/make/GameWizard";
 import { NewBoards } from "@/components/make/NewBoards";
 import { Templates } from "@/components/make/Templates";
 import { startOf } from "@/lib/playable";
@@ -177,6 +178,8 @@ function Create() {
             </Link>
           </div>
         </section>
+
+        <GameWizard />
 
         <NewBoards />
 

@@ -9,7 +9,8 @@ import { PieceById } from "@/components/chess/PieceGlyph";
 import { AttackFxPicker } from "@/components/fx/AttackFxPicker";
 import { PieceSounds } from "@/components/fx/PieceSounds";
 import { ChevronDown, Pencil, Play, Plus, Sparkles } from "@/components/icons";
-import { CHOICES, LookPicker } from "@/components/looks/LookPicker";
+import { LookPicker } from "@/components/looks/LookPicker";
+import { lookFor } from "@/components/looks/look-for";
 import { FullScreen } from "@/components/make/FullScreen";
 import { EmojiFinder } from "@/components/pieces/EmojiFinder";
 import { ask } from "@/components/ui/ask";
@@ -36,7 +37,7 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { count, inChest, SHARDS } from "@/lib/shards";
+import { count, inChest, notNow, SHARDS } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { castSpell, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
@@ -97,16 +98,6 @@ const STILL_LOOKS: Record<StructureKind, PieceLook> = {
 /** "Draw it made of glass" is about its picture, not about what it does. */
 const DRAW = /^(?!.*\b(?:enem\w*|closer|towards?|squares?|turns?)\b)\s*(?:please\s+)?(?:can you\s+)?(?:draw|paint|sketch)\s+(?:me\s+)?(?:it\b\s*(?:as\b)?|a picture of|this\b)?/i;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** A look from the gallery that fits what it's called. */
-function lookFor(name: string | undefined): PieceLook | undefined {
-  if (!name) return undefined;
-  const words = name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2).map((w) => w.replace(/s$/, ""));
-  const all = CHOICES.map((c) => ({ c, has: c.name.toLowerCase().split(/[^a-z]+/).map((w) => w.replace(/s$/, "")) }));
-  const whole = all.find((x) => x.c.name.toLowerCase() === name.toLowerCase());
-  // The last word says what it is: a fire spider is a spider.
-  return (whole ?? words.reverse().map((w) => all.find((x) => x.has.includes(w))).find(Boolean))?.c.look;
-}
 
 /** The form, filled in with what was left unsaved the last time. */
 export function PieceBuilderForm(props: Props) {
@@ -362,7 +353,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
         } catch { /* The plain reader has a go. */ }
         spell ??= readWish(text, was);
       }
-      const until = not === "resting" ? "The Wizard is resting until tomorrow" : not && (visitor || !community ? "The community chest is empty until Monday" : `The Wizard takes ${SHARDS.ask} shards, and your chest fills up tomorrow`);
+      const until = notNow(not, visitor, community);
       if (!spell && until) {
         setSaid({ you: text, title: until, line: begun ? "You can still change it yourself. Tap any word." : "You can still build it yourself, just above." });
         return;
@@ -559,7 +550,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   const startHeading = (
     <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
   );
-  const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one is free.")
+  const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one needs no account.")
     : chest ? `An ask takes ${SHARDS.ask} of your ${count(inChest(chest))} shards.` : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (

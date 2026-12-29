@@ -55,8 +55,44 @@ export function layoutTemplate(p: UserPreset): Template {
   };
 }
 
+/** A game the Wizard made starts from itself: its page needs what he first answered, for as long as the game is on this device. */
+export interface OwnBase { name: string; about?: string; design: Design }
+const BASE = "make-base:", OWN = "wizard:", KEEP = 40;
+export const isOwn = (id: string) => id.startsWith(OWN);
+
+/** The new template's id, or null when the device has no room left. */
+export function keepOwn(base: OwnBase, now = Date.now()): string | null {
+  const id = OWN + now.toString(36).padStart(9, "0");
+  try {
+    localStorage.setItem(BASE + id, JSON.stringify(base));
+    // The oldest go, unless one is still being worked on.
+    const all = Object.keys(localStorage).filter((k) => k.startsWith(BASE)).sort().reverse();
+    for (const k of all.slice(KEEP)) if (!localStorage.getItem("make:" + k.slice(BASE.length))) localStorage.removeItem(k);
+    return id;
+  } catch {
+    try { localStorage.removeItem(BASE + id); } catch { /* private mode */ }
+    return null;
+  }
+}
+export function ownBase(id: string): OwnBase | null {
+  try {
+    const b = JSON.parse(localStorage.getItem(BASE + id) ?? "null") as OwnBase | null;
+    return b && Array.isArray(b.design?.placements) ? b : null;
+  } catch {
+    return null;
+  }
+}
+export function dropOwn(id: string) {
+  try { localStorage.removeItem(BASE + id); } catch { /* private mode */ }
+}
+function ownTemplate(id: string): Template | null {
+  const b = ownBase(id);
+  return b && { id, name: b.name, line: b.about ?? "The Wizard made it.", rows: b.design.rows, cols: b.design.cols, build: () => structuredClone(b.design) };
+}
+
 export function findTemplate(id: string | undefined, layouts: UserPreset[] = []): Template | null {
   if (!id) return null;
+  if (isOwn(id)) return ownTemplate(id);
   return TEMPLATES.find((t) => t.id === id) ?? layouts.map(layoutTemplate).find((t) => t.id === id) ?? null;
 }
 

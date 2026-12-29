@@ -256,6 +256,13 @@ test("somebody who played the yard begins The Escape's practice with one tap les
   expect(first.knew.length).toBeLessThanOrEqual(first.say.length);
 });
 
+test("the hero has no armor in The Escape and The Road, finds it at the end of the campfire, and wears it after that", () => {
+  const page = readFileSync(new URL("../src/quests/frame/page.ts", import.meta.url), "utf8");
+  expect(page).toContain('const UNARMORED = ["the-escape", "the-road"];');
+  for (const f of ["hero", "hero-sword", "tale-campfire-8-camp"]) expect(existsSync(new URL(`../src/quests/frame/img/${f}.webp`, import.meta.url))).toBe(true);
+  expect(TALES.campfire.cards.at(-1)).toEqual({ pic: "camp", lines: [["princess", "My father's camp."], ["warrior", "Nobody came back for this."]] });
+});
+
 test("the campfire doesn't tell the film from the beginning over", () => {
   const said = JSON.stringify(TALES.campfire.cards);
   expect(said).not.toMatch(/made day and night|dragon stole|begin-video/);

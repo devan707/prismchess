@@ -1,0 +1,88 @@
+import { expect, test } from "bun:test";
+import { buildDefaultDesign } from "../src/game/design";
+import { checkGame, gameAsAnswer, gameProblem, gameVocabulary, STOCK, type GameSpell } from "../src/game/game-wish";
+import { GAME_IDEAS } from "../src/game/game-ideas";
+import { TEMPLATES } from "../src/game/templates";
+import { isStandardChess } from "../src/game/standard";
+
+const P8 = Array(8).fill("P"), BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
+const game = (over: object) => ({ name: "Test", about: "A test.", size: [8, 8], rows: [BACK, P8], black: null, beside: null, gone: null, pieces: [], missing: null, ...over });
+const fine = (x: GameSpell | string): GameSpell => { if (typeof x === "string") throw new Error(x); return x; };
+
+test("normal chess comes out as normal chess", () => {
+  expect(isStandardChess(fine(checkGame(game({}))).design)).toBe(true);
+});
+
+test("Black mirrors White, and can have an army of its own", () => {
+  const d = fine(checkGame(game({ black: [["Q", "Q", "Q", "Q", "K", "Q", "Q", "Q"], P8] }))).design;
+  expect(d.placements.filter((p) => p.color === "b" && p.pieceId === "Q")).toHaveLength(7);
+  expect(d.placements.find((p) => p.color === "b" && p.pieceId === "K")).toMatchObject({ r: 7, c: 4 });
+});
+
+test("a new piece is made from sentences, with an id of its own", () => {
+  const pieces = [{ id: "n1", name: "Spider", structure: false, lines: [{ k: "own", v: { far: "1", dir: "all" } }, { k: "magic", v: { does: "freeze", far: "near", often: "5" } }] }];
+  const { design } = fine(checkGame(game({ rows: [["n1", "N", "B", "Q", "K", "B", "N", "n1"], P8], pieces })));
+  const [d] = design.customPieces;
+  expect(d.id).toMatch(/^u:/);
+  expect(d.name).toBe("Spider");
+  expect(d.abilities?.[0].does).toBe("freeze");
+  expect(design.placements.filter((p) => p.pieceId === d.id)).toHaveLength(4);
+  // Read again somewhere else, it's the same game.
+  expect(checkGame(game({ rows: [["n1", "N", "B", "Q", "K", "B", "N", "n1"], P8], pieces }))).toEqual(fine(checkGame(game({ rows: [["n1", "N", "B", "Q", "K", "B", "N", "n1"], P8], pieces }))));
+});
+
+test("a change keeps the pieces that were there, with their pictures", () => {
+  const first = fine(checkGame(game({ rows: [["n1", "N", "B", "Q", "K", "B", "N", "n1"], P8], pieces: [{ id: "n1", name: "Spider", structure: false, lines: [{ k: "own", v: {} }] }] }))).design;
+  first.customPieces[0].imageUrl = "https://x.test/a.png";
+  const id = first.customPieces[0].id, now = gameAsAnswer(first, "Test");
+  now.rows[0][1] = id;
+  const again = fine(checkGame({ ...now, pieces: [{ id, name: "Big Spider" }] }, first)).design;
+  expect(again.customPieces).toHaveLength(1);
+  expect(again.customPieces[0]).toMatchObject({ id, name: "Big Spider", imageUrl: "https://x.test/a.png" });
+  const other = fine(checkGame({ ...now, pieces: [{ id, name: "Spider", structure: false, lines: [{ k: "own", v: { far: "2" } }] }] }, first)).design;
+  expect(other.customPieces[0].imageUrl).toBe("https://x.test/a.png");
+  expect(other.customPieces[0].options).not.toEqual(first.customPieces[0].options);
+});
+
+test("what can't be played is turned down, with the reason", () => {
+  const no = (over: object) => { const x = checkGame(game(over)); expect(typeof x).toBe("string"); return x as string; };
+  expect(no({ rows: [["R", "N", "B", "Q", "B", "N", "R", "R"], P8] })).toContain("royal");
+  expect(no({ rows: [BACK.slice(0, 7), P8] })).toContain("8 wide");
+  expect(no({ rows: [BACK, P8, P8, P8, P8] })).toContain("same squares");
+  expect(no({ rows: [["Q9", ...BACK.slice(1)], P8] })).toContain("Q9");
+  expect(no({ size: [6, 9] })).toContain("wider");
+  expect(no({ size: [40, 8] })).toContain("16");
+  // Nothing between the queens and the other king.
+  expect(no({ rows: [["", "", "", "Q", "K", "", "", ""]], black: [["", "", "", "K", "", "", "", ""]] })).toContain("attack");
+  for (const x of [null, 5, "x", {}, { size: "big" }, { size: [8, 8] }, { size: [8, 8], rows: "R" }, { size: [8, 8], rows: [[null]] }]) expect(typeof checkGame(x)).toBe("string");
+});
+
+test("squares can be cut out, and pieces can wait beside the board", () => {
+  const { design } = fine(checkGame(game({ gone: [[4, 4], [4, 5], [5, 4], [5, 5], [1, 1], [99, 1]], beside: { X: 3, K: 1, zz: 2 } })));
+  expect(design.squares).toHaveLength(4);
+  expect(design.reserves).toEqual({ w: { X: 3 }, b: { X: 3 } });
+});
+
+test("every game we have can be said in his format and read back the same", () => {
+  const plain = (d: ReturnType<typeof buildDefaultDesign>) => d.placements.map((p) => `${p.r},${p.c},${p.color},${p.pieceId}`).sort();
+  for (const t of TEMPLATES) {
+    const d = t.build(), again = checkGame(gameAsAnswer(d, t.name), d);
+    if (typeof again === "string") { expect(gameProblem(d)).toBe(again); continue; }
+    expect(plain(again.design)).toEqual(plain(d));
+  }
+});
+
+test("every idea on the page makes a game that can be played", () => {
+  expect(GAME_IDEAS.length).toBeGreaterThanOrEqual(6);
+  for (const i of GAME_IDEAS) {
+    const g = fine(checkGame(i.answer));
+    expect(g.missing).toBeUndefined();
+    expect(g.name.length).toBeLessThan(30);
+  }
+});
+
+test("he's told about every piece he can use", () => {
+  const all = gameVocabulary();
+  for (const id of STOCK) expect(all).toContain(`\n${id} `);
+  expect(all.length).toBeLessThan(20_000);
+});

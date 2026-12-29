@@ -7,6 +7,7 @@ import pieces from "./pieces.json";
 import games from "./games.json";
 // @ts-ignore Made from reader.ts when the copy is built.
 import read from "./reader.js";
+import readGame from "./games-reader.js";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -198,6 +199,12 @@ globalThis.fetch = Object.assign(async (input: any, init?: any) => {
     const b = Buffer.from(await Bun.file(`${import.meta.dir}/drawn/${n}.webp`).arrayBuffer()).toString("base64");
     return Response.json({ choices: [{ message: { images: [{ image_url: { url: `data:image/webp;base64,${b}` } }] } }] });
   }
+  if (String(init?.body ?? "").includes("The player's wish for a game: ")) {
+    const asked = (JSON.parse(String(init!.body)).messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").pop()?.content;
+    const answer = readGame(typeof asked === "string" ? asked : (asked as { text?: string }[]).map((p) => p.text ?? "").join(""));
+    await new Promise((r) => setTimeout(r, 2500));
+    return Response.json({ id: "x", object: "chat.completion", created: 1, model: "test", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
+  }
   if (String(init?.body ?? "").includes("The player's wish: ")) {
     const asked = (JSON.parse(String(init.body)).messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").pop()?.content;
     const answer = read(typeof asked === "string" ? asked : (asked as { text?: string }[]).map((p) => p.text ?? "").join(""));
@@ -263,6 +270,8 @@ const END = "/try?g=end";
 const MAKER = (g: string) => `/players?as=1&to=/try?maker=${g}`;
 const STEPS: Array<[string, string, string]> = [
   ["/players?as=out&to=/try?maker=new", "1. A visitor meets the Wizard", "No account. Type a wish and tap Make it. Then tap anything on your piece, and sign up with Google or any email."],
+  ["/players?as=out&to=/try?maker=games", "1b. A visitor and a whole game", "No account. Scroll down to the Wizard on Create, tap an idea and Make it."],
+  ["/players?as=1&to=/try?maker=games", "1c. Your own game by the Wizard", "You have an account. Ask for a game, then tell him what to change."],
   ["/chest?set=new", "2. Your own chest", "You have an account. Tap the chest at the top. An ask takes 4 shards, a drawing 80."],
   ["/chest?set=tomorrow", "3. The next day", "The chest from step 2, filled back up."],
   ["/chest?set=raid", "4. After winning Dungeon Raid", "Extra shards for Medium and Hard."],
@@ -299,6 +308,7 @@ async function google(u: URL): Promise<Response> {
 // Every tap starts over: the piece that's open in the maker is this one, or none.
 const maker = (g: string) => {
   if (g === "game") return begin(pieces.game as unknown as Ready);
+  if (g === "games") return page(`<p>One moment…</p><script>localStorage.setItem("pc:emailAsk","yes");for(const k of Object.keys(localStorage))if(/^(make:|make-base:|wizard-tried|piece-then)/.test(k))localStorage.removeItem(k);location.replace("/create")</script>`);
   const d = (pieces.drafts as Record<string, unknown>)[g];
   return page(`<p>One moment…</p><script>localStorage.setItem("pc:emailAsk","yes");indexedDB.deleteDatabase("prism-drawings");${d ? `localStorage.setItem("piece-draft:new",JSON.stringify(${safe(d)}))` : 'localStorage.removeItem("piece-draft:new")'};location.replace("/pieces/new")</script>`);
 };
