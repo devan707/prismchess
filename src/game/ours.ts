@@ -3,6 +3,7 @@
  * do: tests/our-pieces.test.ts compares them on random boards.
  */
 import type { MoveStep, StepDirRel } from "./customMovement";
+import { PIECE_LIBRARY } from "./pieces";
 import { FAR_END, line, START_WAYS, type Line } from "./sentences";
 
 /** Three steps of one square each, round corners. Only the last one can take. */
@@ -25,3 +26,11 @@ export const OUR_LINES: Record<string, () => Line[]> = {
   E: () => [line("own", { far: "L" }), TWINS()],
   V: () => [line("own", { far: "any", dir: "orth" }), TWINS()],
 };
+
+/** The one of ours that a wish wants something like: "like your Archer", "a copy of the Juggernaut". A wizard or a
+ *  dragon by itself is only what a piece is called. */
+export function oursIn(text: string): string | undefined {
+  const names = Object.keys(OUR_LINES).map((id) => [id, PIECE_LIBRARY[id].name.toLowerCase()] as const);
+  const said = text.toLowerCase().replace(/[’]/g, "'");
+  return names.find(([, name]) => new RegExp(`\\b(?:like|similar to|same as|based on|copy of|version of|our|your)(?: (?:an?|the|your|our|that|prism chess'?s?))? ${name.replace(/ (?:pawn)$/, "(?: pawn)?")}s?\\b`).test(said))?.[0];
+}

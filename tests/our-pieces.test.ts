@@ -10,7 +10,8 @@ import { PIECE_LIBRARY } from "../src/game/pieces";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
 import { build, line, linesOf, plainLine, problemWith, setPart, waysFrom } from "../src/game/sentences";
 import { pieceLines } from "../src/game/explain";
-import { OUR_LINES } from "../src/game/ours";
+import { makePiece } from "../src/lib/wizard-make";
+import { OUR_LINES, oursIn } from "../src/game/ours";
 import type { Design, GameState, PieceDef, Square } from "../src/game/types";
 import type { Line } from "../src/game/sentences";
 
@@ -261,4 +262,18 @@ for (const id of Object.keys(OUR_LINES)) test(`a new piece that starts as our ${
     for (const turn of ["w", "b"] as const) { const [a, b] = [after(id, turn), after("u:Me", turn)]; expect(b).toEqual(a); same += a.length; }
   }
   expect(same).toBeGreaterThan(40);
+});
+
+test("the Wizard hears what one of ours does when a wish names it", async () => {
+  expect(oursIn("a piece like your Archer, but it can't shoot backwards")).toBe("A");
+  expect(oursIn("Something similar to the Juggernaut that can turn")).toBe("J");
+  expect(oursIn("a copy of the Twin Towers with bishop moves")).toBe("V");
+  // By itself it's only what a piece is called.
+  expect(oursIn("a wizard that freezes enemies")).toBeUndefined();
+  expect(oursIn("a dragon that moves like a queen")).toBeUndefined();
+  const asked: string[] = [], lines = [line("own"), line("attack", { dir: "diag", far: "2-3" })];
+  const made = await makePiece({ text: "a piece like your Archer that can't jump" }, async (p) => { asked.push(p); return { lines, parts: [["like your Archer that can't jump", "lines"]] }; }, null);
+  expect(asked[0]).toStartWith('The Archer of this game is: [{"k":"own"');
+  expect(asked[0]).toContain('The player\'s wish: "a piece like your Archer that can\'t jump"');
+  expect(made!.made.spell!.lines).toHaveLength(2);
 });

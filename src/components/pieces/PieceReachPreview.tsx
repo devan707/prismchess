@@ -3,9 +3,9 @@ import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
 import { FirstMoveMark, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
 import { squareStyle, useLooks } from "@/looks/context";
+import { cn } from "@/lib/utils";
 import { often } from "@/game/explain";
 import { dashesOf } from "@/game/powers";
-import { cn } from "@/lib/utils";
 import { footprint, reachOf, sizeFor, type Slide } from "./reach";
 
 interface Props {
@@ -141,11 +141,8 @@ const NO_OPTIONS: MoveOption[] = [];
 function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" | "width"> & { least: number; tiny?: boolean }) {
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? NO_OPTIONS;
-  // Ways it can only go now and then are marked, and the key says how often.
-  const { resting, rest } = useMemo(() => {
-    const dashes = options ? [] : dashesOf(def);
-    return { resting: dashes.flatMap(({ p }) => p.options!), rest: new Set(dashes.map(({ p }) => often(p))) };
-  }, [def, options]);
+  // Ways it can only go now and then.
+  const resting = useMemo(() => (options ? NO_OPTIONS : dashesOf(def).flatMap(({ p }) => p.options!)), [def, options]);
   const special = useMemo(() => specsForSpecial(def), [def]);
   const effRanged: MovementSpec | undefined =
     rangedSpec ?? def?.rangedCapture?.spec ?? special?.ranged;
@@ -159,11 +156,11 @@ function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" 
     const body = footprint(def);
     const at = (most: number) => {
       const size = sizeFor([...[...effOptions, ...resting].map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, most, tiny);
-      return { size, center: Math.floor(size / 2), body, rest, ...reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size, def) };
+      return { size, center: Math.floor(size / 2), body, ...reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size, def) };
     };
     const small = tiny ? at(TINY) : undefined;
     return small && small.map.size + small.shots.size > 0 ? small : at(LARGEST);
-  }, [def, effOptions, resting, rest, legacyMovement, legacyCapture, effRanged, least, tiny]);
+  }, [def, effOptions, resting, legacyMovement, legacyCapture, effRanged, least, tiny]);
 }
 
 /** The lines a piece slides along: off the edge where it goes on past the picture, else to the middle
@@ -230,7 +227,9 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
 }
 
 export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, width = 220 }: Props) {
-  const { size, center, body, map, shots, slides, conditional, rests, rest, error } = useReach({ def, options, rangedSpec, least });
+  const { size, center, body, map, shots, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
+  // The key says how often it can go the ways that rest.
+  const rest = new Set((options ? [] : dashesOf(def)).map(({ p }) => often(p)));
   const { board: theme } = useLooks();
   const used = new Set<string>([...map.values(), ...(shots.size ? ["shoot"] : [])]);
 
@@ -290,7 +289,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, w
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
           )}
           {rests.size > 0 && (
-            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c: string) => c.toUpperCase())}</li>
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c) => c.toUpperCase())}</li>
           )}
         </ul>
       )}
