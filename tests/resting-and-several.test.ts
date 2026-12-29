@@ -302,3 +302,13 @@ describe("carrying", () => {
     expect(vocabulary()).toContain("all of them");
   });
 });
+
+test("the Wizard can add a second ability to a piece with a way that rests", () => {
+  const was = [{ k: "own", v: { does: "both", far: "L" } }, { k: "own", v: { does: "both", far: "any", dir: "all", when: "3" } }, { k: "place", v: { when: "hit", far: "each", dir: "orth", what: "P" } }];
+  const all = { k: "team", v: { then: "along", who: "", many: "all", room: "near" } };
+  const s = checkSpell({ lines: [...was, all] })!;
+  expect(s.missing).toBeUndefined();
+  expect(s.lines.map((l) => l.k)).toEqual(["own", "own", "place", "team"]);
+  // It has its three now, so a fourth doesn't go in.
+  expect(checkSpell({ lines: [...was, all, { k: "guard", v: {} }] })!.lines).toHaveLength(4);
+});

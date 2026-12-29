@@ -54,3 +54,8 @@ test("every reward sound has its file", () => {
   expect(names).toHaveLength(8);
   for (const n of names) expect(existsSync(`src/assets/sfx/${n}.mp3`)).toBe(true);
 });
+
+test("what somebody keeps of a gift goes into their own chest, on the same screen", () => {
+  const news = { ...noNews("me"), gift: { everybody: 2250, light: 2250 }, won: [{ what: "gift:1", shards: 2250 }], size: 150 };
+  expect(shardsLine(news)).toEqual({ got: 2250, why: "For your gift to the community chest. They stay until you use them." });
+});

@@ -140,11 +140,11 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   if (!structure && lines.filter(isWay).every((l) => l.v.does === "take")) lines = lines.map((l) => (isWay(l) ? { ...l, v: { ...l.v, does: "both" } } : l));
   // Two that can't go together: the first stays, and the player hears about the other one.
   let lost: Line | undefined;
-  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.reduce<Line[]>((all, l) => {
-    if (isWay(l) || !problemWith([...all, l], false)) return [...all, l];
+  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.filter((l) => !isWay(l)).reduce<Line[]>((all, l) => {
+    if (!problemWith([...all, l], false)) return [...all, l];
     lost ??= l;
     return all;
-  }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
+  }, lines.filter(isWay));
   if (problemWith(lines, structure)) return null;
   // With no room for one more he sometimes takes out one that nobody asked him to take out.
   const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter((l) => isAbility(l) || isResting(l));
@@ -429,7 +429,9 @@ export const withAsks = (s: Spell, text: string): Spell => {
 function change(t: string, was: Was, name: string | undefined, missing: string | undefined): Spell | null {
   let lines = was.lines;
   const same = { name: name ?? undefined, structure: was.structure };
-  const off = /\b(remove|delete|without|take (away|off)|get rid of|no more|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b/.test(t);
+  // "Without room", "drop them off", "don't leave anyone behind": nothing goes unless they name the ability, or only say "drop it".
+  const less = t.match(/\b(?:without|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b([^.,;]*)/)?.[1];
+  const off = /\b(remove|delete|take (away|off)|get rid of|no more)\b/.test(t) || (less !== undefined && (!!abilitiesIn(less).length || /^\s*(?:it|that|this|the ability)?\s*$/.test(less)));
   if (was.structure) {
     const does = stillIn(t);
     if (!does) return name ? { ...same, lines } : missing ? { ...same, lines, missing } : null;
