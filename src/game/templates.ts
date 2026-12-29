@@ -4,6 +4,7 @@ import { canCastle } from "./castling";
 import { buildUserPresetPlacements, loadCustomPieces, type UserPreset } from "./design";
 import { BUILTIN_GAMES } from "./library";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
+import { waysToWin } from "./explain";
 import { rulesFor, withRules } from "./game-rules";
 import { STANDARD_ID } from "./standard";
 import type { Design, PieceDef, PieceId } from "./types";
@@ -263,12 +264,15 @@ const the = (name: string) => (/^the /i.test(name) ? name : `the ${name}`);
 export function describeGame(template: Pick<Template, "name">, design: Design, base: Design): string {
   const changed = slotsOf(design, base).filter((s) => s.was.length > 0);
   const same = design.placements.length === base.placements.length;
-  if (!changed.length) return same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
+  // What this game does differently comes first: it's what a new player has to know.
+  const played = design.rules ? waysToWin(design).join(" ") : "";
+  if (!changed.length) return played ? `${template.name} with its own rules. ${played}` : same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
   const parts = changed.map((s) => `${the(s.def.name)} in place of ${several(s.was.map((d) => the(d.name)))}`);
   return [
     `${template.name}, with ${several(parts)}.`,
     lostCastling(design, base) ? "There is no castling." : "",
     changed.some(lostPromotion) ? "What stands in for the pawns doesn't promote." : "",
+    played,
   ].filter(Boolean).join(" ");
 }
 

@@ -14,6 +14,8 @@ export interface GameAnswer {
   tall?: number;
   /** Beside the board, for each side. */
   beside?: Record<PieceId, number>;
+  /** Rules that change, the way he writes them. The others stay. */
+  rules?: Record<string, unknown>;
   /** A change to one piece of the game's own. */
   piece?: PieceId;
   change?: Answer;
@@ -23,11 +25,11 @@ export interface GameAnswer {
 export type GameAsk = Ask<GameAnswer>;
 
 export const GAME_ASK_WORDS = `"asks": what you'd ask them back, at most 3, the most important first, or []. Only what they left open and what really changes the game. Each is
-  {"q": a short question, "answers": [2 to 4 of {"say": one to four words, and what it changes in your answer above: nothing for how it is now, or "swap": {"id on the board": "id that stands there instead"}, or "tall": number of rows, or "beside": {id: how many each side puts down}, "about": the game in one or two sentences once it's like this}], "pick": index of the one you'd choose, which is how you made it}`;
+  {"q": a short question, "answers": [2 to 4 of {"say": one to four words, and what it changes in your answer above: nothing for how it is now, or "swap": {"id on the board": "id that stands there instead"}, or "tall": number of rows, or "beside": {id: how many each side puts down}, or "rules": {the ones that change, null for one that goes away}, "about": the game in one or two sentences once it's like this}], "pick": index of the one you'd choose, which is how you made it}`;
 
 /** The game with this answer in it, or why it can't be. */
 export function gameAnswered(design: Design, name: string, about: string | undefined, a: GameAnswer): { design: Design; about?: string } | string {
-  if (!a.swap && !a.tall && !a.beside && !a.change) return { design, about: a.about ?? about };
+  if (!a.swap && !a.tall && !a.beside && !a.change && !a.rules) return { design, about: a.about ?? about };
   let from = design;
   if (a.change) {
     const def = design.customPieces.find((d) => d.id === a.piece);
@@ -42,11 +44,12 @@ export function gameAnswered(design: Design, name: string, about: string | undef
   const swap = (rows: string[][] | null) => rows && rows.map((r) => r.map((x) => a.swap?.[x] ?? x));
   const got = checkGame({
     ...raw, rows: swap(raw.rows), black: swap(raw.black), size: [a.tall ?? raw.size[0], raw.size[1]],
+    ...(a.rules ? { rules: { ...raw.rules, ...a.rules } } : {}),
     ...(a.beside ? { beside: { ...raw.beside, ...a.beside }, ...("besideBlack" in raw ? { besideBlack: { ...raw.besideBlack, ...a.beside } } : {}) } : {}),
   }, from);
   if (typeof got === "string") return got;
   // Looks and pictures of what's there stay as they are.
-  return { design: got.design, about: a.about ?? (a.swap ? undefined : about) };
+  return { design: got.design, about: a.about ?? (a.swap || a.rules ? undefined : about) };
 }
 
 /** The questions in his answer that make sense for this game. `ids` are the names he gave to new pieces. */
@@ -66,15 +69,16 @@ export function gameAsksFrom(raw: unknown, design: Design, ids: Map<string, Piec
     if (!honest(a.q, missing)) return [];
     let still = 0;
     const answers = a.answers.flatMap((y): GameAnswer[] => {
-      const b = y as { say?: unknown; swap?: unknown; tall?: unknown; beside?: unknown; about?: unknown } | null;
+      const b = y as { say?: unknown; swap?: unknown; tall?: unknown; beside?: unknown; rules?: unknown; about?: unknown } | null;
       if (typeof b?.say !== "string" || !b.say.trim()) return [];
       const swap = pairs(b.swap, (v) => real(String(v))), beside = pairs(b.beside, (v) => (Number(v) >= 0 && Number(v) <= 16 ? Math.floor(Number(v)) : undefined));
       const about = typeof b.about === "string" ? honest(b.about.trim().slice(0, 300), missing) : undefined;
       const tall = Number.isInteger(b.tall) && (b.tall as number) !== design.rows ? (b.tall as number) : undefined;
       // An answer that was to change something we can't change isn't offered as if it did nothing.
       if ((b.swap && (!swap || !Object.keys(swap).some((id) => stood.has(id)))) || (b.beside && !beside)) return [];
-      if (!swap && !beside && !tall && still++) return [];
-      return [{ say: b.say.trim().slice(0, 40), ...(swap ? { swap } : {}), ...(beside ? { beside } : {}), ...(tall ? { tall } : {}), ...(about ? { about } : {}) }];
+      const rules = b.rules && typeof b.rules === "object" && !Array.isArray(b.rules) && Object.keys(b.rules).length ? (b.rules as Record<string, unknown>) : undefined;
+      if (!swap && !beside && !tall && !rules && still++) return [];
+      return [{ say: b.say.trim().slice(0, 40), ...(swap ? { swap } : {}), ...(beside ? { beside } : {}), ...(tall ? { tall } : {}), ...(rules ? { rules } : {}), ...(about ? { about } : {}) }];
     }).slice(0, 4);
     const pick = Math.round(Number(a.pick));
     return answers.length > 1 ? [{ q: a.q.trim().slice(0, 90), pick: pick >= 0 && pick < answers.length ? pick : 0, answers }] : [];
