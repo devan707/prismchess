@@ -1,33 +1,52 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { broughtBy, CHESTS, chestFor, chestOfSize, GIFT, readAmount } from "../src/lib/gifts";
+import { broughtBy, CHESTS, chestFor, chestOfSize, GIFT, isKeep, lightFor, LIGHTS, readAmount, shardsFor, SPLITS } from "../src/lib/gifts";
 import { aboutGift, checkoutFor, formOf, giftMode, signedByStripe, startCheckout, stopWeekly, stripeNotice, weeklyState, type Db } from "../src/lib/gifts.server";
+import { POINTS } from "../src/lib/levels";
 import { SHARDS } from "../src/lib/shards";
 
-const sql = readFileSync("supabase/migrations/20261230010000_giving.sql", "utf8");
+const first = readFileSync("supabase/migrations/20261230010000_giving.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20261230021000_giving_slider.sql", "utf8");
 
 test("the game and the database agree on what a gift brings", () => {
-  const sizes = [...sql.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
+  const sizes = [...first.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
   expect(sizes).toEqual(CHESTS.slice(1).map((c) => [c.from, c.holds] as [number, number]).reverse());
-  expect(sql).toContain(`ELSE ${SHARDS.chest} END\n$$`);
-  expect(sql).toContain(`(_cents / ${GIFT.chestful * 100}) * (CASE WHEN _weekly IS NULL THEN 1 ELSE ${GIFT.weekly} END)`);
-  expect(sql).toContain(`cents integer NOT NULL CHECK (cents >= ${GIFT.least * 100})`);
-  // A cent is a shard, so what's paid in cents goes in as it is.
-  expect(GIFT.perDollar).toBe(100);
+  expect(first).toContain(`ELSE ${SHARDS.chest} END\n$$`);
+  expect(first).toContain(`cents integer NOT NULL CHECK (cents >= ${GIFT.least * 100})`);
+  const [, rates, least] = /_cents \* CASE (.*) ELSE (\d+) END \/ 100/.exec(sql)!;
+  const steps = [...rates.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);
+  for (let d: number = GIFT.least; d <= GIFT.most; d++) expect(shardsFor(d)).toBe(d * (steps.find(([from]) => d >= from)?.[1] ?? +least));
+  expect(sql).toContain(`_keep NOT IN (${SPLITS.map((s) => s.keep).sort().join(", ")})`);
+  expect(sql).toContain(`HAVING sum(n.shards) >= ${LIGHTS[0].from}`);
+  expect(sql).toContain(`light_of(_user) >= ${LIGHTS[0].from}`);
+  expect(sql).toContain(`'given', ${POINTS.give} *`);
+});
+
+test("points for games and talking are counted as before", () => {
+  const body = (s: string) => /FUNCTION public\.point_sources[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(s)![1].replace(/,\s*'given'.*/, ")").replace(/\s+/g, "").replace(/\)+$/, "");
+  expect(body(sql)).toBe(body(readFileSync("supabase/migrations/20261227060000_levels_and_badges.sql", "utf8")));
 });
 
 test("what's shown before paying", () => {
-  expect(broughtBy(5, "once")).toMatchObject({ everybody: 500, chestfuls: 1, bonus: 100, grows: false });
-  expect(broughtBy(15, "once")).toMatchObject({ everybody: 1500, chestfuls: 3, bonus: 450, grows: true });
-  expect(broughtBy(25, "once")).toMatchObject({ bonus: 1250 });
-  expect(broughtBy(50, "once")).toMatchObject({ bonus: 5000 });
-  // Twice as much for a week, and one more when it starts.
-  expect(broughtBy(5, "weekly")).toMatchObject({ chestfuls: 3, bonus: 300 });
-  expect(broughtBy(5, "weekly", 0, false)).toMatchObject({ chestfuls: 2, bonus: 200 });
-  // What they gave before counts.
-  expect(broughtBy(5, "once", 10)).toMatchObject({ bonus: 150, grows: true });
-  expect(broughtBy(7, "once")).toMatchObject({ everybody: 700, chestfuls: 1 });
+  expect(GIFT.picks.map(shardsFor)).toEqual([1000, 4500, 8750, 20000]);
+  expect(broughtBy(15, 80)).toMatchObject({ mine: 3600, everybody: 900, grows: true, light: 1, brighter: true });
+  expect(broughtBy(15, 50)).toMatchObject({ mine: 2250, everybody: 2250, light: 1 });
+  expect(broughtBy(15, 20)).toMatchObject({ mine: 900, everybody: 3600, light: 2 });
+  expect(broughtBy(5, 80)).toMatchObject({ mine: 800, everybody: 200, grows: false, light: 0, brighter: false });
+  // Between two steps it goes by the lower one, and every split is whole shards.
+  expect(broughtBy(24, 50)).toMatchObject({ all: 7200 });
+  for (let d: number = GIFT.least; d <= GIFT.most; d++) for (const { keep } of SPLITS) {
+    const b = broughtBy(d, keep);
+    expect(Number.isInteger(b.mine) && Number.isInteger(b.everybody) && b.mine + b.everybody === b.all).toBe(true);
+    if (d > GIFT.least) expect(b.all).toBeGreaterThan(shardsFor(d - 1));
+  }
+  // What they gave before counts, for the chest and for the light.
+  expect(broughtBy(5, 50, 10, 2600)).toMatchObject({ grows: true, light: 2, brighter: true });
+  expect([0, 499, 500, 2999, 3000, 24999, 25000].map(lightFor)).toEqual([0, 0, 1, 1, 2, 2, 3]);
+  // One payment of $50 can't buy the full light.
+  expect(broughtBy(50, 20).light).toBe(2);
+  expect([80, 50, 20, 100, 0, "50", null].map(isKeep)).toEqual([true, true, true, false, false, false, false]);
   expect(chestFor(49).id).toBe("gold");
   expect(chestOfSize(100).id).toBe("wood");
   expect(chestOfSize(500).id).toBe("crystal");
@@ -39,7 +58,8 @@ test("an amount somebody types", () => {
 });
 
 test("only the server can touch gifts, and every change says which row", () => {
-  for (const [, name] of sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)) expect(sql).toContain(`'${name}(`);
+  for (const [, name] of first.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)) expect(first).toContain(`'${name}(`);
+  for (const [, name] of sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)) expect(sql.includes(`'${name}(`) || sql.includes(`REVOKE ALL ON FUNCTION public.${name}(`)).toBe(true);
   for (const [, table] of sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.(\w+)/g)) {
     expect(sql).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY`);
     expect(sql).toContain(`REVOKE ALL ON public.${table} FROM anon, authenticated`);
@@ -55,7 +75,7 @@ test("nothing on a page calls it a donation", () => {
 
 // ── A stand-in for Stripe ────────────────────────────────────────────────
 const USER = "00000000-0000-4000-8000-00000000000a", GIFT_ID = "10000000-0000-4000-8000-00000000000a", SECRET = "whsec_test";
-const about = { prism: "gift", gift: GIFT_ID, user: USER, cents: "1500", name: "yes" };
+const about = { prism: "gift", gift: GIFT_ID, user: USER, cents: "1500", name: "yes", keep: "20" };
 let things: Record<string, unknown> = {};
 let asked: { method: string; path: string; body: string; once: string | null; key: string | null; version: string | null }[] = [];
 const service = Bun.serve({
@@ -114,13 +134,13 @@ test("a paid gift counts by what Stripe answers, not by what the notice says", a
   things["checkout/sessions/cs_1"] = { id: "cs_1", mode: "payment", payment_status: "paid", payment_intent: "pi_1", livemode: false, metadata: about };
   things["payment_intents/pi_1"] = paidIntent;
   expect((await notice("checkout.session.completed", { id: "cs_1", mode: "payment", metadata: { ...about, cents: "50000" } })).status).toBe(200);
-  expect(calls[0]).toEqual(["take_gift", { _id: GIFT_ID, _user: USER, _payment: "cs_1", _charge: "pi_1", _weekly: null, _starts: false, _cents: 1500, _live: false, _show: true }]);
+  expect(calls[0]).toEqual(["take_gift", { _id: GIFT_ID, _user: USER, _payment: "cs_1", _charge: "pi_1", _weekly: null, _starts: false, _cents: 1500, _live: false, _show: true, _keep: 20 }]);
   expect(calls[1]).toEqual(["settle_gift", { _charge: "pi_1", _back: 0, _all: 1500 }]);
 });
 
 test("what isn't paid, isn't ours or isn't from this mode counts for nothing", async () => {
   const s = { id: "cs_1", mode: "payment", payment_status: "paid", payment_intent: "pi_1", livemode: false, metadata: about };
-  for (const no of [{ ...s, payment_status: "unpaid" }, { ...s, metadata: {} }, { ...s, metadata: { ...about, prism: "other" } }, { ...s, metadata: { ...about, cents: "100" } }, { ...s, metadata: { ...about, user: "me" } }]) {
+  for (const no of [{ ...s, payment_status: "unpaid" }, { ...s, metadata: {} }, { ...s, metadata: { ...about, prism: "other" } }, { ...s, metadata: { ...about, cents: "100" } }, { ...s, metadata: { ...about, user: "me" } }, { ...s, metadata: { ...about, keep: "100" } }]) {
     things["checkout/sessions/cs_1"] = no;
     expect((await notice("checkout.session.completed", { id: "cs_1", mode: "payment" })).status).toBe(200);
   }
@@ -208,18 +228,19 @@ test("stopping one, also when Stripe has stopped it already", async () => {
   expect(calls[0][1]).toMatchObject({ _state: "ended" });
 });
 
-const start = { id: GIFT_ID, user: USER, email: "a@example.com", dollars: 15, often: "once" as const, name: false, site: "https://www.prismchess.app" };
+const start = { id: GIFT_ID, user: USER, email: "a@example.com", dollars: 15, often: "once" as const, keep: 50 as const, name: false, site: "https://www.prismchess.app" };
 test("what the payment page is asked for", () => {
   const once = Object.fromEntries(formOf(checkoutFor(start)));
   expect(once).toMatchObject({
     mode: "payment", "line_items[0][price_data][unit_amount]": "1500", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][tax_behavior]": "inclusive",
-    "line_items[0][price_data][product_data][tax_code]": "txcd_10105001", "managed_payments[enabled]": "true", "metadata[cents]": "1500", "metadata[name]": "no",
+    "line_items[0][price_data][product_data][tax_code]": "txcd_10105001", "managed_payments[enabled]": "true", "metadata[cents]": "1500", "metadata[name]": "no", "metadata[keep]": "50",
+    "line_items[0][price_data][product_data][description]": "2,250 shards for you and 2,250 for everyone",
     success_url: `https://www.prismchess.app/give?thanks=${GIFT_ID}`, cancel_url: "https://www.prismchess.app/give",
   });
   expect(Object.keys(once).some((k) => k.includes("recurring") || k.startsWith("subscription_data"))).toBe(false);
   const weekly = Object.fromEntries(formOf(checkoutFor({ ...start, often: "weekly" })));
   expect(weekly).toMatchObject({ mode: "subscription", "line_items[0][price_data][recurring][interval]": "week", "subscription_data[metadata][gift]": GIFT_ID });
-  expect(aboutGift(Object.fromEntries(Object.entries(weekly).flatMap(([k, v]) => { const m = /^subscription_data\[metadata\]\[(\w+)\]$/.exec(k); return m ? [[m[1], v]] : []; })))).toEqual({ gift: GIFT_ID, user: USER, cents: 1500, name: false });
+  expect(aboutGift(Object.fromEntries(Object.entries(weekly).flatMap(([k, v]) => { const m = /^subscription_data\[metadata\]\[(\w+)\]$/.exec(k); return m ? [[m[1], v]] : []; })))).toEqual({ gift: GIFT_ID, user: USER, cents: 1500, name: false, keep: 50 });
   expect(JSON.stringify(once) + JSON.stringify(weekly)).not.toMatch(/donat/i);
 });
 
