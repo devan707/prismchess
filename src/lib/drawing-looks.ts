@@ -57,11 +57,11 @@ export const twinOf = (url: string) => mark(url, "of");
 export const withMarks = (url: string, marks: Record<string, string>) =>
   url.replace(/;base64,/, `${Object.entries(marks).map(([k, v]) => `;${k}=${v}`).join("")};base64,`);
 
-/** What there is to pick from: every picture once, and a White one together with its Black one. */
+/** What there is to pick from: every picture once, and a White one together with each of its Black ones. */
 export function drawnChoices(made: string[]): { url: string; black?: string }[] {
   const blacks = made.filter((u) => drawnAs(u) === "black");
-  return made.filter((u) => drawnAs(u) !== "black").map((url) => {
-    const seal = sealOf(url), black = seal ? blacks.find((b) => twinOf(b) === seal) : undefined;
-    return { url, ...(black ? { black } : {}) };
+  return made.filter((u) => drawnAs(u) !== "black").flatMap((url) => {
+    const seal = sealOf(url), twins = seal ? blacks.filter((b) => twinOf(b) === seal) : [];
+    return twins.length ? twins.map((black) => ({ url, black })) : [{ url }];
   });
 }

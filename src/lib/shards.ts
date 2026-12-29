@@ -56,6 +56,8 @@ const CAME: Record<string, string> = {
 
 /** When he got it wrong: free tries to put it right for each ask, and in a day. */
 export const FIXES = { each: 2, day: 6 } as const;
+/** The same for a picture: one free redraw for each that's paid for. In the database it's in 20261230040000_free_redraw.sql. */
+export const REDRAWS = { each: 1, day: 3 } as const;
 
 export interface Chest {
   /** Today's shards, and how many it fills back up to. */

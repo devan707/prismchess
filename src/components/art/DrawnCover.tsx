@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import comicUrl from "@/assets/covers/comic.webp";
@@ -11,10 +11,11 @@ import { Sparkles } from "@/components/icons";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { Shards } from "@/components/levels/Shards";
+import { NotWhatIMeant } from "@/components/pieces/maker/NotWhatIMeant";
 import { SHORT, ShardsLeft } from "@/components/pieces/maker/ShardsLeft";
 import { settleLost, usePaidDrawing } from "@/components/pieces/maker/usePaidDrawing";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { drawCover, lostDrawing } from "@/lib/chest.functions";
 import { COVER_STYLES, type CoverStyle } from "@/lib/drawing-looks";
 import { loadDrawn, withDrawn } from "@/lib/drawn-pictures";
@@ -40,11 +41,13 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
   const [style, setStyle] = useState<CoverStyle>(lastStyle);
   const [made, setMade] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  /** They're saying what's wrong with the last one. */
+  const [wrong, setWrong] = useState(false);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
   const keep = `cover:${gameId}`, none = !!chest && inChest(chest) < SHARDS.drawing;
   useEffect(() => { void loadDrawn(keep).then((all) => setMade((was) => withDrawn(was, all))); }, [keep]);
   useEffect(() => { void settleLost(lost, setChest).catch(() => {}); }, [lost, setChest]);
-  const make = usePaidDrawing({
+  const { redraw, pay, free } = usePaidDrawing({
     keep, onBusy: setBusy, onChest: setChest, onMade: (more) => setMade((was) => withDrawn(more, was)),
     onAccount: () => toast.error("Sign in again to have it drawn."),
   });
@@ -52,7 +55,14 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
     e.preventDefault();
     if (busy || none) return;
     keepStyle(style);
-    void make((id) => draw({ data: { gameId, text: text.trim(), id, style } }));
+    const job = { is: "cover" as const, text: text.trim(), style };
+    void pay(job, (id) => draw({ data: { gameId, text: job.text, id, style } }));
+  };
+  const job = redraw?.job.is === "cover" ? redraw.job : undefined;
+  /** The last one once more for free, with what was wrong. The one before stays. */
+  const goAgain = async (what: string) => {
+    if (busy || !job || !redraw) return;
+    if (await free(() => draw({ data: { gameId, text: job.text, style: job.style, id: redraw.id, again: { id: redraw.id, wrong: what } } }))) setWrong(false);
   };
   const take = async (url: string) => {
     try {
@@ -65,15 +75,19 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
 
   return (
     <div className="space-y-3">
+      <p className="max-w-md text-sm text-muted-foreground">{made.length ? "Tap a cover to use it, or have another one drawn." : "He puts the game's own pieces on it. Say how you want it, or leave it to him."}</p>
       {made.map((url, i) => (
-        <button key={url.slice(-80)} type="button" className="pick block w-full max-w-md overflow-hidden p-0 text-left" disabled={saving} aria-label={`Use cover ${i + 1}`} onClick={() => void take(url)}>
-          <GameCover name={gameName} id={`pub:${gameId}`} src={url} as="span" className="aspect-[1200/630] w-full" />
-        </button>
+        <Fragment key={url.slice(-80)}>
+          <button type="button" className="pick block w-full max-w-md overflow-hidden p-0 text-left" disabled={saving} aria-label={`Use cover ${i + 1}`} onClick={() => void take(url)}>
+            <GameCover name={gameName} id={`pub:${gameId}`} src={url} as="span" className="aspect-[1200/630] w-full" />
+          </button>
+          {i === 0 && job && <div className={busy ? "hidden" : "flex max-w-md justify-center"}><NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="The archer is missing" /></div>}
+        </Fragment>
       ))}
-      <form onSubmit={go} className="max-w-md space-y-2">
+      <form onSubmit={go} className={wrong && job && !busy ? "hidden" : "max-w-md space-y-2"}>
         <label className="block space-y-1.5">
-          <span className="block text-sm text-muted-foreground">{made.length ? "Tap one to use it, or say what he should draw." : "He puts the game's own pieces on it. Say what happens, or leave it to him."}</span>
-          <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder="A battle in the snow at night" className="h-12 text-base md:text-base" />
+          <span className="block text-sm font-medium">What should it look like?</span>
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={300} rows={2} placeholder="Snow at night, all in blue, the Dragon big in front" className="text-base md:text-base" />
         </label>
         <div className="grid grid-cols-2 gap-1.5 min-[340px]:grid-cols-4" role="group" aria-label="Style">
           {COVER_STYLES.map((s) => (

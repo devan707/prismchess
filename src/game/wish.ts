@@ -84,12 +84,16 @@ export const partsWords = (by: string) => `"parts": every whole thing the wish a
 /** That part is there already: hitting a piece and everything beside it is what an explosion is. */
 export const blasts = (part: string, lines: Line[]) => lines.some((l) => l.k === "attack" && l.v.hit === "blast" && l.v.when !== "hit")
   && /\b(next to|beside|around|surround\w*|adjacent|nearby|explo\w*|blow\w*|blast\w*)\b/i.test(part) && !/\b(taken|captured|dies|dead|destroyed|own|my|mine|friend\w*|kings?|[2-9]|two|three|four|five)\b/i.test(part);
+/** Chess as it is, which they start from: it can't be missing. "Normal chess but the rooks can shoot." */
+export const plainChess = (part: string) => /^(?:(?:just|it'?s|its|a|the|like|playing|play)\s+)*(?:normal|regular|standard|classic(?:al)?|usual|ordinary|basic)\s+(?:game\s+of\s+)?chess(?:\s+(?:game|board|rules|set ?up))?[\s.,!]*$/i.test(part.trim());
+/** What makes way for something else: "instead of shooting". It isn't a thing to make, and whether it's gone is seen by the second look. */
+const madeWay = (part: string) => /^(?:instead of|rather than|in place of)\s+(?:[\p{L}\p{N}'’-]+\s*){1,5}[.,;!]*$/iu.test(part.trim());
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 export function undone(raw: unknown, lines: Line[] = []): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
     // His own question goes along with an answer in their words. That's no part of a wish.
-    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !/^(?:(?:ok(?:ay)?|yes|yeah|sure)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it))[\s.!]*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !/^(?:(?:ok(?:ay)?|yes|yeah|sure)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it))[\s.!]*$/i.test(part.trim()) && !blasts(part, lines) && !plainChess(part) && !madeWay(part) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
@@ -140,11 +144,11 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   if (!structure && lines.filter(isWay).every((l) => l.v.does === "take")) lines = lines.map((l) => (isWay(l) ? { ...l, v: { ...l.v, does: "both" } } : l));
   // Two that can't go together: the first stays, and the player hears about the other one.
   let lost: Line | undefined;
-  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.reduce<Line[]>((all, l) => {
-    if (isWay(l) || !problemWith([...all, l], false)) return [...all, l];
+  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.filter((l) => !isWay(l)).reduce<Line[]>((all, l) => {
+    if (!problemWith([...all, l], false)) return [...all, l];
     lost ??= l;
     return all;
-  }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
+  }, lines.filter(isWay));
   if (problemWith(lines, structure)) return null;
   // With no room for one more he sometimes takes out one that nobody asked him to take out.
   const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter((l) => isAbility(l) || isResting(l));
@@ -429,7 +433,9 @@ export const withAsks = (s: Spell, text: string): Spell => {
 function change(t: string, was: Was, name: string | undefined, missing: string | undefined): Spell | null {
   let lines = was.lines;
   const same = { name: name ?? undefined, structure: was.structure };
-  const off = /\b(remove|delete|without|take (away|off)|get rid of|no more|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b/.test(t);
+  // "Without room", "drop them off", "don't leave anyone behind": nothing goes unless they name the ability, or only say "drop it".
+  const less = t.match(/\b(?:without|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b([^.,;]*)/)?.[1];
+  const off = /\b(remove|delete|take (away|off)|get rid of|no more)\b/.test(t) || (less !== undefined && (!!abilitiesIn(less).length || /^\s*(?:it|that|this|the ability)?\s*$/.test(less)));
   if (was.structure) {
     const does = stillIn(t);
     if (!does) return name ? { ...same, lines } : missing ? { ...same, lines, missing } : null;

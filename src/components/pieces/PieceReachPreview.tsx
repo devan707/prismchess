@@ -3,9 +3,9 @@ import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
 import { FirstMoveMark, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
 import { squareStyle, useLooks } from "@/looks/context";
+import { cn } from "@/lib/utils";
 import { often } from "@/game/explain";
 import { dashesOf } from "@/game/powers";
-import { cn } from "@/lib/utils";
 import { reachOf, sizeFor, type Slide } from "./reach";
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
   /** Optional ranged-attack squares (relative offsets from center). */
   rangedSpec?: MovementSpec;
   size?: number; // grid dimension
+  /** The most it takes up across, in pixels. */
+  width?: number;
 }
 
 /** Mini board that highlights every square the compiled piece can reach
@@ -136,14 +138,11 @@ const TINY = 13;
 const NO_OPTIONS: MoveOption[] = [];
 
 /** What a piece can reach on an empty board just big enough to show it. */
-function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size"> & { least: number; tiny?: boolean }) {
+function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" | "width"> & { least: number; tiny?: boolean }) {
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? NO_OPTIONS;
-  // Ways it can only go now and then are marked, and the key says how often.
-  const { resting, rest } = useMemo(() => {
-    const dashes = options ? [] : dashesOf(def);
-    return { resting: dashes.flatMap(({ p }) => p.options!), rest: new Set(dashes.map(({ p }) => often(p))) };
-  }, [def, options]);
+  // Ways it can only go now and then.
+  const resting = useMemo(() => (options ? NO_OPTIONS : dashesOf(def).flatMap(({ p }) => p.options!)), [def, options]);
   const special = useMemo(() => specsForSpecial(def), [def]);
   const effRanged: MovementSpec | undefined =
     rangedSpec ?? def?.rangedCapture?.spec ?? special?.ranged;
@@ -156,11 +155,11 @@ function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size">
   return useMemo(() => {
     const at = (most: number) => {
       const size = sizeFor([...[...effOptions, ...resting].map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, most, tiny);
-      return { size, center: Math.floor(size / 2), rest, ...reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size) };
+      return { size, center: Math.floor(size / 2), ...reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size) };
     };
     const small = tiny ? at(TINY) : undefined;
     return small && small.map.size + small.shots.size > 0 ? small : at(LARGEST);
-  }, [effOptions, resting, rest, legacyMovement, legacyCapture, effRanged, least, tiny]);
+  }, [effOptions, resting, legacyMovement, legacyCapture, effRanged, least, tiny]);
 }
 
 /** The lines a piece slides along: off the edge where it goes on past the picture, else to the middle
@@ -179,61 +178,67 @@ function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: num
 }
 
 /** How a piece moves, the size of a thumbnail: the same marks and colors as the big picture, without
- *  words. Nothing for a piece that never moves, or can't be drawn. */
-export function TinyReach({ def, className }: { def: PieceDef; className?: string }) {
+ *  words, and a button to see more. Nothing for a piece that never moves, or can't be drawn. */
+export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; className?: string; label: string; onOpen: (button: HTMLElement) => void }) {
   const { size, center, map, shots, slides, conditional, rests, error } = useReach({ def, least: 7, tiny: true });
   const { board: theme } = useLooks();
   const id = useId();
   if (error || map.size + shots.size === 0) return null;
   const places = (keys: Iterable<string>) => [...keys].map((key) => { const [r, c] = key.split(",").map(Number); return { key, cx: c + 0.5, cy: r + 0.5 }; });
   return (
-    <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className={cn("block rounded-md", className)}>
-      <defs>
-        <pattern id={id} width="2" height="2" patternUnits="userSpaceOnUse">
-          {[[0, 0], [1, 1], [0, 1], [1, 0]].map(([x, y]) => {
-            const light = x === y, picture = light ? theme.light : theme.dark;
-            return (
-              <g key={`${x}${y}`}>
-                <rect x={x} y={y} width="1" height="1" fill={light ? "var(--color-board-light)" : "var(--color-board-dark)"} />
-                {picture && <image href={picture} x={x} y={y} width="1" height="1" preserveAspectRatio="none" />}
-              </g>
-            );
-          })}
-        </pattern>
-      </defs>
-      <rect width={size} height={size} fill={`url(#${id})`} />
-      <SlideLines slides={slides} center={center} bold={1.6} />
-      {places(map.keys()).map(({ key, ...at }) => {
-        const kind = map.get(key)!, color = MARK_COLOR[kind];
-        return kind === "capture"
-          ? <circle key={key} {...at} r={0.3} fill="none" stroke={color} strokeWidth={0.18} />
-          : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
-      })}
-      {places(rests).map(({ key, ...at }) => <circle key={key} {...at} r={0.43} fill="none" stroke="var(--color-board-magic)" strokeWidth={0.1} />)}
-      {places(shots).map(({ key, ...at }) => (
-        <g key={key} fill="none">
-          <circle {...at} r={0.36} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.24} />
-          <circle {...at} r={0.36} stroke={MARK_COLOR.shoot} strokeWidth={0.15} />
-        </g>
-      ))}
-      <circle cx={center + 0.5} cy={center + 0.5} r={0.36} fill="#1c1917" stroke="white" strokeWidth={0.12} />
-    </svg>
+    <button type="button" aria-label={label} aria-haspopup="dialog" onClick={(e) => onOpen(e.currentTarget)}
+      className={cn("cursor-zoom-in overflow-hidden rounded-md transition hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95", className)}>
+      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="block h-full w-full">
+        <defs>
+          <pattern id={id} width="2" height="2" patternUnits="userSpaceOnUse">
+            {[[0, 0], [1, 1], [0, 1], [1, 0]].map(([x, y]) => {
+              const light = x === y, picture = light ? theme.light : theme.dark;
+              return (
+                <g key={`${x}${y}`}>
+                  <rect x={x} y={y} width="1" height="1" fill={light ? "var(--color-board-light)" : "var(--color-board-dark)"} />
+                  {picture && <image href={picture} x={x} y={y} width="1" height="1" preserveAspectRatio="none" />}
+                </g>
+              );
+            })}
+          </pattern>
+        </defs>
+        <rect width={size} height={size} fill={`url(#${id})`} />
+        <SlideLines slides={slides} center={center} bold={1.6} />
+        {places(map.keys()).map(({ key, ...at }) => {
+          const kind = map.get(key)!, color = MARK_COLOR[kind];
+          return kind === "capture"
+            ? <circle key={key} {...at} r={0.3} fill="none" stroke={color} strokeWidth={0.18} />
+            : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
+        })}
+        {places(rests).map(({ key, ...at }) => <circle key={key} {...at} r={0.43} fill="none" stroke="var(--color-board-magic)" strokeWidth={0.1} />)}
+        {places(shots).map(({ key, ...at }) => (
+          <g key={key} fill="none">
+            <circle {...at} r={0.36} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.24} />
+            <circle {...at} r={0.36} stroke={MARK_COLOR.shoot} strokeWidth={0.15} />
+          </g>
+        ))}
+        <circle cx={center + 0.5} cy={center + 0.5} r={0.36} fill="#1c1917" stroke="white" strokeWidth={0.12} />
+      </svg>
+    </button>
   );
 }
 
-export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }: Props) {
-  const { size, center, map, shots, slides, conditional, rests, rest, error } = useReach({ def, options, rangedSpec, least });
+export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, width = 220 }: Props) {
+  const { size, center, map, shots, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
+  // The key says how often it can go the ways that rest.
+  const rest = new Set((options ? [] : dashesOf(def)).map(({ p }) => often(p)));
   const { board: theme } = useLooks();
   const used = new Set<string>([...map.values(), ...(shots.size ? ["shoot"] : [])]);
 
   return (
     <div className="space-y-1">
       <div
-        className="relative grid border border-border rounded-md overflow-hidden w-full max-w-[220px] aspect-square"
+        className="relative grid border border-border rounded-md overflow-hidden w-full aspect-square"
         style={{
           gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
-          "--square": `${220 / size}px`,
+          maxWidth: width,
+          "--square": `${width / size}px`,
         } as CSSProperties}
       >
         {Array.from({ length: size * size }).map((_, i) => {
@@ -270,7 +275,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
       {error ? (
         <p className="text-xs text-destructive">{error}</p>
       ) : (
-        <ul className="flex max-w-[220px] flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+        <ul style={{ maxWidth: width }} className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
           {MARK_KEY.filter(([mark]) => used.has(mark)).map(([mark, words, picture]) => (
             <li key={mark} className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}>{picture}</KeyMark>{words}</li>
           ))}
@@ -281,7 +286,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
           )}
           {rests.size > 0 && (
-            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c: string) => c.toUpperCase())}</li>
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c) => c.toUpperCase())}</li>
           )}
         </ul>
       )}
