@@ -92,9 +92,9 @@ export function shardNews(won: Chest["won"]): { got: string; why: string } | nul
   const all = [...new Set(won.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : CAME[w.what]) ?? "A reward for you"))];
   return { got: `+${count(sum)} shards`, why: `${all.join(". ")}. They stay until you use them.` };
 }
-/** The chest filled up again today. */
+/** The chest filled up again today, and who from: the chest that everybody shares. */
 export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
-  c.filled ? { got: `+${count(c.filled)} shards`, why: c.daily >= c.size ? "Your chest is full again." : "Your chest filled up a little." } : null;
+  c.filled ? { got: `+${count(c.filled)} shards`, why: `From the community chest. Yours ${c.daily >= c.size ? "is full again" : "filled up a little"}.` } : null;
 
 /** What takes shards, in one list for every place that says it. */
 export const PRICES = [

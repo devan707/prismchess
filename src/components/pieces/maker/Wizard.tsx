@@ -191,7 +191,7 @@ export function Speech({ said, earlier, onAnswer, onEnough, onUndo, onDraw, onAs
     <div className="space-y-2">
       {old.length > 0 && (
         <div className="space-y-1.5 border-b pb-2 text-sm text-muted-foreground">
-          {old.length > 1 && !all && <button type="button" onClick={() => setAll(true)} className="act -my-1 underline underline-offset-4">Show earlier</button>}
+          {old.length > 1 && !all && <button type="button" onClick={() => setAll(true)} className="act -my-1 -ml-2 underline underline-offset-4">Show earlier</button>}
           {(all ? old : old.slice(-1)).map((t, i) => (
             <div key={i}>
               <p>You: {t.you}</p>
