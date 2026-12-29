@@ -228,6 +228,8 @@ export interface Move {
   swappedWith?: Piece;
   /** The piece that a power froze, shielded, turned, threw or traded places with, as it stood before. */
   target?: Piece;
+  /** The others that it froze or shielded at the same time. */
+  also?: { square: Square; piece: Piece }[];
   /** How many turns a freeze or a shield lasts, when that isn't the usual two. */
   turns?: number;
   /** Which of the piece's abilities was used: its place in `abilitiesOf`. With a plain move, it went

@@ -1619,6 +1619,12 @@ export class Position {
     }
     return out;
   }
+  /** Everyone in reach that a freeze or a shield works on right now, in the order of the board. */
+  private charmed(s: number, power: PowerType): number[] {
+    const { bd } = this, freeze = power.kind === K_PFREEZE, us = bd[s] & 1, side = freeze ? us ^ 1 : us, stop = freeze ? SHIELD_BITS | FROZEN_BITS : SHIELD_BITS;
+    const out = [...(freeze ? [] : [s]), ...this.reachOf(s, power)].filter((q) => bd[q] !== 0 && (bd[q] & 1) === side && !(bd[q] & stop) && power.ok[typeOf(bd[q])]);
+    return out.sort((a, b) => a - b);
+  }
   /** The squares on which several things come at once. */
   private placesOf(s: number, code: number, power: PowerType): ArrayLike<number> {
     const way = this.way(s, code), part = this.more[s] >> PART;
@@ -1920,8 +1926,12 @@ export class Position {
         this.set(to, this.fresh(codeOf(typeOf(bd[to]), us) | RAISED), (types[typeOf(bd[to])].faces ? this.facingWay(this.way(to, bd[to]), us) : 0) | (this.more[to] & CRACKED));
         break;
       case K_PFREEZE:
-        this.mark(to, bd[to] | ((T.powers[mvUse(m)]!.p.turns ?? FROZEN_FOR) << FROZEN));
+      case K_PSHIELD: {
+        // The turn a shield is given in counts as well.
+        const power = T.powers[mvUse(m)]!, bits = kind === K_PFREEZE ? (power.p.turns ?? FROZEN_FOR) << FROZEN : ((power.p.turns ?? SHIELDED_FOR) + 1) << SHIELD;
+        for (const s of power.p.all ? this.charmed(from, power) : [to]) this.mark(s, bd[s] | bits);
         break;
+      }
       case K_ROTATE:
         if (T.big) this.stand(from, to, aux, piece, T.big);
         else this.dress(from, this.facingWay(aux, us) | (own & CRACKED));
@@ -1941,10 +1951,6 @@ export class Position {
         }
         break;
       }
-      case K_PSHIELD:
-        // The turn it is given in counts as well.
-        this.mark(to, bd[to] | (((T.powers[mvUse(m)]!.p.turns ?? SHIELDED_FOR) + 1) << SHIELD));
-        break;
       case K_PBLAST: {
         const all = this.blast(from);
         for (const s of all) fall(s);
@@ -3293,6 +3299,12 @@ export class Position {
       const stuck = this.walks(T);
       for (let j = 0; j < reach.length; j++)
         if (!bd[reach[j]] && !(stuck && R.farSide(reach[j], us))) out[n++] = mk(s, reach[j], kind, tag);
+      return n;
+    }
+    if (power.p.all && (kind === K_PFREEZE || kind === K_PSHIELD)) {
+      // One move for all of them, to the first.
+      const all = this.charmed(s, power);
+      if (all.length) out[n++] = mk(s, all[0], kind, tag);
       return n;
     }
     if (!kindBrings(kind)) {

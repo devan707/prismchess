@@ -1687,11 +1687,10 @@ function moveOnBoard(board: Board, move: Move): Board {
     } else if (there && move.kind === "powerTurn") {
       const now: Piece = { id: there.id, color: move.piece.color, raisedOnce: true, ...(there.cracked ? { cracked: true as const } : {}) };
       b[to.r][to.c] = move.face === undefined ? now : facingTo(now, move.face);
-    } else if (there && move.kind === "powerFreeze") {
-      b[to.r][to.c] = { ...there, frozen: move.turns ?? FROZEN_FOR };
-    } else if (there && move.kind === "powerShield") {
-      // The turn it is given in counts as well.
-      b[to.r][to.c] = { ...there, shield: (move.turns ?? SHIELDED_FOR) + 1 };
+    } else if (there && (move.kind === "powerFreeze" || move.kind === "powerShield")) {
+      // The turn a shield is given in counts as well.
+      const mark = move.kind === "powerFreeze" ? { frozen: move.turns ?? FROZEN_FOR } : { shield: (move.turns ?? SHIELDED_FOR) + 1 };
+      for (const { r, c } of [to, ...(move.also ?? []).map((x) => x.square)]) b[r][c] = { ...b[r][c]!, ...mark };
     }
     return b;
   }
@@ -2471,6 +2470,8 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
       for (const id of ids) if (!stuck(id, to)) out.push({ ...base, to, resurrectPieceId: id, ...(power.gifts ? { gifted: true as const } : {}) });
     }),
   );
+  // Magic on all of them is one move: to the first of them, with the others in `also`.
+  if (power.all && (does === "freeze" || does === "shield") && out.length > 1) return [{ ...out[0], also: out.slice(1).map((m) => ({ square: m.to, piece: m.target! })) }];
   return out;
 }
 

@@ -125,7 +125,7 @@ export interface Scene {
 }
 
 const powerMarks = (moves: Move[]): Scene["marks"] => moves.flatMap((m) =>
-  (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }, ...(m.more ?? []).map((square) => ({ square })), ...(m.blown ?? [])]).map(({ square }) => ({
+  (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }, ...(m.more ?? []).map((square) => ({ square })), ...(m.blown ?? []), ...(m.also ?? [])]).map(({ square }) => ({
     square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const,
   })));
 

@@ -144,7 +144,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const turnBy = new Map(turning ? canTurn.map((way) => [squareKey(besideIt(way)), way]) : []);
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
-    (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? [])].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.cracks || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
+    (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? []), ...(m.also ?? []).map((x) => x.square)].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.cracks || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
   const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
     () => (powerOn === TURN ? [] : usesNow !== null ? marksFor(legalMovesFrom(state, state.pendingHand!).filter((m) => m.kind !== "handPass" && m.kind !== "rotate"))
       : powerOn !== null && selected ? marksFor(powerMovesFrom(state, selected, powerOn)) : []),

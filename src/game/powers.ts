@@ -42,7 +42,8 @@ export interface Power {
   options?: MoveOption[];
   /** Summon and leave: one on each of the free squares beside it that `dir` names, all at once. */
   each?: true;
-  /** Along: everyone beside it comes, not only the first one that can. */
+  /** Along: everyone beside it comes, not only the first one that can. Freeze and shield: all of them in
+   *  reach at once. */
   all?: true;
   /** Along: one with no room on its own side gets off on the nearest free square beside where it lands. */
   near?: true;
@@ -396,7 +397,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "throw": return whole(p.far, 1, MAX_FAR) && !p.when && (p.whose === undefined || (p.does === "throw" && p.whose !== "self")) ? p : undefined;
     case "swap": return p.whose !== "self" && (p.kings === undefined || (p.kings === true && p.whose !== "foes")) ? p : undefined;
     case "freeze":
-    case "shield": return p.turns === undefined || whole(p.turns, 1, MAX_TURNS) ? p : undefined;
+    case "shield": return (p.all === undefined || p.all === true) && (p.turns === undefined || whole(p.turns, 1, MAX_TURNS)) ? p : undefined;
     case "burst": return ["one", "blast"].includes(p.hits!) && !p.when ? p : undefined;
     case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") ? p : undefined;
     case "fire":

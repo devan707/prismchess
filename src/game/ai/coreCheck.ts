@@ -313,6 +313,7 @@ function anyAbility(some: PieceId[]): Power {
     p.pull = true;
     p.far = pick([2, 3, 5, 8]);
   }
+  if ((does === "freeze" || does === "shield") && rnd() < 0.4) p.all = true;
   if ((does === "freeze" || does === "shield") && rnd() < 0.6) p.turns = pick([1, 3, 5, 6]);
   if (does === "burst") p.hits = pick(["one", "blast"]);
   if (does === "again") {

@@ -141,7 +141,7 @@ const key = (q: Square) => `${q.r},${q.c}`;
 const who = (p: GameState["board"][number][number]) => (p ? `${p.color}${p.id}${p.raisedOnce ? "*" : ""}` : "");
 /** Every square that a move may change by what it says itself. */
 function about(s: GameState, m: Move): { all: Set<string>; paired: boolean } {
-  const all = new Set([m.from, m.to, m.epCapture, ...(m.cells ?? []), ...(m.took ?? []).map((t) => t.square), m.rookFrom, m.rookTo, m.partnerFrom, m.partnerTo, ...matesOf(m).flatMap((x) => [x.from, x.to]), ...(m.juggFrom ?? []), ...(m.juggTo ?? []), ...(m.more ?? []), ...(m.leaves ?? []).map((l) => l.square), ...(m.blown ?? []).map((b) => b.square)].flatMap((q) => (q ? [key(q)] : [])));
+  const all = new Set([m.from, m.to, m.epCapture, ...(m.cells ?? []), ...(m.took ?? []).map((t) => t.square), m.rookFrom, m.rookTo, m.partnerFrom, m.partnerTo, ...matesOf(m).flatMap((x) => [x.from, x.to]), ...(m.juggFrom ?? []), ...(m.juggTo ?? []), ...(m.more ?? []), ...(m.leaves ?? []).map((l) => l.square), ...(m.blown ?? []).map((b) => b.square), ...(m.also ?? []).map((x) => x.square)].flatMap((q) => (q ? [key(q)] : [])));
   // The other half of a pair goes along: a Juggernaut's, and what it runs over, and a twin's.
   // A pair's halves are found on the board, not in the move.
   // All of a big piece changes with any square of it.

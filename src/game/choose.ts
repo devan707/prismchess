@@ -31,7 +31,7 @@ export function moveFor(state: GameState, from: Square, to: Square, power?: numb
   if (power === TURN) return legalMovesFrom(state, from).find((m) => m.kind === "rotate" && m.face === wayTo(from, to)) ?? null;
   const there = legalMovesFrom(state, from).filter(
     // One that puts down several at once is any of their squares.
-    (m) => [m.to, ...(m.more ?? [])].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && m.kind !== "rotate" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
+    (m) => [m.to, ...(m.more ?? []), ...(m.also ?? []).map((x) => x.square)].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && m.kind !== "rotate" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
   );
   // A piece that can both go there and shoot there goes, and a way that then rests is kept for when no other gets there.
   const same = there.filter((m) => m.kind === there[0].kind), free = same.filter((m) => m.rest === undefined);

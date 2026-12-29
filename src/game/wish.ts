@@ -289,6 +289,8 @@ function waysIn(t: string): Line[] {
 const STILL = /\b(wall|gate|door|tower|watchtower|fence|bridge|well|statue|castle|fort|fortress|shrine|pillar|trap|stairs|ring|tree|rock|totem|banner|flag|altar|portal|building|structure)\b/;
 
 const foes = (t: string): Line["v"] => (/\b(enem(y|ies)|opponent)/.test(t) ? { whose: "foes" } : {});
+/** Magic on everyone in reach: "freezes every enemy next to it". */
+const onAll = (t: string): Line["v"] => (/\b(?:every|all|everyone|everything|each)\b(?! (?:other|turn|\d))/.test(t) ? { many: "all" } : {});
 /** Trading places with the King as well. */
 const withKing = (t: string): Line["v"] => (/\bkings?\b/.test(t) && !/\b(?:not|except|but|never|without)\b[^.;]{0,12}\bkings?\b/.test(t) ? { kings: "yes" } : {});
 const turnsIn = (t: string): Line["v"] => { const n = t.match(/\bfor (\d) (?:turns?|moves|rounds?)\b/)?.[1]; return n && +n > 0 && +n <= 6 ? { turns: n } : {}; };
@@ -344,8 +346,8 @@ function abilityIn(said: string): Line | null {
     return line("team", { then: "along", who: who || (/another|pack|its kind|same/.test(t) ? SELF : all ? "" : "P"), ...(all ? { many: "all" } : {}), ...(near ? { room: "near" } : {}) });
   }
   if (/\b(swaps?|trades?|switch(es)?|changes?) (its )?(places?|spots?|positions?)\b/.test(t)) return line("team", { then: "swap", who, where: reachIn(t, "anywhere"), often: often ?? "5", ...foes(t), ...withKing(t) });
-  if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5"), ...turnsIn(t) });
-  if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3"), ...turnsIn(t) });
+  if (/\b(freez(e|es|ing)|frozen|stuns?|paraly[sz]es?|traps?|webs?|petrif(y|ies)|turns? .*to (ice|stone))\b/.test(t)) return line("magic", { does: "freeze", who, when, far: reachIn(t, "near"), often: every("5"), ...turnsIn(t), ...onAll(t) });
+  if (/\b(shields?|protects?|guards?|armou?rs?)\b/.test(t)) return line("magic", { does: "shield", who, when, far: reachIn(t, "next"), often: every("3"), ...turnsIn(t), ...onAll(t) });
   if (/\b(teleports?|warps?|blinks?|vanish(es)?|appears?|pops? up|flies anywhere)\b/.test(t)) return line("magic", { does: "port", when, far: reachIn(t, "anywhere"), often: every("5") });
   if (/\b(to|on|onto|join(s)?) (my|your|our|its) (side|team|army)\b|\b(converts?|hypnoti[sz]es?|charms?|recruits?|mind control|steals?|possess(es)?|tames?)\b/.test(t))
     return when === "cap" ? line("change", { when: "cap", who: "taken", into: "" }) : line("magic", { does: "turn", who, far: reachIn(t, "near"), often: often ?? "0" });

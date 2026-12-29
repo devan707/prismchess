@@ -48,6 +48,7 @@ export function sayMove(m: Move, registry: Registry): string {
     return `${from} blows itself up${lost.length ? `, taking ${list(lost, "and")} along` : ""}`;
   }
   if (power === "teleport") return `${from} teleports to ${at(m.to)}`;
+  if (power && m.also?.length) return `${from} uses its power to ${POWERS[power].verb} ${list([{ piece: m.target!, square: m.to }, ...m.also].map((x) => `the ${name(x.piece.id)} on ${at(x.square)}`), "and")}`;
   if (power) return `${from} uses its power to ${POWERS[power].verb} a ${name((m.captured ?? m.target)?.id ?? m.resurrectPieceId)} on ${at(m.to)}`;
   if (m.kind === "handPass") return `${who} stays on ${at(m.to)}`;
   const trampled = m.juggTrampled?.length

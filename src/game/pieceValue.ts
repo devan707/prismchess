@@ -92,7 +92,7 @@ export function powerPoints(def: PieceDef): number {
 }
 function actionPoints(def: PieceDef, p: Action): number {
   const flat = POWER_WORTH[p.does];
-  if (flat) return flat * powerReach(p) * usesOf(p);
+  if (flat) return flat * (p.all ? 1.6 : 1) * powerReach(p) * usesOf(p);
   const best = powerPieces(def, p)?.map((id) => named(def, id));
   // It turns into the best of them once, and is that from then on.
   if (p.does === "become") return 0.7 * Math.max(0, Math.max(0, ...best!) - named(def, def.id));

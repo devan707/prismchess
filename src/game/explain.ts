@@ -338,8 +338,10 @@ export function abilityInWords(p: Power, fixed = false): string[] {
   if (p.does === "throw")
     return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
   const { verb, any, after, note } = POWERS[(p as Action).does];
-  const what = p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece") : picksPieces((p as Action).does) && some ? some : any;
+  const what = p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece")
+    : p.all ? (some ? some.replace(/^an? /, "every ").replace(/\ban? /g, "") : p.does === "shield" ? "itself and all your pieces" : "every enemy") : picksPieces((p as Action).does) && some ? some : any;
   const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && (p.each ? aroundWords(p.dir) : reachOf(p)), after].filter(Boolean).join(" ")}.`];
+  if (p.all) out.push("It works on all of them in reach at once.");
   if (p.kings) out.push("Its own King can trade places too.");
   if (p.each) out.push("They come all at once, wherever there's room.");
   if (note) out.push(p.turns ? note.replace(/two turns/i, (x) => { const n = `${["one", "two", "three", "four", "five", "six"][p.turns! - 1]} turn${p.turns === 1 ? "" : "s"}`; return x[0] === "T" ? START_CASE(n) : n; }) : note);

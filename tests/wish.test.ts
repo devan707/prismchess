@@ -216,3 +216,9 @@ test("a portal for the King as well, and a wall right in front of your own", () 
   expect(says("A portal that swaps places with my pieces")).not.toContain("King");
   expect(says("A wall that blocks everyone and goes right in front of my pieces")).toContain("Putting one down is your turn, right in front of one of your pieces.");
 });
+
+test("magic on everyone in reach, in a player's words", () => {
+  expect(says("A frost giant that stuns all enemies within 4 squares")).toEndWith("Instead of moving, it freezes every enemy for 2 turns, up to 4 squares away, every 5 turns.");
+  expect(says("A priest that shields all my pieces beside it every 5 turns")).toEndWith("it shields itself and every friend for 2 turns, next to it, every 5 turns.");
+  expect(says("A witch that freezes an enemy every other turn")).toContain("freezes an enemy");
+});

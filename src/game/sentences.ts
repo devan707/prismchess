@@ -162,6 +162,8 @@ const sidesPart = (v: Line["v"]): PartInfo => ({ ask: "Where around it?", compas
 const SQUARES = /^x?\d+$/;
 const squaresOpt = (far: string): Opt => { const n = +far.replace("x", ""); return n === 1 ? o("1", "1 square", "1 square") : far[0] === "x" ? o(far, `exactly ${n} squares`, `Exactly ${n}`) : o(far, `up to ${n} squares`, `Up to ${n}`); };
 
+/** Magic that can be on everyone in reach. */
+const charms = (v: Line["v"]) => v.does === "freeze" || v.does === "shield";
 /** Whether a King can trade places too. */
 const KINGS: PartInfo = { ask: "And a King?", options: [o("no", "A King stays where it is", "A King stays"), o("yes", "Your King can trade places too", "Your King too")] };
 const kingSay = (v: Line["v"], open: boolean) => (v.whose !== "foes" && (open || v.kings === "yes") ? [" ", "kings", "."] : []);
@@ -337,13 +339,14 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   magic: {
     name: "Magic", line: "Freeze, shield, turn, teleport", first: "does",
     start: { when: "turn", does: "freeze", who: "", far: "near", often: "5" },
-    say: (v) => ["when", ", it ", "does", ...(v.does === "port" ? [" to an empty square"] : [" ", "who", ...(v.does === "turn" ? [" to your side"] : [" for ", "turns"])]), ", ", "far", ", ", "often", "."],
+    say: (v, open) => ["when", ", it ", "does", ...(v.does === "port" ? [" to an empty square"] : [" ", "who", ...(v.does === "turn" ? [" to your side"] : [" for ", "turns"])]), ", ", "far", ", ", "often", ".", ...(charms(v) && (open || (v.many === "all" && v.who)) ? [" It works on ", "many", "."] : [])],
     part: (part, v) => ({
       when: { ask: "When?", options: WHEN },
       does: { ask: "What does it do?", options: [o("freeze", "freezes", "Freeze an enemy"), o("shield", "shields", "Shield a friend"), o("turn", "turns", "Turn an enemy"), o("port", "teleports", "Teleport")] },
-      who: { ask: "Which pieces?", pick: { many: true, any: v.does === "shield" ? "itself or a friend" : "an enemy" } },
+      who: { ask: "Which pieces?", pick: { many: true, any: v.does === "shield" ? (v.many === "all" ? "itself and every friend" : "itself or a friend") : charms(v) && v.many === "all" ? "every enemy" : "an enemy" } },
       far: reachPart("How far?", v.far),
-      turns: v.does === "freeze" || v.does === "shield" ? { ask: "For how long?", options: Array.from({ length: MAX_TURNS }, (_, i) => o(String(i + 1), i ? `${i + 1} turns` : "1 turn", i ? `${i + 1} turns` : "1 turn", i === 3 || i === 5)) } : undefined,
+      many: charms(v) ? { ask: "How many?", options: [o("one", "one of them", "One of them"), o("all", "all of them at once", "All of them at once")] } : undefined,
+      turns: charms(v) ? { ask: "For how long?", options: Array.from({ length: MAX_TURNS }, (_, i) => o(String(i + 1), i ? `${i + 1} turns` : "1 turn", i ? `${i + 1} turns` : "1 turn", i === 3 || i === 5)) } : undefined,
       often: { ask: "How long does it rest?", options: oftenFor(v) },
     })[part],
   },
@@ -449,7 +452,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay", kings: "no" }, carry: { kings: "no" }, stand: { spot: "any" }, guard: { strong: "holds" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2", many: "one" }, team: { whose: "mine", many: "one", room: "stay", kings: "no" }, carry: { kings: "no" }, stand: { spot: "any" }, guard: { strong: "holds" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -529,6 +532,7 @@ export function tidy(l: Line): Line {
   }
   // Who comes along is only said when it isn't the usual one.
   if (l.k === "team") for (const p of ["many", "room"]) if (v.then !== "along" || v[p] === BEFORE.team![p]) delete v[p];
+  if (l.k === "magic" && (v.many === "one" || !charms(v))) delete v.many;
   if (v.kings === "no" || (l.k === "team" ? v.then !== "swap" || v.whose === "foes" : l.k !== "carry")) delete v.kings;
   return { ...l, v };
 }
@@ -677,7 +681,7 @@ export function powerFrom(l: Line): Power | undefined {
       if (v.when === "hit") return { does: "leave", ...STILL, ...pieces(v.what), ...ring(v) };
       return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), ...(v.far === "each" ? { reach: "next", ...ring(v) } : reach(v.far)), ...rest(v), ...when(v), ...(v.with === "yes" && canGift(v) ? { gifts: true as const } : {}) };
     case "magic":
-      return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), ...reach(v.far), ...rest(v), ...when(v), ...((v.does === "freeze" || v.does === "shield") && v.turns && v.turns !== "2" ? { turns: +v.turns } : {}) };
+      return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), ...reach(v.far), ...rest(v), ...when(v), ...(charms(v) && v.turns && v.turns !== "2" ? { turns: +v.turns } : {}), ...(charms(v) && v.many === "all" ? { all: true as const } : {}) };
     case "guard": return { does: "boost", ...STILL, ...(v.who === "mine" ? {} : { whose: v.who as "self" | "both" }), gain: v.gain as Power["gain"], ...armorSides(v), ...(canBreak(v) && v.strong === "once" ? { breaks: true as const } : {}) };
     case "again": return { does: "again", reach: "next", ...rest(v), ...when(v), ...(v.next === "take" ? { only: "take" as const } : {}) };
     case "team":
@@ -817,7 +821,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "again": return line("again", { when: at, next: p.only ?? "any", often });
       case "freeze":
       case "shield":
-      case "turn": return line("magic", { when: at, does: p.does, who, far, often, ...(p.turns && p.turns !== 2 ? { turns: String(p.turns) } : {}) });
+      case "turn": return line("magic", { when: at, does: p.does, who, far, often, ...(p.turns && p.turns !== 2 ? { turns: String(p.turns) } : {}), ...(p.all ? { many: "all" } : {}) });
       case "teleport": return line("magic", { when: at, does: "port", far, often });
       case "swap": return structure ? line("carry", { who: p.whose ?? "mine", far, often, ...(p.kings ? { kings: "yes" } : {}) }) : line("team", { then: "swap", who, where: far, often, ...(p.whose ? { whose: p.whose } : {}), ...(p.kings ? { kings: "yes" } : {}) });
       case "throw": return line("team", { then: p.pull ? "pull" : "throw", who, far: String(p.far), often, ...(p.whose ? { whose: p.whose } : p.pull ? { whose: "mine" } : {}) });

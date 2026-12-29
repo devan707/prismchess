@@ -100,7 +100,10 @@ export function moveLine(state: GameState, m: Move): MoveLine {
     did = "power";
     const itself = m.from?.r === m.to.r && m.from.c === m.to.c;
     others = m.target && !itself ? [m.target] : [];
-    what = itself ? `${from} ${POWERS[power].verb}s itself` : `${from} ${POWER_WORDS[power](to, m.target ? name(m.target.id) : "")}`;
+    const more = (m.also ?? []).map((x) => ({ ...x, self: x.square.r === m.from?.r && x.square.c === m.from.c }));
+    others = [...others, ...more.filter((x) => !x.self).map((x) => x.piece)];
+    const all = [itself ? "itself" : m.target ? `${name(m.target.id)} on ${to}` : "", ...more.map((x) => (x.self ? "itself" : `${name(x.piece.id)} on ${fileRank(x.square.c, x.square.r)}`))];
+    what = more.length ? `${from} ${POWERS[power].verb}s ${list(all)}` : itself ? `${from} ${POWERS[power].verb}s itself` : `${from} ${POWER_WORDS[power](to, m.target ? name(m.target.id) : "")}`;
   } else if (raises) {
     did = "raise";
     others = m.resurrectPieceId ? [{ id: m.resurrectPieceId, color: mine, undead: !!m.resurrectOriginalOwner && m.resurrectOriginalOwner !== mine }] : [];

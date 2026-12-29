@@ -201,13 +201,15 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     swap(plan, prev, from, to);
   } else if (move.kind === "powerFreeze") {
     attack(plan, "ice", from, to, [], undefined, "frost");
+    for (const { square } of move.also ?? []) attack(plan, "ice", from, square, [], undefined, "frost");
+    if (move.also) plan.sounds.length = Math.min(plan.sounds.length, 2);
   } else if (move.kind === "powerTurn") {
     // It stands there as it was until the magic reaches it.
     const lands = attack(plan, "bolt", from, to, [], undefined, undefined);
     if (move.target) plan.cues.push({ t: "ghost", piece: move.target, at: to, ms: lands, shrink: true });
     plan.motion[squareKey(to)] = { kind: "grow", delay: lands, ms: 220 };
   } else if (move.kind === "powerShield") {
-    plan.cues.push(sprite("sparkle", to));
+    for (const q of [to, ...(move.also ?? []).map((x) => x.square)]) plan.cues.push(sprite("sparkle", q));
     plan.sounds.push({ name: "sparkle", delay: 0 });
   } else if (move.kind === "powerBlast") {
     leaving = pickOr("shatter");
