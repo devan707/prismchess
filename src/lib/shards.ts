@@ -99,6 +99,7 @@ export const askLine = (c: Pick<Chest, "daily" | "extra" | "community">) => {
 export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
   `That takes ${price} ${price === 1 ? "shard" : "shards"}. ${c.community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
 
+export const THEY_STAY = "They stay until you use them.";
 /** What to say about shards that came since the last time. */
 export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
@@ -111,7 +112,7 @@ export function shardNews(won: Chest["won"]): { got: string; why: string } | nul
   ].filter(Boolean).join(" and ");
   const other = won.filter((w) => CAME[w.what] || !(badgeOf(w.what) || w.what.startsWith("level:")));
   const all = [...new Set([...(earned ? [`For ${earned}`] : []), ...other.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : w.what.startsWith("gift:") ? "For your gift to the community chest" : CAME[w.what]) ?? "A reward for you")])];
-  return { got: `+${count(sum)} bonus shards`, why: `${all.join(". ")}. They stay until you use them.` };
+  return { got: `+${count(sum)} bonus shards`, why: `${all.join(". ")}. ${THEY_STAY}` };
 }
 /** The chest filled up again today, and who from: the chest that everybody shares. */
 export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size" | "low">) =>

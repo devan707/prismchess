@@ -1,6 +1,6 @@
 /** Every sound the game knows. The file is src/assets/sfx/<name>.mp3. */
 interface Spec {
-  /** Loudness beside the others, 0 to 1. Moves are the softest. */
+  /** Loudness beside the others, 0 to 1 for a file at full volume. Moves are the softest. */
   level: number;
   /** What plays while there is no file. Null is nothing at all. */
   instead: "move" | "capture" | null;
@@ -56,6 +56,15 @@ export const SOUNDS = {
   hop: { level: 0.3, instead: "move" },
   gallop: { level: 0.35, instead: "move" },
   wings: { level: 0.35, instead: "move" },
+  // Rewards. Their files are quieter than the others, and in balance with each other.
+  "reward-points": { level: 1.7, instead: null },
+  "reward-shard": { level: 1.7, instead: null },
+  "reward-open": { level: 1.7, instead: null },
+  "reward-shut": { level: 1.7, instead: null },
+  "reward-badge": { level: 1.7, instead: null },
+  "reward-badge-next": { level: 1.7, instead: null },
+  "reward-level": { level: 1.7, instead: null },
+  "reward-give": { level: 1.7, instead: null },
 } as const satisfies Record<string, Spec>;
 
 export type SoundName = keyof typeof SOUNDS;

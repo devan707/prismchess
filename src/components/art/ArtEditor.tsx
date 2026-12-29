@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus } from "@/components/icons";
 import { toast } from "sonner";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
+import { Shards } from "@/components/levels/Shards";
 import { OwnWork } from "@/components/art/OwnWork";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +11,7 @@ import {
   type View,
 } from "@/lib/image-edit";
 import type { ArtKind as AnyKind } from "@/lib/art.functions";
+import { SHARDS } from "@/lib/shards";
 
 /** `black` when Black has a picture of its own. */
 export type EditedArt = { blob: Blob; black?: Blob };
@@ -24,11 +26,11 @@ const SETUP: Record<ArtKind, { title: string; help: string; width: number; heigh
 const MAX_ZOOM = 8;
 
 /** Button that asks for a photo or drawing, then opens the editor on it. */
-export function ArtPickButton({ kind, onDone, label, takes = "1 shard", busy, variant = "outline", className = "" }: {
+export function ArtPickButton({ kind, onDone, label, takes, busy, variant = "outline", className = "" }: {
   kind: ArtKind;
   onDone: (art: EditedArt) => void | Promise<void>;
   label: string;
-  /** What it costs, said on the button. */
+  /** Said after the shard it costs. */
   takes?: string;
   busy?: boolean;
   variant?: "outline" | "default";
@@ -49,7 +51,7 @@ export function ArtPickButton({ kind, onDone, label, takes = "1 shard", busy, va
   return (
     <>
       <Button type="button" variant={variant} className={`min-h-11 ${className}`} disabled={busy} onClick={() => input.current?.click()}>
-        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : <>{label} <span className="ml-1 text-xs font-normal text-muted-foreground">{takes}</span></>}
+        <ImagePlus className="h-4 w-4 mr-2" /> {busy ? "Saving…" : <>{label} <span className="ml-1 text-xs font-normal text-muted-foreground"><Shards n={SHARDS.picture} takes />{takes && ` ${takes}`}</span></>}
       </Button>
       <input
         ref={input}

@@ -4,12 +4,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import lightKeeper from "@/assets/badges/light-keeper.webp";
 import sharedChest from "@/assets/shards/community-chest.webp";
+import pile from "@/assets/shards/pile.webp";
 import { CHEST_PICTURES, chestPicture } from "@/components/give/chests";
+import { Shards } from "@/components/levels/Shards";
 import { LitFace, lookAgain } from "@/components/give/Lit";
 import { useGiving } from "@/components/give/GiveLink";
 import { Heart, Loader2 } from "@/components/icons";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { AvatarFace } from "@/components/profile/AvatarFace";
+import { addNews, noNews, waitForGift } from "@/components/rewards/news";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -100,7 +103,7 @@ function GiftForm({ giving }: { giving: Giving }) {
           <Choice on={often === "weekly"} onClick={() => setOften("weekly")}>Every week</Choice>
         </div>
         <div role="group" aria-label="How much" className="grid grid-cols-4 gap-2">
-          {GIFT.picks.map((n) => <Choice key={n} on={pick === n} onClick={() => { setPick(n); setTyped(""); }}><span className="block text-lg tabular-nums">${n}</span><span className="block text-xs font-normal tabular-nums">{count(shardsFor(n))}<span className="sr-only"> shards</span></span></Choice>)}
+          {GIFT.picks.map((n) => <Choice key={n} on={pick === n} onClick={() => { setPick(n); setTyped(""); }}><span className="block text-lg tabular-nums">${n}</span><span className="block text-xs font-normal"><Shards n={shardsFor(n)} /></span></Choice>)}
         </div>
         <label className="flex items-center gap-3 px-1 text-sm">
           <span className="shrink-0">Or your own amount</span>
@@ -159,7 +162,7 @@ function Split({ stop, onStop, dollars: n, often, giving }: { stop: number; onSt
         </div>
       </div>
       <div aria-live="polite" className="prism-panel divide-y rounded-xl border">
-        <Line picture={CHEST_PICTURES[b.chest.id]} got={`${count(b.mine)} for you${each}`}>That's {count(drawings(b.mine))} drawings. They stay until you use them.</Line>
+        <Line picture={pile} got={`${count(b.mine)} for you${each}`}>That's {count(drawings(b.mine))} drawings. They stay until you use them.</Line>
         <Line picture={sharedChest} got={`${count(b.everybody)} for everyone${each}`}>That's {count(drawings(b.everybody))} drawings for all players.</Line>
         <Line face={<MyFace light={b.light} />} got={b.light ? `${LIGHTS[b.light - 1].name} around your picture` : "A glow around your picture"}>
           {b.light === 0 ? `It starts at ${count(LIGHTS[0].from)} shards for everyone.` : next ? `It gets brighter at ${count(next.from)} shards for everyone.` : "Thank you for all you give."}
@@ -274,6 +277,16 @@ function PutBack({ chest, light, onPut }: { chest: Chest; light: number; onPut: 
 
 const EVERY = 2000, UNTIL = 60_000;
 
+/** The light going from them into the big chest, once for each gift. This page is under it. */
+async function celebrate(id: string, gift: Thanks) {
+  try {
+    if (localStorage.getItem("pc:gift") === id) return;
+    localStorage.setItem("pc:gift", id);
+  } catch { return; }
+  const { data } = await supabase.auth.getSession(), who = data.session?.user.id;
+  if (who) addNews({ ...noNews(who), gift: { everybody: gift.everybody, light: gift.light } });
+}
+
 function ThankYou({ id }: { id: string }) {
   const look = useServerFn(giftThanks);
   const [gift, setGift] = useState<Thanks | null>(null);
@@ -283,15 +296,16 @@ function ThankYou({ id }: { id: string }) {
   // The payment service tells us a moment after they paid.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined, here = true;
+    const arrived = waitForGift();
     const again = async () => {
       const found = await look({ data: { id } }).catch(() => null);
       if (!here) return;
-      if (found) { lookAgain(); setGift(found); return; }
-      if (Date.now() - began.current > UNTIL) setLate(true);
+      if (found) { lookAgain(); await celebrate(id, found); arrived(); if (here) setGift(found); return; }
+      if (Date.now() - began.current > UNTIL) { arrived(); setLate(true); }
       else timer = setTimeout(() => void again(), EVERY);
     };
     void again();
-    return () => { here = false; clearTimeout(timer); };
+    return () => { here = false; clearTimeout(timer); arrived(); };
   }, [id, look]);
 
   if (!gift) {
@@ -312,7 +326,7 @@ function ThankYou({ id }: { id: string }) {
         <p className="text-[0.95rem]">You gave <strong>{count(gift.everybody)} shards</strong> to everyone. That's {count(drawings(gift.everybody))} drawings.</p>
       </section>
       <section className="prism-panel divide-y rounded-xl border">
-        <Line picture={CHEST_PICTURES[gift.chest]} got={`${count(gift.mine)} shards for you`}>They're in your chest, and stay until you use them.</Line>
+        <Line picture={pile} got={`${count(gift.mine)} shards for you`}>They're in your chest, and stay until you use them.</Line>
         {gift.grew && <Line picture={CHEST_PICTURES[gift.chest]} got={`You have a ${gift.chest} chest now`}>{chestLine(gift.holds)}</Line>}
         {gift.brighter && <Line face={<MyFace light={lightFor(gift.light)} />} got={`${LIGHTS[lightFor(gift.light) - 1].name} around your picture`}>Players see it wherever your picture is.</Line>}
         <Line picture={lightKeeper} got="You're a Light keeper">The badge is on your page.</Line>
