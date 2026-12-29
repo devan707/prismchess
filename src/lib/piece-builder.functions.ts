@@ -6,7 +6,8 @@ import { cleanPieceArt } from "@/lib/art-url";
 import { movesInWords } from "@/game/explain";
 import type { PieceDef } from "@/game/types";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { AI_RESTING, AI_UNAVAILABLE, claimAiCall } from "@/lib/ai-budget.server";
+import { claimAiCall } from "@/lib/ai-budget.server";
+import { SHARDS } from "@/lib/shards";
 
 const UuidSchema = z.string().uuid();
 const PieceDefJson = z.record(z.string(), z.unknown());
@@ -31,32 +32,21 @@ const EmojiInput = z.object({
 export const suggestPieceEmoji = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => EmojiInput.parse(i))
-  .handler(async ({ data, context }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, error: AI_UNAVAILABLE };
-    if (!(await claimAiCall(context.userId))) return { ok: false as const, error: AI_RESTING };
-    try {
-      const gateway = createLovableAiGatewayProvider(key);
+  .handler(async ({ data }) => {
+    const { paidHelp } = await import("@/lib/paid-help.server");
+    return paidHelp(SHARDS.small, async (key) => {
       const { text } = await generateText({
-        model: gateway("google/gemini-3-flash-preview"),
+        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
         system:
           "You pick ONE single Unicode emoji that best represents a custom chess piece. " +
           "Reply with ONLY that emoji character — no words, no punctuation, no quotes, no spaces.",
         prompt: `Piece name: ${data.name}\nDescription: ${data.description || "(none)"}\n\nReply with one emoji.`,
         maxOutputTokens: 20,
       });
-      // Take the first non-whitespace character cluster.
-      const cleaned = text.trim();
-      // Naive: grab up to 4 chars (handles most multi-codepoint emoji).
-      const emoji = cleaned.split(/\s+/)[0]?.slice(0, 8) ?? "";
-      if (!emoji) return { ok: false as const, error: "AI didn't return an emoji." };
-      return { ok: true as const, emoji };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/402/.test(msg)) return { ok: false as const, error: AI_UNAVAILABLE };
-      if (/429/.test(msg)) return { ok: false as const, error: "AI rate-limited. Try again shortly." };
-      return { ok: false as const, error: "Couldn't pick an emoji right now." };
-    }
+      // Up to 8 units, because one emoji can be made of several.
+      const emoji = text.trim().split(/\s+/)[0]?.slice(0, 8) ?? "";
+      return emoji ? { emoji } : "Couldn't find one right now. Try other words.";
+    });
   });
 
 // ---------- AI: generate technical movement/attack summary ----------

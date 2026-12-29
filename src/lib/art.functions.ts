@@ -5,6 +5,7 @@ import type { Json } from "@/integrations/supabase/types";
 import type { PieceDef } from "@/game/types";
 import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
+import { helpNotNow, SHARDS } from "@/lib/shards";
 
 /**
  * Players' own pictures: pieces, game covers, profile pictures, looks for a
@@ -75,7 +76,8 @@ export const uploadArt = createServerFn({ method: "POST" })
     }).parse({ kind: input.get("kind"), targetId: input.get("targetId") || null });
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
-    return { ...meta, file };
+    // The price of a drawing holds its check already.
+    return { ...meta, file, drawn: input.get("drawn") === "1" };
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -124,10 +126,19 @@ export const uploadArt = createServerFn({ method: "POST" })
       throw new Error("We couldn't read that picture. Try another one.");
     }
 
+    // The check costs a shard. A chest that can't be reached never keeps anyone from saving.
+    let back = async () => {};
+    if (!mod && !data.drawn) {
+      const { giveBack, spend } = await import("@/lib/shards.server");
+      const got = await spend(userId, SHARDS.picture).catch(() => null);
+      if (got && !got.paid) throw new Error(helpNotNow(SHARDS.picture, got));
+      if (got?.paid) { const paid = got.paid; back = async () => { await giveBack(userId, paid).catch((e) => console.warn("[pictures] shard not returned:", (e as Error).message)); }; }
+    }
+
     // A fresh address every time, so an approved picture can never be swapped.
     const path = `${userId}/${data.kind}-${crypto.randomUUID()}.${img.ext}`;
     const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
-    if (upErr) throw new Error("The picture didn't upload. Try again.");
+    if (upErr) { await back(); throw new Error("The picture didn't upload. Try again."); }
     let status: ArtStatus = mod ? "approved" : "pending";
     const { data: row, error } = await (await artTable()).insert({
       owner_id: userId, kind: data.kind, target_id: targetId, path, status, bytes: img.bytes.length,
@@ -135,6 +146,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     }).select("id").single();
     if (error) {
       await db.storage.from(ART_BUCKET).remove([path]);
+      await back();
       throw new Error("The picture didn't upload. Try again.");
     }
 

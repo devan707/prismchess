@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
-import { partOf, type Line } from "@/game/sentences";
+import type { Ask } from "@/game/talk";
 
 /** Three ideas, and never the three from the time before. */
 function fresh<T extends { text: string }>(key: string, some: (n: number, last: string[]) => T[]): T[] {
@@ -25,8 +25,14 @@ export interface Said {
   you?: string;
   title: string;
   line?: string;
-  /** The one thing he asks: a word of a sentence, and what it could be. */
-  ask?: { line: number; part: string; values: string[] };
+  /** What he still asks, the first one now. */
+  asks?: Ask<{ say: string }>[];
+  /** What he asked before, and what they said. */
+  log?: { q: string; a: string }[];
+  /** What he couldn't do, in the player's words. They can send it on as a request. */
+  missing?: string;
+  /** What they want it to look like, when the gallery has nothing close. */
+  draw?: string;
 }
 
 /** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
@@ -79,14 +85,14 @@ export function WizardCard({ ideas, onWish, busy, said, price, title = "What do 
 }
 
 /** Once there's a piece, he's one line: tell him what to change. */
-export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => void; busy: boolean; price?: ReactNode }) {
+export function WizardLine({ onWish, busy, price, asking }: { onWish: (text: string) => void; busy: boolean; price?: ReactNode; asking?: boolean }) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (!text.trim() || busy) return; onWish(text.trim()); setText(""); };
   return (
     <form onSubmit={send} className="flex flex-wrap gap-x-2 gap-y-1.5">
       <label className="relative block flex-1">
         <img src={faceUrl} alt="" className="absolute left-1.5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-piece-tile object-contain p-0.5" />
-        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label="Tell the Wizard what to change" placeholder="Tell the Wizard what to change" className="h-12 pl-[3.25rem] text-base md:text-base" />
+        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label={asking ? "Say it in your own words" : "Tell the Wizard what to change"} placeholder={asking ? "Or say it in your own words" : "Tell the Wizard what to change"} className="h-12 pl-[3.25rem] text-base md:text-base" />
       </label>
       <Button type="submit" variant="outline" size="icon" className="h-12 w-12" aria-label="Send" disabled={busy || !text.trim()}><Send /></Button>
       {price && <div className="w-full text-xs tabular-nums text-muted-foreground">{price}</div>}
@@ -94,26 +100,52 @@ export function WizardLine({ onWish, busy, price }: { onWish: (text: string) => 
   );
 }
 
-/** What he says about it, in one or two short lines. */
-export function Speech({ said, lines, onAnswer, onUndo }: { said: Said; lines?: Line[]; onAnswer?: (line: number, part: string, value: string) => void; onUndo?: () => void }) {
-  const l = said.ask && lines?.[said.ask.line], info = l && partOf(l, said.ask!.part);
+/** What he says about it in one or two short lines, and then what he asks: one question at a time, with
+ *  answers to tap. Whatever isn't among them goes in the box below. */
+export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked }: {
+  said: Said; onAnswer?: (answer: number) => void; onEnough?: () => void; onUndo?: () => void;
+  onDraw?: () => void;
+  /** Sends what's missing on. `asked` is what's said once they did. */
+  onAsk?: () => void; asked?: string;
+}) {
+  const now = onAnswer && said.asks?.[0];
   return (
-    <div role="status" className="space-y-2">
-      {said.you && <p className="text-sm text-muted-foreground">You: {said.you}</p>}
+    <div className="space-y-2">
+      {said.log && (
+        <ul className="space-y-0.5 text-sm text-muted-foreground">
+          {said.log.map((x, i) => <li key={i}>{x.q} <span className="font-medium text-foreground/85">{x.a}</span></li>)}
+        </ul>
+      )}
+      {said.you && !said.log && <p className="text-sm text-muted-foreground">You: {said.you}</p>}
       <div className="flex items-start gap-2.5">
         <img src={faceUrl} alt="The Wizard" className="h-10 w-10 shrink-0 rounded-full bg-piece-tile object-contain p-0.5" />
-        <div className="min-w-0 pt-0.5">
-          <p className="font-display text-base font-bold leading-snug">{said.title}</p>
+        <div role="status" className="min-w-0 pt-0.5">
+          {said.title && <p className="font-display text-base font-bold leading-snug">{said.title}</p>}
           {said.line && <p className="mt-0.5 text-[0.95rem] leading-snug text-foreground/85">{said.line}</p>}
+          {now && <p className="mt-1 text-base font-semibold leading-snug">{now.q}</p>}
         </div>
         {onUndo && <button type="button" onClick={onUndo} className="act -my-1 ml-auto shrink-0 underline underline-offset-4">Undo</button>}
       </div>
-      {info?.options && onAnswer && (
-        <div role="group" aria-label={said.line ?? said.title} className="flex flex-wrap gap-2 pl-[3.125rem]">
-          {said.ask!.values.map((v) => {
-            const x = info.options!.find((o) => o.value === v);
-            return x && <button key={v} type="button" className="pick" aria-pressed={l!.v[said.ask!.part] === v} onClick={() => onAnswer(said.ask!.line, said.ask!.part, v)}>{x.label}</button>;
-          })}
+      {((said.missing && onAsk) || (said.draw && onDraw)) && (
+        <div className="flex flex-wrap items-center gap-2 pl-[3.125rem]">
+          {said.draw && onDraw && <Button type="button" data-then={`draw:${said.draw}`} variant="outline" className="min-h-11" onClick={onDraw}>Draw it for me</Button>}
+          {said.missing && onAsk && (asked ? <p className="text-sm text-muted-foreground">{asked}</p> : <Button type="button" variant="outline" className="min-h-11" onClick={onAsk}>Ask for it to be added</Button>)}
+        </div>
+      )}
+      {now && (
+        <div className="space-y-1 sm:pl-[3.125rem]">
+          <div role="group" aria-label={now.q} className="grid grid-cols-2 gap-2">
+            {now.answers.map((a, i) => (
+              <button key={`${said.log?.length ?? 0}:${i}`} type="button" data-then={`say:${i}`} className="pick min-h-12 flex-col gap-0 px-2.5 text-[0.95rem] leading-tight" onClick={() => onAnswer(i)}>
+                <span className="font-semibold text-foreground">{a.say}</span>
+                {i === now.pick && <span className="text-xs font-normal">My pick</span>}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between">
+            <button type="button" data-then={`say:${now.pick}`} className="act underline underline-offset-4" onClick={() => onAnswer(now.pick)}>You pick</button>
+            {onEnough && <button type="button" data-then="tell" className="act underline underline-offset-4" onClick={onEnough}>That's enough questions</button>}
+          </div>
         </div>
       )}
     </div>

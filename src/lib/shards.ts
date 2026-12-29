@@ -1,10 +1,18 @@
-/** Shards of light pay for what the AI in the piece maker costs. The numbers are the same as in the
+/** Shards of light pay for everything the AI does for a player. The numbers are the same as in the
  *  database, in 20261228220000_shards.sql. A test keeps them alike. */
 export const SHARDS = {
   /** Asking the Wizard. */
   ask: 4,
   /** Two pictures to pick from. */
   drawing: 80,
+  /** The coach's review of a game, and each question to him. */
+  coach: 4,
+  /** A guide for new players, written for them. */
+  guide: 4,
+  /** One line about a game, or an emoji. */
+  small: 1,
+  /** A picture of their own, because it's checked before anyone else sees it. */
+  picture: 1,
   /** What a chest holds to begin with. */
   chest: 100,
   /** The community chest is filled up to this every Monday. */
@@ -29,6 +37,8 @@ export interface Chest {
   community: number;
   /** New since the last look, and said once. */
   won: { what: string; shards: number }[];
+  /** How many came in just now, for a new day. */
+  filled?: number;
 }
 
 export const inChest = (c: Chest) => c.daily + c.extra;
@@ -40,13 +50,33 @@ export const notNow = (why: "resting" | "empty" | undefined, visitor: boolean, c
   : why && (visitor || !community) ? "The community chest is empty until Monday"
   : why && `The Wizard takes ${SHARDS.ask} shards, and your chest fills up tomorrow`;
 
+/** Why the coach or a guide has to wait. */
+export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
+  `That takes ${price} ${price === 1 ? "shard" : "shards"}. ${c.community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
+
 /** What to say about shards that came since the last time. */
-export function wonLine(won: Chest["won"]): { title: string; line: string } | null {
+export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
   if (!sum) return null;
-  const old = won.some((w) => w.what === "credits"), raid = won.some((w) => w.what !== "credits");
-  return {
-    title: `${count(sum)} extra shards are in your chest`,
-    line: `${raid && old ? "For Dungeon Raid, and for the free drawings you had left." : raid ? "You won them in Dungeon Raid." : "They take the place of the free drawings you had left."} They stay until you use them.`,
-  };
+  const all = [...new Set(won.map((w) => (w.what === "credits" ? "For the free drawings you had left" : RAID_SHARDS.some((r) => r.badge === w.what) ? "You won them in Dungeon Raid" : "A reward for you")))];
+  return { got: `+${count(sum)} shards`, why: `${all.length === 1 ? all[0] : "Dungeon Raid, and the free drawings you had left"}. They stay until you use them.` };
 }
+/** The chest filled up again today. */
+export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
+  c.filled ? { got: `+${count(c.filled)} shards`, why: c.daily >= c.size ? "Your chest is full again." : "Your chest filled up a little." } : null;
+
+/** What takes shards, in one list for every place that says it. */
+export const PRICES = [
+  { what: "Ask the Wizard for a piece or a game", n: SHARDS.ask },
+  { what: "Have a picture drawn", n: SHARDS.drawing },
+  { what: "Ask the coach about a game", n: SHARDS.coach },
+  { what: "Have a game's guide written again", n: SHARDS.guide },
+  { what: "Have a line or an emoji picked for you", n: SHARDS.small },
+  { what: "Use a picture of your own", n: SHARDS.picture },
+] as const;
+export const FREE = "Playing, building by hand, the Wizard's ready answers, saving and sharing are free.";
+/** What gives shards. A new reward is one more line. */
+export const SHARD_REWARDS = [
+  { what: "Your chest fills up every day", n: SHARDS.chest, line: "What you don't use stays in it." },
+  ...RAID_SHARDS.map((r) => ({ what: `Win Dungeon Raid on ${r.level}`, n: r.shards, line: "Once" })),
+];

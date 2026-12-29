@@ -8,6 +8,7 @@ import { isStandardChess } from "../src/game/standard";
 
 const P8 = Array(8).fill("P"), BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
 const game = (over: object) => ({ name: "Test", about: "A test.", size: [8, 8], rows: [BACK, P8], black: null, beside: null, gone: null, pieces: [], missing: null, ...over });
+const CHESS_ROWS = [["R", "N", "B", "Q", "K", "B", "N", "R"], Array(8).fill("P")];
 const fine = (x: GameSpell | string): GameSpell => { if (typeof x === "string") throw new Error(x); return x; };
 
 test("normal chess comes out as normal chess", () => {
@@ -118,4 +119,37 @@ test("a game he made starts from itself, for as long as it's on this device", ()
   } finally {
     delete (globalThis as any).localStorage;
   }
+});
+
+test("new pieces can name each other, and one that's only put down is in the game too", () => {
+  const spell = fine(checkGame({
+    name: "Hive", size: [8, 8], rows: [["R", "N", "B", "n1", "K", "B", "N", "R"], ["P", "P", "P", "P", "P", "P", "P", "P"]],
+    pieces: [
+      { id: "n1", name: "Bee Queen", lines: [{ k: "own", v: { far: "any" } }, { k: "place", v: { what: "n2", often: "3" } }] },
+      { id: "n2", name: "Bee", fx: { capture: "chomp", shot: "nope" }, lines: [{ k: "path", v: {}, steps: [{ dir: "diag", far: 3 }, { dir: "turn", far: 1 }] }] },
+    ],
+  }));
+  const [queen, bee] = spell.design.customPieces;
+  expect(bee.name).toBe("Bee");
+  expect(bee.fx).toEqual({ capture: "chomp" });
+  expect(JSON.stringify(queen)).toContain(`"${bee.id}"`);
+  // And he can say all of it back, for a change.
+  const again = fine(checkGame(gameAsAnswer(spell.design, "Hive"), spell.design));
+  expect(again.design).toEqual(spell.design);
+});
+
+test("what one side alone has beside the board stays its own", () => {
+  const { design } = fine(checkGame({ name: "Walls", size: [8, 8], rows: CHESS_ROWS, beside: { X: 1 }, besideBlack: { X: 3, P: 2 } }));
+  expect(design.reserves).toEqual({ w: { X: 1 }, b: { X: 3, P: 2 } });
+  expect(fine(checkGame(gameAsAnswer(design, "Walls"), design)).design.reserves).toEqual(design.reserves);
+  const none = fine(checkGame({ name: "Walls", size: [8, 8], rows: CHESS_ROWS, besideBlack: { X: 1 } })).design;
+  expect(fine(checkGame(gameAsAnswer(none, "Walls"), none)).design.reserves).toEqual({ w: {}, b: { X: 1 } });
+});
+
+test("a big board full of strong pieces is looked at in a moment", () => {
+  const row = Array.from({ length: 16 }, (_, i) => (i === 8 ? "K" : ["D", "W", "Q", "A"][i % 4]));
+  const spell = { name: "Big", size: [16, 16], rows: [row, Array(16).fill("P")] };
+  const from = Date.now();
+  checkGame(spell);
+  expect(Date.now() - from).toBeLessThan(3000);
 });
