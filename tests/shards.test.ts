@@ -20,7 +20,9 @@ test("the game and the database agree on what a chest holds and what comes into 
   expect(sql).toContain(`daily integer NOT NULL DEFAULT ${SHARDS.chest}`);
   expect(sql).toContain(`take_community_shards(${SHARDS.chest})`);
   expect(sql).toContain(`GREATEST(shards, ${SHARDS.monday})`);
-  expect(sql).toContain(`a.credits * ${SHARDS.drawing}`);
+  // A free drawing from before is worth what a drawing took then. Nobody loses by the lower price.
+  expect(sql).toContain("a.credits * 80");
+  expect(SHARDS.drawing).toBeLessThanOrEqual(80);
   for (const file of [sql, gifts]) expect([...file.matchAll(/\('(dungeon-raid-\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]])).toEqual(RAID_SHARDS.map((r) => [r.badge, r.shards]));
   expect(gifts).toContain(`('${EARLY.badge}', ${EARLY.shards})`);
   expect(gifts).toContain(`'${FIRST_SHARE.what}', ${FIRST_SHARE.shards} WHERE`);
@@ -36,18 +38,20 @@ test("each raid pack goes with the badge of its level", () => {
   for (const r of RAID_SHARDS) expect(badgeOf(r.badge)?.line).toBe(`Dungeon Raid, ${r.level}`);
 });
 
-test("a full chest is a drawing and a few asks", () => {
-  expect(Math.floor((SHARDS.chest - SHARDS.drawing) / SHARDS.ask)).toBe(5);
+test("a full chest is six drawings and two asks", () => {
+  expect(Math.floor(SHARDS.chest / SHARDS.drawing)).toBe(6);
+  expect(Math.floor((SHARDS.chest - 6 * SHARDS.drawing) / SHARDS.ask)).toBe(2);
 });
 
 test("on the busiest day the AI costs about what the community chest gets in a week", () => {
-  // Real prices in cents: half a cent an ask at most, 9.3 a drawing. 800 shards are a dollar.
-  const day = MAKER_LIMITS.wizard * 0.5 + MAKER_LIMITS.drawing * 9.3;
+  // Real prices in cents: half a cent an ask at most, 1.7 a drawing. 800 shards are a dollar.
+  expect(SHARDS.drawing / 8).toBeGreaterThan(1.7);
+  const day = MAKER_LIMITS.wizard * 0.5 + MAKER_LIMITS.drawing * 1.7;
   expect(day).toBeLessThanOrEqual((SHARDS.monday / 800) * 100);
 });
 
 test("in a month the AI can't cost more than about $90, whatever new accounts and raid packs bring", () => {
-  expect((MAKER_MONTH.wizard * 0.5 + MAKER_MONTH.drawing * 9.3) / 100).toBeLessThan(90);
+  expect((MAKER_MONTH.wizard * 0.5 + MAKER_MONTH.drawing * 1.7) / 100).toBeLessThan(90);
   expect(MAKER_MONTH.wizard).toBeGreaterThan(MAKER_LIMITS.wizard);
 });
 

@@ -4,7 +4,7 @@ export const SHARDS = {
   /** Asking the Wizard. */
   ask: 4,
   /** Two pictures to pick from. */
-  drawing: 80,
+  drawing: 15,
   /** The coach's review of a game, and each question to him. */
   coach: 4,
   /** A guide for new players, written for them. */

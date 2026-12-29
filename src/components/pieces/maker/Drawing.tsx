@@ -23,7 +23,7 @@ export async function settleLost(lost: (x: { data: { id: string } }) => Promise<
   return res.back > 0;
 }
 
-/** He draws on one flat, bright color. Here it's gone already, the way the piece will look on the board. */
+/** A drawing without what's behind it, the way the piece will look on the board. */
 function Cut({ url }: { url: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
