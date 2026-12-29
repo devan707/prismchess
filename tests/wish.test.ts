@@ -169,3 +169,11 @@ test("a bomb he calls a structure still goes off when it's taken", () => {
   expect(s.structure).toBe(false);
   expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
 });
+
+test("the plain reader takes an ability off only when that's what they say", () => {
+  const was = { structure: false, name: "Car", lines: checkSpell({ name: "Car", lines: [{ k: "own", v: { does: "both", far: "any", dir: "straight" } }, { k: "team", v: { then: "along", who: "Q,R,B,N", room: "near" } }] })!.lines };
+  for (const text of ["Bring all of them, and let those without room get off close by", "Drop them off close by when there's no room", "don't leave anyone behind"])
+    expect([text, readWish(text, was)?.lines.some((l) => l.k === "team") ?? true]).toEqual([text, true]);
+  for (const text of ["drop it", "remove the last ability", "it doesn't carry pieces along", "without carrying anyone along"])
+    expect([text, readWish(text, was)?.lines.some((l) => l.k === "team")]).toEqual([text, false]);
+});
