@@ -117,9 +117,10 @@ Find what you got wrong, and send the whole game again, put right.`}`;
   if (typeof read === "string") return null;
   const first: GameSpell & { answer: unknown } = { ...read, answer };
   const tells = (g: { answer: unknown; about?: string }) => [g.about, sayFrom(g.answer)].filter(Boolean).join(" ") || undefined;
-  const found: string[] = [];
-  const game = look && !saysLittle(both(text, fix)) ? await lookedOver(first, {
-    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) })); found.push(...wrong.map((w) => w.wish)); return wrong; },
+  // A short wish leaves the game to him. What he says about it has to be so all the same.
+  const found: string[] = [], little = saysLittle(both(text, fix));
+  const game = look ? await lookedOver(first, {
+    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) }), (w) => !little || alike(tells(g) ?? "", w.wish)); found.push(...wrong.map((w) => w.wish)); return wrong; },
     again: async (wrong) => {
       if (!tries) return null;
       const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);

@@ -354,6 +354,10 @@ describe("what 100 new wishes found", () => {
     expect(gameInWords(got.design)).toContain("can't be taken from the front");
     expect(got.design.placements.filter((p) => p.pieceId === got.design.customPieces[0].id)).toHaveLength(4);
     expect(got.design.placements.some((p) => p.pieceId === "R")).toBe(true);
+    // Only what's new, and no name: it goes the way it always did.
+    const less = checkGame({ name: "Armored", size: [8, 8], rows, black: null, pieces: [{ id: "R", lines: [{ k: "guard", v: { who: "self", gain: "front" } }] }] }) as { design: Design };
+    expect(less.design.customPieces.map((p) => p.name)).toEqual(["Rook"]);
+    expect(gameInWords(less.design)).toMatch(/Rook: It goes any distance in a straight line/);
     expect(looksPicked({ pieces: [{ id: "N", name: "Knight", look: "Mounted knight", lines: N }] })).toEqual({ Knight: "Mounted knight" });
   });
   test("what he says about a game has to be so", async () => {

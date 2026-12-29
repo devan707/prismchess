@@ -9,7 +9,7 @@ import { validateDesign } from "./design";
 import { allLegalMoves, inCheck } from "./moves";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
 import { gameStatus, initialStateFromDesign, applyMove, startProblem } from "./rules";
-import { BRINGABLE, build, isWay, linesOf, MAX_WAYS, plainLine, type Line } from "./sentences";
+import { BRINGABLE, build, FAR_END, isWay, linesOf, MAX_WAYS, plainLine, START_WAYS, type Line } from "./sentences";
 import { stepsSaid } from "./spell-extras";
 import { MAX_CHECKS, MAX_TURNS, withRules } from "./game-rules";
 import { goneSquares, MAX_SIDE, MIN_SIDE, withSquares } from "./squares";
@@ -75,10 +75,10 @@ ${partsWords('"board", "pieces", "beside", "rules", "look", "name"')}`;
 function lettersOfHis(raw: unknown): unknown {
   const r = raw as Raw | null, own = (k: unknown) => typeof k === "string" && !isWay({ k } as Line);
   const more = list(r?.pieces).filter((x) => {
-    const p = x as { id?: unknown; lines?: unknown } | null, def = typeof p?.id === "string" ? PIECE_LIBRARY[p.id] : undefined;
-    if (!def) return false;
-    const has = new Set(linesOf(def).lines.map((l) => l.k));
-    return list(p!.lines).some((l) => { const s = l as { k?: unknown; v?: { when?: unknown } } | null; return own(s?.k) && !has.has(s!.k as Line["k"]) && !(p!.id === "P" && s!.k === "change" && s!.v?.when === "end"); });
+    const p = x as { id?: unknown; lines?: unknown } | null, id = typeof p?.id === "string" ? p.id : "", its = list(p?.lines);
+    // The normal six have no ability at all, and an Archer and a Dragon shoot. The others' own powers have no sentence, so those stay.
+    const plain = !!START_WAYS[id], shoots = /^[AD]$/.test(id) && its.some((l) => isWay(l as Line));
+    return (plain || shoots) && its.some((l) => { const s = l as { k?: unknown; v?: { when?: unknown } } | null; return own(s?.k) && !(shoots && s!.k === "attack") && !(id === "P" && s!.k === "change" && s!.v?.when === "end"); });
   }).map((x) => (x as { id: string }).id);
   if (!more.length || list(r!.pieces).filter((x) => !PIECE_LIBRARY[(x as { id?: string } | null)?.id ?? ""]).length + more.length > MAX_NEW) return raw;
   const to = (id: string) => (more.includes(id.trim()) ? `own${id.trim()}` : id);
@@ -88,7 +88,14 @@ function lettersOfHis(raw: unknown): unknown {
   return {
     ...r, rows: rows(r!.rows), black: rows(r!.black), beside: beside(r!.beside), besideBlack: beside(r!.besideBlack),
     ...(typeof goal?.who === "string" ? { rules: { ...(r!.rules as object), goal: { ...goal, who: to(goal.who) } } } : {}),
-    pieces: list(r!.pieces).map((x) => { const p = x as { id: string }; return p && more.includes(p.id) ? { ...p, id: to(p.id), ...(KINGS.includes(p.id) ? { king: true } : {}) } : x; }),
+    pieces: list(r!.pieces).map((x) => {
+      const p = x as { id: string; name?: unknown; lines?: unknown } | null;
+      if (!p || !more.includes(p.id)) return x;
+      // He says what's new about it. How it goes, and its name, are what they were.
+      const def = PIECE_LIBRARY[p.id], its = list(p.lines), goes = its.some((l) => isWay(l as Line)) ? [] : START_WAYS[p.id];
+      const ends = p.id === "P" && !its.some((l) => (l as Line | null)?.v?.when === "end") ? [FAR_END()] : [];
+      return { ...p, id: to(p.id), name: words(p.name, 40) ?? def.name, lines: [...goes, ...its, ...ends], ...(KINGS.includes(p.id) ? { king: true } : {}) };
+    }),
   };
 }
 
