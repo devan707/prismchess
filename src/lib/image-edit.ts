@@ -164,6 +164,16 @@ export function viewFor(src: { width: number; height: number }, aspect: number, 
   return { cx: box.x + box.w / 2, cy: box.y + box.h / 2, zoom: Math.min(src.width, src.height * aspect) / need };
 }
 
+/**
+ * The same for a piece the Wizard drew, so they all look like one set: every one is as tall as the next
+ * and stands on the same line. Only one that's wider than it's tall gets smaller, so it still fits.
+ */
+export const STAND = { height: 0.94, width: 0.94, line: 0.97 } as const;
+export function standView(src: { width: number; height: number }, box: Box): View {
+  const side = Math.max(box.h / STAND.height, box.w / STAND.width);
+  return { cx: box.x + box.w / 2, cy: box.y + box.h - (STAND.line - 0.5) * side, zoom: Math.min(src.width, src.height) / side };
+}
+
 /** Keep the picture in reach. Covers and faces must fill the frame, pieces may float. */
 export function holdView(src: { width: number; height: number }, aspect: number, v: View, mustFill: boolean): View {
   const zoom = Math.min(8, Math.max(mustFill ? 1 : 0.4, v.zoom));

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { drawingAsk, drawnPicture, drawOne } from "../src/lib/drawing.server";
-import { clearDrawing } from "../src/lib/image-edit";
+import { clearDrawing, frameBox, STAND, standView } from "../src/lib/image-edit";
 
 const real = globalThis.fetch;
 afterEach(() => { globalThis.fetch = real; });
@@ -36,4 +36,18 @@ test("a see-through drawing is left as it is, so a black outline stays", () => {
   const data = new Uint8ClampedArray(20 * 20 * 4);
   for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) data.set([10, 10, 10, 254], (y * 20 + x) * 4);
   expect([...clearDrawing({ width: 20, height: 20, data }).data]).toEqual([...data]);
+});
+
+test("every drawing is as tall as the next and stands on the same line, wherever he drew it", () => {
+  const src = { width: 900, height: 900 };
+  for (const box of [{ x: 230, y: 25, w: 440, h: 850 }, { x: 400, y: 300, w: 90, h: 300 }, { x: 10, y: 100, w: 500, h: 520 }]) {
+    const f = frameBox(src, 1, standView(src, box));
+    expect(box.h / f.h).toBeCloseTo(STAND.height);
+    expect((box.y + box.h - f.y) / f.h).toBeCloseTo(STAND.line);
+    expect((box.x + box.w / 2 - f.x) / f.w).toBeCloseTo(0.5);
+  }
+  // A wide one fits from side to side, and stands on the same line.
+  const wide = { x: 50, y: 300, w: 800, h: 300 }, f = frameBox(src, 1, standView(src, wide));
+  expect(wide.w / f.w).toBeCloseTo(STAND.width);
+  expect((wide.y + wide.h - f.y) / f.h).toBeCloseTo(STAND.line);
 });
