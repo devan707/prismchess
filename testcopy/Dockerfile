@@ -24,6 +24,7 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY supabase/migrations ./supabase/migrations
 COPY testcopy ./testcopy
+COPY src/quests/frame ./src/quests/frame
 COPY --from=build /app/story.html ./testcopy/story.html
 COPY --from=build /app/yard.html ./testcopy/yard.html
 COPY --from=build /app/king.html ./testcopy/king.html

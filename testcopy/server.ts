@@ -6,6 +6,8 @@ import { SQL } from "bun";
 import games from "./games.json";
 import story from "./story.json";
 import moments from "./moments.json";
+import { DUNGEONS } from "../src/quests/frame/dungeons.js";
+import { Dungeon } from "../src/quests/frame/engine.js";
 
 const PORT = Number(process.env.PORT ?? 10000);
 const SECRET = process.env.TESTCOPY_SECRET!;
@@ -279,6 +281,15 @@ const dark = (u: URL) => {
     ...(game ? { [`pc:quest:${q}`]: JSON.stringify({ v: 2, drawing: game.drawing, past: game.moves.slice(0, at), level: l, used: 0, left: null, over: false, cards: [] }) } : {}) };
   return page(`<p>One moment…</p><script>localStorage.removeItem("sb-"+location.hostname.split(".")[0]+"-auth-token");for(const k of Object.keys(localStorage))if(/^pc:(quest|won:|tale:)/.test(k))localStorage.removeItem(k);const put=${safe(put)};for(const k in put)localStorage.setItem(k,put[k]);location.replace(${safe(q ? `/quests/${q}` : "/realms/dark-prism")})</script>`);
 };
+// The new hints, each a turn before it comes up or on it, and the raid nobody can win anymore. /hints?h=escape
+const HINTS: Record<string, { q: string; moves: number[]; over?: boolean }> = {"escape": {"q": "the-escape", "moves": [51999343, 8372224, 18610276, 8372224, 10253296, 8372224, 60436071, 8372224, 9741404, 8372224, 9592776, 8372224, 51536959, 8372224, 43116744, 8372224, 26686545, 8372224, 18692840, 8372224, 60634229, 8372224, 1517800, 8372224, 1319633, 8372224, 52427382, 8372224, 51454405, 8372224]}, "gate": {"q": "the-gate", "moves": [60805718, 8372224, 59973972, 8372224, 59676738, 8372224, 626352, 8372224, 50661789, 8372224, 25348755, 8372224, 8899477, 8372224, 60802711, 8372224]}, "raid": {"q": "dungeon-raid", "moves": [51850728, 60806325, 1303131, 35641252, 1137988, 27253030, 9163450, 60805938, 444453, 27253417, 50612240, 60806325, 8635024, 2084520, 44025733, 35640349, 44027023, 52417448]}, "lost": {"q": "dungeon-raid", "moves": [60808425, 42390160, 10474169, 52417448, 18863013, 18860047, 1517800, 60806325, 51470929, 52414352, 18863271, 44029990, 9345092, 35641252, 9163440, 18860047, 8833189, 52414352, 262801, 18860047, 35637253, 8372224, 60801705, 8372224, 35638672, 2087250, 35640091, 60805938, 2091239, 2089894]}};
+const hints = (u: URL) => {
+  const h = HINTS[u.searchParams.get("h") ?? ""]; if (!h) return page(`<h1>Hints on Easy</h1>${Object.keys(HINTS).map((k) => `<a class="b" href="/hints?h=${k}">${k}</a>`).join("")}`);
+  Dungeon.start(DUNGEONS.find((d) => d.id === h.q) as never, "easy" as never); const f = (Dungeon as any).FLOOR, rise = (Dungeon as any).RISE !== null;
+  const drawing = f.map.join("|") + (rise ? JSON.stringify([f.rise, f.powers]) : f.goal === "everyone" ? JSON.stringify([f.things, f.rooms, f.guards, f.sight, f.quits, f.relief, f.reach, f.raised, f.trails, f.pace]) : "");
+  const put = { [`pc:quest:${h.q}`]: JSON.stringify({ v: 2, drawing, past: h.moves.slice(0, h.moves.length - (Number(u.searchParams.get("back")) || 0)), level: u.searchParams.get("l") ?? "easy", used: 0, left: null, over: false, cards: [] }), [`pc:quest:${h.q}:intro`]: "1", [`pc:quest:${h.q}:power`]: "1", [`pc:quest:${h.q}:rounds`]: "1" };
+  return page(`<p>One moment…</p><script>localStorage.removeItem("sb-"+location.hostname.split(".")[0]+"-auth-token");for(const k of Object.keys(localStorage))if(/^pc:(quest|won:|tale:)/.test(k))localStorage.removeItem(k);const put=${safe(put)};for(const k in put)localStorage.setItem(k,put[k]);location.replace(${safe(`/quests/${h.q}`)})</script>`);
+};
 const RAID = [51850728,60806325,1303131,35641252,1137988,27253030,9163450,60805938,444453,27253417,50612240,60806325,8635024,2084520,44025733,35640349,44027023,52417448,44028313,2089938,44029603,44029990,44030893,44030377,27255223,52417319,27256771,2091335,27258319,2088914,10481383,2087615,27259867,2087221];
 const tries = () => page(`<h1>Dark Prism</h1><p>A test copy. Nothing here touches the live game.</p>${STEPS.map(([to, name, line]) => `<a class="b" href="${to}">${name}<br><small>${line}</small></a>`).join("")}<p>Tap the purple tab at the top of any page to come back here.</p>`);
 // Test Player as they were at first, 2 points short of Level 4, as often as wanted.
@@ -448,6 +459,7 @@ Bun.serve<WsData>({
     if (u.pathname === "/start" && !u.searchParams.has("game")) return startAt(u);
     if (u.pathname === "/players") return players(u);
     if (u.pathname === "/dark") return dark(u);
+    if (u.pathname === "/hints") return hints(u);
     if (u.pathname === "/story") return new Response(Bun.file(new URL("./story.html", import.meta.url)), { headers: { "content-type": "text/html; charset=utf-8" } });
     if (u.pathname === "/yard") return new Response(Bun.file(new URL("./yard.html", import.meta.url)), { headers: { "content-type": "text/html; charset=utf-8" } });
     if (u.pathname === "/king") return new Response(Bun.file(new URL("./king.html", import.meta.url)), { headers: { "content-type": "text/html; charset=utf-8" } });
