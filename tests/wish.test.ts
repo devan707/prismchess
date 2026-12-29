@@ -108,3 +108,7 @@ test("a piece that could only take can move too", () => {
   expect(checkSpell({ lines: [{ k: "own", v: { does: "take", far: "3" } }] })?.lines[0].v.does).toBe("both");
   expect(checkSpell({ lines: [{ k: "own", v: { does: "move" } }, { k: "own", v: { does: "take", dir: "diag" } }] })?.lines.map((l) => l.v.does)).toEqual(["move", "take"]);
 });
+
+test("an ability that reaches 5 reaches up to 5", () => {
+  expect(checkSpell({ lines: [{ k: "own", v: {} }, { k: "magic", v: { does: "port", far: "5", often: "1" } }] })?.lines[1].v.far).toBe("1-5");
+});
