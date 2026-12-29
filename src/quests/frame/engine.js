@@ -463,7 +463,7 @@ export const Dungeon = (() => {
       const last = here.reduce((a, b) => (dist[DOOR][b] > dist[DOOR][a] ? b : a)), back = flood([last], () => true, 12), s = cells.filter(s => !g.b[s] && !lit(g, s) && ground(g, s) && back[s] >= p.tail[1] && back[s] < 99 && dist[DOOR][s] > dist[DOOR][last] && off(s) >= 3).sort((a, b) => back[a] - back[b] || b - a)[0];
       if (s !== undefined) { g.b[s] = HOUND; g.stun[s] = 0; g.pack.set([s, 0], T[N_]++ * 2); told?.push(["come", s]); }
     }
-    if (p.every && since > 0 && since % p.every === 0 && dogs < p.most && !calmed && !(p.last && dark(g)) && !(p.thin && T[N_] - dogs <= p.thin)) for (let k = 0; k < (p.twos ? 2 : 1) && dogs + k < p.most; k++) { const s = p.from.map((_, i) => p.from[(i + since * 2) % p.from.length]).find(([r, c]) => !g.b[r * WIDE + c] && off(r * WIDE + c) >= 2 && !lit(g, r * WIDE + c)); if (s) place(g, s, 0, told, "come"); }
+    if (p.every && since > 0 && since % p.every === 0 && dogs < p.most && !calmed && !(p.last && dark(g)) && !(p.thin && T[N_] - dogs <= p.thin)) for (let k = 0; k < (p.by ?? 1) && dogs + k < p.most; k++) { const s = p.from.map((_, i) => p.from[(i + since * 2) % p.from.length]).find(([r, c]) => !g.b[r * WIDE + c] && off(r * WIDE + c) >= 2 && !lit(g, r * WIDE + c)); if (s) place(g, s, 0, told, "come"); }
     return told;
   }
 
@@ -779,10 +779,13 @@ export const Dungeon = (() => {
     return moves(g).some(m => { const z = play(clone(g), m), e = over(z); if (e) return e > 0; play(z, moves(z)[0]); return hope(z, n - 1); });
   }
   /** Where a road in parts can go on from after a loss: how many of these moves had been made when each part with a torch of its own began, the start first.
-   *  A torch taken while the other hero was being lost, or was about to be with no way out, is no place to go on from, so it's left out. */
+   *  When a torch was taken while the other hero wasn't in its light, that's the turn before it was taken, so they can still wait for each other. A torch where a hero was lost, or as good as, is left out. */
   function restarts(list, quest, level) {
-    const g = start(quest, level), out = [0]; let was = 0;
-    list.forEach((m, i) => { if (over(g)) return; play(g, m); if (g.tale[STAGE] === was) return; was = g.tale[STAGE]; if (PARTS[was].torch !== undefined && hope(g, 3)) out.push(i + 1); }); return out;
+    const g = start(quest, level), out = [0]; let was = 0, before = clone(g);
+    list.forEach((m, i) => {
+      if (over(g)) return; if (!g.turn) before = clone(g); play(g, m); if (g.tale[STAGE] === was) return; was = g.tale[STAGE]; if (PARTS[was].torch === undefined) return;
+      const here = hope(g, 3); if (here && heroes(g).every(h => lit(g, h))) out.push(i + 1); else if (hope(before, 3)) out.push(i - 1); else if (here) out.push(i + 1);
+    }); return out;
   }
   /** 1 the heroes won, -1 they lost, 0 still going. */
   function over(g) {
