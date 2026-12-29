@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
 import type { Ask } from "@/game/talk";
+import type { Turn } from "@/game/wizard-talk";
 import { carryWords, dropWords, isGameWish, isPieceWish, wordsFor } from "@/game/which-maker";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +131,7 @@ export function WizardLine({ onWish, busy, price, asking }: { onWish: (text: str
     <form onSubmit={send} className="flex flex-wrap gap-x-2 gap-y-1.5">
       <label className="relative block flex-1">
         <img src={faceUrl} alt="" className="absolute left-1.5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-piece-tile object-contain p-0.5" />
-        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label={asking ? "Say it in your own words" : "Tell the Wizard what to change"} placeholder={asking ? "Or say it in your own words" : "Tell the Wizard what to change"} className="h-12 pl-[3.25rem] text-base md:text-base" />
+        <Input id="tell-wizard" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" aria-label={asking ? "Say it in your own words" : "Tell the Wizard what to change, or ask him something"} placeholder={asking ? "Or say it in your own words" : "Change it, or ask me something"} className="h-12 pl-[3.25rem] text-base md:text-base" />
       </label>
       <Button type="submit" variant="outline" size="icon" className="h-12 w-12" aria-label="Send" disabled={busy || !text.trim()}><Send /></Button>
       {price && <div className="w-full text-xs tabular-nums text-muted-foreground">{price}</div>}
@@ -140,17 +141,31 @@ export function WizardLine({ onWish, busy, price, asking }: { onWish: (text: str
 
 /** What he says about it in one or two short lines, and then what he asks: one question at a time, with
  *  answers to tap. Whatever isn't among them goes in the box below. */
-export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked }: {
-  said: Said; onAnswer?: (answer: number) => void; onEnough?: () => void; onUndo?: () => void;
+export function Speech({ said, earlier, onAnswer, onEnough, onUndo, onDraw, onAsk, asked }: {
+  said: Said; /** What was said before, the newest last. */ earlier?: Turn[]; onAnswer?: (answer: number) => void; onEnough?: () => void; onUndo?: () => void;
   onDraw?: () => void;
   /** Sends what's missing on. `asked` is what's said once they did. */
   onAsk?: () => void; asked?: string;
 }) {
   const now = onAnswer && said.asks?.[0];
+  const [all, setAll] = useState(false);
+  // The last one is what's shown below, unless he has said something else since.
+  const turns = (earlier ?? []).filter((t) => t.he), old = turns.at(-1)?.you === said.you ? turns.slice(0, -1) : turns;
   const more = !!((said.missing && onAsk) || (said.draw && onDraw));
   const question = now && <p className={cn("text-base font-semibold leading-snug", more ? "pt-1" : "mt-1")}>{now.q}</p>;
   return (
     <div className="space-y-2">
+      {old.length > 0 && (
+        <div className="space-y-1.5 border-b pb-2 text-sm text-muted-foreground">
+          {old.length > 1 && !all && <button type="button" onClick={() => setAll(true)} className="act -my-1 underline underline-offset-4">Show earlier</button>}
+          {(all ? old : old.slice(-1)).map((t, i) => (
+            <div key={i}>
+              <p>You: {t.you}</p>
+              <p className={cn("text-foreground/75", !all && "line-clamp-2")}>Wizard: {t.he}</p>
+            </div>
+          ))}
+        </div>
+      )}
       {said.log && (
         <ul className="space-y-0.5 text-sm text-muted-foreground">
           {said.log.map((x, i) => <li key={i}>{x.q} <span className="font-medium text-foreground/85">{x.a}</span></li>)}

@@ -21,6 +21,7 @@ import { gameTried, rememberThen, setGameTried, takeThen } from "@/lib/piece-dra
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { askLine, notNow } from "@/lib/shards";
 import type { NotCast } from "@/lib/wizard.functions";
+import { BY_HAND, heSaid, remember, type Turn } from "@/game/wizard-talk";
 import { wordsFor } from "@/game/which-maker";
 import { Templates } from "./Templates";
 import { TwoWays, type MakeWay } from "./TwoWays";
@@ -53,22 +54,25 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
   const { chest, setChest, guest, look } = useChest();
   const [busy, setBusy] = useState(false);
 
-  const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[] }> => {
+  const wish = async (text: string, was?: { design: Design; name: string; about?: string }, past: Turn[] = []): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[]; past?: Turn[]; /** He only answered a question. */ told?: true }> => {
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
     setBusy(true);
     try {
       const idea = was ? undefined : gameIdeaFor(text);
-      let lost = false, answer: unknown = idea?.answer, not: NotCast | undefined, community = chest?.community;
+      let lost = false, answer: unknown = idea?.answer, say: string | undefined, missing: string | undefined, not: NotCast | undefined, community = chest?.community;
       if (!idea) try {
-        const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never } });
+        const res = await cast({ data: { text, was: was && { ...was, design: bare(was.design) } as never, ...(past.length ? { past: past as never } : {}) } });
         if (res.chest) { setChest(res.chest); community = res.chest.community; }
-        if (res.ok) answer = JSON.parse(res.answer); else not = res.why;
+        if (res.ok && res.answer === null) return { game: null, told: true, said: { you: text, title: "", line: res.say }, past: remember(past, { you: text, he: res.say ?? "" }) };
+        if (res.ok) { answer = JSON.parse(res.answer!); ({ say, missing } = res); } else not = res.why;
       } catch {
         // No word from him: he may have made it, and then it was paid for. So nothing is said about that.
         lost = true;
         void look();
       }
-      const read = answer === undefined ? "" : checkGame(answer, was?.design);
+      const got = answer === undefined ? "" : checkGame(answer, was?.design);
+      // What he missed himself is in his answer. What he found when he looked it over came beside it.
+      const read = typeof got === "string" || !missing ? got : { ...got, missing };
       if (typeof read === "string") {
         const until = notNow(not, visitor, community);
         if (lost) return { game: null, said: { you: text, title: "The answer didn't come through", line: "Check your connection, then ask me again." } };
@@ -82,11 +86,13 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
       const design = game.design, raw = gameAsksFrom((answer as { asks?: unknown } | undefined)?.asks, design, read.ids, read.missing);
       // A change was said in so many words, so only he asks about that.
       const asks = raw.length || was ? raw : openGameAsks(design, text, design.customPieces.map((d) => d.id));
-      return { game, asks, said: {
+      const said: Said = {
         ...(asks.length ? { asks } : {}), you: text, ...(read.missing ? { missing: read.missing } : {}),
         title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
-        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", read.about ?? "", visitor || was || asks.length ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
-      } };
+        line: [read.missing ? `Here's the closest I can make. What's missing: ${read.missing.replace(/[.\s]+$/, "")}.` : "", say ?? read.about ?? "", visitor || was || asks.length ? "" : "Tap a piece to change it, or tell me."].filter(Boolean).join(" "),
+      };
+      const from: Turn[] = was && !past.length ? [{ you: BY_HAND, he: "", made: gameAsAnswer(was.design, was.name, was.about) }] : past;
+      return { game, asks, said, past: remember(from, { you: text, he: heSaid(said), made: gameAsAnswer(design, game.name, game.about) }) };
     } finally {
       setBusy(false);
     }
@@ -127,10 +133,10 @@ export function MakeGame() {
     setSaid(null);
     // Looked at before he's paid, and not after.
     if (!roomFor(GAME_ROOM)) return setSaid({ you: text, title: "There's no room left on this device", line: "Delete a game you don't need, then ask me again." });
-    const { game, said: now, asks } = await wish(text);
+    const { game, said: now, asks, past } = await wish(text);
     if (!game) return setSaid(now);
     const { name, about, design } = game, id = keepOwn({ name, about, design });
-    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now, asks })) {
+    if (!id || !saveDraft(id, { name, about, design, wizard: true, said: now, asks, past })) {
       if (id) dropOwn(id);
       return void toast.error("There's no room left on this device for another game. Delete one you don't need.");
     }
