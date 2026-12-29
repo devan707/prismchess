@@ -159,12 +159,12 @@ export function Way({ line, part, open, onOpen, onChange, onRemove, me, own, alw
   const toggle = (p: string) => onOpen(open && part === p ? (always ? null : ALL) : p);
   return (
     <div>
-      {!always && <Head words={shown ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move" />}
+      {!shown && <Head words={plainLine(line, { name: me.name })} open={open} onOpen={onOpen} what="this way to move" />}
       {shown && (
         <>
           <Settings line={flat} parts={path ? ["far", "does", "when"] : partsOf(line)} part={open ? part : null} onPart={toggle} onChange={change} me={me} own={own} />
           {path && <div className="mt-2.5"><StepsEditor steps={line.steps!} onChange={(steps) => onChange({ ...line, steps })} /></div>}
-          <Result line={line} me={me} />
+          {always ? <Result line={line} me={me} /> : <Head open={open} onOpen={onOpen} onRemove={onRemove} what="this way to move"><Result line={line} me={me} /></Head>}
         </>
       )}
     </div>
