@@ -7,6 +7,13 @@ const PICTURES = import.meta.glob<string>(["@/assets/menu/*.webp", "!**/page-*"]
   import: "default",
 });
 
+/** The same pictures on a light stage, for the light theme. */
+const LIGHT = import.meta.glob<string>("@/assets/menu/light/*.webp", { eager: true, query: "?url", import: "default" });
+const lightOnes = new Map(Object.entries(PICTURES).map(([path, url]) => [url, LIGHT[path.replace("/menu/", "/menu/light/")]]));
+
+/** The light version of a picture `menuPicture` gave. A player's or a quest's picture has none. */
+export const lightOf = (picture: string): string | undefined => lightOnes.get(picture);
+
 /** The menu picture for a built-in game, or a quest's or realm's cover. "menagerie-8" uses src/assets/menu/menagerie.webp. */
 export function menuPicture(gameId: string): string | undefined {
   const quest = questOf(gameId) ?? realmOf(gameId);
