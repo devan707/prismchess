@@ -138,7 +138,7 @@ export function playRun(root: HTMLElement, run: Run, how: How, onClose: () => vo
     });
     burst(t, light, t.calm ? 0 : LANDS, many ? 0.7 : 0.95);
     t.show(title, end + 120); t.show(line, end + 220);
-    if (!passing) t.show(button, Math.min(end + 500, 2200), 260, 0), t.show(foot, Math.min(end + 500, 2200), 260, 0);
+    if (!passing) for (const el of [button, foot]) t.show(el, Math.min(end + 500, 2200), 260, 0);
     if (c) end = coda(t, c, end + 520, () => stand.getBoundingClientRect());
     if (passing) {
       // Held for a moment, and then their light goes where the next one gathers.

@@ -98,6 +98,7 @@
   --piece-tile: oklch(0.46 0.03 265);
   /* A heart someone gave: the rose of the prism light. */
   --heart: oklch(0.78 0.13 12);
+  --keeper: oklch(0.86 0.13 88);
 
   /* A hazy pastel light along the top edge of a panel. */
   --panel-light:
@@ -148,6 +149,7 @@
   color-scheme: light;
   --maker-word: oklch(0.45 0.13 55);
   --heart: oklch(0.56 0.19 12);
+  --keeper: oklch(0.79 0.16 78);
   --background: oklch(0.98 0.01 90);
   --foreground: oklch(0.18 0.02 280);
   --card: oklch(0.985 0.005 90 / 0.85);
