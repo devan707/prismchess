@@ -5,6 +5,7 @@ import type { Json } from "@/integrations/supabase/types";
 import type { PieceDef } from "@/game/types";
 import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
+import { playerNote, staffLine, type Answer } from "@/lib/picture-verdict";
 
 /**
  * Players' own pictures: pieces, game covers, profile pictures, looks for a
@@ -33,15 +34,6 @@ const MAX_A_DAY = 20;
 const MAX_WAITING = 10;
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-
-/** A cover just became visible: show it, and delete the one it replaces. */
-async function showCover(gameId: string, artId: string, path: string) {
-  await (await admin()).from("published_games").update({ cover_url: artUrlForPath(path) }).eq("id", gameId);
-  const { artTable, purge } = await import("@/lib/art.server");
-  const { data: old } = await (await artTable()).select("id, path").eq("kind", "cover").eq("target_id", gameId)
-    .eq("status", "approved").neq("id", artId);
-  await purge(old ?? []);
-}
 
 /** Put a picture on a piece (or take it off), also inside its maker's own
  *  published games, the same way editing the piece does. */
@@ -73,6 +65,8 @@ export const uploadArt = createServerFn({ method: "POST" })
       kind: Kind,
       targetId: z.string().uuid().nullable(),
     }).parse({ kind: input.get("kind"), targetId: input.get("targetId") || null });
+    // Ticked under the picture, see OwnWork. A page opened before there was a tick box doesn't send it.
+    if (input.get("own") !== "yes") throw new Error("Reload this page, then tick that you made the picture or may use it.");
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
     return { ...meta, file };
@@ -125,13 +119,14 @@ export const uploadArt = createServerFn({ method: "POST" })
     }
 
     // A fresh address every time, so an approved picture can never be swapped.
+    const { checkAndSettle, checkIsDue, showCover } = await import("@/lib/picture-review.server");
     const path = `${userId}/${data.kind}-${crypto.randomUUID()}.${img.ext}`;
     const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
     if (upErr) throw new Error("The picture didn't upload. Try again.");
     let status: ArtStatus = mod ? "approved" : "pending";
     const { data: row, error } = await (await artTable()).insert({
       owner_id: userId, kind: data.kind, target_id: targetId, path, status, bytes: img.bytes.length,
-      ...(mod ? { reviewed_by: userId, reviewed_at: new Date().toISOString() } : {}),
+      ...(mod ? { reviewed_by: userId, reviewed_at: new Date().toISOString() } : { next_check_at: checkIsDue() }),
     }).select("id").single();
     if (error) {
       await db.storage.from(ART_BUCKET).remove([path]);
@@ -149,35 +144,15 @@ export const uploadArt = createServerFn({ method: "POST" })
       await purge((await old).data ?? []);
     }
 
-    if (!mod) {
-      const { pictureIsFine } = await import("@/lib/picture-check.server");
-      if (await pictureIsFine(img.bytes, img.type)) {
-        // Only if it's still waiting: a newer picture may have replaced it meanwhile.
-        const { data: shown } = await (await artTable()).update({ status: "approved", reviewed_at: new Date().toISOString() })
-          .eq("id", row.id).eq("status", "pending").select("id").maybeSingle();
-        if (shown) status = "approved";
-      } else await tellModerators();
+    let why: string | null = null;
+    if (mod) {
+      if (data.kind === "cover") await showCover(targetId, row.id, path);
+    } else {
+      ({ status, why } = await checkAndSettle({ id: row.id, owner_id: userId, kind: data.kind, target_id: targetId, path, failed_checks: 0 }, img.bytes));
     }
-    if (data.kind === "cover" && status === "approved") await showCover(targetId, row.id, path);
     await giveArtPass(userId);
-    return { id: row.id as string, url: artUrlForPath(path), status };
+    return { id: row.id as string, url: artUrlForPath(path), status, why, again: status === "rejected" ? (row.id as string) : null };
   });
-
-/** One note in each moderator's bell, not one for every picture. */
-async function tellModerators() {
-  const db = await admin();
-  const { data: mods } = await db.from("user_roles").select("user_id").in("role", ["admin", "moderator"]);
-  for (const id of new Set((mods ?? []).map((m) => m.user_id))) {
-    const { count } = await db.from("notifications").select("id", { count: "exact", head: true })
-      .eq("user_id", id).eq("kind", "art_waiting").is("read_at", null);
-    if (!count) {
-      await db.from("notifications").insert({
-        user_id: id, kind: "art_waiting", title: "Pictures to look at",
-        body: "The automatic check didn't pass them. They stay hidden from other players unless you approve them.", link: "/admin/art",
-      });
-    }
-  }
-}
 
 /** Where the owner's newest picture for a piece, game or profile stands. */
 export const getMyArt = createServerFn({ method: "GET" })
@@ -185,12 +160,48 @@ export const getMyArt = createServerFn({ method: "GET" })
   .inputValidator((i: unknown) => z.object({ kind: Kind, targetId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { artTable, giveArtPass } = await import("@/lib/art.server");
-    const { data: row } = await (await artTable()).select("path, status")
+    const { data: row } = await (await artTable()).select("id, path, status, verdict, verdict_kind, reviewed_by, second_look_at")
       .eq("kind", data.kind).eq("target_id", data.targetId).eq("owner_id", context.userId).neq("status", "replaced")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!row) return null;
     await giveArtPass(context.userId);
-    return { url: artUrlForPath(row.path), status: row.status as ArtStatus };
+    const status = row.status as ArtStatus;
+    return { url: artUrlForPath(row.path), status, why: whyHeld(row), again: mayAskAgain(row) ? row.id : null };
+  });
+
+/** Why it's held, as one of our own kinds. The check's own words never leave the staff page. */
+const whyHeld = (r: { verdict: string | null; verdict_kind: string | null }) => (r.verdict === "failed" ? "failed" : r.verdict === "fine" ? null : r.verdict_kind);
+/** Only when the check turned it down by itself, and only once. */
+const mayAskAgain = (r: { status: string; reviewed_by: string | null; second_look_at: string | null }) =>
+  r.status === "rejected" && !r.reviewed_by && !r.second_look_at;
+
+/** What the page behind "Your picture isn't up" shows. */
+export const getTurnedDown = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { artTable } = await import("@/lib/art.server");
+    const { data: row } = await (await artTable()).select("kind, target_id, status, verdict, verdict_kind, reviewed_by, second_look_at")
+      .eq("id", data.id).eq("owner_id", context.userId).neq("status", "replaced").maybeSingle();
+    if (!row) return null;
+    const { whatFor } = await import("@/lib/picture-review.server");
+    const { name } = await whatFor({ kind: row.kind as ArtKind, target_id: row.target_id });
+    return { name, status: row.status as ArtStatus, why: whyHeld(row), mayAsk: mayAskAgain(row), asked: !!row.second_look_at };
+  });
+
+/** The player thinks the check got it wrong. The picture waits for a person, who has the last word. */
+export const askSecondLook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { artTable, giveArtPass } = await import("@/lib/art.server");
+    const { data: asked } = await (await artTable()).update({ status: "pending", second_look_at: new Date().toISOString() })
+      .eq("id", data.id).eq("owner_id", context.userId).eq("status", "rejected").is("reviewed_by", null).is("second_look_at", null)
+      .select("id").maybeSingle();
+    if (!asked) throw new Error("Someone has already looked at that picture.");
+    await (await import("@/lib/picture-review.server")).tellModerators();
+    await giveArtPass(context.userId);
+    return { ok: true };
   });
 
 /** Take a picture off and delete it. */
@@ -221,6 +232,12 @@ async function onlyMods(userId: string) {
 export type ArtReviewItem = {
   id: string; kind: ArtKind; status: ArtStatus; url: string; created_at: string;
   name: string; link: string | null; owner: string; reports: string[];
+  /** What the automatic check said, in one line. */
+  check: string;
+  /** A known character or logo it thinks it recognizes, until someone has looked. */
+  looksLike: string | null;
+  /** The player asked for a person after the check turned it down. */
+  secondLook: boolean;
 };
 
 export const listArtForReview = createServerFn({ method: "GET" })
@@ -231,10 +248,16 @@ export const listArtForReview = createServerFn({ method: "GET" })
     const { artTable, giveArtPass } = await import("@/lib/art.server");
     await giveArtPass(context.userId);
     const db = await admin();
-    const { data: found, error } = await (await artTable()).select("id, owner_id, kind, target_id, path, status, created_at")
-      .eq("status", data.status).order("created_at", { ascending: data.status === "pending" }).limit(60);
+    const cols = "id, owner_id, kind, target_id, path, status, created_at, reviewed_by, verdict, verdict_kind, verdict_reason, looks_like, next_check_at, second_look_at" as const;
+    const [{ data: found, error }, { data: flagged }] = await Promise.all([
+      (await artTable()).select(cols).eq("status", data.status).order("created_at", { ascending: data.status === "pending" }).limit(60),
+      // Up already, but nobody has looked at what it reminds the check of.
+      (await artTable()).select(cols).eq("status", "approved").not("looks_like", "is", null).is("reviewed_by", null).order("created_at", { ascending: false }).limit(60),
+    ]);
     if (error) throw new Error(error.message);
-    const rows = (found ?? []) as Row[];
+    const first = data.status === "approved" ? flagged ?? [] : [];
+    const rows = [...first, ...(found ?? []).filter((r) => !first.some((f) => f.id === r.id))] as (Row & Pick<NonNullable<typeof found>[number],
+      "reviewed_by" | "verdict" | "verdict_kind" | "verdict_reason" | "looks_like" | "next_check_at" | "second_look_at">)[];
     const ids = (k: ArtKind) => rows.filter((r) => r.kind === k).map((r) => r.target_id);
     const { publicProfiles } = await import("@/lib/public-profiles.server");
     const [people, pieces, games, topics, reports, waiting] = await Promise.all([
@@ -257,11 +280,24 @@ export const listArtForReview = createServerFn({ method: "GET" })
         name: r.kind === "piece" ? piece?.name ?? "A deleted piece" : r.kind === "cover" ? game?.name ?? "A deleted game" : r.kind === "look" ? "A piece in one of their games" : r.kind === "post" ? topic?.title ?? "A post that isn't there" : owner,
         link: r.kind === "piece" ? (piece?.visibility === "public" ? `/pieces/${piece.slug}` : null) : r.kind === "cover" && game ? `/g/${game.slug}` : topic ? `/forum/${topic.id}` : null,
         reports: (reports.data ?? []).filter((x) => x.target_type === r.kind && x.target_id === r.target_id).map((x) => x.reason),
+        check: staffLine({ answer: r.verdict as Answer | null, kind: r.verdict_kind, reason: r.verdict_reason, again: !!r.next_check_at }),
+        looksLike: r.reviewed_by ? null : r.looks_like,
+        secondLook: r.status === "pending" && !!r.second_look_at,
       };
     });
     // Reported pictures first: someone already said something is wrong.
     items.sort((a, b) => b.reports.length - a.reports.length);
-    return { items, waiting: waiting.count ?? 0 };
+    return { items, waiting: waiting.count ?? 0, flagged: (flagged ?? []).length };
+  });
+
+/** Ask the check once more about one picture. It only writes down the answer; showing or hiding stays a tap. */
+export const recheckArt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyMods(context.userId);
+    const v = await (await import("@/lib/picture-review.server")).askCheckAgain(data.id);
+    return { check: staffLine({ answer: v.answer, kind: v.kind, reason: v.reason, again: false }), looksLike: v.looksLike };
   });
 
 export const reviewArt = createServerFn({ method: "POST" })
@@ -272,37 +308,24 @@ export const reviewArt = createServerFn({ method: "POST" })
     const { artTable } = await import("@/lib/art.server");
     const db = await admin();
     const status: ArtStatus = data.approve ? "approved" : "rejected";
+    const { data: before } = await (await artTable()).select("status").eq("id", data.id).maybeSingle();
     const { data: found, error } = await (await artTable())
       .update({ status, reviewed_by: context.userId, reviewed_at: new Date().toISOString() })
-      .eq("id", data.id).neq("status", "replaced").select("id, owner_id, kind, target_id, path, status, created_at").maybeSingle();
+      .eq("id", data.id).neq("status", "replaced").select("id, owner_id, kind, target_id, path, status, created_at, verdict, verdict_kind").maybeSingle();
     if (error) throw new Error(error.message);
     if (!found) throw new Error("That picture is gone.");
     const row = found as Row;
-    const url = artUrlForPath(row.path);
+    const { showCover, tellPictureIsUp, whatFor } = await import("@/lib/picture-review.server");
 
-    let name = "your profile";
     if (row.kind === "cover") {
-      const { data: g } = await db.from("published_games").select("name, cover_url").eq("id", row.target_id).maybeSingle();
-      name = g ? `"${g.name}"` : "your game";
-      const current = g?.cover_url ?? null;
+      const { data: g } = await db.from("published_games").select("cover_url").eq("id", row.target_id).maybeSingle();
       if (data.approve) {
         await showCover(row.target_id, row.id, row.path);
-      } else if (artPathFromUrl(current)?.path === row.path) {
+      } else if (artPathFromUrl(g?.cover_url ?? null)?.path === row.path) {
         await db.from("published_games").update({ cover_url: null }).eq("id", row.target_id);
       }
     }
-    if (row.kind === "piece") {
-      const { data: p } = await db.from("custom_pieces").select("name").eq("id", row.target_id).maybeSingle();
-      name = p ? `"${p.name}"` : "your piece";
-    }
-    if (row.kind === "look") name = "a piece in your game";
-    let postId: string | null = null;
-    if (row.kind === "post") {
-      const { data: t } = await db.from("forum_topics").select("id, title").eq("id", row.target_id).maybeSingle();
-      name = t ? `"${t.title}"` : "your post";
-      postId = t?.id ?? null;
-      if (postId) await (await import("@/lib/art.server")).showPostPictures(postId);
-    }
+    if (row.kind === "post") await (await import("@/lib/art.server")).showPostPictures(row.target_id);
 
     // Whatever was said about this picture has been dealt with. If the reports hid
     // the whole game or piece, they stay open until someone decides about that.
@@ -312,15 +335,16 @@ export const reviewArt = createServerFn({ method: "POST" })
       resolution: data.approve ? "Picture kept" : "Picture hidden",
     }).eq("status", "open").eq("target_type", row.kind).eq("target_id", row.target_id);
 
-    if (row.owner_id !== context.userId) {
-      await db.from("notifications").insert({
-        user_id: row.owner_id, kind: "art_reviewed",
-        title: data.approve ? "Your picture is up" : "Your picture wasn't approved",
-        body: data.approve
-          ? `Everyone can now see your picture for ${name}.`
-          : `The picture for ${name} doesn't fit our rules, so other players won't see it. You can add a different one.`,
-        link: postId ? `/forum/${postId}` : row.kind === "avatar" ? "/profile" : "/create",
-      });
+    // Nothing to say about a picture that was up all along.
+    if (row.owner_id !== context.userId && before?.status !== status) {
+      if (data.approve) await tellPictureIsUp(row);
+      else {
+        const { name, link } = await whatFor(row);
+        await db.from("notifications").insert({
+          user_id: row.owner_id, kind: "art_reviewed", title: "Your picture wasn't approved",
+          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found))}`, link,
+        });
+      }
     }
     await context.supabase.rpc("log_admin_action", {
       _action: data.approve ? "art.approve" : "art.hide", _target_type: row.kind, _target_id: row.target_id, _details: { art_id: row.id } as never,

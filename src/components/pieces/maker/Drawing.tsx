@@ -102,7 +102,7 @@ export function Drawing({ words, left, onLeft, onDone, onLeave }: {
         </Button>
         {left !== null && <p className="text-center text-sm text-muted-foreground">{none ? "You've used your free credits. More ways to get them come later." : `You have ${left} free ${left === 1 ? "credit" : "credits"}.`}</p>}
       </form>
-      {source && <ArtEditor kind="piece" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
+      {source && <ArtEditor drawn kind="piece" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>
   );
 }

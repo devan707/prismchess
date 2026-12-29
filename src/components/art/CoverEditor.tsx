@@ -13,7 +13,7 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
   const load = useServerFn(getMyArt);
   const upload = useServerFn(uploadArt);
   const remove = useServerFn(removeArt);
-  const [cover, setCover] = useState<{ url: string; status: ArtStatus } | null>(null);
+  const [cover, setCover] = useState<{ url: string; status: ArtStatus; why: string | null; again: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -26,10 +26,12 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
       const form = new FormData();
       form.set("kind", "cover");
       form.set("targetId", gameId);
+      form.set("own", "yes"); // ticked in the editor
       form.set("file", blob, "cover.jpg");
       const res = await upload({ data: form });
-      setCover({ url: res.url, status: res.status });
-      toast.success(res.status === "approved" ? "Your cover is up." : "Saved. Others see it once we've looked at it.");
+      setCover(res);
+      if (res.status === "rejected") toast.error("Your cover isn't up. The reason is under it.");
+      else toast.success(res.status === "approved" ? "Your cover is up." : "Saved. Others see it once we've looked at it.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "The picture didn't upload.");
     } finally {
@@ -57,7 +59,7 @@ export function CoverEditor({ gameId, gameName }: { gameId: string; gameName: st
       ) : (
         <p className="text-sm text-muted-foreground">Add a picture for the card and for when people share your game. The name goes on it by itself.</p>
       )}
-      <ArtStatusNote status={cover?.status} />
+      <ArtStatusNote status={cover?.status} why={cover?.why} again={cover?.again} />
       <div className="flex flex-wrap gap-2">
         <ArtPickButton kind="cover" label={cover ? "Change cover" : "Add a cover"} busy={busy} onDone={save} />
         {cover && (
