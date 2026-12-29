@@ -11,6 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { pageOf } from "@/lib/post";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Emailed } from "@/lib/player-message.server";
 
 type Ctx = { supabase: any; userId: string };
 
@@ -562,24 +563,27 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     // Players never see admin_note itself. They get it as a message they can
     // answer, and in full under their bell.
+    let emailed: Emailed | null = null;
     if (data.adminNote) {
-      const { messagePlayer } = await import("./player-message.server");
+      const { messagePlayer, emailAnswer } = await import("./player-message.server");
       const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
       const piece = request.piece as { name: string; slug: string } | null;
+      const title = piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request";
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",
-        title: piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request",
+        title,
         body: data.adminNote,
         link: threadId ? `/messages/${threadId}` : piece ? `/pieces/${piece.slug}` : null,
       });
       if (noticeError) throw new Error(`Saved, but the player wasn't notified: ${noticeError.message}`);
+      emailed = await emailAnswer({ subject: title, body: data.adminNote, threadId }, request.author_id);
     }
     await log(context, "ability_request.resolve", "ability_request", data.requestId, {
       status: data.status,
       adminNote: data.adminNote ?? null,
     });
-    return { ok: true };
+    return { ok: true, emailed };
   });
 
 // ─── Content library (pieces & variants) ───────────────────────────────────

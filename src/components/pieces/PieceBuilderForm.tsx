@@ -663,7 +663,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
             {!onUse && (
               <div className="space-y-1.5">
                 <Label htmlFor="piece-wish">Ask for something new</Label>
-                <p className="text-sm text-muted-foreground">Something the game can't do yet. We read every one when you save. The answer comes to your messages here, and maybe by email.</p>
+                <p className="text-sm text-muted-foreground">Something the game can't do yet. We read every one when you save. The answer comes to your messages here and to your email.</p>
                 <Textarea id="piece-wish" value={f.abilityRequest} onChange={(e) => set({ abilityRequest: e.target.value.slice(0, 800) })} maxLength={800} rows={3} placeholder="It attacks with a swarm of bees." />
               </div>
             )}
