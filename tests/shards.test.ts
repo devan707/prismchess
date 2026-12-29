@@ -12,6 +12,8 @@ const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8"
 const gifts = readFileSync("supabase/migrations/20261229200000_gifts_and_fixes.sql", "utf8");
 /** Every badge and every level. It replaces open_chest again. */
 const free = readFileSync("supabase/migrations/20261229230000_free_shards.sql", "utf8");
+/** Everybody's part when the community chest is low. It replaces open_chest once more. */
+const share = readFileSync("supabase/migrations/20261230030000_share_when_low.sql", "utf8");
 const kept = new Map<string, string>();
 beforeEach(() => {
   kept.clear();
@@ -34,6 +36,12 @@ test("the game and the database agree on what a chest holds and what comes into 
   expect(gifts).toContain(`count(*) < ${FRIEND.month} FROM`);
   for (const line of gifts.matchAll(/^ +UNION ALL SELECT _user.*$/gm)) expect(free).toContain(line[0]);
   expect(free).toContain(`('${EARLY.badge}', ${EARLY.shards})`);
+  // Nothing about what brings shards changed when the daily part did.
+  const packs = (file: string) => file.slice(file.lastIndexOf("  WITH packs AS ("), file.lastIndexOf("  UPDATE public.chests SET daily = c.daily"));
+  expect(packs(share)).toBe(packs(free));
+  expect(share).toContain(`GREATEST(shards, ${SHARDS.monday})`);
+  expect(share).toContain(`enough_at <= ${SHARDS.monday}`);
+  expect(share).toContain(`LEAST(${SHARDS.chest}, GREATEST(shards /`);
   expect(free).toContain(`COALESCE(r.shards, ${BADGE_SHARDS})`);
   expect(free).toContain(`'level:' || n, ${LEVEL_STEP} * (n - 1)`);
   expect(gifts).toContain(`fixes BETWEEN 0 AND ${FIXES.each}`);

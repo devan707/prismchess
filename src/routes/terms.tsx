@@ -49,6 +49,7 @@ function TermsPage() {
             <li><a href="#ownership" className="underline">Ownership of the platform</a></li>
             <li><a href="#acceptable-use" className="underline">Acceptable use</a></li>
             <li><a href="#fair-play" className="underline">Fair play</a></li>
+            <li><a href="#gifts" className="underline">Shards and gifts</a></li>
             <li><a href="#copyright" className="underline">Copied work</a></li>
             <li><a href="#termination" className="underline">Suspension &amp; termination</a></li>
             <li><a href="#disclaimers" className="underline">Disclaimers</a></li>
@@ -155,7 +156,40 @@ function TermsPage() {
           forfeited games, rating adjustments, suspension, or account termination.
         </p>
 
-        <h2 id="copyright">7. Copied work</h2>
+        <h2 id="gifts">7. Shards and gifts</h2>
+        <p>
+          Shards pay for what the AI makes for you in Prism Chess. They have no money value.
+          You can&rsquo;t sell them, trade them, or turn them back into money, and nothing you
+          can get with them helps you win a game.
+        </p>
+        <p>
+          We fill the community chest and decide how its shards are shared and refilled. We can
+          change that at any time, including how much your chest fills each day. Shards you
+          bought for yourself stay yours.
+        </p>
+        <p>
+          When you give, you buy shards. You choose how many are yours and how many go into the
+          community chest for all players, and you see both before you pay. The
+          money goes to the developer of Prism Chess, who pays for the AI and the work on the
+          game with it. It isn&rsquo;t a gift to a charity, and you can&rsquo;t take it off your taxes.
+        </p>
+        <p>
+          You must be 18 or older to give, or have a parent or guardian who said yes. Stripe
+          takes the payment and is the seller, through its service Link. Your statement says
+          LINK.COM* PRISM CHESS.
+        </p>
+        <p>
+          A weekly gift is charged on the day you start it and then every 7 days, until you stop
+          it. You can stop it at any time on the community chest page, and nothing more is charged.
+        </p>
+        <p>
+          If you change your mind, <Link to="/help" hash="contact" className="underline">write to us</Link> within
+          14 days and we give you your money back. The shards it brought are taken back as far as they
+          are still there, and your chest and the light around your picture go back to what they were. The same happens if a
+          payment is reversed. Your rights under the law where you live stay as they are.
+        </p>
+
+        <h2 id="copyright">8. Copied work</h2>
         <p>
           <strong>If someone copied your work,</strong> tell us and we&rsquo;ll look into it.
           Players can tap Report on the post, game, or piece. Anyone can{" "}
@@ -206,7 +240,7 @@ function TermsPage() {
           it causes.
         </p>
 
-        <h2 id="termination">8. Suspension &amp; termination</h2>
+        <h2 id="termination">9. Suspension &amp; termination</h2>
         <p>
           We may suspend or terminate your account, remove User Content, or restrict
           access to features at any time if we believe you have violated these Terms or if
@@ -216,7 +250,7 @@ function TermsPage() {
           of liability, and indemnity) will survive.
         </p>
 
-        <h2 id="disclaimers">9. Disclaimers</h2>
+        <h2 id="disclaimers">10. Disclaimers</h2>
         <p>
           Prism Chess is provided <strong>&ldquo;as is&rdquo; and &ldquo;as available&rdquo;</strong>
           without warranties of any kind, whether express or implied, including any implied
@@ -226,7 +260,7 @@ function TermsPage() {
           algorithmic output. Use of the service is at your own risk.
         </p>
 
-        <h2 id="liability">10. Limitation of liability</h2>
+        <h2 id="liability">11. Limitation of liability</h2>
         <p>
           To the maximum extent allowed by law, Prism Chess and its operators will not be
           liable for any indirect, incidental, special, consequential, exemplary, or
@@ -238,7 +272,7 @@ function TermsPage() {
           (b) US$50.
         </p>
 
-        <h2 id="indemnity">11. Indemnity</h2>
+        <h2 id="indemnity">12. Indemnity</h2>
         <p>
           You agree to defend, indemnify, and hold harmless Prism Chess, its operators,
           and their respective officers, employees, and agents from any claim, demand,
@@ -246,7 +280,7 @@ function TermsPage() {
           your User Content, your use of the service, or your violation of these Terms.
         </p>
 
-        <h2 id="changes">12. Changes to these Terms</h2>
+        <h2 id="changes">13. Changes to these Terms</h2>
         <p>
           We may update these Terms from time to time. When we make a material change we
           will update the &ldquo;Last updated&rdquo; date and the version number above, and
@@ -254,7 +288,7 @@ function TermsPage() {
           Chess after a change means you accept the updated Terms.
         </p>
 
-        <h2 id="contact">13. Contact and which law applies</h2>
+        <h2 id="contact">14. Contact and which law applies</h2>
         <p>
           For questions about these Terms or to report a violation,{" "}
           <Link to="/help" hash="contact" className="underline">write to us</Link>.
