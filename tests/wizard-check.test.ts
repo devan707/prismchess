@@ -389,13 +389,25 @@ describe("what's missing is something they asked for", () => {
   test("ninjas that nobody asked to strike from the shadows", async () => {
     const wrong = { wrong: [{ wish: "strike from the shadows", now: "it isn't there" }] };
     const game = { ...(gameAsAnswer(buildDefaultDesign(), "Ninja Chess") as object), parts: [["ninjas instead of knights", "pieces"], ["strike from the shadows", "nothing"]] };
-    const a = him([game], [wrong]), got = await makeGame({ text: NINJAS }, a.ask, a.look);
+    const a = him([game], [{ wrong: [] }]), got = await makeGame({ text: NINJAS }, a.ask, a.look);
     expect(got!.made.missing).toBeUndefined();
     expect(JSON.stringify(got!.made.answer)).not.toContain("shadows");
     expect(a.asked).toHaveLength(1);
     const b = him([game, game], [wrong, wrong]);
     expect((await makeGame({ text: `${NINJAS}, and they strike from the shadows` }, b.ask, b.look))!.made.missing).toBe("strike from the shadows");
-    const c = him([{ lines: [KING], parts: [["leaps like a cat", "nothing"]] }], [{ wrong: [{ wish: "leaps like a cat", now: "" }] }]);
-    expect((await makePiece({ text: "a slow monk" }, c.ask, c.look))!.made.spell!.missing).toBeUndefined();
+    const c = him([{ lines: [KING], parts: [["leaps like a cat", "nothing"]] }], [{ wrong: [] }]);
+    expect((await makePiece({ text: "a slow monk that walks" }, c.ask, c.look))!.made.spell!.missing).toBeUndefined();
+  });
+  test("said in other words, they still hear that it can't be done", async () => {
+    for (const [text, his, theirs] of [["a car other pieces can hop into", "ride inside", "other pieces can hop into"], ["pieces can get in my car and then get out", "hide in the vehicle", "get in my car and then get out"], ["i want an invisible piece", "can't be seen", "invisible piece"], ["a ball that ricochets from walls", "bounce off the edge", "ricochets from walls"], ["it morphs every move", "turn into another piece", "morphs every move"], ["a scorpion that poisons, the victim dies after 3 turns", "damage over time", "poisons, the victim dies after 3 turns"]]) {
+      expect(theySaid(his, text)).toBe(false);
+      const answer = { lines: [KING], parts: [[his, "nothing"]] }, wrong = { wrong: [{ wish: theirs, now: "it isn't there" }] };
+      const look = async (system: string) => (system.startsWith("You check") ? wrong : { fair: [1] });
+      expect((await makePiece({ text }, him([answer, answer]).ask, look))!.made.spell!.missing).toBe(theirs);
+      const b = him([answer]);
+      expect((await makePiece({ text }, b.ask, null))!.made.spell!.missing).toBe(his);
+    }
+    const game = { ...(gameAsAnswer(buildDefaultDesign(), "Fog") as object), parts: [["hidden information", "nothing"]] }, wrong = { wrong: [{ wish: "you can't see the other side", now: "you see all of it" }] };
+    expect((await makeGame({ text: "chess where you can't see the other side" }, him([game, game]).ask, async (s) => (s.startsWith("You check") ? wrong : { fair: [1] })))!.made.missing).toBe("you can't see the other side");
   });
 });

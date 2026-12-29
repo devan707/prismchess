@@ -229,7 +229,8 @@ export function theySaid(part: string, said: string) {
   const theirs = wordsOf(said);
   return its.some((w) => theirs.some((x) => near(w, x)));
 }
-/** His answer without what only he thought of and didn't do. */
+/** His answer without what only he thought of and didn't do. They may have asked for it in other words, and then
+ *  the second look, which goes by their wish alone, finds it and says so. So nothing is dropped without that look. */
 export function theirsOnly(answer: unknown, said: string): unknown {
   const parts = (answer as { parts?: unknown } | null)?.parts;
   if (!Array.isArray(parts)) return answer;
