@@ -139,3 +139,24 @@ test("what he can do since the piece builder lost its limits, also without his A
   expect(said("A fox that takes twice")[1]).toBe("After it takes a piece, it can take again, as long as it finds something to take, every time.");
   expect(said("A witch that freezes enemies for 4 turns")[1]).toContain("for 4 turns");
 });
+
+test("a piece he doesn't know never becomes every piece", () => {
+  const own = { k: "own", v: { far: "1", dir: "all" } };
+  const along = checkSpell({ structure: false, lines: [own, { k: "team", v: { then: "along", who: "War wagon,Longship" } }], parts: [["a car carries it", "lines"]] })!;
+  expect(along.lines).toHaveLength(1);
+  expect(along.missing).toContain("doesn't know");
+  expect(checkSpell({ structure: false, lines: [own, { k: "team", v: { then: "along", who: "any" } }] })!.lines).toHaveLength(2);
+  expect(checkSpell({ structure: false, lines: [own, { k: "place", v: { what: "P,P,P,P", when: "turn" } }] })!.lines[1].v.what).toBe("P");
+});
+
+test("an ability he took out to make room for a new one is named", () => {
+  const own = line("own", { far: "1", dir: "all" }), one = line("attack", { hit: "one" }), port = line("magic", { does: "port" }), swap = line("team", { then: "swap" }), bomb = line("attack", { hit: "self" });
+  expect(checkSpell({ lines: [own, one, port, bomb] }, [own, one, port, swap])!.missing).toContain("trades places");
+  expect(checkSpell({ lines: [own, one, port, { ...swap, v: { ...swap.v, often: "7" } }] }, [own, one, port, swap])!.missing).toBeUndefined();
+});
+
+test("a bomb he calls a structure still goes off when it's taken", () => {
+  const s = checkSpell({ name: "Bomb", structure: true, lines: [{ k: "block", v: { who: "all" } }, { k: "attack", v: { when: "hit", hit: "self" } }], parts: [["explodes when it is taken", "lines"]] })!;
+  expect(s.structure).toBe(false);
+  expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
+});

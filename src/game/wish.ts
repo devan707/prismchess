@@ -91,8 +91,9 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")).concat([...also.values()]));
   const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; parts?: unknown; asks?: unknown } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
-  // Something that only does what characters do isn't a structure, whatever he calls it.
-  const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !(kinds.some((k) => isWay({ k } as Line) || (ABILITY_KINDS as unknown[]).includes(k)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
+  // Something that does what characters do isn't a structure, whatever he calls it: a bomb has to be able to go off.
+  const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !kinds.some((k) => (ABILITY_KINDS as unknown[]).includes(k)) && !(kinds.some((k) => isWay({ k } as Line)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
+  let unknown = false;
   const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
     const l = x as { k?: unknown; v?: unknown; steps?: unknown };
     if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
@@ -101,11 +102,16 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
     // An ability that reaches "5" reaches up to 5.
     if (["attack", "place", "magic", "carry"].includes(l.k) && /^\d\d?$/.test(v.far ?? "")) v.far = `1-${v.far}`;
-    for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p]))
-      v[p] = v[p].split(",").map((s) => also.get(s.trim()) ?? s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)).join(",");
+    for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p])) {
+      const said = v[p];
+      v[p] = [...new Set(said.split(",").map((s) => also.get(s.trim()) ?? s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)))].join(",");
+      // Only pieces he doesn't know, such as "a car": without them it would go with every piece, and nobody asked for that.
+      if (!v[p] && !["attack", "magic"].includes(l.k) && !/^(any|every|enem|friend|own|opponent|piece)/i.test(said.trim())) { unknown = true; return []; }
+    }
     return [line(l.k as "own", v)];
   });
   let lines = read(r.lines);
+  const nobody = unknown;
   // Nothing goes off when it's taken yet, and leaving something behind isn't that.
   if (/\b(explo|blow|blast|deton)/i.test(undone(r.parts) ?? "")) lines = lines.filter((l) => l.v.when !== "hit");
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
@@ -120,10 +126,13 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     return all;
   }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
   if (problemWith(lines, structure)) return null;
+  // With no room for one more he sometimes takes out one that nobody asked him to take out.
+  const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter(isAbility);
+  const out = had.length >= MAX_ABILITIES && lines.filter(isAbility).length >= MAX_ABILITIES ? had.find((l) => !lines.some((x) => does(x) === does(l))) : undefined;
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
   const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */

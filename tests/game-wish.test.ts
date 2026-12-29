@@ -221,3 +221,25 @@ test("what a game can't do isn't told as one of its rules", () => {
   const one = fine(checkGame(game({ black: [["K"], P8] }))).design;
   expect(one.placements.filter((p) => p.color === "b" && p.r === 7).map((p) => [p.c, p.pieceId])).toEqual([[3, "K"]]);
 });
+
+test("the whole board in his rows, small letters for Black, and two kings that aren't there", () => {
+  const empty: string[] = [], small = BACK.map((x) => x.toLowerCase());
+  const whole = fine(checkGame(game({ rows: [BACK, P8, empty, empty, empty, empty, P8, BACK], rules: { win: "take", kings: "many" }, parts: [["two kings on each side", "rows"]] })));
+  expect(whole.design.placements).toHaveLength(32);
+  expect(whole.design.placements.find((p) => p.color === "b" && p.pieceId === "K")).toMatchObject({ r: 7, c: 4 });
+  expect(whole.missing).toBe("two kings on each side");
+  const two = fine(checkGame(game({ rows: [["R", "N", "B", "K", "K", "B", "N", "R"], P8], rules: { win: "take", kings: "many" }, parts: [["two kings on each side", "rows"]] })));
+  expect(two.missing).toBeUndefined();
+  const black = fine(checkGame(game({ black: [small, Array(8).fill("p")], pieces: [{ id: "r", name: "Black Rook", look: "Rook" }] }))).design;
+  expect(isStandardChess(black)).toBe(true);
+});
+
+test("both armies at White's end, side by side or one behind the other", () => {
+  const e = ["", "", "", ""], goal = { goal: { who: "king", where: "far" } };
+  const race = fine(checkGame(game({ side: "same", rows: [[...e, "N", "B", "R", "Q"], [...e, "N", "B", "R", "K"]], black: [["Q", "R", "B", "N", ...e], ["K", "R", "B", "N", ...e]], rules: goal }))).design;
+  expect(race.placements).toHaveLength(16);
+  expect(race.placements.every((p) => p.r < 2)).toBe(true);
+  expect(race.squares?.filter((s) => s.is === "goal").map((s) => s.r)).toEqual(Array(8).fill(7));
+  const behind = fine(checkGame(game({ side: "same", rows: [BACK, P8], black: [BACK, P8], rules: goal }))).design;
+  expect(behind.placements.filter((p) => p.color === "b").every((p) => p.r === 2 || p.r === 3)).toBe(true);
+});
