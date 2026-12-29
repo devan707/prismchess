@@ -131,6 +131,9 @@ test("a White one and its Black one are one thing to pick, and are kept together
   const black = await sealed("data:image/webp;base64,UklGRb", { is: "black", of: sealOf(white)! });
   expect(twinOf(black)).toBe(sealOf(white));
   expect(drawnChoices([white, black, other, PIC])).toEqual([{ url: white, black }, { url: other }, { url: PIC }]);
+  // Drawn again, the earlier Black one stays to pick from.
+  const second = await sealed("data:image/webp;base64,UklGRc", { is: "black", of: sealOf(white)! });
+  expect(drawnChoices([second, white, black])).toEqual([{ url: white, black: second }, { url: white, black }]);
   // A Black one whose White one is gone is nothing to pick.
   expect(drawnChoices([black])).toEqual([]);
   const many = Array.from({ length: KEEP_DRAWN - 1 }, (_, i) => `old${i}`);
@@ -226,6 +229,35 @@ test("a cover's words name each piece in the order its picture is sent, and noth
   await drawCoverOf("secret", { ...it, pieces: [] }, "");
   expect(sent[2].url).toEndWith("/generations");
   expect(JSON.parse(String(sent[2].init.body)).prompt).toContain("ordinary chess pieces. Two or three");
+});
+
+test("the player's words decide how a cover looks, and never what may not be on it", () => {
+  const it = { name: "Outback Express", pieces: [{ name: "Train", png: new Uint8Array([137, 80, 78, 71]) }] }, wish = 'at night, all in blue, "flat" shapes';
+  for (const s of COVER_STYLE_IDS) {
+    const ask = coverAsk(it, wish, s);
+    expect(ask).toContain(JSON.stringify(wish));
+    for (const what of ["the colors", "the light", "the mood", "the view", "how it's drawn", "the wish wins"]) expect(ask).toContain(what);
+    for (const still of ["there's still no writing", "an artist, a studio, a film, a brand", "The pieces can still be recognized"]) expect(ask).toContain(still);
+    expect(coverAsk(it, "", s)).not.toContain("wish");
+  }
+});
+
+test("a free redraw says what was wrong, and is otherwise the same drawing", async () => {
+  const it = { name: "Outback Express", pieces: [{ name: "Train", png: new Uint8Array([137, 80, 78, 71]) }] }, wrong = 'no "wings"';
+  for (const [first, second] of [
+    [drawingAsk("a frog", 0).prompt, drawingAsk("a frog", 0, FIRST_LOOK, {}, wrong).prompt], [changeAsk("a cape", true), changeAsk("a cape", true, wrong)], [coverAsk(it, "a race"), coverAsk(it, "a race", "storybook", wrong)],
+  ]) {
+    expect(second.startsWith(first)).toBe(true);
+    expect(second.slice(first.length)).toContain(JSON.stringify(wrong));
+    expect(first).not.toContain("second try");
+  }
+  // The second of two doesn't go looking for another idea then.
+  expect(drawingAsk("a frog", 1, FIRST_LOOK, {}, wrong).prompt).not.toContain("clearly different");
+  const sent = answers({ data: [{ b64_json: "UklGRnew" }] }), white = `data:image/webp;is=white;seal=ab;base64,${WEBP}`;
+  await drawBlackOf("secret", white);
+  await drawBlackOf("secret", white, wrong);
+  const [a, b] = sent.map((s) => String((s.init.body as FormData).get("prompt")));
+  expect(b.startsWith(a) && b.includes(JSON.stringify(wrong))).toBe(true);
 });
 
 test("a cover's style is for the whole picture, and storybook leaves the pieces as they are", async () => {

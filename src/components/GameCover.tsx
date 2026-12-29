@@ -59,7 +59,12 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
       <span className="absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]">
         <Name
           className="cover-name w-full break-words"
-          style={{ fontSize: `min(${coverNameSize(name, lines)}cqw, 2.75rem)`, WebkitLineClamp: lines + 1 }}
+          style={{
+            fontSize: `min(${coverNameSize(name, lines)}cqw, 2.75rem)`,
+            // Under a picture a name takes as little of its height as it can.
+            "--under": `min(${coverNameSize(name, Math.min(lines, 2))}cqw, 2.75rem)`,
+            WebkitLineClamp: lines + 1,
+          } as CSSProperties}
         >
           {name}
         </Name>

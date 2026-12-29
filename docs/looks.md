@@ -97,6 +97,10 @@ upload nothing. They only report the choice.
   player's words, the matching Black one, and a game's cover. A new style is one line in
   `drawing-looks.ts` and one in `STYLE`. Covers have styles of their own (`COVER_STYLES`, `COVER_STYLE`)
   and a sample of each in `src/assets/covers/`. A cover gets `coverPieces()`: approved pictures only.
+  What the player says goes along word for word, and can change the light, the colors, the view and how
+  a cover is drawn.
+- Each paid picture can be drawn once more for free ("Not what I meant"), three a day for each player:
+  `REDRAWS` in `shards.ts`, `freeDrawing` in `chest.functions.ts`, `20261230040000_free_redraw.sql`.
 - Keep setting `glyph`. It is the fallback, and older screens use it.
 - To preview a piece: `<PieceById id={def.id} color="w" def={def} />` from
   `src/components/chess/PieceGlyph.tsx`.
