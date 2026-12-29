@@ -36,6 +36,10 @@ describe("he looks at what he made", () => {
     expect(doubts("4 squares and not 2 squares", spell({ k: "own", v: { far: "x4", dir: "all" } }))).toEqual([]);
     expect(doubts("jumps 2 squares and 1 to the side", spell({ k: "own", v: { far: "L" } }))).toEqual([]);
   });
+  test("the question he asked before isn't held against him", () => {
+    expect(wrongFrom({ wrong: [{ wish: "When it attacks, how long does it rest?", now: "every 5 turns" }, { wish: "a sword", now: "" }] })).toEqual([{ wish: "a sword", now: "" }]);
+    expect(doubts("How long does it rest? It freezes one every 4 turns", spell(KING, { k: "magic", v: { does: "freeze", often: "5" } }))).toMatchObject([{ wish: "It freezes one every 4 turns" }]);
+  });
   test("he puts it right once, and a right one is left alone", async () => {
     const a = him([{ name: "Bouncy Ball", lines: [KING, PORT] }, { name: "Bouncy Ball", lines: [KING], parts: [[BALL, "nothing"]] }]);
     const got = await makePiece({ text: BALL }, a.ask, a.look);
@@ -60,7 +64,7 @@ describe("he looks at what he made", () => {
   });
   test("an ability nobody asked to lose", async () => {
     const was = { name: "Emperor", structure: false, lines: spell(KING, { k: "place", v: { what: "P", often: "3" } }).lines };
-    const less = spell(KING, PORT), gone = [{ now: "it had that, and now it's gone", sure: true }];
+    const less = spell(KING, PORT), gone = [{ now: expect.stringContaining("it had that, and now it's gone"), sure: true }];
     expect(doubts("teleport anywhere", less, was.lines)).toMatchObject(gone);
     expect(doubts("teleport anywhere instead", less, was.lines)).toEqual([]);
     const a = him([{ lines: [KING, PORT] }, { lines: [KING, PORT] }]);
@@ -126,6 +130,10 @@ describe("he remembers", () => {
     expect(await makePiece({ text: "can it fly?", was: now, past }, c.ask, c.look)).toEqual({ made: { spell: null, say: "No, nothing flies here." }, free: true });
     const d = him([{ lines: now.lines, parts: [["roll dice", "nothing"]], say: "No dice here." }]);
     expect((await makePiece({ text: "roll dice", was: now, past }, d.ask, d.look))!.made).toMatchObject({ say: "No dice here.", spell: { missing: "roll dice" } });
+    // Nor does he change something else in its place.
+    const e = him([{ lines: [KING], parts: [["how long does it rest?", "nothing"], ["move in a spiral, forever", "nothing"]] }]);
+    const queen = { structure: false, lines: spell(QUEEN).lines };
+    expect(await makePiece({ text: "move in a spiral, forever", was: queen }, e.ask, null)).toMatchObject({ made: { spell: { lines: queen.lines, missing: "move in a spiral, forever" } }, free: true });
     // It can't be done and nothing changed, so it costs nothing either.
     expect((await makePiece({ text: "roll dice", was: now, past }, him([{ lines: now.lines, parts: [["roll dice", "nothing"]] }]).ask, null))!.free).toBe(true);
     // Rude: no piece and nothing said.
@@ -204,5 +212,35 @@ describe("not what they meant", () => {
     await makeGame({ text: "the queens should be gone", was: { design: buildDefaultDesign(), name: "Chess" }, fix: { wish: "chess with no queens" } }, a.ask, a.look);
     for (const said of ["You made this game for", "chess with no queens", "the queens should be gone"]) expect(a.asked[0]).toContain(said);
     expect(a.looked[0]).toContain("chess with no queens");
+  });
+});
+
+describe("what the round with the new abilities found", () => {
+  const TWO = { k: "own", v: { does: "both", far: "x2", dir: "all" } }, NOSIDE = { k: "own", v: { does: "both", far: "x2", dir: "N,S,NE,NW,SE,SW" } };
+  const parts = [["no sideways movement for the 2-square move", "lines"]];
+  test("he says it's done and nothing changed: he looks again", async () => {
+    const was = { structure: false, lines: spell(KING, TWO).lines, name: "Slasher" }, text = "no sideways movement for the 2-square move";
+    const a = him([{ lines: [KING, TWO], parts }, { lines: [KING, NOSIDE], parts }]), got = await makePiece({ text, was }, a.ask, a.look);
+    expect(a.asked[1]).toContain("nothing changed");
+    expect(got!.made.spell!.lines).toEqual(spell(KING, NOSIDE).lines);
+    expect(got!.made.spell!.missing).toBeUndefined();
+    // It was like that already: he leaves it, and nothing is called missing.
+    const b = him([{ lines: [KING, NOSIDE], parts }, { lines: [KING, NOSIDE], parts }]), same = await makePiece({ text, was: { ...was, lines: spell(KING, NOSIDE).lines } }, b.ask, b.look);
+    expect(same!.made.spell!.missing).toBeUndefined();
+    expect(same!.free).toBe(true);
+  });
+  test("an ability that went for a new one: he hears that both fit", async () => {
+    const SHOT = { k: "attack", v: { when: "turn", hit: "one", dir: "all", far: "1-2", often: "1" } }, PUT = { k: "place", v: { when: "turn", from: "new", what: "P", far: "next", often: "3" } };
+    const was = { structure: false, lines: spell(KING, SHOT, PUT).lines, name: "Emperor" };
+    const a = him([{ lines: [KING, SHOT, PORT] }, { lines: [KING, SHOT, PUT, PORT] }]);
+    const got = await makePiece({ text: "teleport anywhere on the board", was }, a.ask, a.look);
+    expect(a.asked[1]).toContain("it had 2 of 3 abilities");
+    expect(got!.made.spell!.lines).toHaveLength(4);
+  });
+  test("a player's own pieces aren't swapped for the usual ones", async () => {
+    const END = (into: string) => ({ k: "change", v: { when: "end", who: "self", into, often: "1" } }), own = spell(KING, END("Q")).lines.map((l) => (l.k === "change" ? { ...l, v: { ...l.v, into: "u:abc,u:def" } } : l)), was = { structure: false, lines: own, name: "Passenger" };
+    const lines = async (text: string) => (await makePiece({ text, was }, him([{ lines: [QUEEN, END("Q,R,B,N")] }]).ask, null))!.made.spell!.lines.find((l) => l.k === "change")!.v.into;
+    expect(await lines("moves all at once in 3 turns")).toBe("u:abc,u:def");
+    expect(await lines("it promotes to the usual pieces")).toBe("Q,R,B,N");
   });
 });

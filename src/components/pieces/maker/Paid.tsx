@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { count, helpNotNow, inChest } from "@/lib/shards";
+import { MoreShards } from "@/components/levels/MoreShards";
 import { AccountSheet } from "./AccountSheet";
 import { useChest } from "./Chest";
 
@@ -21,6 +22,8 @@ export function usePaid(price: number, line: string) {
     /** False when they're asked for an account first. */
     begin: () => { if (guest) setGate(true); return !guest; },
     setChest,
+    /** With not enough left, how to get more. Goes right under the note. */
+    more: short && <MoreShards chest={chest} className="mt-2" />,
     sheet: gate && <AccountSheet line={line} onClose={() => setGate(false)} onGo={(how) => void navigate(how === "new" ? signUpTo() : signInTo())} />,
   };
 }

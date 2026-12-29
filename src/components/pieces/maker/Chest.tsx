@@ -5,7 +5,8 @@ import sharedChest from "@/assets/shards/community-chest.webp";
 import { chestPicture } from "@/components/give/chests";
 import { ChevronRight } from "@/components/icons";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
-import { Bar } from "@/components/levels/Bar";
+import { TwoKinds } from "@/components/pieces/maker/TwoKinds";
+import { MoreShards } from "@/components/levels/MoreShards";
 import { rewardShards } from "@/components/levels/reward";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -13,7 +14,7 @@ import { useBackCloses } from "@/hooks/useBackCloses";
 import { communityChest, openChest } from "@/lib/chest.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { signUpTo } from "@/lib/redirect-after-auth";
-import { count, inChest, RAID_SHARDS, SHARDS, type Chest } from "@/lib/shards";
+import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
 
 /** Everything on the page that shows the chest, so that they all change together. */
 const showing = new Set<(c: Chest | null) => void>();
@@ -85,20 +86,22 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="bottom" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} className="mx-auto max-h-[90dvh] max-w-lg space-y-4 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         {chest ? (
-          <div className="flex items-center gap-3.5">
-            <img src={chestPicture(chest.size)} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
-            <div className="min-w-0 flex-1">
-              <SheetTitle className="font-display text-xl font-bold">Your chest</SheetTitle>
-              <p className="text-[0.95rem] tabular-nums"><strong>{count(chest.daily)}</strong> of {count(chest.size)} shards for today</p>
-              <Bar part={chest.daily / chest.size} label="Shards for today" className="mt-1.5" />
-              {chest.extra > 0 && <p className="mt-1.5 text-[0.95rem] tabular-nums"><strong>+ {count(chest.extra)}</strong> extra. They stay until you use them.</p>}
+          <>
+            <div className="flex items-center gap-3.5">
+              <img src={chestPicture(chest.size)} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
+              <div className="min-w-0 flex-1">
+                <SheetTitle className="font-display text-xl font-bold">Your chest</SheetTitle>
+                <p className="text-[0.95rem] tabular-nums"><strong>{count(inChest(chest))}</strong> shards</p>
+              </div>
             </div>
-          </div>
+            <TwoKinds chest={chest} />
+          </>
         ) : <CommunityChest shards={all} title={SheetTitle} className="mt-4" />}
         <SheetDescription className="text-[0.95rem] text-foreground/85">
           Shards pay for what the AI makes for you. Building by hand is always free.
         </SheetDescription>
 
+        {chest && <MoreShards chest={chest} title="Get bonus shards" give={false} />}
         {chest && <CommunityChest shards={all} mine />}
         {chest && (
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
@@ -107,13 +110,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
             <Link to="/points" search={{ show: "shards" }} className="flex min-h-11 items-center justify-between gap-3 text-[0.95rem] font-medium underline-offset-4 hover:underline">All prices, and how to get more <ChevronRight className="h-4 w-4" aria-hidden /></Link>
           </dl>
         )}
-        {chest ? (
-          <div className="space-y-2">
-            <h3 className="font-sans text-sm font-semibold tracking-normal">Win extra shards in Dungeon Raid</h3>
-            <p className="text-sm tabular-nums text-muted-foreground">{RAID_SHARDS.map((r) => `${r.level} ${r.shards}`).join(", ")}. Once for each level.</p>
-            <Button asChild variant="outline" className="h-11 w-full"><Link to={"/quests/dungeon-raid" as never}>Play Dungeon Raid</Link></Button>
-          </div>
-        ) : (
+        {!chest && (
           <div className="space-y-2">
             <p className="text-[0.95rem]">With a free account you get a chest of your own: {SHARDS.chest} shards, every day.</p>
             <Button asChild className="h-12 w-full text-base font-semibold"><Link {...signUpTo()}>Sign up free</Link></Button>

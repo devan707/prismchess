@@ -153,6 +153,7 @@ function GuideEditor({ design, guide, onGuide, writing, onWrite, canWrite }: {
         <Wand2 /> {guide ? "Write it again for me" : "Write it for me"}
       </Button>
       {paid.note && !writing && <p className="px-3 text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+      {paid.more}
       {paid.sheet}
     </section>
   );

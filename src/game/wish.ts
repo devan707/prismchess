@@ -36,6 +36,13 @@ export interface Spell {
 /** Every sentence and every choice, written out from the sentences themselves so it can't go stale. */
 export function vocabulary(): string {
   const kinds = ["own", "body", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"] as const;
+  // A long list of choices is written out once. Where another kind has the very same one, it says so.
+  const told = new Map<string, string>();
+  const short = (k: string, p: string, words: string) => {
+    const was = told.get(words);
+    if (!was && words.length > 100) told.set(words, `the same as "${p}" of ${k}`);
+    return was ?? words;
+  };
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
@@ -50,7 +57,7 @@ export function vocabulary(): string {
           if (!all.has(key)) all.set(key, `${once && `once ${once}: `}piece ids with commas between${many ? "" : ", only one"}${any ? `, "" is ${any}` : ""}${self ? `, "${SELF}" is ${self}` : ""}${took ? `, "${TOOK}" is the piece it took` : ""}`);
         }
         // "steps" is a path set by hand, which can't be put in one word.
-        info.options?.forEach((o) => o.value !== "steps" && !(info.squares && /^x|^[2-9]/.test(o.value)) && all.set(o.value, o.words));
+        info.options?.forEach((o) => o.value !== "steps" && !(info.squares && /^x|^[2-9]/.test(o.value)) && (o.words === `every ${o.value} turns` ? all.set("n", 'every n turns, any number from 2 to 28, such as "3"') : all.set(o.value, o.words)));
         if (info.squares) {
           all.set("n", `up to n squares, any number from 2 to ${MAX_RANGE}, such as "4"`);
           all.set("xn", `exactly n squares, never sooner, such as "x4"`);
@@ -65,7 +72,7 @@ export function vocabulary(): string {
     seen(first);
     // Some words are there only once another one is set.
     for (const p of Object.keys(first.v)) partOf(first, p)?.options?.forEach((o) => seen(setPart(first, p, o.value), `${p} is "${o.value}"`));
-    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${[...all].map(([v, w]) => `${v[0] === "*" ? "" : `"${v}" `}${w}`).join("; ")}`).join("\n")}`;
+    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${short(k, p, [...all].map(([v, w]) => `${v[0] === "*" ? "" : `"${v}" `}${w}`).join("; "))}`).join("\n")}`;
   }).join("\n") + `\n${PATH_WORDS}`;
 }
 /** How a piece's attacks can look and sound. */
@@ -75,10 +82,14 @@ export const ANY_PIECE = BRINGABLE.join(",");
 /** What he answers about the wish, part by part. It's what keeps "missing" honest. */
 export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", and what's true anyway are done, never "nothing"`;
 /** The parts of the wish that nothing does. */
-export function undone(raw: unknown): string | undefined {
+/** That part is there already: hitting a piece and everything beside it is what an explosion is. */
+export const blasts = (part: string, lines: Line[]) => lines.some((l) => l.k === "attack" && l.v.hit === "blast" && l.v.when !== "hit")
+  && /\b(next to|beside|around|surround\w*|adjacent|nearby|explo\w*|blow\w*|blast\w*)\b/i.test(part) && !/\b(taken|captured|dies|dead|destroyed|own|my|mine|friend\w*|kings?|[2-9]|two|three|four|five)\b/i.test(part);
+export function undone(raw: unknown, lines: Line[] = []): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
-    return typeof part === "string" && part.trim() && by === "nothing" && !/^no en.?passant/i.test(part.trim()) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    // His own question goes along with an answer in their words. That's no part of a wish.
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^no en.?passant|\?\s*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
@@ -133,7 +144,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
   const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts, lines) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */
