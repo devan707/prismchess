@@ -41,3 +41,4 @@ export const askSecondLook = async () => ({ ok: true });
 export const getTurnedDown = async () => null;
 export const supabase: any = { auth: { getSession: async () => ({ data: { session: w.guest ? null : { user: { is_anonymous: false } } } }), getUser: async () => ({ data: { user: w.guest ? null : { id: "1" } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) }, from: () => { const f: any = { then: (r: any) => r({ data: [], error: null }) }; for (const k of ["select", "eq", "in", "order", "limit", "maybeSingle", "or", "ilike", "neq", "range"]) f[k] = () => f; return f; }, rpc: async () => ({ data: null, error: null }) };
 export const giving = async () => null, getStanding = async () => null, builtinCounts = async () => ({}), likePost = async () => null, mySocial = async () => null, readPost = async () => null;
+export const getRequest = () => null, getRequestHeader = () => null;
