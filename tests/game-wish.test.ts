@@ -153,3 +153,16 @@ test("a big board full of strong pieces is looked at in a moment", () => {
   checkGame(spell);
   expect(Date.now() - from).toBeLessThan(3000);
 });
+
+test("rows are read however he writes them down", () => {
+  const plain = fine(checkGame(game({}))).design;
+  for (const rows of [[...BACK, ...P8], [BACK.join(","), P8.join(",")], `${BACK.join(",")}\n${P8.join(",")}`])
+    expect(fine(checkGame(game({ rows }))).design).toEqual(plain);
+  const own = fine(checkGame(game({ black: ["Q", "", "", "", "K", "", "", "Q", ...P8] }))).design;
+  expect(own.placements.filter((p) => p.color === "b" && p.pieceId === "Q").map((p) => p.c)).toEqual([0, 7]);
+  expect(fine(checkGame(game({ size: [6, 5], rows: ["P,P,P,P,P", "D,K,,,"] }))).design.placements).toHaveLength(14);
+});
+
+test("the game's own pieces can wear another picture", () => {
+  expect(looksPicked({ pieces: [{ id: "K", name: "Lion", look: "Lion" }, { id: "n1", name: "Ape", look: "Gorilla" }, { id: "Q", name: "Queen" }] })).toEqual({ K: "Lion", Ape: "Gorilla" });
+});

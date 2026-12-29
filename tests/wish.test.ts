@@ -95,3 +95,16 @@ test("when it does something, said first", () => {
   expect(says("When it takes a piece, it turns into a Pawn. At the far end it can turn into any piece.")).toEqual(["When it takes a piece, it turns into a Pawn.", expect.stringContaining("When it reaches the far end, it turns into any of")]);
   expect(readWish("a wall that only stops enemies")!.lines[0].v.who).toBe("foes");
 });
+
+test("what's missing is the parts that nothing does", () => {
+  const spell = (parts: unknown, more = {}) => checkSpell({ lines: [{ k: "own", v: {} }], parts, ...more })?.missing;
+  expect(spell([["moves 1", "lines"], ["looks like a shark", "look"]])).toBeUndefined();
+  expect(spell([["moves 1", "lines"], ["let it enposant.", "nothing"], ["and dance", "nothing"]])).toBe("let it enposant, and dance");
+  expect(spell(["odd", [null, "nothing"], ["", "nothing"]])).toBeUndefined();
+  expect(spell(undefined, { missing: "en passant" })).toBe("en passant");
+});
+
+test("a piece that could only take can move too", () => {
+  expect(checkSpell({ lines: [{ k: "own", v: { does: "take", far: "3" } }] })?.lines[0].v.does).toBe("both");
+  expect(checkSpell({ lines: [{ k: "own", v: { does: "move" } }, { k: "own", v: { does: "take", dir: "diag" } }] })?.lines.map((l) => l.v.does)).toEqual(["move", "take"]);
+});

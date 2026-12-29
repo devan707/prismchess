@@ -53,17 +53,17 @@ export const alsoOn = (d: Design) => [...new Set(d.placements.map((p) => p.piece
 
 /** The format, in words. */
 export const GAME_FORMAT = `{"name": a short name for the game, "about": one or two short, plain sentences on how it's different from chess, "size": [rows, columns],
-"rows": White's pieces, the row nearest White first. Each row has one id per column, "" for an empty square. Leave out the empty rows after them,
+"rows": White's pieces as a list of rows, the row nearest White first. Each row is a list with one id per column, "" for an empty square. Normal chess is [["R","N","B","Q","K","B","N","R"],["P","P","P","P","P","P","P","P"]], and a King in the middle of an empty row of 5 is ["","","K","",""]. Leave out the empty rows after them,
 "black": Black's rows the same way, the row nearest Black first, columns in the same order as White's. null when Black mirrors White,
 "beside": {id: how many White can put down during the game} or null, "besideBlack": Black's the same way, or null when Black has the same, "gone": [[row, column]] squares cut out of the board, counted from 1, row 1 nearest White, or null,
-"pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "look": the picture from the list that fits it best, "fx": {part: value} or null, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}]. A sentence can name another new piece by its id. A piece that others only put down or turn into has to be here too, and nowhere on the board,
-"missing": the part of the wish the game can't do, in the player's own words, or null}`;
+"pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "look": the picture from the list that fits it best, "fx": {part: value} or null, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}]. A sentence can name another new piece by its id. A piece that others only put down or turn into has to be here too, and nowhere on the board. One of the game's own pieces can wear another picture: {"id": "R", "look": the picture}. It keeps its own name, also in "about",
+"missing": the part of the wish the game can't do, in a few of the player's own words, or null}`;
 
-/** The pictures he picked for new pieces, by the piece's name. */
+/** The pictures he picked: for new pieces by the piece's name, for the game's own by their id. */
 export function looksPicked(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const x of list((raw as { pieces?: unknown } | null)?.pieces)) {
-    const p = x as { name?: unknown; look?: unknown } | null, name = words(p?.name, 40), look = words(p?.look, 40);
+    const p = x as { id?: unknown; name?: unknown; look?: unknown } | null, id = words(p?.id, 40), name = id && PIECE_LIBRARY[id] ? id : words(p?.name, 40), look = words(p?.look, 40);
     if (name && look) out[name] = look;
   }
   return out;
@@ -72,6 +72,13 @@ export function looksPicked(raw: unknown): Record<string, string> {
 type Raw = { name?: unknown; about?: unknown; size?: unknown; rows?: unknown; black?: unknown; beside?: unknown; besideBlack?: unknown; gone?: unknown; pieces?: unknown; missing?: unknown };
 const words = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().replace(/\s+/g, " ").slice(0, n) : undefined);
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+/** The rows of one side. He may also send them as one long list, or each row as a line of text. */
+function rowsOf(raw: unknown, cols: number): unknown[] {
+  const all = typeof raw === "string" ? raw.split(/[\n;/]/) : list(raw);
+  if (!all.length || !all.every((x) => x === null || typeof x === "string")) return all;
+  if (all.some((x) => typeof x === "string" && x.includes(","))) return all.map((x) => String(x ?? "").split(","));
+  return Array.from({ length: Math.ceil(all.length / cols) }, (_, i) => all.slice(i * cols, (i + 1) * cols));
+}
 /** The same new piece gets the same id wherever the answer is read. */
 const ownId = (name: string, i: number, taken: Set<string>) => {
   let h = 7;
@@ -128,7 +135,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   // ── Who stands where ──
   const placements: Placement[] = [], on = new Set<string>();
   const put = (side: unknown, color: Color): string | null => {
-    for (const [i, row] of list(side).entries()) {
+    for (const [i, row] of rowsOf(side, cols).entries()) {
       const its = list(row).map((x) => (typeof x === "string" ? x.trim() : ""));
       if (!its.some(Boolean)) continue;
       const who = color === "w" ? "White's" : "Black's";
@@ -146,7 +153,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
     }
     return null;
   };
-  const wrong = put(r.rows, "w") ?? put(Array.isArray(r.black) && r.black.length ? r.black : r.rows, "b");
+  const wrong = put(r.rows, "w") ?? put(rowsOf(r.black, cols).length ? r.black : r.rows, "b");
   if (wrong) return wrong;
 
   const waiting = (from: unknown) => {
