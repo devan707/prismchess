@@ -401,7 +401,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
         </div>
         {gate !== null && (
           <AccountSheet
-            name={name}
+            name={draft.name.trim()}
             what="game"
             onClose={() => setGate(null)}
             onGo={(how) => { rememberThen(gate, `game:${template.id}`); void navigate(how === "new" ? signUpTo() : signInTo()); }}
