@@ -16,6 +16,7 @@ import { beforeDrawing, changeDrawing, drawBlack, drawPiece } from "@/lib/chest.
 import { drawnAs, drawnChoices, FIRST_LOOK, HUES, STYLES, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
 import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
 import { inChest, SHARDS, type Chest } from "@/lib/shards";
+import { Shards } from "@/components/levels/Shards";
 import { SHORT, ShardsLeft } from "./ShardsLeft";
 import { usePaidDrawing } from "./usePaidDrawing";
 
@@ -195,7 +196,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
           {alone ? (
             <>
               <Button type="button" className="h-[3.25rem] w-full text-base font-bold" disabled={none} onClick={() => void goBlack()}>
-                <Sparkles /> {none ? SHORT : `Draw it in Black for ${SHARDS.drawing} shards`}
+                <Sparkles /> {none ? SHORT : <>Draw it in Black <Shards n={SHARDS.drawing} takes /></>}
               </Button>
               <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => void take(picked.url)}>Use this one for both sides</button>
             </>
@@ -206,7 +207,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
             <label htmlFor="change-drawing" className="block text-sm font-medium">Almost right? Say what to change.</label>
             <Input id="change-drawing" value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} autoComplete="off" placeholder="Give it a red cape" className="h-12 text-base md:text-base" />
             <Button type="submit" variant="outline" className="h-12 w-full text-[0.95rem] font-semibold" disabled={none || wish.trim().length < 2}>
-              <Sparkles /> {none ? SHORT : `Change it for ${SHARDS.drawing} shards`}
+              <Sparkles /> {none ? SHORT : <>Change it <Shards n={SHARDS.drawing} takes /></>}
             </Button>
           </form>
         </div>
@@ -231,7 +232,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
             </div>
           ) : <Looks look={look} onChange={setLook} />}
           <Button type="submit" variant={question ? "outline" : "default"} className="h-[3.25rem] w-full text-base font-bold" disabled={wait || none || text.trim().length < 2}>
-            <Sparkles /> {thinking ? "Thinking…" : none ? SHORT : question ? "Just draw it" : `Draw it for ${SHARDS.drawing} shards`}
+            <Sparkles /> {thinking ? "Thinking…" : none ? SHORT : question ? "Just draw it" : <>Draw it <Shards n={SHARDS.drawing} takes /></>}
           </Button>
         </form>
       )}

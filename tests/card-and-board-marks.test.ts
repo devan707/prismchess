@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { buildDiagram, type Marker } from "../src/components/chess/diagrams";
-import { reachOf } from "../src/components/pieces/reach";
+import { reachOf, sizeFor } from "../src/components/pieces/reach";
 import type { MoveOption, StepDirAbs } from "../src/game/customMovement";
 import { moveTargetsFrom } from "../src/game/moves";
 import { PIECE_LIBRARY } from "../src/game/pieces";
@@ -76,3 +76,14 @@ test("a player's piece has the board's marks on its card, whatever it can do", (
   }
   expect(both).toBeGreaterThan(20);
 }, 60_000);
+
+test("a tiny board is just big enough, and a short slide stops short of its edge", () => {
+  const tiny = (...specs: Parameters<typeof sizeFor>[0]) => sizeFor(specs, 7, 21, true);
+  expect(tiny({ leaps: [{ dr: 1, dc: 1 }] })).toBe(7);
+  expect(tiny({ slides: [{ dr: 0, dc: 1 }] })).toBe(7);
+  expect(tiny({ slides: [{ dr: 0, dc: 1, max: 3 }] })).toBe(9);
+  expect(tiny(undefined, { leaps: [{ dr: 0, dc: -6 }] })).toBe(13);
+  expect(tiny({ leaps: [{ dr: 15, dc: 0 }] })).toBe(21);
+  const { slides } = reachOf({ movement: { slides: [{ dr: 0, dc: 1, max: 3 }] } }, 9);
+  expect(slides).toEqual([{ dr: 0, dc: 1, n: 3, endless: false }]);
+});

@@ -10,6 +10,7 @@ import { GameCover } from "@/components/GameCover";
 import { Sparkles } from "@/components/icons";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { useChest } from "@/components/pieces/maker/Chest";
+import { Shards } from "@/components/levels/Shards";
 import { SHORT, ShardsLeft } from "@/components/pieces/maker/ShardsLeft";
 import { settleLost, usePaidDrawing } from "@/components/pieces/maker/usePaidDrawing";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
           ))}
         </div>
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none}>
-          <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `${made.length ? "Draw another" : "Draw it"} for ${SHARDS.drawing} shards`}
+          <Sparkles /> {busy ? "Drawing…" : none ? SHORT : <>{made.length ? "Draw another" : "Draw it"} <Shards n={SHARDS.drawing} takes /></>}
         </Button>
         <ShardsLeft chest={chest} none={none} />
       </form>

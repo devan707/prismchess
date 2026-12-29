@@ -74,3 +74,11 @@ export function reachOf({ options = [], resting = [], movement, capture, ranged 
 
   return { map, shots, slides: [...slides.values()], conditional, rests, error };
 }
+
+/** How many squares across a picture has to be for the longest jump or shot in these. With `ends`
+ *  there's a square to spare past a short slide, so it doesn't look like one that goes on. */
+export function sizeFor(specs: (MovementSpec | undefined)[], least: number, most: number, ends = false) {
+  const far = Math.max(0, ...specs.flatMap((s) => s?.leaps ?? []).flatMap((o) => [Math.abs(o.dr), Math.abs(o.dc)]));
+  const slide = ends ? Math.max(0, ...specs.flatMap((s) => s?.slides ?? []).map((o) => (o.max && o.max > 1 && o.max < 5 ? o.max + 1 : 0))) : 0;
+  return Math.max(least, Math.min(most, 2 * Math.max(far, slide) + 1));
+}
