@@ -1,4 +1,4 @@
--- Three gifts of shards, and the Wizard puts his own mistakes right for free.
+-- Three gifts of shards, the Wizard puts his own mistakes right for free, and easy ways to tell us things.
 -- Only adds things, so it can run before the code that uses it. The numbers are the same as in
 -- src/lib/shards.ts. A test keeps them alike.
 
@@ -183,6 +183,11 @@ END $$;
 ALTER TABLE public.support_messages DROP CONSTRAINT IF EXISTS support_messages_topic_check;
 ALTER TABLE public.support_messages ADD CONSTRAINT support_messages_topic_check
   CHECK (topic IN ('bug', 'idea', 'account', 'copyright', 'other', 'feedback'));
+
+-- A wish the Wizard couldn't make, or something wrong with a piece, joins the requests with what was on
+-- the screen. Empty for the ones from before.
+ALTER TABLE public.piece_ability_requests ADD COLUMN IF NOT EXISTS kind text CHECK (kind IN ('wish', 'bug'));
+ALTER TABLE public.piece_ability_requests ADD COLUMN IF NOT EXISTS details jsonb;
 
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'note_friend(uuid, text)', 'friend_played(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',

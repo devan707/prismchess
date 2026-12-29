@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
 import type { Ask } from "@/game/talk";
+import type { ForMaker } from "./ToMaker";
 import { carryWords, dropWords, isGameWish, isPieceWish, wordsFor } from "@/game/which-maker";
 import { FIXES } from "@/lib/shards";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,18 @@ export interface Said {
   ask?: AskMade;
   /** They said it isn't, and what they say next puts it right. */
   fix?: AskMade;
+  /** What they had asked for, when he gives up. */
+  wish?: string;
 }
+/** What goes to the maker of the game, from what the Wizard just said. */
+export const forMaker = (said: Said, first: string | undefined, made: unknown): ForMaker => {
+  const wish = said.fix?.wish ?? said.wish ?? first ?? said.you;
+  return {
+    kind: "wish", details: { wish, missing: said.missing, made },
+    about: [wish && `Asked the Wizard for: ${wish}`, said.missing && said.missing !== wish && `He can't do yet: ${said.missing}`].filter(Boolean).join("\n"),
+  };
+};
+export const SENT = "It's sent. The answer comes to your messages here.";
 export interface AskMade { id: string; wish: string; left: number }
 
 /** They tap "Not what I meant". */
@@ -49,7 +61,7 @@ export const whatsWrong = (ask: AskMade): Said => ({ title: "What did I get wron
 /** Both free tries went wrong too. */
 export const givenUp = (ask: AskMade, back: number): Said => ({
   title: "I can't get this one right", missing: ask.wish,
-  line: `${back ? `Your ${back} shards are back. ` : ""}You can ask for it to be added.`,
+  line: `${back ? `Your ${back} shards are back. ` : ""}You can ask for it to be added.`, wish: ask.wish,
 });
 export const FIX_FREE = "Putting this right is free.";
 /** What the next free try is about, once he has answered. */
@@ -193,6 +205,9 @@ export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked,
           {said.draw && onDraw && <Button type="button" data-then={`draw:${said.draw}`} variant="outline" className="min-h-11" onClick={onDraw}>Draw it for me</Button>}
           {said.missing && onAsk && (asked ? <p className="text-sm text-muted-foreground">{asked}</p> : <Button type="button" variant="outline" className="min-h-11" onClick={onAsk}>Ask for it to be added</Button>)}
         </div>
+      )}
+      {said.fix && onAsk && (
+        <p className="pl-[3.125rem] text-sm text-muted-foreground">{asked ?? <>Still not right? <button type="button" className="act -mx-1 px-1 underline underline-offset-4" onClick={onAsk}>Send it to the maker</button></>}</p>
       )}
       {said.ask && onWrong && (
         <div className="-my-1 ml-[2.5rem] flex items-center gap-1">

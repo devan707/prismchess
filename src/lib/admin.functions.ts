@@ -511,13 +511,14 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     await assertMod(context);
     const { data, error } = await context.supabase
       .from("piece_ability_requests")
-      .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by")
+      .select("id, piece_id, author_id, request_text, status, admin_note, created_at, reviewed_at, reviewed_by, kind, details" as "id")
       // "pending" is last in the alphabet, so the ones still waiting are never cut off.
       .order("status", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    const rows = (data ?? []) as Array<{
+    const rows = (data ?? []) as unknown as Array<{
+      kind: "wish" | "bug" | null; details: unknown;
       id: string; piece_id: string | null; author_id: string; request_text: string;
       status: string; admin_note: string | null; created_at: string;
       reviewed_at: string | null; reviewed_by: string | null;
@@ -537,6 +538,7 @@ export const adminListAbilityRequests = createServerFn({ method: "GET" })
     const profMap = new Map((profs ?? []).map((p: any) => [p.id, p as { id: string; username: string; display_name: string | null }]));
     return rows.map((r) => ({
       ...r,
+      details: r.details ? JSON.stringify(r.details) : null,
       piece: (r.piece_id && pieceMap.get(r.piece_id)) || null,
       author: profMap.get(r.author_id) ?? null,
     }));
@@ -565,7 +567,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
         reviewed_at: new Date().toISOString(),
       })
       .eq("id", data.requestId)
-      .select("author_id, piece_id, piece:custom_pieces(name, slug)")
+      .select("author_id, piece_id, kind, piece:custom_pieces(name, slug)" as "author_id, piece_id, piece:custom_pieces(name, slug)")
       .single();
     if (error) throw new Error(error.message);
     // Players never see admin_note itself. They get it as a message they can
@@ -575,7 +577,7 @@ export const adminResolveAbilityRequest = createServerFn({ method: "POST" })
       const { messagePlayer, emailAnswer } = await import("./player-message.server");
       const threadId = await messagePlayer(context.supabase, context.userId, request.author_id, data.adminNote);
       const piece = request.piece as { name: string; slug: string } | null;
-      const title = piece ? `About your request for "${piece.name}"` : request.piece_id ? "About your request" : "About your skin request";
+      const title = piece ? `About your request for "${piece.name}"` : request.piece_id || (request as { kind?: string }).kind ? "About what you sent us" : "About your skin request";
       const { error: noticeError } = await context.supabase.from("notifications").insert({
         user_id: request.author_id,
         kind: "ability_reply",
