@@ -7,7 +7,7 @@ import { POINTS } from "../src/lib/levels";
 import { SHARDS } from "../src/lib/shards";
 
 const first = readFileSync("supabase/migrations/20261230010000_giving.sql", "utf8");
-const sql = readFileSync("supabase/migrations/20261230020000_giving_slider.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20261230021000_giving_slider.sql", "utf8");
 
 test("the game and the database agree on what a gift brings", () => {
   const sizes = [...first.matchAll(/WHEN _cents >= (\d+) THEN (\d+)/g)].map((m) => [+m[1] / 100, +m[2]]);

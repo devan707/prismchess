@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyRole } from "@/lib/profile.functions";
+import { firstToAnswer } from "@/lib/request-order";
 import {
   adminListReports,
   adminResolveReport,
@@ -82,7 +83,7 @@ function ReportsPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
-  const waiting = abilities.filter((r) => r.status === "pending");
+  const waiting = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
   const done = abilities.filter((r) => r.status !== "pending");
   const requestRow = (r: AbilityReq) => (
     <AbilityRow
@@ -204,7 +205,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             </Link>
           )}
           {r.author && (
-            <span className="ml-2 text-xs text-muted-foreground">by @{r.author.username}</span>
+            <span className="ml-2 text-xs text-muted-foreground">by @{r.author.username}, level {row.level}</span>
           )}
         </div>
         <div className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</div>

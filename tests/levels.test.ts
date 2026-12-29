@@ -9,7 +9,7 @@ const sql = readFileSync("supabase/migrations/20261227060000_levels_and_badges.s
 const newest = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
 
 test("the game and the database agree on the points for each level", () => {
-  const inSql = /unnest\(ARRAY\[([\d, ]+)\]\)/.exec(sql)![1].split(",").map(Number);
+  const inSql = /unnest\(ARRAY\[([\d, ]+)\]\)/.exec(readFileSync("supabase/migrations/20261230020000_harder_top_levels.sql", "utf8"))![1].split(",").map(Number);
   expect(inSql).toEqual([...LEVEL_POINTS]);
 });
 

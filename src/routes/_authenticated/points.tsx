@@ -122,7 +122,7 @@ function Points() {
               <li key={points} className="text-sm font-semibold tabular-nums"><span className="flex items-center gap-2"><LevelTag level={i + 2} /> {points.toLocaleString()}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">+{levelShards(i + 2)} shards</span></li>
             ))}
           </ul>
-          <p className="mt-3 px-1 text-sm text-muted-foreground">Levels never go down, and losing a game costs nothing.</p>
+          <p className="mt-3 px-1 text-sm text-muted-foreground">Levels never go down, and losing a game costs nothing. Higher levels get their ideas looked at first.</p>
         </section>
       </div>
   );
