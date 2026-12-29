@@ -99,7 +99,7 @@ export function tryState(def: PieceDef): GameState {
   }
   if (beside) put.push([named(beside, me, "P"), "w", 1, 2]);
   if (beside?.all) put.push([named(beside, me, "P"), "w", 1, 4]);
-  if (mirror) { put.splice(0, 1, [me, "w", 1, 1]); put.push([named(mirror, me, "P"), "w", 1, 5], ["P", "b", 2, 1]); }
+  if (mirror) { put.splice(0, 1, [me, "w", 1, 1]); put.push([named(mirror, me, "P"), "w", 1, 5], ["P", "b", 2, 1]); if (mirror.bound) put.push(["P", "b", 3, 5]); }
   if (swap) put.push([named(swap, me, "R"), "w", 2, 4]);
   // One of the pieces it works on has to be there.
   const thrown = has("throw");

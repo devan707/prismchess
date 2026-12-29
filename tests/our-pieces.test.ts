@@ -119,6 +119,54 @@ test("nobody can hide a King behind another piece from it", () => {
   expect(allLegalMoves(black).every((m) => m.piece.id === "K" && m.to.c !== 2)).toBe(true);
 });
 
+const TWIN = line("team", { then: "mirror", life: "one" });
+const mirrored = (id: string, color: "w" | "b", r: number, c: number): [string, "w" | "b", number, number][] => [[id, color, r, c], [id, color, r, 7 - c]];
+
+test("two that share one life go, take and fall as our Twin Towers and Shadow Knights do", () => {
+  const ways = { V: made("u:Two", [line("own", { far: "any", dir: "orth" }), TWIN]), E: made("u:Two", [line("own", { far: "L" }), TWIN]) };
+  let seed = 11, both = 0, fell = 0;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [ours, two] of Object.entries(ways)) for (let i = 0; i < 80; i++) {
+    const r = Math.floor(rnd() * 8), c = Math.floor(rnd() * 4), taken = new Set([`0,0`, `7,7`, `${r},${c}`, `${r},${7 - c}`]), put: [string, "w" | "b", number, number][] = [];
+    if (taken.size < 4) continue;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (!taken.has(`${y},${x}`) && rnd() < 0.25) put.push([["N", "B", "R", "Q", "A", "P"][Math.floor(rnd() * 6)], rnd() < 0.6 ? "b" : "w", y, x]);
+    for (const color of ["w", "b"] as const) {
+      const boards = (id: string, def: PieceDef[]) => {
+        const s = game([["K", "w", 0, 0], ["K", "b", 7, 7], ...mirrored(id, "w", r, c), ...put], def), now = { ...s, turn: color };
+        return allLegalMoves(now).filter((m) => m.from && (color === "b" ? m.captured?.id === id : m.piece.id === id)
+          // Ours can go right through each other, which leaves things as they were.
+          && !(m.piece.id === id && m.from.r === m.to.r && (m.from.c < 4 ? m.to.c >= 7 - m.from.c : m.to.c <= 7 - m.from.c))).map((m) => {
+          if (m.took || (m.captured && m.partnerCaptured)) both++;
+          if (m.blown) fell++;
+          return `${m.from!.r}${m.from!.c}${m.to.r}${m.to.c}${m.promotion ?? ""} ${applyMove(now, m).board.map((row) => row.map((p) => (p ? `${p.color}${p.id === id ? "it" : p.id}` : ".")).join(" ")).join("/")}`;
+        }).sort();
+      };
+      expect(boards("u:Two", [two])).toEqual(boards(ours, []));
+    }
+  }
+  expect([both > 20, fell > 20]).toEqual([true, true]);
+});
+
+test("two that share one life say what they do, and alone one is a piece like any other", () => {
+  const two = made("u:Two", [line("own", { far: "any" }), TWIN]), kings: [string, "w" | "b", number, number][] = [["K", "w", 0, 4], ["K", "b", 7, 4]];
+  const s = game([...kings, ...mirrored("u:Two", "w", 2, 1), ["N", "b", 5, 1], ["R", "b", 5, 6], ["B", "b", 3, 0]], [two]);
+  const after = applyMove(s, legalMovesFrom(s, { r: 2, c: 1 }).find((m) => m.to.r === 5 && m.to.c === 1)!);
+  expect(after.captured.w.map((p) => p.id)).toEqual(["N", "R"]);
+  expect(moveLine(after, after.history[0]).said).toBe("White Two b3 and g3 go to b6 and g6, taking Knight on b6 and Rook on g6");
+  expect(planMove(s, after)!.cues.filter((x) => x.t === "ghost")).toHaveLength(2);
+  const black = { ...s, turn: "b" as const }, lost = applyMove(black, legalMovesFrom(black, { r: 3, c: 0 }).find((m) => m.to.r === 2 && m.to.c === 1)!);
+  expect(lost.board.flat().some((p) => p?.id === "u:Two")).toBe(false);
+  expect(lost.captured.b.map((p) => p.id)).toEqual(["u:Two", "u:Two"]);
+  expect(moveLine(lost, lost.history[0]).said).toBe("Black Bishop a4 takes Two on b3, and Two on g3 falls with it");
+  expect(planMove(black, lost)!.cues.some((x) => x.t === "sprite" && x.sheet === "explosion")).toBe(false);
+  // One standing alone, or not in the mirror of the other, goes by itself.
+  const one = game([...kings, ["u:Two", "w", 2, 1], ["u:Two", "w", 3, 6]], [two]);
+  expect(legalMovesFrom(one, { r: 2, c: 1 }).every((m) => m.kind === undefined)).toBe(true);
+  expect(plainLine(TWIN)).toBe("When it moves, another one of its kind makes the same move in a mirror. The two share one life: neither goes without the other, both can take, and both are gone when one is taken.");
+  expect(waysFrom(two.options!)).toEqual([line("own", { far: "any" })]);
+  expect(problemWith([RUN(), TWIN], false)).toContain("only where they land");
+});
+
 test("what it says and what goes with it", () => {
   const l = RUN();
   expect(plainLine(l)).toBe("It moves or takes any distance, straight. It takes every enemy in its way and goes on.");

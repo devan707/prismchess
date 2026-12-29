@@ -26,7 +26,7 @@ import { reachOf } from "../src/components/pieces/reach";
 import { WAYS } from "../src/game/facing";
 import { allLegalMoves, applyMoveToState, inCheck, matesOf, TURN } from "../src/game/moves";
 import { getPiecePoints } from "../src/game/pieceValue";
-import { isPowerMove, SELF } from "../src/game/powers";
+import { isPowerMove, SELF, sharesLife } from "../src/game/powers";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
 import {
   ABILITY_KINDS, abilityCount, build, isWay, KIND, line, linesOf, partOf, problemWith, sameRules, setPart, START_WAYS, STRUCTURE_KINDS, type Line,
@@ -57,7 +57,7 @@ function anyValue(l: Line, part: string): string | undefined {
 }
 function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): Line {
   let l = line(k, set);
-  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "" })) {
+  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "", life: "" })) {
     if (part in set || rnd() < 0.35) continue;
     const v = anyValue(l, part);
     if (v !== undefined) l = setPart(l, part, v);
@@ -68,6 +68,7 @@ function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): L
 const EVERY: [name: string, make: () => Line][] = [
   ["rests", () => { const l = pick([...Object.values(START_WAYS).flat(), anyLine("own", { when: "3" })]); return { ...l, v: { ...l.v, when: pick(["2", "2", "3", "0", "x2"]) } }; }],
   ["takes everything in its way", () => anyLine("own", { far: pick(["any", "any", "3", "4", "x3"]), jump: "run", does: pick(["both", "both", "take"]) })],
+  ["shares one life", () => line("team", { then: "mirror", life: "one" })],
   ["faces the way it moved", () => line("body", { how: "moved" })],
   ["is turned", () => anyLine("body", { how: "turn" })],
   ["armor that breaks", () => anyLine("guard", { who: "self", gain: "front", strong: "once" })],
@@ -118,7 +119,13 @@ function board(one: PieceDef): Design {
   };
   put(pick(["K", "K", "K", "G", "L"]), "w");
   put(pick(["K", "K", "K", "G", "L"]), "b");
-  for (const c of ["w", "b"] as const) { put("u:one", c); put("u:two", c); }
+  for (const c of ["w", "b"] as const) {
+    // Two that share one life have to stand in a mirror.
+    const at = sharesLife(one) && rnd() < 0.8 ? free.filter((q) => q.c * 2 !== cols - 1 && free.some((x) => x.r === q.r && x.c === cols - 1 - q.c)) : [];
+    if (at.length > 2) { const q = pick(at); put("u:one", c, q); put("u:one", c, free.find((x) => x.r === q.r && x.c === cols - 1 - q.c)!); }
+    else put("u:one", c);
+    put("u:two", c);
+  }
   put("u:three", "w");
   // The ones with rules of their own, two at a time where they come in twos.
   const odd = ["Y", "T", "M", "S", "W", "D", "A", "H", "X", "u:still", "u:still", "u:one", "u:three", "P", "P", "R", "N", "Q", "Z"];
@@ -200,7 +207,7 @@ function play(design: Design, plies: number): void {
         const { dr, dc } = WAYS[m.face!], got = moveFor(s, m.from!, { r: m.to.r + dr, c: m.to.c + dc }, TURN);
         if (!got || isChoice(got) || got.face !== m.face) throw new Error(`can't be turned: ${JSON.stringify(m)}`);
       }
-      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "crack", "bite", "jumpTake", "run"].includes(m.kind))) continue;
+      if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "crack", "bite", "jumpTake", "run", "pair"].includes(m.kind))) continue;
       const made = m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo), power = isPowerMove(m) ? m.ability ?? 0 : undefined;
       for (const to of [m.to, ...(m.more ?? [])]) {
         const got = moveFor(s, m.from, to, power);
@@ -291,10 +298,10 @@ test(`every one of ${EVERY.length} abilities with every other one`, () => {
   expect(wrong).toEqual([]);
   if (!process.env.ONLY) expect(alone).toBeLessThan(both / 4);
   // Two that answer the same moment can't both be on one piece. Everything else goes together.
-  const TAKEN = ["change It's taken", "place left", "place left, several"], TOOK = ["change It takes a piece"], WITH = ["team Come along", "team Mirror", "team Carry", "team Get off"];
+  const TAKEN = ["change It's taken", "place left", "place left, several"], TOOK = ["change It takes a piece"], WITH = ["team Come along", "team Mirror", "team Carry", "team Get off", "shares one life"], ONE_LIFE = ["shares one life", "takes everything in its way", "change It takes a piece"];
   // What would have to change places with something, or turn into it, stands on one square.
-  const BIG = ["is wide", "is long", "is square"], SMALL = ["change You choose to", "change It takes a piece", "change It reaches the far end", "team Castle", "team Trade places", "team Throw", "team Pull", "team Mirror", "magic Teleport"];
-  expect([...never].filter((x) => ![TAKEN, TOOK, WITH].some((g) => x.split(" with ").every((n) => g.includes(n))) && !(BIG.some((n) => x.includes(n)) && SMALL.some((n) => x.includes(n))))).toEqual([]);
+  const BIG = ["is wide", "is long", "is square"], SMALL = ["change You choose to", "change It takes a piece", "change It reaches the far end", "team Castle", "team Trade places", "team Throw", "team Pull", "team Mirror", "shares one life", "magic Teleport"];
+  expect([...never].filter((x) => ![TAKEN, TOOK, WITH, ONE_LIFE].some((g) => x.split(" with ").every((n) => g.includes(n))) && !(BIG.some((n) => x.includes(n)) && SMALL.some((n) => x.includes(n))))).toEqual([]);
 }, 600_000 * ROUNDS);
 
 test("a piece with any of them keeps its sentences, and has its words and its worth", () => {

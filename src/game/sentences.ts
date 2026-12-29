@@ -386,7 +386,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
       swap: ["Instead of moving, it ", "then", " with ", "who", " ", "where", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : []), ...kingSay(v, open)],
       throw: ["Instead of moving, it ", "then", " ", "who", " beside it ", "far", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       pull: ["Instead of moving, it ", "then", " ", "who", " in line with it, ", "far", ", right beside it, ", "often", ".", ...(open || (v.whose ?? "mine") !== "foes" ? [" It works on ", "whose", "."] : [])],
-      mirror: ["When it moves, ", "who", " ", "then", "."],
+      mirror: v.life === "one" ? ["When it moves, another one of its kind ", "then", ". ", "life", "."] : ["When it moves, ", "who", " ", "then", ".", ...(open ? [" ", "life", "."] : [])],
     })[v.then] ?? [],
     part: (part, v, c) => ({
       then: { ask: "What do they do together?", options: [
@@ -401,6 +401,9 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
         many: { ask: "How many come along?", options: [o("one", "only one", "One"), o("all", "all of them", "Everyone beside it")] },
         room: { ask: "And with no room on its side?", options: [o("stay", "stays behind", "It stays behind"), o("near", "gets off on the nearest free square beside it", "It gets off close by")] },
       } : {}),
+      ...(v.then === "mirror" ? { life: { ask: "And when one of them is taken?", options: [
+        o("own", "Each has its own life", "The other one stays"), o("one", "The two share one life: neither goes without the other, both can take, and both are gone when one is taken", "Both are gone"),
+      ] } } : {}),
       often: { ask: "When?", options: [...(v.then === "castle" ? [o("first", "only if neither has moved", "If neither has moved")] : []), ...OFTEN] },
       ...(v.then === "swap" && v.whose !== "foes" ? { kings: KINGS } : {}),
       safe: { ask: "What about danger?", options: [o("yes", "Danger stops it", "Danger stops it"), o("no", "It can do this in danger", "It's fine in danger")] },
@@ -453,7 +456,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2", many: "one" }, team: { whose: "mine", many: "one", room: "stay", kings: "no" }, carry: { kings: "no" }, stand: { spot: "any" }, guard: { strong: "holds" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2", many: "one" }, team: { whose: "mine", many: "one", room: "stay", kings: "no", life: "own" }, carry: { kings: "no" }, stand: { spot: "any" }, guard: { strong: "holds" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -534,6 +537,7 @@ export function tidy(l: Line): Line {
   }
   // Who comes along is only said when it isn't the usual one.
   if (l.k === "team") for (const p of ["many", "room"]) if (v.then !== "along" || v[p] === BEFORE.team![p]) delete v[p];
+  if (l.k === "team" && v.then === "mirror" && v.life === "one") v.who = SELF; else delete v.life;
   if (l.k === "magic" && (v.many === "one" || !charms(v))) delete v.many;
   if (v.kings === "no" || (l.k === "team" ? v.then !== "swap" || v.whose === "foes" : l.k !== "carry")) delete v.kings;
   return { ...l, v };
@@ -690,6 +694,7 @@ export function powerFrom(l: Line): Power | undefined {
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
       if (v.then === "swap") return { does: "swap", ...pieces(v.who), ...reach(v.where), ...rest(v), ...side(v), ...(v.kings === "yes" ? { kings: true as const } : {}) };
       if (v.then === "throw" || v.then === "pull") return { does: "throw", reach: "next", ...rest(v), ...pieces(v.who), far: +v.far, ...(v.then === "pull" ? { pull: true as const } : {}), ...side(v) };
+      if (v.then === "mirror" && v.life === "one") return { does: "mirror", ...STILL, pieces: [SELF], bound: true };
       return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who), ...(v.many === "all" ? { all: true as const } : {}), ...(v.room === "near" ? { near: true as const } : {}) };
     case "carry": return { does: "swap", ...reach(v.far), ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}), ...(v.kings === "yes" ? { kings: true as const } : {}) };
     case "block": return v.who === "foes" ? { does: "door", ...STILL } : undefined;
@@ -766,6 +771,10 @@ export function problemWith(lines: Line[], structure: boolean): string | null {
   if (lines.some((l) => l.k === "own" && l.v.jump === "take" && l.v.far !== "1") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "What it jumps over is taken for good, so it can't turn into something.";
   if (lines.some((l) => l.k === "own" && l.v.jump === "run" && l.v.far !== "1") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "What it runs over is taken for good, so it can't turn into something.";
   if (twice((l) => powerFrom(l)?.does === "leave")) return "It can leave only one thing when it's taken.";
+  if (lines.some((l) => l.k === "team" && l.v.then === "mirror" && l.v.life === "one")) {
+    if (lines.some((l) => l.k === "own" && (l.v.jump === "take" || l.v.jump === "run") && l.v.far !== "1")) return "Two that share one life take only where they land, not what they go over.";
+    if (lines.some((l) => l.k === "change" && l.v.when === "cap")) return "Two that share one life can't change anything when they take a piece.";
+  }
   if (twice((l) => l.k === "team" && (l.v.then === "along" || l.v.then === "mirror"))) return "Only one piece can move along with it.";
   const body = lines.find((l) => l.k === "body"), size = sizeFrom(body);
   if (size) {
@@ -830,7 +839,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "throw": return line("team", { then: p.pull ? "pull" : "throw", who, far: String(p.far), often, ...(p.whose ? { whose: p.whose } : p.pull ? { whose: "mine" } : {}) });
       case "castle": return line("team", { then: "castle", who, far: String(p.far), where: p.beside ? "beside" : "line", often: p.first ? "first" : often, safe: p.bold ? "no" : "yes" });
       case "along":
-      case "mirror": return line("team", { then: p.does, who, ...(p.all ? { many: "all" } : {}), ...(p.near ? { room: "near" } : {}) });
+      case "mirror": return line("team", { then: p.does, who, ...(p.bound ? { life: "one" } : {}), ...(p.all ? { many: "all" } : {}), ...(p.near ? { room: "near" } : {}) });
       case "door": return line("block", { who: "foes" });
       case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain!, ...(p.breaks ? { strong: "once" } : {}), ...(p.sides ? { sides: p.sides } : {}) }) : line("boost", { who: p.whose ?? "mine", gain: p.gain!, ...(p.sides ? { sides: p.sides } : {}) });
     }

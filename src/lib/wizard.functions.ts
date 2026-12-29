@@ -47,6 +47,7 @@ Rules:
 - Leave a word out of "v" to keep its usual value. Use only the values listed.
 - Do exactly what they asked and add no ability they didn't ask for, also not in place of one that no sentence can do. If they don't say how it moves, make it move like a King.
 - "does" is "both" unless they say it can't take, or only takes. "Can only move forward 1" is about where it goes, so it's still "both". "Moves 2 squares", "only moves 2 spaces" and "2 square distance" are exactly 2, "x2", and never 1. "Up to 2 squares" is "2". What walks, flies or goes through pieces has "jump" "yes", and goes farther than 1. What tramples, runs over or mows down everything in its way, like the Juggernaut, has "jump" "run", and goes farther than 1 as well.
+- Twins where both are gone when one is taken, like the Twin Towers and the Shadow Knights, are "team" "then" "mirror" with "life" "one".
 - Strong abilities rest: every 3 to 10 turns, or once a game, unless they say how often. One that's only changed keeps how often it works.
 - "Upon capture", "when capturing" and "after it captures" are when it takes a piece. "When captured" is when it's taken.
 - What blows up on the spot is "attack" "self". A grenade, bomb or rocket it throws or shoots is "attack" "blast", and it stays alive itself.

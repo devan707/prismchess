@@ -8,7 +8,7 @@ import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, fireDirs, goesOn, MAX_ABILITIES, POWERS, powerPieces,
   reaches, readyAt, rested, SELF, SHIELDED_FOR, sidesOf, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
-  hasGain, swapsKing,
+  hasGain, sharesLife, swapsKing,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -67,7 +67,7 @@ function isOpen(p: Piece | null, color: Color, registry: Record<PieceId, PieceDe
 /** Where what a move takes stood. */
 const takenAt = (m: Move): Square => m.epCapture ?? m.to;
 /** A piece going somewhere, and not a shot, a castle or an ability. */
-const goes = (m: Move) => !m.kind || m.kind === "jumpTake" || m.kind === "run";
+const goes = (m: Move) => !m.kind || m.kind === "jumpTake" || m.kind === "run" || m.kind === "pair";
 /** Everything that a move takes, but for the other half of a pair or the rest of a big piece. */
 const takenBy = (m: Move): { square: Square; piece: Piece }[] => (m.captured ? [{ square: takenAt(m), piece: m.captured }, ...(m.took ?? [])] : []);
 
@@ -408,7 +408,7 @@ function pastArmor(state: GameState, moves: Move[]): Move[] {
   if (!hasBreaking(state.registry)) return left;
   const hits = new Map<string, Move>();
   const goesOn = left.flatMap((m): Move[] => {
-    if (!m.captured || !m.from || m.kind === "ep" || m.juggTrampled || m.cracks) return [m];
+    if (!m.captured || !m.from || m.kind === "ep" || m.kind === "pair" || m.juggTrampled || m.cracks) return [m];
     const cracks = takenBy(m).filter((x) => x.piece.color !== m.piece.color && breaksOn(state, x.square, m.from!, m.piece));
     if (!cracks.length) return [m];
     // A pair stops there, as it does for armor that never breaks.
@@ -447,6 +447,12 @@ function restOf(board: Board, sq: Square, p: Piece, registry: GameState["registr
   if (p.part) return cellsOf(firstOf(sq, p.part), p.part >> 2).filter((q) => !same(q, sq));
   const half = p.id === "J" ? findJuggPartner(board, sq, p.color, registry) : mirrorTwinAt(board, sq, p);
   return half ? [half] : [];
+}
+/** Where the other one stands that shares its life with the piece on a square. */
+function lifeTwin(board: Board, sq: Square, p: Piece, registry: GameState["registry"]): Square | null {
+  if (!sharesLife(registry[p.id]) || p.raisedOnce) return null;
+  const at = mirrorSquare(board, sq), t = board[at.r]?.[at.c];
+  return !same(at, sq) && t?.id === p.id && t.color === p.color && !t.raisedOnce ? at : null;
 }
 const plus = (s: Square, o: Offset, n = 1): Square => ({ r: s.r + o.dr * n, c: s.c + o.dc * n });
 const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
@@ -1101,11 +1107,33 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
 
   const promos = turnsInto(def, state.registry), follows = facesOf(def)?.how === "moved";
   const push = (to: Square, captured: Piece | null, more: Partial<Move> = {}) => {
-    if (promos.length && onFarSide(board, to, piece.color)) for (const promotion of promos) moves.push({ from, to, piece, captured, promotion, ...more });
-    else moves.push({ from, to, piece, captured, ...more, ...(follows ? { face: wayTo(from, to) } : {}) });
+    const face = follows ? { face: wayTo(from, to) } : {};
+    // The other one of a pair may still turn the way it goes where only this one becomes something.
+    if (promos.length && onFarSide(board, to, piece.color)) for (const promotion of promos) moves.push({ from, to, piece, captured, promotion, ...more, ...(more.kind === "pair" ? face : {}) });
+    else moves.push({ from, to, piece, captured, ...more, ...face });
   };
   const seen = new Set<string>(); // dedupe across overlapping options
+  const other = lifeTwin(board, from, piece, state.registry);
+  /** Two that share one life: wherever this one goes, the other has to be able to make the same move in a mirror. */
+  const goTogether = (options: MoveOption[], onStartingSquare: boolean, more?: Partial<Move>) => {
+    if (board[other!.r][other!.c]!.frozen) return;
+    // What the other one can do is what this one could on the board in a mirror. It may land on an empty square too
+    // where this one only takes.
+    const flipped = board.map((row) => [...row].reverse()), on = options.filter((o) => (o.condition !== "from-starting-square" || onStartingSquare) && !compileOption(o).error);
+    const reach = (b: Board, o: MoveOption, mode: "move" | "capture" | "both") => emitFromSpec(b, state.registry, from, piece, turnedToFace(compileOption(o).spec, def, piece), mode);
+    const theirs = new Set(on.flatMap((o) => reach(flipped, o, o.kind === "move-only" ? "move" : "both")).map((q) => `${q.r},${q.c}`));
+    for (const opt of on)
+      for (const { r, c } of reach(board, opt, opt.kind === "move-only" ? "move" : opt.kind === "capture-only" ? "capture" : "both")) {
+        const k = `${r},${c}`, to = { r, c }, land = mirrorSquare(board, to), mine = board[r][c], its = board[land.r][land.c];
+        if (seen.has(k) || !theirs.has(k) || same(to, land)) continue;
+        if ((mine && (mine.color === piece.color || haltsRun(state, to, from, piece))) || (its && (its.color === piece.color || haltsRun(state, land, other!, piece)))) continue;
+        seen.add(k);
+        const hit = [...(mine ? [{ square: to, piece: mine }] : []), ...(its && !(mine && restOf(board, to, mine, state.registry).some((q) => same(q, land))) ? [{ square: land, piece: its }] : [])];
+        push(to, hit[0]?.piece ?? null, { kind: "pair", mate: { from: other!, to: land }, ...(hit[0] && !same(hit[0].square, to) ? { epCapture: hit[0].square } : {}), ...(hit[1] ? { took: [hit[1]] } : {}), ...more });
+      }
+  };
   const goWays = (options: MoveOption[], onStartingSquare: boolean, more?: Partial<Move>) => {
+    if (other) return goTogether(options, onStartingSquare, more);
     for (const opt of options) {
       if (opt.condition === "from-starting-square" && !onStartingSquare) continue;
       const compiled = compileOption(opt);
@@ -1391,7 +1419,7 @@ const cracksOnly = (m: Move): boolean => !m.captured && !!m.cracks?.some((x) => 
 /** Whether nothing ever moved from or to a square, or any other square of the piece on it. */
 export function untouched(state: Pick<GameState, "history" | "board">, sq: Square): boolean {
   const body = bodyAt(state.board, sq);
-  return !state.history.some((m) => hasGone(m) && body.some((s) => (m.from && same(m.from, s)) || (same(m.to, s) && !cracksOnly(m)) || m.more?.some((q) => same(q, s))));
+  return !state.history.some((m) => hasGone(m) && body.some((s) => (m.from && same(m.from, s)) || (same(m.to, s) && !cracksOnly(m)) || (m.kind === "pair" && (same(m.mate!.from, s) || same(m.mate!.to, s))) || m.more?.some((q) => same(q, s))));
 }
 
 /** Every piece that goes along with a move. */
@@ -1403,7 +1431,7 @@ function matesFor(state: GameState, { from: at, to, cells }: Move, piece: Piece,
   const { board, registry } = state;
   const def = registry[piece.id];
   const p = piece.raisedOnce ? undefined : abilitiesOf(def).find((x) => x.does === "along" || x.does === "mirror");
-  if (!p) return [];
+  if (!p || sharesLife(def)) return [];
   const from = at!, named = powerPieces(def, p);
   const comes = (at: Square) => {
     const m = board[at.r]?.[at.c];
@@ -1481,6 +1509,13 @@ function anyHas(registry: GameState["registry"], does: "leave" | "burst"): boole
   return on;
 }
 
+const sharedIn = new WeakMap<GameState["registry"], boolean>();
+function anyShares(registry: GameState["registry"]): boolean {
+  let on = sharedIn.get(registry);
+  if (on === undefined) sharedIn.set(registry, (on = Object.values(registry).some(sharesLife)));
+  return on;
+}
+
 /** What goes with a taken piece that blows up: what took it by going there, or everything around it as
  *  well. Kings, Prisms and what has a shield stay. `after` is the board without the taken piece. */
 function burstBy(state: GameState, m: Move, after: Board): NonNullable<Move["blown"]> {
@@ -1500,10 +1535,27 @@ function burstBy(state: GameState, m: Move, after: Board): NonNullable<Move["blo
       if (!p || p.shield || (registry[p.id]?.royal && !state.rules?.open) || isFixture(p, registry)) continue;
       // Where whatever is taken blows up, pawns nearby stay, as in Atomic chess. Or the board is empty in no time.
       if (state.rules?.blast && registry[p.id]?.special === "pawn" && !squareEq(square, at) && !squareEq(square, m.to)) continue;
-      for (const q of [square, ...restOf(after, square, p, registry)]) add(q);
+      for (const q of [square, ...restOf(after, square, p, registry), lifeTwin(after, square, p, registry)]) add(q);
     }
   }
   return [...gone.values()];
+}
+
+/** Who falls with what a move takes, since the two share one life. It counts as blown away with it, though
+ *  nothing blows up there. */
+function fallsWith(state: GameState, m: Move): NonNullable<Move["blown"]> {
+  if (m.kind === "bite") return [];
+  const { board, registry } = state;
+  let hit = [...takenBy(m), ...(m.partnerCaptured ? [{ square: m.partnerTo!, piece: m.partnerCaptured }] : []), ...(m.blown ?? [])];
+  if (m.juggTrampled || m.kind === "juggShift") {
+    // Each square it came over.
+    const after = applyMoveToBoard(board, m);
+    hit = board.flatMap((row, r) => row.flatMap((piece, c) => (piece && piece.color !== m.piece.color && after[r][c] !== piece ? [{ square: { r, c }, piece }] : [])));
+  }
+  return hit.flatMap(({ square, piece }) => {
+    const at = lifeTwin(board, square, piece, registry);
+    return at && !hit.some((x) => same(x.square, at)) ? [{ square: at, piece: board[at.r][at.c]!, falls: true as const }] : [];
+  });
 }
 
 /** What else happens with a move, from the traits of the piece and of what it takes. One move can
@@ -1513,9 +1565,9 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
   const { registry } = state;
   const piece = moves[0].piece, def = registry[piece.id];
   const bite = traitOf(def, "bite"), grow = traitOf(def, "grow");
-  const teams = !piece.raisedOnce && !!(traitOf(def, "along") || traitOf(def, "mirror"));
+  const teams = !piece.raisedOnce && !!(traitOf(def, "along") || traitOf(def, "mirror")), shared = anyShares(registry);
   const leaves = anyHas(registry, "leave"), bursts = !!state.rules?.blast || anyHas(registry, "burst");
-  if (!bite && !grow && !teams && !leaves && !bursts) return moves;
+  if (!bite && !grow && !teams && !leaves && !bursts && !shared) return moves;
   let out = moves;
   if (bite) {
     const done = new Set<string>();
@@ -1544,6 +1596,12 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
       if (m.kind || !m.from) return m;
       const [mate, ...mates] = matesFor(state, m, piece, applyMoveToBoard(state.board, m));
       return mate ? { ...m, mate, ...(mates.length ? { mates } : {}) } : m;
+    });
+  if (shared)
+    out = out.map((m) => {
+      if (!m.captured && !m.blown && !m.partnerCaptured) return m;
+      const too = fallsWith(state, m);
+      return too.length ? { ...m, blown: [...(m.blown ?? []), ...too] } : m;
     });
   if (bursts)
     out = out.map((m) => {
@@ -1651,7 +1709,7 @@ const shieldOf = (p: Piece | null) => (p?.shield ? { shield: p.shield } : {});
 export function applyMoveToBoard(board: Board, move: Move): Board {
   const b = moveOnBoard(board, move);
   if (move.mate && move.kind !== "teamCastle") {
-    const all = matesOf(move).map(({ from, to }) => ({ from, to, piece: b[from.r][from.c] }));
+    const all = matesOf(move).map(({ from, to }) => ({ from, to, piece: move.kind === "pair" ? asItsTwin(board, move, { from, to }) : b[from.r][from.c] }));
     for (const { from } of all) b[from.r][from.c] = null;
     for (const { to, piece } of all) b[to.r][to.c] = piece;
   }
@@ -1659,6 +1717,14 @@ export function applyMoveToBoard(board: Board, move: Move): Board {
   for (const { square } of move.blown ?? []) b[square.r][square.c] = null;
   for (const { square, piece } of move.leaves ?? []) b[square.r][square.c] = piece;
   return b;
+}
+
+/** The other one of a pair as it lands: it turns the way it goes, rests and becomes something as the first one does. */
+function asItsTwin(board: Board, m: Move, { from, to }: { from: Square; to: Square }): Piece {
+  const p = board[from.r][from.c]!;
+  if (m.promotion && onFarSide(board, to, p.color)) return { id: m.promotion, color: p.color, ...shieldOf(p) };
+  const rests = m.rest !== undefined ? withWaitAt(p, m.ability!, m.rest) : p;
+  return m.face === undefined ? rests : facingTo(rests, wayTo(from, to));
 }
 
 /** Puts a big piece on its new squares, from those where it stood. */
@@ -1861,7 +1927,7 @@ function moveOnBoard(board: Board, move: Move): Board {
     piece = { id: move.promotion, color: move.piece.color, ...shieldOf(move.piece) };
   } else if (move.face !== undefined) piece = facingTo(piece, move.face);
   b[move.to.r][move.to.c] = piece;
-  if (move.kind === "run") {
+  if (move.kind === "run" || move.kind === "pair") {
     clearTaken(b, board, move);
     return b;
   }
@@ -1910,7 +1976,7 @@ function threatsFrom(state: GameState, from: Square, emptyOnly = false): { squar
       );
       const probeState = { ...state, board: probeBoard } as GameState;
       // Only the few moves that take here need the slow check for the king's safety.
-      const at = { r, c }, takes = (m: Move) => !!m.captured && (m.kind === "run" ? takenBy(m).some((x) => same(x.square, at)) : same(m.kind === "jumpTake" ? takenAt(m) : m.to, at));
+      const at = { r, c }, takes = (m: Move) => !!m.captured && (m.kind === "run" || m.kind === "pair" ? takenBy(m).some((x) => same(x.square, at)) : same(m.kind === "jumpTake" ? takenAt(m) : m.to, at));
       const hits = pseudoMovesFrom(probeState, from).filter((m) => {
         const partnerHit = (m.kind === "shadowLink" || m.kind === "twinLink") &&
           !!m.partnerTo && m.partnerTo.r === r && m.partnerTo.c === c && !!m.partnerCaptured;
@@ -1967,8 +2033,8 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
         const partnerHits =
           (m.kind === "shadowLink" || m.kind === "twinLink") &&
           !!m.partnerTo && m.partnerTo.r === sq.r && m.partnerTo.c === sq.c;
-        const run = m.kind === "run" && [m.to, ...(m.cells ?? []), ...takenBy(m).map((x) => x.square)].some((q) => same(q, sq));
-        if (m.kind === "jumpTake" ? same(takenAt(m), sq) : m.kind === "run" ? run : m.cells ? m.cells.some((q) => same(q, sq)) : ((m.to.r === sq.r && m.to.c === sq.c) || partnerHits) && m.kind !== "drop") {
+        const run = (m.kind === "run" || m.kind === "pair") && [m.to, ...(m.kind === "pair" ? [m.mate!.to] : []), ...(m.cells ?? []), ...takenBy(m).map((x) => x.square)].some((q) => same(q, sq));
+        if (m.kind === "jumpTake" ? same(takenAt(m), sq) : m.kind === "run" || m.kind === "pair" ? run : m.cells ? m.cells.some((q) => same(q, sq)) : ((m.to.r === sq.r && m.to.c === sq.c) || partnerHits) && m.kind !== "drop") {
           if (state.registry[p.id]?.special === "dragon" && !m.captured) continue;
           if (m.kind === "portalSwap") continue;
           if (m.kind === "resurrect" || m.kind === "necroRaise") continue;
@@ -1976,7 +2042,7 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
           if (m.kind === "castle" || m.kind === "juggCastle") continue;
           // A shield where the other half would land stops them both.
           if (m.captured?.shield || m.partnerCaptured?.shield || m.took?.some((x) => x.piece.shield)) continue;
-          if (hasAura && prismStops(state, m, aura, run ? sq : undefined)) continue;
+          if (hasAura && !(m.kind === "pair" && same(m.mate!.to, sq)) && prismStops(state, m, aura, run ? sq : undefined)) continue;
           return true;
         }
       }
@@ -2056,6 +2122,9 @@ function countTurn(state: GameState, move: Move, board: Board, over: boolean): v
     const { r, c } = move.kind === "archerShoot" ? move.from! : move.to;
     const p = board[r][c];
     if (p) board[r][c] = freshPiece(p, state.registry[p.id]);
+    // The other one of a pair as well, where it became something.
+    const { r: y, c: x } = move.kind === "pair" ? move.mate!.to : move.to, q = board[y][x];
+    if (q && move.kind === "pair" && q.id === move.promotion) board[y][x] = freshPiece(q, state.registry[q.id]);
   }
 }
 
@@ -2277,7 +2346,9 @@ function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
 
 /** What a move adds to the hand of the player who made it, where taken pieces change sides. */
 function handTaken(state: GameState, m: Move): Piece[] {
-  return [m.captured, m.partnerCaptured, ...(m.took ?? []).map((x) => x.piece)].filter((p): p is Piece => !!p && p.color !== state.turn && canBeHeld(state.registry[p.id]));
+  const hit = [...takenBy(m), ...(m.partnerCaptured ? [{ square: m.partnerTo!, piece: m.partnerCaptured }] : [])];
+  const too = m.kind === "bite" || m.juggTrampled || m.kind === "juggShift" ? [] : hit.flatMap(({ square, piece }) => { const at = lifeTwin(state.board, square, piece, state.registry); return at && !hit.some((x) => same(x.square, at)) ? [piece] : []; });
+  return [...hit.map((x) => x.piece), ...too].filter((p): p is Piece => !!p && p.color !== state.turn && canBeHeld(state.registry[p.id]));
 }
 /** Pieces that can wait in a hand: no kings, nothing that stands still, no half of a pair and no big piece. */
 export const canBeHeld = (d: PieceDef | undefined): boolean => counts(d) && !d!.royal && !sizeOf(d) && !["portal", "juggernaut", "shadowKnight", "twinTower"].includes(d!.special ?? "");
@@ -2684,6 +2755,8 @@ export const crackedOf = ({ board, registry }: GameState, at: Square): number[] 
 
 /** Juggernauts and barricades can't be taken from the front, except by the few pieces that can. */
 function armourStops(state: GameState, m: Move): boolean {
+  // Looked at already, from where each of the two comes.
+  if (m.kind === "pair") return false;
   // Nothing takes a piece with a shield.
   if (m.captured?.shield || m.partnerCaptured?.shield || m.juggTrampled?.some((p) => p.shield) || m.took?.some((x) => x.piece.shield)) return true;
   // What a Juggernaut runs over was looked at square by square already.
@@ -2768,7 +2841,8 @@ function obeysRules(state: GameState, m: Move): boolean {
   if (armourStops(state, m)) return false;
   // What the Prism stops isn't check, so it can't take a king either.
   const royal = (p: Piece | null | undefined) => !!p && !!state.registry[p.id]?.royal;
-  const kings: (Square | undefined)[] = takenBy(m).filter((x) => royal(x.piece)).map((x) => (m.kind === "run" ? x.square : undefined));
+  // The other one of a pair isn't turned on its way.
+  const kings: (Square | undefined)[] = takenBy(m).filter((x) => royal(x.piece) && !(m.kind === "pair" && same(x.square, m.mate!.to))).map((x) => (m.kind === "run" ? x.square : undefined));
   if (royal(m.partnerCaptured)) kings.push(undefined);
   if (kings.length) {
     const aura = prismAuraCells(state.board, state.registry, m.piece.color);
@@ -2895,11 +2969,13 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
     // It hits armor from where it stands, like a shot.
     if (m.cracks?.length) for (const x of m.cracks) put(x.square, "rangedCapture");
     else if (ranged) put(m.to, captured ? "rangedCapture" : "ranged");
+    else if (m.kind === "pair" && !same(takenAt(m), m.to)) put(m.to, "move");
     else if (captured) put(m.to, "capture");
     else if (m.kind === "castle" || m.kind === "juggCastle") put(m.to, "castle");
     else if (canRelocateTo(m)) put(m.to, "move");
     // The other half of a linked pair takes at the same time.
     if (m.partnerTo && m.partnerCaptured) put(m.partnerTo, "capture");
+    if (m.kind === "pair" && takenBy(m).some((x) => same(x.square, m.mate!.to))) put(m.mate!.to, "capture");
     if (m.kind === "portalSwap") put(m.to, "swap");
     if (m.kind === "necroRaise") put(m.to, "raise");
   }

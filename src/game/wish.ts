@@ -46,7 +46,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot", "life"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -253,6 +253,8 @@ function aroundIn(t: string): Line["v"] | undefined {
   if (!said && !/\baround|beside|next to\b/.test(t)) return undefined;
   return { far: "each", dir: count === 8 ? "all" : count === 4 && said === "all" ? "orth" : (said ?? (count === 2 ? "side" : count > 4 ? "all" : "orth")) };
 }
+/** Twins that fall together. */
+const ONE_LIFE = /\bshares? (?:one|a|the same|their) (?:life|soul)\b|\b(?:both|the other(?: one)?|its twin|the twin) (?:also |too )?(?:dies?|die|falls?|(?:is|are|gets?) (?:also )?(?:taken|captured|killed|gone|lost|removed))\b|\b(?:die|fall|are taken|are captured) together\b|\blike (?:the |a )?(?:twin towers?|shadow knights?)\b/;
 /** It takes all of them, and not only the first: "tramples everything in its way". */
 const TRAMPLES = /\b(?:tramples?|trampling|mows? (?:down|through)|pl(?:ough|ow)s? through|barrels? through|bulldoz\w*|(?:runs?|rolls?|drives?) (?:over|down)|(?:smash|crash)(?:es)? through)\b|\b(?:takes?|captures?|kills?|crush(?:es)?|destroys?|goes through)\b[^.,;]{0,12}\b(?:every|all|each|any)[^.,;]{0,24}\b(?:in (?:its|the|her|his) (?:way|path|line)|along the way|on (?:its|the) way|it (?:passes|goes) (?:through|over))\b/;
 /** The ways it says it moves. */
@@ -348,7 +350,7 @@ function abilityIn(said: string): Line | null {
   if (/\b(pulls?|drags?|reels?|magnet\w*|attracts?|lassos?|hooks?)\b/.test(t)) return line("team", { then: "pull", who, far: String(Math.min(8, Math.max(2, squaresIn(t)?.[1] ?? 5))), often: often ?? "3", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
   if (/\b(push(es)?|shoves?|knocks? back|kicks?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 1)), often: often ?? "1", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
   if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 3)), often: often ?? "3", ...foes(t) });
-  if (/\b(mirrors?|twin|copies every move|same move)\b/.test(t)) return line("team", { then: "mirror", who: who || SELF });
+  if (/\b(mirror(?:s|ed)?|twins?|copies every move|same move|shares? (?:one|a|the same|their) (?:life|soul)|linked)\b/.test(t) || (ONE_LIFE.test(t) && /\b(?:when|if|once) (?:either )?(?:one|either)\b/.test(t))) return line("team", { then: "mirror", who: who || SELF, ...(ONE_LIFE.test(t) ? { life: "one" } : {}) });
   if (/\b(along|carr(y|ies)|brings? .* with it|together|pack|side by side)\b/.test(t) && !/\bback\b/.test(t)) {
     const all = /\b(all|every(one|body|thing)?|both|pieces|pawns|knights|bishops|rooks|queens|passengers|two|three|four|[2-8])\b/.test(t);
     const near = /\b(drops?|sets?|lets?|puts?|leaves?) (\w+ ){0,3}(off|down)\b|\b(gets?) off\b|\bnearest\b|\bwherever\b/.test(t);
@@ -477,8 +479,9 @@ function abilitiesIn(t: string): Line[] {
     else rest += s;
   }
   if (!out.length) { const l = abilityIn(t); if (l) out.push(l); }
-  const seen = new Set<string>();
-  return out.filter((l) => { const k = JSON.stringify([l.k, l.v]); return !seen.has(k) && !!seen.add(k); }).filter((l) => powerFrom(l) || l.k === "attack" || l.k === "change").slice(0, MAX_ABILITIES);
+  const seen = new Set<string>(), twins = out.find((l) => l.v.then === "mirror" && l.v.life === "one");
+  // "Twins that move alike, and if one is taken so is the other" is one thing.
+  return (twins ? out.map((l) => (l.v.then === "mirror" ? twins : l)) : out).filter((l) => { const k = JSON.stringify([l.k, l.v]); return !seen.has(k) && !!seen.add(k); }).filter((l) => powerFrom(l) || l.k === "attack" || l.k === "change").slice(0, MAX_ABILITIES);
 }
 
 /** What a wish says about the things he'd ask. */

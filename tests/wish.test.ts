@@ -238,3 +238,12 @@ test("the plain reader takes an ability off only when that's what they say", () 
   for (const text of ["drop it", "remove the last ability", "it doesn't carry pieces along", "without carrying anyone along"])
     expect([text, readWish(text, was)?.lines.some((l) => l.k === "team")]).toEqual([text, false]);
 });
+
+test("two that share one life, in a player's words", () => {
+  const life = (t: string) => readWish(t)?.lines.find((l) => l.k === "team")?.v;
+  for (const t of ["Twins that move like rooks and share one life", "A twin that moves like a bishop. When one dies, both die", "Twins that move like a knight, and if one is captured the other is captured too", "A mirrored rook linked to its twin: if one falls, the other falls"])
+    expect([t, life(t)]).toEqual([t, expect.objectContaining({ then: "mirror", life: "one" })]);
+  // Without a word about it, each of them has its own.
+  expect(life("A rook with a twin that mirrors its moves")).toMatchObject({ then: "mirror" });
+  expect(life("A rook with a twin that mirrors its moves")!.life).toBeUndefined();
+});

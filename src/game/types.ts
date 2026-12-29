@@ -187,7 +187,10 @@ export type MoveKind =
   /** Lands behind the enemy it takes, which stood on `epCapture`. */
   | "jumpTake"
   /** Takes enemies that it goes through on its way: the first is `captured`, the others are in `took`. */
-  | "run";
+  | "run"
+  /** One of two that share one life goes, and the other makes the same move in a mirror (`mate`). What either
+   *  of them takes is in `captured` and `took`. */
+  | "pair";
 
 export interface Move {
   /** Null only for drops. */
@@ -256,8 +259,8 @@ export interface Move {
   /** What a taken piece leaves behind. */
   leaves?: { square: Square; piece: Piece }[];
   /** Everything that went in a blast, the piece itself first. With an attack, what it hit besides
-   *  the piece on `to`. */
-  blown?: { square: Square; piece: Piece }[];
+   *  the piece on `to`. `falls` is for one that goes only because it shares its life with another. */
+  blown?: { square: Square; piece: Piece; falls?: true }[];
   /** The pieces a Prism turned to the other side as this move was played, on their new side.
    *  Filled in there as well. */
   turned?: { square: Square; piece: Piece }[];

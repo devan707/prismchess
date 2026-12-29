@@ -51,7 +51,9 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   const from = m.from ? fileRank(m.from.c, m.from.r) : "";
   const power = powerOfMove(m);
   // One on several squares is one piece.
-  const blown = eachOnce(m.blown ?? []);
+  const blown = eachOnce((m.blown ?? []).filter((b) => !b.falls));
+  // Gone only because they share one life with what was taken.
+  const fell = (m.blown ?? []).filter((b) => b.falls);
   const cracked = eachOnce(m.cracks ?? []);
   const raises = m.kind === "necroRaise" || m.kind === "resurrect" || (!!power && POWERS[power].brings);
   // A charge lists everything it ran over, the first of them in `captured` as well.
@@ -115,12 +117,15 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (m.kind === "castle" || m.kind === "juggCastle") what = `castles, ${what}`;
   if (m.kind === "ep") what += ", in passing";
   if (m.kind === "jumpTake" && m.epCapture) what = `${from} jumps over ${name(m.captured!.id)} on ${fileRank(m.epCapture.c, m.epCapture.r)} and takes it, to ${to}`;
-  if (m.kind === "run") what = `${from} runs over ${list([{ square: m.epCapture ?? m.to, piece: m.captured! }, ...(m.took ?? [])].map((x) => `${name(x.piece.id)} on ${fileRank(x.square.c, x.square.r)}`))}, to ${to}`;
-  if (m.blown?.length && !manyHit(m) && m.kind !== "powerBlast") what += `, which blows up with ${list(blown.map((b) => name(b.piece.id)))}`;
+  const hits = (m.captured ? [{ square: m.epCapture ?? m.to, piece: m.captured }, ...(m.took ?? [])] : []).map((x) => `${name(x.piece.id)} on ${fileRank(x.square.c, x.square.r)}`);
+  if (m.kind === "run") what = `${from} runs over ${list(hits)}, to ${to}`;
+  if (m.kind === "pair") what = `${from} and ${fileRank(m.mate!.from.c, m.mate!.from.r)} go to ${to} and ${fileRank(m.mate!.to.c, m.mate!.to.r)}${hits.length ? `, taking ${list(hits)}` : ""}`;
+  if (fell.length) what += `, and ${list(fell.map((x) => `${name(x.piece.id)} on ${fileRank(x.square.c, x.square.r)}`))} ${fell.length > 1 ? "fall" : "falls"} with ${taken.length > 1 || m.kind === "powerBlast" ? "them" : "it"}`;
+  if (blown.length && !manyHit(m) && m.kind !== "powerBlast") what += `, which blows up with ${list(blown.map((b) => name(b.piece.id)))}`;
   if (cracked.length && taken.length) what += `, and ${broke}`;
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
   else if (m.shapeshiftTo && state.registry[m.piece.id]?.special !== "shapeshifter") what += `, and turns into a ${name(m.shapeshiftTo)}`;
-  if (m.kind !== "teamCastle" && m.kind !== "teamThrow") for (const { from: was, to: now } of matesOf(m)) what += `, and the piece from ${fileRank(was.c, was.r)} goes along to ${fileRank(now.c, now.r)}`;
+  if (m.kind !== "teamCastle" && m.kind !== "teamThrow" && m.kind !== "pair") for (const { from: was, to: now } of matesOf(m)) what += `, and the piece from ${fileRank(was.c, was.r)} goes along to ${fileRank(now.c, now.r)}`;
   if (m.leaves?.length) what += `, and ${name(m.leaves[0].piece.id)} is left on ${list(m.leaves.map(({ square }) => fileRank(square.c, square.r)))}`;
   const wentTo = did === "go" || did === "put" || did === "take";
   const turned = m.turned?.map(({ piece, square }) => ({

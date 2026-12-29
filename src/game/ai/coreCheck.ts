@@ -18,7 +18,7 @@ import { canBeKing, ruledWinner, withRules } from "../game-rules";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
-import { MAX_EVERY, hasSides, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { MAX_EVERY, hasSides, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, sharesLife, type Power, type PowerAction, type PowerReach } from "../powers";
 import { bodyAt, cellsOf, shapeOf, sizeOf, SIZES } from "../big";
 import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
@@ -274,7 +274,7 @@ const STRUCTURES: PieceDef[] = [
 const QUEEN: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: "unlimited", jumps: false, captures: true }] };
 /** Kinds of abilities to look at more often. "big" is for pieces on more than one square. */
 const asked = (import.meta.main && process.argv[4]?.split(",")) || [], manyBig = asked.includes("big"), manyBreak = asked.includes("breaks");
-const favored = asked.filter((x) => x !== "big" && x !== "breaks" && x !== "run") as Power["does"][];
+const favored = asked.filter((x) => x !== "big" && x !== "breaks" && x !== "run" && x !== "twins") as Power["does"][];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
   const does = favored.length && rnd() < 0.6 ? pick(favored) : pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again", "dash", "dash", "dash", "summon"]) as Power["does"];
@@ -340,6 +340,13 @@ function anyRuns(p: PieceDef): PieceDef {
   return { ...p, options: p.options.map((o) => (o.steps.length === 1 && !o.steps[0].jumps && !o.steps[0].hop && o.steps[0].distance !== 1 && rnd() < 0.7 ? { ...o, steps: [{ ...o.steps[0], hop: "run" }] } : o)) };
 }
 
+const manyTwins = asked.includes("twins" as never);
+/** Lets some share one life with another of their kind. */
+function anyTwins(p: PieceDef): PieceDef {
+  if (!p.options || p.special || rnd() > (manyTwins ? 0.75 : 0.12)) return p;
+  return { ...p, power: undefined, abilities: [...(p.abilities ?? []).filter((x) => x.does !== "mirror" && x.does !== "along").slice(0, 2), { does: "mirror", reach: "next", every: 1, pieces: [SELF], bound: true }] };
+}
+
 /** Lets a piece turn, any of the ways its maker can pick. */
 export function anyFaces(piece: PieceDef): PieceDef {
   // And some stand on more than one square.
@@ -371,7 +378,7 @@ function withPowers(pieces: PieceDef[]): PieceDef[] {
         : {}),
       ...(rnd() < 0.4 ? { promotes: some(any) } : {}),
     };
-  });
+  }).map(anyTwins);
 }
 
 function randomDesign(): Design {
@@ -434,7 +441,10 @@ function randomDesign(): Design {
     } else if ((id === "Y" || id === "u:lamp") && placements.filter((p) => p.pieceId === id).length > 1) continue;
     else {
       const own = customPieces.find((p) => p.id === id), size = sizeOf(own), all = size ? cellsOf({ r, c }, shapeOf(size, 0)) : [];
-      if (!size) put(id, color, [r, c]);
+      if (!size) {
+        put(id, color, [r, c]);
+        if (sharesLife(own) && rnd() < 0.85) put(id, color, [r, cols - 1 - c]);
+      }
       else if (all.every((q) => free.has(`${q.r},${q.c}`))) for (const q of all) put(id, color, [q.r, q.c]);
     }
   }
@@ -553,13 +563,13 @@ if (import.meta.main) {
         fail("moves", s, `missing ${missing.slice(0, 4)} extra ${extra.slice(0, 4)}`);
       if (legal.length === 0) break;
       // Compare the result of a few moves, then play one.
-      const running = manyRun ? legal.filter((x) => x.kind === "run") : [];
+      const running = manyRun || manyTwins ? legal.filter((x) => x.kind === "run" || x.kind === "pair") : [];
       for (let i = 0; i < 4; i++) {
         const m = pick(i < 2 && running.length ? running : legal),
           c = got.get(moveKeyOf(m, R));
         if (c === undefined) continue;
         applied++;
-        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "run" || m.kind === "bite" || m.kind === "volley" || m.kind === "rotate" || m.kind === "crack") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "run" || m.kind === "pair" || m.kind === "bite" || m.kind === "volley" || m.kind === "rotate" || m.kind === "crack") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
         if (m.face !== undefined) used.faced = (used.faced ?? 0) + 1;
         if (m.cells) used[`big ${s.registry[m.piece.id].size}`] = (used[`big ${s.registry[m.piece.id].size}`] ?? 0) + 1;
         if (m.kind === "run" && m.cells) used["run, big"] = (used["run, big"] ?? 0) + 1;

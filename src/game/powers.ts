@@ -47,6 +47,8 @@ export interface Power {
   all?: true;
   /** Along: one with no room on its own side gets off on the nearest free square beside where it lands. */
   near?: true;
+  /** Mirror: it shares one life with another of its kind on the mirrored square. See `sharesLife`. */
+  bound?: true;
   /** Fire: which way, from the side of the piece: orth, diag, all, a `FireWay`, or a few directions with
    *  commas between, such as "N,E". "any" is anywhere on the board. */
   dir?: string;
@@ -403,6 +405,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "fire":
       return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
     case "boost": return (["far", "shot", "front"].includes(p.gain!) || (["pierce", "prism"].includes(p.gain!) && p.whose === "self")) && (p.sides === undefined || (hasSides(p.gain) && p.sides === sidesText(p.gain!, sidesIn(p.sides), p.breaks))) && (p.breaks === undefined || (p.breaks === true && p.gain === "front" && p.whose === "self")) ? p : undefined;
+    case "mirror": return p.bound === undefined || (p.bound === true && p.pieces?.length === 1 && p.pieces[0] === SELF) ? p : undefined;
     default: return p;
   }
 }
@@ -526,6 +529,23 @@ export function worksOn(does: PowerAction, def: PieceDef | undefined): boolean {
 
 /** Whether a piece can move along with another, be thrown, or castle. */
 export const canTeam = (def: PieceDef | undefined) => !!def && !def.immobile && canBeBrought(def);
+
+const sharing = new WeakMap<PieceDef, boolean>();
+/** Whether two of this kind on mirrored squares share one life, as our Shadow Knights and Twin Towers do. They
+ *  move together or not at all, each can take where it lands, and when one is taken both are gone. One without
+ *  another on the mirrored square goes by itself. It isn't for what takes more than where it lands, or changes
+ *  what it takes: see `problemWith`. */
+export function sharesLife(def: PieceDef | undefined): boolean {
+  if (!def) return false;
+  let on = sharing.get(def);
+  if (on === undefined) {
+    const list = abilitiesOf(def), ways = [...(def.options ?? []), ...list.flatMap((p) => p.options ?? [])];
+    on = list.some((p) => p.does === "mirror" && p.bound) && !!def.options?.length && !def.special && !def.size && canTeam(def)
+      && !list.some((p) => p.does === "bite" || p.does === "grow") && !ways.some((o) => o.steps.some((s) => s.hop === "take" || s.hop === "run"));
+    sharing.set(def, on);
+  }
+  return on;
+}
 
 // ── Ready or not. `Piece.wait` is the number of its owner's turns still to go for its first ability,
 // `wait2` and `wait3` for the others. -1 is used up. For one with a few uses a game, -2 is one left

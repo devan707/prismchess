@@ -36,6 +36,11 @@ export function sayMove(m: Move, registry: Registry): string {
   if (m.kind === "resurrect" || m.kind === "necroRaise")
     return `${from} raises a ${name(m.resurrectPieceId)} on ${at(m.to)}`;
   const also = `${matesOf(m).map((x) => `, and the piece beside it goes from ${at(x.from)} to ${at(x.to)}`).join("")}${m.leaves?.length ? `, which leaves a ${name(m.leaves[0].piece.id)} on ${list(m.leaves.map((l) => at(l.square)), "and")}` : ""}`;
+  const fell = (m.blown ?? []).filter((b) => b.falls), falls = fell.length ? `, and ${list(fell.map((b) => `the ${name(b.piece.id)} on ${at(b.square)}`), "and")} ${fell.length > 1 ? "fall" : "falls"} with it, since they share one life` : "";
+  if (m.kind === "pair") {
+    const all = m.captured ? [{ square: m.epCapture ?? m.to, piece: m.captured }, ...(m.took ?? [])] : [];
+    return `${from} to ${at(m.to)} and its twin from ${at(m.mate!.from)} to ${at(m.mate!.to)}${all.length ? `, taking ${list(all.map((x) => `the ${name(x.piece.id)} on ${at(x.square)}`), "and")}` : ""}${falls}${m.promotion ? `, becoming a ${name(m.promotion)}` : ""}`;
+  }
   const hits = (m.blown && m.captured && m.kind !== "powerBlast" ? `, and ${list(m.blown.map((b) => `the ${name(b.piece.id)}`), "and")} as well` : "") + (broke && `, and ${broke}`);
   if (m.kind === "volley" || m.kind === "powerFire") return m.captured ? `${from} hits the ${name(m.captured.id)} on ${at(m.to)}${hits}${also}` : `${from} ${broke}, and hits ${list((m.blown ?? []).map((b) => `the ${name(b.piece.id)}`), "and")}${also}`;
   if (m.kind === "bite") return `${from} turns the ${name(m.captured?.id)} on ${at(m.to)} into a ${name(m.resurrectPieceId)} on its side`;

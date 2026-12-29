@@ -263,10 +263,11 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
       leave(plan, lost, leaving, from, clear, true);
     }
     // What it took blows up as it lands.
-    if (move.blown?.length && !isPowerMove(move)) {
+    const blows = move.blown?.filter((b) => !b.falls);
+    if (blows?.length && !isPowerMove(move)) {
       const boom = touch(ms) + sets;
       plan.sounds.push({ name: "explosion", delay: boom });
-      for (const q of [{ square: move.epCapture && (move.kind === "jumpTake" || move.kind === "run") ? move.epCapture : to }, ...move.blown]) plan.cues.push(sprite("explosion", q.square, boom));
+      for (const q of [{ square: move.epCapture && (move.kind === "jumpTake" || move.kind === "run" || move.kind === "pair") ? move.epCapture : to }, ...blows]) plan.cues.push(sprite("explosion", q.square, boom));
     }
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
