@@ -6,19 +6,10 @@ const WAIT_MS = 15_000;
 type Type = "image/png" | "image/jpeg";
 type Ask = (key: string, question: string, bytes: Uint8Array, type: Type) => Promise<{ text: string; finishReason: string }>;
 
-const askModel: Ask = async (key, question, bytes, type) => {
-  const { generateText } = await import("ai");
-  const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
-  return generateText({
-    model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
-    system: RULES,
-    messages: [{ role: "user", content: [{ type: "text", text: question }, { type: "image", image: bytes, mediaType: type }] }],
-    temperature: 0,
-    // It thinks before it answers, and that counts too. With too little room a hard picture gets no answer.
-    maxOutputTokens: 2500,
-    maxRetries: 1,
-    abortSignal: AbortSignal.timeout(WAIT_MS),
-  });
+// Test copy only: a pretend check, set on /try. No picture leaves this copy.
+const askModel: Ask = async (_key, question) => {
+  await new Promise((r) => setTimeout(r, 900));
+  return (globalThis as unknown as { pretendCheck: (second: boolean) => { text: string; finishReason: string } }).pretendCheck(question !== "Check this picture.");
 };
 
 /** Never throws. When the check can't run, the answer is "failed" and says why, so it can be tried
@@ -31,7 +22,7 @@ export async function checkPicture(bytes: Uint8Array, type: Type, ask: Ask = ask
 }
 
 async function look(question: string, bytes: Uint8Array, type: Type, ask: Ask): Promise<Verdict> {
-  const key = process.env.LOVABLE_API_KEY;
+  const key = "copy" as string;
   if (!key) return failed("the check isn't set up here");
   try {
     // All players together, in a day, and each look counts. Its own count, apart from the AI helpers.
