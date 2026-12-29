@@ -5,7 +5,7 @@ import { FirstMoveMark, KeyMark, MARK_KEY, MoveMark, RestMark, ShootMark } from 
 import { squareStyle, useLooks } from "@/looks/context";
 import { often } from "@/game/explain";
 import { dashesOf } from "@/game/powers";
-import { reachOf } from "./reach";
+import { footprint, reachOf } from "./reach";
 
 interface Props {
   /** Preferred: pass the full def so legacy built-ins (movement/capture
@@ -155,11 +155,11 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
     const far = Math.max(0, ...leaps.flatMap((o) => [Math.abs(o.dr), Math.abs(o.dc)]));
     return Math.max(least, Math.min(LARGEST, 2 * far + 1));
   }, [effOptions, resting, legacyMovement, legacyCapture, effRanged, least]);
-  const center = Math.floor(size / 2);
+  const center = Math.floor(size / 2), body = useMemo(() => footprint(def), [def]);
 
   const { map, shots, slides, conditional, rests, error } = useMemo(
-    () => reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size),
-    [effOptions, resting, effRanged, legacyMovement, legacyCapture, size],
+    () => reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size, def),
+    [def, effOptions, resting, effRanged, legacyMovement, legacyCapture, size],
   );
 
   const { board: theme } = useLooks();
@@ -177,7 +177,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
       >
         {Array.from({ length: size * size }).map((_, i) => {
           const r = Math.floor(i / size), c = i % size;
-          const isCenter = r === center && c === center;
+          const isCenter = body.some(([dr, dc]) => r === center + dr && c === center + dc);
           const key = `${r},${c}`;
           const kind = map.get(key);
           const shot = shots.has(key);
@@ -202,13 +202,13 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
         })}
         {slides.length > 0 && (
           <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="pointer-events-none absolute inset-0 z-[1] h-full w-full">
-            {slides.map(({ dr, dc, n, endless }) => {
+            {slides.map(({ dr, dc, n, endless, from }) => {
               // Off the edge where it goes on past the picture, else to the middle of its last square.
               const far = endless ? n + 0.5 : n;
-              const at = (k: number) => ({ x: center + 0.5 + dc * k, y: center + 0.5 + dr * k });
+              const at = (k: number) => ({ x: center + from[1] + 0.5 + dc * k, y: center + from[0] + 0.5 + dr * k });
               const a = at(0), b = at(far);
               return (
-                <g key={`${dr},${dc}`} strokeLinecap="round">
+                <g key={`${from},${dr},${dc}`} strokeLinecap="round">
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.13} />
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(255 255 255 / 0.85)" strokeWidth={0.06} />
                 </g>

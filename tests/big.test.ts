@@ -9,6 +9,7 @@ import { isChoice, moveFor } from "../src/game/choose";
 import type { MoveOption } from "../src/game/customMovement";
 import { allLegalMoves, legalMovesFrom, powerMovesFrom, rotationsFrom, TURN } from "../src/game/moves";
 import type { Power } from "../src/game/powers";
+import { reachOf } from "../src/components/pieces/reach";
 import { Thinker, levelFor } from "../src/game/ai/think";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
 import type { Design, GameState, PieceDef, Square } from "../src/game/types";
@@ -183,4 +184,11 @@ test("the computer opponent takes and saves a big piece for all it's worth", () 
   const g = game({ size: "wide", options: all }, [["u:big", "w", ...WIDE], ["P", "b", [5, 5]], ["P", "b", [6, 2]], ["P", "b", [6, 5]]]);
   const m = new Thinker().choose(g, level(g))!.move!, next = applyMove(g, m);
   expect(allLegalMoves(next).some((x) => [x.captured, ...(x.took ?? []).map((y) => y.piece)].some((p) => p?.id === "u:big"))).toBe(false);
+});
+
+test("its picture shows all that it can cover next, around everything it stands on", () => {
+  const near = (size: PieceDef["size"], more: Partial<PieceDef> = {}) => reachOf({ options: [way("any-8")] }, 9, { facesForward: true, size, ...more } as PieceDef).map.size;
+  expect([near(undefined), near("wide"), near("long"), near("square")]).toEqual([8, 10, 10, 12]);
+  // One that faces the way it goes has no diagonals.
+  expect(near("long", { faces: { how: "moved" } })).toBe(6);
 });

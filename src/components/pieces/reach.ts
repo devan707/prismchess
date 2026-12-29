@@ -1,10 +1,11 @@
-import { compileOption, type MoveOption } from "@/game/customMovement";
-import type { MovementSpec } from "@/game/types";
+import { isTrain, sizeOf } from "@/game/big";
+import { compileOption, straightOnly, type MoveOption } from "@/game/customMovement";
+import type { MovementSpec, PieceDef } from "@/game/types";
 
 /** What it can do on a square, in the board's own terms: only move, take as well, or only take. */
 export type Reach = "move" | "attack" | "capture";
 /** A line of squares it goes along until something is in the way. */
-export interface Slide { dr: number; dc: number; n: number; endless: boolean }
+export interface Slide { dr: number; dc: number; n: number; endless: boolean; from: number[] }
 
 interface Moves {
   options?: MoveOption[];
@@ -16,9 +17,17 @@ interface Moves {
   ranged?: MovementSpec;
 }
 
-/** Every square a piece in the middle of an empty board of this size can reach, as "row,column". */
-export function reachOf({ options = [], resting = [], movement, capture, ranged }: Moves, size: number) {
-  const center = Math.floor(size / 2);
+/** The squares a piece stands on, from the one in the middle, which is the front one on its right. */
+export function footprint(def?: PieceDef): number[][] {
+  const size = sizeOf(def);
+  return [[0, 0], ...(size && size !== "long" ? [[0, -1]] : []), ...(size && size !== "wide" ? [[1, 0]] : []), ...(size === "square" ? [[1, -1]] : [])];
+}
+
+/** Every square a piece in the middle of an empty board of this size can reach, as "row,column". Of a big
+ *  one, all that it can cover next. */
+export function reachOf({ options: ways = [], resting: now = [], movement, capture, ranged }: Moves, size: number, def?: PieceDef) {
+  const [options, resting] = isTrain(def) ? [straightOnly(ways), straightOnly(now)] : [ways, now];
+  const middle = Math.floor(size / 2), body = footprint(def), mine = new Set(body.map(([r, c]) => `${middle + r},${middle + c}`));
   const map = new Map<string, Reach>();
   const shots = new Set<string>();
   /** Squares it reaches only before it first moves. */
@@ -30,6 +39,7 @@ export function reachOf({ options = [], resting = [], movement, capture, ranged 
   const inside = (r: number, c: number) => r >= 0 && r < size && c >= 0 && c < size;
 
   const put = (key: string, reach: Reach, first: boolean) => {
+    if (mine.has(key)) return;
     const prev = map.get(key);
     map.set(key, !prev || prev === reach ? reach : "attack");
     // A square it can always reach isn't marked as first move only.
@@ -37,23 +47,26 @@ export function reachOf({ options = [], resting = [], movement, capture, ranged 
     else if (!prev) conditional.add(key);
   };
   const add = (spec: MovementSpec, reach: Reach, first: boolean) => {
-    for (const o of spec.leaps ?? []) if (inside(center + o.dr, center + o.dc)) put(`${center + o.dr},${center + o.dc}`, reach, first);
-    for (const { dr, dc, max, exact } of spec.slides ?? []) {
-      const most = max && max > 0 ? max : Infinity;
-      let n = 0;
-      // The line to the one square it lands on shows that the way there has to be clear.
-      if (exact) {
-        if (!inside(center + dr * most, center + dc * most)) continue;
-        put(`${center + dr * most},${center + dc * most}`, reach, first);
-        n = most;
+    for (const [r, c] of body) {
+      const row = middle + r, col = middle + c;
+      for (const o of spec.leaps ?? []) if (inside(row + o.dr, col + o.dc)) put(`${row + o.dr},${col + o.dc}`, reach, first);
+      for (const { dr, dc, max, exact } of spec.slides ?? []) {
+        const most = max && max > 0 ? max : Infinity;
+        let n = 0;
+        // The line to the one square it lands on shows that the way there has to be clear.
+        if (exact) {
+          if (!inside(row + dr * most, col + dc * most)) continue;
+          put(`${row + dr * most},${col + dc * most}`, reach, first);
+          n = most;
+        }
+        while (n < most && inside(row + dr * (n + 1), col + dc * (n + 1))) {
+          n++;
+          put(`${row + dr * n},${col + dc * n}`, reach, first);
+        }
+        const way = `${r},${c},${dr},${dc}`;
+        // One step is just a step.
+        if (most > 1 && n > (slides.get(way)?.n ?? 0) && !mine.has(`${row + dr},${col + dc}`)) slides.set(way, { dr, dc, n, endless: n < most, from: [r, c] });
       }
-      while (n < most && inside(center + dr * (n + 1), center + dc * (n + 1))) {
-        n++;
-        put(`${center + dr * n},${center + dc * n}`, reach, first);
-      }
-      const way = `${dr},${dc}`;
-      // One step is just a step.
-      if (most > 1 && n > (slides.get(way)?.n ?? 0)) slides.set(way, { dr, dc, n, endless: n < most });
     }
   };
 
@@ -70,7 +83,10 @@ export function reachOf({ options = [], resting = [], movement, capture, ranged 
   }
   if (movement) add(movement, capture ? "move" : "attack", false);
   if (movement && capture) add(capture, "capture", false);
-  for (const o of ranged?.leaps ?? []) if (inside(center + o.dr, center + o.dc)) shots.add(`${center + o.dr},${center + o.dc}`);
+  for (const [r, c] of body) for (const o of ranged?.leaps ?? []) {
+    const key = `${middle + r + o.dr},${middle + c + o.dc}`;
+    if (inside(middle + r + o.dr, middle + c + o.dc) && !mine.has(key)) shots.add(key);
+  }
 
   return { map, shots, slides: [...slides.values()], conditional, rests, error };
 }
