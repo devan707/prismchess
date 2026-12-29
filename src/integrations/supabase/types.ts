@@ -1210,6 +1210,8 @@ export type Database = {
           email_choice_at: string | null
           marketing_opt_in: boolean
           onboarded: boolean
+          answer_email_opt_in: boolean
+          message_email_opt_in: boolean
           play_email_opt_in: boolean
           privacy_version: string | null
           show_stats: boolean
@@ -1233,6 +1235,8 @@ export type Database = {
           email_choice_at?: string | null
           marketing_opt_in?: boolean
           onboarded?: boolean
+          answer_email_opt_in?: boolean
+          message_email_opt_in?: boolean
           play_email_opt_in?: boolean
           privacy_version?: string | null
           show_stats?: boolean
@@ -1256,6 +1260,8 @@ export type Database = {
           email_choice_at?: string | null
           marketing_opt_in?: boolean
           onboarded?: boolean
+          answer_email_opt_in?: boolean
+          message_email_opt_in?: boolean
           play_email_opt_in?: boolean
           privacy_version?: string | null
           show_stats?: boolean
@@ -1707,6 +1713,8 @@ export type Database = {
           email_choice_at: string | null
           marketing_opt_in: boolean
           onboarded: boolean
+          answer_email_opt_in: boolean
+          message_email_opt_in: boolean
           play_email_opt_in: boolean
           privacy_version: string | null
           show_stats: boolean
