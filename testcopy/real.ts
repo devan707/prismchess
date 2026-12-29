@@ -1,10 +1,7 @@
 // Test copy only. With TRIAL_KEY set, the Wizard's asks go to the real AI, through the live site's door.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as G from "../src/game/game-wish";
-import { GAME_ASK_WORDS } from "../src/game/game-talk";
-import { MAX_ABILITIES, SELF } from "../src/game/powers";
 import { line, plainLine } from "../src/game/sentences";
-import { ASK_WORDS } from "../src/game/talk";
 import * as W from "../src/game/wish";
 
 export const KEY = process.env.TRIAL_KEY ?? "";
@@ -17,16 +14,8 @@ export const real = async (send: typeof fetch, body: string, signal?: AbortSigna
   return res;
 };
 
-// The same words he gets in the game, read out of its own files.
-const root = new URL("../src/", import.meta.url).pathname;
-const rules = (file: string) => {
-  const names = new Set<string>(), title = (n: string) => { const t = n.replace(/-/g, " "); return t[0].toUpperCase() + t.slice(1); };
-  for (const d of readdirSync(`${root}assets/looks`)) for (const f of readdirSync(`${root}assets/looks/${d}`)) if (f.endsWith(".webp")) names.add(title(f.replace(".webp", "").replace(/_(white|black)$/, "")));
-  const pictures = [...names].filter((n) => ![...names].some((o) => o !== n && n.startsWith(`${o} `))).join(", ");
-  const s = readFileSync(`${root}lib/${file}`, "utf8"), start = "const rules = (pictures: string) => ", i = s.indexOf(`${start}\``) + start.length;
-  const env = { pictures, MAX_ABILITIES, SELF, ASK_WORDS, GAME_ASK_WORDS, ...W, ...G };
-  return new Function(...Object.keys(env), `return ${s.slice(i, s.indexOf("`;", i) + 1)}`)(...Object.values(env)) as string;
-};
+// The same words he gets in the game. rules.ts reads them out of its own files while this is built.
+const rules = (file: string) => (JSON.parse(readFileSync(new URL("./rules.json", import.meta.url), "utf8")) as Record<string, string>)[file];
 const BASE = { name: "My piece", structure: false, lines: [line("own", { far: "2" }), line("attack", { when: "turn", hit: "one", dir: "orth", far: "1-3", often: "1", over: "yes" })] };
 
 async function ask(send: typeof fetch, wish: string) {
