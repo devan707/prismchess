@@ -35,8 +35,9 @@ export function vocabulary(): string {
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
         if (info.pick) all.set("*", `piece ids with commas between${info.pick.many ? "" : ", only one"}${info.pick.any ? `, "" is ${info.pick.any}` : ""}${info.pick.self ? `, "${SELF}" is ${info.pick.self}` : ""}${info.pick.took ? `, "${TOOK}" is the piece it took` : ""}`);
-        info.options?.forEach((o) => all.set(o.value, o.words));
-        if (info.range) all.set("a-b", "from a to b squares away, such as 2-3");
+        // "steps" is a path set by hand, which can't be put in one word.
+        info.options?.forEach((o) => o.value !== "steps" && all.set(o.value, o.words));
+        if (info.range) all.set("a-b", "from a to b squares away, such as 2-4, or without the b for a or more, such as 2-");
         parts.set(p, all);
       }
     };
@@ -58,6 +59,7 @@ export function checkSpell(raw: unknown): Spell | null {
   let lines = r.lines.flatMap((x): Line[] => {
     const l = x as { k?: unknown; v?: unknown };
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
+    if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 80)]));
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p]))
       v[p] = v[p].split(",").map((s) => s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id)).join(",");
@@ -112,8 +114,10 @@ const squaresIn = (t: string) => { const m = t.match(/\b(\d+)(?:\s*(?:to|or|-)\s
 function reachIn(t: string, or: string): string {
   if (/\b(anywhere|any square|whole board|entire board|across the board|on the board|from afar|everywhere)\b/.test(t)) return "anywhere";
   if (/\b(beside|next to|adjacent|around it|near it|nearby|touching)\b/.test(t)) return "next";
-  const s = squaresIn(t);
-  if (s) return s[1] <= 1 ? "next" : "near";
+  const least = t.match(/\bat ?least (\d+)|\b(\d+) or more (?:squares?|spaces?|tiles?)\b|\bmore than (\d+) (?:squares?|spaces?|tiles?)\b/);
+  if (least) return `${Math.min(10, +(least[1] ?? least[2] ?? +least[3] + 1))}-`;
+  const s = squaresIn(t) ?? t.match(/\bradius (?:of )?(\d+)/)?.slice(1).map((n) => Math.min(10, Math.max(1, +n)));
+  if (s) return s.length > 1 ? `${s[0]}-${s[1]}` : `1-${s[0]}`;
   if (/\b(in a line|same (row|line|column|file)|line of sight)\b/.test(t)) return "line";
   return or;
 }
@@ -125,6 +129,7 @@ const wayIn = (t: string, or: string) => {
 
 /** The ways it says it moves. */
 function waysIn(t: string): Line[] {
+  if (/\b(knight|night) ?-?riders?\b/.test(t)) return [line("own", { far: "LL" })];
   const out: Line[] = [];
   for (const m of t.matchAll(/\b(?:mov(?:es|e|ing)|jumps?|go(?:es)?|walks?|slides?|flies|works?|acts?)\b[^.,;]{0,24}?\blike (?:an? |the )?([^.;]*)/g)) {
     // "like a knight and a bishop", up to what it does next.
@@ -188,7 +193,7 @@ function abilityIn(said: string): Line | null {
   if (/\b(makes?|creates?|spawns?|summons?|builds?|lays?|places?|puts?|drops?|calls?|gives? birth|duplicates?|clones?)\b/.test(t)) {
     const self = /\b(copy|copies|more|another|clone|itself|duplicates?|clones?|bab(y|ies))\b/.test(t);
     const what = who || (self ? SELF : WALLS.test(t) ? "X" : "");
-    if (what) return line("place", { from: "new", when, what, far: reachIn(t, "next"), often: every(who === "P" ? "5" : "10") });
+    if (what) return line("place", { from: "new", when, what, far: reachIn(t, "next"), often: every(who === "P" ? "5" : "10"), ...(what === SELF && /\bcop(y|ies) (can|could|that can|also|to|do)\b|\bkeeps? (its|their|all) (power|abilit)/.test(t) ? { with: "yes" } : {}) });
   }
   if (/\b(blows? (itself )?up|explod(e|es)|self.?destructs?|kamikaze)\b/.test(t)) return line("attack", { hit: "self", when, often: "0" });
   if (/\b(shoots?|fires?|hits?|strikes?|burns?|blasts?|zaps?|attacks?|snipes?|spits?|breath(es)?|destroys?|kills?|takes?|grabs?|captures?|lightning|bombs?|cannon|laser|arrows?|stings?|smash(es)?)\b/.test(t)) {

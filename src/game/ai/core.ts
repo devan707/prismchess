@@ -15,7 +15,7 @@ import type { Color, GameState, Move, MoveKind, MovementSpec, PieceDef, PieceId 
 import { compileOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import {
-  abilitiesOf, canBeBrought, canTeam, FIRE_WAYS, freshOf, FROZEN_FOR, isAction, isSteady, pieceIdsFrom, powerPieces, POWERS, REACHES, SHIELDED_FOR,
+  abilitiesOf, canBeBrought, canTeam, FIRE_WAYS, freshOf, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR,
   TOOK, traitOf, usedOf, worksOn, type FireWay, type Power,
 } from "../powers";
 import { oneFurther, turnsInto } from "../moves";
@@ -460,7 +460,7 @@ export class Rules {
         for (let q = 0; q < this.N; q++) {
           const dr = ((q / this.cols) | 0) - ((s / this.cols) | 0),
             dc = (q % this.cols) - (s % this.cols);
-          if (q !== s && !this.gone[q] && REACHES[power.reach].test(dr, dc)) out.push(q);
+          if (q !== s && !this.gone[q] && inReach(power, dr, dc)) out.push(q);
         }
         reach.push(Int16Array.from(out));
       }
@@ -1349,7 +1349,7 @@ export class Position {
         this.set(to, this.fresh(codeOf(aux & 63, us) | RAISED));
         break;
       case K_PSUMMON:
-        this.set(to, this.fresh(codeOf(aux & 63, us) | RAISED));
+        this.set(to, this.fresh(codeOf(aux & 63, us) | (T.powers[mvUse(m)]!.p.gifts ? 0 : RAISED)));
         break;
       case K_PBECOME:
         this.set(from, codeOf(aux & 63, us) | (piece & SHIELD_BITS));
