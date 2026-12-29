@@ -44,6 +44,7 @@ import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { askLine, FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
+import { BY_HAND, heSaid, remember, type PieceThen, type Turn } from "@/game/wizard-talk";
 import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
@@ -276,7 +277,9 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [said, setSaid] = useState<Said | null>(draft?.talk?.asks?.length ? draft.talk.said : null);
   /** The questions behind what's shown, with what each answer changes. */
   const [asks, setAsks] = useState<Ask[]>(draft?.talk?.asks ?? []);
-  const [before, setBefore] = useState<{ f: PieceFields; said: Said | null; asks: Ask[] } | null>(null);
+  /** What was said before, with the piece as it was then, so he can go back to it. */
+  const [past, setPast] = useState<Turn<PieceThen>[]>(draft?.talk?.past ?? []);
+  const [before, setBefore] = useState<{ f: PieceFields; said: Said | null; asks: Ask[]; past: Turn<PieceThen>[] } | null>(null);
   const [busy, setBusy] = useState(false);
   /** He was asked about a piece that was already there. */
   const [asked, setAsked] = useState(false);
@@ -314,7 +317,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     setBefore(null);
     heSays(left.length && said ? { title: "", asks: left, log: said.log } : null, left);
   };
-  const heSays = (now: Said | null, left: Ask[] = []) => { setSaid(now); setAsks(left); talk.current = now ? { said: now, asks: left } : undefined; };
+  const heSays = (now: Said | null, left: Ask[] = [], turns = past) => { setSaid(now); setAsks(left); setPast(turns); talk.current = now || turns.length ? { said: now, asks: left, past: turns } : undefined; };
   /** Something went wrong with an ask. What he wanted to know still stands. */
   const stillAsking = (now: Said) => { if (said?.fix) return heSays({ ...now, fix: said.fix }); setBefore(null); return begun && asks.length ? heSays({ ...now, asks, log: said?.log }, asks) : heSays(now); };
   /** One of his answers, tapped. It costs nothing. */
@@ -322,7 +325,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     const [now, ...rest] = asks, a = now?.answers[i], next = a && answered(lines, a);
     if (!next) return heSays(null);
     const left = rest.filter((x) => answered(next, x.answers[x.pick])), log = [...(said?.log ?? []), { q: now.q, a: a.say }];
-    setBefore({ f, said, asks });
+    setBefore({ f, said, asks, past });
     setOpen(null);
     set({ lines: next });
     heSays(left.length ? { title: "", asks: left, log } : { title: "That's all I wanted to know", line: "Try it. Change anything you like, or tell me what else it does.", log }, left);
@@ -406,16 +409,19 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       let ask: AskMade | undefined;
       let spell: Spell | null = idea ? { name: idea.name, structure: !!idea.structure, lines: idea.lines } : null;
       // A simple guess of ours isn't his, so it isn't a visitor's free try either.
-      let his = !!idea, not: NotCast | undefined, community = chest?.community;
+      let his = !!idea, say: string | undefined, not: NotCast | undefined, community = chest?.community;
       if (!spell) {
         const was = begun ? { structure, lines, name, ...(fx ? { fx } : {}) } : undefined;
         if (!had) try {
           // An answer in their own words is about what he asked.
           const res = await cast({ data: {
-            text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never,
+            text: begun && asks[0] ? `${asks[0].q} ${text}`.slice(0, 400) : text, was: was as never, ...(past.length ? { past: past as never } : {}),
             ...(fix ? { fix: { id: fix.id, wish: fix.wish, ...(before?.f.lines.length ? { before: { structure: before.f.structure, lines: before.f.lines } as never } : {}) } } : {}),
           } });
           if (res.chest) { setChest(res.chest); community = res.chest.community; }
+          say = res.ok ? res.say : undefined;
+          // Only a question. The piece stays as it is, and so does the way back.
+          if (res.ok && !res.spell) return heSays({ you: text, title: "", line: say, ...(asks.length ? { asks } : {}), ...(said?.ask ? { ask: said.ask } : {}) }, asks, remember(past, { you: text, he: say ?? "" }));
           if (res.ok) { spell = res.spell; his = true; ask = askMade(res.ask, text, fix); } else not = res.why;
         } catch { /* The plain reader has a go. */ }
         // What was wrong isn't a wish of its own, so the plain reader leaves it.
@@ -441,7 +447,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         stillAsking({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Change it yourself, or tell me what's different." });
         return;
       }
-      setBefore(begun ? { f, said: fix ? null : said, asks } : null);
+      setBefore(begun ? { f, said: fix ? null : said, asks, past } : null);
       if (!begun) spell = withAsks(spell, text);
       const named = spell.name && (!name || begun) ? spell.name : name;
       set({
@@ -455,7 +461,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       const changedLine = spell.lines.find((l) => !lines.some((x) => same(x, l)));
       // New questions, or the ones that were left.
       const left = onUse ? [] : spell.asks ?? asks.slice(1).filter((a) => answered(spell!.lines, a.answers[a.pick]));
-      heSays({
+      const now: Said = {
         you: text,
         title: spell.missing ? "The game can't do all of that yet" : begun ? (spell.name && spell.name !== name && unchanged ? `It's called ${spell.name} now` : "Done") : `Here's your ${named.replace(/^my\s+/i, "") || "piece"}`,
         ...(spell.missing && !onUse ? { missing: spell.missing } : {}),
@@ -463,12 +469,15 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         line: spell.missing ? `Here's the closest I can make. What's missing: ${spell.missing.replace(/[.\s]+$/, "")}.`
           : until ? `${until}, so this is a simple guess. You can change all of it.`
           : had ? "That's a simple guess. With a free account the Wizard does it himself."
+          : say ? say
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : newLook ? "It has a new look." : spell.fx && dressed ? "Tap Try it to see it." : undefined)
           : visitor && his ? FREE_LINE : left.length ? undefined : "Try it. Change anything you like, or tell me.",
         ...(left.length ? { asks: left } : {}),
         ...(ask && !onUse ? { ask } : {}),
         ...(begun && said?.log && left.length ? { log: [...said.log, ...(asks[0] ? [{ q: asks[0].q, a: text }] : [])] } : {}),
-      }, left);
+      };
+      const start: Turn<PieceThen>[] = begun && !past.length ? [{ you: BY_HAND, he: "", made: { name, structure, lines } }] : past;
+      heSays(now, left, his || past.length ? remember(start, { you: text, he: heSaid(now), made: { name: named, structure: spell.structure, lines: spell.lines, ...(spell.look ? { look: spell.look } : {}) } }) : past);
       if (!begun) window.scrollTo({ top: 0 });
     } finally {
       setBusy(false);
@@ -738,9 +747,10 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         {said && (
           <Speech
             said={guest === false && said.line === FREE_LINE ? { ...said, line: undefined } : said}
+            earlier={past}
             onAnswer={asks.length ? answer : undefined}
             onEnough={() => heSays({ title: "Done", line: "Try it. Change anything you like, or tell me what else it does.", log: said.log })}
-            onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks); setBefore(null); } : undefined}
+            onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks, before.past); setBefore(null); } : undefined}
             onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
             onWrong={onUse ? undefined : (a) => void wrong(a)}
             onRight={onUse || guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "piece", made: { structure, lines } } }).catch(() => {})}

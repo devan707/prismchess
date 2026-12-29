@@ -2,6 +2,7 @@ import type { GameTutorial } from "@/game/tutorials";
 import type { Said } from "@/components/pieces/maker/Wizard";
 import type { GameAsk } from "@/game/game-talk";
 import type { Design } from "@/game/types";
+import type { Turn } from "@/game/wizard-talk";
 
 /** A game someone is making from a template, kept on this device while they work on
  *  it. One for each template, so starting Mini Chess doesn't lose the other one. */
@@ -21,6 +22,8 @@ export interface MakeDraft {
   wish?: string;
   /** What he said last. */
   said?: Said;
+  /** What was said before that, and the game as it was then. */
+  past?: Turn[];
   /** What he still asks, with what each answer changes. */
   asks?: GameAsk[];
   /** The game as the Wizard left it, when he changed one of ours. Pieces changed after that are put back to his. */
