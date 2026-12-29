@@ -27,7 +27,7 @@ export function ChestCard({ player }: { /** Signed in. */ player: boolean }) {
   };
   return (
     <>
-      <CommunityChest title="h2" shards={shards} onOpen={() => void tap()} mine={player}
+      <CommunityChest title="h2" shards={shards} onOpen={() => void tap()} mine={player} low={mine?.low}
         about="Shards pay for what the Wizard makes. This one chest fills up every player's own chest, every day." />
       {open && <ChestSheet chest={mine} onClose={() => setOpen(false)} />}
     </>
