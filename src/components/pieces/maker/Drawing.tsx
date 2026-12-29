@@ -231,9 +231,9 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
           </form>
         </div>
       )}
-      {choices.length > 0 && !again && !busy && (
-        <div className="flex flex-wrap justify-center gap-x-6">
-          {canAgain && <NotWhatIMeant open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="It's missing its wings" />}
+      {choices.length > 0 && !again && (
+        <div className={busy ? "hidden" : "flex flex-wrap justify-center gap-x-6"}>
+          {canAgain && <NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="It's missing its wings" />}
           {!wrong && <button type="button" className="act underline underline-offset-4" onClick={() => { setMine(null); setAgain(true); }}>Draw two new ones</button>}
         </div>
       )}
