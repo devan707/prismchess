@@ -14,6 +14,7 @@ import { getPublishedGame } from "@/lib/social.functions";
 import { CommentsSection } from "@/components/social/CommentsSection";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { gamePost } from "@/lib/post";
+import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { CoverEditor } from "@/components/art/CoverEditor";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -125,6 +126,7 @@ function SharedGamePage() {
           )}
           {(!game.cover_url || game.name.length > 40) && <h2 className="mb-1 title-card [overflow-wrap:anywhere]">{game.name}</h2>}
           <p className="text-sm whitespace-pre-wrap break-words">{game.description}</p>
+          <AskedHim wish={(game as { wish?: string | null }).wish} makes="game" className="mt-3" />
 
           {game.design ? (
             <div className="the-board mt-4 lg:prism-panel lg:rounded-xl lg:border lg:p-4">

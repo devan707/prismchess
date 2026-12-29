@@ -172,3 +172,35 @@ describe("whole games", () => {
     expect(await makeGame({ text: "rude" }, him([{ say: null }]).ask, null)).toBeNull();
   });
 });
+
+describe("not what they meant", () => {
+  const was = { structure: false, lines: spell(KING, PORT).lines, name: "Bouncy Ball" };
+  const fix = { wish: "a ball that bounces", before: { structure: false, lines: spell(KING).lines } };
+  test("he hears the first wish, his answer and what they say about it", async () => {
+    const a = him([{ lines: [KING, { ...QUEEN, v: { ...QUEEN.v } }] }]);
+    const got = await makePiece({ text: BALL, was, fix }, a.ask, a.look);
+    expect(got!.made.spell).toBeTruthy();
+    for (const said of ["The piece before:", JSON.stringify(fix.wish), "You answered with this piece:", "That's not what they meant.", JSON.stringify(BALL)]) expect(a.asked[0]).toContain(said);
+    expect(a.asked[0]).not.toContain("The piece now:");
+    // The second look goes by the first wish and by what was wrong.
+    expect(a.looked[0]).toContain(fix.wish);
+    expect(a.looked[0]).toContain(BALL);
+  });
+  test("what they wanted gone isn't put back", async () => {
+    const a = him([{ lines: [KING] }]);
+    const got = await makePiece({ text: "it shouldn't jump anywhere at all", was, fix }, a.ask, a.look);
+    expect(a.asked).toHaveLength(1);
+    expect(got!.made.spell!.lines).toHaveLength(1);
+    expect(got!.made.spell!.missing).toBeUndefined();
+  });
+  test("a word from him alone puts nothing right", async () => {
+    const got = await makePiece({ text: "why did you do that?", was, fix }, him([{ say: "I like it.", lines: null }, { lines: [] }]).ask, null);
+    expect(got).toBeNull();
+  });
+  test("a game", async () => {
+    const chess = gameAsAnswer(buildDefaultDesign(), "Chess", "Normal chess."), a = him([chess]);
+    await makeGame({ text: "the queens should be gone", was: { design: buildDefaultDesign(), name: "Chess" }, fix: { wish: "chess with no queens" } }, a.ask, a.look);
+    for (const said of ["You made this game for", "chess with no queens", "the queens should be gone"]) expect(a.asked[0]).toContain(said);
+    expect(a.looked[0]).toContain("chess with no queens");
+  });
+});

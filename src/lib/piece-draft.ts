@@ -27,6 +27,8 @@ export interface PieceFields {
   abilityRequest: string;
   /** The Wizard made it. Kept with the piece for the badges, and a visitor needs an account to go on with it. */
   wizard?: boolean;
+  /** What they asked him for, in their words. */
+  wish?: string;
   /** He drew its picture. */
   drawn?: boolean;
   /** The normal piece it was started from. It looks like that one until a look is picked. */

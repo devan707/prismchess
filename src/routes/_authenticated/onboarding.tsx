@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,8 @@ import { safeRedirectFromSearch } from "@/lib/redirect-after-auth";
 import { setUpDone } from "@/lib/social-store";
 import { supabase } from "@/integrations/supabase/client";
 import { suggestDisplayName, suggestFreeUsername, suggestUsername } from "@/lib/chess-names";
+import { forgetFriend, friendCode } from "@/lib/friend-link";
+import { FRIEND } from "@/lib/shards";
 import { isReservedUsername, TOS_VERSION, PRIVACY_VERSION } from "@/lib/legal";
 import { setupProblem, validUsername, type NameStatus } from "@/lib/setup-check";
 import logoUrl from "@/assets/logo.webp";
@@ -48,6 +50,8 @@ function OnboardingPage() {
   useEffect(() => { if (asking && touch.known && !touch.offer) leave(); }, [asking, touch.known, touch.offer, leave]);
 
   const [loaded, setLoaded] = useState(false);
+  /** Whose link brought them, when they opened the email on another device. */
+  const fromLink = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -69,6 +73,8 @@ function OnboardingPage() {
   useEffect(() => {
     (async () => {
       const p = await fetchProfile({});
+      const { data: me } = await supabase.auth.getUser(), code = me.user?.user_metadata?.friend_link;
+      if (typeof code === "string" && /^[0-9a-f]{12}$/.test(code)) fromLink.current = code;
       if (p?.onboarded) {
         window.location.replace(safeRedirectFromSearch() ?? "/");
         return;
@@ -143,8 +149,9 @@ function OnboardingPage() {
     if (wrong) return;
     setBusy(true);
     try {
-      await complete({
+      const { friend } = await complete({
         data: {
+          friend: friendCode() ?? fromLink.current,
           username: username.toLowerCase().trim(),
           display_name: displayName.trim(),
           age_confirmed: true,
@@ -154,7 +161,8 @@ function OnboardingPage() {
           community_updates_opt_in: emailUpdates,
         },
       });
-      toast.success(`Welcome, ${displayName.trim()}!`);
+      forgetFriend();
+      toast.success(`Welcome, ${displayName.trim()}!`, friend ? { description: `Finish a game, and you and your friend get ${FRIEND.shards} shards each.`, duration: 8000 } : undefined);
       setUpDone();
       setAsking(true);
     } catch (err) {

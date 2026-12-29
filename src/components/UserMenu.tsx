@@ -1,10 +1,12 @@
 import { endArtPass } from "@/lib/art.functions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { useState } from "react";
+import { Feedback } from "@/components/support/Feedback";
 import { useAccountName } from "@/hooks/useAccountName";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { User as UserIcon, LogOut, MessagesSquare, Users, Mail, LifeBuoy } from "@/components/icons";
+import { User as UserIcon, LogOut, MessagesSquare, Users, Mail, LifeBuoy, MessageSquarePlus } from "@/components/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelMyOpenChallenges } from "@/lib/push.functions";
@@ -15,6 +17,7 @@ export function UserMenu() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
+  const [telling, setTelling] = useState(false);
 
 
   if (!name) {
@@ -41,6 +44,7 @@ export function UserMenu() {
   };
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" aria-label="Your account" className="w-11 px-0 sm:w-auto sm:px-3">
@@ -63,6 +67,9 @@ export function UserMenu() {
         <DropdownMenuItem onClick={() => navigate({ to: "/forum" })}>
           <MessagesSquare /> Forum
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTelling(true)}>
+          <MessageSquarePlus /> Give feedback
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate({ to: "/help" })}>
           <LifeBuoy /> Help &amp; support
         </DropdownMenuItem>
@@ -76,5 +83,7 @@ export function UserMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <Feedback open={telling} onClose={() => setTelling(false)} />
+    </>
   );
 }

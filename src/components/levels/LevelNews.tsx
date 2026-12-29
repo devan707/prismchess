@@ -8,7 +8,7 @@ import { isGuestUser } from "@/lib/guest";
 import { DID, type Did } from "@/lib/levels";
 import { checkIn } from "@/lib/levels.functions";
 import { openChest } from "@/lib/chest.functions";
-import { RAID_SHARDS } from "@/lib/shards";
+import { bringsShards } from "@/lib/shards";
 import { reward, rewardShards } from "./reward";
 import { LevelUp, type Reached } from "./LevelUp";
 
@@ -43,10 +43,11 @@ export function LevelNews() {
         got: badges.length > 1 ? `${badges.length} new badges` : badges[0].name, why: badges.length > 1 ? badges.map((b) => b.name).join(", ") : "New badge",
         onSee: () => void router.navigate({ to: "/badges" }), ms: 6000,
       });
-      // The chest fills up on the first look of a day, and a won raid puts a pack in it.
-      const raid = news.badges.some((id) => RAID_SHARDS.some((r) => r.badge === id));
-      if (!did || raid) {
-        const chest = await openChest({ data: { known: !raid } }).catch(() => null);
+      // The chest fills up on the first look of a day, and some badges bring a pack.
+      const packs = news.badges.some(bringsShards) || !!did && /^You shared/.test(did.what);
+      // Their first finished game may bring one for a friend's link.
+      if (!did || packs || /^You finished/.test(did.what)) {
+        const chest = await openChest({ data: { known: !packs } }).catch(() => null);
         if (chest && !gone) rewardShards(chest, () => void router.navigate({ to: "/points", search: { show: "shards" } }));
       }
       if (news.level > news.from_level) {
