@@ -11,6 +11,7 @@ export interface UploadedAvatar {
 export async function uploadAvatar(blob: Blob): Promise<UploadedAvatar> {
   const form = new FormData();
   form.set("kind", "avatar");
+  form.set("own", "yes"); // ticked in the editor
   form.set("file", blob, "avatar.jpg");
   const res = await uploadArt({ data: form });
   return { path: res.url.replace(/^\/api\/public\/piece-img\//, ""), signedUrl: `${window.location.origin}${res.url}` };

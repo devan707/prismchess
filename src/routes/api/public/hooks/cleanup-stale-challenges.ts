@@ -8,6 +8,11 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-stale-challenges
   server: {
     handlers: {
       POST: async () => {
+        // The same clock gives picture checks that failed another go. It works on after the
+        // answer, and a problem there never stops the sweep below.
+        const { afterAnswer } = await import("@/lib/after-answer.server");
+        afterAnswer("pictures", import("@/lib/picture-review.server").then((m) => m.retryFailedChecks()));
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data, error } = await supabaseAdmin
           .from("matches")
