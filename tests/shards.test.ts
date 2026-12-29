@@ -74,6 +74,12 @@ test("the free fixes are only for the server too, and a visitor's ask can be put
   expect(notNow("fixes", false, 5000)).toBe("That was the last free try for today");
 });
 
+test("what a page can send about a piece or a message is what the database takes", () => {
+  const input = readFileSync("src/lib/support.functions.ts", "utf8").match(/topic: z\.enum\(\[(.*?)\]\)/)![1].replace(/"/g, "'");
+  expect(gifts).toContain(`CHECK (topic IN (${input}))`);
+  expect(gifts).toContain("CHECK (kind IN ('wish', 'bug'))");
+});
+
 test("only the server can open a chest", () => {
   for (const [, name] of sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w*(?:shards|chest)\w*)\(/g)) expect(sql).toContain(`'${name}(`);
   for (const [, table] of sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.(\w+)/g)) {

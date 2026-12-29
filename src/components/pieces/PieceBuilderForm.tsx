@@ -54,8 +54,9 @@ import { Drawing, settleLost } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
 import { AbilityCard, CARD, KindPicker, QUIET, Squares, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
+import { ToMaker, type ForMaker } from "./maker/ToMaker";
 import { TryPiece } from "./maker/TryPiece";
-import { askMade, FIX_FREE, freshIdeas, givenUp, Speech, whatsWrong, WizardCard, WizardLine, type AskMade, type Said } from "./maker/Wizard";
+import { askMade, FIX_FREE, forMaker, SENT, freshIdeas, givenUp, Speech, whatsWrong, WizardCard, WizardLine, type AskMade, type Said } from "./maker/Wizard";
 
 export interface PieceBuilderInitial {
   pieceId: string;
@@ -380,6 +381,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
     setDrawOpen(true);
   };
   /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
+  const [toMaker, setToMaker] = useState<ForMaker | null>(null);
+  const [sentTo, setSentTo] = useState<Said | null>(null);
   const tellBox = () => requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus());
   const wrong = async (ask: AskMade) => {
     if (ask.left > 0) { heSays(whatsWrong(ask)); toTop(); return tellBox(); }
@@ -754,11 +757,8 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
             onWrong={onUse ? undefined : (a) => void wrong(a)}
             onRight={onUse || guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "piece", made: { structure, lines } } }).catch(() => {})}
-            onAsk={() => {
-              const more = said.missing;
-              if (more && !f.abilityRequest.includes(more)) set({ abilityRequest: [f.abilityRequest, more].filter(Boolean).join("\n").slice(0, 800) });
-            }}
-            asked={!!said.missing && f.abilityRequest.includes(said.missing) ? "It goes to the maker of Prism Chess when you save your piece." : undefined}
+            onAsk={() => setToMaker(forMaker(said, f.wish, { name, structure, lines }))}
+            asked={sentTo === said ? SENT : undefined}
           />
         )}
         {busy && <p role="status" className="text-sm text-muted-foreground">The Wizard is thinking…</p>}
@@ -873,6 +873,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       </div>
       {account}
 
+      <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSentTo(said ?? null)} />
       {sheet === "try" && <TryPiece def={{ ...def, name: name.trim() || "it" }} onClose={() => setSheet(null)} back={!!onUse} />}
       {sheet === "look" && (
         <FullScreen title="Pick a look" line="Tap one, use a picture of your own, or have the Wizard draw it." onClose={() => setSheet(null)} narrow footer={<Button className="h-12 w-full text-base" onClick={() => setSheet(null)}>Done</Button>}>

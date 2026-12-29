@@ -21,7 +21,8 @@ import { GameRules } from "@/components/make/GameRules";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { MyChest } from "@/components/pieces/maker/Chest";
-import { FIX_FREE, givenUp, Speech, whatsWrong, WizardLine, type AskMade } from "@/components/pieces/maker/Wizard";
+import { ToMaker, type ForMaker } from "@/components/pieces/maker/ToMaker";
+import { FIX_FREE, forMaker, givenUp, SENT, Speech, whatsWrong, WizardLine, type AskMade, type Said } from "@/components/pieces/maker/Wizard";
 import { AppShell } from "@/components/shell/AppShell";
 import { gamePost } from "@/lib/post";
 import { openShare } from "@/lib/social-store";
@@ -184,16 +185,10 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const undo = () => { if (before) put({ ...before, kept: false }); setBefore(null); };
   /** What he can't do yet goes to the people who make the game. */
   const send = useServerFn(sendSupportMessage);
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<Said | null>(null);
+  const [toMaker, setToMaker] = useState<ForMaker | null>(null);
   const [opened] = useState(() => Date.now());
-  const askFor = async () => {
-    const missing = latest.current.said?.missing;
-    if (!missing || sent === missing) return;
-    try {
-      await send({ data: { topic: "idea", message: `Something the Wizard can't do yet, for the game "${name}": ${missing}`, openMs: Date.now() - opened } });
-      setSent(missing);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't send that. Please try again."); }
-  };
+  const askFor = () => { const { said, wish } = latest.current; if (said) setToMaker(forMaker(said, wish, gameAsAnswer(latest.current.design, name, latest.current.about))); };
   // A visitor sees all of the game he made, and any tap on it asks for an account.
   const locked = wizard.guest === true && !!draft.wizard && isOwn(template.id);
   const stop = (e: MouseEvent) => {
@@ -348,7 +343,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onRight={wizard.guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => {})} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
+                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onRight={wizard.guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => {})} onAsk={askFor} asked={sent && sent === draft.said ? SENT : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}
@@ -421,6 +416,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           />
         )}
 
+        <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSent(latest.current.said ?? null)} />
         <ShareGame
           open={sharing}
           onOpenChange={setSharing}
