@@ -1,4 +1,4 @@
-import { artPathFromUrl, artUrlForPath } from "@/lib/art-url";
+import { artPathFromUrl, artUrlForPath, BLACK_ART, isBlackArt } from "@/lib/art-url";
 import { MOST_POST_PICTURES } from "@/lib/post-media";
 
 /**
@@ -104,9 +104,11 @@ export async function serveArt(path: string, cookieHeader: string | null): Promi
   if (!allowed) {
     // Covers and profile pictures simply don't show. A piece has to show up on
     // other people's boards, so it gets its last approved picture or a pawn shape.
-    if (row ? row.kind !== "piece" : !/\/(piece-)?[0-9a-f-]{36}\.png$/.test(path)) return missing();
+    if (row ? row.kind !== "piece" : !/\/(piece-(black-)?)?[0-9a-f-]{36}\.png$/.test(path)) return missing();
     const { data: older } = row
       ? await (await artTable()).select("path").eq("kind", "piece").eq("target_id", row.target_id).eq("status", "approved")
+          // Never the White one in place of the Black one, or nobody could tell the sides apart.
+          .filter("path", isBlackArt(path) ? "like" : "not.like", `%/${BLACK_ART}-%`)
           .order("created_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null };
     const last = older ? await fileAt(older.path) : null;
