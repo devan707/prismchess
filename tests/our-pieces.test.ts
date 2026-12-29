@@ -6,10 +6,12 @@ import { moveLine } from "../src/components/chess/moveText";
 import { planMove } from "../src/fx/plan";
 import { isChoice, moveFor } from "../src/game/choose";
 import { allLegalMoves, inCheck, legalMovesFrom, powerMovesFrom } from "../src/game/moves";
+import { PIECE_LIBRARY } from "../src/game/pieces";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
-import { build, line, plainLine, problemWith, setPart, waysFrom } from "../src/game/sentences";
+import { build, line, linesOf, plainLine, problemWith, setPart, waysFrom } from "../src/game/sentences";
 import { pieceLines } from "../src/game/explain";
-import type { Design, GameState, PieceDef } from "../src/game/types";
+import { OUR_LINES } from "../src/game/ours";
+import type { Design, GameState, PieceDef, Square } from "../src/game/types";
 import type { Line } from "../src/game/sentences";
 
 const made = (id: string, lines: Line[], structure = false): PieceDef => {
@@ -225,4 +227,38 @@ test("what it says and what goes with it", () => {
   // One that takes nothing has nothing to run over.
   expect(setPart(l, "does", "move").v.jump).toBe("no");
   expect(problemWith([l, line("change", { when: "cap", who: "taken", into: "P" })], false)).toContain("taken for good");
+});
+
+for (const id of Object.keys(OUR_LINES)) test(`a new piece that starts as our ${PIECE_LIBRARY[id].name} plays like it`, () => {
+  const lines = OUR_LINES[id](), def: PieceDef = { ...made("u:Me", lines), facesForward: true };
+  expect(problemWith(lines, false)).toBeNull();
+  expect(linesOf(def)?.lines).toEqual(lines);
+  let seed = 7, same = 0;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = <T,>(of: T[]) => of[Math.floor(rnd() * of.length)];
+  for (let i = 0; i < 30; i++) {
+    const r = id === "S" ? 1 : 1 + Math.floor(rnd() * 5), c = Math.floor(rnd() * (id === "J" ? 7 : 8)), at = new Map<string, [string, "w" | "b", number, number]>();
+    const put = (p: string, color: "w" | "b", y: number, x: number) => void (at.has(`${y},${x}`) || at.set(`${y},${x}`, [p, color, y, x]));
+    put("me", "w", r, c);
+    if (id === "J") put("me", "w", r, c + 1);
+    if (id === "E" || id === "V") put("me", "w", r, 7 - c);
+    // Leaving a King in check with its first step and coming back with the second is something only the King's Hand can do.
+    if (id !== "H") put("K", "w", 0, Math.floor(rnd() * 8));
+    put("K", "b", 7, Math.floor(rnd() * 8));
+    for (let n = 0; n < 14; n++) put(any(["Q", "R", "B", "N", "P"]), any(["w", "b", "b"]), 1 + Math.floor(rnd() * 6), Math.floor(rnd() * 8));
+    // Everything it can bring about in a turn, and everything the other side can do to it.
+    const after = (me: string, turn: "w" | "b") => {
+      const s = { ...game([...at.values()].map(([p, ...x]) => [p === "me" ? me : p, ...x]), [def]), turn }, out = new Set<string>();
+      const look = (from: GameState, sq: Square, deep: number) => legalMovesFrom(from, sq).forEach((m) => {
+        if (m.captured?.id === "K" || (id === "V" && sq.r === m.to.r && (c < 4 ? m.to.c >= 7 - c : m.to.c <= 7 - c))) return;
+        const next = applyMove(from, m);
+        if (next.pendingHand && deep) look(next, next.pendingHand, deep - 1); else out.add(show(next));
+      });
+      const show = (x: GameState) => x.board.map((row) => row.map((p) => (p ? p.color + (p.id === me ? "it" : p.id) : ".")).join(" ")).join("/");
+      if (turn === "w") look(s, { r, c }, 1);
+      else for (const m of allLegalMoves(s)) if (m.captured?.id === me) out.add(show(applyMove(s, m)));
+      return [...out].sort();
+    };
+    for (const turn of ["w", "b"] as const) { const [a, b] = [after(id, turn), after("u:Me", turn)]; expect(b).toEqual(a); same += a.length; }
+  }
+  expect(same).toBeGreaterThan(40);
 });

@@ -1686,7 +1686,7 @@ export class Position {
         const at = this.cells(r * cols + c, shapeOf(T.big!, to));
         // A shield under any of it stops all of it.
         hit = at.includes(s) && !at.some((q) => (this.bd[q] & 1) !== us && this.bd[q] & SHIELD_BITS);
-      });
+      }, this.meets(from, T));
     lands(T.ways[way]);
     if (!hit) for (const d of T.dashes) if (this.rested(code, d.use)) lands(d.ways[way]);
     if (!hit && T.aims) hit = this.aimed(from, T, way, false).has(s);

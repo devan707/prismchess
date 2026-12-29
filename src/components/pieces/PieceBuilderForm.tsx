@@ -23,6 +23,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import type { PieceFx } from "@/fx/types";
 import { ideaFor } from "@/game/ideas";
+import { OUR_LINES } from "@/game/ours";
 import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
 import { estimatePiecePoints, facingMatters } from "@/game/pieceValue";
 import { MAX_ABILITIES } from "@/game/powers";
@@ -282,7 +283,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   // ── What's open, and every change ──
   const [open, setOpen] = useState<{ i: number; part: string } | null>(null);
   /** A new piece that moves like none of the six: how far it goes is asked next. */
-  const [unlike, setUnlike] = useState(false);
+  const [unlike, setUnlike] = useState(false), [showOurs, setShowOurs] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addingWay, setAddingWay] = useState(false);
   const [sheet, setSheet] = useState<"look" | "save" | "try" | null>(null);
@@ -352,10 +353,19 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
-    if (ways.length && (!like || f.from === SCRATCH) && !(await ask({
+    // One of ours that nobody has changed yet is nothing of the player's own.
+    const ours = OUR_LINES[from]?.(), untouched = !!f.from && !!OUR_LINES[f.from] && same(lines, OUR_LINES[f.from]());
+    if (ours && !untouched && lines.some((l) => !isWay(l) && !same(l, FAR_END())) && !(await ask({ title: `Start from the ${PIECE_LIBRARY[from].name}?`, line: "What your piece does now goes away.", yes: "Start from it", danger: true }))) return;
+    if (!ours && !untouched && ways.length && (!like || f.from === SCRATCH) && !(await ask({
       title: from === SCRATCH ? "Start with no moves?" : `Start from the ${PIECE_LIBRARY[from].name}?`, line: "The moves you set go away. Everything else you made stays.", yes: "Replace my moves", danger: true,
     }))) return;
-    const rest = lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
+    if (ours) {
+      set({ structure: false, from, lines: ours });
+      setOpen(null); heSays(null); setBefore(null); setShowOurs(false);
+      if (!begun) window.scrollTo({ top: 0 });
+      return;
+    }
+    const rest = untouched ? [] : lines.filter((l) => !isWay(l) && !(f.from === "P" && same(l, FAR_END())));
     // With nothing left of it, it isn't the Wizard's piece any more.
     set({ structure: false, from, ...(from === SCRATCH && !rest.length ? { wizard: false, wish: undefined } : {}), lines: [...(START_WAYS[from] ?? []), ...rest, ...(from === "P" && rest.filter(isAbility).length < MAX_ABILITIES ? [FAR_END()] : [])] });
     setOpen(null); heSays(null); setBefore(null);
@@ -671,6 +681,18 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           {called}
         </button>
       ))}
+      {fresh && <button type="button" aria-expanded={showOurs} aria-pressed={!!on && !!OUR_LINES[on]} onClick={() => setShowOurs((x) => !x)} className="pick col-span-6 mt-0.5 text-[0.95rem]">{on && OUR_LINES[on] ? `Our ${PIECE_LIBRARY[on].name}` : "One of our own pieces"} <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground transition-transform", showOurs && "rotate-180")} /></button>}
+      {fresh && showOurs && (
+        <div role="group" aria-label="Our own pieces" className="col-span-6 grid grid-cols-5 gap-1.5">
+          {Object.keys(OUR_LINES).map((p) => (
+            <button key={p} type="button" aria-pressed={on === p} onClick={() => pick(p)} className="pick min-w-0 flex-col justify-start gap-1 px-0.5 py-1.5 text-xs leading-tight">
+              <span aria-hidden className="flex h-10 w-[85%] max-w-10 items-center justify-center rounded-sm bg-piece-tile text-[1.8rem]"><PieceById id={p} color="w" def={PIECE_LIBRARY[p]} /></span>
+              {PIECE_LIBRARY[p].name}
+            </button>
+          ))}
+          <p className="col-span-5 text-sm text-muted-foreground">Your piece starts with everything it can do. Change anything next.</p>
+        </div>
+      )}
       {fresh && <button type="button" aria-pressed={on === SCRATCH} onClick={() => pick(SCRATCH)} className="pick col-span-6 mt-0.5 text-[0.95rem]">Nothing like these</button>}
     </div>
   );
@@ -790,7 +812,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         {!structure && !said && (
           <section className="space-y-2">
             {startHeading}
-            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : like)}
+            {startRow((p) => void startFrom(p), f.from === SCRATCH || !ways.length ? SCRATCH : f.from && OUR_LINES[f.from] ? f.from : like)}
             {f.from !== SCRATCH && like && LIMITS[like] && <p className="text-sm text-muted-foreground">{LIMITS[like]}</p>}
           </section>
         )}
