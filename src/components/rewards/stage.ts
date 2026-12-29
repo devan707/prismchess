@@ -212,16 +212,18 @@ export function playRun(root: HTMLElement, run: Run, how: How, onClose: () => vo
   };
 
   // ── A gift to everybody ──────────────────────────────────────────────
-  const gift = (g: Gift) => {
+  const gift = (g: Gift, shards?: Shards) => {
     const t = (now = new Timeline(how)), chest = new ChestBox("community", "rw-big-chest"), p = portrait(g.face(), g.frame, g.glow), was = p.light.cloneNode(true) as HTMLElement, light = make("rw-light rw-behind-chest");
     was.dataset.step = String(g.glowBefore); p.light.before(was);
     const over = make("rw-over", ["For everyone"], "p"), title = make("rw-title rw-mid", [], "h2"), n = counter(title, `${g.shards.toLocaleString("en-US")} shards`), line = make("rw-line", [g.line], "p");
     const grew = g.glow > g.glowBefore, card = make("rw-card", [make("rw-pics", [halo, ...(g.glow > 2 ? [haloRays] : [])].map((s) => picture(s))), make("rw-words", [make("", [`New: ${["", "a soft glow", "a brighter glow", "the full light"][g.glow]}`], "b"), make("rw-why", ["It's around your picture, everywhere."], "span")], "span")]);
     card.classList.add("rw-glow-card");
-    rest.replaceChildren(make("rw-panel", [over, make("rw-giving", [light, chest.el, p.el]), title, line, ...(grew ? [card] : []), button]));
+    // What they keep for themselves goes into their own chest, once everybody's is in.
+    const c = shards && chestRow(shards), own = (at: number) => (c ? coda(t, c, at, () => p.el.getBoundingClientRect()) : 0);
+    rest.replaceChildren(make("rw-panel", [over, make("rw-giving", [light, chest.el, p.el]), title, line, ...(c ? [c.row] : []), ...(grew ? [card] : []), button]));
     t.show(over, 0, 300, 0); t.sound("give", 0);
     burst(t, light, t.calm ? 0 : ARRIVES, 0.75);
-    if (t.calm) { t.show(title, 100); t.show(line, 200); if (grew) t.show(card, 300); t.show(button, 300); was.remove(); t.end(600); return t; }
+    if (t.calm) { t.show(title, 100); t.show(line, 200); if (grew) t.show(card, 300); t.show(button, 300); was.remove(); t.end(own(400) || 600); return t; }
     n.put(0);
     t.show(chest.el, 0, 400, 0); t.show(p.el, 100, 400, 14); t.show(title, 500, 300, 0);
     t.move(p.light, [{ opacity: 0 }, { opacity: 1 }], { at: ARRIVES + 260, ms: 700, ease: "ease-out" });
@@ -239,13 +241,13 @@ export function playRun(root: HTMLElement, run: Run, how: How, onClose: () => vo
     t.move(p.el, [{ transform: "none" }, { transform: "scale(1.1)", offset: 0.35 }, { transform: "none" }], { at: ARRIVES + 260, ms: 520, ease: "ease-out" });
     t.show(line, ARRIVES + 100); if (grew) t.show(card, ARRIVES + 620);
     t.show(button, 1500, 260, 0);
-    t.end(ARRIVES + 1100);
+    t.end(Math.max(ARRIVES + 1100, own(ARRIVES + 900)));
     return t;
   };
 
   const parts: (() => Timeline)[] = [];
   const { badges: b = [], level: l, gift: g, shards: s } = run;
-  if (g) parts.push(() => gift(g));
+  if (g) parts.push(() => gift(g, b.length || l ? undefined : s));
   if (b.length) parts.push(() => badges(b, l ? undefined : s, !!l));
   if (l) parts.push(() => level(l, b, s));
   void (async () => {

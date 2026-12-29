@@ -7,7 +7,7 @@
  * way for a piece that was made before. Anything it can't say exactly is kept as it is.
  */
 import { compileOption, type MoveOption, type MoveStep, type RangedAttack, type StepDirAbs } from "./customMovement";
-import { abilityInWords, aPiece, count, list, pathInWords } from "./explain";
+import { abilityInWords, aPiece, AROUND, count, list, pathInWords } from "./explain";
 import { ALL_BUILTIN_IDS, nameOfPiece, PIECE_LIBRARY } from "./pieces";
 import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, SELF, TOOK, type Power, type PowerReach } from "./powers";
 import type { Hop, Offset, PieceDef, PieceId } from "./types";
@@ -66,6 +66,15 @@ const OFTEN = [
   o("10", "every 10 turns", "10 turns"), o("0", "once a game", "Once a game"), o("x2", "twice a game", "Twice a game"), o("x3", "3 times a game", "3 times a game"),
   ...["4", "6", "7", "8", "9", "12", "15", "20"].map((n) => o(n, `every ${n} turns`, `${n} turns`, true)),
 ];
+/** What a way to move that rests can be set to, after any time and its first move. */
+const RESTS = OFTEN.filter((x) => x.value !== "1").map((x) => ({ ...x, label: x.words.charAt(0).toUpperCase() + x.words.slice(1), ...(["10", "x2", "x3"].includes(x.value) ? { more: true as const } : {}) }));
+const REST = /^(x[23]|\d+)$/;
+/** Whether a way to move has to rest after it. Then it's one of the piece's abilities. */
+export const isResting = (l: Line) => isWay(l) && REST.test(l.v.when ?? "");
+/** How long a way to move rests, as one of the words for it: every turn is any time. */
+export const restWord = (v: string) => (v === "1" ? "any" : knownOften(v) ? v : "3");
+/** How many of the abilities a piece can have these take up. */
+export const abilityCount = (lines: Line[]) => lines.filter((l) => isAbility(l) || isResting(l)).length;
 /** With "when it takes a piece", every turn is every time. */
 const oftenFor = (v: Line["v"]) => (v.when === "cap" ? OFTEN.map((x) => (x.value === "1" ? o("1", "every time", "Every time") : x)) : OFTEN);
 const REACH = [
@@ -136,6 +145,14 @@ const stepDirs = (dir: string): StepDirAbs[] => {
   for (const f of ["any-orth", "any-diag"] as const) if (FAMILY[f].every((d) => left.includes(d))) { out.push(f); left = left.filter((d) => !FAMILY[f].includes(d)); }
   return [...out, ...(left as StepDirAbs[])];
 };
+
+/** Where several pieces at once come, beside the one that puts them down. */
+const SIDES: Record<string, string> = { orth: "All 4 sides", diag: "All 4 corners", all: "All around it", side: "Left and right" };
+const sidesPart = (v: Line["v"]): PartInfo => ({ ask: "Where around it?", compass: true, options: [
+  ...Object.entries(SIDES).map(([value, l]) => o(value, AROUND[value], l)),
+  ...[...DIRS, ...ONE_WAY].filter(([d]) => !(d in SIDES)).map(([value, w, l]) => o(value, `next to it, ${w}`, l, true)),
+  ...(v.dir?.includes(",") ? [o(v.dir, `next to it, ${dirWords(v.dir)}`, dirWords(v.dir))] : []),
+] });
 
 /** "4" is up to 4 squares and "x4" exactly 4. */
 const SQUARES = /^x?\d+$/;
@@ -224,7 +241,10 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
         o("take", "It does that only by jumping over an enemy, which it takes, and lands right behind it", "It takes what it jumps over", true),
       ] },
       whose: { ask: "Over whose pieces?", options: [o("any", "It can jump over any piece", "Any piece"), o("mine", "It jumps only over your own pieces", "Your own"), o("foes", "It jumps only over enemies", "Enemies")] },
-      when: { ask: "When?", options: [o("any", "any time", "Any time"), o("first", "only on its first move", "Only its first move")] },
+      when: { ask: "When?", options: [
+        o("any", "any time", "Any time"), o("first", "only on its first move", "Only its first move"), ...RESTS,
+        ...(REST.test(v.when) && !RESTS.some((x) => x.value === v.when) ? [o(v.when, `every ${v.when} turns`, `Every ${v.when} turns`)] : []),
+      ] },
     })[part],
   },
   attack: {
@@ -267,12 +287,14 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   place: {
     name: "Place", line: "Put a piece on the board", first: "what",
     start: { when: "turn", from: "new", what: "P", far: "next", often: "5", with: "no" },
-    say: (v, open) => (v.when === "hit" ? ["when", ", it leaves ", "what", " behind."] : ["when", ", it puts down ", "from", " ", "what", ", ", "far", ", ", "often", ".", ...(canGift(v) && (open || v.with === "yes") ? [" ", "with", "."] : [])]),
+    say: (v, open) => (v.when === "hit" ? ["when", ", it leaves ", "what", ...(v.far === "each" ? [" ", "dir"] : []), ...(open ? [" ", "far"] : []), ...(v.far === "each" ? ["."] : [" behind."])] : ["when", ", it puts down ", "from", " ", "what", ...(v.far === "each" ? [" ", "dir"] : []), ...(open || v.far !== "each" ? [", ", "far"] : []), ", ", "often", ".", ...(canGift(v) && (open || v.with === "yes") ? [" ", "with", "."] : [])]),
     part: (part, v) => ({
       when: { ask: "When?", options: [WHEN[0], WHEN[1], o("hit", "When it's taken", "When it's taken"), WHEN[2], WHEN[3]] },
       from: { ask: "Where does it come from?", options: [o("new", "a new", "A new one"), o("lost", "a lost", "One you lost")] },
       what: { ask: v.from === "lost" || v.when === "hit" ? "Which piece?" : "Which piece? With several, the player picks.", pick: { many: v.when !== "hit", self: v.when === "hit" ? "a copy of itself" : "copy of itself", ...(v.from === "lost" ? { any: "piece" } : {}) } },
-      far: reachPart("Where does it go?", v.far),
+      far: v.when === "hit" ? { ask: "Where does it go?", options: [o("next", "where it fell", "Where it fell"), o("each", "several at once", "Several at once")] }
+        : ((p) => (v.from === "new" ? { ...p, options: [...p.options!, o("each", "several at once", "Several at once")] } : p))(reachPart("Where does it go?", v.far)),
+      dir: v.far === "each" && v.from === "new" ? sidesPart(v) : undefined,
       often: { ask: "How long does it rest?", options: oftenFor(v) },
       with: { ask: "What about its abilities?", options: [o("no", "What it puts down has no abilities", "It has none"), o("yes", "What it puts down keeps its abilities", "It keeps them")] },
     })[part],
@@ -319,7 +341,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
     start: { then: "castle", who: "R", where: "line", far: "2", often: "first", safe: "yes" },
     say: (v, open) => ({
       castle: ["It moves ", "far", " toward ", "who", " ", "where", ", and ", "then", ", ", "often", ".", ...(open || v.safe === "no" ? [" ", "safe", "."] : [])],
-      along: ["When it moves, ", "who", " beside it ", "then", "."],
+      along: ["When it moves, ", "who", " beside it ", "then", ".", ...(open || v.many || v.room ? [" It brings ", "many", ", and one with no room ", "room", "."] : [])],
       swap: ["Instead of moving, it ", "then", " with ", "who", " ", "where", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       throw: ["Instead of moving, it ", "then", " ", "who", " beside it ", "far", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       pull: ["Instead of moving, it ", "then", " ", "who", " in line with it, ", "far", ", right beside it, ", "often", ".", ...(open || (v.whose ?? "mine") !== "foes" ? [" It works on ", "whose", "."] : [])],
@@ -334,6 +356,10 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
       where: v.then === "swap" ? reachPart("Where is it?", v.where) : { ask: "Where is it?", options: [o("line", "in line with it", "In line, nothing between"), o("beside", "beside it", "Beside it")] },
       whose: { ask: "Whose pieces?", options: [o("mine", "your own pieces", "Yours"), o("foes", "the other side's pieces", "The other side's"), o("both", "the pieces of both sides", "Both")] },
       far: { ask: v.then === "pull" ? "From how far?" : "How far?", number: [v.then === "pull" ? 2 : 1, MAX_FAR] as [number, number], options: Array.from({ length: MAX_FAR }, (_, i) => String(i + 1)).filter((n) => v.then !== "pull" || n !== "1").map((n) => o(n, v.then === "throw" || v.then === "pull" ? `up to ${count(+n)} away` : count(+n), (v.then === "throw" || v.then === "pull") && n !== "1" ? `Up to ${n}` : n === "1" ? "1 square" : `${n} squares`)) },
+      ...(v.then === "along" ? {
+        many: { ask: "How many come along?", options: [o("one", "only one", "One"), o("all", "all of them", "Everyone beside it")] },
+        room: { ask: "And with no room on its side?", options: [o("stay", "stays behind", "It stays behind"), o("near", "gets off on the nearest free square beside it", "It gets off close by")] },
+      } : {}),
       often: { ask: "When?", options: [...(v.then === "castle" ? [o("first", "only if neither has moved", "If neither has moved")] : []), ...OFTEN] },
       safe: { ask: "What about danger?", options: [o("yes", "Danger stops it", "Danger stops it"), o("no", "It can do this in danger", "It's fine in danger")] },
     })[part],
@@ -382,7 +408,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, magic: { turns: "2" }, team: { whose: "mine" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -418,7 +444,19 @@ export function tidy(l: Line): Line {
   if (l.k === "own" && v.jump === "need" && v.far[0] !== "x") v.jump = "hop";
   if (l.k === "own" && (v.jump === "hop" || v.jump === "past") && v.far[0] === "x") v.jump = "need";
   if (l.k === "own" && v.jump === "take" && !L_JUMP.test(v.far) && v.far !== "1") v.does = "both";
-  if (v.dir?.includes(",")) v.dir = dirFrom(dirsOf(v.dir)) || "all";
+  if (l.k === "own") {
+    // A rest that's said the way an ability says it.
+    if (v.often && (v.when ?? "any") === "any") v.when = v.often;
+    delete v.often;
+    if (REST.test(v.when)) v.when = restWord(v.when);
+  }
+  if (l.k === "place") {
+    if (v.when === "hit") v.from = "new";
+    if (v.when === "hit" && v.far !== "each") v.far = "next";
+    if (v.from === "lost" && v.far === "each") v.far = "next";
+    if (v.far === "each") v.dir ??= "orth"; else delete v.dir;
+  }
+  if (v.dir === "N" || v.dir === "S" || v.dir?.includes(",")) v.dir = dirFrom(dirsOf(v.dir)) || "all";
   if (l.k === "attack" && v.when === "hit" && v.hit !== "taker") v.hit = "self";
   if (l.k === "attack" && v.when !== "hit" && v.hit === "taker") v.hit = "one";
   if (l.k === "stand" && v.n === "on") { v.from = "on"; v.n = "2"; }
@@ -442,6 +480,8 @@ export function tidy(l: Line): Line {
       v[p] = all.join(",");
     }
   }
+  // Who comes along is only said when it isn't the usual one.
+  if (l.k === "team") for (const p of ["many", "room"]) if (v.then !== "along" || v[p] === BEFORE.team![p]) delete v[p];
   return { ...l, v };
 }
 
@@ -466,7 +506,7 @@ export function setPart(l: Line, part: string, value: string): Line {
 /** The words of a sentence, those that can be changed marked with what they are. */
 export function sayLine(l: Line, c: Context = {}, open = false): Word[] {
   if (l.k === "kept") return [abilityInWords(l.raw!).join(" ")];
-  if (l.k === "path") return [pathInWords({ steps: l.steps!, kind: DOES[l.v.does], condition: l.v.when === "first" ? "from-starting-square" : "none" })];
+  if (l.k === "path") return [pathInWords({ steps: l.steps!, kind: DOES[l.v.does], condition: l.v.when === "first" ? "from-starting-square" : "none" }, isResting(l) ? wordsFor(line("own", { when: l.v.when }), "when") : undefined)];
   return KIND[l.k].say(l.v, open).flatMap((w): Word[] => {
     const info = KIND[l.k as keyof typeof KIND].part(w, l.v, c);
     return info ? [{ part: w, words: wordsOf(l, w, info, c) }] : w ? [w] : [];
@@ -491,7 +531,9 @@ export const partsOf = (l: Line): string[] => {
   const all = [...new Set(sayLine(l, {}, true).flatMap((w) => (typeof w === "string" ? [] : [w.part])))];
   // How far and which way are what a way to move is about.
   const first = l.k === "own" ? ["far", "dir", "jump", "whose", "does", "when"] : l.k === "team" ? ["then"] : [];
-  return [...first.filter((p) => all.includes(p)), ...all.filter((p) => !first.includes(p))];
+  // Which squares around it comes right under "Several at once", which brings that question up.
+  const rest = all.filter((p) => !first.includes(p) && !(l.k === "place" && p === "dir")).flatMap((p) => (l.k === "place" && p === "far" && all.includes("dir") ? [p, "dir"] : [p]));
+  return [...first.filter((p) => all.includes(p)), ...rest];
 };
 /** What a setting is on now. A distance or a rest is said in full, and the rest as its choice is called. */
 export const valueOf = (l: Line, part: string, c: Context = {}): string => {
@@ -551,6 +593,7 @@ const rest = (v: Line["v"]): Pick<Power, "every" | "times"> => (v.often[0] === "
 const when = (v: Line["v"]): Pick<Power, "when"> => (v.when === "cap" ? { when: "take" } : v.when === "before" || v.when === "after" ? { when: v.when } : {});
 const pieces = (v: string): Pick<Power, "pieces"> => (v ? { pieces: ids(v) } : {});
 const side = (v: Line["v"]): Pick<Power, "whose"> => (v.whose === "foes" || v.whose === "both" ? { whose: v.whose } : {});
+const ring = (v: Line["v"]): Pick<Power, "each" | "dir"> => (v.far === "each" ? { each: true, dir: v.dir || "orth" } : {});
 const STILL = { reach: "next" as const, every: 1 };
 const reach = (v: string): Pick<Power, "reach" | "min" | "max"> => {
   if (!EXACT.test(v)) return { reach: v as PowerReach };
@@ -561,6 +604,10 @@ const reach = (v: string): Pick<Power, "reach" | "min" | "max"> => {
 /** The ability a sentence stands for. Nothing for one that's saved another way. */
 export function powerFrom(l: Line): Power | undefined {
   const { v } = l;
+  if (isResting(l)) {
+    const options = optionsFrom(l);
+    return options.length ? { does: "dash", reach: "next", ...rest({ often: v.when }), options } : undefined;
+  }
   switch (l.k) {
     case "kept": return l.raw;
     case "attack": {
@@ -578,8 +625,8 @@ export function powerFrom(l: Line): Power | undefined {
       if (v.when === "hit") return { does: "leave", ...STILL, ...pieces(v.into) };
       return { does: v.who === "taken" ? "bite" : "grow", ...STILL, ...pieces(v.into) };
     case "place":
-      if (v.when === "hit") return { does: "leave", ...STILL, ...pieces(v.what) };
-      return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), ...reach(v.far), ...rest(v), ...when(v), ...(v.with === "yes" && canGift(v) ? { gifts: true as const } : {}) };
+      if (v.when === "hit") return { does: "leave", ...STILL, ...pieces(v.what), ...ring(v) };
+      return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), ...(v.far === "each" ? { reach: "next", ...ring(v) } : reach(v.far)), ...rest(v), ...when(v), ...(v.with === "yes" && canGift(v) ? { gifts: true as const } : {}) };
     case "magic":
       return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), ...reach(v.far), ...rest(v), ...when(v), ...((v.does === "freeze" || v.does === "shield") && v.turns && v.turns !== "2" ? { turns: +v.turns } : {}) };
     case "guard": return { does: "boost", ...STILL, ...(v.who === "mine" ? {} : { whose: v.who as "self" | "both" }), gain: v.gain as Power["gain"] };
@@ -588,7 +635,7 @@ export function powerFrom(l: Line): Power | undefined {
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
       if (v.then === "swap") return { does: "swap", ...pieces(v.who), ...reach(v.where), ...rest(v), ...side(v) };
       if (v.then === "throw" || v.then === "pull") return { does: "throw", reach: "next", ...rest(v), ...pieces(v.who), far: +v.far, ...(v.then === "pull" ? { pull: true as const } : {}), ...side(v) };
-      return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who) };
+      return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who), ...(v.many === "all" ? { all: true as const } : {}), ...(v.room === "near" ? { near: true as const } : {}) };
     case "carry": return { does: "swap", ...reach(v.far), ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}) };
     case "block": return v.who === "foes" ? { does: "door", ...STILL } : undefined;
     case "boost": return { does: "boost", ...STILL, ...(v.who === "both" ? { whose: "both" as const } : {}), gain: v.gain as Power["gain"] };
@@ -619,7 +666,7 @@ export function build(lines: Line[], structure: boolean): Built {
   });
   const into = [...new Set(lines.flatMap((l) => (l.k === "change" && l.v.when === "end" ? ids(l.v.into) : [])))];
   return {
-    options: lines.filter(isWay).flatMap(optionsFrom),
+    options: lines.filter((l) => isWay(l) && !isResting(l)).flatMap(optionsFrom),
     ...(bands.length ? { rangedCapture: { spec: { leaps: shotSquares(bands) }, timing: "replace" as const }, __rangedSource: { enabled: true, timing: "replace" as const, options: bands } } : {}),
     ...(into.length ? { promotes: into } : {}),
     ...kept,
@@ -647,6 +694,7 @@ export function problemWith(lines: Line[], structure: boolean): string | null {
     const { error } = compileOption(opt);
     if (error) return error;
   }
+  if (ways.some(isResting) && lines.filter((l) => powerFrom(l)).length > MAX_ABILITIES) return `A piece has room for ${MAX_ABILITIES} abilities, and a move that rests is one of them.`;
   const twice = (test: (l: Line) => boolean) => lines.filter(test).length > 1;
   if (twice((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "self") || twice((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "It can change in only one way when it takes a piece.";
   if (lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "self") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "When it takes a piece, either it changes or the other one does.";
@@ -681,9 +729,13 @@ export function lineFor(p: Power, structure = false): Line {
       case "fire": return line("attack", { when: at, hit: p.hits!, often, over: p.blocked ? "no" : "yes", dir: p.dir === "any" ? "orth" : p.dir!, far: p.dir === "any" ? "board" : `${p.min ?? 1}-${p.max ?? ""}` });
       case "grow": return line("change", { when: "cap", who: "self", into: who });
       case "bite": return line("change", { when: "cap", who: "taken", into: who });
-      case "leave": return line("change", { when: "hit", into: who });
+      case "leave": return p.each ? line("place", { when: "hit", what: who, far: "each", dir: p.dir! }) : line("change", { when: "hit", into: who });
+      case "dash": {
+        const ways = waysFrom(p.options!);
+        return ways.length === 1 ? { ...ways[0], v: { ...ways[0].v, when: often } } : undefined;
+      }
       case "become": return line("change", { when: "turn", into: who, often });
-      case "summon": return line("place", { when: at, from: "new", what: who, far, often, with: p.gifts ? "yes" : "no" });
+      case "summon": return line("place", { when: at, from: "new", what: who, far: p.each ? "each" : far, ...(p.each ? { dir: p.dir! } : {}), often, with: p.gifts ? "yes" : "no" });
       case "return": return line("place", { when: at, from: "lost", what: who, far, often });
       case "burst": return line("attack", { when: "hit", hit: p.hits === "one" ? "taker" : "self" });
       case "again": return line("again", { when: at, next: p.only ?? "any", often });
@@ -695,7 +747,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "throw": return line("team", { then: p.pull ? "pull" : "throw", who, far: String(p.far), often, ...(p.whose ? { whose: p.whose } : p.pull ? { whose: "mine" } : {}) });
       case "castle": return line("team", { then: "castle", who, far: String(p.far), where: p.beside ? "beside" : "line", often: p.first ? "first" : often, safe: p.bold ? "no" : "yes" });
       case "along":
-      case "mirror": return line("team", { then: p.does, who });
+      case "mirror": return line("team", { then: p.does, who, ...(p.all ? { many: "all" } : {}), ...(p.near ? { room: "near" } : {}) });
       case "door": return line("block", { who: "foes" });
       case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain! }) : line("boost", { who: p.whose ?? "mine", gain: p.gain! });
     }
