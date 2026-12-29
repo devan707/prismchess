@@ -6,6 +6,7 @@ import { chestPicture } from "@/components/give/chests";
 import { ChevronRight } from "@/components/icons";
 import { CommunityChest } from "@/components/pieces/maker/CommunityChest";
 import { TwoKinds } from "@/components/pieces/maker/TwoKinds";
+import { Shard, Shards } from "@/components/levels/Shards";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { rewardShards } from "@/components/levels/reward";
 import { Button } from "@/components/ui/button";
@@ -53,9 +54,9 @@ export function useChest() {
 }
 
 /** The chest for the top bar of a page where things are made, so they always see what they have. */
-export function MyChest() {
+export function MyChest({ visitors = true }: { visitors?: boolean }) {
   const { chest, guest, look } = useChest();
-  return (chest || guest) && <ChestButton chest={chest} onLook={() => void look()} />;
+  return (chest || (guest && visitors)) && <ChestButton chest={chest} onLook={() => void look()} />;
 }
 
 /** How many shards are left, in the page's top bar. A tap opens the chest. */
@@ -69,7 +70,7 @@ export function ChestButton({ chest, onLook }: { chest: Chest | null; onLook: ()
         onClick={() => { setOpen(true); onLook(); }}
         className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums text-maker-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={chest ? chestPicture(chest.size) : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && count(inChest(chest))}
+        <img src={chest ? chestPicture(chest.size) : sharedChest} alt="" width={30} height={30} className="h-[1.875rem] w-[1.875rem]" /> {chest && <Shards n={inChest(chest)} />}
       </button>
       {open && <ChestSheet chest={chest} onClose={() => setOpen(false)} />}
     </>
@@ -91,7 +92,7 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
               <img src={chestPicture(chest.size)} alt="" width={88} height={88} className="h-[5.5rem] w-[5.5rem] shrink-0" />
               <div className="min-w-0 flex-1">
                 <SheetTitle className="font-display text-xl font-bold">Your chest</SheetTitle>
-                <p className="text-[0.95rem] tabular-nums"><strong>{count(inChest(chest))}</strong> shards</p>
+                <p className="text-[0.95rem] tabular-nums"><Shard className="mr-1.5" /><strong>{count(inChest(chest))}</strong> shards</p>
               </div>
             </div>
             <TwoKinds chest={chest} />
@@ -122,5 +123,5 @@ export function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: (
 }
 
 const Row = ({ name, n }: { name: string; n: number }) => (
-  <div className="flex items-center justify-between gap-3 py-2.5"><dt>{name}</dt><dd className="font-semibold tabular-nums">{n} shards</dd></div>
+  <div className="flex items-center justify-between gap-3 py-2.5"><dt>{name}</dt><dd className="font-semibold"><Shards n={n} /></dd></div>
 );

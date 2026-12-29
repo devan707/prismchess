@@ -3,6 +3,7 @@ import { FILES } from "@/game/board";
 import { eachOnce } from "@/game/big";
 import { wayWords } from "@/game/facing";
 import { isPowerMove, POWERS, powerOfMove, type PowerAction } from "@/game/powers";
+import { matesOf } from "@/game/moves";
 
 const fileRank = (c: number, r: number) => `${FILES[c] ?? "?"}${r + 1}`;
 
@@ -115,7 +116,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (cracked.length && taken.length) what += `, and ${broke}`;
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
   else if (m.shapeshiftTo && state.registry[m.piece.id]?.special !== "shapeshifter") what += `, and turns into a ${name(m.shapeshiftTo)}`;
-  if (m.mate && m.kind !== "teamCastle" && m.kind !== "teamThrow") what += `, and the piece from ${fileRank(m.mate.from.c, m.mate.from.r)} goes along to ${fileRank(m.mate.to.c, m.mate.to.r)}`;
+  if (m.kind !== "teamCastle" && m.kind !== "teamThrow") for (const { from: was, to: now } of matesOf(m)) what += `, and the piece from ${fileRank(was.c, was.r)} goes along to ${fileRank(now.c, now.r)}`;
   if (m.leaves?.length) what += `, and ${name(m.leaves[0].piece.id)} is left on ${list(m.leaves.map(({ square }) => fileRank(square.c, square.r)))}`;
   const wentTo = did === "go" || did === "put" || did === "take";
   const turned = m.turned?.map(({ piece, square }) => ({

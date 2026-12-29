@@ -5,9 +5,10 @@ import wizardFace from "@/assets/wizard/face.webp";
 import { BadgePicture } from "@/components/badges/BadgePicture";
 import { GiveLink } from "@/components/give/GiveLink";
 import { ChevronRight, Star, Users } from "@/components/icons";
+import { Shards } from "./Shards";
 import { DID } from "@/lib/levels";
 import { getStanding, type Standing } from "@/lib/levels.functions";
-import { count, inChest, type Chest } from "@/lib/shards";
+import { inChest, type Chest } from "@/lib/shards";
 import { waysToMore, type Way } from "@/lib/shard-ways";
 import { DEFAULT_SHARE_IMAGE } from "@/lib/share";
 import { openShare } from "@/lib/social-store";
@@ -56,7 +57,7 @@ function Row({ way: w }: { way: Way }) {
         <span className="block text-[0.95rem] font-medium">{w.what}</span>
         {w.line && <span className="block text-xs text-muted-foreground">{w.line}</span>}
       </span>
-      <b className="text-[0.95rem] font-semibold tabular-nums">+{count(w.shards)}</b>
+      <b className="text-[0.95rem] font-semibold"><Shards n={w.shards} plus /></b>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
     </>
   );
