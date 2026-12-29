@@ -186,6 +186,8 @@ function Head({ words, open, onOpen, onRemove, what, children }: { words?: strin
   );
 }
 
+/** Scrolled to, it stops under the board that stays in view. */
+export const UNDER_BOARD = "scroll-mt-[calc(min(34dvh,17rem)+6rem)] lg:scroll-mt-24";
 export const CARD = "prism-panel relative rounded-lg border px-3.5 pb-3 pt-2.5";
 
 /** One ability, or one thing about a structure. */
@@ -207,7 +209,7 @@ export function AbilityCard({ line, part, open, onOpen, onChange, onRemove, me, 
     </section>
   );
   return (
-    <section data-open={open || undefined} className={cn(CARD, open && "prism-edge")}>
+    <section data-open={open || undefined} className={cn(CARD, UNDER_BOARD, open && "prism-edge")}>
       <Head words={open ? undefined : plainLine(line, { name: me.name })} open={open} onOpen={onOpen} onRemove={onRemove} what={name}>{title}</Head>
       {open && <Settings line={line} parts={partsOf(line)} part={part} onPart={(p) => onOpen(part === p ? ALL : p)} onChange={onChange} me={me} own={own} />}
       {open && <Result line={line} me={me} />}

@@ -51,7 +51,7 @@ import { AccountSheet } from "./maker/AccountSheet";
 import { ChestButton, useChest } from "./maker/Chest";
 import { Drawing, settleLost } from "./maker/Drawing";
 import type { OwnPieces } from "./maker/PieceChoice";
-import { AbilityCard, CARD, KindPicker, QUIET, Way } from "./maker/Sentence";
+import { AbilityCard, CARD, KindPicker, QUIET, UNDER_BOARD, Way } from "./maker/Sentence";
 import { SceneBoard } from "./maker/SceneBoard";
 import { TryPiece } from "./maker/TryPiece";
 import { freshIdeas, Speech, WizardCard, WizardLine, type Said } from "./maker/Wizard";
@@ -299,7 +299,11 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [drawBusy, setDrawBusy] = useState(false);
   // The ones that are paid for and not used yet.
   useEffect(() => { if (draftKey) void loadDrawn(draftKey).then((all) => { if (all.length) { setDrawings((was) => (was.length ? was : all)); setDrawOpen(true); } }); }, [draftKey]);
-  const show = (what: string) => requestAnimationFrame(() => document.querySelector(what)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  /** Brings it into view. Something tall shows from its top. */
+  const show = (what: string) => requestAnimationFrame(() => {
+    const it = document.querySelector(what);
+    it?.scrollIntoView({ block: it.getBoundingClientRect().height > window.innerHeight * 0.45 ? "start" : "nearest", behavior: "smooth" });
+  });
   const openAt = (i: number, part: string | null) => { setOpen(part === null ? null : { i, part }); setAdding(false); setAddingWay(false); if (part !== null) show("[data-open]"); };
   /** Changed by hand, so what the Wizard said last isn't about this any more. What he still asks may be. */
   const change = (next: Line[]) => {
@@ -735,7 +739,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
         {!structure && !ways.length && howFar}
         {!structure && ways.length > 0 && (
-          <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, open && isWay(lines[open.i]) && "prism-edge")}>
+          <section data-open={(open && isWay(lines[open.i])) || undefined} className={cn(CARD, UNDER_BOARD, open && isWay(lines[open.i]) && "prism-edge")}>
             <h2 className="flex items-center gap-2 text-[0.95rem] font-bold"><Pencil className="h-4 w-4 text-muted-foreground" /> {withHim ? "How it moves" : "Set how it moves"}</h2>
             <div className="divide-y [&>*+*]:mt-2 [&>*+*]:pt-2">
               {ways.map((i) => (
