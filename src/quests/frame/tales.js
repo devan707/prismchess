@@ -59,6 +59,8 @@ export const PAINTED = {
   "it-takes-him": { file: "tale-look-turning", under: "tale-look-turning-before", grows: "tale-look-turning-grows", from: [540, 600, 1.04], to: [540, 560, 1.22], takes: 5600, vivid: true, moves: "closes" },
   "made-to-guard": { file: "tale-look-lich-king", from: [555, 640, 1.04], to: [540, 590, 1.15], vivid: true },
   chest: { file: "tale-raid-end" },
+  // The hall after everybody left. Slowly in to his eyes, and on by itself.
+  "eyes-open": { file: "tale-raid-king-eyes-open", from: [540, 675, 1.02], to: [440, 420, 1.45], takes: 5200 },
   castle: { file: "tale-castle-to-be-continued" },
   noon: { file: "tale-begin-1-window" },
   // The princess hears it from the doorway: it's her who remembers this.
@@ -132,8 +134,8 @@ export const TALES = {
       { pic: "dungeon", lines: [["wizard", "The Prism of Light is in the chest at the far end."], ["warrior", "And the dragon is guarding it."]] },
       { pic: "crowned", lines: [["warrior", "That's no dragon."], ["wizard", "No. He serves the Dark Prism."]] },
     ],
-    // The Lich King falls, and only now do they see who he is. Nothing before this may give it away, and nothing
-    // in this quest may say that he could get back up: they leave him for dead, and so should the player.
+    // The Lich King falls, and only now do they see who he is. Nothing before this may give it away, and nobody
+    // in this quest may say that he could get back up: they leave him for dead. Only the player sees his eyes open, once they're gone.
     fell: {
       without: {
         "princess warrior": [MASK, ...lastWords(["wizard", "Your Majesty?"], "fallen-alone"), { pic: "still-alone", lines: [[QUIET]] }],
@@ -148,6 +150,7 @@ export const TALES = {
     },
     won: [
       { pic: "chest", lines: [["princess", "He came all this way for the light."], ["warrior", "And he never got it home."], ["princess", "Then we will."]] },
+      { pic: "eyes-open", lines: [[QUIET]] },
       { pic: "castle", title: "The Castle", lines: [[SCENE, "To be continued"]] },
     ],
   },

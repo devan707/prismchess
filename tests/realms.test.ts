@@ -165,6 +165,16 @@ test("nobody in Dungeon Raid hints that the king could get back up or be saved",
   expect(JSON.stringify([start, after])).not.toMatch(/get(s)? back up|save him|free him|isn't dead|turned/i);
 });
 
+test("the raid ends on the king's open eyes, without a word, after the heroes have left", () => {
+  const { won, fell, behind } = TALES["dungeon-raid"] as Record<string, unknown>;
+  const cards = cardsFor(won, []);
+  expect(cards.map((c) => c.pic)).toEqual(["chest", "eyes-open", "castle"]);
+  expect(cards[1].lines).toEqual([[QUIET]]);
+  // The same whoever was lost on the way, and never while the heroes still stand around him.
+  expect(cardsFor(won, ["princess", "wizard"]).map((c) => c.pic)).toContain("eyes-open");
+  expect(JSON.stringify([fell, behind])).not.toContain("eyes-open");
+});
+
 test("the beginning gives nobody a reason to doubt the king's brother", () => {
   const { cards, film } = TALES.beginning, said = JSON.stringify([cards, film]);
   expect(said).not.toMatch(/raven|hawk|cage|Wizard|uncle|never left|study|"ride"/);
