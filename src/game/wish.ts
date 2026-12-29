@@ -64,6 +64,18 @@ export function vocabulary(): string {
 }
 /** How a piece's attacks can look and sound. */
 export { FX_WORDS };
+/** Every piece it can turn into or put down, for "any piece". */
+export const ANY_PIECE = BRINGABLE.join(",");
+/** What he answers about the wish, part by part. It's what keeps "missing" honest. */
+export const PARTS_WORDS = `"parts": the wish cut into its parts, each [the part in the player's own words, what in your answer does it: "lines", "look", "draw", "fx", "name" or "nothing"]`;
+/** The parts of the wish that nothing does. */
+export function undone(raw: unknown): string | undefined {
+  const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
+    const [part, by] = Array.isArray(x) ? x : [];
+    return typeof part === "string" && part.trim() && by === "nothing" ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+  });
+  return left.length ? left.join(", ").slice(0, 300) : undefined;
+}
 export const pieceNames = () => ["K", ...BRINGABLE].map((id) => `${id} ${PIECE_LIBRARY[id].name}`).join(", ");
 
 const KINDS = new Set<string>(["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"]);
@@ -72,7 +84,7 @@ const KINDS = new Set<string>(["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "sta
  *  the other new pieces of the same game, by the names he gave them. */
 export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, string> = new Map()): Spell | null {
   const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")).concat([...also.values()]));
-  const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; asks?: unknown } | null;
+  const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; parts?: unknown; asks?: unknown } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
   const structure = r.structure === true;
   const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
@@ -88,6 +100,8 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   let lines = read(r.lines);
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
   lines = whole(lines, structure);
+  // One that only takes would hardly ever move, and nobody asks for that.
+  if (!structure && lines.filter(isWay).every((l) => l.v.does === "take")) lines = lines.map((l) => (isWay(l) ? { ...l, v: { ...l.v, does: "both" } } : l));
   // Two that can't go together: the first stays, and the player hears about the other one.
   let lost: Line | undefined;
   if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.reduce<Line[]>((all, l) => {
@@ -99,7 +113,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
   const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */
