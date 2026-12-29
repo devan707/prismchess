@@ -10,7 +10,7 @@ import { allLegalMoves, inCheck } from "./moves";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
 import { refit } from "./placing";
 import { gameStatus, initialStateFromDesign, applyMove, startProblem } from "./rules";
-import { BRINGABLE, build, isWay, linesOf, MAX_WAYS, plainLine, type Line } from "./sentences";
+import { BRINGABLE, build, FAR_END, isWay, linesOf, MAX_WAYS, plainLine, START_WAYS, type Line } from "./sentences";
 import { stepsSaid } from "./spell-extras";
 import { MAX_CHECKS, MAX_TURNS, withRules } from "./game-rules";
 import { goneSquares, MAX_SIDE, MIN_SIDE, withSquares } from "./squares";
@@ -71,10 +71,39 @@ export const GAME_FORMAT = `{"name": a short name for the game, "about": one or 
 "parts": [...]}
 ${partsWords('"board", "pieces", "beside", "rules", "look", "name"')}`;
 
+/** The game's own pieces do only what they do. When he gives one of them an ability it hasn't got, it's a
+ *  new piece under its old letter, wherever that letter stands. Otherwise he'd promise what nobody gets. */
+function lettersOfHis(raw: unknown): unknown {
+  const r = raw as Raw | null, own = (k: unknown) => typeof k === "string" && !isWay({ k } as Line);
+  const more = list(r?.pieces).filter((x) => {
+    const p = x as { id?: unknown; lines?: unknown } | null, id = typeof p?.id === "string" ? p.id : "", its = list(p?.lines);
+    // The normal six have no ability at all, and an Archer and a Dragon shoot. The others' own powers have no sentence, so those stay.
+    const plain = !!START_WAYS[id], shoots = /^[AD]$/.test(id) && its.some((l) => isWay(l as Line));
+    return (plain || shoots) && its.some((l) => { const s = l as { k?: unknown; v?: { when?: unknown } } | null; return own(s?.k) && !(shoots && s!.k === "attack") && !(id === "P" && s!.k === "change" && s!.v?.when === "end"); });
+  }).map((x) => (x as { id: string }).id);
+  if (!more.length || list(r!.pieces).filter((x) => !PIECE_LIBRARY[(x as { id?: string } | null)?.id ?? ""]).length + more.length > MAX_NEW) return raw;
+  const to = (id: string) => (more.includes(id.trim()) ? `own${id.trim()}` : id);
+  const rows = (x: unknown): unknown => (Array.isArray(x) ? x.map(rows) : typeof x === "string" ? x.split(",").map(to).join(",") : x);
+  const beside = (x: unknown) => (x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([id, n]) => [to(id), n])) : x);
+  const goal = (r!.rules as RawRules | null)?.goal as { who?: unknown } | undefined;
+  return {
+    ...r, rows: rows(r!.rows), black: rows(r!.black), beside: beside(r!.beside), besideBlack: beside(r!.besideBlack),
+    ...(typeof goal?.who === "string" ? { rules: { ...(r!.rules as object), goal: { ...goal, who: to(goal.who) } } } : {}),
+    pieces: list(r!.pieces).map((x) => {
+      const p = x as { id: string; name?: unknown; lines?: unknown } | null;
+      if (!p || !more.includes(p.id)) return x;
+      // He says what's new about it. How it goes, and its name, are what they were.
+      const def = PIECE_LIBRARY[p.id], its = list(p.lines), goes = its.some((l) => isWay(l as Line)) ? [] : START_WAYS[p.id];
+      const ends = p.id === "P" && !its.some((l) => (l as Line | null)?.v?.when === "end") ? [FAR_END()] : [];
+      return { ...p, id: to(p.id), name: words(p.name, 40) ?? def.name, lines: [...goes, ...its, ...ends], ...(KINGS.includes(p.id) ? { king: true } : {}) };
+    }),
+  };
+}
+
 /** The pictures he picked: for new pieces by the piece's name, for the game's own by their id. */
 export function looksPicked(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const x of list((raw as { pieces?: unknown } | null)?.pieces)) {
+  for (const x of list((lettersOfHis(raw) as { pieces?: unknown } | null)?.pieces)) {
     const p = x as { id?: unknown; name?: unknown; look?: unknown } | null, id = words(p?.id, 40), name = id && PIECE_LIBRARY[id] ? id : words(p?.name, 40), look = words(p?.look, 40);
     if (name && look) out[name] = look;
   }
@@ -130,7 +159,7 @@ const stockInSmall = (x: unknown) => { const p = x as { id?: unknown; lines?: un
 
 /** A game from an answer that may hold anything, or in words why it can't be played. `was` is the game it changes. */
 export function checkGame(raw: unknown, was?: Design): GameSpell | string {
-  const r = raw as Raw | null;
+  const r = lettersOfHis(raw) as Raw | null;
   if (!r || typeof r !== "object") return "The answer isn't a game.";
   const [rows, cols] = list(r.size).map(Number);
   if (![rows, cols].every((n) => Number.isInteger(n) && n >= MIN_SIDE && n <= MAX_SIDE)) return `The board has to be ${MIN_SIDE} to ${MAX_SIDE} squares each way.`;

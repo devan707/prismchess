@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { artUrlForPath, BLACK_ART, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
-import { COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
+import { COVER_STYLE_IDS, COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
 import { forCover } from "../src/lib/cover-game.server";
-import { changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
+import { askedFirst, askFirstAbout, changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { clearDrawing, frameBox, lightEdge, sameView, STAND, standView } from "../src/lib/image-edit";
 import { coverPieces, decodePng, type Wardrobe } from "../src/lib/share-image.server";
@@ -30,6 +30,33 @@ test("he asks for one see-through picture at the quality the price is made for",
 test("the second picture is asked to look different", () => {
   expect(drawingAsk("a frog", 0).prompt).not.toContain("clearly different");
   expect(drawingAsk("a frog", 1).prompt).toContain("clearly different");
+});
+
+test("he knows which piece it is, so \"it\" is the catapult and not a pawn", () => {
+  const bare = drawingAsk("draw it made of glass", 0).prompt;
+  expect(drawingAsk("draw it made of glass", 0, FIRST_LOOK, {}).prompt).toBe(bare);
+  expect(drawingAsk("draw it made of glass", 0, FIRST_LOOK, { name: "", wish: "" }).prompt).toBe(bare);
+  const known = drawingAsk("draw it made of glass", 1, FIRST_LOOK, { name: 'Old "Bess"', wish: "a catapult that throws my pawns" }).prompt;
+  expect(known).toContain('called "Old \\"Bess\\""');
+  expect(known).toContain('"a catapult that throws my pawns"');
+  expect(known).toContain("draw no other pieces");
+  expect(known).toContain('The player\'s words: "draw it made of glass"');
+  expect(known).toContain("clearly different");
+  // Without a name, what they asked for says what it is.
+  expect(drawingAsk("blue", 0, FIRST_LOOK, { wish: "a frog that hops" }).prompt).toContain('The figure is the piece its maker described like this: "a frog that hops"');
+});
+
+test("his question before he draws has two or three answers to tap, and anything else means he just draws", () => {
+  expect(askedFirst('Sure: {"ask": {"q": " What is Bob? ", "a": ["A stone giant", "A ninja", "A ninja", "An owl", "A robot"]}}')).toEqual({ q: "What is Bob?", a: ["A stone giant", "A ninja", "An owl"] });
+  for (const not of ['{"ask": null}', "", "no idea", '{"ask": {"q": "What?", "a": ["One"]}}', '{"ask": {"q": 3, "a": ["A", "B"]}}', '{"ask": {"q": "", "a": ["A frog", "A bat"]}}', '{"ask": "yes"}']) expect(askedFirst(not)).toBeNull();
+  expect(askFirstAbout("blue", {})).toContain('"none yet"');
+  expect(askFirstAbout("made of glass", { name: "Catapult", wish: "throws my pawns" })).toContain('The piece\'s name: "Catapult"');
+});
+
+test("the piece goes along to him", async () => {
+  const sent = answers({ data: [{ b64_json: "UklGRabc" }] });
+  await drawOne("secret", "made of glass", 0, FIRST_LOOK, { name: "Catapult" });
+  expect(JSON.parse(String(sent[0].init.body)).prompt).toContain('The piece is called "Catapult"');
 });
 
 test("an answer without a picture is no picture, and a refusal is an error", async () => {
@@ -199,6 +226,25 @@ test("a cover's words name each piece in the order its picture is sent, and noth
   await drawCoverOf("secret", { ...it, pieces: [] }, "");
   expect(sent[2].url).toEndWith("/generations");
   expect(JSON.parse(String(sent[2].init.body)).prompt).toContain("ordinary chess pieces. Two or three");
+});
+
+test("a cover's style is for the whole picture, and storybook leaves the pieces as they are", async () => {
+  const it = { name: "Outback Express", pieces: [{ name: "Train", png: new Uint8Array([137, 80, 78, 71]) }] };
+  const asks = COVER_STYLE_IDS.map((s) => coverAsk(it, "a race", s));
+  expect(new Set(asks).size).toBe(4);
+  expect(asks[0]).toBe(coverAsk(it, "a race"));
+  expect(asks[0]).toContain("its colors and its style.");
+  expect(asks[0]).not.toContain("Style of the whole picture");
+  for (const a of asks.slice(1)) {
+    expect(a).toContain("draw it new in the style of the whole picture");
+    expect(a).toContain("Style of the whole picture, the pieces too: ");
+    expect(a).not.toContain("warm light.");
+  }
+  // Whatever the style: room for the name, nothing written, nothing for grown-ups only.
+  for (const a of asks) for (const always of ["The bottom third is calm", "No words, letters or numbers", "no blood or gore", '"a race"']) expect(a).toContain(always);
+  const sent = answers({ data: [{ b64_json: "UklGRnew" }] });
+  await drawCoverOf("secret", it, "a race", "pixel");
+  expect((sent[0].init.body as FormData).get("prompt")).toBe(asks[2]);
 });
 
 test("four pieces at most go on a cover, and the ones a player names are among them", () => {

@@ -80,16 +80,17 @@ export { FX_WORDS };
 /** Every piece it can turn into or put down, for "any piece". */
 export const ANY_PIECE = BRINGABLE.join(",");
 /** What he answers about the wish, part by part. It's what keeps "missing" honest. */
-export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", and what's true anyway are done, never "nothing"`;
+export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", and what's true of every game anyway, such as that nobody moves in the middle of its turn, are done, never "nothing"`;
 /** The parts of the wish that nothing does. */
 /** That part is there already: hitting a piece and everything beside it is what an explosion is. */
 export const blasts = (part: string, lines: Line[]) => lines.some((l) => l.k === "attack" && l.v.hit === "blast" && l.v.when !== "hit")
   && /\b(next to|beside|around|surround\w*|adjacent|nearby|explo\w*|blow\w*|blast\w*)\b/i.test(part) && !/\b(taken|captured|dies|dead|destroyed|own|my|mine|friend\w*|kings?|[2-9]|two|three|four|five)\b/i.test(part);
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 export function undone(raw: unknown, lines: Line[] = []): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
     // His own question goes along with an answer in their words. That's no part of a wish.
-    return typeof part === "string" && part.trim() && by === "nothing" && !/^no en.?passant|\?\s*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^(no|not|never|without|can'?t|cannot)\b.*en.?passant|^regardless\b|\?\s*$/i.test(part.trim()) && !/^(?:(?:ok(?:ay)?|yes|yeah|sure)[\s,.!]*)*(?:do (?:that|it|so)|go (?:ahead|for it))[\s.!]*$/i.test(part.trim()) && !blasts(part, lines) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }
@@ -105,7 +106,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
   // Something that does what characters do isn't a structure, whatever he calls it: a bomb has to be able to go off.
   const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !kinds.some((k) => (ABILITY_KINDS as unknown[]).includes(k)) && !(kinds.some((k) => isWay({ k } as Line)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
-  let unknown = false;
+  let unknown = false, crowned = false, alone = "";
   const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
     const l = x as { k?: unknown; v?: unknown; steps?: unknown };
     if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
@@ -113,14 +114,22 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
     if (l.k === "body") return [fits({ k: "body", v: { ...line("body").v, ...v } })].map((x) => line("body", x.v));
+    // Jumping over the one it takes needs two squares.
+    if (l.k === "own" && v.jump === "take" && /^x?1$/.test(v.far ?? "1")) v.far = "2";
     // An ability that reaches "5" reaches up to 5.
     if (["attack", "place", "magic", "carry"].includes(l.k) && /^\d\d?$/.test(v.far ?? "")) v.far = `1-${v.far}`;
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p])) {
       const said = v[p];
       v[p] = [...new Set(said.split(",").map((s) => also.get(s.trim()) ?? s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)))].join(",");
       // Only pieces he doesn't know, such as "a car": without them it would go with every piece, and nobody asked for that.
-      if (!v[p] && !["attack", "magic"].includes(l.k) && !/^(any|every|enem|friend|own|opponent|piece)/i.test(said.trim())) { unknown = true; return []; }
+      if (!v[p] && l.k === "change" && /^[KGL]$/.test(said.trim())) { crowned = true; return []; }
+      if (!v[p] && !["attack", "magic"].includes(l.k) && !/^(any|every|enem|friend|own|opponent|piece)/i.test(said.trim())) { unknown = true; alone = said.trim(); return []; }
     }
+    // Turning into nothing in particular would make it a Queen.
+    if (l.k === "change" && v.into === "" && v.who !== "taken" && v.when !== "end") return [];
+    // Swapping places and protecting are things a character does too, with sentences of its own.
+    if (!structure && l.k === "carry") return [line("team", { then: "swap", who: "", where: v.far ?? "anywhere", often: v.often ?? "1", ...(v.who === "both" ? { whose: "both" } : {}) })];
+    if (!structure && l.k === "boost" && v.gain) return [line("guard", { who: v.who === "both" ? "both" : "mine", gain: v.gain })];
     return [line(l.k as "own", v)];
   });
   let lines = read(r.lines);
@@ -145,7 +154,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
   const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts, lines) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts, lines) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (crowned ? "turning into a King" : undefined) ?? (!structure && r.lines.some((l) => { const x = l as { k?: unknown; v?: { how?: unknown } } | null; return x?.k === "fall" && x.v?.how === "never"; }) ? "can't be captured" : undefined) ?? (nobody ? (/^[KGL]$/.test(alone) ? (list(r.parts).map((x) => (Array.isArray(x) && x[1] === "lines" && typeof x[0] === "string" && /\bkings?\b/i.test(x[0]) ? x[0].trim().slice(0, 120) : "")).find(Boolean) ?? "something with only a King") : "working with a piece the Wizard doesn't know") : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** One that faces the way it goes is longer than it's wide, and two squares don't turn by an eighth. */

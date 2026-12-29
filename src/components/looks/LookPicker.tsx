@@ -17,7 +17,12 @@ import type { PieceLook } from "@/looks/types";
 export interface LookPickerProps {
   value: PieceLook | null | undefined;
   onChange: (look: PieceLook) => void;
+  /** On a page of its own that scrolls: a few first, then all of them, and no scrolling inside. */
+  flat?: boolean;
 }
+
+/** How many there are to begin with on such a page. */
+const FIRST = 9;
 
 export const SETS_GROUP = "Matches the set";
 const EXTRA_NAMES: Record<string, string> = { TR: "Trebuchet" };
@@ -60,7 +65,7 @@ export function sampleDef(look: PieceLook, name = "Piece"): PieceDef {
 }
 
 /** Grid of ready-made looks. Saves only the choice; it uploads nothing. */
-export function LookPicker({ value, onChange }: LookPickerProps) {
+export function LookPicker({ value, onChange, flat }: LookPickerProps) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(GROUPS[0]);
   const q = query.trim().toLowerCase();
@@ -69,6 +74,11 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
     [q, group],
   );
   const current = keyOf(value);
+  const [all, setAll] = useState(false);
+  // The one that's picked is always among the first.
+  const few = flat && !all && shown.length > FIRST + 3;
+  const now = few ? shown.find((c) => c.key === current) : undefined;
+  const list = few ? (now && shown.indexOf(now) >= FIRST ? [now, ...shown.slice(0, FIRST - 1)] : shown.slice(0, FIRST)) : shown;
 
   return (
     <div className="space-y-3">
@@ -86,7 +96,7 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
               type="button"
               className="pick"
               aria-pressed={g === group}
-              onClick={() => setGroup(g)}
+              onClick={() => { setGroup(g); setAll(false); }}
             >
               {g}
             </button>
@@ -98,8 +108,8 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
           These change with the chess set, so the piece always fits in.
         </p>
       )}
-      <div className="grid max-h-[50vh] grid-cols-3 gap-2 overflow-y-auto p-0.5 sm:grid-cols-4">
-        {shown.map((c) => {
+      <div className={`grid grid-cols-3 gap-2 p-0.5 sm:grid-cols-4 ${flat ? "" : "max-h-[50vh] overflow-y-auto"}`}>
+        {list.map((c) => {
           const def = sampleDef(c.look, c.name);
           return (
             <button
@@ -123,6 +133,7 @@ export function LookPicker({ value, onChange }: LookPickerProps) {
           );
         })}
       </div>
+      {few && <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setAll(true)}>Show all {shown.length}</Button>}
       {shown.length === 0 && (
         <p className="py-4 text-center text-sm text-muted-foreground">No looks match that.</p>
       )}

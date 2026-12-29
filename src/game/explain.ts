@@ -305,8 +305,8 @@ export function abilityInWords(p: Power, fixed = false): string[] {
     switch (p.does) {
       case "grow": return [`When it takes a piece, it turns into ${some}${p.pieces!.length > 1 ? ". The player picks" : ""}.`];
       case "bite": return [
-        !some ? "A piece it takes joins its side instead of leaving the board. It stays where it is."
-          : `A piece it takes turns into ${some} on its side, and it stays where it is.`,
+        !some ? "A piece it takes joins your side instead of leaving the board. It stays where it is."
+          : `A piece it takes turns into ${some} on your side, and it stays where it is.`,
         `${p.pieces?.includes(SELF) ? "The new one does the same. " : !some ? "It can't use a power any more. " : ""}A King can't be turned.`,
       ];
       case "leave": return [p.each ? `When it's taken, it leaves ${some} ${aroundWords(p.dir)}, wherever there's room.` : `When it's taken, it leaves ${some} behind.`];

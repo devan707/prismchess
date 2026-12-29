@@ -9,7 +9,7 @@ export function TwoKinds({ chest: c }: { chest: Chest }) {
       <div className="py-2.5">
         <div className="flex items-baseline justify-between gap-3"><dt className="font-semibold">Daily shards</dt><dd><strong>{count(c.daily)}</strong> of {count(c.size)}</dd></div>
         <Bar part={c.daily / c.size} label="Daily shards" className="my-1.5" />
-        <dd className="text-sm text-muted-foreground">Used first. They fill back up to {count(c.size)} every day.</dd>
+        <dd className="text-sm text-muted-foreground">{c.low ? "Used first. The community chest is low, so everyone's chest gets the same few until it's fuller." : `Used first. They fill back up to ${count(c.size)} every day.`}</dd>
       </div>
       <div className="py-2.5">
         <div className="flex items-baseline justify-between gap-3"><dt className="font-semibold">Bonus shards</dt><dd><strong>{c.extra ? `+${count(c.extra)}` : 0}</strong></dd></div>
