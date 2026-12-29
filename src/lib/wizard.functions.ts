@@ -37,7 +37,7 @@ Rules:
 - "does" is "both" unless they say it only moves or only takes. "Moves 2 squares" or "only 2 squares" is exactly 2, "x2". "Up to 2 squares" is "2".
 - Strong abilities rest: every 3 to 10 turns, or once a game, unless they say how often.
 - "Upon capture", "when capturing" and "after it captures" are when it takes a piece. "When captured" is when it's taken.
-- What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". The piece it took changes, "who" is "taken", only when they say so, or when it bites, infects or converts.
+- What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". The piece it took changes, "who" is "taken", only when they say so, or when it infects or converts.
 - To bring back, revive or resurrect is "from" "lost". To summon, spawn or build is "from" "new".
 - Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares for each other way: fwd, back, diag.
 - "Any piece" to become or to put down is ${ANY_PIECE}. "Any normal piece except a queen" is R,B,N,P.
