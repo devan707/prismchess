@@ -5,8 +5,8 @@ import halo from "@/assets/rewards/halo.webp";
 import haloRays from "@/assets/rewards/halo-rays.webp";
 import rays from "@/assets/rewards/rays.webp";
 import crystals from "@/assets/rewards/crystals.webp";
-import { ChestBox, howMany, rnd, type ChestKind } from "./chest";
-import { counter, make, picture, Timeline, type How } from "./timeline";
+import { ChestBox, chestPictures, howMany, rnd, type ChestKind } from "./chest";
+import { counter, make, picture, Timeline, type How, type RewardSound } from "./timeline";
 
 export interface Medal { name: string; picture: string; line?: string }
 export interface Shards { got: number; why?: string; chest: ChestKind }
@@ -30,6 +30,15 @@ export interface Gift {
   glowBefore: number; glow: number;
 }
 export interface Run { badges?: Medal[]; level?: NewLevel; gift?: Gift; shards?: Shards }
+
+/** Every picture and sound of a run, to have them before it starts. */
+export const picturesOf = ({ badges = [], level: l, gift: g, shards: s }: Run) => [
+  rays, crystals, ...badges.map((b) => b.picture), ...(l ? [l.frameBefore, l.frame, halo, haloRays] : []),
+  ...(g ? [g.frame, halo, haloRays, ...chestPictures("community")] : []), ...(s ? chestPictures(s.chest) : []),
+];
+export const soundsOf = ({ badges, level, gift, shards }: Run): RewardSound[] => [
+  ...(badges ? ["badge", "badge-next"] as const : []), ...(level ? ["level"] as const : []), ...(gift ? ["give"] as const : []), ...(shards ? ["shard", "open", "shut"] as const : []),
+];
 
 /** The moments that the sounds were made for, in milliseconds. */
 const LANDS = 1000, CLOSES = 1400, EIGHTH = 170, LAST_NOTE = CLOSES + 9 * EIGHTH, ARRIVES = 2400;
@@ -209,10 +218,10 @@ export function playRun(root: HTMLElement, run: Run, how: How, onClose: () => vo
     const over = make("rw-over", ["For everyone"], "p"), title = make("rw-title rw-mid", [], "h2"), n = counter(title, `${g.shards.toLocaleString("en-US")} shards`), line = make("rw-line", [g.line], "p");
     const grew = g.glow > g.glowBefore, card = make("rw-card", [make("rw-pics", [halo, ...(g.glow > 2 ? [haloRays] : [])].map((s) => picture(s))), make("rw-words", [make("", [`New: ${["", "a soft glow", "a brighter glow", "the full light"][g.glow]}`], "b"), make("rw-why", ["It's around your picture, everywhere."], "span")], "span")]);
     card.classList.add("rw-glow-card");
-    rest.replaceChildren(make("rw-panel", [over, make("rw-giving", [light, chest.el, p.el]), title, line, ...(grew ? [card] : []), button, foot]));
+    rest.replaceChildren(make("rw-panel", [over, make("rw-giving", [light, chest.el, p.el]), title, line, ...(grew ? [card] : []), button]));
     t.show(over, 0, 300, 0); t.sound("give", 0);
     burst(t, light, t.calm ? 0 : ARRIVES, 0.75);
-    if (t.calm) { t.show(title, 100); t.show(line, 200); if (grew) t.show(card, 300); t.show(button, 300); t.show(foot, 300); was.remove(); t.end(600); return t; }
+    if (t.calm) { t.show(title, 100); t.show(line, 200); if (grew) t.show(card, 300); t.show(button, 300); was.remove(); t.end(600); return t; }
     n.put(0);
     t.show(chest.el, 0, 400, 0); t.show(p.el, 100, 400, 14); t.show(title, 500, 300, 0);
     t.move(p.light, [{ opacity: 0 }, { opacity: 1 }], { at: ARRIVES + 260, ms: 700, ease: "ease-out" });
@@ -229,7 +238,7 @@ export function playRun(root: HTMLElement, run: Run, how: How, onClose: () => vo
     ringOut(t, p.el, ARRIVES + 260, 2.1);
     t.move(p.el, [{ transform: "none" }, { transform: "scale(1.1)", offset: 0.35 }, { transform: "none" }], { at: ARRIVES + 260, ms: 520, ease: "ease-out" });
     t.show(line, ARRIVES + 100); if (grew) t.show(card, ARRIVES + 620);
-    t.show(button, 1500, 260, 0); t.show(foot, 1500, 260, 0);
+    t.show(button, 1500, 260, 0);
     t.end(ARRIVES + 1100);
     return t;
   };

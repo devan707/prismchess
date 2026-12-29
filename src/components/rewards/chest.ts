@@ -28,6 +28,8 @@ const LOOKS: Record<ChestKind, Look> = {
   gold: { picture: gold, lid: false, tall: 1, x: 0.5, y: 0.47 },
   community: { picture: community, lid: false, tall: 1, front: frontCommunity, x: 0.52, y: 0.5 },
 };
+/** Everything drawn for this chest and the shards that fly into it, to have it before they do. */
+export const chestPictures = (kind: ChestKind) => { const l = LOOKS[kind]; return [l.picture, l.front, l.heap, crystals].filter((p) => p !== undefined); };
 /** Notes that go up with every shard: D, E, F sharp, A, B, and on. */
 const UP = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 24];
 /** A few for a small reward, a dozen at most. */
