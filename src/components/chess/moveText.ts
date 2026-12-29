@@ -50,7 +50,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   const power = powerOfMove(m);
   const raises = m.kind === "necroRaise" || m.kind === "resurrect" || (!!power && POWERS[power].brings);
   // A charge lists everything it ran over, the first of them in `captured` as well.
-  const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.partnerCaptured ? [m.partnerCaptured] : []), ...(m.kind === "powerBlast" || !manyHit(m) ? [] : (m.blown ?? []).map((b) => b.piece))];
+  const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.took ?? []).map((t) => t.piece), ...(m.partnerCaptured ? [m.partnerCaptured] : []), ...(m.kind === "powerBlast" || !manyHit(m) ? [] : (m.blown ?? []).map((b) => b.piece))];
 
   let did: MoveLine["did"] = taken.length ? "take" : m.from ? "go" : "put";
   let others = taken;
