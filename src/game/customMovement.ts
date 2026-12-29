@@ -3,7 +3,7 @@
 // runtime-cheap: no extra special branch, no path-tracking — once compiled they
 // behave exactly like a built-in leaper or slider.
 
-import type { Leap, MovementSpec, Offset, SlideDir } from "./types";
+import type { Hop, Leap, MovementSpec, Offset, SlideDir } from "./types";
 
 // ---------- public types ----------
 
@@ -24,14 +24,19 @@ export interface MoveStep {
   direction:
     | { kind: "absolute"; dir: StepDirAbs }
     | { kind: "relative"; rel: StepDirRel };
-  distance: number | "unlimited";  // 1..3 or "unlimited"
-  jumps: boolean;                  // ignore intervening pieces
+  distance: number | "unlimited";
+  /** Goes over whatever is in between. Without it, a path of several steps needs every square on its
+   *  way to be free. */
+  jumps: boolean;
   /** Goes the whole distance or not at all, and only when nothing is in the way.
    *  Counts on a single step of 2 or more squares that doesn't jump. Without it,
    *  such a step can stop sooner. */
   exact?: boolean;
   /** Jumps only when there's a piece to jump over. Counts on a single jump of 2 or more squares. */
   over?: boolean;
+  /** Goes only over the first piece in its way, see `Hop`. Counts on a single step that doesn't jump. */
+  hop?: Hop;
+  whose?: "mine" | "foes";
   /** Whether this step can capture an enemy on the landing square.
    *  For multi-step chains, only the final step's flag is used. */
   captures: boolean;
@@ -147,11 +152,9 @@ function offsetKey(o: Offset) { return `${o.dr},${o.dc}`; }
 /**
  * Compile a chain of MoveSteps into a MovementSpec.
  * - One step, no jump, unlimited or 2+      -> slide direction(s), `exact` when it
- *   must go the whole distance
- * - Otherwise                                -> precomputed leap endpoints
- *   (path validation is left to the runtime; for v1 we require either a
- *    single step or all steps to be jumping so we don't have to track
- *    intermediate blockers).
+ *   must go the whole distance, `hop` when it goes over a piece
+ * - Otherwise                                -> precomputed leap endpoints, with the squares on
+ *   the way that have to be free
  */
 export function compileMovement(steps: MoveStep[]): CompiledMovement {
   if (!steps.length) return { moveSpec: {}, error: "Add at least one movement step." };
@@ -173,7 +176,10 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     }
     const dirs = absDirOffsets(s.direction.dir);
     let moveSpec: MovementSpec;
-    if (s.distance === "unlimited" && !s.jumps) {
+    if (s.hop && !s.jumps) {
+      const far = typeof s.distance === "number" ? { max: Math.max(2, s.distance), ...(s.exact ? { exact: true } : {}) } : {};
+      moveSpec = { slides: dirs.map((d) => ({ dr: d.dr, dc: d.dc, ...far, hop: s.hop, ...(s.whose && s.hop !== "take" ? { whose: s.whose } : {}) })) };
+    } else if (s.distance === "unlimited" && !s.jumps) {
       const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc }));
       moveSpec = { slides };
     } else if (typeof s.distance === "number" && s.distance > 1 && !s.jumps) {
@@ -188,51 +194,36 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     return lastCaptures ? { moveSpec } : { moveSpec, captureSpec: {} };
   }
 
-  // --- multi-step: enumerate endpoints. Require all jumps. ---
-  for (const s of steps) {
-    if (!s.jumps) {
-      return {
-        moveSpec: {},
-        error: "Multi-step movement: every step must be marked 'jumps over pieces'.",
-      };
-    }
-    if (s.distance === "unlimited") {
-      return {
-        moveSpec: {},
-        error: "Multi-step movement: unlimited distance is only allowed on a single step.",
-      };
-    }
-  }
+  // --- multi-step: enumerate endpoints, each with what has to be free on the way there ---
+  if (steps.some((s) => s.distance === "unlimited"))
+    return { moveSpec: {}, error: "Multi-step movement: unlimited distance is only allowed on a single step." };
 
-  // DFS enumerate. Track endpoint (dr,dc) and the previous direction unit.
-  const endpoints = new Map<string, Offset>();
+  const endpoints = new Map<string, Leap>();
 
-  function walk(stepIdx: number, dr: number, dc: number, prev: Offset | null) {
+  function walk(stepIdx: number, at: Offset, prev: Offset | null, via: Offset[]) {
     if (stepIdx === steps.length) {
-      if (dr === 0 && dc === 0) return; // ignore zero-net moves
-      endpoints.set(offsetKey({ dr, dc }), { dr, dc });
+      if (at.dr === 0 && at.dc === 0) return; // ignore zero-net moves
+      // The last square is where it lands, so only the ones before it have to be free. It has left its own.
+      const free = dedupeOffsets(via).filter((o) => offsetKey(o) !== offsetKey(at));
+      const key = [at, ...free].map(offsetKey).join(";");
+      endpoints.set(key, { ...at, ...(free.length ? { via: free } : {}) });
       return;
     }
     const step = steps[stepIdx];
-    const dist = step.distance as number;
-    const dirSpec = step.direction;
-    let dirs: Offset[];
-    if (dirSpec.kind === "absolute") {
-      dirs = absDirOffsets(dirSpec.dir);
-    } else {
-      if (!prev) return;
-      dirs = relDirOffsets(prev, dirSpec.rel);
-    }
+    const dirs = step.direction.kind === "absolute" ? absDirOffsets(step.direction.dir) : prev ? relDirOffsets(prev, step.direction.rel) : [];
     for (const d of dirs) {
-      walk(stepIdx + 1, dr + d.dr * dist, dc + d.dc * dist, d);
+      const passed = step.jumps ? [] : Array.from({ length: step.distance as number }, (_, i) => ({ dr: at.dr + d.dr * (i + 1), dc: at.dc + d.dc * (i + 1) }));
+      walk(stepIdx + 1, { dr: at.dr + d.dr * (step.distance as number), dc: at.dc + d.dc * (step.distance as number) }, d, [...via, ...passed]);
     }
   }
 
-  walk(0, 0, 0, null);
+  walk(0, { dr: 0, dc: 0 }, null, []);
   if (endpoints.size === 0) {
     return { moveSpec: {}, error: "Movement produced no reachable squares." };
   }
-  const moveSpec: MovementSpec = { leaps: Array.from(endpoints.values()) };
+  const all = [...endpoints.values()];
+  // One that gets there over anything needs no other way there.
+  const moveSpec: MovementSpec = { leaps: all.filter((l) => !l.via || !all.some((x) => !x.via && offsetKey(x) === offsetKey(l))) };
   return lastCaptures ? { moveSpec } : { moveSpec, captureSpec: {} };
 }
 

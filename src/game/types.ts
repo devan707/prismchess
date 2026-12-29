@@ -55,14 +55,23 @@ export interface Offset {
 export interface Leap extends Offset {
   /** Only when a piece stands on one of the squares it passes. */
   over?: true;
+  /** Squares on its way that have to be free, counted from where it starts. */
+  via?: Offset[];
 }
 
 export interface SlideDir extends Offset {
   /** Max steps. Undefined / 0 = unlimited. */
   max?: number;
-  /** Lands only on the last of its `max` squares, and only when the ones before it are empty. */
+  /** Lands only on the last of its `max` squares, and only when the ones before it are empty. With a
+   *  hop, that is where it lands and the piece it hops over may stand anywhere on the way. */
   exact?: boolean;
+  /** Goes only over the first piece in its way: to the square right behind it, on from there as far as
+   *  it likes, or right behind an enemy that it takes by jumping over it. */
+  hop?: Hop;
+  /** Only over a piece of its own side, or of the other. */
+  whose?: "mine" | "foes";
 }
+export type Hop = "behind" | "past" | "take";
 
 export interface MovementSpec {
   slides?: SlideDir[];
@@ -155,7 +164,9 @@ export type MoveKind =
   | "powerFire" | "volley"
   /** Turns into something by choice, and turns what it takes instead of going there. */
   | "powerBecome" | "bite"
-  | "teamCastle" | "teamThrow";
+  | "teamCastle" | "teamThrow"
+  /** Lands behind the enemy it takes, which stood on `epCapture`. */
+  | "jumpTake";
 
 export interface Move {
   /** Null only for drops. */
@@ -166,7 +177,7 @@ export interface Move {
   kind?: MoveKind;
   /** Pawn promotion target id (must be canBePromoted). */
   promotion?: PieceId;
-  /** En-passant captured pawn square. */
+  /** Where the taken piece stood, when that isn't `to`: in passing, or jumped over. */
   epCapture?: Square;
   /** Drop piece id (drops only). */
   dropPieceId?: PieceId;

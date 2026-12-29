@@ -11,7 +11,7 @@
  * to `moves.ts`. As a second guard, `think.ts` only ever returns a move that
  * `allLegalMoves` also lists.
  */
-import type { Color, GameState, Move, MoveKind, MovementSpec, PieceDef, PieceId } from "../types";
+import type { Color, GameState, Hop, Leap, Move, MoveKind, MovementSpec, PieceDef, PieceId } from "../types";
 import { compileOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import {
@@ -43,20 +43,24 @@ export const K_NORMAL = 0,
   K_PROMO = 17,
   K_BITE = 18,
   K_VOLLEY = 19,
+  /** Lands behind what it takes. What it turns into, if anything, stands in the aux: 1 more than the
+   *  type, with JUMP_SHAPE when that is because of what it took. */
+  K_JUMP = 20,
   // From here on they are uses of an ability with a button. Which one it is stands in the aux.
-  K_PTAKE = 20,
-  K_PRETURN = 21,
-  K_PSUMMON = 22,
-  K_PSWAP = 23,
-  K_PTURN = 24,
-  K_PTELEPORT = 25,
-  K_PFREEZE = 26,
-  K_PSHIELD = 27,
-  K_PBLAST = 28,
-  K_PFIRE = 29,
-  K_PBECOME = 30,
-  K_TCASTLE = 31,
-  K_TTHROW = 32;
+  K_PTAKE = 21,
+  K_PRETURN = 22,
+  K_PSUMMON = 23,
+  K_PSWAP = 24,
+  K_PTURN = 25,
+  K_PTELEPORT = 26,
+  K_PFREEZE = 27,
+  K_PSHIELD = 28,
+  K_PBLAST = 29,
+  K_PFIRE = 30,
+  K_PBECOME = 31,
+  K_TCASTLE = 32,
+  K_TTHROW = 33;
+const JUMP_SHAPE = 64;
 /** Puts a piece on the board that wasn't there. Its type is in the move's aux. */
 export const kindBrings = (kind: number) => kind === K_PRETURN || kind === K_PSUMMON;
 
@@ -81,6 +85,7 @@ const KIND_NAME: (MoveKind | undefined)[] = [
   undefined,
   "bite",
   "volley",
+  "jumpTake",
   "powerTake",
   "powerReturn",
   "powerSummon",
@@ -158,6 +163,16 @@ const SPECIAL: Record<string, number> = {
 /** The rulebook ties these behaviours to a fixed id, so a copy under another id isn't supported here. */
 const FIXED_ID: Record<number, string> = { [S_JUGG]: "J", [S_SHADOW]: "E", [S_TWIN]: "V" };
 
+/** One way over a piece, as `Hop` in types.ts. */
+interface Over {
+  /** The squares in order, as far as it goes. */
+  sq: Int16Array;
+  hop: Hop;
+  /** 0 over any piece, 1 over its own side's, 2 over the other's. */
+  who: number;
+  /** It lands only on the last one. */
+  exact: boolean;
+}
 interface Pattern {
   /** Per square: leap targets. */
   leaps: Int16Array[];
@@ -167,6 +182,8 @@ interface Pattern {
   rays: Int16Array[][];
   /** Per square: like rays, for a move that has to go all the way. Only the last square counts. */
   paths: Int16Array[][];
+  /** Per square: ways that go over the first piece on them. */
+  overs: Over[][];
   move: boolean;
   capture: boolean;
   /** Only while nothing has ever moved from or to this square. */
@@ -227,6 +244,8 @@ export interface PieceType {
   brings: boolean;
   /** Its patterns may overlap. */
   multi: boolean;
+  /** One of them goes over the first piece in its way. */
+  overs: boolean;
   value: number;
 }
 
@@ -514,13 +533,14 @@ export class Rules {
     const leaps: Int16Array[] = [],
       hops: Int16Array[][] = [],
       rays: Int16Array[][] = [],
-      paths: Int16Array[][] = [];
+      paths: Int16Array[][] = [],
+      overs: Over[][] = [];
     const full = Math.max(this.rows, this.cols);
     for (let s = 0; s < this.N; s++) {
       leaps.push(
         this.offsets(
           s,
-          (spec.leaps ?? []).filter((l) => !l.over).map((l) => [l.dr, l.dc]),
+          (spec.leaps ?? []).filter((l) => !l.over && !l.via).map((l) => [l.dr, l.dc]),
         ),
       );
       hops.push(
@@ -533,16 +553,28 @@ export class Rules {
       );
       rays.push(
         (spec.slides ?? [])
-          .filter((d) => !d.exact)
+          .filter((d) => !d.exact && !d.hop)
           .map((d) => this.ray(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full))
           .filter((x) => x.length > 0),
       );
-      paths.push(
-        (spec.slides ?? []).flatMap((d) => {
-          if (!d.exact) return [];
+      paths.push([
+        ...(spec.slides ?? []).flatMap((d) => {
+          if (!d.exact || d.hop) return [];
           const path = this.ray(s, d.dr, d.dc, d.max!);
           // Shorter when it leaves the board before it gets there.
           return path.length === d.max ? [path] : [];
+        }),
+        ...(spec.leaps ?? []).flatMap((l) => {
+          if (!l.via) return [];
+          const all = [...l.via, l].map((o): [number, number] => [o.dr, o.dc]), path = this.offsets(s, all);
+          return path.length === all.length ? [path] : [];
+        }),
+      ]);
+      overs.push(
+        (spec.slides ?? []).flatMap((d) => {
+          if (!d.hop) return [];
+          const sq = this.ray(s, d.dr, d.dc, d.max && d.max > 0 ? d.max : full);
+          return sq.length > 1 && !(d.exact && sq.length < d.max!) ? [{ sq, hop: d.hop, who: !d.whose ? 0 : d.whose === "mine" ? 1 : 2, exact: !!d.exact }] : [];
         }),
       );
     }
@@ -551,6 +583,7 @@ export class Rules {
       hops,
       rays,
       paths,
+      overs,
       move: true,
       capture: true,
       startOnly: false,
@@ -609,7 +642,7 @@ export class Rules {
         right = o.dc * dir;
       return this.wide ? { ...o, dr: -right, dc: ahead } : { ...o, dr: ahead, dc: right };
     };
-    return { ...spec, leaps: spec.leaps?.map(turn), slides: spec.slides?.map(turn) };
+    return { ...spec, leaps: spec.leaps?.map((l: Leap) => (l.via ? { ...turn(l), via: l.via.map(turn) } : turn(l))), slides: spec.slides?.map(turn) };
   }
 
   private addType(id: PieceId, def: PieceDef | undefined): void {
@@ -655,6 +688,7 @@ export class Rules {
       wall: !!def.immobile && def.falls !== "any",
       brings: canBeBrought(def),
       multi: false,
+      overs: false,
       // The search weighs the power by itself, since it can be ready or used up.
       value: Math.round(getPiecePoints(id, def.power || def.abilities ? { ...def, power: undefined, abilities: def.abilities?.filter((p) => !isAction(p) || isSteady(p)) } : def) * 100),
     };
@@ -665,12 +699,15 @@ export class Rules {
       const white = this.patternsFor(def, 0);
       t.patterns = [white, def.facesForward ? this.patternsFor(def, 1) : white];
     }
+    t.overs = t.patterns[0].some((p) => p.overs.some((x) => x.length > 0)) || t.patterns[1].some((p) => p.overs.some((x) => x.length > 0));
     // A pawn can throw or shoot as well, such as the Snowman.
     if (generic || special === S_PAWN || special === S_SHIFTER) {
       const shots = this.shotsFor(def, 0);
       if (shots) t.shots = [shots, def.facesForward ? this.shotsFor(def, 1)! : shots];
     }
-    t.multi = t.patterns[0].length > 1 && t.patterns[0][0].isOption;
+    // Two ways round to the same square are one move.
+    const round = def.options?.some((o) => o.steps.length > 1 && o.steps.some((s) => !s.jumps));
+    t.multi = !!t.patterns[0][0]?.isOption && (t.patterns[0].length > 1 || !!round);
     this.buildHits(t);
   }
 
@@ -772,11 +809,11 @@ export class Rules {
                 sides = col < 0 ? BOTH : [col];
               leap(
                 s,
-                (spec.leaps ?? []).filter((l) => !l.over).map((l) => [l.dr, l.dc]),
+                (spec.leaps ?? []).filter((l) => !l.over && !l.via).map((l) => [l.dr, l.dc]),
                 sides,
               );
-              if (spec.leaps?.some((l) => l.over)) t.slow = true;
-              for (const d of spec.slides ?? [])
+              if (spec.leaps?.some((l) => l.over || l.via) || spec.slides?.some((d) => d.hop)) t.slow = true;
+              for (const d of (spec.slides ?? []).filter((d) => !d.hop))
                 slide(
                   s,
                   d.dr,
@@ -1299,8 +1336,9 @@ export class Position {
     if (this.auraList.length && kind !== K_DROP && T.flips && !(this.aura[from] & (1 << us))) {
       // What the Prism stops isn't check, so it can't take a king either.
       const royal = (s: number) => bd[s] !== 0 && (bd[s] & 1) === them && types[typeOf(bd[s])].royal;
+      const hit = kind === K_JUMP ? to - this.unit(from, to) : to;
       const linked = T.special === S_SHADOW || T.special === S_TWIN;
-      if ((royal(to) || (linked && royal(this.mirror(to)))) && this.crosses(from, to, us)) {
+      if ((royal(hit) || (linked && royal(this.mirror(to)))) && this.crosses(from, hit, us)) {
         this.undoTo(base);
         return false;
       }
@@ -1524,6 +1562,15 @@ export class Position {
         this.set(p + d, piece & 1023);
         break;
       }
+      case K_JUMP: {
+        const cs = to - this.unit(from, to);
+        fell.push(cs, bd[cs]);
+        this.takeVictim(cs, bd[cs], true);
+        this.set(from, 0);
+        this.set(cs, 0);
+        this.set(to, aux ? codeOf((aux & 63) - 1, us) | (piece & SHIELD_BITS) : piece);
+        break;
+      }
       case K_EP: {
         const cs = this.epVictim(from, to);
         fell.push(cs, bd[cs]);
@@ -1595,12 +1642,12 @@ export class Position {
     }
 
     const prism = this.auraList.length > 0;
-    this.changed = kind === K_SHOOT && aux > 0;
+    this.changed = (kind === K_SHOOT || kind === K_JUMP) && aux > 0;
     if (T.follows && flip && this.pending < 0 && kind !== K_DROP) {
       const use = this.followUp(m, piece, fell.length > 0 || kind === K_BITE);
       if (use) {
         flip = false;
-        newPending = kind === K_NORMAL ? to : from;
+        newPending = kind === K_NORMAL || kind === K_JUMP ? to : from;
         newHalf = use;
         newEp = this.ep;
       }
@@ -1715,10 +1762,10 @@ export class Position {
       // Used before the move, it rests from the end of this turn on.
       const next = over || used < 0 ? used : used + 1;
       if (waitIn(bd[s], use) !== (next & GONE)) this.setWait(s, use, next);
-    } else if (kind === K_DROP || kind === K_PROMO || kind === K_SHAPE || kind === K_PBECOME || kind === K_SHOOT) {
+    } else if (kind === K_DROP || kind === K_PROMO || kind === K_SHAPE || kind === K_PBECOME || kind === K_SHOOT || kind === K_JUMP) {
       const s = kind === K_SHOOT ? from : to;
       // A shot changes the piece only when it turns into something by it. Then it has nothing yet.
-      if (kind === K_SHOOT && !this.changed) return;
+      if ((kind === K_SHOOT || kind === K_JUMP) && !this.changed) return;
       const want = this.fresh(bd[s] & (1023 | RAISED | FROZEN_BITS | SHIELD_BITS));
       if (want !== bd[s]) this.mark(s, want);
     }
@@ -1729,7 +1776,7 @@ export class Position {
    *  somewhere, or 2 more than the place of an ability. */
   private followUp(m: number, piece: number, took: boolean): number {
     const kind = mvKind(m),
-      went = kind === K_NORMAL,
+      went = kind === K_NORMAL || kind === K_JUMP,
       us = piece & 1;
     if (!went && kind !== K_PFIRE && kind !== K_SHOOT && kind !== K_VOLLEY && kind !== K_BITE) return 0;
     const from = mvFrom(m),
@@ -2028,6 +2075,7 @@ export class Position {
             }
           for (const path of pt.paths[from])
             if (path[path.length - 1] === s && this.clear(path, code & 1)) return true;
+          for (const o of pt.overs[from]) if (this.jumpsAt(o, s, code & 1)) return true;
         }
         if (T.hand)
           for (const [dr, dc] of KING8) {
@@ -2038,6 +2086,31 @@ export class Position {
         return false;
       }
     }
+  }
+
+  /** The place in its squares behind the piece it goes over, or 0 when there's none it can go over. */
+  private behind(o: Over, us: number): number {
+    const { sq } = o;
+    for (let i = 0; i < sq.length - 1; i++) {
+      const t = this.bd[sq[i]];
+      if (this.past(sq[i], us)) continue;
+      return o.who && (o.who === 1) !== ((t & 1) === us) ? 0 : i + 1;
+    }
+    return 0;
+  }
+  /** Whether a way over a piece takes on `s`. */
+  private jumpsAt(o: Over, s: number, us: number): boolean {
+    const { sq } = o;
+    let i = this.behind(o, us);
+    if (!i) return false;
+    if (o.hop === "take") return sq[i - 1] === s && !this.bd[sq[i]] && (!o.exact || i + 1 === sq.length);
+    for (; i < sq.length; i++) {
+      const open = this.R.hasDoor && this.bd[sq[i]] !== 0 && this.open(this.bd[sq[i]], us);
+      if (open && o.hop === "past") continue;
+      if (sq[i] === s) return !o.exact || i + 1 === sq.length;
+      if (o.hop !== "past" || this.bd[sq[i]]) return false;
+    }
+    return false;
   }
 
   /** Whether an attack that never rests reaches a king on `s`. */
@@ -2255,6 +2328,7 @@ export class Position {
     )
       return 0;
     if (kind === K_EP) return this.bd[this.epVictim(from, to)];
+    if (kind === K_JUMP) return this.bd[to - this.unit(from, to)];
     if (kind === K_JSHIFT || kind === K_JCHARGE) return m >> 22;
     if (kind === K_SHADOW || kind === K_TWIN) {
       const p = this.mirror(from),
@@ -2811,6 +2885,27 @@ export class Position {
           n = this.add(out, n, start, multi, s | (q << 8));
       }
     }
+    if (T.overs) for (let k = 0; k < pats.length; k++) {
+      const pt = pats[k];
+      if ((pt.startOnly && this.touched[s]) || (loud && !pt.capture)) continue;
+      const quiet = pt.move && !loud, far = loud && pt.move && T.turns !== null;
+      for (const o of pt.overs[s]) {
+        const { sq, hop } = o;
+        let i = this.behind(o, us);
+        if (!i) continue;
+        if (hop === "take") {
+          const t = bd[sq[i - 1]];
+          if (!bd[sq[i]] && (!o.exact || i + 1 === sq.length) && (t & 1) !== us && this.takes(pt, T, s, sq[i - 1], t, us, loud)) n = this.add(out, n, start, multi, mk(s, sq[i], K_JUMP));
+          continue;
+        }
+        for (; i < sq.length; i++) {
+          const q = sq[i], t = bd[q];
+          if (t && this.R.hasDoor && this.open(t, us)) { if (hop === "past") continue; break; }
+          if ((!o.exact || i + 1 === sq.length) && (t === 0 ? quiet || (far && this.R.farSide(q, us)) : this.takes(pt, T, s, q, t, us, loud))) n = this.add(out, n, start, multi, s | (q << 8));
+          if (t || hop !== "past") break;
+        }
+      }
+    }
     if (T.turns || T.bite !== null || T.grow) n = this.become(s, T, us, out, start, n);
     if (stepsOnly) return n;
     n = this.genShots(s, T, us, out, n);
@@ -2831,8 +2926,17 @@ export class Position {
   private become(s: number, T: PieceType, us: number, out: Int32Array, start: number, n: number): number {
     for (let i = start, end = n; i < end; i++) {
       const to = (out[i] >> 8) & 255,
-        t = this.bd[to],
+        over = mvKind(out[i]) === K_JUMP,
+        t = this.bd[over ? to - this.unit(s, to) : to],
         took = t !== 0 && (t & 1) !== us;
+      if (over) {
+        const far = !!T.turns && this.R.farSide(to, us), into = far ? T.turns! : T.grow ? this.grows(T, to, t, us) : [];
+        for (let j = 0; j < into.length; j++) {
+          const m = mk(s, to, K_JUMP, (into[j] + 1) | (far ? 0 : JUMP_SHAPE));
+          if (j) out[n++] = m; else out[i] = m;
+        }
+        continue;
+      }
       const bite = took ? this.bites(T, to, t, us) : -1;
       if (bite >= 0) out[i] = mk(s, to, K_BITE, bite);
       else if (T.turns && this.R.farSide(to, us)) {
@@ -2963,10 +3067,11 @@ export function moveKeyOf(x: Move, R: Rules): string {
 export function coreKey(m: number, R: Rules): string {
   const kind = mvKind(m),
     aux = mvAux(m),
-    type = R.types[mvType(m)]?.id;
+    type = R.types[mvType(m) - (kind === K_JUMP ? 1 : 0)]?.id,
+    jump = kind === K_JUMP && aux ? (aux & JUMP_SHAPE ? "shape" : "far") : "";
   const uses = kind >= K_PTAKE || kind === K_VOLLEY;
-  return `${mvFrom(m)}>${mvTo(m)}:${KIND_NAME[kind] ?? ""}:${kind === K_PROMO || kind === K_PBECOME ? type : ""}:${
-    kind === K_SHAPE ? type : kind === K_SHOOT && aux ? R.types[aux - 1].id : ""
+  return `${mvFrom(m)}>${mvTo(m)}:${KIND_NAME[kind] ?? ""}:${kind === K_PROMO || kind === K_PBECOME || jump === "far" ? type : ""}:${
+    kind === K_SHAPE || jump === "shape" ? type : kind === K_SHOOT && aux ? R.types[aux - 1].id : ""
   }:${kind === K_DROP || kind === K_BITE || kindBrings(kind) ? type : ""}:${(uses && mvUse(m)) || ""}`;
 }
 export function colorIndex(c: Color): number {

@@ -8,13 +8,13 @@
  * the board after a move, whose turn it is, and check. Run it after any change
  * to `moves.ts`; it prints the first differences it finds and exits 1.
  */
-import type { Design, GameState, Move, PieceDef, PieceId } from "../types";
+import type { Design, GameState, Hop, Move, PieceDef, PieceId } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
 import { applyMove, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
 import { ALL_BUILTIN_IDS } from "../pieces";
 import { MAX_SIDE } from "../squares";
-import type { MoveOption } from "../customMovement";
+import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
 import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
@@ -46,7 +46,22 @@ const hop = (dir: "N" | "any-diag" | "any-orth", distance: number, more: Partial
   steps: [{ direction: { kind: "absolute", dir }, distance, jumps: true, over: true, captures: true }],
   ...more,
 });
+/** Goes over the first piece in its way. */
+const over = (hop: Hop, dir: StepDirAbs, distance: number | "unlimited", more: Partial<MoveStep> = {}, kind: MoveOption["kind"] = "move-or-capture"): MoveOption => ({
+  kind, condition: "none", steps: [{ direction: { kind: "absolute", dir }, distance, jumps: false, captures: true, hop, ...more }],
+});
+/** Two steps with nothing in the way, or only at the turn. */
+const lame = (a: StepDirAbs, n: number, m: number, jumpsSecond = false): MoveOption => ({
+  kind: "move-or-capture", condition: "none", steps: [
+    { direction: { kind: "absolute", dir: a }, distance: n, jumps: false, captures: true },
+    { direction: { kind: "relative", rel: "any-perp" }, distance: m, jumps: jumpsSecond, captures: true },
+  ],
+});
 const BASE_PIECES: PieceDef[] = [
+  { id: "u:grass", name: "Grasshopper", glyph: "g", options: [over("behind", "any-8", "unlimited"), over("past", "N", 4, { whose: "mine" }, "move-only")] },
+  { id: "u:cannon", name: "Cannon", glyph: "c", options: [exactly("any-orth", 1, { kind: "move-only" }), over("past", "any-orth", "unlimited", {}, "capture-only"), over("past", "any-diag", 3, { exact: true, whose: "foes" })] },
+  { id: "u:checker", name: "Checker", glyph: "k", options: [over("take", "any-diag", 2), over("take", "any-orth", "unlimited"), over("take", "N", 3, { exact: true }), exactly("any-diag", 1, { kind: "move-only" })] },
+  { id: "u:horse", name: "Horse", glyph: "h", options: [lame("any-orth", 1, 1), lame("any-orth", 2, 1, true), lame("any-diag", 1, 2)] },
   {
     id: "u:zebra",
     name: "Zebra",
@@ -460,7 +475,7 @@ if (import.meta.main) {
           c = got.get(moveKeyOf(m, R));
         if (c === undefined) continue;
         applied++;
-        if (isPowerMove(m) || m.kind === "bite" || m.kind === "volley") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
+        if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "bite" || m.kind === "volley") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
         for (const k of ["mate", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
         const next = applyMoveToState(s, m);
         if (next.pendingUse !== undefined) used.halfway = (used.halfway ?? 0) + 1;
