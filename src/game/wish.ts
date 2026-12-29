@@ -86,7 +86,8 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   const theirs = new Set(was.flatMap((l) => ["who", "into", "what"].flatMap((p) => l.v[p]?.split(",") ?? [])).filter((id) => id.startsWith("u:")).concat([...also.values()]));
   const r = raw as { look?: unknown; draw?: unknown; fx?: unknown; structure?: unknown; lines?: unknown; name?: unknown; missing?: unknown; parts?: unknown; asks?: unknown } | null;
   if (!r || typeof r !== "object" || !Array.isArray(r.lines)) return null;
-  const structure = r.structure === true;
+  // Something that only does what characters do isn't a structure, whatever he calls it.
+  const kinds = r.lines.map((l) => (l as { k?: unknown } | null)?.k), structure = r.structure === true && !(kinds.some((k) => isWay({ k } as Line) || (ABILITY_KINDS as unknown[]).includes(k)) && !kinds.some((k) => (STRUCTURE_KINDS as unknown[]).includes(k)));
   const read = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x): Line[] => {
     const l = x as { k?: unknown; v?: unknown; steps?: unknown };
     if (l?.k === "path") return [pathLine(l.v as Record<string, unknown>, l.steps)].filter((x) => x !== null);
@@ -124,7 +125,7 @@ function whole(lines: Line[], structure: boolean): Line[] {
     const does = lines.filter(isAbility).slice(0, 1);
     return does.length ? [...does, lines.find((l) => l.k === "stand") ?? line("stand"), lines.find((l) => l.k === "fall") ?? line("fall", does[0].k === "flip" ? { how: "never" } : {})] : [];
   }
-  const ways = lines.filter(isWay).slice(0, MAX_WAYS);
+  const ways = lines.filter(isWay).filter((l, i, all) => all.findIndex((x) => JSON.stringify([x.k, x.v, x.steps]) === JSON.stringify([l.k, l.v, l.steps])) === i).slice(0, MAX_WAYS);
   return [...(ways.length ? ways : START_WAYS.K), ...lines.filter(isAbility).slice(0, MAX_ABILITIES)];
 }
 

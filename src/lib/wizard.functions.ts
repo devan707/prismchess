@@ -40,11 +40,12 @@ Rules:
 - What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". "It demotes to a pawn upon capture" is {"k":"change","v":{"when":"cap","who":"self","into":"P"}}. The piece it took changes, "who" is "taken", only when they say so, or when it infects or converts.
 - To bring back, revive or resurrect is "from" "lost". To summon, spawn or build is "from" "new".
 - Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares for each other way: fwd, back, diag.
+- "It moves 3 times, 2 squares each" is one path with 3 steps: {"k":"path","v":{"does":"both","when":"any"},"steps":[{"dir":"all","far":2},{"dir":"all","far":2},{"dir":"all","far":2}]}.
 - "Any piece" to become or to put down is ${ANY_PIECE}. "Any normal piece except a queen" is R,B,N,P.
 - "far" of an ability is how far away it works: the square it teleports to, the enemy it freezes, the square a new piece lands on. "A 2 by 2 radius" is "1-2". Teleporting moves the piece itself, never another one. "Go to any square on the board" is teleporting with "far" "anywhere".
 - When it's taken it can leave one piece behind, not two.
 - To have copies that can make copies too, set "with" to "yes".
-- No sentence can: blow up when it's taken, push, pull or bring an enemy to another square, copy what the opponent just did, move only every other turn, be safe from the front or from one side, jump over only its own pieces, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
+- No sentence can: blow up when it's taken, push, pull or bring an enemy to another square, copy what the opponent just did, move only every other turn, be safe from the front or from one side, jump over only its own pieces, take a piece it jumps over, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
 - A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
 - They want a new look but don't say which: pick one that suits the piece.
 - A clear wish needs no "asks". A wish that says little, such as "a bird", gets a fitting piece at once and two or three "asks" with answers that suit it.
