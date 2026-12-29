@@ -13,10 +13,11 @@ import { MoreShards } from "@/components/levels/MoreShards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { beforeDrawing, changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
-import { drawnAs, drawnChoices, FIRST_LOOK, HUES, STYLES, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
+import { drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
 import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
 import { inChest, SHARDS, type Chest } from "@/lib/shards";
 import { Shards } from "@/components/levels/Shards";
+import { NotWhatIMeant } from "./NotWhatIMeant";
 import { SHORT, ShardsLeft } from "./ShardsLeft";
 import { usePaidDrawing } from "./usePaidDrawing";
 
@@ -104,7 +105,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), before = useServerFn(beforeDrawing), change = useServerFn(changeDrawing);
   const [text, setText] = useState(words || about.name.trim());
   const [look, setLook] = useState<DrawingLook>(FIRST_LOOK);
-  /** The one they tapped. */
+  /** The one they tapped. With a Black one it goes by that, because a White one can have two of those. */
   const [mine, setMine] = useState<string | null>(null);
   const [wish, setWish] = useState("");
   /** What he asks when he can't tell what it looks like. */
@@ -112,16 +113,18 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   const [thinking, setThinking] = useState(false);
   /** There are pictures, and they want two new ones. */
   const [again, setAgain] = useState(false);
+  /** They're saying what's wrong with the last one. */
+  const [wrong, setWrong] = useState(false);
   const top = useRef<HTMLElement>(null);
   const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [source, setSource] = useState<{ white: HTMLCanvasElement; black?: HTMLCanvasElement } | null>(null);
   const choices = useMemo(() => drawnChoices(made), [made]);
-  const picked = choices.find((c) => c.url === mine);
+  const picked = choices.find((c) => (c.black ?? c.url) === mine);
   /** It's a White one, and there's no Black one yet. */
   const alone = !!picked && !picked.black && drawnAs(picked.url) === "white";
   const none = !!chest && inChest(chest) < SHARDS.drawing;
 
-  const make = usePaidDrawing({ keep: piece, onMade, onBusy, onChest, onAccount: () => onAccount(text.trim()) });
+  const { redraw, pay, free } = usePaidDrawing({ keep: piece, onMade, onBusy, onChest, onAccount: () => onAccount(text.trim()) });
   const called = about.name.trim(), wait = busy || thinking;
   const thePiece = () => ({ name: called.slice(0, 60), wish: about.wish?.trim().slice(0, 400) });
   /** `sure`: he asked already, or they'd rather he just draws. */
@@ -134,7 +137,8 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
       if (ask) return setQuestion(ask);
     }
     toTop();
-    if (await make((id) => draw({ data: { text: words, id, ...look, piece: thePiece() } }))) { setMine(null); setQuestion(null); setAgain(false); toTop(); }
+    const job = { is: "piece" as const, text: words, look, piece: thePiece() };
+    if (await pay(job, (id) => draw({ data: { text: words, id, ...look, piece: job.piece } }))) { setMine(null); setQuestion(null); setAgain(false); toTop(); }
   };
   /** Their answer says what it is, and whatever they had said about it stays. */
   const answer = (a: string) => {
@@ -153,15 +157,30 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   /** The same figure for Black. The White one is kept with it. */
   const goBlack = async () => {
     if (busy || none || !picked) return;
-    const got = await make((id) => black({ data: { white: picked.url, id } }), [picked.url]);
-    if (got) void take(picked.url, got[0]);
+    const got = await pay({ is: "black", of: sealOf(picked.url) ?? "" }, (id) => black({ data: { white: picked.url, id } }), [picked.url]);
+    if (got) { setMine(got[0]); void take(picked.url, got[0]); }
   };
   /** The same one with something different about it. It's picked right away, and the one before stays. */
   const goChange = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || none || !picked || wish.trim().length < 2) return;
-    const got = await make((id) => change({ data: { picture: picked.url, text: wish.trim(), id } }), [picked.url, ...(picked.black ? [picked.black] : [])]);
+    const text = wish.trim();
+    const got = await pay({ is: "change", text, of: sealOf(picked.url) ?? "" }, (id) => change({ data: { picture: picked.url, text, id } }), [picked.url, ...(picked.black ? [picked.black] : [])]);
     if (got) { setMine(got[0]); setWish(""); toTop(); }
+  };
+  /** The last one once more for free, made from the same picture as before. Without that picture he can't. */
+  const job = redraw?.job, from = job && "of" in job ? made.find((u) => sealOf(u) === job.of) : undefined;
+  const canAgain = job?.is === "piece" || !!from, saying = wrong && canAgain;
+  const goAgain = async (what: string) => {
+    if (busy || !job || !redraw) return;
+    const more = { id: redraw.id, again: { id: redraw.id, wrong: what } };
+    toTop();
+    const got = job.is === "piece" ? await free(() => draw({ data: { text: job.text, ...job.look, piece: job.piece, ...more } }))
+      : !from ? null
+      : job.is === "black" ? await free(() => black({ data: { white: from, ...more } }), [from])
+      : job.is === "change" ? await free(() => change({ data: { picture: from, text: job.text, ...more } }), [from])
+      : null;
+    if (got) { setMine(job.is === "piece" ? null : got[0]); setWrong(false); toTop(); }
   };
 
   return (
@@ -181,7 +200,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
       {choices.length > 0 && !busy && (
         <div className="grid grid-cols-2 gap-2">
           {choices.map(({ url, black: twin }, i) => (
-            <button key={url.slice(0, 160) + i} type="button" aria-pressed={mine === url} onClick={() => setMine(mine === url ? null : url)}
+            <button key={url.slice(0, 160) + i} type="button" aria-pressed={mine === (twin ?? url)} onClick={() => { setMine(mine === (twin ?? url) ? null : twin ?? url); setWrong(false); }}
               aria-label={`Picture ${i + 1}${twin ? ", White and Black" : ""}`} className="pick aspect-square p-2">
               <span className="flex size-full items-center justify-center rounded-sm bg-piece-tile p-2">
                 <span className={twin ? "w-[62%] shrink-0" : "contents"}><Cut url={url} /></span>
@@ -191,7 +210,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
           ))}
         </div>
       )}
-      {picked && !busy && (
+      {picked && !busy && !saying && (
         <div className="space-y-2">
           {alone ? (
             <>
@@ -212,7 +231,12 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
           </form>
         </div>
       )}
-      {choices.length > 0 && !again && !busy && <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { setMine(null); setAgain(true); }}>Draw two new ones</button>}
+      {choices.length > 0 && !again && (
+        <div className={busy ? "hidden" : "flex flex-wrap justify-center gap-x-6"}>
+          {canAgain && <NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="It's missing its wings" />}
+          {!saying && <button type="button" className="act underline underline-offset-4" onClick={() => { setMine(null); setAgain(true); }}>Draw two new ones</button>}
+        </div>
+      )}
       {(!choices.length || again) && !busy && (
         <form onSubmit={(e) => { e.preventDefault(); void go(text.trim(), !!question); }} className="space-y-3">
           <div className="space-y-1.5">
