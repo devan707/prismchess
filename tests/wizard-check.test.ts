@@ -45,7 +45,7 @@ describe("he looks at what he made", () => {
     const c = him([{ lines: [KING, PORT], say: "It teleports now." }, { lines: [KING], parts: [[BALL, "nothing"]], say: "Only abilities rest." }]);
     expect((await makePiece({ text: BALL }, c.ask, c.look))!.made.say).toBe("Only abilities rest.");
     const b = him([{ lines: [KING] }]);
-    expect((await makePiece({ text: "a slow king" }, b.ask, b.look))!.made.spell!.missing).toBeUndefined();
+    expect((await makePiece({ text: "a very slow king" }, b.ask, b.look))!.made.spell!.missing).toBeUndefined();
     expect([b.asked.length, b.looked.length]).toEqual([1, 1]);
   });
   test("what's still not there after that is said, whatever he claims", async () => {
@@ -74,6 +74,11 @@ describe("he looks at what he made", () => {
     const b = him([{ lines: [KING, PORT], fx: { capture: "chomp" }, parts: [["a chomp", "fx"], ["teleports", "lines"]] }]);
     await makePiece({ text: "teleports and a chomp", was }, b.ask, b.look);
     expect(b.looked[0]).toContain("It shows: capture chomp");
+  });
+  test("two or three words are too little to look over", async () => {
+    const a = him([{ lines: [KING] }], [{ wrong: [{ wish: "a ball", now: "x" }] }]);
+    expect((await makePiece({ text: "a ball" }, a.ask, a.look))!.made.spell!.missing).toBeUndefined();
+    expect(a.looked).toHaveLength(0);
   });
   test("a second try that breaks something else isn't better", async () => {
     const a = him([{ name: "One", lines: [KING] }, { name: "Two", lines: [QUEEN] }], [{ wrong: [{ wish: "red", now: "x" }] }, { wrong: [{ wish: "slow", now: "y" }] }]);

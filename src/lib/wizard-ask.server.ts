@@ -13,8 +13,9 @@ import type { NotCast } from "@/lib/wizard.functions";
 const PER_VISITOR = 10;
 /** Room for him to think of the answer. */
 const WAIT_MS = 25_000;
-/** Who does it. The second look is short, and knows only the wish and what came of it. */
-const HE = "google/gemini-3-flash-preview", LOOKS = "google/gemini-3-flash-preview", LOOK_WORDS = 400, LOOK_MS = 6_000;
+/** Who does it. The second look is a small one that thinks a little: it knows only the wish and what came
+ *  of it, and costs a twentieth of a cent at most. Its thoughts count as words too. */
+const HE = "google/gemini-3-flash-preview", LOOKS = "openai/gpt-6-luna", LOOK_WORDS = 2_000, LOOK_MS = 8_000;
 
 export type Asked<T> = { ok: true; made: T; chest?: Chest } | { ok: false; why?: NotCast; chest?: Chest };
 
@@ -41,10 +42,12 @@ export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) 
       back = () => shards<void>("return_community_shards", { _shards: SHARDS.ask });
     }
     const signal = AbortSignal.timeout(wait);
-    const call = async (model: string, system: string, prompt: string, most: number, temperature: number, until: AbortSignal) => {
+    const call = async (model: string, system: string, prompt: string, most: number, until: AbortSignal) => {
       const { text } = await generateText({
         model: createLovableAiGatewayProvider(key)(model),
-        system, prompt, maxOutputTokens: most, temperature,
+        system, prompt, maxOutputTokens: most,
+        // The ones that think take no temperature.
+        ...(model.startsWith("openai/") ? { providerOptions: { lovable: { reasoningEffort: "low" } } } : { temperature: 0.3 }),
         // Nobody waits long for a second try.
         maxRetries: 0, abortSignal: until,
       });
@@ -54,12 +57,12 @@ export async function askWizard<T>(system: string, make: (ask: Ask, look: Look) 
     const once: Ask = async (prompt) => {
       const may = await takeMakerAi("wizard");
       if (may !== "ok") throw new Resting(may === "day");
-      return call(HE, system, prompt, words, 0.3, signal);
+      return call(HE, system, prompt, words, signal);
     };
     // Now and then a bracket is missing in his answer. Then he's asked the same once more.
     const ask: Ask = (prompt) => once(prompt).catch((e) => { if (e instanceof SyntaxError) return once(prompt); throw e; });
     // A look costs next to nothing, there are two at most, and it never holds up the piece for long.
-    const look: Look = (rules, prompt) => call(LOOKS, rules, prompt, LOOK_WORDS, 0, AbortSignal.any([signal, AbortSignal.timeout(LOOK_MS)]));
+    const look: Look = (rules, prompt) => call(LOOKS, rules, prompt, LOOK_WORDS, AbortSignal.any([signal, AbortSignal.timeout(LOOK_MS)]));
     const got = await make(ask, look);
     if (!got) return await no();
     if (got.free) chest = (await back().catch(() => undefined)) || chest;

@@ -4,7 +4,7 @@ import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wis
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
-import { againAsk, doubts, gameInWords, lookedOver, pieceInWords, reader, readerAsk, wrongFrom } from "@/game/wish-check";
+import { againAsk, doubts, gameInWords, lookedOver, pieceInWords, reader, saysLittle, readerAsk, wrongFrom } from "@/game/wish-check";
 import { checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -44,7 +44,7 @@ export async function makePiece({ text, was, past = [] }: PieceWish, ask: Ask, l
   const parts = (answer as { parts?: unknown }).parts, looks = same(first) && !first.missing && !!(first.fx || first.look || first.draw) && Array.isArray(parts) && parts.length > 0 && parts.every((p) => Array.isArray(p) && /^(fx|look|draw|name)$/.test(String(p[1])));
   const kept: Spell & { told?: string } = back || looks || !look ? first : await lookedOver<Spell & { told?: string }>(first, {
     sure: (s) => doubts(text, s, was?.lines),
-    look: async (s) => wrongFrom(await look(reader("piece"), readerAsk(text, pieceInWords(s), { before: was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }))),
+    look: async (s) => (saysLittle(text) ? [] : wrongFrom(await look(reader("piece"), readerAsk(text, pieceInWords(s), { before: was && pieceInWords(was), missing: s.missing, shows: showsIn(s) })))),
     again: async (wrong) => {
       const second = await ask(againAsk(wish, answer, pieceInWords(first), wrong)), spell = checkSpell(second, was?.lines);
       return spell && { ...spell, told: sayFrom(second) };
@@ -76,7 +76,7 @@ export async function makeGame({ text, was, past }: GameWish, ask: Ask, look: Lo
   }
   if (typeof read === "string") return null;
   const first: GameSpell & { answer: unknown } = { ...read, answer };
-  const game = look ? await lookedOver(first, {
+  const game = look && !saysLittle(text) ? await lookedOver(first, {
     look: async (g) => wrongFrom(await look(reader("game"), readerAsk(text, gameInWords(g.design), { before: was && gameInWords(was.design), missing: g.missing }))),
     again: async (wrong) => {
       if (!tries) return null;
