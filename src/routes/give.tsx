@@ -37,7 +37,7 @@ function GivePage() {
   const { thanks } = Route.useSearch();
   return (
     <AppShell title={thanks ? "Thank you" : "Community chest"} back={thanks ? "/give" : "/more"} width="narrow"
-      actions={<><MyChest visitors={false} /><span className="hidden sm:contents"><NotificationsBell /></span><UserMenu /></>}>
+      actions={<><MyChest visitors={false} /><span className="hidden sm:contents"><NotificationsBell /><UserMenu /></span></>}>
       {thanks ? <ThankYou key={thanks} id={thanks} /> : <Give />}
     </AppShell>
   );
