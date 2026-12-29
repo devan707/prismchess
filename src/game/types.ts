@@ -217,6 +217,8 @@ export interface Move {
   rest?: number;
   /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
   mate?: { from: Square; to: Square };
+  /** The others that come along with it at the same time: see `matesOf`. */
+  mates?: { from: Square; to: Square }[];
   /** What a taken piece leaves behind. */
   leaves?: { square: Square; piece: Piece }[];
   /** Everything that went in a blast, the piece itself first. With an attack, what it hit besides

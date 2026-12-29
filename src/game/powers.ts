@@ -40,6 +40,10 @@ export interface Power {
   options?: MoveOption[];
   /** Summon and leave: one on each of the free squares beside it that `dir` names, all at once. */
   each?: true;
+  /** Along: everyone beside it comes, not only the first one that can. */
+  all?: true;
+  /** Along: one with no room on its own side gets off on the nearest free square beside where it lands. */
+  near?: true;
   /** Fire: which way, from the side of the piece: orth, diag, all, a `FireWay`, or a few directions with
    *  commas between, such as "N,E". "any" is anywhere on the board. */
   dir?: string;
@@ -404,6 +408,9 @@ export function fireDirs(dir: string | undefined): number[] | undefined {
 export function aroundPlaces(dir: string | undefined): number[] | undefined {
   return dir === "orth" ? [3, 2, 0, 1] : dir === "diag" ? [6, 7, 4, 5] : dir === "all" ? [3, 2, 0, 1, 6, 7, 4, 5] : fireDirs(dir);
 }
+/** For each of those eight places, all of them with the nearest first: where one that comes along looks for room. */
+const AT = [[0, 1], [0, -1], [-1, 0], [1, 0], [-1, 1], [-1, -1], [1, 1], [1, -1]];
+export const NEAREST: number[][] = AT.map(([f, s]) => AT.map(([g, t], i) => ({ i, d: (f - g) ** 2 + (s - t) ** 2 })).sort((a, b) => a.d - b.d || a.i - b.i).map((x) => x.i));
 const goodWays = (options: MoveOption[] | undefined) =>
   Array.isArray(options) && options.length > 0 && options.length <= 10 && options.every((o) => o?.condition === "none" && Array.isArray(o.steps) && o.steps.every((s) => s?.direction) && !compileOption(o).error);
 const WHENS = { take: 1, before: 1, after: 1 };

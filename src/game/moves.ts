@@ -4,7 +4,7 @@ import { counts, movesPer, otherSide } from "./game-rules";
 import { otherHalf } from "./juggernautPairs";
 import { compileOption, type MoveOption } from "./customMovement";
 import {
-  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, POWERS, powerPieces,
+  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, POWERS, powerPieces,
   readyAt, rested, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
 } from "./powers";
 
@@ -1233,31 +1233,58 @@ export const tooLate = (state: GameState, sq: Square, i: number): boolean => {
 /** Whether nothing ever moved from or to a square. */
 export const untouched = (state: Pick<GameState, "history">, sq: Square) => !state.history.some((m) => (m.from && same(m.from, sq)) || same(m.to, sq) || m.more?.some((q) => same(q, sq)));
 
-/** The piece that moves along with one that goes `from` one square `to` another, and where it lands.
- *  It only ever lands on an empty square: with no room, it stays. */
-function mateOf(state: GameState, from: Square, to: Square, piece: Piece, after: Board): Move["mate"] {
+/** Every piece that goes along with a move. */
+export const matesOf = (m: Pick<Move, "mate" | "mates">): NonNullable<Move["mate"]>[] => (m.mate ? [m.mate, ...(m.mates ?? [])] : []);
+
+/** The pieces that move along with one that goes `from` one square `to` another, and where they land.
+ *  They only ever land on an empty square: with no room, one stays, or gets off as near as it can. */
+function matesFor(state: GameState, from: Square, to: Square, piece: Piece, after: Board): NonNullable<Move["mate"]>[] {
   const { board, registry } = state;
   const def = registry[piece.id];
   const p = piece.raisedOnce ? undefined : abilitiesOf(def).find((x) => x.does === "along" || x.does === "mirror");
-  if (!p) return undefined;
+  if (!p) return [];
   const named = powerPieces(def, p);
-  const goes = (at: Square, land: Square) => {
+  const comes = (at: Square) => {
     const m = board[at.r]?.[at.c];
-    if (!m || m.color !== piece.color || m.frozen || !canTeam(registry[m.id]) || (named && !named.includes(m.id))) return false;
-    if (!inBoardBounds(board, land) || same(at, land)) return false;
-    // Its own square counts as empty, and so does the one the other piece has left.
-    return after[land.r][land.c] === null && !stuckAt(state, m.id, land, piece.color);
+    return !!m && m.color === piece.color && !m.frozen && canTeam(registry[m.id]) && (!named || named.includes(m.id));
   };
+  // Its own square counts as empty, and so does the one the other piece has left.
+  const fits = (b: Board, at: Square, land: Square) =>
+    inBoardBounds(b, land) && !same(at, land) && b[land.r][land.c] === null && !stuckAt(state, board[at.r][at.c]!.id, land, piece.color);
   if (p.does === "mirror") {
     const at = mirrorSquare(board, from), land = mirrorSquare(board, to);
-    return !same(at, from) && goes(at, land) ? { from: at, to: land } : undefined;
+    return !same(at, from) && comes(at) && fits(after, at, land) ? [{ from: at, to: land }] : [];
   }
-  const by = { dr: to.r - from.r, dc: to.c - from.c };
-  for (const o of aroundFor(piece.color, boardIsWide(board))) {
-    const at = plus(from, o), land = plus(at, by);
-    if (goes(at, land)) return { from: at, to: land };
+  const by = { dr: to.r - from.r, dc: to.c - from.c }, around = aroundFor(piece.color, boardIsWide(board));
+  const all = around.map((o, k) => ({ k, from: plus(from, o) })).filter((x) => comes(x.from)).map((x) => ({ ...x, to: plus(x.from, by) }));
+  const without = (some: typeof all) => {
+    const b = cloneBoard(after);
+    for (const { from: q } of some) b[q.r][q.c] = null;
+    return b;
+  };
+  // They set off together, so one may land where another stood, unless that one has to stay.
+  let going = p.all ? all : all.filter((x) => fits(after, x.from, x.to)).slice(0, 1);
+  for (let n = -1; p.all && n !== going.length; ) {
+    n = going.length;
+    const b = without(going);
+    going = going.filter((x) => fits(b, x.from, x.to));
   }
-  return undefined;
+  const out = going.map(({ from: a, to: q }) => ({ from: a, to: q }));
+  if (p.near && (p.all || !out.length)) {
+    const b = without(going);
+    for (const x of going) b[x.to.r][x.to.c] = board[x.from.r][x.from.c];
+    for (const x of all) {
+      // One that's still beside it is where it wants to be.
+      if (going.includes(x) || Math.max(Math.abs(x.from.r - to.r), Math.abs(x.from.c - to.c)) === 1) continue;
+      const seat = NEAREST[x.k].map((k) => plus(to, around[k])).find((q) => fits(b, x.from, q));
+      if (!seat) continue;
+      b[seat.r][seat.c] = b[x.from.r][x.from.c];
+      b[x.from.r][x.from.c] = null;
+      out.push({ from: x.from, to: seat });
+      if (!p.all) break;
+    }
+  }
+  return out;
 }
 
 /** What the taken pieces leave behind, in the order they fell. `after` is the board without them. */
@@ -1356,8 +1383,8 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
   if (teams)
     out = out.map((m) => {
       if (m.kind || !m.from) return m;
-      const mate = mateOf(state, m.from, m.to, piece, applyMoveToBoard(state.board, m));
-      return mate ? { ...m, mate } : m;
+      const [mate, ...mates] = matesFor(state, m.from, m.to, piece, applyMoveToBoard(state.board, m));
+      return mate ? { ...m, mate, ...(mates.length ? { mates } : {}) } : m;
     });
   if (bursts)
     out = out.map((m) => {
@@ -1455,9 +1482,9 @@ const shieldOf = (p: Piece | null) => (p?.shield ? { shield: p.shield } : {});
 export function applyMoveToBoard(board: Board, move: Move): Board {
   const b = moveOnBoard(board, move);
   if (move.mate && move.kind !== "teamCastle") {
-    const { from, to } = move.mate;
-    b[to.r][to.c] = b[from.r][from.c];
-    b[from.r][from.c] = null;
+    const all = matesOf(move).map(({ from, to }) => ({ from, to, piece: b[from.r][from.c] }));
+    for (const { from } of all) b[from.r][from.c] = null;
+    for (const { to, piece } of all) b[to.r][to.c] = piece;
   }
   for (const { square } of move.blown ?? []) b[square.r][square.c] = null;
   for (const { square, piece } of move.leaves ?? []) b[square.r][square.c] = piece;

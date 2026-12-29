@@ -341,7 +341,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
     start: { then: "castle", who: "R", where: "line", far: "2", often: "first", safe: "yes" },
     say: (v, open) => ({
       castle: ["It moves ", "far", " toward ", "who", " ", "where", ", and ", "then", ", ", "often", ".", ...(open || v.safe === "no" ? [" ", "safe", "."] : [])],
-      along: ["When it moves, ", "who", " beside it ", "then", "."],
+      along: ["When it moves, ", "who", " beside it ", "then", ".", ...(open || v.many || v.room ? [" It takes ", "many", ", and one with no room ", "room", "."] : [])],
       swap: ["Instead of moving, it ", "then", " with ", "who", " ", "where", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       throw: ["Instead of moving, it ", "then", " ", "who", " beside it ", "far", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       pull: ["Instead of moving, it ", "then", " ", "who", " in line with it, ", "far", ", right beside it, ", "often", ".", ...(open || (v.whose ?? "mine") !== "foes" ? [" It works on ", "whose", "."] : [])],
@@ -356,6 +356,10 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
       where: v.then === "swap" ? reachPart("Where is it?", v.where) : { ask: "Where is it?", options: [o("line", "in line with it", "In line, nothing between"), o("beside", "beside it", "Beside it")] },
       whose: { ask: "Whose pieces?", options: [o("mine", "your own pieces", "Yours"), o("foes", "the other side's pieces", "The other side's"), o("both", "the pieces of both sides", "Both")] },
       far: { ask: v.then === "pull" ? "From how far?" : "How far?", number: [v.then === "pull" ? 2 : 1, MAX_FAR] as [number, number], options: Array.from({ length: MAX_FAR }, (_, i) => String(i + 1)).filter((n) => v.then !== "pull" || n !== "1").map((n) => o(n, v.then === "throw" || v.then === "pull" ? `up to ${count(+n)} away` : count(+n), (v.then === "throw" || v.then === "pull") && n !== "1" ? `Up to ${n}` : n === "1" ? "1 square" : `${n} squares`)) },
+      ...(v.then === "along" ? {
+        many: { ask: "How many come along?", options: [o("one", "only one", "One"), o("all", "all of them", "Everyone beside it")] },
+        room: { ask: "And with no room on its side?", options: [o("stay", "stays behind", "It stays behind"), o("near", "gets off on the nearest free square beside it", "It gets off close by")] },
+      } : {}),
       often: { ask: "When?", options: [...(v.then === "castle" ? [o("first", "only if neither has moved", "If neither has moved")] : []), ...OFTEN] },
       safe: { ask: "What about danger?", options: [o("yes", "Danger stops it", "Danger stops it"), o("no", "It can do this in danger", "It's fine in danger")] },
     })[part],
@@ -404,7 +408,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -476,6 +480,8 @@ export function tidy(l: Line): Line {
       v[p] = all.join(",");
     }
   }
+  // Who comes along is only said when it isn't the usual one.
+  if (l.k === "team") for (const p of ["many", "room"]) if (v.then !== "along" || v[p] === BEFORE.team![p]) delete v[p];
   return { ...l, v };
 }
 
@@ -627,7 +633,7 @@ export function powerFrom(l: Line): Power | undefined {
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
       if (v.then === "swap") return { does: "swap", ...pieces(v.who), ...reach(v.where), ...rest(v), ...side(v) };
       if (v.then === "throw" || v.then === "pull") return { does: "throw", reach: "next", ...rest(v), ...pieces(v.who), far: +v.far, ...(v.then === "pull" ? { pull: true as const } : {}), ...side(v) };
-      return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who) };
+      return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who), ...(v.many === "all" ? { all: true as const } : {}), ...(v.room === "near" ? { near: true as const } : {}) };
     case "carry": return { does: "swap", ...reach(v.far), ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}) };
     case "block": return v.who === "foes" ? { does: "door", ...STILL } : undefined;
     case "boost": return { does: "boost", ...STILL, ...(v.who === "both" ? { whose: "both" as const } : {}), gain: v.gain as Power["gain"] };
@@ -739,7 +745,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "throw": return line("team", { then: p.pull ? "pull" : "throw", who, far: String(p.far), often, ...(p.whose ? { whose: p.whose } : p.pull ? { whose: "mine" } : {}) });
       case "castle": return line("team", { then: "castle", who, far: String(p.far), where: p.beside ? "beside" : "line", often: p.first ? "first" : often, safe: p.bold ? "no" : "yes" });
       case "along":
-      case "mirror": return line("team", { then: p.does, who });
+      case "mirror": return line("team", { then: p.does, who, ...(p.all ? { many: "all" } : {}), ...(p.near ? { room: "near" } : {}) });
       case "door": return line("block", { who: "foes" });
       case "boost": return !structure || p.whose === "self" ? line("guard", { who: p.whose ?? "mine", gain: p.gain! }) : line("boost", { who: p.whose ?? "mine", gain: p.gain! });
     }

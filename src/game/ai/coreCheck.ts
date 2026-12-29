@@ -530,7 +530,7 @@ if (import.meta.main) {
         if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "bite" || m.kind === "volley") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
         if (m.rest !== undefined) used.rests = (used.rests ?? 0) + 1;
         if (m.rest !== undefined && m.piece.raisedOnce) used["rests, brought in"] = (used["rests, brought in"] ?? 0) + 1;
-        for (const k of ["more", "mate", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
+        for (const k of ["more", "mate", "mates", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
         const next = applyMoveToState(s, m);
         if (next.pendingUse !== undefined) used.halfway = (used.halfway ?? 0) + 1;
         p.make(c);

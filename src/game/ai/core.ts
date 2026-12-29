@@ -15,7 +15,7 @@ import type { Color, GameState, Hop, Leap, Move, MoveKind, MovementSpec, PieceDe
 import { compileOption, type MoveOption } from "../customMovement";
 import { getPiecePoints } from "../pieceValue";
 import {
-  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR,
+  abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR,
   TOOK, traitOf, usedOf, worksOn, type Power,
 } from "../powers";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
@@ -254,7 +254,7 @@ export interface PieceType {
   leave: number;
   /** Where, when that's several at once. */
   leaves: [Int16Array[], Int16Array[]] | null;
-  team: { mirror: boolean; ok: boolean[] } | null;
+  team: Team | null;
   boosts: { gain: string; both: boolean; self: boolean }[];
   /** What goes when it's taken: 0 nothing, 1 what took it by going there, 2 everything around it. */
   burst: number;
@@ -271,6 +271,9 @@ export interface PieceType {
   overs: boolean;
   value: number;
 }
+
+/** Who comes along when it moves. */
+interface Team { mirror: boolean; all: boolean; near: boolean; ok: boolean[] }
 
 /** One ability on the fast board. */
 export interface PowerType {
@@ -537,7 +540,7 @@ export class Rules {
     if (leave && !t.royal) t.leave = type(powerPieces(t.def, leave)![0]);
     if (leave?.each) t.leaves = this.ringOf(leave);
     const team = list.find((p) => p.does === "along" || p.does === "mirror");
-    if (team) t.team = { mirror: team.does === "mirror", ok: this.teammates(t, team) };
+    if (team) t.team = { mirror: team.does === "mirror", all: !!team.all, near: !!team.near, ok: this.teammates(t, team) };
     t.boosts = list.filter((p) => p.does === "boost").map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self" }));
     t.burst = { one: 1, line: 0, blast: 2 }[traitOf(t.def, "burst")?.hits ?? "line"];
     t.door = !!traitOf(t.def, "door");
@@ -2041,28 +2044,62 @@ export class Position {
     return Math.sign(((b / cols) | 0) - ((a / cols) | 0)) * cols + Math.sign((b % cols) - (a % cols));
   }
 
-  /** The piece that comes along with one that went `from` one square `to` another. */
-  private bringMate(from: number, to: number, us: number, team: { mirror: boolean; ok: boolean[] }): void {
+  /** The pieces that come along with one that went `from` one square `to` another: see `matesFor` in the rulebook. */
+  private bringMate(from: number, to: number, us: number, team: Team): void {
     const { R, bd } = this,
       cols = R.cols;
+    const comes = (at: number): boolean => {
+      const mate = at < 0 || at === to ? 0 : bd[at];
+      return !!mate && (mate & 1) === us && !(mate & FROZEN_BITS) && team.ok[typeOf(mate)];
+    };
+    const room = (code: number, land: number): boolean =>
+      land >= 0 && !R.gone[land] && !bd[land] && !(R.farSide(land, us) && this.walks(R.types[typeOf(code)]));
     const goes = (at: number, land: number): boolean => {
-      if (at < 0 || land < 0 || at === to || at === land || R.gone[land] || bd[land]) return false;
       const mate = bd[at];
-      if (!mate || (mate & 1) !== us || mate & FROZEN_BITS || !team.ok[typeOf(mate)]) return false;
-      if (R.farSide(land, us) && this.walks(R.types[typeOf(mate)])) return false;
+      if (at === land || !room(mate, land)) return false;
       this.set(at, 0);
       this.set(land, mate);
       return true;
     };
     if (team.mirror) {
-      if (this.mirror(from) !== from) goes(this.mirror(from), this.mirror(to));
+      if (this.mirror(from) !== from && comes(this.mirror(from))) goes(this.mirror(from), this.mirror(to));
       return;
     }
     const dr = ((to / cols) | 0) - ((from / cols) | 0),
       dc = (to % cols) - (from % cols);
-    for (const [r, c] of R.around[us]) {
-      const at = this.shift(from, r, c);
-      if (at >= 0 && goes(at, this.shift(at, dr, dc))) return;
+    // Who is beside it, by their place around it.
+    const at = R.around[us].map(([r, c]) => this.shift(from, r, c)).map((s) => (comes(s) ? s : -1));
+    if (!team.all) {
+      for (const s of at) if (s >= 0 && goes(s, this.shift(s, dr, dc))) return;
+    } else {
+      // They set off together. One that finds no room goes back, and may be in the way of another.
+      const code = at.map((s) => (s < 0 ? 0 : bd[s])), left = at.map((s) => s >= 0);
+      at.forEach((s, k) => left[k] && this.set(s, 0));
+      for (let again = true; again; ) {
+        again = false;
+        at.forEach((s, k) => {
+          if (!left[k] || room(code[k], this.shift(s, dr, dc))) return;
+          left[k] = false;
+          again = true;
+          this.set(s, code[k]);
+        });
+      }
+      at.forEach((s, k) => {
+        if (!left[k]) return;
+        this.set(this.shift(s, dr, dc), code[k]);
+        at[k] = -1;
+      });
+    }
+    if (!team.near) return;
+    for (let k = 0; k < 8; k++) {
+      const s = at[k];
+      if (s < 0 || R.around[us].some(([r, c]) => this.shift(to, r, c) === s)) continue;
+      for (const n of NEAREST[k]) {
+        const [r, c] = R.around[us][n];
+        if (!goes(s, this.shift(to, r, c))) continue;
+        if (!team.all) return;
+        break;
+      }
     }
   }
 

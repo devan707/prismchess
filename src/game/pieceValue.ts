@@ -99,7 +99,7 @@ export function traitPoints(def: PieceDef, p: Power): number {
     case "boost": return p.whose === "self" ? 0.7 : 1.5;
     case "burst": return p.hits === "one" ? 1 : 1.5;
     case "again": return (p.only ? 0.35 : 0.9) * usesOf(p);
-    case "along":
+    case "along": return 0.5 + (p.all ? 0.5 : 0) + (p.near ? 0.25 : 0);
     case "mirror":
     case "door": return 0.5;
     default: return 0;

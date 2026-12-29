@@ -22,7 +22,7 @@ import { isChoice, moveFor } from "../src/game/choose";
 import { pieceLines } from "../src/game/explain";
 import { rulesProblem, withRules } from "../src/game/game-rules";
 import { reachOf } from "../src/components/pieces/reach";
-import { allLegalMoves, applyMoveToState, inCheck } from "../src/game/moves";
+import { allLegalMoves, applyMoveToState, inCheck, matesOf } from "../src/game/moves";
 import { getPiecePoints } from "../src/game/pieceValue";
 import { isPowerMove, SELF } from "../src/game/powers";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
@@ -53,7 +53,7 @@ function anyValue(l: Line, part: string): string | undefined {
 }
 function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): Line {
   let l = line(k, set);
-  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "" })) {
+  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", many: "", room: "" })) {
     if (part in set || rnd() < 0.35) continue;
     const v = anyValue(l, part);
     if (v !== undefined) l = setPart(l, part, v);
@@ -66,6 +66,7 @@ const EVERY: [name: string, make: () => Line][] = [
   ...ABILITY_KINDS.flatMap((k): [string, () => Line][] => {
     const { first } = KIND[k], start = line(k);
     if (k === "place") return [["new", { from: "new" }], ["several", { from: "new", far: "each" }], ["lost", { from: "lost" }], ["left", { when: "hit" }], ["left, several", { when: "hit", far: "each" }]].map(([n, v]) => [`place ${n}`, () => anyLine(k, v as Line["v"])]);
+    if (k === "team") return [...(partOf(start, first)!.options ?? []).map((o): [string, () => Line] => [`team ${o.label}`, () => anyLine(k, { then: o.value })]), ["team Carry", () => anyLine(k, { then: "along", who: pick(["", "", "P", "P,N"]), many: "all" })], ["team Get off", () => anyLine(k, { then: "along", who: pick(["", "", "P"]), room: "near" })]];
     const by = partOf(start, first)?.options ? first : "when";
     return (partOf(start, by)?.options ?? []).filter((o) => !o.more).map((o) => [`${k} ${o.label}`, () => anyLine(k, { [by]: o.value })]);
   }),
@@ -124,7 +125,7 @@ const key = (q: Square) => `${q.r},${q.c}`;
 const who = (p: GameState["board"][number][number]) => (p ? `${p.color}${p.id}${p.raisedOnce ? "*" : ""}` : "");
 /** Every square that a move may change by what it says itself. */
 function about(s: GameState, m: Move): { all: Set<string>; paired: boolean } {
-  const all = new Set([m.from, m.to, m.epCapture, m.rookFrom, m.rookTo, m.partnerFrom, m.partnerTo, m.mate?.from, m.mate?.to, ...(m.juggFrom ?? []), ...(m.juggTo ?? []), ...(m.more ?? []), ...(m.leaves ?? []).map((l) => l.square), ...(m.blown ?? []).map((b) => b.square)].flatMap((q) => (q ? [key(q)] : [])));
+  const all = new Set([m.from, m.to, m.epCapture, m.rookFrom, m.rookTo, m.partnerFrom, m.partnerTo, ...matesOf(m).flatMap((x) => [x.from, x.to]), ...(m.juggFrom ?? []), ...(m.juggTo ?? []), ...(m.more ?? []), ...(m.leaves ?? []).map((l) => l.square), ...(m.blown ?? []).map((b) => b.square)].flatMap((q) => (q ? [key(q)] : [])));
   // The other half of a pair goes along: a Juggernaut's, and what it runs over, and a twin's.
   // A pair's halves are found on the board, not in the move.
   const pairs = (id?: string) => ["juggernaut", "twinTower", "shadowKnight"].includes(s.registry[id ?? ""]?.special ?? "");
@@ -247,7 +248,7 @@ test(`every one of ${EVERY.length} abilities with every other one`, () => {
   expect(wrong).toEqual([]);
   if (!process.env.ONLY) expect(alone).toBeLessThan(both / 4);
   // Two that answer the same moment can't both be on one piece. Everything else goes together.
-  const TAKEN = ["change It's taken", "place left", "place left, several"], TOOK = ["change It takes a piece"], WITH = ["team Come along", "team Mirror"];
+  const TAKEN = ["change It's taken", "place left", "place left, several"], TOOK = ["change It takes a piece"], WITH = ["team Come along", "team Mirror", "team Carry", "team Get off"];
   expect([...never].filter((x) => ![TAKEN, TOOK, WITH].some((g) => x.split(" with ").every((n) => g.includes(n))))).toEqual([]);
 }, 600_000 * ROUNDS);
 

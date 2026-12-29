@@ -231,3 +231,72 @@ describe("made by hand and by the Wizard", () => {
     expect(doubts("make it look scary", { structure: false, lines: START_WAYS.K }, lines).length).toBe(1);
   });
 });
+
+describe("carrying", () => {
+  /** Moves any distance straight, and takes others along. */
+  const car = (p: Partial<Power> = {}, more: Partial<PieceDef> = {}): PieceDef =>
+    ({ id: "u:car", name: "Car", glyph: "c", facesForward: true, options: [way("any-orth", "unlimited")], abilities: [{ does: "along", reach: "next", every: 1, pieces: ["P"], ...p }], ...more }) as PieceDef;
+  const EVERYONE = { all: true, near: true } as const;
+  test("one comes along, or everyone beside it, each on its own side", () => {
+    const puts: Put[] = [["u:car", "w", 2, 3], ["P", "w", 2, 2], ["P", "w", 2, 4], ["N", "w", 1, 3]];
+    expect(all(go(game([car()], puts), at(2, 3), at(4, 3)))).toEqual(["wN 1,3", "wP 2,4", "wP 4,2", "wcar 4,3"]);
+    expect(all(go(game([car({ all: true })], puts), at(2, 3), at(4, 3)))).toEqual(["wN 1,3", "wP 4,2", "wP 4,4", "wcar 4,3"]);
+    expect(all(go(game([car({ all: true, pieces: undefined })], puts), at(2, 3), at(4, 3)))).toEqual(["wN 3,3", "wP 4,2", "wP 4,4", "wcar 4,3"]);
+  });
+  test("they set off together, so one may land where another stood, and one that stays is in the way", () => {
+    const s = game([car({ all: true }, { options: [way("any-orth")] })], [["u:car", "w", 3, 3], ["P", "w", 2, 2], ["P", "w", 3, 2], ["P", "w", 4, 2]]);
+    expect(all(go(s, at(3, 3), at(2, 3)))).toEqual(["wP 1,2", "wP 2,2", "wP 3,2", "wcar 2,3"]);
+    const shut = game([car({ all: true }, { options: [way("any-orth")] })], [["u:car", "w", 3, 3], ["P", "w", 2, 2], ["P", "w", 3, 2], ["P", "w", 4, 2], ["R", "b", 1, 2]]);
+    expect(all(go(shut, at(3, 3), at(2, 3)))).toEqual(["bR 1,2", "wP 2,2", "wP 3,2", "wP 4,2", "wcar 2,3"]);
+  });
+  test("with no room on its side one stays behind, or gets off close by, and never where a pawn is stuck", () => {
+    const puts: Put[] = [["u:car", "w", 2, 3], ["P", "w", 2, 2], ["R", "b", 5, 2]];
+    expect(all(go(game([car()], puts), at(2, 3), at(5, 3)))).toEqual(["bR 5,2", "wP 2,2", "wcar 5,3"]);
+    const near = go(game([car({ near: true })], puts), at(2, 3), at(5, 3)).history.at(-1)!.mate!.to;
+    expect([at(4, 2), at(6, 2)]).toContainEqual(near);
+    // To the last row: everyone gets off before it.
+    const s = go(game([car(EVERYONE)], [["u:car", "w", 2, 3], ["P", "w", 2, 2], ["P", "w", 2, 4], ["P", "w", 1, 3]]), at(2, 3), at(7, 3));
+    expect(all(s)).toEqual(["wP 6,2", "wP 6,3", "wP 6,4", "wcar 7,3"]);
+  });
+  test("one that's still beside it stays where it is", () => {
+    const s = game([car(EVERYONE, { options: [way("any-orth")] })], [["u:car", "w", 3, 3], ["P", "w", 4, 2], ["R", "b", 5, 2]]);
+    expect(all(go(s, at(3, 3), at(4, 3)))).toEqual(["bR 5,2", "wP 4,2", "wcar 4,3"]);
+  });
+  test("a frozen piece doesn't come, and a rest and a shield go along as they are", () => {
+    const s = game([car({ ...EVERYONE, pieces: undefined }), ball()], [["u:car", "w", 3, 3], ["u:ball", "w", 3, 2], ["R", "w", 3, 4], ["B", "w", 2, 2]]);
+    s.board[3][4] = { ...s.board[3][4]!, frozen: 2 };
+    s.board[2][2] = { ...s.board[2][2]!, shield: 2 };
+    const wait = s.board[3][2]!.wait, after = go(s, at(3, 3), at(5, 3));
+    expect(after.board[3][4]?.id).toBe("R");
+    expect(after.board[4][2]).toMatchObject({ id: "B" });
+    expect(after.board[4][2]!.shield).toBeGreaterThan(0);
+    expect(after.board[5][2]).toMatchObject({ id: "u:ball", wait: wait! - 1 });
+  });
+  test("one level only: a friend that carries too doesn't bring its own", () => {
+    const s = game([car({ all: true, pieces: ["u:van"] }), car({ all: true }, { id: "u:van", name: "Van" })], [["u:car", "w", 3, 3], ["u:van", "w", 3, 2], ["P", "w", 3, 1]]);
+    expect(all(go(s, at(3, 3), at(5, 3)))).toEqual(["wP 3,1", "wcar 5,3", "wvan 5,2"]);
+  });
+  test("a King, a Prism and a Juggernaut never ride along", () => {
+    const s = game([car({ ...EVERYONE, pieces: undefined })], [["u:car", "w", 1, 6], ["S", "w", 1, 5]]);
+    const after = go(s, at(1, 6), at(4, 6));
+    expect(after.board[0][7]?.id).toBe("K");
+  });
+  test("it's a choice under Come along, and one that was there already says what it said", () => {
+    const old = line("team", { then: "along", who: "P" }), full = line("team", { then: "along", who: "P", many: "all", room: "near" });
+    expect(plainLine(old)).toBe("When it moves, a Pawn beside it comes along.");
+    expect(build([...START_WAYS.R, old], false).abilities).toEqual([{ does: "along", reach: "next", every: 1, pieces: ["P"] }]);
+    const def = { ...car(), ...build([...START_WAYS.R, full], false) } as PieceDef;
+    expect(def.abilities).toEqual([{ does: "along", reach: "next", every: 1, pieces: ["P"], all: true, near: true }]);
+    expect(linesOf(def).lines.at(-1)).toEqual(full);
+    expect(plainLine(full)).toBe("When it moves, a Pawn beside it comes along. It takes all of them, and one with no room gets off on the nearest free square beside it.");
+    expect(estimatePiecePoints(def)).toBeGreaterThan(estimatePiecePoints(car({}, { options: def.options })));
+    expect(sceneFor(def, [...START_WAYS.R, full], START_WAYS.R.length).lit.length).toBe(3);
+  });
+  test("the Wizard's words and the plain reader know it", () => {
+    const said = (t: string) => readWish(t)?.lines.find((l) => l.k === "team")?.v;
+    expect(said("a car that moves like a rook and carries a pawn along")).toMatchObject({ then: "along", who: "P" });
+    expect(said("a car that moves like a rook and carries a pawn along")!.many).toBeUndefined();
+    expect(said("a car that moves like a rook and carries all pieces beside it and drops them off")).toMatchObject({ then: "along", many: "all", room: "near" });
+    expect(vocabulary()).toContain("all of them");
+  });
+});

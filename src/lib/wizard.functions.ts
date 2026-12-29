@@ -57,7 +57,7 @@ Rules:
 - "far" "each" of "place" puts down or leaves several at once around it, all the same kind, and "dir" says on which squares: "4 pawns around it" is {"far":"each","dir":"orth"}, and "dir" "fwd" is only the square in front of it. When it's taken it can also blow up: "attack" with "when" "hit".
 - What is safe from the front is "guard". What takes or moves twice in one turn is "again". Checkers take with "jump" "take", a Cannon takes with "jump" "past", a Grasshopper goes with "jump" "hop". To push or throw away an enemy that stands beside it is "team" "throw" with "whose" "foes".
 - To have copies that can make copies too, set "with" to "yes".
-- To pull or drag one closer is "team" "pull".
+- To pull or drag one closer is "team" "pull". To carry, transport or take pieces along is "team" "along": "many" "all" for more than one, and "room" "near" when it drops them off wherever there's room.
 - "who", "into" and "what" name pieces only by the ids above, never by a picture. A piece that isn't there, such as "a car" when nobody made one here, can't be named: that part is done by "nothing".
 - "Every 3 turns it can move like a queen" is one more "own" line, {"far":"any","dir":"all","when":"3"}, beside the lines for how it always moves. Each such line counts as an ability.
 - At most ${MAX_ABILITIES} abilities. When a new one doesn't fit beside those it has, keep what it has, and the new one is done by "nothing". Never drop one that they didn't ask you to drop.
