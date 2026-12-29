@@ -33,7 +33,7 @@ function About() {
         </p>
         <Button variant="secondary" className="w-full" onClick={() => setTelling(true)}><MessageSquarePlus /> Give feedback</Button>
         <p className="border-t pt-4">
-          Prism Chess is free while it's in development, and the plan is to keep it up for a very long time.
+          Prism Chess is free to play and build in. Shards only pay for the AI.
         </p>
         {giving?.on ? (
           <>
