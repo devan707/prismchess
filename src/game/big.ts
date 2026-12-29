@@ -58,6 +58,11 @@ export function bodyAt(board: Board, sq: Square): Square[] {
 }
 /** The part of a piece that counts for the whole, so that nothing counts it twice. */
 export const isFirst = (piece: Pick<Piece, "part">): boolean => !piece.part || (piece.part & 3) === 0;
+/** Of pieces listed with their squares, each one once. */
+export function eachOnce<T extends { square: Square; piece: Piece }>(all: T[]): T[] {
+  const seen = new Set<string>();
+  return all.filter(({ square, piece }) => { const q = firstOf(square, piece.part), k = `${q.r},${q.c}`; return !seen.has(k) && !!seen.add(k); });
+}
 export const inBody = (board: Board, at: Square, sq: Square): boolean => bodyAt(board, at).some((q) => q.r === sq.r && q.c === sq.c);
 
 /** Tells the squares of big pieces apart on a board that is only filled with kinds of pieces, as a game starts.

@@ -1,6 +1,7 @@
 /** Says in words how a piece moves, worked out from its rules, for the few pieces that
  *  `pieceLines` in explain.ts has no exact words for. */
-import { compileOption } from "./customMovement";
+import { compileOption, straightOnly } from "./customMovement";
+import { isTrain } from "./big";
 import { facingInWords, giftsInWords } from "./explain";
 import type { Leap, MovementSpec, Offset, PieceDef } from "./types";
 
@@ -99,7 +100,7 @@ export function describePiece(def: PieceDef): string {
   const said: string[] = [];
   if (def.immobile) said.push("Never moves.");
   else if (def.options?.length) {
-    for (const o of def.options) {
+    for (const o of isTrain(def) ? straightOnly(def.options) : def.options) {
       const c = compileOption(o);
       const how = c.error ? "" : describeSpec(c.spec, faces);
       if (!how) continue;

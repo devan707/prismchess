@@ -1,5 +1,6 @@
 import type { Color, GameState, Move, Piece, PieceId } from "@/game/types";
 import { FILES } from "@/game/board";
+import { eachOnce } from "@/game/big";
 import { wayWords } from "@/game/facing";
 import { isPowerMove, POWERS, powerOfMove, type PowerAction } from "@/game/powers";
 
@@ -48,9 +49,11 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   const to = fileRank(m.to.c, m.to.r);
   const from = m.from ? fileRank(m.from.c, m.from.r) : "";
   const power = powerOfMove(m);
+  // One on several squares is one piece.
+  const blown = eachOnce(m.blown ?? []);
   const raises = m.kind === "necroRaise" || m.kind === "resurrect" || (!!power && POWERS[power].brings);
   // A charge lists everything it ran over, the first of them in `captured` as well.
-  const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.took ?? []).map((t) => t.piece), ...(m.partnerCaptured ? [m.partnerCaptured] : []), ...(m.kind === "powerBlast" || !manyHit(m) ? [] : (m.blown ?? []).map((b) => b.piece))];
+  const taken = [...(m.juggTrampled?.length ? m.juggTrampled : m.captured ? [m.captured] : []), ...(m.took ?? []).map((t) => t.piece), ...(m.partnerCaptured ? [m.partnerCaptured] : []), ...(m.kind === "powerBlast" || !manyHit(m) ? [] : blown.map((b) => b.piece))];
 
   let did: MoveLine["did"] = taken.length ? "take" : m.from ? "go" : "put";
   let others = taken;
@@ -83,7 +86,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
     what = `${from} trades places with ${m.swappedWith ? name(m.swappedWith.id) : "the piece"} on ${to}`;
   } else if (m.kind === "powerBlast" && m.blown) {
     did = "power";
-    others = m.blown.slice(1).map((b) => b.piece);
+    others = blown.slice(1).map((b) => b.piece);
     what = `${from} blows itself up${others.length ? `, and ${list(others.map((p) => name(p.id)))} with it` : ""}`;
   } else if (power && POWER_WORDS[power]) {
     did = "power";
@@ -101,7 +104,7 @@ export function moveLine(state: GameState, m: Move): MoveLine {
   if (m.kind === "castle" || m.kind === "juggCastle") what = `castles, ${what}`;
   if (m.kind === "ep") what += ", in passing";
   if (m.kind === "jumpTake" && m.epCapture) what = `${from} jumps over ${name(m.captured!.id)} on ${fileRank(m.epCapture.c, m.epCapture.r)} and takes it, to ${to}`;
-  if (m.blown?.length && !manyHit(m) && m.kind !== "powerBlast") what += `, which blows up with ${list(m.blown.map((b) => name(b.piece.id)))}`;
+  if (m.blown?.length && !manyHit(m) && m.kind !== "powerBlast") what += `, which blows up with ${list(blown.map((b) => name(b.piece.id)))}`;
   if (m.promotion) what += `, and becomes a ${name(m.promotion)}`;
   else if (m.shapeshiftTo && state.registry[m.piece.id]?.special !== "shapeshifter") what += `, and turns into a ${name(m.shapeshiftTo)}`;
   if (m.mate && m.kind !== "teamCastle" && m.kind !== "teamThrow") what += `, and the piece from ${fileRank(m.mate.from.c, m.mate.from.r)} goes along to ${fileRank(m.mate.to.c, m.mate.to.r)}`;

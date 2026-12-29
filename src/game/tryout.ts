@@ -2,6 +2,7 @@
  * The boards in the piece maker, on the game's own rules: a small picture of what the sentence that is
  * open does, and a board to try the piece on where the other side stands still.
  */
+import { broad, cellsOf, shapeOf, sizeOf, tall } from "./big";
 import { compileOption } from "./customMovement";
 import { legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "./moves";
 import { abilitiesOf, everyWay, isAction, isSteady, MAX_RANGE, SELF, TOOK, turnOlder, type Power } from "./powers";
@@ -39,8 +40,22 @@ export function startOf(def: PieceDef): Square {
 function design(def: PieceDef, put: Put[], waiting = 0): Design {
   const size = roomFor(def);
   const seen = new Map<string, Placement>();
-  for (const [pieceId, color, r, c] of put) seen.set(`${r},${c}`, { pieceId, color, r, c });
+  for (const [pieceId, color, r, c] of spread(def, put, size)) seen.set(`${r},${c}`, { pieceId, color, r, c });
   return { rows: size, cols: size, placements: [...seen.values()], reserves: { w: waiting ? { [def.id]: waiting } : {}, b: {} }, customPieces: [def] };
+}
+/** A big piece on all of its squares: the one that was meant is its front right one, so what stands ahead of
+ *  it or to its right stays where it is, and what stands behind or to its left makes room. */
+function spread(def: PieceDef, put: Put[], rows: number): Put[] {
+  const is = sizeOf(def), at = put.findIndex(([id]) => id === def.id);
+  if (!is || at < 0) return put;
+  const shape = shapeOf(is, 0), up = tall(shape) - 1, side = broad(shape) - 1, [, , r, c] = put[at], out: Put[] = [];
+  const free = (q: Square) => q.r >= 0 && q.c >= 0 && q.r < rows && q.c < rows && !out.some(([, , a, b]) => a === q.r && b === q.c);
+  for (const [id, color, y, x] of [put[at], ...put.filter((_, i) => i !== at)]) {
+    const first = out.length ? { r: y < r ? y - up : y, c: x < c ? x - side : x } : { r: r - up, c: c - side };
+    const all = id === def.id ? cellsOf(first, shape) : [[first, { r: y, c: x }].find(free) ?? first];
+    if (all.every(free)) for (const q of all) out.push([id, color, q.r, q.c]);
+  }
+  return out;
 }
 /** Every ability is ready from the start here, so nobody has to wait to see it. */
 function ready(state: GameState): GameState {

@@ -157,6 +157,14 @@ function relDirOffsets(prev: Offset, rel: StepDirRel): Offset[] {
   }
 }
 
+/** Of these ways, the ones that go straight on every step: a train goes no other way. */
+export const straightOnly = (options: MoveOption[]): MoveOption[] => options.flatMap((o) => {
+  const [s, ...more] = o.steps;
+  if (s?.direction.kind !== "absolute" || (more.length > 0 && o.steps.some((x, i) => x.jumps || (i > 0 && (x.direction.kind !== "relative" || x.direction.rel.includes("half")))))) return [];
+  const { dir } = s.direction;
+  return ["N", "E", "S", "W", "any-orth"].includes(dir) ? [o] : dir === "any-8" ? [{ ...o, steps: [{ ...s, direction: { kind: "absolute" as const, dir: "any-orth" as const } }, ...more] }] : [];
+});
+
 /** No board has a longer side than this and one more. */
 const LONGEST = 15;
 function offsetKey(o: Offset) { return `${o.dr},${o.dc}`; }

@@ -7,7 +7,8 @@
  * Values are in classical "pawn points" (P=1, N=B=3, R=5, Q=9). The AI
  * search converts to centipawns by multiplying by 100.
  */
-import { compileOption, type MoveOption } from "./customMovement";
+import { compileOption, straightOnly, type MoveOption } from "./customMovement";
+import { isTrain, sizeOf } from "./big";
 import { facesOf, turned, type Faces } from "./facing";
 import type { Color, GameState, Offset, PieceDef, PieceId } from "./types";
 import { abilitiesOf, aroundPlaces, everyWay, isAction, isSteady, POWERS, powerPieces, sidesOf, TOOK, type Action, type Power, type PowerAction } from "./powers";
@@ -71,6 +72,8 @@ const named = (def: PieceDef, id: PieceId) => (id === def.id ? estimatePiecePoin
 /** Whether it makes a difference which way a piece faces: something it does goes only some ways, or its
  *  armor is in front. */
 export function facingMatters(def: PieceDef, faces: Faces = facesOf(def) ?? { how: "moved" }): boolean {
+  // Two squares lie another way once they turn.
+  if (sizeOf(def) && sizeOf(def) !== "square") return true;
   const list = abilitiesOf(def), by = faces.by === 2 ? 2 : 1;
   if (list.some((p) => (p.does === "boost" && p.gain !== "far" && p.whose === "self" && sidesOf(p).length < 4) || (p.dir && !["all", "any", ...(by === 2 ? ["orth", "diag"] : [])].includes(p.dir)))) return true;
   const same = (all: Offset[]) => { const has = new Set(all.map((q) => `${q.dr},${q.dc}`)); return all.every((q) => { const t = turned(q, by); return has.has(`${t.dr},${t.dc}`); }); };
@@ -134,7 +137,7 @@ export function estimatePiecePoints(def: PieceDef): number {
   if (def.immobile && !def.special) return Math.min(14, Math.round(2 * (1 + powerPoints(def))) / 2);
   let est = 0.5;
 
-  if (def.options && def.options.length > 0) est += waysWorth(def.options);
+  if (def.options && def.options.length > 0) est += waysWorth(isTrain(def) ? straightOnly(def.options) : def.options);
   else {
     const slides = def.movement?.slides?.length ?? 0;
     const leaps = def.movement?.leaps?.length ?? 0;

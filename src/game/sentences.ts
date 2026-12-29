@@ -6,11 +6,12 @@
  * into what the rules read (see `Power` in powers.ts and customMovement.ts). `linesOf` goes the other
  * way for a piece that was made before. Anything it can't say exactly is kept as it is.
  */
+import { FREE, goBig, isTrain, shapeOf, SIZES, sizeOf, type Size } from "./big";
 import { compileOption, type MoveOption, type MoveStep, type RangedAttack, type StepDirAbs } from "./customMovement";
 import type { Faces, Side } from "./facing";
 import { abilityInWords, aPiece, AROUND, count, list, pathInWords, sidesInWords } from "./explain";
 import { ALL_BUILTIN_IDS, nameOfPiece, PIECE_LIBRARY } from "./pieces";
-import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, SELF, sidesIn, sidesOf, sidesText, TOOK, type Power, type PowerReach } from "./powers";
+import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, NOT_BIG, SELF, sidesIn, sidesOf, sidesText, TOOK, type Power, type PowerReach } from "./powers";
 import type { Hop, Offset, PieceDef, PieceId } from "./types";
 
 export type AbilityKind = "attack" | "change" | "place" | "magic" | "guard" | "again" | "team";
@@ -264,12 +265,14 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
     })[part],
   },
   body: {
-    name: "Which way it faces", line: "", first: "how",
-    start: { how: "ahead", by: "any", when: "instead" },
-    say: (v) => ["It ", "how", ...(v.how === "turn" ? [". You can turn it ", "by", ", ", "when"] : []), v.how === "ahead" ? "." : ". Forward is the way it faces."],
+    name: "Size and facing", line: "", first: "size",
+    start: { size: "one", how: "ahead", by: "any", when: "instead" },
+    say: (v) => ["It stands on ", "size", " and ", "how", ...(v.how === "turn" ? [". You can turn it ", "by", ", ", "when"] : []), v.how === "ahead" ? "." : ". Forward is the way it faces."],
     part: (part, v): PartInfo | undefined => ({
-      how: { ask: "Which way does it face?", options: [o("ahead", "always faces the other side", "Always ahead"), o("moved", "faces the way it last moved", "The way it last moved"), o("turn", "faces the way you turn it", "You turn it")] },
-      by: v.how === "turn" ? { ask: "How far does it turn at once?", options: [o("any", "any way", "Any way"), o("2", "a quarter at a time", "A quarter"), o("1", "an eighth at a time", "An eighth")] } : undefined,
+      size: { ask: "How big is it?", options: [o("one", "one square", "1 square"), o("wide", "two squares side by side", "2 side by side"), o("long", "two squares in a line", "2 in a line"), o("square", "four squares", "4 in a square")] },
+      // Two side by side would have to swing round on every step to the side.
+      how: { ask: "Which way does it face?", options: [o("ahead", "always faces the other side", "Always ahead"), ...(v.size === "wide" ? [] : [o("moved", "faces the way it last moved", "The way it last moved")]), o("turn", "faces the way you turn it", "You turn it")] },
+      by: v.how === "turn" ? { ask: "How far does it turn at once?", options: [o("any", "any way", "Any way"), o("2", "a quarter at a time", "A quarter"), ...(v.size === "wide" || v.size === "long" ? [] : [o("1", "an eighth at a time", "An eighth")])] } : undefined,
       when: v.how === "turn" ? { ask: "When can it turn?", options: [o("instead", "instead of moving", "Instead of moving"), o("after", "after it moves, in the same turn", "After it moves")] } : undefined,
     })[part],
   },
@@ -436,7 +439,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -679,10 +682,11 @@ export function powerFrom(l: Line): Power | undefined {
 /** How a piece turns, if it does. */
 const facesFrom = (l: Line | undefined): Faces | undefined =>
   !l || l.v.how === "ahead" ? undefined : l.v.how === "moved" ? { how: "moved" } : { how: "turn", ...(l.v.by === "any" ? {} : { by: +l.v.by as 1 | 2 }), ...(l.v.when === "after" ? { after: true as const } : {}) };
-const bodyOf = ({ faces: f }: PieceDef): Line[] => (f ? [line("body", { how: f.how, ...(f.how === "turn" ? { by: f.by ? String(f.by) : "any", when: f.after ? "after" : "instead" } : {}) })] : []);
+const sizeFrom = (l: Line | undefined): Size | undefined => SIZES.find((s) => s === l?.v.size);
+const bodyOf = ({ faces: f, size }: PieceDef): Line[] => (f || size ? [line("body", { size: size ?? "one", how: f?.how ?? "ahead", ...(f?.how === "turn" ? { by: f.by ? String(f.by) : "any", when: f.after ? "after" : "instead" } : {}) })] : []);
 
 /** The parts of a piece that its sentences decide. */
-export type Built = Pick<PieceDef, "options" | "rangedCapture" | "promotes" | "abilities" | "immobile" | "special" | "falls" | "turnsOnly" | "defaultReserve" | "faces"> & { __rangedSource?: RangedAttack; __lines?: Line[] };
+export type Built = Pick<PieceDef, "options" | "rangedCapture" | "promotes" | "abilities" | "immobile" | "special" | "falls" | "turnsOnly" | "defaultReserve" | "faces" | "size"> & { __rangedSource?: RangedAttack; __lines?: Line[] };
 
 export function build(lines: Line[], structure: boolean): Built {
   const abilities = lines.flatMap((l) => powerFrom(l) ?? []).slice(0, MAX_ABILITIES);
@@ -702,13 +706,14 @@ export function build(lines: Line[], structure: boolean): Built {
     const [minDistance, maxDistance] = rangeOf(l.v.far);
     return stepDirs(l.v.dir).map((direction) => ({ direction, minDistance, maxDistance: maxDistance! }));
   });
-  const faces = facesFrom(lines.find((l) => l.k === "body"));
+  const body = lines.find((l) => l.k === "body"), faces = facesFrom(body), size = sizeFrom(body);
   const into = [...new Set(lines.flatMap((l) => (l.k === "change" && l.v.when === "end" ? ids(l.v.into) : [])))];
   return {
     options: lines.filter((l) => isWay(l) && !isResting(l)).flatMap(optionsFrom),
     ...(bands.length ? { rangedCapture: { spec: { leaps: shotSquares(bands) }, timing: "replace" as const }, __rangedSource: { enabled: true, timing: "replace" as const, options: bands } } : {}),
     ...(into.length ? { promotes: into } : {}),
     ...(faces ? { faces } : {}),
+    ...(size ? { size } : {}),
     ...kept,
   };
 }
@@ -742,8 +747,26 @@ export function problemWith(lines: Line[], structure: boolean): string | null {
   if (lines.some((l) => l.k === "own" && l.v.jump === "take" && l.v.far !== "1") && lines.some((l) => l.k === "change" && l.v.when === "cap" && l.v.who === "taken")) return "What it jumps over is taken for good, so it can't turn into something.";
   if (twice((l) => powerFrom(l)?.does === "leave")) return "It can leave only one thing when it's taken.";
   if (twice((l) => l.k === "team" && (l.v.then === "along" || l.v.then === "mirror"))) return "Only one piece can move along with it.";
+  const body = lines.find((l) => l.k === "body"), size = sizeFrom(body);
+  if (size) {
+    const not = lines.find((l) => (l.k === "change" && l.v.when === "end") || NOT_BIG.has(powerFrom(l)?.does as Power["does"]));
+    if (not) return `Only a piece on one square can do this: "${plainLine(not)}"`;
+    const def = { facesForward: true, size, faces: facesFrom(body) } as PieceDef, still = ways.find((l) => !takesIt(def, l));
+    if (still) return isTrain(def) ? `Two squares in a line that face the way they last moved go only straight, like a train. This doesn't: "${plainLine(still)}"` : `A piece this big can't go this way: "${plainLine(still)}"`;
+  }
   if (lines.flatMap((l) => powerFrom(l) ?? []).some((p) => !knownPower(p))) return "One of its abilities doesn't work yet. Try other words.";
   return null;
+}
+
+/** Whether a big piece gets anywhere that way, with nothing around it. */
+function takesIt(def: PieceDef, l: Line): boolean {
+  let any = false;
+  const ways = optionsFrom(l).map(({ steps, ...o }) => {
+    const { spec } = compileOption({ ...o, steps });
+    return { spec: { ...spec, leaps: spec.leaps?.map(({ over: _, ...q }) => q) }, move: true, capture: true };
+  });
+  goBig(ways, def, { r: 0, c: 0 }, shapeOf(sizeOf(def)!, 0), 0, () => FREE, () => { any = true; });
+  return any;
 }
 
 // ── And back ───────────────────────────────────────────────────────────────
@@ -881,7 +904,7 @@ export function linesOf(def: PieceDef): { structure: boolean; lines: Line[] } {
 const sound = (l: Line) => !!l && (l.k === "kept" ? !!knownPower(l.raw) : l.k === "path" ? Array.isArray(l.steps) : l.k in KIND) && !!l.v && typeof l.v === "object";
 /** Whether two sets of rules are the same, however they were written down. */
 export const sameRules = (a: Partial<PieceDef>, b: Partial<PieceDef>) => {
-  const key = (d: Partial<PieceDef>) => flat([d.options ?? [], d.rangedCapture?.spec.leaps?.map((q) => `${q.dr},${q.dc}`).sort(), d.promotes ?? [], abilitiesOf(d as PieceDef), !!d.immobile, d.special, d.falls, d.turnsOnly, d.defaultReserve, d.faces]);
+  const key = (d: Partial<PieceDef>) => flat([d.options ?? [], d.rangedCapture?.spec.leaps?.map((q) => `${q.dr},${q.dc}`).sort(), d.promotes ?? [], abilitiesOf(d as PieceDef), !!d.immobile, d.special, d.falls, d.turnsOnly, d.defaultReserve, d.faces, d.size]);
   return key(a) === key(b);
 };
 

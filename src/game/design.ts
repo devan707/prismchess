@@ -313,7 +313,7 @@ export function draftId(design: Design): string {
   const rules = (design.customPieces ?? [])
     .filter((d) => used.has(d.id))
     .sort((x, y) => (x.id < y.id ? -1 : 1))
-    .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted, ...(d.power || d.promotes ? [d.power, d.promotes] : []), ...(d.abilities?.length || d.falls || d.turnsOnly ? [d.abilities, d.falls, d.turnsOnly] : []), ...(d.faces ? [d.faces] : [])]);
+    .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted, ...(d.power || d.promotes ? [d.power, d.promotes] : []), ...(d.abilities?.length || d.falls || d.turnsOnly ? [d.abilities, d.falls, d.turnsOnly] : []), ...(d.faces || d.size ? [d.faces, d.size] : [])]);
   return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : []), ...(design.rules ? [design.rules] : [])]))}`;
 }
 

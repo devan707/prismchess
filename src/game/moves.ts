@@ -2573,7 +2573,8 @@ export const armorOf = (state: GameState, at: Square): number[] => {
 function armourStops(state: GameState, m: Move): boolean {
   // Nothing takes a piece with a shield.
   if (m.captured?.shield || m.partnerCaptured?.shield || m.juggTrampled?.some((p) => p.shield) || m.took?.some((x) => x.piece.shield)) return true;
-  if (m.captured && m.from && m.kind !== "ep") {
+  // What a Juggernaut runs over was looked at square by square already.
+  if (m.captured && m.from && m.kind !== "ep" && !m.juggTrampled) {
     if (frontStops(state, takenAt(m), m.from, m.piece) || m.took?.some((x) => frontStops(state, x.square, m.from!, m.piece))) return true;
     // Beside a tower that keeps shots away.
     if ((m.kind === "archerShoot" || m.kind === "dragonAttack" || m.kind === "powerTake") && strengthOf(state, m.to, "shot", sideAt(state, m.to, m.from))) return true;
