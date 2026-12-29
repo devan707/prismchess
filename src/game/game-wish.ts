@@ -44,8 +44,18 @@ export const GAME_FORMAT = `{"name": a short name for the game, "about": one or 
 "rows": White's pieces, the row nearest White first. Each row has one id per column, "" for an empty square. Leave out the empty rows after them,
 "black": Black's rows the same way, the row nearest Black first, columns in the same order as White's. null when Black mirrors White,
 "beside": {id: how many each side can put down during the game} or null, "gone": [[row, column]] squares cut out of the board, counted from 1, row 1 nearest White, or null,
-"pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}],
+"pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "look": the picture from the list that fits it best, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}],
 "missing": the part of the wish the game can't do, in the player's own words, or null}`;
+
+/** The pictures he picked for new pieces, by the piece's name. */
+export function looksPicked(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const x of list((raw as { pieces?: unknown } | null)?.pieces)) {
+    const p = x as { name?: unknown; look?: unknown } | null, name = words(p?.name, 40), look = words(p?.look, 40);
+    if (name && look) out[name] = look;
+  }
+  return out;
+}
 
 type Raw = { name?: unknown; about?: unknown; size?: unknown; rows?: unknown; black?: unknown; beside?: unknown; gone?: unknown; pieces?: unknown; missing?: unknown };
 const words = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().replace(/\s+/g, " ").slice(0, n) : undefined);
