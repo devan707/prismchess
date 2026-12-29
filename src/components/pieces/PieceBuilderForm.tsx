@@ -92,6 +92,8 @@ const snapshot = (f: PieceFields, picture: boolean) =>
   JSON.stringify([f.name, f.description, f.look, f.emoji, f.iconMode, f.structure, f.lines, f.overrideEnabled, f.overridePts, f.fx, f.abilityRequest, picture]);
 
 const STARTS = [["K", "King"], ["Q", "Queen"], ["R", "Rook"], ["B", "Bishop"], ["N", "Knight"], ["P", "Pawn"]] as const;
+/** What a visitor is told about the piece he made them. It goes once they have an account. */
+const FREE_LINE = "With a free account you can try it, change it and keep it.";
 /** Starting from nothing. */
 const SCRATCH = "";
 /** What a piece that starts from this one can't do. En passant and being the king belong to the game's own. */
@@ -435,7 +437,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           : until ? `${until}, so this is a simple guess. You can change all of it.`
           : had ? "That's a simple guess. With a free account the Wizard does it himself."
           : begun ? (changedLine ? plainLine(changedLine, { name: named }) : newLook ? "It has a new look." : spell.fx && dressed ? "Tap Try it to see it." : undefined)
-          : visitor && his ? "With a free account you can try it, change it and keep it." : left.length ? undefined : "Try it. Change anything you like, or tell me.",
+          : visitor && his ? FREE_LINE : left.length ? undefined : "Try it. Change anything you like, or tell me.",
         ...(left.length ? { asks: left } : {}),
         ...(begun && said?.log && left.length ? { log: [...said.log, ...(asks[0] ? [{ q: asks[0].q, a: text }] : [])] } : {}),
       }, left);
@@ -708,7 +710,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         )}
         {said && (
           <Speech
-            said={said}
+            said={guest === false && said.line === FREE_LINE ? { ...said, line: undefined } : said}
             onAnswer={asks.length ? answer : undefined}
             onEnough={() => heSays({ title: "Done", line: "Try it. Change anything you like, or tell me what else it does.", log: said.log })}
             onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks); setBefore(null); } : undefined}

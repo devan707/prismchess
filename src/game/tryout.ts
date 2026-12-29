@@ -100,8 +100,10 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
   if (!l || isWay(l) || l.k === "stand" || l.k === "fall") {
     // Only the moves: a way to move that's open is shown by itself.
     const only = { ...def, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined, ...(l && isWay(l) ? { options: build([l], false).options } : {}) } as PieceDef;
-    const state = start(only, basic);
-    return { state, from: ME, marks: moveTargetsFrom(state, ME), lit: [] };
+    const show = (put: Put[]): Scene => { const state = start(only, put); return { state, from: ME, marks: moveTargetsFrom(state, ME), lit: [] }; };
+    const scene = show(basic);
+    // It needs something to jump over, so there's a friend beside it.
+    return scene.marks.length || def.immobile ? scene : show([...basic, ["P", "w", ME.r + 1, ME.c], ["P", "w", ME.r, ME.c + 1], ["P", "w", ME.r + 1, ME.c + 1]]);
   }
   const p = powerFrom(l);
   // This one ability by itself, used on the spot whatever it waits for.
