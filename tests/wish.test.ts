@@ -119,3 +119,9 @@ test("a cannon that moves and shoots isn't a structure, and the same line counts
   expect(checkSpell({ structure: true, lines: [{ k: "block", v: { who: "all" } }] })).toMatchObject({ structure: true });
   expect(checkSpell({ lines: [own, own, own] })?.lines).toHaveLength(1);
 });
+
+test("a bomb that can't go off when it's taken leaves nothing else behind", () => {
+  const s = checkSpell({ lines: [{ k: "own", v: {} }, { k: "place", v: { when: "hit", what: "X" } }], parts: [["explodes when it is taken", "nothing"]] });
+  expect(s?.lines.map((l) => l.k)).toEqual(["own"]);
+  expect(s?.missing).toBe("explodes when it is taken");
+});

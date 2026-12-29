@@ -9,6 +9,7 @@
 // powers: what a hero can do instead of moving, by its letter. The Wizard's: its staff lights up, and every enemy
 // in its view within `range` squares misses its next `turns` turns. Then it takes `recharge` turns to be ready again,
 // and `first` turns before the first time. Stone stops the light, and a hero with the chest can't use its power.
+// hint: one line that shows once, on Easy only, on the turn it helps. When that is stands in hinted() in game.js.
 // intro: its own few steps for a first visit. A quest without one starts straight away.
 //
 // A quest with goal "everyone" has no chest: every hero has to get out of the door. It can also have:
@@ -92,7 +93,9 @@ export const DUNGEONS = [
       won: "The door slams shut behind you.",
       late: "The door closed with you still inside.",
       lost: "Three more helmets for the Lich King's wall.",
+      stuck: "Only your Wizard is left. He always lands on the same color, and the chest lies on the other one.",
     },
+    hint: "The dragon falls to one hit, like any other enemy",
     told: {
       mission: ["The gate is behind you. The chest is at the far end of this dungeon.", "Find it, and bring it back here to the door."],
       won: "The Prism of Light is yours.",
@@ -199,6 +202,7 @@ export const DUNGEONS = [
     ],
     clock: 6 * 60,
     faces: { mission: "captive", armed: "sword" },
+    hint: "The Crossbowman has no shield. Your Archer can shoot him",
     prizes: { easy: "Bronze key", normal: "Silver key", hard: "Gold key" },
     // What it says under each level, and in the menu.
     tell: { easy: "4 guards. Unlimited take backs.", normal: "5 guards, closer together. 2 take backs.", hard: "6 guards who run after you. 6 minute clock, no take backs." },
@@ -535,6 +539,7 @@ export const DUNGEONS = [
       late: "There were too many of them, and none of them got tired.",
       lost: "It takes all three of you to open it.",
     },
+    hint: "Your Wizard can't land on the middle stone. Take him to the left or the right one",
     powers: { Z: { name: "Burst of light", call: "Burst", range: 4, turns: 2, recharge: 10, first: 0 } },
     // Easy's field, with every number of the rules. Medium and Hard have their own below.
     map: [

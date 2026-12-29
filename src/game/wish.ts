@@ -101,6 +101,8 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     return [line(l.k as "own", v)];
   });
   let lines = read(r.lines);
+  // Nothing goes off when it's taken yet, and leaving something behind isn't that.
+  if (/\b(explo|blow|blast|deton)/i.test(undone(r.parts) ?? "")) lines = lines.filter((l) => l.v.when !== "hit");
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
   lines = whole(lines, structure);
   // One that only takes would hardly ever move, and nobody asks for that.

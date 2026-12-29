@@ -137,7 +137,9 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   const placements: Placement[] = [], on = new Set<string>();
   const put = (side: unknown, color: Color): string | null => {
     for (const [i, row] of rowsOf(side, cols).entries()) {
-      const its = list(row).map((x) => (typeof x === "string" ? x.trim() : ""));
+      let its = list(row).map((x) => (typeof x === "string" ? x.trim() : ""));
+      // A row that came out too short on a new board stands in the middle.
+      if (!was && its.length < cols && its.length * 2 >= cols) { const left = Math.floor((cols - its.length) / 2); its = Array.from({ length: cols }, (_, c) => its[c - left] ?? ""); }
       if (!its.some(Boolean)) continue;
       const who = color === "w" ? "White's" : "Black's";
       if (its.length !== cols) return `${who} row ${i + 1} has ${its.length} squares, and the board is ${cols} wide.`;
@@ -220,6 +222,9 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   }, gone);
   const problem = gameProblem(design);
   if (problem) return problem;
+  // He may not have noticed that a side has only one.
+  const more = list(r.parts).map((x) => String(list(x)[0] ?? "")).find((x) => /\b(two|three|four|[2-9]|second|more|extra) (extra )?kings?\b/i.test(x));
+  if (more) missing ??= more.slice(0, 100);
   return { name: words(r.name, 60) ?? "New game", about: words(r.about, 300), design, missing, ids: also };
 }
 
