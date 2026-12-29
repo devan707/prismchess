@@ -42,10 +42,11 @@ const dark=new Set();for(const e of document.querySelectorAll('body *')){if(e.cl
  const t=[...e.childNodes].filter(n=>n.nodeType===3&&n.textContent.trim()).map(n=>n.textContent.trim()).join(' ');if(!t)continue;let o=1,layers=[],img=false;for(let p=e;p;p=p.parentElement){const q=getComputedStyle(p);o*=+q.opacity;if(q.backgroundImage!=='none'){img=true;break}const b=rgb(q.backgroundColor);if(b[3]>0)layers.push(b);if(b[3]===1)break}
  if(img||s.webkitTextFillColor==='rgba(0, 0, 0, 0)'||s.backgroundClip==='text')continue;let bg=[255,255,255];for(const l of layers.reverse())bg=mix(l,bg);const c=rgb(s.color);c[3]*=o;const f=mix(c,bg);const a=lum(f),b=lum(bg),k=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);const px=parseFloat(s.fontSize),big=px>=24||(px>=18.6&&+s.fontWeight>=700);if(k<(big?3:4.5)&&!e.closest('[disabled],[aria-disabled=true]'))out[t.slice(0,40)]=k.toFixed(2)}
 return {low:out,dark:[...dark]}}"""
+KEEP=("home","create","create-in","play","community","pieces","points","profile","more","s-playing","s-moved","s-chest","s-chest-out","s-maker")
 for n in list(P):
-    if n not in("home","create","create-in","play","community","games"): P.pop(n)
+    if n not in KEEP: P.pop(n)
 async def peek(g): await g.locator("button[aria-label^='See how']").first.click(timeout=12000); await g.wait_for_timeout(1800)
-P["s-peek"]=("/pieces",0,1,peek); P["pieces"]=("/pieces",0,1,None); P["game-in"]=("/make",1,1,None)
+P["s-peek"]=("/pieces",0,1,peek); P["pieces"]=("/pieces",0,1,None); P["give"]=("/give",0,1,None); P["give-in"]=("/give",1,1,None); P["thanks"]=("/give?thanks=11111111-2222-3333-4444-555555555555",1,1,None)
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); sem=asyncio.Semaphore(3)

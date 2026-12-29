@@ -8,6 +8,7 @@ for v in main light-mode; do
   mkdir /tmp/u/$v/node_modules; (cd $P/node_modules && ls -A | grep -v '^\.vite' | while read d; do cp -al "$d" /tmp/u/$v/node_modules/ 2>/dev/null || cp -r "$d" /tmp/u/$v/node_modules/; done)
 done
 python3 $K/seed.py
+for v in main light-mode; do python3 $K/fake.py /tmp/u/$v; done
 go() { # name folder port
   cd /tmp/u/$2; export VITE_SUPABASE_URL=$SUPABASE_URL; setsid node_modules/.bin/vite dev --port $3 --strictPort --host 127.0.0.1 > /tmp/u/$1.server.log 2>&1 & S=$!
   for i in $(seq 60); do curl -s -o /dev/null -m 20 http://127.0.0.1:$3/ && break; sleep 2; done
@@ -15,7 +16,7 @@ go() { # name folder port
 }
 go before main 8191 900; go after light-mode 8192 1500
 python3 $K/sheets.py
-cd /tmp/u/light-mode; node_modules/.bin/tsc --noEmit > $OUT/tsc.log 2>&1; echo "tsc exit $?" | tee -a $OUT/tsc.log
+cd /tmp/u/light-mode; for f in $(cd /tmp/u/real && find . -type f); do cp /tmp/u/real/$f $f; done; node_modules/.bin/tsc --noEmit > $OUT/tsc.log 2>&1; echo "tsc exit $?" | tee -a $OUT/tsc.log
 F=($(ls tests/*.test.ts* | sort)); n=${#F[@]}
 for i in 0 1 2; do timeout 600 bun test --timeout 60000 ${F[@]:$((i*n/3)):$(((i+1)*n/3-i*n/3))} > /tmp/u/test$i.log 2>&1 & W[$i]=$!; done; wait ${W[@]}
 for i in 0 1 2; do grep -E "^\(fail\)|^ *[0-9]+ (pass|fail)|^error" /tmp/u/test$i.log; done | tee $OUT/tests.log
