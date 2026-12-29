@@ -21,12 +21,14 @@ const WIDTHS = { narrow: "max-w-xl", normal: "max-w-3xl", cards: "max-w-3xl lg:m
 /** The top bar keeps one width on a computer, so the menu stays put from page to page. */
 const BAR_WIDTHS = { narrow: "max-w-xl lg:max-w-6xl", normal: "max-w-3xl lg:max-w-6xl", cards: "max-w-3xl lg:max-w-6xl", wide: "max-w-5xl lg:max-w-6xl", full: "max-w-7xl" };
 
-function Logo() {
+/** `tight`: something else is in the bar too. On a phone the name gets smaller then, and gives way
+ *  when there's no room for all of it. */
+function Logo({ tight }: { tight?: boolean }) {
   return (
-    <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <Link to="/" className={cn("flex min-w-0 flex-1 items-center gap-2 sm:gap-3", tight && "max-sm:h-9 max-sm:flex-wrap max-sm:content-start max-sm:overflow-hidden")}>
       <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
       {/* The title from the loading screen. On a light page it's dark steel, to stand out. */}
-      <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className="h-auto w-32 min-w-0 sm:w-48 [:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125" />
+      <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className={cn("h-auto min-w-0 sm:w-48", tight ? "w-20 max-sm:my-3" : "w-32", "[:root.light_&]:brightness-[.4] [:root.light_&]:contrast-125")} />
     </Link>
   );
 }
@@ -42,6 +44,8 @@ interface AppShellProps {
   intro?: ReactNode;
   /** Buttons at the right end of the bar, on a page with `back`. */
   actions?: ReactNode;
+  /** Something that only this tab page needs in its top bar, such as the chest on Create. */
+  tools?: ReactNode;
   width?: keyof typeof WIDTHS;
   /** The large Play button above the tabs. A computer has no tabs, so Home shows it in the page there. */
   showPlayCta?: boolean;
@@ -55,7 +59,7 @@ interface AppShellProps {
 
 /** The frame around every screen except a running game: a bar at the top, the
  *  page, and the five tabs. */
-export function AppShell({ children, title, back, intro, actions, width = "normal", showPlayCta = false, themeSwitch = false, prompts = !back, className }: AppShellProps) {
+export function AppShell({ children, title, back, intro, actions, tools, width = "normal", showPlayCta = false, themeSwitch = false, prompts = !back, className }: AppShellProps) {
   const max = WIDTHS[width];
   // The editors fill the screen, so their name stays in the bar.
   const named = !!back && !!title && width !== "full";
@@ -68,9 +72,10 @@ export function AppShell({ children, title, back, intro, actions, width = "norma
       ) : (
         <header className={BAR}>
           <div className={`mx-auto flex h-14 items-center justify-between gap-2 px-3 ${BAR_WIDTHS[width]} ${SITE_BAR}`}>
-            <Logo />
+            <Logo tight={!!tools} />
             <TopTabs />
             <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end">
+              {tools}
               {themeSwitch && <ThemeSwitch />}
               <NotificationsBell />
               <AdminBadge />
