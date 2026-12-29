@@ -13,3 +13,15 @@ export function titleFrom(message: string): string {
   const cut = first.slice(0, 80);
   return `${cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : 79)}…`;
 }
+
+/** Validation errors arrive as a JSON list, so show the first message in it. */
+export function errorText(err: unknown): string {
+  const raw = err instanceof Error ? err.message : "";
+  try {
+    const first = JSON.parse(raw)?.[0]?.message;
+    if (typeof first === "string") return first;
+  } catch {
+    /* a plain message */
+  }
+  return raw || "Couldn't send that. Please try again.";
+}

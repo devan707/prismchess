@@ -44,7 +44,7 @@ import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
 import { askLine, FIRST_SHARE, FIXES, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
-import { castSpell, giveUpAsk, type NotCast } from "@/lib/wizard.functions";
+import { castSpell, giveUpAsk, rightAsk, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
 import type { PieceLook } from "@/looks/types";
 import { AccountSheet } from "./maker/AccountSheet";
@@ -287,7 +287,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
   useEffect(() => { setIdeas(freshIdeas(structure)); }, [structure]);
   const { chest, setChest, guest, look: lookInChest } = useChest();
-  const lost = useServerFn(lostDrawing), giveUp = useServerFn(giveUpAsk);
+  const lost = useServerFn(lostDrawing), giveUp = useServerFn(giveUpAsk), right = useServerFn(rightAsk);
   // A drawing that was paid for when the page closed, and never came.
   useEffect(() => { if (guest === false && !onUse) void settleLost(lost, setChest).catch(() => {}); }, [guest, onUse, lost, setChest]);
   /** They were asked to sign up, and here they are. */
@@ -740,6 +740,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks); setBefore(null); } : undefined}
             onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
             onWrong={onUse ? undefined : (a) => void wrong(a)}
+            onRight={onUse || guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "piece", made: { structure, lines } } }).catch(() => {})}
             onAsk={() => {
               const more = said.missing;
               if (more && !f.abilityRequest.includes(more)) set({ abilityRequest: [f.abilityRequest, more].filter(Boolean).join("\n").slice(0, 800) });

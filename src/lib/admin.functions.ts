@@ -464,7 +464,11 @@ export const adminGetStats = createServerFn({ method: "GET" })
     const sb = context.supabase;
     const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [users, signups7, activeMatches, finished7, topVariants, topPieces] = await Promise.all([
+    const judged = async (right: boolean, week: boolean) => {
+      const q = supabaseAdmin.from("wizard_answers" as never).select("id", { count: "exact", head: true }).eq("is_right", right);
+      return (await (week ? q.gte("created_at", since7) : q.lt("created_at", since7))).count ?? 0;
+    };
+    const [users, signups7, activeMatches, finished7, topVariants, topPieces, ...said] = await Promise.all([
       sb.from("profiles").select("id", { count: "exact", head: true }),
       sb.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since7),
       supabaseAdmin.from("matches").select("*", { count: "exact", head: true }).eq("status", "active"),
@@ -476,6 +480,7 @@ export const adminGetStats = createServerFn({ method: "GET" })
         sb.from("variant_play_stats").select("variant_key, total_plays").not("variant_key", "like", "builtin:%").not("variant_key", "like", "published:%").order("total_plays", { ascending: false }).limit(10),
       ]),
       sb.from("custom_pieces").select("id, name, like_count").eq("visibility", "public").order("like_count", { ascending: false }).limit(10),
+      judged(true, true), judged(false, true), judged(true, false), judged(false, false),
     ]);
     // Those are kept under a key: "saved:<id>", "draft:8x8:32" for one tried from Create, or a bare id.
     const { oursOf } = await import("@/lib/ours");
@@ -492,6 +497,8 @@ export const adminGetStats = createServerFn({ method: "GET" })
       signups7: signups7.count ?? 0,
       activeMatches: activeMatches.count ?? 0,
       finished7: finished7.count ?? 0,
+      /** What players say of the Wizard's answers: right and wrong, this week and before. */
+      wizard: { week: said.slice(0, 2), before: said.slice(2) },
       topVariants: played,
       topPieces: topPieces.data ?? [],
     };

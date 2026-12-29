@@ -33,7 +33,7 @@ import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/
 import { gameAnswered } from "@/game/game-talk";
 import { gameAsAnswer, gameProblem } from "@/game/game-wish";
 import { FIXES } from "@/lib/shards";
-import { giveUpAsk } from "@/lib/wizard.functions";
+import { giveUpAsk, rightAsk } from "@/lib/wizard.functions";
 import { buildRegistry } from "@/game/pieces";
 import { mirrorSquare } from "@/game/placing";
 import { markGoals } from "@/game/squares";
@@ -158,7 +158,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     put(made);
   };
   /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
-  const giveUp = useServerFn(giveUpAsk);
+  const giveUp = useServerFn(giveUpAsk), right = useServerFn(rightAsk);
   const wrong = async (ask: AskMade) => {
     if (ask.left > 0) { change({ asks: undefined, said: whatsWrong(ask) }); requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus()); return; }
     const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => null);
@@ -348,7 +348,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
+                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onRight={wizard.guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => {})} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}

@@ -122,7 +122,7 @@ CREATE OR REPLACE FUNCTION public.keep_visitor_ask(_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
   DELETE FROM public.paid_drawings WHERE user_id IS NULL AND created_at < now() - interval '1 day';
-  DELETE FROM public.wizard_mistakes WHERE created_at < now() - interval '180 days';
+  DELETE FROM public.wizard_answers WHERE created_at < now() - interval '180 days';
   INSERT INTO public.paid_drawings (id, daily, extra) VALUES (_id, 0, 0);
 END $$;
 
@@ -147,30 +147,46 @@ BEGIN
   RETURN public.return_drawing_shards(_user, _id);
 END $$;
 
--- What he got wrong, to make him better: the wish, what was there, what he made and what they said about
--- it. Nobody's name or account. It's gone after half a year.
-CREATE TABLE IF NOT EXISTS public.wizard_mistakes (
+-- What players say he got right or wrong, to make him better: the wish, what was there, what he made and
+-- what they said about it. Nobody's name or account. It's gone after half a year.
+CREATE TABLE IF NOT EXISTS public.wizard_answers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   makes text NOT NULL CHECK (makes IN ('piece', 'game')),
   wish text NOT NULL,
   made jsonb NOT NULL,
   words text,
+  is_right boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.wizard_mistakes ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.wizard_mistakes FROM anon, authenticated;
-GRANT ALL ON public.wizard_mistakes TO service_role;
+ALTER TABLE public.wizard_answers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.wizard_answers FROM anon, authenticated;
+GRANT ALL ON public.wizard_answers TO service_role;
 
 CREATE OR REPLACE FUNCTION public.keep_mistake(_makes text, _wish text, _made jsonb, _words text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
-  DELETE FROM public.wizard_mistakes WHERE created_at < now() - interval '180 days';
-  INSERT INTO public.wizard_mistakes (makes, wish, made, words) VALUES (_makes, _wish, _made, _words);
+  DELETE FROM public.wizard_answers WHERE created_at < now() - interval '180 days';
+  INSERT INTO public.wizard_answers (makes, wish, made, words) VALUES (_makes, _wish, _made, _words);
 END $$;
+
+-- A tap on the thumb. Once for each ask, which keeps no trace of whose it was here.
+ALTER TABLE public.paid_drawings ADD COLUMN IF NOT EXISTS thumb boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION public.right_ask(_user uuid, _id uuid, _makes text, _wish text, _made jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  UPDATE public.paid_drawings SET thumb = true WHERE id = _id AND user_id = _user AND NOT thumb;
+  IF FOUND THEN INSERT INTO public.wizard_answers (makes, wish, made, is_right) VALUES (_makes, _wish, _made, true); END IF;
+END $$;
+
+-- ── Feedback ─────────────────────────────────────────────────────────────
+-- "Give feedback" arrives with the support messages, under a topic of its own.
+ALTER TABLE public.support_messages DROP CONSTRAINT IF EXISTS support_messages_topic_check;
+ALTER TABLE public.support_messages ADD CONSTRAINT support_messages_topic_check
+  CHECK (topic IN ('bug', 'idea', 'account', 'copyright', 'other', 'feedback'));
 
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'note_friend(uuid, text)', 'friend_played(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',
-    'return_wrong_ask(uuid, uuid)', 'keep_mistake(text, text, jsonb, text)'] LOOP
+    'return_wrong_ask(uuid, uuid)', 'keep_mistake(text, text, jsonb, text)', 'right_ask(uuid, uuid, text, text, jsonb)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP; END $$;

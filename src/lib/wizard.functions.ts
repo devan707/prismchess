@@ -98,6 +98,15 @@ Find what you got wrong, and send the whole piece again, put right.`;
     return res.ok ? { ok: true, spell: res.made, chest: res.chest, ask: res.ask } : res;
   });
 
+/** They say he got it right. Kept without their name, once for each ask. */
+export const rightAsk = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => FixIn.extend({ makes: z.enum(["piece", "game"]), made: z.unknown() }).refine((d) => JSON.stringify(d).length < 60_000).parse(i))
+  .handler(async ({ data, context }): Promise<void> => {
+    const { shards } = await import("@/lib/shards.server");
+    await shards("right_ask", { _user: context.userId, _id: data.id, _makes: data.makes, _wish: data.wish, _made: { made: data.made } });
+  });
+
 /** Still wrong after both free tries: the shards go back, a few times a day. */
 export const giveUpAsk = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

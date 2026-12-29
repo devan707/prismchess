@@ -65,7 +65,7 @@ test("the thank you ends when the badge for being early does", () => {
 
 test("the free fixes are only for the server too, and a visitor's ask can be put right after signing up", () => {
   for (const [, name] of gifts.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)) expect(gifts).toContain(`'${name}(`);
-  expect(gifts).toContain("REVOKE ALL ON public.wizard_mistakes FROM anon, authenticated");
+  expect(gifts).toContain("REVOKE ALL ON public.wizard_answers FROM anon, authenticated");
   expect(gifts).toContain("user_id = _user OR user_id IS NULL");
   expect(notNow("fixes", false, 5000)).toBe("That was the last free try for today");
 });

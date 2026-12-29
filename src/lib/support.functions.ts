@@ -11,9 +11,12 @@ export const SUPPORT_TOPICS = [
   { value: "copyright", label: "Someone copied my work" },
   { value: "other", label: "Something else" },
 ] as const;
+/** From "Give feedback" in the menu, where nobody picks a topic. */
+export const FEEDBACK = { value: "feedback", label: "Feedback" } as const;
+export const topicLabel = (topic: string) => [...SUPPORT_TOPICS, FEEDBACK].find((t) => t.value === topic)?.label ?? topic;
 
 const SupportInput = z.object({
-  topic: z.enum(["bug", "idea", "account", "copyright", "other"]),
+  topic: z.enum(["bug", "idea", "account", "copyright", "other", "feedback"]),
   message: z.string().trim().min(5, "Please tell us a little more.").max(3000),
   replyEmail: z.string().trim().email("That email doesn't look right.").max(254).or(z.literal("")).optional(),
   /** Hidden field. People never fill it in, form-filling bots do. */
@@ -57,7 +60,7 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
     // The message is saved. A failed notice must never look like a lost message.
     try {
       const { notifyAdmins } = await import("./notify-admins.server");
-      const label = SUPPORT_TOPICS.find((t) => t.value === data.topic)?.label ?? data.topic;
+      const label = topicLabel(data.topic);
       let from = "someone who isn't signed in";
       if (userId) {
         const { data: prof } = await supabaseAdmin.from("profiles").select("username").eq("id", userId).maybeSingle();
@@ -65,7 +68,7 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
       }
       await notifyAdmins({
         kind: "support_message",
-        title: `Support: ${label}`,
+        title: data.topic === FEEDBACK.value ? "Feedback" : `Support: ${label}`,
         body: data.message,
         link: "/admin/reports?tab=support",
         email: {
