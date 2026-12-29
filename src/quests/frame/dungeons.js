@@ -50,8 +50,9 @@
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
 //      fuel   how many turns a torch burns. after: the same once the Wizard's light has come.
-//             Beside soldiers the hounds come one every `every` turns until the last soldier is gone. tail: [every, behind, most, row], then, once somebody is as far up as `row`, they come up behind whoever goes last.
+//             With twos: true they come two at a time. Beside soldiers they keep coming until the last soldier is gone. tail: [every, behind, most, row], then, once somebody is as far up as `row`, they come up behind whoever goes last.
 //      hints  a road in parts says in words what fire can do. Only for Easy: on the other levels the board shows it.
+//      weeds  true: nobody carries a torch into dry grass, and everybody takes it a square at a time.
 //      flame  how many turns brush and grass burn, on a map that has them. Every enemy turn the fire goes one square further.
 //      reach  from how many squares away a hound jumps. far: one that's further away than this loses you.
 //      start  on which turn the first hound comes. every: how many turns until the next. cap: how many there can be at once. then, most: the same two after the Wizard's light.
@@ -401,14 +402,17 @@ export const DUNGEONS = [
           ".......",
           "R..u..T",
           "R.....T",
-          "TTTbbbT",
-          "TTT:::T",
-          "TT....T",
-          "TTbbbTT",
-          "TT:::TT",
-          "T.....T",
-          "RbbbTTT",
+          "~~~~w~~",
+          "R.....T",
+          "R:::.RT",
+          "R:::..T",
+          "RR.....",
+          "T.::::T",
+          "T..:::T",
+          "R....RT",
+          "R::::FF",
           "R:::FFF",
+          "R:::.FF",
           "R.....T",
           "~~w~~~~",
           "..u....",
@@ -434,14 +438,14 @@ export const DUNGEONS = [
           "T.....T",
         ],
         things: [{ at: [20, 2], is: "shield", gives: "shield", by: "W", ashes: true, extra: true, got: "Your shield! One of them was carrying it" }],
-        road: [[[61.4, 3], [57, 3], [53, 3], [51.6, 3.8], [50, 4], [48.6, 5], [47, 4], [46, 2.6], [45, 1], [43.6, 1.8], [42, 2.4], [40.6, 2.4], [39, 2], [38, 3.4], [37.2, 5.4]], [[29.4, 4.6], [28, 3], [26, 2.4], [24, 2], [22, 2], [16, 2], [11, 2], [8.6, 3], [6, 3.7], [4, 4]]],
-        hunt: { joins: "Z", last: "Z", ready: 0, flame: 2, ember: 3, fuels: [8, 10, 12, 12, 5, 4, 8], reach: 2, save: 9, stay: 0, daze: 0, parts: [
-          { is: "walk", every: 3, most: 3, from: [[60, 1], [60, 5]] },
-          { is: "walk", torch: 1, together: true, hounds: [[48, 3], [50, 1], [49, 3]], every: 4, most: 5, from: [[55, 1], [55, 5], [55, 3]] },
-          { is: "walk", torch: 2, together: true, hounds: [[44, 5], [41, 1], [46, 3]], every: 4, most: 5, from: [[50, 4], [49, 2], [49, 5]] },
-          { is: "brush", torch: 3, row: 38, together: true, hounds: [[42, 1], [42, 3], [42, 4], [42, 5], [41, 0], [41, 6], [35, 2], [35, 4], [32, 4]], every: 1, most: 15, from: [[43, 2], [43, 3], [43, 4], [43, 5], [42, 5]] },
+        road: [[[64.4, 3], [60, 3], [56, 3], [54.6, 3.8], [53, 4], [51.6, 5], [50, 4], [49, 2.6], [48, 1], [46.6, 1.8], [45, 2.4], [43.6, 2.4], [42, 2], [41, 3.4], [40.4, 4.6]], [[34, 7.4], [34, 6], [34, 4.6], [33.6, 3.6]], [[30, 4], [29.4, 3.8], [28, 3], [26, 2.4]], [[29.4, 4.6], [28, 3], [26, 2.4], [24, 2], [22, 2], [16, 2], [11, 2], [8.6, 3], [6, 3.7], [4, 4]]],
+        hunt: { joins: "Z", last: "Z", ready: 0, weeds: true, flame: 2, ember: 3, fuels: [8, 10, 12, 12, 5, 4, 8], reach: 2, save: 9, stay: 0, daze: 0, parts: [
+          { is: "walk", every: 3, most: 3, from: [[63, 1], [63, 5]] },
+          { is: "walk", torch: 1, together: true, hounds: [[51, 3], [53, 1], [52, 3]], every: 4, most: 5, from: [[58, 1], [58, 5], [58, 3]] },
+          { is: "walk", torch: 2, together: true, hounds: [[47, 5], [44, 1], [49, 3]], every: 4, most: 5, from: [[53, 4], [52, 2], [52, 5]] },
+          { is: "brush", torch: 3, row: 41, together: true, hounds: [[45, 1], [45, 3], [33, 3], [35, 4], [31, 4], [36, 1]], every: 2, most: 6, from: [[34, 6]] }, // two behind them, the rest ahead, and more down the trail out of the forest
           { is: "road", torch: 4 },
-          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 2]], every: 4, most: 3, from: [[29, 3]], tail: [3, 3, 3, 22] }, // Hard: hounds: [[28, 1], [28, 4], [29, 2]], all at once
+          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 1], [28, 4]], every: 6, twos: true, most: 4, from: [[29, 1], [29, 5], [29, 3]], tail: [3, 3, 3, 22] }, // they come in twos. Hard: three at once
           { is: "stand", torch: 6, last: true, rounds: 2, ring: 6, hounds: [[8, 3], [7, 5], [7, 2], [9, 0]], every: 2, most: 5, from: [[10, 1], [9, 5], [7, 0], [9, 3], [7, 6]] },
         ] },
       },
@@ -516,15 +520,15 @@ export const DUNGEONS = [
       "You move one hero, or wait. Then every hound comes one square closer.",
       "A hound that gets near you crouches, and its eyes turn red. On its next turn it jumps at a hero up to 2 squares away.",
       "Step on a torch to take it. No hound goes into its light or takes anybody who stands in it: the hero who carries it, and every square around.",
-      "A torch that still stands in the ground doesn't keep them away. It burns down only once you take it, and its number is how many turns it has left.",
-      "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Archer can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn.",
+      "A torch that still stands in the ground doesn't keep them away. It burns down only once somebody has taken it, and its number is how many turns it has left.",
+      "Whoever carries a torch goes 1 square a turn, any way, and can take a hound that way. The Archer can't shoot and the Warrior can't use his shield meanwhile. Handing the torch to the hero beside you takes a turn, and so does putting it down.",
       "Take a new torch while you stand together, and the pack runs off. It comes back.",
       "If a hound gets anyone, it's over. You go on from your last torch.",
     ],
-    dry: { who: ["brush", "grass", "ember", "planks"], guide: [ // only on a level whose hunt has a flame
-      "Brush blocks the way. A torch beside it sets it on fire, and so does a burning arrow.",
-      "The Archer's arrow burns when she stands beside a torch, beside flames, or on or beside glowing ash.",
-      "The fire goes 1 square further every turn, through brush, dry grass and footbridges. The squares that glow orange burn next, so don't be there.",
+    dry: { who: ["grass", "ember", "planks"], guide: [ // only on a level whose hunt has a flame
+      "You can walk through brush, 1 square a turn, but nobody carries a torch into it. Hand the torch over or stand it in the ground first.",
+      "The Archer's arrow burns when she stands beside a torch, beside flames, or on or beside glowing ash. Then she can set brush on fire with it.",
+      "The fire goes 1 square further every turn, through brush and footbridges. The squares that glow orange burn next, so don't be there.",
       "Where it has burned, the ash glows for a few turns. No hound comes onto glowing ash or beside flames.",
       "A footbridge burns too. Once it's gone, nobody gets over anymore. Whoever has the torch burns it from the square beside it."] },
     who: ["war", "arc", "hound", "ske", "torch", "shield", "door"],
@@ -540,7 +544,7 @@ export const DUNGEONS = [
         "She can also jump 2 squares forward, back or sideways, but she can't take anyone that way.",
         "Instead of moving, she can shoot an enemy 2 or 3 squares away diagonally. She stays where she is.",
         "The arrow flies over other pieces, over water and over brush. Trees and rocks stop it.",
-        "Beside a torch, beside flames, or on or beside glowing ash, her arrow burns. Then it can also hit brush, dry grass or a footbridge, and sets it on fire.",
+        "Beside a torch, beside flames, or on or beside glowing ash, her arrow burns. Then it can also hit brush or a footbridge, and sets it on fire.",
         "With a torch in her hand she goes 1 square a turn, and she can't shoot."] },
       wiz: { name: "Wizard", short: "Any distance diagonally, or straight in jumps of 2.", lines: [
         "He goes any distance diagonally. In a straight line he lands only on every second square, and jumps over the ones in between.",
@@ -562,12 +566,13 @@ export const DUNGEONS = [
         "Nobody gets through dry brush, and no hound does either.",
         "Stand beside it with a torch and tap it to set it on fire. That takes a turn.",
         "The fire goes 1 square further every turn, through brush and dry grass. Where it has burned down, the way is open."] },
-      grass: { name: "Dry grass", short: "Walk through it, but get off when it glows orange. Then it burns.", lines: [
-        "Anybody can walk through dry grass, and so can they.",
+      grass: { name: "Brush", short: "Walk through it, but not with a torch. It burns.", lines: [
+        "Anybody can walk through brush, 1 square a turn, and so can they.",
+        "Nobody carries a torch into it. Hand the torch over, or stand it in the ground, before you go in.",
         "When there's a fire on a square next to it, it glows orange and burns next turn. Whoever still stands there then is lost."] },
       blaze: { name: "Fire", short: "Nobody gets through until it burns down. Squares that glow orange burn next.", lines: [
         "Nobody gets through the flames, and no hound comes next to them.",
-        "It goes 1 square further every turn, through brush and dry grass. The squares that glow orange burn next.",
+        "It goes 1 square further every turn, through brush. The squares that glow orange burn next.",
         "A square burns down in 2 or 3 turns. Then its ash glows, and the way is open."] },
       ember: { name: "Glowing ash", short: "No hound comes here while it glows. It lights an arrow too.", lines: [
         "The fire has burned down here. Anybody can walk on it.",
@@ -581,7 +586,8 @@ export const DUNGEONS = [
       torch: { name: "Torch", short: "Step on it to take it. No hound goes into its light.", cold: "The wind blew it out.", held: "The number is how many turns it still burns.", burns: "Yours goes out in $N. The next one is up the road.", final: ["Yours goes out in $N. There is no other.", "That was the last one."], lines: [
         "Any hero takes a burning torch by stepping on it. That ends your turn, and from then on that hero carries it.",
         "Then it lights that square and every square around it. No hound goes in there or takes anybody there.",
-        "While it stands in the ground it keeps nobody away, and it doesn't burn down. But the Archer can light her arrow at it from the square beside it.",
+        "While it stands in the ground it keeps nobody away. But the Archer can light her arrow at it from the square beside it.",
+        "A hero can also stand it in the ground again, and take it up later. That takes a turn each time, and it keeps burning down.",
         "The number is how many turns it still burns. Some have more left than others. When it's out, the hero moves the usual way again.",
         "Whoever carries it goes 1 square a turn, any way, and can take an enemy that way.",
         "Instead of moving, a hero can hand it to another one right beside, who has none."] },

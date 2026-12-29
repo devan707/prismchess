@@ -470,7 +470,7 @@ test("hounds stay away from flames, and one that stands in burning grass is gone
 });
 
 test("only Medium has brush, all of the road is behind it, and its words are only shown where there's a flame", () => {
-  for (const level of ROADS) { D.start(road, level); const has = D.FLOOR.map.some((l: string) => /[b:]/.test(l)); expect(has).toBe(level === "normal"); expect(!!D.FLOOR.hunt.flame).toBe(has); if (has) expect(D.FLOOR.map).toContain("RbbbTTT"); }
+  for (const level of ROADS) { D.start(road, level); const has = D.FLOOR.map.some((l: string) => /[b:]/.test(l)); expect(has).toBe(level === "normal"); expect(!!D.FLOOR.hunt.flame).toBe(has); if (has) expect(D.FLOOR.hunt.weeds).toBe(true); }
   expect(road.dry.who.every((k: string) => road.words[k])).toBe(true);
 });
 
@@ -565,24 +565,24 @@ test("Medium is one long road in four parts, and each new torch puts out the one
 
 test("no hound ever stays in the light: with others behind it, it slips past them or runs off", () => {
   const g = D.start(road, "normal"), put = (s: number, p: number) => { g.b[s] = p; if (p === D.HOUND) g.pack.set([s, 0], g.tale[1]++ * 2); };
-  for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; put(on(47, 4), D.WAR); put(on(48, 4), D.ARC); g.tale[6] = 9; put(on(46, 4), D.HOUND); put(on(45, 4), D.HOUND); put(on(45, 3), D.HOUND); put(on(46, 3), D.HOUND);
+  for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; put(on(50, 4), D.WAR); put(on(51, 4), D.ARC); g.tale[6] = 9; put(on(49, 4), D.HOUND); put(on(48, 4), D.HOUND); put(on(48, 3), D.HOUND); put(on(49, 3), D.HOUND);
   pass(g); expect(D.over(g)).toBe(0); expect(D.hounds(g).some((x: any) => D.lit(g, x.s))).toBe(false); expect(D.cells.filter((s: number) => g.b[s] === D.HOUND).length).toBe(D.hounds(g).length);
 });
 
 test("the pack only runs from a new torch when both stand in its light", () => {
-  const near = (arc: number) => { const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; g.b[on(54, 3)] = D.WAR; g.b[arc] = D.ARC; g.b[on(57, 1)] = D.HOUND; g.pack.set([on(57, 1), 0], g.tale[1]++ * 2); goes(g, on(54, 3), on(53, 3)); return enemies(g).some((x: any) => x[0] === "flee"); };
-  expect(near(on(54, 2))).toBe(true); expect(near(on(58, 5))).toBe(false);
+  const near = (arc: number) => { const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s] && g.b[s] <= 2) g.b[s] = 0; g.b[on(57, 3)] = D.WAR; g.b[arc] = D.ARC; g.b[on(60, 1)] = D.HOUND; g.pack.set([on(60, 1), 0], g.tale[1]++ * 2); goes(g, on(57, 3), on(56, 3)); return enemies(g).some((x: any) => x[0] === "flee"); };
+  expect(near(on(57, 2))).toBe(true); expect(near(on(61, 5))).toBe(false);
 });
 
 test("with no way on, that stage is lost, and never while a way is left", () => {
-  const at = (war: number, arc: number, burnt: boolean, more?: (g: any) => void) => { const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s]) g.b[s] = 0; g.b[war] = D.WAR; g.b[arc] = D.ARC; for (const t of D.order().slice(0, 4)) g.tale[9] &= ~(1 << D.TORCHES.indexOf(t)); if (burnt) g.fire[on(39, 2)] = 203; more?.(g); return g; };
+  const at = (war: number, arc: number, burnt: boolean, more?: (g: any) => void) => { const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s]) g.b[s] = 0; g.b[war] = D.WAR; g.b[arc] = D.ARC; for (const t of D.order().slice(0, 4)) g.tale[9] &= ~(1 << D.TORCHES.indexOf(t)); if (burnt) g.fire[on(42, 2)] = 203; for (const c of [1, 2, 3, 4]) g.fire[on(40, c)] = 200; more?.(g); return g; }; // a wall of brush nobody can walk through, right behind the footbridge
   const lost = (g: any, why: string) => { expect(D.stuck(g)).toBe(why); expect(D.over(g)).toBe(why ? -1 : 0); };
-  lost(D.start(road, "normal"), ""); lost(at(on(38, 2), on(38, 3), true), "brush"); lost(at(on(38, 2), on(40, 3), true), "bridge"); lost(at(on(40, 2), on(40, 3), true), "bridge");
-  lost(at(on(38, 2), on(38, 3), true, g => { g.tale[6 + D.WAR] = 1; }), ""); // a torch is left
-  lost(at(on(38, 2), on(38, 3), true, g => { g.fire[on(37, 1)] = 1; }), ""); lost(at(on(38, 2), on(38, 3), true, g => { g.fire[on(37, 1)] = 241; }), ""); // flames, then glowing ash
-  lost(at(on(35, 2), on(35, 3), true, g => { for (const c of [1, 2, 3]) g.fire[on(36, c)] = g.fire[on(37, c)] = 0; }), "brush"); // halfway through
-  lost(at(on(29, 2), on(29, 3), true), ""); lost(at(on(29, 2), on(32, 3), true), ""); // the next torch can still be carried back to light it
-  lost(at(on(42, 1), on(42, 3), false, g => { g.tale[9] |= 1 << D.TORCHES.indexOf(D.order()[3]); }), ""); // the torch at the footbridge still lies there
+  lost(D.start(road, "normal"), ""); lost(at(on(41, 2), on(41, 3), true), "brush"); lost(at(on(41, 2), on(43, 3), true), "bridge"); lost(at(on(43, 2), on(43, 3), true), "bridge");
+  lost(at(on(41, 2), on(41, 3), true, g => { g.tale[6 + D.WAR] = 1; }), ""); // a torch is left
+  lost(at(on(41, 2), on(41, 3), true, g => { g.fire[on(40, 1)] = 1; }), ""); lost(at(on(41, 2), on(41, 3), true, g => { g.fire[on(40, 1)] = 241; }), ""); // flames, then glowing ash
+  lost(at(on(36, 2), on(36, 1), true, g => { for (const c of [1, 2, 3, 4]) g.fire[on(40, c)] = 0; for (const c of [2, 3, 4, 5, 6]) g.fire[on(34, c)] = 200; }), "brush"); // halfway through
+  lost(at(on(29, 2), on(29, 3), true), ""); lost(at(on(29, 2), on(32, 4), true, g => { for (const c of [1, 2, 3, 4, 5]) g.fire[on(31, c)] = 200; }), ""); // the next torch can still be carried back to light it
+  lost(at(on(45, 1), on(45, 3), false, g => { g.tale[9] |= 1 << D.TORCHES.indexOf(D.order()[3]); }), ""); // the torch at the footbridge still lies there
 });
 
 test("a footbridge burns behind you, and nobody gets over it anymore", () => {
@@ -824,3 +824,20 @@ test("a win leads on with the story, and nothing on the win screen leads away fr
   expect(game).toContain('data-do="badge">Sign in or join');
   expect(scenes).toContain("data-on>");
 });
+
+test("a torch can be stood in the ground: it burns down there, keeps nobody away, lights her arrow, and can be taken up again", () => {
+  const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s]) g.b[s] = 0; g.tale[1] = 0; g.tale[15] = 3; g.b[on(41, 4)] = D.WAR; g.b[on(41, 3)] = D.ARC; g.tale[5 + D.ARC] = 6; for (const t of D.order().slice(0, 4)) g.tale[9] &= ~(1 << D.TORCHES.indexOf(t));
+  const plant = (x: any) => D.moves(x).find((m: number) => D.dec(m).kind === D.PLANT), down = plant(g); expect(down).toBeDefined(); expect(down).toBeGreaterThanOrEqual(0); expect(D.lit(g, on(41, 4))).toBe(true); expect(D.moves(g).some((m: number) => D.dec(m).kind === D.SHOOT)).toBe(false);
+  const foe = () => D.play(g, D.moves(g)[0]); D.play(g, down); foe(); expect(D.stood(g)).toBe(on(41, 3)); expect(D.stays(g)).toBe(5); expect(D.lamp(g, D.ARC)).toBe(0); expect(D.lit(g, on(41, 4))).toBe(false);
+  expect(D.moves(g).some((m: number) => D.dec(m).kind === D.SHOOT && D.dec(m).from === on(41, 3))).toBe(true); const up = D.clone(g); D.play(up, plant(up)); expect(D.lamp(up, D.ARC)).toBe(5); expect(D.stood(up)).toBe(-1);
+  goes(g, on(41, 4), on(40, 4)); foe(); goes(g, on(41, 3), on(41, 2)); foe(); goes(g, on(41, 2), on(41, 3)); expect(D.lamp(g, D.ARC)).toBe(3); // walking back onto it takes it too
+  foe(); D.play(g, plant(g)); foe(); for (let i = 0; i < 8 && !D.over(g); i++) pass(g); expect(D.stood(g)).toBe(-1);
+});
+
+test("nobody carries a torch into brush, and everybody goes through it a square at a time", () => {
+  const g = D.start(road, "normal"); for (const s of D.cells) if (g.b[s]) g.b[s] = 0; g.tale[1] = 0; g.b[on(41, 3)] = D.WAR; g.b[on(41, 2)] = D.ARC; const brush = (x: any) => D.moves(x).map(D.dec).filter((m: any) => m.kind === D.MOVE && x.fire[m.to] === 201);
+  expect(brush(g).length).toBeGreaterThan(0); expect(brush(g).every((m: any) => m.mid < 0 && Math.abs(m.to - m.from) < 9)).toBe(true); g.tale[5 + D.WAR] = 5; expect(brush(g).some((m: any) => m.from === on(41, 3))).toBe(false); expect(brush(g).some((m: any) => m.from === on(41, 2))).toBe(true);
+  g.b[on(41, 2)] = 0; g.b[on(40, 2)] = D.ARC; expect(D.moves(g).map(D.dec).some((m: any) => m.kind === D.PASS && m.to === on(40, 2))).toBe(false); // nor hands it to somebody who stands in there
+});
+
+test("the word is hounds, everywhere on The Road", () => { expect(JSON.stringify(road)).not.toMatch(/wol(f|ves)/i); });
