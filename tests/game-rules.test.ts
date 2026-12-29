@@ -136,6 +136,8 @@ test("a taken piece goes to the hand of who took it, or blows up", () => {
   expect(drops.some((m) => m.to.r === 0)).toBe(false);
   const boom = go(start(std({ open: true, blast: true })), "g1f3", "a7a6", "f3g5", "a6a5", "g5f7");
   expect(gameStatus(boom)).toMatchObject({ kind: "royal-loss", winner: "w" });
+  // The pawns beside it are still there, as in Atomic chess.
+  expect([boom.board[6][4]?.id, boom.board[6][6]?.id, boom.board[7][5]]).toEqual(["P", "P", null]);
 });
 
 test("no move left can win or lose", () => {

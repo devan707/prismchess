@@ -64,7 +64,7 @@ export const GAME_FORMAT = `{"name": a short name for the game, "about": one or 
   "checks": giving check this many times wins as well,
   "stuck": "loses" or "wins" for whoever has no move left. Normally that's a draw,
   "turns": [White's moves in a turn, Black's] 1 to ${MAX_TURNS}, "first": White's moves in the very first turn when that's fewer,
-  "mustTake": true when whoever can take has to, "keep": true when what you take is yours to put down later, "blast": true when whatever is taken blows up with everything around it}. "lose" needs "mustTake" to be any fun,
+  "mustTake": true when whoever can take has to, "keep": true when what you take is yours to put down later, "blast": true when whatever is taken blows up with everything around it but pawns}. "lose" needs "mustTake" to be any fun,
 "pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "look": the picture from the list that fits it best, "fx": {part: value} or null, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}]. A sentence can name another new piece by its id. A piece that others only put down or turn into has to be here too, and nowhere on the board. One of the game's own pieces can wear another picture: {"id": "R", "look": the picture}. It keeps its own name, also in "about",
 "parts": [...]}
 ${partsWords('"board", "pieces", "beside", "rules", "look", "name"')}`;
@@ -129,7 +129,6 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   if (!r || typeof r !== "object") return "The answer isn't a game.";
   const [rows, cols] = list(r.size).map(Number);
   if (![rows, cols].every((n) => Number.isInteger(n) && n >= MIN_SIDE && n <= MAX_SIDE)) return `The board has to be ${MIN_SIDE} to ${MAX_SIDE} squares each way.`;
-  if (cols > rows) return "The board can't be wider than it is tall.";
 
   // ── The pieces ──
   const had = new Map((was?.customPieces ?? []).map((d) => [d.id, d]));

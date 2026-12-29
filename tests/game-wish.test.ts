@@ -6,6 +6,8 @@ import { GAME_IDEAS } from "../src/game/game-ideas";
 import { dropOwn, findTemplate, isOwn, keepOwn, TEMPLATES } from "../src/game/templates";
 import { openDrafts, saveDraft } from "../src/lib/make-draft";
 import { isStandardChess } from "../src/game/standard";
+import { initialStateFromDesign } from "../src/game/rules";
+import { legalMovesFrom } from "../src/game/moves";
 
 const P8 = Array(8).fill("P"), BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
 const game = (over: object) => ({ name: "Test", about: "A test.", size: [8, 8], rows: [BACK, P8], black: null, beside: null, gone: null, pieces: [], missing: null, ...over });
@@ -52,11 +54,26 @@ test("what can't be played is turned down, with the reason", () => {
   expect(no({ rows: [[...BACK, "R"], P8] })).toContain("8 wide");
   expect(no({ rows: [BACK, P8, P8, P8, P8] })).toContain("same squares");
   expect(no({ rows: [["Q9", ...BACK.slice(1)], P8] })).toContain("Q9");
-  expect(no({ size: [6, 9] })).toContain("wider");
   expect(no({ size: [40, 8] })).toContain("16");
   // Nothing between the queens and the other king.
   expect(no({ rows: [["", "", "", "Q", "K", "", "", ""]], black: [["", "", "", "K", "", "", "", ""]] })).toContain("attack");
   for (const x of [null, 5, "x", {}, { size: "big" }, { size: [8, 8] }, { size: [8, 8], rows: "R" }, { size: [8, 8], rows: [[null]] }]) expect(typeof checkGame(x)).toBe("string");
+});
+
+test("a board can be wider than it is deep, as in Capablanca chess", () => {
+  const { design } = fine(checkGame(game({ size: [8, 10], rows: [["R", "N", "A", "B", "Q", "K", "B", "Z", "N", "R"], Array(10).fill("P")] })));
+  const s = initialStateFromDesign(design);
+  expect([s.rows, s.cols]).toEqual([8, 10]);
+  expect(legalMovesFrom(s, { r: 1, c: 9 }).map((m) => m.to)).toEqual([{ r: 2, c: 9 }, { r: 3, c: 9 }]);
+});
+
+test("a side can play without a king, and the Wizard reads that back as it was", () => {
+  const d = { ...buildDefaultDesign(), rules: { royals: ["K"] } };
+  d.placements = d.placements.filter((p) => !(p.color === "w" && p.pieceId === "K"));
+  const again = fine(checkGame(gameAsAnswer(d, "Horde"), d)).design;
+  expect(again.rules).toEqual({ royals: ["K"] });
+  expect(again.placements.filter((p) => p.pieceId === "K").map((p) => p.color)).toEqual(["b"]);
+  expect(gameProblem(again)).toBeNull();
 });
 
 test("squares can be cut out, and pieces can wait beside the board", () => {

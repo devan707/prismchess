@@ -17,7 +17,7 @@ const WINS: [Win, string, string][] = [
   ["lose", "Lose everything", "The first side with no pieces left wins."],
 ];
 const winOf = (r: Rules): Win => (r.lose ? "lose" : r.royals && !r.royals.length ? "all" : r.open ? "take" : "mate");
-const TAKEN: ["gone" | "keep" | "blast", string][] = [["gone", "It's gone"], ["keep", "You can put it down as yours"], ["blast", "It blows up, with all around it"]];
+const TAKEN: ["gone" | "keep" | "blast", string][] = [["gone", "It's gone"], ["keep", "You can put it down as yours"], ["blast", "It blows up, with all around it but pawns"]];
 const STUCK: [Rules["stuck"], string][] = [[undefined, "It's a draw"], ["loses", "You lose"], ["wins", "You win"]];
 const NORMAL: PieceId[] = ["Q", "R", "B", "N", "P"];
 
@@ -65,6 +65,10 @@ export function GameRules({ design, onDesign, mirror = true, marking }: { design
     set({ royals: next.length === usual.length && next.every((x) => usual.includes(x)) ? undefined : next });
   };
 
+  // A side that has pieces and no king: that's a game too, once they say so.
+  const crownless = rules.royals ? [] : (["w", "b"] as const).filter((c) => { const its = design.placements.filter((p) => p.color === c); return its.length > 0 && !its.some((p) => registry[p.pieceId]?.royal); });
+  const unfinished = crownless.length > 0 || !design.placements.length;
+
   const { goal, checks } = rules, turns = rules.turns ?? { w: 1, b: 1 };
   const taken = rules.blast ? "blast" : rules.keep ? "keep" : "gone";
   const setTurns = (more: Partial<NonNullable<Rules["turns"]>>) => set({ turns: { ...turns, ...more } });
@@ -83,6 +87,24 @@ export function GameRules({ design, onDesign, mirror = true, marking }: { design
 
   return (
     <div className="space-y-2">
+      {crownless.length > 0 && (
+        <div role="status" className="space-y-2 rounded-md border px-3 py-2.5 text-sm">
+          {crownless.length === 2 ? (
+            <>
+              <p>There's no king on the board. Add one for each side, or play without.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setWin("all")}>Win by taking everything</Button>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setWin("lose")}>Win by losing everything</Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>{crownless[0] === "w" ? "White has no king. Add one, or play without: then Black wins by taking all of White's pieces." : "Black has no king. Add one, or play without: then White wins by taking all of Black's pieces."}</p>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => set({ royals: kings })}>Play without a king</Button>
+            </>
+          )}
+        </div>
+      )}
       <Fold name="How you win" now={WINS.find(([w]) => w === win)![1]}>
         <div className="grid gap-2">
           {WINS.map(([w, title, line]) => (
@@ -108,7 +130,7 @@ export function GameRules({ design, onDesign, mirror = true, marking }: { design
         <div className="flex flex-wrap gap-2">
           <Pick on={!goal} onClick={() => { set({ goal: undefined }); marking?.set(false); }}>No</Pick>
           {([["far", "The far side"], ["middle", "The middle"], ...(marking ? [["marked", "Squares I mark"] as const] : [])] as const).map(([where, say]) => (
-            <Pick key={where} on={goal?.where === where} onClick={() => { set({ goal: { who: goal?.who ?? (hasKing ? "king" : "any"), where } }); marking?.set(where === "marked" && !goalSquares(design).length); }}>{say}</Pick>
+            <Pick key={where} on={goal?.where === where} onClick={() => { set({ goal: { who: goal?.who ?? (hasKing && kings.length ? "king" : "any"), where } }); marking?.set(where === "marked" && !goalSquares(design).length); }}>{say}</Pick>
           ))}
         </div>
         {goal && (
@@ -121,7 +143,7 @@ export function GameRules({ design, onDesign, mirror = true, marking }: { design
             )}
             <Ask>With which piece?</Ask>
             <div className="flex flex-wrap gap-2">
-              {hasKing && <Pick on={goal.who === "king"} onClick={() => set({ goal: { ...goal, who: "king" } })}>The king</Pick>}
+              {((hasKing && kings.length > 0) || goal.who === "king") && <Pick on={goal.who === "king"} onClick={() => set({ goal: { ...goal, who: "king" } })}>The king</Pick>}
               <Pick on={goal.who === "any"} onClick={() => set({ goal: { ...goal, who: "any" } })}>Any piece</Pick>
               {here.filter((id) => !plain[id]?.immobile && !(hasKing && registry[id]?.royal)).map((id) => <PiecePick key={id} def={plain[id]} on={goal.who === id} onClick={() => set({ goal: { ...goal, who: id } })} />)}
             </div>
@@ -195,7 +217,7 @@ export function GameRules({ design, onDesign, mirror = true, marking }: { design
         </div>
       </Fold>
 
-      {design.rules && <ul className="list-disc space-y-1 pl-5 pt-1 text-sm">{waysToWin(design, plain).map((l) => <li key={l}>{l}</li>)}</ul>}
+      {design.rules && !unfinished && <ul className="list-disc space-y-1 pl-5 pt-1 text-sm">{waysToWin(design, plain).map((l) => <li key={l}>{l}</li>)}</ul>}
     </div>
   );
 }

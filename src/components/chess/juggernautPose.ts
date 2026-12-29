@@ -13,7 +13,6 @@ export interface JuggernautPose {
  */
 export function juggernautPose(rows: number, cols: number, color: Color, turned = false): JuggernautPose {
   const near = (color === "w") !== turned;
-  if (cols > rows) return { orientation: "vertical", facing: near ? "right" : "left" };
   return { orientation: "horizontal", facing: near ? "up" : "down" };
 }
 

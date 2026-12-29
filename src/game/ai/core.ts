@@ -20,7 +20,7 @@ import {
 } from "../powers";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
 import { counts, movesPer } from "../game-rules";
-import { onFarSide, onPawnStart } from "../board";
+import { SIDEWAYS, onFarSide, onPawnStart } from "../board";
 import type { Board } from "../types";
 
 // ── Move encoding: from | to<<8 | kind<<16 (6 bits) | aux<<22 ────────────────────
@@ -405,7 +405,7 @@ export class Rules {
     }) as [Uint8Array, Uint8Array] : null;
     this.kingless = [!!state.kingless?.w, !!state.kingless?.b];
     this.ruled = !!this.goals || this.checks > 0 || this.lose || this.kingless[0] || this.kingless[1];
-    this.wide = cols > rows;
+    this.wide = SIDEWAYS;
     this.around = [1, -1].map((d) => {
       const at = (f: number, side: number): [number, number] => (this.wide ? [-side, f * d] : [f * d, -side]);
       return [at(0, 1), at(0, -1), at(-1, 0), at(1, 0), at(-1, 1), at(-1, -1), at(1, 1), at(1, -1)];
@@ -1730,7 +1730,7 @@ export class Position {
     }
 
     if (R.hasBurst && fell.length) {
-      this.burst(fell, kind < K_PTAKE && kind !== K_SHOOT && kind !== K_DRAGON && kind !== K_VOLLEY ? to : -1);
+      this.burst(fell, kind < K_PTAKE && kind !== K_SHOOT && kind !== K_DRAGON && kind !== K_VOLLEY ? to : -1, to);
       if (newPending === to && !bd[to]) {
         // It went up with what it took, so there is no second step.
         flip = check = true;
@@ -1844,7 +1844,7 @@ export class Position {
     this.set(from, 0);
     this.set(to, piece);
     const fell = [to, cap];
-    if (cap && this.R.hasBurst) this.burst(fell, to);
+    if (cap && this.R.hasBurst) this.burst(fell, to, to);
     if (cap && this.R.hasLeave) this.leaveBehind(fell);
     this.bump(2, to, this.touched);
     this.bump(2, from, this.touched);
@@ -1993,7 +1993,7 @@ export class Position {
 
   /** What goes with taken pieces that blow up: see `burstBy` in the rulebook. `taker` is where the piece
    *  that took them stands now, or -1 for one that hit from afar. What goes is added to `fell`. */
-  private burst(fell: number[], taker: number): void {
+  private burst(fell: number[], taker: number, to: number): void {
     const { R, bd } = this;
     const gone: number[] = [];
     const add = (s: number) => {
@@ -2006,7 +2006,7 @@ export class Position {
         const t = bd[s];
         if (!t || t & SHIELD_BITS) continue;
         const T = R.types[typeOf(t)];
-        if ((T.royal && !R.open) || T.solid) continue;
+        if ((T.royal && !R.open) || T.solid || (R.blast && T.special === S_PAWN && s !== fell[i] && s !== to)) continue;
         add(s);
         if (T.special === S_JUGG) add(this.partner(s, t & 1));
         else add(this.twinOf(s, t));

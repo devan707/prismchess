@@ -335,7 +335,7 @@ export interface GameRules {
   mustTake?: true;
   /** What you take is yours to put down later. */
   keep?: true;
-  /** What is taken blows up, with everything around it. */
+  /** What is taken blows up, with what took it and everything around it but pawns. */
   blast?: true;
 }
 

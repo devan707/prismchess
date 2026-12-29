@@ -16,6 +16,7 @@
  * depth cap or the time budget is hit, and always return the best move found
  * at the deepest *completed* iteration.
  */
+import { SIDEWAYS } from "../board";
 import type { Difficulty, GameState, Move } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck, isSquareAttacked } from "../moves";
 // Note: check-giving moves are treated as "loud" via per-call computation in
@@ -414,7 +415,7 @@ function purposeBonus(state: GameState, m: Move): number {
   }
   if (focus.from && m.to.r === focus.from.r && m.to.c === focus.from.c) b += 20;
   if (m.from) {
-    const wide = state.cols > state.rows;
+    const wide = SIDEWAYS;
     const dir = m.piece.color === "w" ? 1 : -1;
     const forwardDelta = wide ? (m.to.c - m.from.c) * dir : (m.to.r - m.from.r) * dir;
     if (forwardDelta > 0) b += Math.min(20, forwardDelta * 6);

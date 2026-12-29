@@ -1,5 +1,5 @@
 import type { Board, Color, GameState, Leap, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
-import { cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart } from "./board";
+import { SIDEWAYS, cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart, squareEq } from "./board";
 import { counts, movesPer, otherSide } from "./game-rules";
 import { compileOption } from "./customMovement";
 import {
@@ -171,10 +171,7 @@ function emitFromSpec(
 
 function pawnDir(color: Color): number { return color === "w" ? 1 : -1; }
 
-function boardIsWide(board: Board): boolean {
-  const { rows, cols } = rowsCols(board);
-  return cols > rows;
-}
+const boardIsWide = (_board: Board) => SIDEWAYS;
 
 /** Juggernaut helpers — a J piece is always one half of an adjacent pair. */
 function juggPerpOffsets(wide: boolean): Offset[] {
@@ -1307,6 +1304,8 @@ function burstBy(state: GameState, m: Move, after: Board): NonNullable<Move["blo
     for (const square of squares) {
       const p = after[square.r]?.[square.c];
       if (!p || p.shield || (registry[p.id]?.royal && !state.rules?.open) || isFixture(p, registry)) continue;
+      // Where whatever is taken blows up, pawns nearby stay, as in Atomic chess. Or the board is empty in no time.
+      if (state.rules?.blast && registry[p.id]?.special === "pawn" && !squareEq(square, at) && !squareEq(square, m.to)) continue;
       add(square);
       add(mirrorTwinAt(after, square, p));
       if (p.id === "J") add(findJuggPartner(after, square, p.color, registry));
@@ -2418,7 +2417,7 @@ function frontStops(state: GameState, to: Square, from: Square, piece: Piece): b
   // capturable pieces. Trebuchets also crack front armor.
   if (!t || piece.id === "N" || isTrebuchet(state.registry[piece.id])) return false;
   if (t.id !== "J" && !isImmobileBarricade(t, state.registry) && !strengthOf(state, to, "front")) return false;
-  return attackerInFrontArc(to, from, t.color, state.cols > state.rows);
+  return attackerInFrontArc(to, from, t.color, SIDEWAYS);
 }
 
 /** Juggernauts and barricades can't be taken from the front, except by the few pieces that can. */

@@ -1,3 +1,4 @@
+import { SIDEWAYS } from "../board";
 import type { Board, Color, GameState, Move, Piece, PieceDef, PieceId, Square } from "../types";
 import { isSquareAttacked, pseudoMovesFrom } from "../moves";
 import { getActivePlaybook } from "./playbook";
@@ -412,7 +413,7 @@ function dynamicBonus(state: GameState, color: Color): number {
         }
         case "juggernaut": {
           // Scan its forward lane; reward open lanes & high-value enemies in path.
-          const wide = cols > rows;
+          const wide = SIDEWAYS;
           const dir = color === "w" ? 1 : -1;
           const stepDr = wide ? 0 : dir;
           const stepDc = wide ? dir : 0;
@@ -523,7 +524,7 @@ export function evaluate(state: GameState, toMove: Color): number {
         // Linear advancement reward + extra ramp on the last two ranks so
         // the AI actively chases promotion (it's the biggest single
         // material swing available to a pawn).
-        const wide = cols > rows;
+        const wide = SIDEWAYS;
         const axis = wide ? c : r;
         const len = wide ? cols : rows;
         const fromBack = p.color === "w" ? axis : (len - 1 - axis);
@@ -649,7 +650,7 @@ function positionalTerm(state: GameState, color: Color): number {
   const board = state.board;
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
-  const wide = cols > rows;
+  const wide = SIDEWAYS;
   const opening = (state.history?.length ?? 0) < 16;
   const backRank = color === "w" ? 0 : (wide ? cols - 1 : rows - 1);
   let total = 0;

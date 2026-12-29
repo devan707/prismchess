@@ -31,22 +31,23 @@ const pieceSlide = (def: PieceDef): TutorialSlide => ({ title: def.name, body: P
  *  when nobody writes one. */
 export function buildBaseTutorial(opts: { name: string; description: string; design: Design }): GameTutorial {
   const { name, description, design } = opts;
-  const special = specialPieces(design);
+  const special = specialPieces(design), { rules } = design;
+  const n = (c: "w" | "b") => design.placements.filter((p) => p.color === c).length, pieces = (k: number) => `${k} ${k === 1 ? "piece" : "pieces"}`;
   const slides: TutorialSlide[] = [
     {
       title: `Welcome to ${name}`,
-      body: description || `Chess on ${aBoard(design.rows, design.cols)}. Take a moment to learn the pieces, then jump in.`,
+      body: description || `Chess on ${aBoard(design.rows, design.cols)}. ${rules ? "It's won or played in its own way, so the rules come next." : "Take a moment to learn the pieces, then jump in."}`,
     },
     {
       title: "The board",
-      body: `You play on ${aBoard(design.rows, design.cols)}${isShaped(design) ? " with squares cut out. Sliding pieces stop at a gap, and jumping pieces go over it" : ""}. Each side starts with ${Math.floor(design.placements.length / 2)} pieces, and White moves first.${special.length ? "" : " Every piece moves as in normal chess."}`,
+      body: `You play on ${aBoard(design.rows, design.cols)}${isShaped(design) ? " with squares cut out. Sliding pieces stop at a gap, and jumping pieces go over it" : ""}. ${n("w") === n("b") ? `Each side starts with ${pieces(n("w"))}` : `White starts with ${pieces(n("w"))} and Black with ${pieces(n("b"))}`}, and White moves first.${special.length ? "" : " Every piece moves as in normal chess."}`,
     },
     ...special.map(pieceSlide),
     {
       title: "Tips for new players",
       bullets: [
         "Tap any piece to see where it can move.",
-        "Bring your pieces toward the center early, and keep your king safe.",
+        ...(rules?.lose ? [] : [rules?.royals && !rules.royals.length ? "Bring your pieces toward the center early." : "Bring your pieces toward the center early, and keep your king safe."]),
         ...(special.length ? ["Don't trade a strong special piece for a weaker one without a plan."] : []),
       ],
     },
@@ -86,7 +87,7 @@ export function shownSlides(guide: GameTutorial, design: Design): ShownSlide[] {
       return s.pieceId && PIECE_LIBRARY[s.pieceId] && !byHand ? { ...s, body: undefined, facts } : { ...s, facts };
     });
   const rules: ShownSlide = { title: "The rules", facts: rulesInWords(design) };
-  // Before the tips, which are the last page.
-  const end = slides.length > 1 ? slides.length - 1 : slides.length;
+  // Before the tips, which are the last page. A game with rules of its own starts with them.
+  const end = design.rules ? Math.min(1, slides.length) : slides.length > 1 ? slides.length - 1 : slides.length;
   return [...slides.slice(0, end), rules, ...slides.slice(end)];
 }

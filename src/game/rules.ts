@@ -1,5 +1,5 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
-import { findRoyals, inBoardBounds } from "./board";
+import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy } from "./moves";
 import { buildRegistry } from "./pieces";
 import { abilitiesOf, freshPiece, lostPieces } from "./powers";
@@ -110,7 +110,7 @@ export function positionKey(s: GameState): string {
       ? s.corpses.map((x) => `${x.square.r},${x.square.c}${x.originalOwner}${x.pieceId}`).sort()
       : [];
 
-  const wide = s.cols > s.rows;
+  const wide = SIDEWAYS;
   for (const color of ["w", "b"] as Color[]) {
     if (history.some((m) => m.piece.color === color && m.piece.id === "K")) continue;
     const juggMoved = history.some((m) => m.piece.color === color && m.piece.id === "J");
@@ -172,13 +172,13 @@ function canTakeInPassing(s: GameState): string {
 
 /** Only two plain kings left, with nothing to drop. A Prism takes no side, so it doesn't count. */
 export function onlyBareKings(s: GameState): boolean {
-  let kings = 0;
+  const kings = { w: 0, b: 0 };
   for (const row of s.board)
     for (const p of row) {
       if (!p || s.registry[p.id]?.special === "prism") continue;
-      if (p.id !== "K" || ++kings > 2) return false;
+      if (p.id !== "K" || ++kings[p.color] > 1) return false;
     }
-  return kings === 2 && [s.reserves.w, s.reserves.b].every((r) => Object.values(r ?? {}).every((n) => !n));
+  return kings.w + kings.b === 2 && [s.reserves.w, s.reserves.b].every((r) => Object.values(r ?? {}).every((n) => !n));
 }
 
 /** Drawn by the position itself, without looking at whose move is legal. */

@@ -577,15 +577,12 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {piece && (() => {
                 const isJugg = state.registry[piece.id]?.special === "juggernaut";
                 if (isJugg) {
-                  const wide = cols > rows;
                   const partner = juggPartnerMap.get(`${r},${c}`) ?? null;
                   // Render the unified 2-cell glyph only on the "lead" half (the one further
                   // left or up on this screen); the trailing half stays visually empty
                   // but still clickable/highlightable as its own square.
                   if (partner) {
-                    const isLead = wide
-                      ? dispR(r) < dispR(partner.r)
-                      : dispC(c) < dispC(partner.c);
+                    const isLead = dispC(c) < dispC(partner.c);
                     if (!isLead) return null;
                     const motion = fx.motion[squareKey(sq)];
                     return (

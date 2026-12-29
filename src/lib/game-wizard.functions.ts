@@ -20,7 +20,7 @@ const DesignIn = z.object({
 const WishIn = z.object({ text: z.string().trim().min(2).max(400), was: z.object({ design: DesignIn, name: z.string().max(80), about: z.string().max(1000).optional() }).optional() });
 
 const rules = (pictures: string) => `You are the Wizard in a chess game where players make their own games. Turn the player's wish into a game that two people can play, using ONLY the parts below.
-The board is 3 to 16 squares each way and never wider than tall. White starts at the bottom, Black at the top. Each side has exactly one king, K, G, L, or a new piece with "king": true, and you win by trapping the other king, unless "rules" says otherwise.
+The board is 3 to 16 squares each way, rows first. White starts at the bottom, Black at the top. Each side has exactly one king, K, G, L, or a new piece with "king": true, and you win by trapping the other king, unless "rules" says otherwise.
 Moves of normal pieces as sentences: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}.
 "${SELF}" in a sentence is the piece itself.
 

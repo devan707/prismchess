@@ -1179,7 +1179,7 @@ export class Brain {
     for (const s of R.adj8[at]) {
       const t = P.bd[s];
       if (!t || s === from) continue;
-      const T = R.types[typeOf(t)], worth = T.royal ? (R.open && P.royals[t & 1].length === 1 ? 20000 : 0) : T.solid ? 0 : P.value[t & CODE];
+      const T = R.types[typeOf(t)], worth = T.def.special === "pawn" ? 0 : T.royal ? (R.open && P.royals[t & 1].length === 1 ? 20000 : 0) : T.solid ? 0 : P.value[t & CODE];
       sum += (t & 1) === us ? -worth : worth;
     }
     return sum;

@@ -501,7 +501,7 @@ export function waysToWin(design: Design, all: Record<PieceId, PieceDef> = build
   }
   if (rules.mustTake) out.push("If you can take something, you have to.");
   if (rules.keep) out.push("What you take is yours. Put it down on an empty square later, in place of a move.");
-  if (rules.blast) out.push(`Whatever is taken blows up, with the piece that took it and everything around it.${rules.open ? "" : " Kings are safe from it."}`);
+  if (rules.blast) out.push(`Whatever is taken blows up, with the piece that took it and everything around it but pawns.${rules.open ? "" : " Kings are safe from it."}`);
   return out;
 }
 

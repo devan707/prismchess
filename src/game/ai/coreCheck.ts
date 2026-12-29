@@ -383,7 +383,7 @@ function randomDesign(): Design {
       .split(",")
       .map(Number);
     if (id === "J") {
-      const at: [number, number] = cols > rows ? [r + 1, c] : [r, c + 1];
+      const at: [number, number] = [r, c + 1];
       if (free.has(`${at[0]},${at[1]}`)) {
         put("J", color, [r, c]);
         put("J", color, at);

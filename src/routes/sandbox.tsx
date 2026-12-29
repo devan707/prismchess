@@ -421,6 +421,7 @@ function Sandbox() {
     if (!sq) { setSelectedSquare(null); return; }
     if (selectedPiece) {
       // It stays in hand, so that a row of pawns is one pick and eight taps.
+      turned.current = false;
       writeAt(sq, selectedPiece === "erase" ? null : selectedPiece, paletteColor);
       setSelectedSquare(null);
       return;
@@ -428,7 +429,13 @@ function Sandbox() {
     setSelectedSquare(sq);
   };
 
+  // "Black, then Pawn" with a white pawn still in hand means a black pawn, not putting it away.
+  const turned = useRef(false);
+  const changeColor = (c: Color) => { turned.current = c !== paletteColor && !!selectedPiece; setPaletteColor(c); };
   const handleSelectPiece = (id: PieceId | "erase" | null) => {
+    const keep = !id && turned.current;
+    turned.current = false;
+    if (keep) return;
     if (id) { setCutting(false); setMarking(null); }
     if (selectedSquare && id) {
       writeAt(selectedSquare, id === "erase" ? null : id, paletteColor);
@@ -708,7 +715,7 @@ function Sandbox() {
                   <PiecePalette
                     pieces={allPieceDefs}
                     color={paletteColor}
-                    onColorChange={setPaletteColor}
+                    onColorChange={changeColor}
                     reserves={design.reserves}
                     onReserveChange={setReserve}
                     selectedPiece={selectedPiece}

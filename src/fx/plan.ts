@@ -409,14 +409,13 @@ function juggernaut(
   const motion: Motion = { kind: "slide", from, delay: 0, ms };
   plan.motion[squareKey(to)] = motion;
   // Its other half moves the same way. The pair is drawn from one of the two.
-  const wide = prev.cols > prev.rows;
   const isHalf = (s: GameState, q: Square) => {
     const p = at(s, q);
     return p?.id === move.piece.id && p.color === move.piece.color;
   };
   let half: Square | null = null;
   for (const o of [-1, 1]) {
-    const was = wide ? { r: from.r + o, c: from.c } : { r: from.r, c: from.c + o };
+    const was = { r: from.r, c: from.c + o };
     const now = { r: was.r + dr, c: was.c + dc };
     if (!half && isHalf(prev, was) && isHalf(next, now) && !isHalf(next, was)) {
       half = was;
@@ -472,9 +471,7 @@ function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
           (o) =>
             o.piece.id === was.id &&
             !o.also &&
-            (prev.cols > prev.rows
-              ? o.at.c === c && o.at.r === r - 1
-              : o.at.r === r && o.at.c === c - 1),
+            o.at.r === r && o.at.c === c - 1,
         );
         if (other) {
           other.also = sq;

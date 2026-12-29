@@ -55,7 +55,6 @@ export function useGameWizard() {
 
   const wish = async (text: string, was?: { design: Design; name: string; about?: string }): Promise<{ game: GameSpell | null; said: Said; asks?: GameAsk[] }> => {
     const visitor = guest ?? !(await getAccountUser().catch(() => null));
-    if (was && was.design.cols > was.design.rows) return { game: null, said: { you: text, title: "I can't change a wide board yet", line: "This one is wider than it's tall. You can change it yourself: tap a piece, or open the full editor." } };
     setBusy(true);
     try {
       const idea = was ? undefined : gameIdeaFor(text);

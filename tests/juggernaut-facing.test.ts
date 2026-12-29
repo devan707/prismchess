@@ -9,9 +9,9 @@ test("Juggernauts face the enemy, and whoever is at the bottom faces up", () => 
   expect(facing(12, 12, true)).toEqual(["down", "up"]);
 });
 
-test("on a wide board they face across it", () => {
-  expect(facing(8, 12)).toEqual(["right", "left"]);
-  expect(facing(8, 12, true)).toEqual(["left", "right"]);
+test("on a wide board too", () => {
+  expect(facing(8, 12)).toEqual(["up", "down"]);
+  expect(facing(8, 12, true)).toEqual(["down", "up"]);
 });
 
 test("the art, whose face is at the bottom, turns to point that way", () => {
