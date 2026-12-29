@@ -235,9 +235,9 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
         ))}
         <circle cx={center + 0.5} cy={center + 0.5} r={0.36} fill="#1c1917" stroke={hidden(keys) ? MARK_COLOR.magic : "white"} strokeWidth={hidden(keys) ? 0.2 : 0.12} />
       </svg>
-      {/* Says that a tap makes it bigger. It hangs over the corner, so it hides as little of the board as it can. */}
-      <span aria-hidden className="absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm">
-        <Expand className="h-3 w-3" strokeWidth={2.5} />
+      {/* Says that a tap makes it bigger. It hangs off the corner, so the mark on the last square still shows. */}
+      <span aria-hidden className="absolute -bottom-2.5 -right-2.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm">
+        <Expand className="h-2.5 w-2.5" strokeWidth={2.5} />
       </span>
     </button>
   );
