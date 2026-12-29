@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { WrongPiece } from "@/components/pieces/maker/ToMaker";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
@@ -869,6 +870,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               </div>
               <div className="rounded-xl border p-3"><SoundSettings /></div>
               <div className="divide-y border-y">{oneScreen && !beside && <LastMovesSwitch />}<AnimationSwitch /></div>
+              <WrongPiece name={match.design_name} design={match.design} moves={state.history} online />
               {!standard && <div className="grid"><GuideButton id={matchId} name={match.design_name} design={match.design} /></div>}
             </div>
           </SheetContent>

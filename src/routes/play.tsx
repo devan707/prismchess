@@ -8,6 +8,7 @@ import { showingMs, useGame } from "@/hooks/useGame";
 import { choiceTitle } from "@/game/choose";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { BarReserves, ReservesPanel, reservesFitBars } from "@/components/designer/ReservesPanel";
+import { WrongPiece } from "@/components/pieces/maker/ToMaker";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -725,6 +726,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
                 <AnimationSwitch />
               </div>
               {guide && <div className="grid">{guide}</div>}
+              <WrongPiece name={name} design={design} moves={state.history} />
               {board3d && <BetaNote />}
               <Button variant="ghost" className="w-full" onClick={handleQuit}><DoorOpen /> Leave the game</Button>
             </div>

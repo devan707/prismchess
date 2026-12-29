@@ -1,5 +1,7 @@
 import { endArtPass } from "@/lib/art.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { Feedback } from "@/components/support/Feedback";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
@@ -17,7 +19,7 @@ import { ask } from "@/components/ui/ask";
 import { toast } from "sonner";
 import {
   User as UserIcon, Users, Mail, MessagesSquare, History, BookOpen,
-  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart, Star, Trophy, Play, ExternalLink,
+  Bell, Download, LogOut, LogIn, ChevronRight, Brain, Swords, LifeBuoy, Info, Shield, Heart, Star, Trophy, Play, ExternalLink, MessageSquarePlus,
 } from "@/components/icons";
 
 export const Route = createFileRoute("/more")({
@@ -65,6 +67,7 @@ function More() {
   const cancelOpenFn = useServerFn(cancelMyOpenChallenges);
   const name = useAccountName();
   const homeScreen = useAddToHomeScreen();
+  const [telling, setTelling] = useState(false);
 
 
   const signOut = async () => {
@@ -136,6 +139,7 @@ function More() {
             </div>
             {homeScreen.way && <Row onClick={homeScreen.add} icon={Download} label="Add to your home screen" hint="Open Prism Chess like an app" />}
             <Row to="/profile" icon={Bell} label="Profile and notifications" hint="Picture, name, emails and alerts" />
+            <Row onClick={() => setTelling(true)} icon={MessageSquarePlus} label="Give feedback" hint="What you like, and what's missing" />
             <Row to="/help" icon={LifeBuoy} label="Help & support" hint="Learn the games, or write to us" />
             <Row href={TRAILER_URL} icon={Play} label="Watch the trailer" hint="On YouTube" />
             <Row to="/about" icon={Info} label="About" hint="Who makes it, and how to support it" />
@@ -171,6 +175,7 @@ function More() {
         <VersionLine />
       </div>
       {homeScreen.box}
+      <Feedback open={telling} onClose={() => setTelling(false)} />
     </AppShell>
   );
 }

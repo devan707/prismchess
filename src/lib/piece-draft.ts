@@ -4,6 +4,7 @@ import type { Power } from "@/game/powers";
 import { linesOf, type Line } from "@/game/sentences";
 import type { Said } from "@/components/pieces/maker/Wizard";
 import type { Ask } from "@/game/talk";
+import type { PieceThen, Turn } from "@/game/wizard-talk";
 import type { PieceDef, PieceId } from "@/game/types";
 import type { PieceLook } from "@/looks/types";
 
@@ -26,6 +27,8 @@ export interface PieceFields {
   abilityRequest: string;
   /** The Wizard made it. Kept with the piece for the badges, and a visitor needs an account to go on with it. */
   wizard?: boolean;
+  /** What they asked him for, in their words. */
+  wish?: string;
   /** He drew its picture. */
   drawn?: boolean;
   /** The normal piece it was started from. It looks like that one until a look is picked. */
@@ -38,7 +41,7 @@ export interface PieceDraft extends PieceFields {
   /** Their own picture, as a data address, until it can be sent. */
   picture?: string;
   /** What the Wizard said last, with what he still asks. */
-  talk?: { said: Said; asks?: Ask[] };
+  talk?: { said: Said | null; asks?: Ask[]; past?: Turn<PieceThen>[] };
 }
 
 /** What a draft had before the piece maker wrote in sentences. */

@@ -6,7 +6,7 @@ import { OwnWork } from "@/components/art/OwnWork";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  clearBackground, contentBox, drawView, edgeColours, exportView, frameBox, hasClearParts, holdView, openPicture, viewFor,
+  clearBackground, contentBox, drawView, edgeColours, exportView, frameBox, hasClearParts, holdView, openPicture, standView, viewFor,
   type View,
 } from "@/lib/image-edit";
 import type { ArtKind as AnyKind } from "@/lib/art.functions";
@@ -101,8 +101,8 @@ export function ArtEditor({ kind, source, onClose, onDone, drawn }: {
     const img = ctx.createImageData(px.width, px.height);
     img.data.set(px.data);
     ctx.putImageData(img, 0, 0);
-    return { picture: canvas, empty: !box, home: viewFor(source, 1, box ?? { x: 0, y: 0, w: source.width, h: source.height }) };
-  }, [source, pixels, isPiece, cut, strength, alreadyClear]);
+    return { picture: canvas, empty: !box, home: drawn && box ? standView(source, box) : viewFor(source, 1, box ?? { x: 0, y: 0, w: source.width, h: source.height }) };
+  }, [source, pixels, isPiece, cut, strength, alreadyClear, drawn]);
 
   const hold = useCallback((v: View) => holdView(source, aspect, v, !isPiece), [source, aspect, isPiece]);
   const [view, setView] = useState<View>(() => hold(home));

@@ -136,6 +136,8 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         marketing_opt_in: z.boolean().optional(),
         community_updates_opt_in: z.boolean().optional(),
         gameplay_notify_opt_in: z.boolean().optional(),
+        /** Whose link brought them here. */
+        friend: z.string().regex(/^[0-9a-f]{12}$/).nullable().optional(),
       })
       .parse(input),
   )
@@ -167,7 +169,8 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       if (error.code === "23505") throw new Error("That username is already taken.");
       throw new Error(error.message);
     }
-    return { ok: true };
+    const friend = data.friend ? await import("@/lib/friends-brought.server").then((m) => m.cameFrom(context.userId, data.friend!)).catch(() => false) : false;
+    return { ok: true, friend };
   });
 
 export const updateNotificationPrefs = createServerFn({ method: "POST" })

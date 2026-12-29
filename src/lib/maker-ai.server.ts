@@ -3,12 +3,12 @@
 // balance that the live game runs on too, so when in doubt the answer is no.
 
 /** Asks a day. All of them together can't cost more in a day than the community chest gets in a week. */
-export const MAKER_LIMITS = { wizard: 1000, drawing: 80 } as const;
+export const MAKER_LIMITS = { wizard: 1000, drawing: 400 } as const;
 /** Asks in any 30 days. New accounts and raid packs get their shards even when the community chest is empty, so this is where it ends. */
-export const MAKER_MONTH = { wizard: 6000, drawing: 600 } as const;
+export const MAKER_MONTH = { wizard: 6000, drawing: 3000 } as const;
 /** Asks a day from one account. Shards that go back don't slow anybody down, and one player can't use
  *  up everybody's day. It's more than a chest full of won shards pays for. */
-export const MAKER_PLAYER = { wizard: 200, drawing: 15 } as const;
+export const MAKER_PLAYER = { wizard: 200, drawing: 90 } as const;
 
 export async function playerMay(user: string, what: keyof typeof MAKER_PLAYER): Promise<boolean> {
   const { withinLimit } = await import("@/lib/rate-limit.server");

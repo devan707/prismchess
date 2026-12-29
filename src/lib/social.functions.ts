@@ -439,6 +439,9 @@ export const publishGame = createServerFn({ method: "POST" })
     design: DesignJsonSchema,
     tutorial: TutorialJsonSchema,
     remixedFromId: UuidSchema.nullable().optional(),
+    /** The Wizard made it, and what they asked him for. */
+    wizard: z.boolean().optional(),
+    wish: z.string().trim().min(1).max(400).nullable().optional(),
   }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -478,7 +481,9 @@ export const publishGame = createServerFn({ method: "POST" })
           design: data.design as never,
           tutorial: (data.tutorial ?? null) as never,
           updated_at: new Date().toISOString(),
-        })
+          ...(isOwner && data.wizard ? { made_with: ["wizard"] } : {}),
+          ...(isOwner && data.wish !== undefined ? { wish: data.wish } : {}),
+        } as never)
         .eq("id", data.gameId);
       // Owner edits keep the original RLS-friendly author_id filter; admin edits skip it.
       const { data: updated, error } = await (isOwner ? upd.eq("author_id", userId) : upd)
@@ -524,7 +529,9 @@ export const publishGame = createServerFn({ method: "POST" })
           design: data.design as never,
           tutorial: (data.tutorial ?? null) as never,
           remixed_from_id: data.remixedFromId ?? null,
-        })
+          made_with: data.wizard ? ["wizard"] : [],
+          wish: data.wish ?? null,
+        } as never)
         .select("id, slug").single();
       if (!error) return { ...inserted, updated: false as const };
       if (error.code !== "23505") throw new Error(error.message);

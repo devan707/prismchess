@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import type { PieceDef } from "@/game/types";
+import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { PieceWorthBadge } from "@/components/pieces/PieceWorthBadge";
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
 import {
@@ -148,6 +149,7 @@ function PieceDetail() {
             </div>
           </div>
           {piece.description && <p className="text-sm">{piece.description}</p>}
+          <AskedHim wish={piece.wish} makes="piece" />
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild className="flex-1" title="Start your own piece from this one. The original stays as it is.">
               <Link to="/pieces/new" search={{ from: piece.slug }}><Wand2 /> Remix</Link>

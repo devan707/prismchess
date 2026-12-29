@@ -4,6 +4,7 @@ import { GameCover } from "@/components/GameCover";
 import { Eye, Play } from "@/components/icons";
 import { menuPicture } from "@/components/menuPicture";
 import { PieceReachPreview } from "@/components/pieces/PieceReachPreview";
+import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { MakerLink } from "@/components/social/MakerLink";
 import { Button } from "@/components/ui/button";
 import type { Design, PieceDef } from "@/game/types";
@@ -101,8 +102,13 @@ export function PieceInFeed({ post, def: raw, image, by }: { post: Post; def: Js
 }
 
 /** A game or piece that everyone can open, in a post. */
-export function SharedInPost({ card: { post, by, cover, piece } }: { card: SharedCard }) {
-  return piece ? <PieceInFeed post={post} def={piece.def} image={piece.image_url} by={by} /> : <GameInFeed post={post} cover={cover} by={by} />;
+export function SharedInPost({ card: { post, by, cover, piece, wish } }: { card: SharedCard }) {
+  return (
+    <>
+      {piece ? <PieceInFeed post={post} def={piece.def} image={piece.image_url} by={by} /> : <GameInFeed post={post} cover={cover} by={by} />}
+      <AskedHim wish={wish} makes={piece ? "piece" : "game"} className="mt-3" />
+    </>
+  );
 }
 
 /** The board from a game they played, at the moment they picked. */

@@ -11,6 +11,7 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import { buildBaseTutorial, fitGuide, type GameTutorial, type TutorialSlide } from "@/game/tutorials";
 import type { Design } from "@/game/types";
 import { toast } from "sonner";
+import { ShowWish } from "@/components/pieces/maker/AskedHim";
 import { usePaid } from "@/components/pieces/maker/Paid";
 import { SHARDS, type Chest } from "@/lib/shards";
 import type { useKeepGame } from "./useKeepGame";
@@ -29,11 +30,13 @@ interface Props {
   updating: boolean;
   busy: boolean;
   onShare: () => void;
+  /** What they asked the Wizard for, when he made it, and whether it goes along. */
+  wish?: { words: string; on: boolean; onChange: (on: boolean) => void };
 }
 
 /** The last look before a game goes to everyone: what it says about itself, and the
  *  guide new players get. The first version is written for the maker, who can change it. */
-export function ShareGame({ open, onOpenChange, name, about, onAbout, design, guide, onGuide, write, updating, busy, onShare }: Props) {
+export function ShareGame({ open, onOpenChange, name, about, onAbout, design, guide, onGuide, write, updating, busy, onShare, wish }: Props) {
   const [writing, setWriting] = useState(false);
   const turn = useRef(0);
   const plain = (text: string) => buildBaseTutorial({ name, description: text.trim(), design });
@@ -77,6 +80,7 @@ export function ShareGame({ open, onOpenChange, name, about, onAbout, design, gu
           if (guide?.generatedBy === "maker" && !(await ask({ title: "Write it again?", line: "This replaces the guide, with the words you changed.", yes: "Write it again", danger: true }))) return;
           void start(onChest);
         }} canWrite={!!about.trim()} />
+        {wish?.words && <ShowWish wish={wish.words} on={wish.on} onChange={wish.onChange} />}
         <Button onClick={onShare} disabled={busy || writing || !guide || !about.trim()}>
           <Share2 /> {busy ? "One moment…" : updating ? "Update it for everyone" : "Share with everyone"}
         </Button>

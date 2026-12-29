@@ -66,7 +66,7 @@ export function useKeepGame() {
     return game;
   };
 
-  const share = async (words: Words, design: Design, guide: GameTutorial, ids: { gameId?: string | null; remixedFromId?: string | null } = {}) => {
+  const share = async (words: Words, design: Design, guide: GameTutorial, ids: { gameId?: string | null; remixedFromId?: string | null; wizard?: boolean; wish?: string | null } = {}) => {
     const tutorial = fitGuide(guide, design);
     const sent = await sendPictures(design);
     const shared = await publish({
@@ -77,6 +77,8 @@ export function useKeepGame() {
         tutorial: tutorial as unknown as Record<string, unknown>,
         // Only a brand-new listing keeps the link to the game it came from.
         remixedFromId: ids.gameId ? null : (ids.remixedFromId ?? null),
+        wizard: ids.wizard,
+        wish: ids.wish?.slice(0, 400),
       },
     });
     did("You shared a game");
