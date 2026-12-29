@@ -47,6 +47,7 @@ Rules:
 - To have copies that can make copies too, set "with" to "yes".
 - No sentence can: blow up when it's taken, push, pull or bring an enemy to another square, copy what the opponent just did, move only every other turn, be safe from the front or from one side, jump over only its own pieces, take a piece it jumps over, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
 - A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
+- What hits from where it stands always has a "shot" that suits it, such as "dagger" for a ninja, or "none" when it punches, bites or stings.
 - They want a new look but don't say which: pick one that suits the piece.
 - A clear wish needs no "asks". A wish that says little, such as "a bird", gets a fitting piece at once and two or three "asks" with answers that suit it.
 - When there is a piece already, change only what they ask and send all of its lines back. "look", "draw" and "fx" are null unless they ask about its picture, its animations or its sounds.
