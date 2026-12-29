@@ -48,6 +48,7 @@ export function TwoWays({ makes, on, onPick, label }: { makes: "piece" | "game";
       <span className="block p-3">
         <span className="block font-display text-lg font-bold leading-tight">{title}</span>
         <span className="mt-1 block text-sm leading-snug text-muted-foreground">{LINES[makes][w]}</span>
+        {w === "hand" && <span className="mt-1 block text-sm font-semibold">Always free</span>}
       </span>
     </button>
   );
