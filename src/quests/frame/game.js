@@ -298,7 +298,7 @@ const SPARK = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><path d=
 /** On every enemy the hero you picked can take now. */
 const HIT = `<svg class="canhit" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M29 8l3 3-14 14-3-3zM12 21l7 7M9 31l6-6"/></svg>`;
 /** Eyes between the trees on the last stand, once it's dark. More of them every round. They only look. */
-const watching = V => { if (!lastStand(V) || !D.dark(V) || mended(V)) return []; const here = D.cells.filter(s => V.b[s] && V.b[s] <= 3), out = []; for (let s = 0; s < WIDE * ROWS(); s++) if ("T ".includes(FLOOR().map[s / WIDE | 0][s % WIDE]) && here.some(h => far(h, s) <= 8)) out.push(s); return out.sort((a, b) => (a * 37 % 23) - (b * 37 % 23) || a - b).slice(0, 4 * Math.max(1, D.night(V))); };
+const watching = V => { if (!lastStand(V) || !D.dark(V) || mended(V)) return []; const here = D.cells.filter(s => V.b[s] && V.b[s] <= 3), out = []; for (let s = 0; s < WIDE * ROWS(); s++) if ("T ".includes(FLOOR().map[s / WIDE | 0][s % WIDE]) && here.some(h => far(h, s) <= 8)) out.push(s); return out.sort((a, b) => (a * 37 % 23) - (b * 37 % 23) || a - b).slice(0, 3 + 3 * D.night(V)); };
 /** Her arrow, on fire. */
 const HOTARROW = `<svg class="hotarrow" viewBox="0 0 40 40"><path class="shaft" d="M4 36L24 16M4 36l1-7M4 36l7-1"/><g class="lick"><path fill="#ff8a1f" d="M30 1c1 6 8 7 7 14-.6 5-5 7.500-9 7-5-.6-7.500-5-6-9.500 1-3 3.500-4 4.500-6 .8 1 1.200 2 1.200 3.200C29.500 7.500 30.500 4.500 30 1z"/><path fill="#ffe08a" d="M30 10c.5 3 3.500 4 3 7-.3 2-2 3-3.800 2.800-2-.3-3-2-2.500-4 .5-1.600 2.800-2.800 3.300-5.800z"/></g></svg>`;
 /** The eyes of a hound that's about to jump. */
