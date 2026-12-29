@@ -235,7 +235,7 @@ function waysIn(t: string): Line[] {
   const out: Line[] = [];
   for (const m of t.matchAll(/\b(?:mov(?:es|e|ing)|jumps?|go(?:es)?|walks?|slides?|flies|works?|acts?)\b[^.,;]{0,24}?\blike (?:an? |the )?([^.;]*)/g)) {
     // "like a knight and a bishop", up to what it does next.
-    const said = m[1].split(/\b(?:that|which|but|can|when|who|it|then|with|freez|shoot|fir)/)[0];
+    const said = m[1].split(/\b(?:that|which|but|can|when|who|it|then|with|freez|shoot|fir|put|plac|summon|spawn|leav|build|drop|lay|mak)/)[0];
     for (const [r, id] of LIKE) if (r.test(said)) out.push(...START_WAYS[id]);
   }
   if (out.length) return out;
@@ -379,7 +379,7 @@ function abilitiesIn(t: string): Line[] {
   const out: Line[] = [];
   let rest = "";
   for (const s of all) {
-    const clean = s.replace(/\b(?:moves?|jumps?|walks?|slides?) like (?:an? |the )?[a-z]+(?: and (?:like )?(?:an? |the )?[a-z]+)?/g, " ");
+    const clean = s.replace(/\b(?:moves?|jumps?|walks?|slides?) like (?:an? |the )?[a-z]+(?: and (?:like )?(?:an? |the )?(?:king|queen|rook|bishop|knight|horse|pawn)s?\b)?/g, " ");
     const l = abilityIn(clean);
     if (l) out.push(l);
     // "It burns the whole row, every 3 turns": the second part belongs to the first.
