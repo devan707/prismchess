@@ -738,9 +738,9 @@ test("a raid with only the Wizard left and the chest on the other color is lost"
     expect(D.over(g)).toBe(0);
     expect(D.moves(g)).toContain(m);
     D.play(g, m);
-    if (i < dead.raid.length - 1) expect(D.stuck(g)).toBe(false);
+    if (i < dead.raid.length - 1) expect(D.outOfReach(g)).toBe(false);
   });
-  expect(D.stuck(g)).toBe(true);
+  expect(D.outOfReach(g)).toBe(true);
   expect(D.over(g)).toBe(-1);
   // On his own color he can still reach it, and while an enemy can carry it, it can still move.
   const wiz = D.cells.find((s: number) => g.b[s] === D.WIZ);
