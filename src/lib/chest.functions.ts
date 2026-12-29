@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+import { COLORS_IDS, FIRST_LOOK, sealOf, STYLE_IDS } from "@/lib/drawing-looks";
 import { EARLY, SHARDS, type Chest } from "@/lib/shards";
 
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
@@ -39,42 +40,71 @@ export const communityChest = createServerFn({ method: "GET" }).handler(async ()
   return shards<number>("community_shards");
 });
 
+type Drawn = { ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null };
+
+/** Pays for one drawing and has it made. What didn't come out goes back. */
+async function paidDrawing(user: string, id: string, draw: (key: string) => Promise<string | null>[]): Promise<Drawn> {
+  const { giveOneBack, shards, spendOnOne } = await import("@/lib/shards.server");
+  const { playerMay, takeMakerAi } = await import("@/lib/maker-ai.server");
+  if (!(await playerMay(user, "drawing"))) return { ok: false, error: "The Wizard has drawn a lot for you today. Try again tomorrow, or pick a look here.", chest: null };
+  const { paid, ...chest } = await spendOnOne(user, id, SHARDS.drawing);
+  if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
+  let pictures: string[] = [], asked = 0, why = NOT_NOW;
+  try {
+    const key = process.env.LOVABLE_API_KEY;
+    const may = key ? await takeMakerAi("drawing") : "unknown";
+    if (may === "day") why = RESTING;
+    if (key && may === "ok") {
+      const all = await Promise.allSettled(draw(key));
+      asked = all.length;
+      pictures = all.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
+      for (const r of all) if (r.status === "rejected") console.warn("[wizard] drawing failed:", (r.reason as Error).message);
+    }
+  } catch (e) {
+    console.warn("[wizard] drawing failed:", (e as Error).message);
+  }
+  // They may have asked him something else in the meantime, so the count is a new one.
+  if (pictures.length && pictures.length === asked) return { ok: true, pictures, chest: await shards<Chest>("open_chest", { _user: user }).catch(() => chest) };
+  try {
+    // Only one of two came out, so half of it goes back.
+    if (pictures.length) return { ok: true, pictures, half: true, chest: await giveOneBack(user, id, Math.ceil(SHARDS.drawing / 2)) };
+    return { ok: false, error: why, chest: await giveOneBack(user, id) };
+  } catch (e) {
+    console.warn("[wizard] shards not returned:", (e as Error).message);
+    return pictures.length ? { ok: true, pictures, chest } : { ok: false, error: "The Wizard can't draw right now. Try again in a moment.", chest };
+  }
+}
+
 /** Two pictures to pick from. Nothing is kept here: the one they pick goes through the same editor
  *  and the same check as a picture of their own. `id` is the page's own number for this drawing. */
 export const drawPiece = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200), id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }): Promise<{ ok: true; pictures: string[]; half?: boolean; chest: Chest } | { ok: false; error: string; chest: Chest | null }> => {
+  .inputValidator((i: unknown) => z.object({
+    text: z.string().trim().min(2).max(200), id: z.string().uuid(),
+    // A page opened before there was something to choose doesn't send these.
+    colors: z.enum(COLORS_IDS).default(FIRST_LOOK.colors), style: z.enum(STYLE_IDS).default(FIRST_LOOK.style),
+  }).parse(i))
+  .handler(async ({ data: { text, id, ...look }, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", chest: null };
-    const { giveOneBack, shards, spendOnOne } = await import("@/lib/shards.server");
-    const { playerMay, takeMakerAi } = await import("@/lib/maker-ai.server");
-    const { drawOne } = await import("@/lib/drawing.server");
-    if (!(await playerMay(context.userId, "drawing"))) return { ok: false, error: "The Wizard has drawn a lot for you today. Try again tomorrow, or pick a look here.", chest: null };
-    const { paid, ...chest } = await spendOnOne(context.userId, data.id, SHARDS.drawing);
-    if (!paid) return { ok: false, error: `A drawing takes ${SHARDS.drawing} shards.`, chest };
-    let pictures: string[] = [], why = NOT_NOW;
-    try {
-      const key = process.env.LOVABLE_API_KEY;
-      const may = key ? await takeMakerAi("drawing") : "unknown";
-      if (may === "day") why = RESTING;
-      if (key && may === "ok") {
-        const both = await Promise.allSettled([drawOne(key, data.text, 0), drawOne(key, data.text, 1)]);
-        pictures = both.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
-        for (const r of both) if (r.status === "rejected") console.warn("[wizard] drawing failed:", (r.reason as Error).message);
-      }
-    } catch (e) {
-      console.warn("[wizard] drawing failed:", (e as Error).message);
-    }
-    // They may have asked him something else in the meantime, so the count is a new one.
-    if (pictures.length > 1) return { ok: true, pictures, chest: await shards<Chest>("open_chest", { _user: context.userId }).catch(() => chest) };
-    try {
-      // Only one came out, so half of it goes back.
-      if (pictures.length) return { ok: true, pictures, half: true, chest: await giveOneBack(context.userId, data.id, Math.ceil(SHARDS.drawing / 2)) };
-      return { ok: false, error: why, chest: await giveOneBack(context.userId, data.id) };
-    } catch (e) {
-      console.warn("[wizard] shards not returned:", (e as Error).message);
-      return pictures.length ? { ok: true, pictures, chest } : { ok: false, error: "The Wizard can't draw right now. Try again in a moment.", chest };
-    }
+    const { drawOne, sealed } = await import("@/lib/drawing.server");
+    const one = async (key: string, take: number) => {
+      const url = await drawOne(key, text, take, look);
+      return url && sealed(url, look.colors === "sides" ? { is: "white" } : {});
+    };
+    return paidDrawing(context.userId, id, (key) => [one(key, 0), one(key, 1)]);
+  });
+
+/** The White one they picked, once more in Black. It takes as much as two new pictures, because he has to
+ *  look at the White one for it. */
+export const drawBlack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ white: z.string().max(4_000_000), id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }): Promise<Drawn> => {
+    if (context.claims.is_anonymous) return { ok: false, error: "Drawing needs a free account.", chest: null };
+    const { drawBlackOf, isSealed, sealed } = await import("@/lib/drawing.server");
+    if (!(await isSealed(data.white))) return { ok: false, error: "The Wizard only goes on with pictures he drew.", chest: null };
+    const seal = sealOf(data.white)!;
+    return paidDrawing(context.userId, data.id, (key) => [drawBlackOf(key, data.white).then((url) => url && sealed(url, { is: "black", of: seal }))]);
   });
 
 /** The answer never came: the phone lost its connection, or the page was closed. What it cost goes back,

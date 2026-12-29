@@ -174,6 +174,37 @@ export function standView(src: { width: number; height: number }, box: Box): Vie
   return { cx: box.x + box.w / 2, cy: box.y + box.h - (STAND.line - 0.5) * side, zoom: Math.min(src.width, src.height) / side };
 }
 
+/** The view that puts a second drawing of the same figure exactly where the first one is. */
+export function sameView(v: View, home: View, other: View): View {
+  const k = other.zoom / home.zoom;
+  return { zoom: v.zoom * k, cx: other.cx + (v.cx - home.cx) / k, cy: other.cy + (v.cy - home.cy) / k };
+}
+
+/** A thin light line around a black piece, so it stands out on a dark square. The sets have one too, see scripts/light-edge.py. */
+export function lightEdge({ width: W, height: H, data }: Pixels, wide = 4): Pixels {
+  const out = new Uint8ClampedArray(data), near: [number, number, number][] = [];
+  for (let y = -wide; y <= wide; y++) for (let x = -wide; x <= wide; x++) {
+    const far = Math.hypot(x, y);
+    if (far > 0 && far <= wide) near.push([x, y, Math.min(1, wide + 0.5 - far)]);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, own = data[i + 3];
+    if (own > 250) continue;
+    let edge = 0;
+    for (const [dx, dy, much] of near) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < W && Y < H) edge = Math.max(edge, data[(Y * W + X) * 4 + 3] * much);
+      if (edge >= 254) break;
+    }
+    if (!edge) continue;
+    // The piece stays on top of its edge.
+    const a = own / 255, b = (edge / 255) * (1 - a), all = a + b;
+    [201, 209, 221].forEach((c, n) => { out[i + n] = Math.round((data[i + n] * a + c * b) / all); });
+    out[i + 3] = Math.round(all * 255);
+  }
+  return { width: W, height: H, data: out };
+}
+
 /** Keep the picture in reach. Covers and faces must fill the frame, pieces may float. */
 export function holdView(src: { width: number; height: number }, aspect: number, v: View, mustFill: boolean): View {
   const zoom = Math.min(8, Math.max(mustFill ? 1 : 0.4, v.zoom));
@@ -184,7 +215,7 @@ export function holdView(src: { width: number; height: number }, aspect: number,
 }
 
 export function drawView(
-  target: HTMLCanvasElement, src: HTMLCanvasElement, v: View, o: { round?: boolean; fill?: string } = {},
+  target: HTMLCanvasElement, src: HTMLCanvasElement, v: View, o: { round?: boolean; fill?: string; edge?: boolean } = {},
 ): void {
   const { width: W, height: H } = target;
   const ctx = target.getContext("2d");
@@ -199,6 +230,11 @@ export function drawView(
   const k = W / f.w;
   ctx.drawImage(src, -f.x * k, -f.y * k, src.width * k, src.height * k);
   ctx.restore();
+  if (o.edge) {
+    const px = ctx.getImageData(0, 0, W, H);
+    px.data.set(lightEdge(px, Math.max(1, Math.round(W / 75))).data);
+    ctx.putImageData(px, 0, 0);
+  }
 }
 
 /** The whole picture, brought down to `most` on its longest side, as a JPEG light enough to send. */
@@ -219,11 +255,11 @@ export async function wholePicture(file: File, most: number): Promise<Blob> {
 }
 
 export async function exportView(
-  src: HTMLCanvasElement, v: View, size: { width: number; height: number }, type: "image/png" | "image/jpeg", round?: boolean,
+  src: HTMLCanvasElement, v: View, size: { width: number; height: number }, type: "image/png" | "image/jpeg", round?: boolean, edge?: boolean,
 ): Promise<Blob> {
   const out = document.createElement("canvas");
   out.width = size.width; out.height = size.height;
-  drawView(out, src, v, { round, fill: type === "image/jpeg" ? "#ffffff" : undefined });
+  drawView(out, src, v, { round, edge, fill: type === "image/jpeg" ? "#ffffff" : undefined });
   const make = (q?: number) => new Promise<Blob>((resolve, reject) =>
     out.toBlob((b) => (b ? resolve(b) : reject(new Error("We couldn't save that picture."))), type, q));
   let blob = await make(0.86);

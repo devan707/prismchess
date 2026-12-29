@@ -39,6 +39,8 @@ export interface PieceFields {
 export interface PieceDraft extends PieceFields {
   /** Their own picture, as a data address, until it can be sent. */
   picture?: string;
+  /** The one for Black, when it has its own. */
+  black?: string;
   /** What the Wizard said last, with what he still asks. */
   talk?: { said: Said; asks?: Ask[] };
 }
