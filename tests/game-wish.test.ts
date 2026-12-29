@@ -6,6 +6,8 @@ import { GAME_IDEAS } from "../src/game/game-ideas";
 import { dropOwn, findTemplate, isOwn, keepOwn, TEMPLATES } from "../src/game/templates";
 import { openDrafts, saveDraft } from "../src/lib/make-draft";
 import { isStandardChess } from "../src/game/standard";
+import { initialStateFromDesign } from "../src/game/rules";
+import { legalMovesFrom } from "../src/game/moves";
 
 const P8 = Array(8).fill("P"), BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
 const game = (over: object) => ({ name: "Test", about: "A test.", size: [8, 8], rows: [BACK, P8], black: null, beside: null, gone: null, pieces: [], missing: null, ...over });
@@ -52,11 +54,26 @@ test("what can't be played is turned down, with the reason", () => {
   expect(no({ rows: [[...BACK, "R"], P8] })).toContain("8 wide");
   expect(no({ rows: [BACK, P8, P8, P8, P8] })).toContain("same squares");
   expect(no({ rows: [["Q9", ...BACK.slice(1)], P8] })).toContain("Q9");
-  expect(no({ size: [6, 9] })).toContain("wider");
   expect(no({ size: [40, 8] })).toContain("16");
   // Nothing between the queens and the other king.
   expect(no({ rows: [["", "", "", "Q", "K", "", "", ""]], black: [["", "", "", "K", "", "", "", ""]] })).toContain("attack");
   for (const x of [null, 5, "x", {}, { size: "big" }, { size: [8, 8] }, { size: [8, 8], rows: "R" }, { size: [8, 8], rows: [[null]] }]) expect(typeof checkGame(x)).toBe("string");
+});
+
+test("a board can be wider than it is deep, as in Capablanca chess", () => {
+  const { design } = fine(checkGame(game({ size: [8, 10], rows: [["R", "N", "A", "B", "Q", "K", "B", "Z", "N", "R"], Array(10).fill("P")] })));
+  const s = initialStateFromDesign(design);
+  expect([s.rows, s.cols]).toEqual([8, 10]);
+  expect(legalMovesFrom(s, { r: 1, c: 9 }).map((m) => m.to)).toEqual([{ r: 2, c: 9 }, { r: 3, c: 9 }]);
+});
+
+test("a side can play without a king, and the Wizard reads that back as it was", () => {
+  const d = { ...buildDefaultDesign(), rules: { royals: ["K"] } };
+  d.placements = d.placements.filter((p) => !(p.color === "w" && p.pieceId === "K"));
+  const again = fine(checkGame(gameAsAnswer(d, "Horde"), d)).design;
+  expect(again.rules).toEqual({ royals: ["K"] });
+  expect(again.placements.filter((p) => p.pieceId === "K").map((p) => p.color)).toEqual(["b"]);
+  expect(gameProblem(again)).toBeNull();
 });
 
 test("squares can be cut out, and pieces can wait beside the board", () => {
@@ -203,4 +220,26 @@ test("what a game can't do isn't told as one of its rules", () => {
   // One lone king in the first row, and the horde behind it.
   const one = fine(checkGame(game({ black: [["K"], P8] }))).design;
   expect(one.placements.filter((p) => p.color === "b" && p.r === 7).map((p) => [p.c, p.pieceId])).toEqual([[3, "K"]]);
+});
+
+test("the whole board in his rows, small letters for Black, and two kings that aren't there", () => {
+  const empty: string[] = [], small = BACK.map((x) => x.toLowerCase());
+  const whole = fine(checkGame(game({ rows: [BACK, P8, empty, empty, empty, empty, P8, BACK], rules: { win: "take", kings: "many" }, parts: [["two kings on each side", "rows"]] })));
+  expect(whole.design.placements).toHaveLength(32);
+  expect(whole.design.placements.find((p) => p.color === "b" && p.pieceId === "K")).toMatchObject({ r: 7, c: 4 });
+  expect(whole.missing).toBe("two kings on each side");
+  const two = fine(checkGame(game({ rows: [["R", "N", "B", "K", "K", "B", "N", "R"], P8], rules: { win: "take", kings: "many" }, parts: [["two kings on each side", "rows"]] })));
+  expect(two.missing).toBeUndefined();
+  const black = fine(checkGame(game({ black: [small, Array(8).fill("p")], pieces: [{ id: "r", name: "Black Rook", look: "Rook" }] }))).design;
+  expect(isStandardChess(black)).toBe(true);
+});
+
+test("both armies at White's end, side by side or one behind the other", () => {
+  const e = ["", "", "", ""], goal = { goal: { who: "king", where: "far" } };
+  const race = fine(checkGame(game({ side: "same", rows: [[...e, "N", "B", "R", "Q"], [...e, "N", "B", "R", "K"]], black: [["Q", "R", "B", "N", ...e], ["K", "R", "B", "N", ...e]], rules: goal }))).design;
+  expect(race.placements).toHaveLength(16);
+  expect(race.placements.every((p) => p.r < 2)).toBe(true);
+  expect(race.squares?.filter((s) => s.is === "goal").map((s) => s.r)).toEqual(Array(8).fill(7));
+  const behind = fine(checkGame(game({ side: "same", rows: [BACK, P8], black: [BACK, P8], rules: goal }))).design;
+  expect(behind.placements.filter((p) => p.color === "b").every((p) => p.r === 2 || p.r === 3)).toBe(true);
 });

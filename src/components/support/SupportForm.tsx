@@ -9,9 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { joinPath, useForumViewer } from "@/lib/forum-viewer";
-import { deviceCanKeep, keepSupportKey, saveSupportDraft, takeSupportDraft } from "@/lib/support-device";
+import { answerGoes, deviceCanKeep, keepSupportKey, saveSupportDraft, takeSupportDraft } from "@/lib/support-device";
 import { SUPPORT_TOPICS, postSupportInForum, sendSupportMessage } from "@/lib/support.functions";
-import { blankEmails, canGoPublic, titleFrom } from "@/lib/support-words";
+import { blankEmails, canGoPublic, errorText, titleFrom } from "@/lib/support-words";
 
 type Topic = (typeof SUPPORT_TOPICS)[number]["value"];
 interface Sent {
@@ -101,11 +101,7 @@ export function SupportForm({ about }: { about?: Topic }) {
       const mail = !!replyEmail.trim();
       setSent({
         id,
-        answer: hasAccount
-          ? "Any answer comes to you in the game, under the bell."
-          : here
-            ? `Any answer ${mail ? "comes by email, and also shows" : "shows"} in the game when you open it on this device.`
-            : mail ? "Any answer comes by email." : "",
+        answer: answerGoes(hasAccount, here, mail),
         post: posting ? { title: postTitle.trim(), body: postBody.trim() } : null,
       });
     } catch (err) {
@@ -269,16 +265,4 @@ function ForumPost({ id, post }: { id: string; post: { title: string; body: stri
       {state?.why && <Button size="sm" className="min-h-11" onClick={() => void run()}>Try the forum again</Button>}
     </div>
   );
-}
-
-/** Validation errors arrive as a JSON list, so show the first message in it. */
-function errorText(err: unknown): string {
-  const raw = err instanceof Error ? err.message : "";
-  try {
-    const first = JSON.parse(raw)?.[0]?.message;
-    if (typeof first === "string") return first;
-  } catch {
-    /* a plain message */
-  }
-  return raw || "Couldn't send that. Please try again.";
 }

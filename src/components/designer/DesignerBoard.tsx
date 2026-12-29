@@ -5,7 +5,9 @@ import { PieceGlyph } from "@/components/chess/PieceGlyph";
 import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
 import { juggernautPose } from "@/components/chess/juggernautPose";
 import { juggernautPairs } from "@/game/juggernautPairs";
-import { goneAt } from "@/game/squares";
+import { bareBoard, goalSquares, goneAt, isShaped } from "@/game/squares";
+import { goalMarks, goalsFor } from "@/game/game-rules";
+import { GoalMark } from "@/components/chess/GoalMark";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 
 interface Props {
@@ -19,13 +21,20 @@ interface Props {
   still?: boolean;
   /** Set while the maker cuts squares out: a tap or a stroke over the board does that and nothing else. */
   onCut?: (cells: Square[], gone: boolean) => void;
+  /** The same for marking the squares to get to. */
+  onMark?: (cells: Square[], on: boolean) => void;
 }
 
-export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSelectSquare, still, onCut }: Props) {
+export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSelectSquare, still, onCut: cut, onMark }: Props) {
   const { board: theme } = useLooks();
   const { rows, cols } = design;
   const gone = goneAt(design);
-  const shaped = !!design.squares?.length;
+  const shaped = isShaped(design);
+  const marked = new Set(goalSquares(design).map((s) => `${s.r},${s.c}`));
+  const bare = bareBoard(design);
+  const goals = goalMarks(onMark || design.rules?.goal ? { w: goalsFor(design, bare, "w"), b: goalsFor(design, bare, "b") } : undefined, design.rules);
+  const onCut = cut ?? onMark;
+  const done = cut ? gone : (r: number, c: number) => marked.has(`${r},${c}`);
   const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
   // A stroke does one thing: it cuts, or it brings back, as its first square did.
   const stroke = useRef<{ gone: boolean; r: number; c: number } | null>(null);
@@ -35,7 +44,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
     const c = Math.floor(((e.clientX - box.left) / box.width) * cols);
     const r = rows - 1 - Math.floor(((e.clientY - box.top) / box.height) * rows);
     if (!(r >= 0 && r < rows && c >= 0 && c < cols)) return;
-    const from = start ? { gone: !gone(r, c), r, c } : stroke.current!;
+    const from = start ? { gone: !done(r, c), r, c } : stroke.current!;
     if (!start && from.r === r && from.c === c) return;
     stroke.current = { gone: from.gone, r, c };
     // A quick finger skips squares, so everything on the way counts too.
@@ -43,7 +52,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
     const cells: Square[] = [];
     for (let k = start ? 0 : 1; k <= (start ? 0 : far); k++) {
       const sq = { r: Math.round(from.r + ((r - from.r) * k) / far), c: Math.round(from.c + ((c - from.c) * k) / far) };
-      if (gone(sq.r, sq.c) !== from.gone) cells.push(sq);
+      if (done(sq.r, sq.c) !== from.gone) cells.push(sq);
     }
     if (cells.length) onCut(cells, from.gone);
   };
@@ -97,7 +106,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
         colOrder.map((c) => {
           if (gone(r, c)) {
             // While cutting, a dashed square shows where one can come back.
-            return onCut
+            return cut
               ? <div key={`${r}-${c}`} className="border border-dashed border-muted-foreground/50" />
               : <div key={`${r}-${c}`} style={gapStyle(real(r + 1, c))} />;
           }
@@ -115,6 +124,7 @@ export function DesignerBoard({ design, registry, onWrite, selectedSquare, onSel
               onDrop={(e) => handleDrop(e, { r, c })}
               onClick={onCut ? undefined : () => handleClick({ r, c })}
             >
+              {goals.has(`${r},${c}`) && <GoalMark whose={goals.get(`${r},${c}`)!} />}
               {placement && def && (
                 <span
                   draggable={!still && !onCut}

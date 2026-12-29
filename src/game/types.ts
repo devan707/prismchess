@@ -55,14 +55,23 @@ export interface Offset {
 export interface Leap extends Offset {
   /** Only when a piece stands on one of the squares it passes. */
   over?: true;
+  /** Squares on its way that have to be free, counted from where it starts. */
+  via?: Offset[];
 }
 
 export interface SlideDir extends Offset {
   /** Max steps. Undefined / 0 = unlimited. */
   max?: number;
-  /** Lands only on the last of its `max` squares, and only when the ones before it are empty. */
+  /** Lands only on the last of its `max` squares, and only when the ones before it are empty. With a
+   *  hop, that is where it lands and the piece it hops over may stand anywhere on the way. */
   exact?: boolean;
+  /** Goes only over the first piece in its way: to the square right behind it, on from there as far as
+   *  it likes, or right behind an enemy that it takes by jumping over it. */
+  hop?: Hop;
+  /** Only over a piece of its own side, or of the other. */
+  whose?: "mine" | "foes";
 }
+export type Hop = "behind" | "past" | "take";
 
 export interface MovementSpec {
   slides?: SlideDir[];
@@ -155,7 +164,9 @@ export type MoveKind =
   | "powerFire" | "volley"
   /** Turns into something by choice, and turns what it takes instead of going there. */
   | "powerBecome" | "bite"
-  | "teamCastle" | "teamThrow";
+  | "teamCastle" | "teamThrow"
+  /** Lands behind the enemy it takes, which stood on `epCapture`. */
+  | "jumpTake";
 
 export interface Move {
   /** Null only for drops. */
@@ -166,7 +177,7 @@ export interface Move {
   kind?: MoveKind;
   /** Pawn promotion target id (must be canBePromoted). */
   promotion?: PieceId;
-  /** En-passant captured pawn square. */
+  /** Where the taken piece stood, when that isn't `to`: in passing, or jumped over. */
   epCapture?: Square;
   /** Drop piece id (drops only). */
   dropPieceId?: PieceId;
@@ -196,6 +207,8 @@ export interface Move {
   swappedWith?: Piece;
   /** The piece that a power froze, shielded, turned, threw or traded places with, as it stood before. */
   target?: Piece;
+  /** How many turns a freeze or a shield lasts, when that isn't the usual two. */
+  turns?: number;
   /** Which of the piece's abilities was used: its place in `abilitiesOf`. */
   ability?: number;
   /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
@@ -265,6 +278,15 @@ export interface GameState {
   standard?: true;
   /** Normal chess: moves by either side since a pawn moved or a piece was taken. */
   quietPlies?: number;
+  /** What this game does differently, and the squares each side has to get to. */
+  rules?: GameRules;
+  goals?: { w: Square[]; b: Square[] };
+  /** Moves the side to move still has in this turn. Left out where a turn is one move. */
+  left?: number;
+  /** Checks each side has given, where that counts. */
+  checks?: { w: number; b: number };
+  /** Sides that started without a king: they play on until they have nothing left. */
+  kingless?: { w?: true; b?: true };
 }
 
 /** Normal chess has all six. Other variants use the middle three. */
@@ -285,8 +307,36 @@ export interface Placement {
 export interface SquareRule {
   r: number;
   c: number;
-  /** "gone": cut out of the board. Nothing can stand on it or slide over it. */
-  is: "gone";
+  /** "gone": cut out of the board. Nothing can stand on it or slide over it.
+   *  "goal": a square to get to, in a game that is won that way. */
+  is: "gone" | "goal";
+  /** Whose goal it is. Everybody's when it's left out. */
+  for?: Color;
+}
+
+/** What a game does differently from normal chess. Everything here is left out where it's the normal way.
+ *  See game-rules.ts. */
+export interface GameRules {
+  /** The pieces that take the King's place. A side that starts without one plays until it has nothing left. */
+  royals?: PieceId[];
+  /** Nobody has to answer a check. A king can be taken, and that wins. */
+  open?: true;
+  /** Whoever has no pieces left wins. */
+  lose?: true;
+  /** Getting there wins as well: a king, any piece, or one kind. */
+  goal?: { who: "king" | "any" | PieceId; where: "far" | "middle" | "marked" };
+  /** Giving check this many times wins as well. */
+  checks?: number;
+  /** What it means to have no move left. A draw when it's left out. */
+  stuck?: "loses" | "wins";
+  /** Moves in a turn, by side, and how many White has in the very first one. Giving check ends a turn. */
+  turns?: { w: number; b: number; first?: number };
+  /** Whoever can take has to. */
+  mustTake?: true;
+  /** What you take is yours to put down later. */
+  keep?: true;
+  /** What is taken blows up, with what took it and everything around it but pawns. */
+  blast?: true;
 }
 
 export interface Design {
@@ -299,6 +349,8 @@ export interface Design {
   reserves: { w: Reserves; b: Reserves };
   /** Pieces defined (or overridden) by the user, keyed by id. */
   customPieces: PieceDef[];
+  /** What this game does differently from normal chess. Left out when it's nothing. */
+  rules?: GameRules;
   /** Set, board and one-off looks the maker picked. Display only: the rules
    *  and the computer opponent never read it. */
   art?: VariantArt;

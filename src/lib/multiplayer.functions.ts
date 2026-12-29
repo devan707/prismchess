@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { codeOf } from "@/lib/friend-code";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { Design, Move, Color } from "@/game/types";
@@ -519,7 +520,7 @@ export const getChallengePreview = createServerFn({ method: "POST" })
       .select("host_id, design, design_name, time_control, host_color, status, expires_at")
       .eq("share_token", data.token)
       .maybeSingle();
-    if (error || !match) return { match: null as null, host: null };
+    if (error || !match) return { match: null as null, host: null, from: null };
     const expired =
       match.status === "aborted" ||
       (match.status === "open" && !!match.expires_at && new Date(match.expires_at).getTime() < Date.now());
@@ -532,6 +533,8 @@ export const getChallengePreview = createServerFn({ method: "POST" })
         state: (expired ? "expired" : match.status === "open" ? "open" : "taken") as "open" | "taken" | "expired",
       },
       host: await publicName(match.host_id),
+      /** Whose link it is, for a friend who joins. */
+      from: codeOf(match.host_id),
     };
   });
 
@@ -746,6 +749,7 @@ export const markFinished = createServerFn({ method: "POST" })
         matchId: z.string().uuid(),
         reason: z.enum([
           "checkmate", "stalemate", "royal_loss", "repetition", "bare_kings", "insufficient_material", "fifty_moves",
+          "goal", "checks", "no_pieces", "lost_all", "stuck",
         ]),
         winner: z.enum(["w", "b"]).nullable(),
       })

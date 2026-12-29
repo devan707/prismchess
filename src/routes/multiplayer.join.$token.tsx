@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { GamePreview } from "@/components/chess/GamePreview";
 import { getChallengePreview, joinMatch } from "@/lib/multiplayer.functions";
 import { useGuestsOn } from "@/hooks/useGuestsOn";
+import { keepFriend } from "@/lib/friend-link";
 import { ensurePlayer, GuestsOffError, isGuestUser } from "@/lib/guest";
 import { shareImagePath, shareMeta } from "@/lib/share";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,7 +44,7 @@ type Me = { kind: "loading" } | { kind: "nobody" } | { kind: "guest" } | { kind:
 
 function JoinPage() {
   const { token } = Route.useParams();
-  const { match: m, host } = Route.useLoaderData();
+  const { match: m, host, from } = Route.useLoaderData();
   const navigate = useNavigate();
   const join = useServerFn(joinMatch);
   const [me, setMe] = useState<Me>({ kind: "loading" });
@@ -71,6 +72,7 @@ function JoinPage() {
   };
 
   useEffect(() => {
+    keepFriend(from);
     supabase.auth.getUser().then(({ data }) => {
       setMe({ kind: !data.user ? "nobody" : isGuestUser(data.user) ? "guest" : "account" });
       if (!data.user) return;

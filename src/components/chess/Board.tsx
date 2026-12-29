@@ -1,3 +1,5 @@
+import { GoalMark } from "@/components/chess/GoalMark";
+import { goalMarks } from "@/game/game-rules";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState, Move, MoveTarget, Piece, PieceId, Square } from "@/game/types";
@@ -125,7 +127,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     [state, selected, selectedPieceForInspect, disabled, looking, state.pendingHand, isEnemyInspect, state.turn, registry],
   );
   // An ability that comes in the same turn as a move: which one it is, while the turn waits for it.
-  const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 ? state.pendingUse! : null;
+  // Going again is a move like any other.
+  const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 && abilitiesOf(state.registry[state.board[state.pendingHand.r]?.[state.pendingHand.c]?.id ?? ""])[state.pendingUse!]?.does !== "again" ? state.pendingUse! : null;
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
     (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }]).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
@@ -417,6 +420,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   // A square that was cut out of the board isn't there at all: nothing to see, nothing to tap.
   const real = (r: number, c: number) => state.board[r]?.[c] !== undefined;
+  const goals = goalMarks(state.goals, state.rules);
   const shaped = state.board.some((row) => row.includes(undefined as never));
   // The edge a color sits at, where the letters and numbers go: on the first square that's there.
   const nearest = (list: number[], at: number, there: (i: number) => boolean) => (bottom === "w" ? list : list.slice().reverse()).find(there) === at;
@@ -495,6 +499,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 if (dragFrom && !disabled) { onMove(dragFrom, sq); setDragFrom(null); setSelected(null); }
               }}
             >
+              {goals.has(`${r},${c}`) && <GoalMark whose={goals.get(`${r},${c}`)!} />}
               {(isLast || taken.has(squareKey(sq))) && (
                 <div
                   className="absolute inset-0 pointer-events-none"
@@ -572,15 +577,12 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {piece && (() => {
                 const isJugg = state.registry[piece.id]?.special === "juggernaut";
                 if (isJugg) {
-                  const wide = cols > rows;
                   const partner = juggPartnerMap.get(`${r},${c}`) ?? null;
                   // Render the unified 2-cell glyph only on the "lead" half (the one further
                   // left or up on this screen); the trailing half stays visually empty
                   // but still clickable/highlightable as its own square.
                   if (partner) {
-                    const isLead = wide
-                      ? dispR(r) < dispR(partner.r)
-                      : dispC(c) < dispC(partner.c);
+                    const isLead = dispC(c) < dispC(partner.c);
                     if (!isLead) return null;
                     const motion = fx.motion[squareKey(sq)];
                     return (

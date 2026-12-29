@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { STANDARD_ID } from "@/game/standard";
+import { useMyCode, withCode } from "@/lib/friend-link";
+import { FRIEND_LINE } from "@/lib/shards";
 import { shareImagePath, shareTargets } from "@/lib/share";
 import { questOf } from "@/quests/quests";
 import { realmOf } from "@/quests/realms";
@@ -46,7 +48,8 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
     setOrigin(window.location.origin);
     setCanNative(typeof navigator.share === "function");
   }, []);
-  const url = `${origin}${path}`;
+  const code = useMyCode();
+  const url = withCode(`${origin}${path}`, code);
   const [inTopic, setInTopic] = useState(false);
   const navigate = useNavigate();
 
@@ -82,7 +85,7 @@ function Box({ name, path, post, fresh, onClose, ...given }: Sharing & { onClose
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="pr-6 font-display [overflow-wrap:anywhere]">Share {name}</DialogTitle>
-        <DialogDescription>Anyone with the link can open it. No account needed.</DialogDescription>
+        <DialogDescription>{code ? FRIEND_LINE : "Anyone with the link can open it. No account needed."}</DialogDescription>
       </DialogHeader>
       {image && imageOk && (
         <img

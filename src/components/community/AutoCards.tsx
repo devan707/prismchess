@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { GameCover } from "@/components/GameCover";
-import { Clock, Gamepad2, MessageSquare, Sparkles, Star, Swords } from "@/components/icons";
+import sharedChest from "@/assets/shards/community-chest.webp";
+import { Clock, Gamepad2, Heart, MessageSquare, Sparkles, Star, Swords } from "@/components/icons";
 import { menuPicture, pictureOf } from "@/components/menuPicture";
 import type { Challenge } from "@/components/multiplayer/useOpenChallenges";
 import { MakerLink } from "@/components/social/MakerLink";
@@ -11,8 +12,11 @@ import { Button } from "@/components/ui/button";
 import { BUILTIN_GAMES } from "@/game/library";
 import type { PieceDef } from "@/game/types";
 import type { DayGame, FeedGame, FeedItem, FeedPiece } from "@/lib/feed.functions";
+import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { builtinPost, gamePost, pageOf, piecePost } from "@/lib/post";
 import { openComments } from "@/lib/social-store";
+import { drawings } from "@/lib/gifts";
+import { count } from "@/lib/shards";
 import { shortTimeControl } from "@/lib/time-control";
 import { when } from "@/lib/when";
 import { countsAs, GameBoardHere, GameInFeed, PieceInFeed } from "./Attached";
@@ -58,6 +62,7 @@ function OneGame({ game: g, kind, at }: { game: FeedGame; kind: string; at: stri
     <Auto icon={<Gamepad2 />} kind={kind} at={at} foot={<SocialRow post={post} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} />}>
       {g.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{g.description}</p>}
       <GameInFeed post={post} cover={g.cover_url} by={g.author} rows={g.rows} cols={g.cols} />
+      <AskedHim wish={g.wish} makes="game" className="mt-3" />
     </Auto>
   );
 }
@@ -70,6 +75,7 @@ export function NewPieces({ item: { pieces, at } }: { item: Extract<FeedItem, { 
       <Auto icon={<Sparkles />} kind="New piece" at={when(at)} foot={<SocialRow post={post} given={countsOf(p)} off={p.comments_off} />}>
         {p.description && <p className="mb-2.5 line-clamp-3 break-words text-sm text-foreground/85">{p.description}</p>}
         <PieceInFeed post={post} def={p.def} image={p.image_url} by={p.author} />
+        <AskedHim wish={p.wish} makes="piece" className="mt-3" />
       </Auto>
     );
   }
@@ -117,6 +123,20 @@ export function Said({ item: { card, comments, at } }: { item: Extract<FeedItem,
         </button>
       </div>
       <Button variant="ghost" className="-mb-2 mt-1 w-full" onClick={() => openComments(post)}>{comments.length > 3 ? "See all comments" : "Reply"}</Button>
+    </Auto>
+  );
+}
+
+/** A gift to the community chest, by somebody who wants their name on it. */
+export function GiftGiven({ item: { by, shards, weekly, at } }: { item: Extract<FeedItem, { kind: "gift" }> }) {
+  return (
+    <Auto icon={<Heart />} kind="Community chest" at={when(at)}>
+      <div className="flex items-center gap-3 pb-1">
+        <img src={sharedChest} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 shrink-0" />
+        <p className="min-w-0 break-words text-sm">
+          <strong>{by.display_name || by.username}</strong> added {count(shards)} shards{weekly && ", and will every week"}. That's {count(drawings(shards))} drawings for all of us.
+        </p>
+      </div>
     </Auto>
   );
 }

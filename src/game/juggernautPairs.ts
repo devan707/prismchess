@@ -1,6 +1,18 @@
 import type { Color, Square } from "./types";
 
 /**
+ * The other half of the Juggernaut half on `i`, along the line its halves lie on: the next square or
+ * the one before it, or -1 when it stands alone. Halves pair up from the start of an unbroken run,
+ * so two Juggernauts side by side never take each other for their own other half.
+ */
+export function otherHalf(i: number, length: number, isHalf: (i: number) => boolean): number {
+  let start = i;
+  while (start > 0 && isHalf(start - 1)) start--;
+  if ((i - start) % 2) return i - 1;
+  return i + 1 < length && isHalf(i + 1) ? i + 1 : -1;
+}
+
+/**
  * A Juggernaut is one piece on two squares. This says which square is the other
  * half of which, keyed by `${r},${c}`.
  *
@@ -15,11 +27,9 @@ export function juggernautPairs(
   colorAt: (r: number, c: number) => Color | null,
 ): Map<string, Square> {
   const map = new Map<string, Square>();
-  // Wide boards play sideways, so there the two halves are stacked in one column.
-  const wide = cols > rows;
-  const lines = wide ? cols : rows;
-  const length = wide ? rows : cols;
-  const at = (line: number, i: number): Square => (wide ? { r: i, c: line } : { r: line, c: i });
+  const lines = rows;
+  const length = cols;
+  const at = (line: number, i: number): Square => ({ r: line, c: i });
   const color = (line: number, i: number) => {
     const s = at(line, i);
     return colorAt(s.r, s.c);

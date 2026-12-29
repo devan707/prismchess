@@ -61,7 +61,7 @@ function aboutWord(lines: Line[], i: number, part: string, values: string[], pic
   const n = lines.slice(0, i).filter((x) => x.k === l.k).length;
   const answers = [...new Set(values)].flatMap((v): Answer[] => {
     const word = { k: l.k, n, part, value: v };
-    if (info.options) return info.options.filter((x) => x.value === v).map((x) => ({ say: x.label, word }));
+    if (info.options) return (partOf(setPart(l, part, v), part)?.options ?? []).filter((x) => x.value === v).map((x) => ({ say: x.label, word }));
     const next = setPart(l, part, v), say = wordsFor(next, part);
     return next.v[part] === v && say ? [{ say: say[0].toUpperCase() + say.slice(1), word }] : [];
   }).slice(0, MOST_ANSWERS);

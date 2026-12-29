@@ -1,8 +1,9 @@
+import { counts, crowned } from "./game-rules";
 import type { ChessSetup } from "@/lib/chess-setup";
 import type { Design, PieceDef, PieceId, Placement, Reserves } from "./types";
 import { PIECE_LIBRARY } from "./pieces";
 import { onFarSide } from "./board";
-import { bareBoard } from "./squares";
+import { bareBoard, isShaped, goalSquares } from "./squares";
 
 const STORAGE_KEY = "designer:current";
 const CUSTOM_PIECES_KEY = "designer:customPieces";
@@ -15,12 +16,6 @@ export interface Preset {
 }
 
 function mirror(placements: Placement[], rows: number, cols: number): Placement[] {
-  if (cols > rows) {
-    return placements.flatMap((p) => [
-      p,
-      { ...p, color: "b", c: cols - 1 - p.c },
-    ] as Placement[]);
-  }
   return placements.flatMap((p) => [
     p,
     { ...p, color: "b", r: rows - 1 - p.r },
@@ -35,17 +30,6 @@ function fillRow(row: number, ids: PieceId[], cols: number): Placement[] {
     if (!id) return; // empty slot — leave the square blank
     const c = start + i;
     if (c >= 0 && c < cols) out.push({ color: "w", pieceId: id, r: row, c });
-  });
-  return out;
-}
-
-function fillCol(col: number, ids: PieceId[], rows: number): Placement[] {
-  const out: Placement[] = [];
-  const start = Math.floor((rows - ids.length) / 2);
-  ids.forEach((id, i) => {
-    if (!id) return;
-    const r = start + i;
-    if (r >= 0 && r < rows) out.push({ color: "w" as const, pieceId: id, r, c: col });
   });
   return out;
 }
@@ -88,8 +72,17 @@ function classicBackRank(cols: number): PieceId[] {
 }
 
 
-/** The same layout for a board that's wider than tall, where White starts at the left edge. */
-const sideways = (list: Placement[]) => list.map((p) => ({ ...p, r: p.c, c: p.r }));
+/** The normal pieces in any order that keeps the King between two Rooks and two Bishops on different colors. */
+function shuffledBackRank(cols: number): PieceId[] {
+  const usual = classicBackRank(cols);
+  for (;;) {
+    const row = [...usual];
+    for (let i = row.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [row[i], row[j]] = [row[j], row[i]]; }
+    const at = (id: PieceId) => row.flatMap((x, i) => (x === id ? [i] : []));
+    const [k] = at("K"), r = at("R"), b = at("B");
+    if (r[0] < k && k < r[1] && (b.length < 2 || (b[0] + b[1]) % 2 === 1)) return row;
+  }
+}
 
 export const PRESETS: Preset[] = [
   {
@@ -98,14 +91,20 @@ export const PRESETS: Preset[] = [
     description: "Standard back rank scaled to your board, with pawns on rank 2.",
     build: (rows, cols) => {
       if (rows < 3 && cols < 3) return [];
-      if (cols > rows) {
-        return mirror([
-          ...fillCol(0, classicBackRank(rows), rows),
-          ...Array.from({ length: rows }, (_, r) => ({ color: "w" as const, pieceId: "P" as PieceId, r, c: 1 })),
-        ], rows, cols);
-      }
       return mirror([
         ...fillRow(0, classicBackRank(cols), cols),
+        ...Array.from({ length: cols }, (_, c) => ({ color: "w" as const, pieceId: "P" as PieceId, r: 1, c })),
+      ], rows, cols);
+    },
+  },
+  {
+    id: "shuffled",
+    name: "Shuffled",
+    description: "Normal pieces in a random order, the same for both sides, as in Chess960. Tap again for another one.",
+    build: (rows, cols) => {
+      if (rows < 3 && cols < 3) return [];
+      return mirror([
+        ...fillRow(0, shuffledBackRank(cols), cols),
         ...Array.from({ length: cols }, (_, c) => ({ color: "w" as const, pieceId: "P" as PieceId, r: 1, c })),
       ], rows, cols);
     },
@@ -116,13 +115,6 @@ export const PRESETS: Preset[] = [
     description: "Solo king behind a wall of pawns. Great starting canvas.",
     build: (rows, cols) => {
       if (rows < 3 && cols < 3) return [];
-      if (cols > rows) {
-        const kingRow = Math.floor(rows / 2);
-        return mirror([
-          { color: "w", pieceId: "K", r: kingRow, c: 0 },
-          ...Array.from({ length: rows }, (_, r) => ({ color: "w" as const, pieceId: "P" as PieceId, r, c: 1 })),
-        ], rows, cols);
-      }
       const kingCol = Math.floor(cols / 2);
       return mirror([
         { color: "w", pieceId: "K", r: 0, c: kingCol },
@@ -136,14 +128,6 @@ export const PRESETS: Preset[] = [
     description: "Knights filling the back rank, King centered. No rooks.",
     build: (rows, cols) => {
       if (rows < 3 && cols < 3) return [];
-      if (cols > rows) {
-        const back: PieceId[] = Array.from({ length: rows }, () => "N");
-        back[Math.floor(rows / 2)] = "K";
-        return mirror([
-          ...fillCol(0, back, rows),
-          ...Array.from({ length: rows }, (_, r) => ({ color: "w" as const, pieceId: "P" as PieceId, r, c: 1 })),
-        ], rows, cols);
-      }
       const back: PieceId[] = Array.from({ length: cols }, () => "N");
       back[Math.floor(cols / 2)] = "K";
       return mirror([
@@ -159,7 +143,6 @@ export const PRESETS: Preset[] = [
     build: (rows, cols) => {
       // Designed for an 8×8 board. Fall back to classic-ish on smaller boards.
       if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
-      if (cols > rows) return sideways(PRESETS.find((p) => p.id === "menagerie")!.build(cols, rows));
       // Back rank (8-wide template): A D W Z _K W D A. _K is the side's royal:
       // Regent (G) for White, Lich King (L) for Black.
       const whiteTpl: PieceId[] = ["A", "D", "W", "Z", "G", "W", "D", "A"];
@@ -187,7 +170,6 @@ export const PRESETS: Preset[] = [
         // Fall back to classic if the board is too small to host the layout.
         return PRESETS[0].build(rows, cols);
       }
-      if (cols > rows) return sideways(PRESETS.find((p) => p.id === "grand-menagerie")!.build(cols, rows));
       // White rows 0..1 + one portal at center of own half; mirrored for black.
       // Row 0 — back rank:  J J A W D Q K H M Z J J
       //   Juggernauts on each flank, Archer on the queen wing.
@@ -217,8 +199,7 @@ export const PRESETS: Preset[] = [
     name: "House of Mirrors",
     description: "Classical chess with magical symmetry. Each side's Rooks become Twin Towers and Knights become Shadow Knights, and every linked pair moves together as one. Familiar opening theory, completely different coordination.",
     build: (rows, cols) => {
-      // Pairs mirror left and right, so on a board played sideways they'd stand on the other side.
-      if (rows < 8 || cols < 8 || cols > rows) return PRESETS[0].build(rows, cols);
+      if (rows < 8 || cols < 8) return PRESETS[0].build(rows, cols);
       // Back rank template (8-wide): V E B Q K B E V — Twin Towers on the corners,
       // Shadow Knights inside. Stretched symmetrically on wider boards.
       const back = centerBackRank(["V", "E", "B", "Q", "K", "B", "E", "V"], cols);
@@ -333,7 +314,7 @@ export function draftId(design: Design): string {
     .filter((d) => used.has(d.id))
     .sort((x, y) => (x.id < y.id ? -1 : 1))
     .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted, ...(d.power || d.promotes ? [d.power, d.promotes] : []), ...(d.abilities?.length || d.falls || d.turnsOnly ? [d.abilities, d.falls, d.turnsOnly] : [])]);
-  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : [])]))}`;
+  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : []), ...(design.rules ? [design.rules] : [])]))}`;
 }
 
 /** What unsaved boards were remembered by before: many different games shared one. */
@@ -381,9 +362,7 @@ export function saveCustomPieces(pieces: PieceDef[]) {
 /** Compute the partner-cell offset(s) to try when placing a Juggernaut.
  *  Returns the perpendicular-axis offsets (preferred direction first). */
 export function juggPartnerCandidates(rows: number, cols: number): { dr: number; dc: number }[] {
-  // Same convention as the engine: wide boards face along columns → partner differs by row.
-  const wide = cols > rows;
-  return wide ? [{ dr: 1, dc: 0 }, { dr: -1, dc: 0 }] : [{ dr: 0, dc: 1 }, { dr: 0, dc: -1 }];
+  return [{ dr: 0, dc: 1 }, { dr: 0, dc: -1 }];
 }
 
 /** Place a Juggernaut as an adjacent pair. Returns true if a partner cell was placed. */
@@ -406,17 +385,23 @@ export function placeJuggernautPair(
 
 /** Validate a design before play. Returns error string or null. */
 export function validateDesign(d: Design, registry: Record<PieceId, PieceDef>): string | null {
-  const royals = { w: 0, b: 0 };
-  for (const p of d.placements) {
-    if (registry[p.pieceId]?.royal) royals[p.color]++;
+  const pieces = crowned(registry, d.rules), rules = d.rules ?? {};
+  for (const [color, who] of [["w", "White"], ["b", "Black"]] as const) {
+    const its = d.placements.filter((p) => p.color === color);
+    if (its.some((p) => pieces[p.pieceId]?.royal)) continue;
+    if (!rules.royals) return `${who} has no king. Add one, or pick another way to win.`;
+    if (!its.some((p) => counts(pieces[p.pieceId])) && !Object.entries(d.reserves?.[color] ?? {}).some(([id, n]) => n > 0 && counts(pieces[id]))) return `${who} has no pieces to play with.`;
   }
-  if (royals.w !== 1) return "White must have exactly one royal piece (King).";
-  if (royals.b !== 1) return "Black must have exactly one royal piece (King).";
+  if (rules.goal) {
+    if (rules.goal.where === "marked" && !(["w", "b"] as const).some((c) => goalSquares(d).some((s) => !s.for || s.for === c))) return "Mark the squares to get to on the board first.";
+    const { who } = rules.goal;
+    if (who !== "king" && who !== "any" && !d.placements.some((p) => p.pieceId === who) && !(["w", "b"] as const).some((c) => (d.reserves?.[c]?.[who] ?? 0) > 0)) return `There's no ${registry[who]?.name ?? "piece like that"} on the board to get there.`;
+  }
   const bare = bareBoard(d);
   for (const p of d.placements) {
     const def = registry[p.pieceId];
     if (def?.special === "pawn" || def?.special === "shapeshifter") {
-      if (onFarSide(bare, p, p.color)) return d.squares?.length ? "A pawn can't start on the last square ahead of it." : "A pawn cannot start on its promotion line.";
+      if (onFarSide(bare, p, p.color)) return isShaped(d) ? "A pawn can't start on the last square ahead of it." : "A pawn cannot start on its promotion line.";
     }
   }
   const offsets = juggPartnerCandidates(d.rows, d.cols);
@@ -477,16 +462,6 @@ export function deleteUserPreset(id: string): UserPreset[] {
  *  extra space is added symmetrically between them and the centered cluster. */
 export function buildUserPresetPlacements(preset: UserPreset, rows: number, cols: number): Placement[] {
   if (rows < 2 || cols < 2) return [];
-  const wide = cols > rows;
-  if (wide) {
-    const back = centerBackRank(preset.backRank, rows);
-    const out: Placement[] = [];
-    back.forEach((i, r) => { if (i) out.push({ color: "w", pieceId: i, r, c: 0 }); });
-    if (preset.pawnId) {
-      for (let r = 0; r < rows; r++) out.push({ color: "w", pieceId: preset.pawnId, r, c: 1 });
-    }
-    return mirror(out, rows, cols);
-  }
   const back = centerBackRank(preset.backRank, cols);
   const out: Placement[] = [];
   back.forEach((id, c) => { if (id) out.push({ color: "w", pieceId: id, r: 0, c }); });
@@ -497,16 +472,14 @@ export function buildUserPresetPlacements(preset: UserPreset, rows: number, cols
 }
 
 /** Inspect the current design and pull out a back rank + pawn row that can be
- *  saved as a user preset. Reads White's row 0 (or col 0 on wide boards) and
+ *  saved as a user preset. Reads White's row 0 and
  *  picks the most common piece on rank 2 as the pawn. */
 export function extractPresetFromDesign(design: Design, name: string): UserPreset {
-  const wide = design.cols > design.rows;
-  const len = wide ? design.rows : design.cols;
+  const len = design.cols;
   const backRank: PieceId[] = new Array(len).fill("") as PieceId[];
   for (const p of design.placements) {
     if (p.color !== "w") continue;
-    if (wide && p.c === 0) backRank[p.r] = p.pieceId;
-    else if (!wide && p.r === 0) backRank[p.c] = p.pieceId;
+    if (p.r === 0) backRank[p.c] = p.pieceId;
   }
   // Trim leading/trailing blanks so the template can re-center on bigger boards.
   let start = 0; while (start < backRank.length && !backRank[start]) start++;
@@ -515,7 +488,7 @@ export function extractPresetFromDesign(design: Design, name: string): UserPrese
   const counts: Record<string, number> = {};
   for (const p of design.placements) {
     if (p.color !== "w") continue;
-    const onPawnRank = wide ? p.c === 1 : p.r === 1;
+    const onPawnRank = p.r === 1;
     if (onPawnRank) counts[p.pieceId] = (counts[p.pieceId] ?? 0) + 1;
   }
   let pawnId: PieceId | null = null;

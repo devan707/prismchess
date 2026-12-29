@@ -5,7 +5,7 @@ import type { LucideIcon, LucideProps } from "lucide-react";
 
 export type { LucideIcon, LucideProps };
 // Not drawn yet.
-export { ArrowRight, Box, ChevronUp, Circle, Download, Gift, GripVertical, ImagePlus, Images, LifeBuoy, Loader2, Megaphone, MessageSquarePlus, Minus, Moon, MoreHorizontal, MoreVertical, PackageOpen, PanelLeft, ShieldAlert, ShieldOff, Snowflake, Sun, Twitter, UserCheck, UserX } from "lucide-react";
+export { ArrowRight, Box, ChevronUp, Circle, Download, Gift, GripVertical, ImagePlus, Images, LifeBuoy, Loader2, Megaphone, MessageSquarePlus, Minus, Moon, MoreHorizontal, MoreVertical, PackageOpen, PanelLeft, ShieldAlert, ShieldOff, Snowflake, Sun, ThumbsUp, Twitter, UserCheck, UserX } from "lucide-react";
 
 function icon(name: string, parts: string[]): LucideIcon {
   const Icon = forwardRef<SVGSVGElement, LucideProps>(
@@ -62,6 +62,7 @@ export const Heart = /* @__PURE__ */ icon("Heart", ["M12 20.2 10.67 19.28 9.45 1
 export const MessageSquare = /* @__PURE__ */ icon("MessageSquare", ["M4 6.2 4 6.2 4 6.08 4.01 5.96 4.03 5.84 4.05 5.73 4.08 5.61 4.12 5.5 4.16 5.39 4.2 5.28 4.26 5.17 4.31 5.07 4.38 4.97 4.45 4.87 4.52 4.78 4.6 4.69 4.69 4.6 4.78 4.52 4.87 4.45 4.97 4.38 5.07 4.31 5.17 4.26 5.28 4.2 5.39 4.16 5.5 4.12 5.61 4.08 5.73 4.05 5.84 4.03 5.96 4.01 6.08 4 6.2 4 17.8 4 17.92 4 18.04 4.01 18.16 4.03 18.27 4.05 18.39 4.08 18.5 4.12 18.61 4.16 18.72 4.2 18.83 4.26 18.93 4.31 19.03 4.38 19.13 4.45 19.22 4.52 19.31 4.6 19.4 4.69 19.48 4.78 19.55 4.87 19.62 4.97 19.69 5.07 19.74 5.17 19.8 5.28 19.84 5.39 19.88 5.5 19.92 5.61 19.95 5.73 19.97 5.84 19.99 5.96 20 6.08 20 6.2 20 14 20 14.12 19.99 14.24 19.97 14.36 19.95 14.47 19.92 14.59 19.88 14.7 19.84 14.81 19.8 14.92 19.74 15.03 19.69 15.13 19.62 15.23 19.55 15.33 19.48 15.42 19.4 15.51 19.31 15.6 19.22 15.68 19.13 15.75 19.03 15.82 18.93 15.89 18.83 15.94 18.72 16 18.61 16.04 18.5 16.08 18.39 16.12 18.27 16.15 18.16 16.17 18.04 16.19 17.92 16.2 17.8 16.2 11.4 16.2 7 20.2 7 16.2 6.2 16.2 6.08 16.2 5.96 16.19 5.84 16.17 5.73 16.15 5.61 16.12 5.5 16.08 5.39 16.04 5.28 16 5.17 15.94 5.07 15.89 4.97 15.82 4.87 15.75 4.78 15.68 4.69 15.6 4.6 15.51 4.52 15.42 4.45 15.33 4.38 15.23 4.31 15.13 4.26 15.03 4.2 14.92 4.16 14.81 4.12 14.7 4.08 14.59 4.05 14.47 4.03 14.36 4.01 14.24 4 14.12 4 14Z"]);
 export const MessageCircle = MessageSquare;
 export const MessagesSquare = MessageSquare;
+export const ArrowUp = /* @__PURE__ */ icon("ArrowUp", ["M12 20 12 4.4", "M5.4 11 12 4.4 18.6 11"]);
 export const ArrowLeft = /* @__PURE__ */ icon("ArrowLeft", ["M20 12 4.4 12", "M11 5.4 4.4 12 11 18.6"]);
 export const X = /* @__PURE__ */ icon("X", ["M5.6 5.6 18.4 18.4", "M18.4 5.6 5.6 18.4"]);
 export const Check = /* @__PURE__ */ icon("Check", ["M4.6 12.6 9.8 17.8 19.6 6.8"]);

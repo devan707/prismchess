@@ -47,7 +47,7 @@ test("telling him a change keeps the rest", () => {
 });
 
 test("what the game can't do is passed on, and never made up", () => {
-  expect(readWish("A magnet that pulls enemies closer")?.missing).toBe("A magnet that pulls enemies closer");
+  expect(readWish("A ghost that makes others invisible")?.missing).toBe("A ghost that makes others invisible");
   expect(readWish("qwerty asdf")).toBeNull();
 });
 
@@ -104,6 +104,15 @@ test("what's missing is the parts that nothing does", () => {
   expect(spell(undefined, { missing: "en passant" })).toBe("en passant");
 });
 
+test("an explosion takes what's beside it, and his own question is no part of the wish", () => {
+  const boom = (part: string, hit = "blast") => checkSpell({ lines: [{ k: "own", v: {} }, { k: "attack", v: { hit, far: "1-3" } }], parts: [[part, "nothing"]] })?.missing;
+  expect(boom("take everything next to where they hit")).toBeUndefined();
+  expect(boom("take everything next to where they hit", "one")).toBe("take everything next to where they hit");
+  expect(boom("everything 2 squares around it")).toBe("everything 2 squares around it");
+  expect(boom("explodes when it's taken")).toBe("explodes when it's taken");
+  expect(boom("how long does it rest?")).toBeUndefined();
+});
+
 test("a piece that could only take can move too", () => {
   expect(checkSpell({ lines: [{ k: "own", v: { does: "take", far: "3" } }] })?.lines[0].v.does).toBe("both");
   expect(checkSpell({ lines: [{ k: "own", v: { does: "move" } }, { k: "own", v: { does: "take", dir: "diag" } }] })?.lines.map((l) => l.v.does)).toEqual(["move", "take"]);
@@ -124,4 +133,39 @@ test("a bomb that can't go off when it's taken leaves nothing else behind", () =
   const s = checkSpell({ lines: [{ k: "own", v: {} }, { k: "place", v: { when: "hit", what: "X" } }], parts: [["explodes when it is taken", "nothing"]] });
   expect(s?.lines.map((l) => l.k)).toEqual(["own"]);
   expect(s?.missing).toBe("explodes when it is taken");
+});
+
+test("what he can do since the piece builder lost its limits, also without his AI", () => {
+  const said = (text: string) => readWish(text)?.lines.map((l) => plainLine(l)) ?? [];
+  const walk = "It moves or takes 1 square, any way.";
+  expect(said("A magnet that pulls enemies closer")).toEqual([walk, "Instead of moving, it pulls any enemy in line with it, up to 5 squares away, right beside it, every 3 turns."]);
+  expect(said("A bull that pushes an enemy 2 squares")[1]).toBe("Instead of moving, it throws any enemy beside it up to 2 squares away, every turn. It works on the other side's pieces.");
+  expect(said("A bomb that blows up when it is taken")).toEqual([walk, "When it's taken, it blows up with everything beside it."]);
+  expect(said("A knight that can't be taken from the front")).toEqual(["It jumps 2 squares and 1 to the side.", "It can't be taken from the front."]);
+  expect(said("A runner that moves 6 squares straight")).toEqual(["It moves or takes up to 6 squares, straight."]);
+  expect(said("A frog that jumps exactly 4 squares diagonally")).toEqual(["It moves or takes exactly 4 squares, diagonally. It jumps over pieces."]);
+  expect(said("A piece that moves like in checkers")).toEqual(["It only moves 1 square, diagonally forward.", "It goes up to 2 squares, diagonally forward. It does that only by jumping over an enemy, which it takes, and lands right behind it."]);
+  expect(said("A fox that takes twice")[1]).toBe("After it takes a piece, it can take again, as long as it finds something to take, every time.");
+  expect(said("A witch that freezes enemies for 4 turns")[1]).toContain("for 4 turns");
+});
+
+test("a piece he doesn't know never becomes every piece", () => {
+  const own = { k: "own", v: { far: "1", dir: "all" } };
+  const along = checkSpell({ structure: false, lines: [own, { k: "team", v: { then: "along", who: "War wagon,Longship" } }], parts: [["a car carries it", "lines"]] })!;
+  expect(along.lines).toHaveLength(1);
+  expect(along.missing).toContain("doesn't know");
+  expect(checkSpell({ structure: false, lines: [own, { k: "team", v: { then: "along", who: "any" } }] })!.lines).toHaveLength(2);
+  expect(checkSpell({ structure: false, lines: [own, { k: "place", v: { what: "P,P,P,P", when: "turn" } }] })!.lines[1].v.what).toBe("P");
+});
+
+test("an ability he took out to make room for a new one is named", () => {
+  const own = line("own", { far: "1", dir: "all" }), one = line("attack", { hit: "one" }), port = line("magic", { does: "port" }), swap = line("team", { then: "swap" }), bomb = line("attack", { hit: "self" });
+  expect(checkSpell({ lines: [own, one, port, bomb] }, [own, one, port, swap])!.missing).toContain("trades places");
+  expect(checkSpell({ lines: [own, one, port, { ...swap, v: { ...swap.v, often: "7" } }] }, [own, one, port, swap])!.missing).toBeUndefined();
+});
+
+test("a bomb he calls a structure still goes off when it's taken", () => {
+  const s = checkSpell({ name: "Bomb", structure: true, lines: [{ k: "block", v: { who: "all" } }, { k: "attack", v: { when: "hit", hit: "self" } }], parts: [["explodes when it is taken", "lines"]] })!;
+  expect(s.structure).toBe(false);
+  expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
 });

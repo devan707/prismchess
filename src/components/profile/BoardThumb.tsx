@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { buildRegistry } from "@/game/pieces";
-import { goneAt } from "@/game/squares";
+import { goneAt, isShaped } from "@/game/squares";
 import type { BoardPicture } from "@/lib/player-page.functions";
 
 /** A small picture of a variant's starting position. */
@@ -16,7 +16,7 @@ export function BoardThumb({ design }: { design: BoardPicture }) {
   return (
     <div
       aria-hidden="true"
-      className={`grid w-full overflow-hidden rounded-md ${design.squares?.length ? "" : "border"}`}
+      className={`grid w-full overflow-hidden rounded-md ${isShaped(design) ? "" : "border"}`}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, aspectRatio: `${cols} / ${rows}`, containerType: "inline-size" }}
     >
       {Array.from({ length: rows * cols }, (_, i) => {

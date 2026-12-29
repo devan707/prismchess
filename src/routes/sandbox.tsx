@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BoardSizePicker } from "@/components/designer/BoardSizePicker";
 import { PresetPicker } from "@/components/designer/PresetPicker";
 import { PiecePalette } from "@/components/designer/PiecePalette";
+import { GameRules } from "@/components/make/GameRules";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
 import { MirrorNote, mirrorExplained, noteMirrorExplained } from "@/components/designer/MirrorNote";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ import { ask } from "@/components/ui/ask";
 import { buildBaseTutorial, fitGuide, type GameTutorial } from "@/game/tutorials";
 import { list } from "@/game/explain";
 import { mirrorSquare, undoMirrored, writeSquare, type MirroredStep } from "@/game/placing";
-import { cutSquares, goneAt, goneSquares, sizeInWords, withSquares } from "@/game/squares";
+import { cutSquares, goneAt, goneSquares, markGoals, sizeInWords, withSquares } from "@/game/squares";
 import { startProblem } from "@/game/rules";
 import { buildRegistry, PIECE_LIBRARY, STANDARD_PIECE_IDS, BUILTIN_CUSTOM_IDS } from "@/game/pieces";
 import type { Color, Design, PieceId, Placement, Square } from "@/game/types";
@@ -54,6 +55,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
+import { MyChest } from "@/components/pieces/maker/Chest";
 import { usePaid } from "@/components/pieces/maker/Paid";
 import { SHARDS } from "@/lib/shards";
 import { suggestGameDescription } from "@/lib/tutorial.functions";
@@ -102,6 +104,8 @@ function Sandbox() {
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   // While it's on, a tap on the board cuts a square out or brings it back.
   const [cutting, setCutting] = useState(false);
+  // The same for the squares to get to, for both sides or one.
+  const [marking, setMarking] = useState<{ whose?: Color } | null>(null);
   // What stood on the squares cut out since then, so one tapped by mistake comes back with its piece.
   const lifted = useRef(new Map<string, Placement>());
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
@@ -281,9 +285,19 @@ function Sandbox() {
 
   const changeCutting = (on: boolean) => {
     setCutting(on);
+    setMarking(null);
     setSelectedSquare(null);
     setSelectedPiece(null);
     lifted.current.clear();
+  };
+  const changeMarking = (on: boolean, whose?: Color) => {
+    changeCutting(false);
+    setMarking(on ? { whose } : null);
+  };
+  /** Stars on squares. "Black mirrors White" puts Black's on the other side. */
+  const mark = (cells: Square[], on: boolean) => {
+    const whose = marking?.whose, far = mirror ? cells.map((s) => mirrorSquare(s, design.rows, design.cols)) : [];
+    setDesign((d) => markGoals(markGoals(d, far, on, whose && (whose === "w" ? "b" : "w")), cells, on, whose));
   };
   /** Cuts squares out or brings them back. "Black mirrors White" does the same on the other side. */
   const cut = (cells: Square[], gone: boolean) => {
@@ -407,16 +421,23 @@ function Sandbox() {
   const handleSelectSquare = (sq: Square | null) => {
     if (!sq) { setSelectedSquare(null); return; }
     if (selectedPiece) {
+      // It stays in hand, so that a row of pawns is one pick and eight taps.
+      turned.current = false;
       writeAt(sq, selectedPiece === "erase" ? null : selectedPiece, paletteColor);
-      setSelectedPiece(null);
       setSelectedSquare(null);
       return;
     }
     setSelectedSquare(sq);
   };
 
+  // "Black, then Pawn" with a white pawn still in hand means a black pawn, not putting it away.
+  const turned = useRef(false);
+  const changeColor = (c: Color) => { turned.current = c !== paletteColor && !!selectedPiece; setPaletteColor(c); };
   const handleSelectPiece = (id: PieceId | "erase" | null) => {
-    if (id) setCutting(false);
+    const keep = !id && turned.current;
+    turned.current = false;
+    if (keep) return;
+    if (id) { setCutting(false); setMarking(null); }
     if (selectedSquare && id) {
       writeAt(selectedSquare, id === "erase" ? null : id, paletteColor);
       setSelectedSquare(null);
@@ -533,7 +554,10 @@ function Sandbox() {
       setSharing(false);
       const url = `${window.location.origin}/g/${res.slug}`;
       try { await navigator.clipboard.writeText(url); } catch {}
-      toast.success(res.updated ? "Updated for everyone." : "Shared. The link is copied.");
+      if (res.updated) toast.success("Updated for everyone.");
+      else toast.success("Shared. The link is copied.", {
+        duration: 10_000, action: { label: "Add a cover", onClick: () => void navigate({ to: "/g/$slug", params: { slug: res.slug }, hash: "cover" }) },
+      });
       // What was trained here goes along with a new game. For a game that's already out, the
       // maker decides that under Practice.
       const trained = res.updated ? null : officialFrom(loadTraining(draftId(design), design));
@@ -559,12 +583,12 @@ function Sandbox() {
       back="/create"
       width="full"
       className="pt-0"
-      actions={<Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button>}
+      actions={<><MyChest /><Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button></>}
     >
         <BoardBeside
           rows={design.rows}
           cols={design.cols}
-          big={cutting}
+          big={cutting || !!marking}
           bar={
             <div className="flex items-center gap-2">
               <Input aria-label="Name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name it" className="h-11 min-w-0 flex-1" />
@@ -582,6 +606,7 @@ function Sandbox() {
               registry={registry}
               onWrite={writeAt}
               onCut={cutting ? cut : undefined}
+              onMark={marking ? mark : undefined}
               selectedSquare={selectedSquare}
               onSelectSquare={(sq) => {
                 if (sq) setTab("rules");
@@ -612,8 +637,20 @@ function Sandbox() {
                   <Button className="min-h-11" onClick={() => changeCutting(false)}>Done</Button>
                 </div>
               )}
+              {marking && (
+                <div role="status" className="flex items-center justify-between gap-2 text-sm">
+                  <span>{marking.whose ? `Tap the squares ${marking.whose === "w" ? "White" : "Black"} has to get to.` : "Tap the squares to get to."} Tap one again to take its star off.</span>
+                  <Button className="min-h-11" onClick={() => changeMarking(false)}>Done</Button>
+                </div>
+              )}
+              {selectedPiece && !selectedSquare && (
+                <div role="status" className="flex items-center justify-between gap-2 text-sm">
+                  <span>{selectedPiece === "erase" ? "Tap every square to clear." : `Tap every square for a ${paletteColor === "w" ? "white" : "black"} ${registry[selectedPiece]?.name ?? "piece"}.`}</span>
+                  <Button className="min-h-11" onClick={() => setSelectedPiece(null)}>Done</Button>
+                </div>
+              )}
               <MirrorNote steps={mirrored} onTurnOff={turnMirrorOff} onKeep={() => changeMirror(true)} />
-              {validationError && !cutting && (
+              {validationError && !cutting && !marking && (
                 <div className="text-xs text-destructive flex items-center gap-1">
                   <Sparkles className="h-3 w-3" /> {validationError}
                 </div>
@@ -631,7 +668,7 @@ function Sandbox() {
             <TabsContent value="rules" className="mt-4 space-y-3">
               {justMade && selectedPiece === justMade
                 ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
-                : <p className="text-sm">Choose the board, the pieces and where they start.</p>}
+                : <p className="text-sm">Choose the board, the rules, the pieces and where they start.</p>}
               <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
                   {sizeInWords(design)}, {design.placements.length} pieces
@@ -652,6 +689,10 @@ function Sandbox() {
                     cut={goneSquares(design).length}
                     onRestore={() => cut(goneSquares(design), false)}
                   />
+                  <div className="prism-panel space-y-3 rounded-lg border p-3">
+                    <h3 className="title-card">How it's played</h3>
+                    <GameRules design={design} onDesign={setDesign} mirror={mirror} marking={{ on: !!marking, whose: marking?.whose, sides: true, set: changeMarking }} />
+                  </div>
                   <PresetPicker
                     onApply={applyPreset}
                     userPresets={userPresets}
@@ -678,7 +719,7 @@ function Sandbox() {
                   <PiecePalette
                     pieces={allPieceDefs}
                     color={paletteColor}
-                    onColorChange={setPaletteColor}
+                    onColorChange={changeColor}
                     reserves={design.reserves}
                     onReserveChange={setReserve}
                     selectedPiece={selectedPiece}

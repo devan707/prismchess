@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
@@ -9,28 +9,35 @@ import { ShareGame } from "@/components/designer/ShareGame";
 import { noteShared } from "@/game/library";
 import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
-import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
+import { Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
 import { useGameWizard } from "@/components/make/GameWizard";
+import { Fold } from "@/components/make/Fold";
+import { GameRules } from "@/components/make/GameRules";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
-import { Speech, WizardLine } from "@/components/pieces/maker/Wizard";
+import { MyChest } from "@/components/pieces/maker/Chest";
+import { ToMaker, type ForMaker } from "@/components/pieces/maker/ToMaker";
+import { FIX_FREE, forMaker, givenUp, SENT, Speech, whatsWrong, WizardLine, type AskMade, type Said } from "@/components/pieces/maker/Wizard";
 import { AppShell } from "@/components/shell/AppShell";
 import { gamePost } from "@/lib/post";
 import { openShare } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
 import { gameAnswered } from "@/game/game-talk";
-import { gameProblem } from "@/game/game-wish";
+import { gameAsAnswer, gameProblem } from "@/game/game-wish";
+import { FIXES } from "@/lib/shards";
+import { giveUpAsk, rightAsk } from "@/lib/wizard.functions";
 import { buildRegistry } from "@/game/pieces";
+import { mirrorSquare } from "@/game/placing";
+import { markGoals } from "@/game/squares";
 import { STANDARD_ID } from "@/game/standard";
 import {
   describeGame, findTemplate, isOwn, keepOwn, lostCastling, onlyUsedLooks, ownBase, putBack, slotsOf, swapPiece, type Slot, type Template,
@@ -38,7 +45,7 @@ import {
 import { buildBaseTutorial, fitGuide } from "@/game/tutorials";
 import type { Design, PieceDef, PieceId } from "@/game/types";
 import { getAccountUser } from "@/lib/guest";
-import { dropDraft, loadDraft, rememberMade, roomFor, saveDraft, type MakeDraft } from "@/lib/make-draft";
+import { dropDraft, loadDraft, rememberMade, rememberWish, roomFor, saveDraft, type MakeDraft, wishOf } from "@/lib/make-draft";
 import { sendSupportMessage } from "@/lib/support.functions";
 import { rememberThen, takeThen } from "@/lib/piece-draft";
 import { startOf } from "@/lib/playable";
@@ -107,6 +114,8 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const latest = useRef(first);
   const [open, setOpen] = useState<PieceId | null>(piece ?? null);
   const [sharing, setSharing] = useState(false);
+  // While it's on, a tap on the board marks a square to get to.
+  const [marking, setMarking] = useState(false);
   const [busy, setBusy] = useState(false);
   const keep = useKeepGame();
 
@@ -130,23 +139,32 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (wizard.guest ?? !(await getAccountUser().catch(() => null))) return setGate(`wish:${text}`);
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
     if (!roomFor(ROOM)) return toast.error("There's no room left on this device to keep another change. Delete a game you don't need first.");
-    const was = latest.current, asking = was.asks?.[0];
+    const was = latest.current, asking = was.asks?.[0], fix = was.said?.fix;
     // An answer in their own words is about what he asked.
-    const { game, said, asks } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about });
-    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, log: was.said?.log } : {}) } }); return; }
-    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
+    const { game, said, asks, past, told } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about }, was.past, fix);
+    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, ...(told ? {} : { log: was.said?.log }) } : {}), ...(told && was.said?.ask ? { ask: was.said.ask } : {}) }, ...(told ? { past } : {}) }); return; }
+    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, past, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
     if (!here.current) {
       // They left the page. It goes where they'd look for it, unless that has changed meanwhile.
       if (JSON.stringify(loadDraft(template.id)?.design) === JSON.stringify(was.design)) saveDraft(template.id, made);
       else {
         const id = keepOwn({ name: made.name, about: made.about, design: made.design });
-        if (id) saveDraft(id, { name: made.name, about: made.about, design: made.design, wizard: true, said });
+        if (id) saveDraft(id, { name: made.name, about: made.about, design: made.design, wizard: true, said, past });
       }
       toast.message(`The Wizard changed ${made.name}`, { description: "It waits on Create." });
       return;
     }
-    setBefore(was);
+    // Undo doesn't bring his question about it back.
+    setBefore(fix ? { ...was, said: undefined } : was);
     put(made);
+  };
+  /** "Not what I meant": he asks what was wrong, and puts it right for free. After two tries the shards go back. */
+  const giveUp = useServerFn(giveUpAsk), right = useServerFn(rightAsk);
+  const wrong = async (ask: AskMade) => {
+    if (ask.left > 0) { change({ asks: undefined, said: whatsWrong(ask) }); requestAnimationFrame(() => document.getElementById("tell-wizard")?.focus()); return; }
+    const got = await giveUp({ data: { id: ask.id, wish: ask.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => null);
+    if (got) wizard.setChest(got.chest);
+    change({ asks: undefined, said: givenUp(ask, got?.back ?? 0) });
   };
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
@@ -167,16 +185,10 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const undo = () => { if (before) put({ ...before, kept: false }); setBefore(null); };
   /** What he can't do yet goes to the people who make the game. */
   const send = useServerFn(sendSupportMessage);
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<Said | null>(null);
+  const [toMaker, setToMaker] = useState<ForMaker | null>(null);
   const [opened] = useState(() => Date.now());
-  const askFor = async () => {
-    const missing = latest.current.said?.missing;
-    if (!missing || sent === missing) return;
-    try {
-      await send({ data: { topic: "idea", message: `Something the Wizard can't do yet, for the game "${name}": ${missing}`, openMs: Date.now() - opened } });
-      setSent(missing);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't send that. Please try again."); }
-  };
+  const askFor = () => { const { said, wish } = latest.current; if (said) setToMaker(forMaker(said, wish, gameAsAnswer(latest.current.design, name, latest.current.about))); };
   // A visitor sees all of the game he made, and any tap on it asks for an account.
   const locked = wizard.guest === true && !!draft.wizard && isOwn(template.id);
   const stop = (e: MouseEvent) => {
@@ -191,6 +203,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (wizard.guest !== false) return;
     const [what, ...more] = (takeThen(`game:${template.id}`) ?? "").split(":"), rest = more.join(":");
     if (what === "wish") void tell(rest);
+    else if (what === "wrong") void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each });
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "piece") setOpen(rest);
     else if (what === "play" && !problem) play();
@@ -244,6 +257,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
       const g = keep.keepHere(words, finished(), { id: draft.savedId, tutorial: guideFor(finished()), sharedId: draft.sharedId });
       change({ savedId: g.id, kept: true });
       rememberMade(g.id, template.id);
+      if (draft.wizard) rememberWish(g.id, draft.wish ?? "");
       toast.success(`Saved ${name}. It's under Create.`);
       if (await askAfterSaving({ ...words, design: finished(), savedId: g.id, sharedId: draft.sharedId })) void askShare();
     } catch (e) {
@@ -260,10 +274,13 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     toast.message("Sharing with everyone needs a free account. Your game waits here.");
     navigate({ to: "/auth", search: { redirect: window.location.pathname + window.location.search } as never });
   };
+  /** What they asked him goes with a game they share, unless they'd rather not. */
+  const [showWish, setShowWish] = useState(true);
+  const his = draft.wizard ? draft.wish ?? "" : wishOf(draft.savedId);
   const share = async () => {
     setBusy(true);
     try {
-      const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId });
+      const res = await keep.share(words, finished(), guideFor(finished()), { gameId: draft.sharedId, ...(his !== null ? { wizard: true, wish: showWish && his ? his : null } : {}) });
       change({ sharedId: res.id, kept: true });
       if (draft.savedId) noteShared(draft.savedId, res.id);
       noteAnswer({ name, design: finished(), savedId: draft.savedId }, "done");
@@ -294,10 +311,10 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     setBefore(null);
   };
 
-  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={wizard.price(false)} asking={!!draft.asks?.length} /></div>;
+  const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={draft.said?.fix ? FIX_FREE : wizard.price(false)} asking={!!draft.asks?.length} fixing={!!draft.said?.fix} /></div>;
   return (
     <VariantLooks art={design.art} asMade>
-      <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" className="pt-0">
+      <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" className="pt-0" actions={<MyChest />}>
         <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
         <BoardBeside
           rows={design.rows}
@@ -311,16 +328,22 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
               design={design}
               registry={registry}
               selectedSquare={null}
+              onMark={marking ? (cells, on) => setDesign(markGoals(design, [...cells, ...cells.map((s) => mirrorSquare(s, design.rows, design.cols))], on)) : undefined}
               onSelectSquare={(sq) => setOpen(design.placements.find((p) => p.r === sq?.r && p.c === sq?.c)?.pieceId ?? null)}
             /></div>
           }
-          note={problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
+          note={marking ? (
+            <div role="status" className="flex items-center justify-between gap-2 text-sm">
+              <span>Tap the squares to get to. Tap one again to take its star off.</span>
+              <Button className="min-h-11" onClick={() => setMarking(false)}>Done</Button>
+            </div>
+          ) : problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
         >
           <div ref={top} inert={wizard.busy || undefined} className="scroll-mt-[55svh] space-y-6 beside:scroll-mt-20">
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onAsk={() => void askFor()} asked={sent && sent === draft.said.missing ? "It's sent. The answer comes to your messages here." : undefined} />}
+                  : draft.said && <Speech earlier={draft.past} said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onRight={wizard.guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => {})} onAsk={askFor} asked={sent && sent === draft.said ? SENT : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}
@@ -334,6 +357,11 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
                 {slots.map((s) => <PieceTile key={s.id} slot={s} changed={s.was.length > 0 || !!design.art?.looks?.[s.id]} onClick={() => setOpen(s.id)} />)}
               </div>
               {noCastling && <p className="px-1 text-sm text-muted-foreground">No castling in this one. It needs the normal King and Rook.</p>}
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="title-section">How it's played</h2>
+              <GameRules design={design} onDesign={setDesign} marking={{ on: marking, set: setMarking }} />
             </section>
 
             <Looks art={design.art ?? {}} onArt={setArt} />
@@ -388,6 +416,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           />
         )}
 
+        <ToMaker it={toMaker} onClose={() => setToMaker(null)} onSent={() => setSent(latest.current.said ?? null)} />
         <ShareGame
           open={sharing}
           onOpenChange={setSharing}
@@ -401,6 +430,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
           updating={!!draft.sharedId}
           busy={busy}
           onShare={() => void share()}
+          wish={his ? { words: his, on: showWish, onChange: setShowWish } : undefined}
         />
       </AppShell>
     </VariantLooks>
@@ -438,18 +468,5 @@ function Looks({ art, onArt }: { art: VariantArt; onArt: (art: VariantArt) => vo
         <CaptureStylePicker value={art.capture} onChange={(capture) => onArt({ ...art, capture })} />
       </Fold>
     </section>
-  );
-}
-
-function Fold({ name, now, children }: { name: string; now?: string; children: ReactNode }) {
-  return (
-    <Collapsible className="rounded-md border">
-      <CollapsibleTrigger className="group flex min-h-12 w-full cursor-pointer items-center gap-2 px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="flex-1 font-semibold">{name}</span>
-        <span className="text-sm text-muted-foreground">{now}</span>
-        <ChevronDown aria-hidden className="h-4 w-4 transition group-data-[state=open]:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="p-3 pt-0">{children}</CollapsibleContent>
-    </Collapsible>
   );
 }

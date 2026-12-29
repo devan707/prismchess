@@ -2,7 +2,7 @@
  *  saved, so leaving the page doesn't lose them. Too big for where the draft is kept. */
 const DB = "prism-drawings", STORE = "drawn";
 /** As many as stay to pick from. */
-export const KEEP_DRAWN = 6;
+export const KEEP_DRAWN = 8;
 
 function run<T>(mode: IDBTransactionMode, what: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
   return new Promise((done) => {
@@ -22,8 +22,8 @@ function run<T>(mode: IDBTransactionMode, what: (s: IDBObjectStore) => IDBReques
   });
 }
 
-/** New ones first, and the ones from before after them. */
-export const withDrawn = (more: string[], was: string[]) => [...more, ...was].slice(0, KEEP_DRAWN);
+/** New ones first, and the ones from before after them. A White one comes along with its new Black one, so neither is dropped without the other. */
+export const withDrawn = (more: string[], was: string[]) => [...more, ...was.filter((u) => !more.includes(u))].slice(0, KEEP_DRAWN);
 
 export async function loadDrawn(piece: string): Promise<string[]> {
   const got = await run<unknown>("readonly", (s) => s.get(piece));

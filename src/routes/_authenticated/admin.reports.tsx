@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyRole } from "@/lib/profile.functions";
+import { firstToAnswer } from "@/lib/request-order";
 import {
   adminListReports,
   adminResolveReport,
@@ -82,7 +83,7 @@ function ReportsPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
-  const waiting = abilities.filter((r) => r.status === "pending");
+  const waiting = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
   const done = abilities.filter((r) => r.status !== "pending");
   const requestRow = (r: AbilityReq) => (
     <AbilityRow
@@ -197,19 +198,25 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             : row.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
             : "bg-muted text-muted-foreground"
           }`}>{row.status}</span>
-          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "Private piece" : "Skin request")}</span>{" "}
+          <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "Private piece" : row.kind === "bug" ? "Bug with a piece" : row.kind === "wish" ? "The Wizard couldn't make it" : "Skin request")}</span>{" "}
           {r.piece?.slug && (
             <Link to="/pieces/$slug" params={{ slug: r.piece.slug }} className="text-xs underline text-muted-foreground">
               view piece
             </Link>
           )}
           {r.author && (
-            <span className="ml-2 text-xs text-muted-foreground">by @{r.author.username}</span>
+            <span className="ml-2 text-xs text-muted-foreground">by @{r.author.username}, level {row.level}</span>
           )}
         </div>
         <div className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</div>
       </div>
-      <p className="whitespace-pre-wrap">{row.request_text}</p>
+      <p className="whitespace-pre-wrap break-words">{row.request_text}</p>
+      {row.details && (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center text-xs underline underline-offset-4">What came with it</summary>
+          <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2 text-xs">{row.details}</pre>
+        </details>
+      )}
       {row.status === "pending" ? (
         <div className="space-y-2">
           <Textarea

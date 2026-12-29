@@ -16,9 +16,9 @@ test("a piece is copied to the other side in the other color, and only with mirr
   expect(off.mirrored).toBeNull();
 });
 
-test("a wide board mirrors left to right", () => {
-  expect(mirrorSquare({ r: 2, c: 1 }, 6, 10)).toEqual({ r: 2, c: 8 });
-  expect(sorted(write([], 2, 1, "N", "b", true, 6, 10).placements)).toEqual([p(2, 1, "N", "b"), p(2, 8, "N", "w")]);
+test("a wide board mirrors from the bottom to the top", () => {
+  expect(mirrorSquare({ r: 2, c: 1 }, 6, 10)).toEqual({ r: 3, c: 1 });
+  expect(sorted(write([], 2, 1, "N", "b", true, 6, 10).placements)).toEqual([p(2, 1, "N", "b"), p(3, 1, "N", "w")]);
 });
 
 test("the middle row has no other side: one piece, in the color that was picked", () => {

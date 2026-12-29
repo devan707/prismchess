@@ -1,10 +1,12 @@
 /** The rules in plain words, worked out from the pieces themselves. Nobody writes
  *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
-import { isTrebuchet, promotionOptionsFor } from "./moves";
+import { crowned, movesPer } from "./game-rules";
+import { allLegalMoves, isTrebuchet, promotionOptionsFor, takes } from "./moves";
+import { isShaped } from "./squares";
 import { buildRegistry, nameOfPiece, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
-import { abilitiesOf, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
-import type { Design, GameState, MovementSpec, Offset, PieceDef, PieceId } from "./types";
+import { abilitiesOf, goesOn, MAX_RANGE, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
+import type { Design, GameState, Hop, MovementSpec, Offset, PieceDef, PieceId } from "./types";
 import { canCastle, canCastleJuggernaut } from "./castling";
 
 type Dir = Exclude<StepDirAbs, "any-orth" | "any-diag" | "any-8">;
@@ -52,7 +54,7 @@ function towards(dirs: Dir[], fixed = false): string {
 }
 
 export const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
-const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side" };
+const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side", "half-cw": "after half a turn to the right", "half-ccw": "after half a turn to the left", "any-half": "after half a turn to either side" };
 
 /** 1, 2, 5 as "1, 2 or 5", and 4, 5, 6 as "4 to 6". */
 const distances = (all: number[]) => {
@@ -72,6 +74,11 @@ interface Way {
   jumps?: number[];
   /** Jumps only over a piece. */
   over?: boolean;
+  /** Goes over a piece on its way, maybe only over one side's. */
+  hop?: Hop;
+  whose?: "mine" | "foes";
+  /** Jumps to every one of these squares, as far as the board goes. */
+  each?: true;
   /** Jumps so far straight, then so far to the side, whichever way. */
   bent?: [number, number];
   /** That jump over and over in one line. */
@@ -89,8 +96,13 @@ function sentence(w: Way, fixed: boolean): string {
     : `jumps in a long L: ${w.bent[0]} squares straight, then ${w.bent[1]} to the side`;
   if (w.again) how += ". It can make the same jump again and again in one line, until a piece is in the way";
   if (w.dirs) {
-    const to = towards(w.dirs, fixed);
-    how = w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
+    const to = towards(w.dirs, fixed), whom = w.whose === "mine" ? "one of your own pieces" : w.whose === "foes" ? "an enemy" : "a piece";
+    const within = w.far === "unlimited" ? "" : w.exact ? ` and lands exactly ${count(w.far as number)} away` : `, up to ${count(w.far as number)} away`;
+    how = w.hop === "take" ? `jumps over an enemy ${to} and takes it, landing right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
+      : w.hop === "behind" ? `goes ${to} up to ${whom} and lands right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
+      : w.hop === "past" ? `goes ${to} to any square past ${whom} on its way${within}`
+      : w.each ? `goes ${w.far === "unlimited" ? "any distance" : `up to ${count(w.far as number)}`} ${to}, over anything in between`
+      : w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
       : w.jumps ? `jumps exactly ${squaresAway(w.jumps)} ${to}, over anything in between`
       : w.far === "unlimited" ? `goes any distance ${to}`
       : w.far === 1 ? `goes 1 square ${to}`
@@ -109,9 +121,17 @@ const sameDirs = (a: Way, b: Way) => a.dirs!.length === b.dirs!.length && a.dirs
 function join(ways: Way[]): Way[] {
   const out: Way[] = [];
   for (const w of ways) {
-    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && o.exact === w.exact && o.over === w.over && String(o.jumps) === String(w.jumps));
+    const same = w.dirs && out.find((o) => o.dirs && o.kind === w.kind && o.first === w.first && o.far === w.far && o.exact === w.exact && o.over === w.over && o.hop === w.hop && o.whose === w.whose && o.each === w.each && String(o.jumps) === String(w.jumps));
     if (same) same.dirs = [...new Set([...same.dirs!, ...w.dirs!])];
     else out.push({ ...w });
+  }
+  // One square and jumps to every square after it are one way: up to so many, over anything.
+  for (const w of [...out]) {
+    if (w.far !== 1 || !w.dirs) continue;
+    const go = (n: number) => out.find((o) => String(o.jumps) === String([n]) && !o.over && o.kind === w.kind && o.first === w.first && sameDirs(o, w));
+    let n = 1;
+    while (go(n + 1)) out.splice(out.indexOf(go(++n)!), 1);
+    if (n > 1) Object.assign(w, { far: n >= MAX_RANGE ? "unlimited" : n, each: true });
   }
   return out.filter((w, i) => {
     const same = w.jumps && out.slice(0, i).find((o) => o.jumps && o.over === w.over && o.kind === w.kind && o.first === w.first && sameDirs(o, w));
@@ -132,6 +152,8 @@ const allEight = ([a, b]: [number, number]) => [[a, b], [b, a]].flatMap(([x, y])
 /** A set of squares as ways to move. Null when some of them make no pattern. */
 function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): Way[] | null {
   if (!spec) return [];
+  // A way that pieces can block is told step by step.
+  if (spec.leaps?.some((o) => o.via)) return null;
   const out: Way[] = [];
   const base = { kind, first };
   const bent = new Map(spec.leaps?.filter((o) => !along(o)).map((o) => [key(o), o]));
@@ -161,7 +183,7 @@ function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): 
       continue;
     }
     if (!hit || hit[1] !== 1) return null;
-    out.push({ ...base, dirs: [hit[0]], far: s.max || "unlimited", ...(s.exact ? { exact: true } : {}) });
+    out.push({ ...base, dirs: [hit[0]], far: s.max || "unlimited", ...(s.exact ? { exact: true } : {}), ...(s.hop ? { hop: s.hop } : {}), ...(s.whose ? { whose: s.whose } : {}) });
   }
   return out;
 }
@@ -183,7 +205,7 @@ function waysOfOptions(all: MoveOption[], fixed: boolean): Way[] | null {
     const together = waysOfSpec({ leaps: specs.flatMap((c) => c.spec.leaps ?? []), slides: specs.flatMap((c) => c.spec.slides ?? []) }, opt.kind, first);
     if (together) {
       // In the order the maker put them.
-      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && x.over === w.over && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && x.again === w.again && String(x.dirs) === String(w.dirs)));
+      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && x.over === w.over && x.hop === w.hop && x.whose === w.whose && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && x.again === w.again && String(x.dirs) === String(w.dirs)));
       out.push(...together.map((w) => ({ w, at: at(w) })).sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at)).map((x) => x.w));
       continue;
     }
@@ -192,8 +214,9 @@ function waysOfOptions(all: MoveOption[], fixed: boolean): Way[] | null {
       if (ways) { out.push(...ways); continue; }
       // Part of an L, so the path itself says it best.
       if (fixed || o.steps.some((x) => x.direction.kind === "absolute" && !DIRS.includes(x.direction.dir as Dir) && o.steps.length < 2)) return null;
-      const path = o.steps.map((x) => `${count(x.distance as number)} ${x.direction.kind === "absolute" ? towards(each(x.direction.dir)) : TURN[x.direction.rel]}`);
-      out.push({ kind: opt.kind, first, words: `jumps ${path.join(", then ")}, over anything in between` });
+      const path = o.steps.map((x) => `${x.distance === "unlimited" ? "any distance" : `${x.each ? "up to " : ""}${count(x.distance)}`} ${x.direction.kind === "absolute" ? towards(each(x.direction.dir)) : TURN[x.direction.rel]}`);
+      const clear = o.steps.filter((x) => !x.jumps).length;
+      out.push({ kind: opt.kind, first, words: `${clear ? "goes" : "jumps"} ${path.join(", then ")}, ${!clear ? "over anything in between" : clear === o.steps.length ? "and pieces in the way block it" : "and pieces can block a part of it"}`, ...(o.again ? { again: true as const } : {}) });
     }
   }
   return out;
@@ -237,13 +260,16 @@ export const aPiece = (ids: PieceId[]) => list(ids.map((id) => {
   return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
 }));
 
+const often = (p: Power) => (p.times ? `${p.times === 2 ? "twice" : "three times"} a game` : p.every === 0 ? "once a game" : `every ${p.every} turns`);
 const START_CASE = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** How often and when, up to "it can". */
 function whenOf(p: Power): string {
   const often = p.times ? `${p.times === 2 ? "twice" : "three times"} a game, ` : p.every === 0 ? "once a game, " : p.every === 1 ? "" : `every ${p.every} turns, `;
   return START_CASE(`${often}${p.when === "take" ? "when it takes a piece," : p.when === "before" ? "before it moves," : p.when === "after" ? "after it moves," : "instead of moving,"}`);
 }
-const WAY = { orth: "in a straight line", diag: "diagonally", all: "in any direction", fwd: "straight forward", fdiag: "diagonally forward", back: "straight back", bdiag: "diagonally back", side: "sideways", any: "" };
+const WAY: Record<string, string> = { orth: "in a straight line", diag: "diagonally", all: "in any direction", fwd: "straight forward", fdiag: "diagonally forward", back: "straight back", bdiag: "diagonally back", side: "sideways", any: "",
+  N: "straight forward", S: "straight back", E: "to the right", W: "to the left", NE: "forward and right", NW: "forward and left", SE: "back and right", SW: "back and left" };
+const wayWords = (dir?: string) => (dir ?? "").split(",").map((d) => WAY[d]).filter(Boolean).join(", ").replace(/, ([^,]*)$/, " or $1");
 const farAway = (min = 1, max?: number) =>
   !max ? (min > 1 ? `${min} or more squares away` : "any distance away")
     : min === max ? `${max === 1 ? "right next to it" : `exactly ${count(max)} away`}` : min === 1 ? `up to ${count(max)} away` : `${min} to ${max} squares away`;
@@ -255,7 +281,7 @@ const reachOf = (p: Power) =>
 function fireLines(p: Power): string[] {
   const { max } = p;
   const far = p.dir === "any" ? "anywhere on the board" : farAway(p.min, max);
-  const where = [far, WAY[p.dir!]].filter(Boolean).join(" ");
+  const where = [far, wayWords(p.dir)].filter(Boolean).join(" ");
   const what = p.hits === "line" ? "every enemy in the line at once" : p.hits === "blast" ? "an enemy and the enemies right beside it" : "an enemy";
   const out = [`${whenOf(p)} it can hit ${what}, ${where}. It stays where it is.`];
   if (p.dir !== "any" && (!max || max > 1)) out.push(p.blocked && p.hits !== "line" ? "Other pieces block it." : "It goes over other pieces.");
@@ -267,7 +293,7 @@ function fireLines(p: Power): string[] {
 export function abilityInWords(p: Power): string[] {
   const some = p.pieces?.length ? aPiece(p.pieces) : null;
   if (!isAction(p)) {
-    const whose = p.whose === "both" ? "Pieces of both sides" : "Your own pieces";
+    const whose = p.whose === "self" ? "This piece" : `${p.whose === "both" ? "Pieces of both sides" : "Your own pieces"} beside it`;
     switch (p.does) {
       case "grow": return [`When it takes a piece, it turns into ${some}${p.pieces!.length > 1 ? ". The player picks" : ""}.`];
       case "bite": return [
@@ -278,7 +304,11 @@ export function abilityInWords(p: Power): string[] {
       case "leave": return [`When it's taken, it leaves ${some} behind.`];
       case "along": return [`When it moves, ${some ?? "one of your pieces"} beside it comes along, if there's room.`];
       case "mirror": return [`When it moves, ${some === "a copy of itself" ? "another one of its kind" : (some ?? "your piece")} on the mirrored square makes the same move in a mirror, if there's room.`];
-      case "boost": return [`${whose} beside it ${p.gain === "far" ? "shoot 1 square further" : p.gain === "shot" ? "can't be shot" : "can't be taken from the front"}. That doesn't help a King.`];
+      case "boost": return [`${whose} ${p.gain === "far" ? "shoot 1 square further" : p.gain === "shot" ? "can't be shot" : "can't be taken from the front"}. That doesn't help a King.`];
+      case "burst": return [p.hits === "one" ? "Whatever takes it goes with it. A King is safe from that." : "When it's taken, it blows up with every piece beside it. Kings are safe from that."];
+      case "again": return [p.when === "take"
+        ? `When it takes a piece, it can ${p.only ? (goesOn(p) ? "take again, as long as it finds something to take" : "take one more") : "move once more"}${goesOn(p) || p.every === 1 && !p.times ? "" : `, ${often(p)}`}.`
+        : `After it moves, it can ${p.only ? "take something with a second move" : "move once more"}${p.every === 1 && !p.times ? "" : `, ${often(p)}`}.`];
       case "door": return ["Your own pieces go past it as if it wasn't there."];
     }
     return [];
@@ -291,12 +321,14 @@ export function abilityInWords(p: Power): string[] {
       `${p.beside ? "" : "Nothing may stand between them. "}${p.first ? "Neither may have moved before. " : ""}${p.bold ? "It can do that in danger." : "It can't do that in danger, or through it."}`,
     ];
   }
+  if (p.does === "throw" && p.pull)
+    return [`${whenOf(p)} it can pull ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} in line with it, up to ${count(p.far!)} away, right beside it. Nothing may stand between them.`];
   if (p.does === "throw")
-    return [`${whenOf(p)} it can throw ${some ?? "one of your pieces"} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
+    return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
   const { verb, any, after, note } = POWERS[(p as Action).does];
-  const what = p.does === "become" ? some! : p.does === "swap" && p.whose === "both" && !some ? "any piece" : picksPieces((p as Action).does) && some ? some : any;
+  const what = p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece") : picksPieces((p as Action).does) && some ? some : any;
   const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && reachOf(p), after].filter(Boolean).join(" ")}.`];
-  if (note) out.push(note);
+  if (note) out.push(p.turns ? note.replace(/two turns/i, (x) => { const n = `${["one", "two", "three", "four", "five", "six"][p.turns! - 1]} turn${p.turns === 1 ? "" : "s"}`; return x[0] === "T" ? START_CASE(n) : n; }) : note);
   if (p.gifts) out.push(p.pieces?.length === 1 && p.pieces[0] === SELF ? "The copy can do the same." : "It comes with its own abilities.");
   else if (p.pieces?.includes(SELF) && POWERS[(p as Action).does].brings) out.push("The copy has no power of its own.");
   return out;
@@ -373,7 +405,8 @@ export function inShort(def: PieceDef): string {
   const said = join(ways).map((w) => {
     const to = w.dirs && towards(w.dirs, !def.facesForward);
     const how = w.bent ? (isKnight(w) ? "jumps in an L" : "jumps in a long L")
-      : !to ? "jumps along a path"
+      : !to ? (w.words?.startsWith("goes") ? "goes along a path" : "jumps along a path")
+      : w.hop ? (w.hop === "take" ? `jumps over an enemy ${to} to take it` : `hops over a piece ${to}`)
       : w.jumps ? `${w.over ? "hops" : "jumps"} ${squaresAway(w.jumps)} ${to}`
       : w.far === "unlimited" ? `any distance ${to}`
       : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
@@ -404,8 +437,8 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (!ways || !shots || (!ways.length && !shots.length && !gifts.length)) return null;
   const joined = join(ways);
   const lines = joined.map((w) => sentence(w, !def.facesForward));
-  if (joined.some((w) => w.dirs && !w.jumps && !w.exact && w.far !== 1))
-    lines.push(joined.some((w) => w.jumps || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
+  if (joined.some((w) => w.dirs && !w.jumps && !w.exact && !w.hop && !w.each && w.far !== 1))
+    lines.push(joined.some((w) => w.jumps || w.hop || w.each || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
   return [...lines, ...shots, ...gifts, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
 }
@@ -433,17 +466,61 @@ export const startingIds = (d: Design): PieceId[] => [...new Set([
 /** Pawns, Snowmen. */
 const many = (name: string) => (/man$/i.test(name) ? name.replace(/an$/, "en") : `${name}s`);
 
+const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+/** How a game is won, whose move it is and what taking does, where that isn't always the same. */
+export function waysToWin(design: Design, all: Record<PieceId, PieceDef> = buildRegistry(design.customPieces)): string[] {
+  const rules = design.rules ?? {}, registry = crowned(all, design.rules);
+  const name = (id: PieceId) => registry[id]?.name ?? id;
+  const kings = (c: "w" | "b") => design.placements.filter((p) => p.color === c && registry[p.pieceId]?.royal).map((p) => p.pieceId);
+  const w = kings("w"), b = kings("b"), out: string[] = [];
+  const his = (ids: PieceId[]) => (ids.length === 1 ? name(ids[0]) : "king");
+  const same = [...w].sort().join() === [...b].sort().join();
+  const trap = rules.open ? (x: string) => `Take ${x}, and you win. There's no check: nobody warns you.` : (x: string) => `Trap ${x} so it can't get away, and you win. That's checkmate.`;
+  if (rules.lose) out.push("The first side with no pieces left wins. So give yours away.");
+  if (w.length && b.length) {
+    if (!same) out.push(`White's king is the ${list([...new Set(w)].map(name), "or")}. Black's is the ${list([...new Set(b)].map(name), "or")}.`);
+    out.push(trap(`the other side's ${same ? his(w) : "king"}`));
+    if (w.length > 1 || b.length > 1) out.push(rules.open ? "A side with more than one king goes on until the last one is taken." : "A side with more than one king has to keep all of them safe.");
+  } else if (!rules.lose) {
+    if (!w.length && !b.length) out.push("There are no kings. Take everything the other side has, and you win.");
+    else {
+      const [none, has, ids] = w.length ? ["Black", "White", w] : ["White", "Black", b];
+      out.push(trap(`${has}'s ${his(ids)}`), `${none} has no king. ${has} wins by taking all of ${none}'s pieces.`);
+    }
+  }
+  const { goal } = rules;
+  if (goal) {
+    const who = goal.who === "king" ? "your king" : goal.who === "any" ? "any of your pieces" : `your ${name(goal.who)}`;
+    out.push(`You also win when you get ${who} to ${goal.where === "far" ? "the far side of the board" : goal.where === "middle" ? "the middle of the board" : "a marked square"}.`);
+  }
+  if (rules.checks && !rules.open) out.push(`You also win when you give check ${times(rules.checks)}.`);
+  out.push(rules.stuck ? `If you can't move at all, you ${rules.stuck === "wins" ? "win" : "lose"}.` : w.length || b.length ? "If you can't move at all and your king isn't attacked, the game is a draw." : "If you can't move at all, the game is a draw.");
+  if (rules.turns) {
+    const { w: x, b: y, first } = rules.turns, n = (k: number) => (k === 1 ? "1 move" : `${k} moves`);
+    out.push(`${x === y ? `Each side makes ${n(x)} in a turn.` : `White makes ${n(x)} in a turn, and Black makes ${n(y)}.`}${first && first < x ? ` White's very first turn is ${n(first)}.` : ""}${rules.open ? "" : " Giving check ends the turn."}`);
+  }
+  if (rules.mustTake) out.push("If you can take something, you have to.");
+  if (rules.keep) out.push("What you take is yours. Put it down on an empty square later, in place of a move.");
+  if (rules.blast) out.push(`Whatever is taken blows up, with the piece that took it and everything around it but pawns.${rules.open ? "" : " Kings are safe from it."}`);
+  return out;
+}
+
+/** What to add to "Your move" in a game like that: moves left in this turn, or having to take. */
+export function moveNote(state: GameState): string {
+  const { rules, left } = state;
+  const turn = rules?.turns && left && movesPer(rules, state.turn) > 1 ? (left === 1 ? ", the last of this turn" : `, ${left} left this turn`) : "";
+  return turn + (rules?.mustTake && !state.pendingHand && allLegalMoves(state).some(takes) ? (turn ? ". You have to take" : ", and you have to take") : "");
+}
+/** What stands beside a player's name in a game that counts checks. */
+export const checksNote = (state: GameState, color: "w" | "b"): string | undefined =>
+  state.rules?.checks && state.checks ? `${state.checks[color]} of ${state.rules.checks} checks` : undefined;
+
 /** The rules of a whole game that a new player would ask about. */
 export function rulesInWords(design: Design): string[] {
   const registry = buildRegistry(design.customPieces);
   const name = (id: PieceId) => registry[id]?.name ?? id;
-  const royal = (c: "w" | "b") => design.placements.find((p) => p.color === c && registry[p.pieceId]?.royal)?.pieceId;
-  const [w, b] = [royal("w"), royal("b")];
-  const out: string[] = [];
-  if (w && w === b) out.push(`Trap the other side's ${name(w)} so it can't get away, and you win. That's checkmate.`);
-  else if (w && b) out.push(`White's king is the ${name(w)}. Black's is the ${name(b)}. Trap the other side's so it can't get away, and you win. That's checkmate.`);
-  out.push("If you can't move at all and your king isn't attacked, the game is a draw.");
-  if (design.squares?.length) out.push("Some squares are cut out of this board. No piece can stand there. A piece that slides stops at the gap, and a piece that jumps goes over it.");
+  const out: string[] = waysToWin(design, registry);
+  if (isShaped(design)) out.push("Some squares are cut out of this board. No piece can stand there. A piece that slides stops at the gap, and a piece that jumps goes over it.");
   const jugg = canCastleJuggernaut(design);
   if (canCastle(design)) out.push("You can castle, as in normal chess.");
   else if (!jugg && design.placements.some((p) => p.pieceId === "K")) out.push("There's no castling in this game.");
@@ -453,7 +530,7 @@ export function rulesInWords(design: Design): string[] {
     .sort((a, b) => +(b === "P") - +(a === "P"));
   if (pawns.length) {
     const into = promotionOptionsFor({ registry, startingPieceIds: startingIds(design) }).map(name);
-    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach ${design.squares?.length ? "the last square ahead of them" : "the far end"} turn into another piece: ${list(into)}.`);
+    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach ${isShaped(design) ? "the last square ahead of them" : "the far end"} turn into another piece: ${list(into)}.`);
   }
   for (const id of new Set([...Object.keys(design.reserves?.w ?? {}), ...Object.keys(design.reserves?.b ?? {})])) {
     const [w, b] = [design.reserves.w?.[id] ?? 0, design.reserves.b?.[id] ?? 0];

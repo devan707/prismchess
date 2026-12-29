@@ -11,8 +11,9 @@ import { buildRegistry, PIECE_LIBRARY } from "./pieces";
 import { gameStatus, initialStateFromDesign, applyMove, startProblem } from "./rules";
 import { BRINGABLE, build, isWay, linesOf, MAX_WAYS, plainLine, type Line } from "./sentences";
 import { stepsSaid } from "./spell-extras";
-import { MAX_SIDE, MIN_SIDE, withSquares } from "./squares";
-import type { Design, Color, GameState, PieceDef, PieceId, Placement, SquareRule } from "./types";
+import { MAX_CHECKS, MAX_TURNS, withRules } from "./game-rules";
+import { goneSquares, MAX_SIDE, MIN_SIDE, withSquares } from "./squares";
+import type { Design, Color, GameRules, GameState, PieceDef, PieceId, Placement, SquareRule } from "./types";
 import { checkSpell, FX_WORDS, partsWords, undone, vocabulary } from "./wish";
 
 export interface GameSpell {
@@ -54,11 +55,20 @@ export const alsoOn = (d: Design) => [...new Set(d.placements.map((p) => p.piece
 /** The format, in words. */
 export const GAME_FORMAT = `{"name": a short name for the game, "about": one or two short, plain sentences on how it's different from chess, "size": [rows, columns],
 "rows": White's pieces as a list of rows, the row nearest White first. Each row is a list with one id per column, "" for an empty square. Normal chess is [["R","N","B","Q","K","B","N","R"],["P","P","P","P","P","P","P","P"]], and a King in the middle of an empty row of 5 is ["","","K","",""]. Leave out the empty rows after them,
-"black": Black's rows the same way, the row nearest Black first, columns in the same order as White's. null when Black mirrors White,
+"black": Black's rows the same way, the row nearest Black first, columns in the same order as White's. null when Black mirrors White. The ids are the same for both sides, and Black's pieces never go in "rows",
+"side": "same" when both armies start at White's end, side by side: "black" counts from there too, and nobody stands on the same square. Otherwise leave it out,
 "beside": {id: how many White can put down during the game} or null, "besideBlack": Black's the same way, or null when Black has the same, "gone": [[row, column]] squares cut out of the board, counted from 1, row 1 nearest White, or null,
+"rules": null when it's won and played like normal chess, or only what's different:
+  {"win": "mate" trap the king, "take" nobody has to answer a check and taking the king wins, "all" there are no kings and taking everything wins, "lose" there are no kings, a K is a piece like any other, and whoever loses everything first wins,
+  "kings": "many" when a side has more than one king (then every K, G, L and new piece with "king": true counts. With "win" "take" all of them have to be taken, with "mate" trapping one is enough), "white" or "black" when only that side has a king and the other plays until all of its pieces are gone,
+  "goal": {"who": "king", "any" or an id, "where": "far" the last row ahead, "middle" the middle squares, or [[row, column]] squares, or {"white": [[row, column]], "black": [[row, column]]}} getting there wins as well,
+  "checks": giving check this many times wins as well,
+  "stuck": "loses" or "wins" for whoever has no move left. Normally that's a draw,
+  "turns": [White's moves in a turn, Black's] 1 to ${MAX_TURNS}, "first": White's moves in the very first turn when that's fewer,
+  "mustTake": true when whoever can take has to, "keep": true when what you take is yours to put down later, "blast": true when whatever is taken blows up with everything around it but pawns}. "lose" needs "mustTake" to be any fun,
 "pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "look": the picture from the list that fits it best, "fx": {part: value} or null, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}]. A sentence can name another new piece by its id. A piece that others only put down or turn into has to be here too, and nowhere on the board. One of the game's own pieces can wear another picture: {"id": "R", "look": the picture}. It keeps its own name, also in "about",
 "parts": [...]}
-${partsWords('"board", "pieces", "beside", "look", "name"')}`;
+${partsWords('"board", "pieces", "beside", "rules", "look", "name"')}`;
 
 /** The pictures he picked: for new pieces by the piece's name, for the game's own by their id. */
 export function looksPicked(raw: unknown): Record<string, string> {
@@ -70,7 +80,7 @@ export function looksPicked(raw: unknown): Record<string, string> {
   return out;
 }
 
-type Raw = { name?: unknown; about?: unknown; size?: unknown; rows?: unknown; black?: unknown; beside?: unknown; besideBlack?: unknown; gone?: unknown; pieces?: unknown; missing?: unknown; parts?: unknown };
+type Raw = { name?: unknown; about?: unknown; size?: unknown; rows?: unknown; black?: unknown; side?: unknown; beside?: unknown; besideBlack?: unknown; gone?: unknown; pieces?: unknown; missing?: unknown; parts?: unknown; rules?: unknown };
 const words = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().replace(/\s+/g, " ").slice(0, n) : undefined);
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 /** The rows of one side. He may also send them as one long list, or each row as a line of text. */
@@ -89,13 +99,40 @@ const ownId = (name: string, i: number, taken: Set<string>) => {
   return id;
 };
 
+type RawRules = { win?: unknown; kings?: unknown; goal?: unknown; checks?: unknown; stuck?: unknown; turns?: unknown; first?: unknown; mustTake?: unknown; keep?: unknown; blast?: unknown };
+/** The rules in his answer that make sense, and the squares they need on the board. */
+function rulesFrom(raw: unknown, ids: Map<string, PieceId>): { rules: GameRules; goals: SquareRule[]; many: boolean; only?: Color } {
+  const r = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as RawRules;
+  const rules: GameRules = {}, goals: SquareRule[] = [], between = (x: unknown, a: number, b: number) => { const n = Math.floor(Number(x)); return x !== null && x !== true && n >= a ? Math.min(n, b) : undefined; };
+  const cells = (x: unknown, side?: Color) => { for (const y of list(x)) { const [a, b] = list(y).map(Number); if (Number.isInteger(a) && Number.isInteger(b)) goals.push({ r: a - 1, c: b - 1, is: "goal", ...(side ? { for: side } : {}) }); } };
+  if (r.win === "take") rules.open = true;
+  if (r.win === "all" || r.win === "lose") rules.royals = [];
+  if (r.win === "lose") rules.lose = true;
+  const g = (r.goal && typeof r.goal === "object" ? r.goal : null) as { who?: unknown; where?: unknown } | null;
+  if (g) {
+    const said = words(g.who, 40), who = said === "any" || said === "king" || !said ? said : ids.get(said);
+    const at = g.where as { white?: unknown; black?: unknown } | string | unknown[] | undefined;
+    if (Array.isArray(at)) cells(at); else if (at && typeof at === "object") { cells(at.white, "w"); cells(at.black, "b"); }
+    const where = at === "far" || at === "middle" ? at : goals.length ? "marked" : undefined;
+    if (where) rules.goal = { who: (rules.royals && (!who || who === "king")) || (said && !who) ? "any" : who ?? "king", where };
+  }
+  if (!rules.open && !rules.royals) rules.checks = between(r.checks, 1, MAX_CHECKS);
+  if (r.stuck === "loses" || r.stuck === "wins") rules.stuck = r.stuck;
+  const [w, b] = list(r.turns).map((x) => between(x, 1, MAX_TURNS) ?? 1);
+  if (w || b) rules.turns = { w: w ?? 1, b: b ?? w ?? 1, first: between(r.first, 1, MAX_TURNS) };
+  for (const k of ["mustTake", "keep", "blast"] as const) if (r[k] === true) rules[k] = true;
+  return { rules, goals: rules.goal?.where === "marked" ? goals : [], many: r.kings === "many", only: rules.royals ? undefined : r.kings === "white" ? "w" : r.kings === "black" ? "b" : undefined };
+}
+
+/** One of the game's own pieces under a small letter, with nothing new about it. */
+const stockInSmall = (x: unknown) => { const p = x as { id?: unknown; lines?: unknown } | null; return typeof p?.id === "string" && p.id.length === 1 && !PIECE_LIBRARY[p.id] && !!PIECE_LIBRARY[p.id.toUpperCase()] && !list(p.lines).length; };
+
 /** A game from an answer that may hold anything, or in words why it can't be played. `was` is the game it changes. */
 export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   const r = raw as Raw | null;
   if (!r || typeof r !== "object") return "The answer isn't a game.";
   const [rows, cols] = list(r.size).map(Number);
   if (![rows, cols].every((n) => Number.isInteger(n) && n >= MIN_SIDE && n <= MAX_SIDE)) return `The board has to be ${MIN_SIDE} to ${MAX_SIDE} squares each way.`;
-  if (cols > rows) return "The board can't be wider than it is tall.";
 
   // ── The pieces ──
   const had = new Map((was?.customPieces ?? []).map((d) => [d.id, d]));
@@ -107,6 +144,8 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   for (const [i, x] of list(r.pieces).entries()) {
     const p = x as { id?: unknown; name?: unknown } | null, key = words(p?.id, 40);
     if (!key || PIECE_LIBRARY[key] || ids.has(key)) continue;
+    // "r" is how many people write Black's Rook.
+    if (stockInSmall(x)) { ids.set(key, key.toUpperCase()); continue; }
     const id = ownId(words(p!.name, 40) ?? "New piece", i, taken);
     taken.add(id); ids.set(key, id); also.set(key, id);
   }
@@ -114,7 +153,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   for (const x of list(r.pieces)) {
     const p = x as { id?: unknown; name?: unknown; structure?: unknown; king?: unknown; lines?: unknown; fx?: unknown } | null;
     const key = words(p?.id, 40);
-    if (!key || PIECE_LIBRARY[key]) continue;
+    if (!key || PIECE_LIBRARY[key] || stockInSmall(x)) continue;
     const old = had.get(key), name = words(p!.name, 40) ?? old?.name ?? "New piece";
     // Sent back without its sentences: it stays as it is.
     if (old && !Array.isArray(p!.lines)) { made.set(key, { ...old, name }); continue; }
@@ -135,6 +174,9 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
 
   // ── Who stands where ──
   const placements: Placement[] = [], on = new Set<string>();
+  // Both at White's end. When they'd stand on each other, Black starts in the rows behind.
+  const same = r.side === "same" && rowsOf(r.black, cols).length > 0, held = (row: unknown, c: number) => { const x = list(row)[c]; return typeof x === "string" && !!x.trim(); };
+  const above = same && rowsOf(r.black, cols).some((row, i) => list(row).some((_, c) => held(row, c) && held(rowsOf(r.rows, cols)[i], c))) ? rowsOf(r.rows, cols).length : 0;
   const put = (side: unknown, color: Color): string | null => {
     const all = rowsOf(side, cols), full = all.some((x) => list(x).length * 2 >= cols);
     for (const [i, row] of all.entries()) {
@@ -144,11 +186,11 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
       if (!its.some(Boolean)) continue;
       const who = color === "w" ? "White's" : "Black's";
       if (its.length !== cols) return `${who} row ${i + 1} has ${its.length} squares, and the board is ${cols} wide.`;
-      const at = color === "w" ? i : rows - 1 - i;
-      if (i >= rows) return `${who} pieces don't fit on ${rows} rows.`;
+      const at = color === "w" ? i : same ? (above ? above + all.length - 1 - i : i) : rows - 1 - i;
+      if (i + (color === "b" ? above : 0) >= rows) return `${who} pieces don't fit on ${rows} rows.`;
       for (const [c, x] of its.entries()) {
         if (!x) continue;
-        const id = ids.get(x);
+        const id = ids.get(x) ?? (PIECE_LIBRARY[x.toUpperCase()] ? x.toUpperCase() : undefined);
         if (!id) return `There's no piece "${x.slice(0, 20)}".`;
         if (on.has(`${at},${c}`)) return "White and Black stand on the same squares. Use fewer rows, or a taller board.";
         on.add(`${at},${c}`);
@@ -157,19 +199,27 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
     }
     return null;
   };
-  const wrong = put(r.rows, "w") ?? put(rowsOf(r.black, cols).length ? r.black : r.rows, "b");
+  // Now and then he writes down the whole board in "rows", Black's side too.
+  const all = rowsOf(r.rows, cols), some = (row: unknown) => list(row).some((x) => typeof x === "string" && x.trim());
+  const gap = all.length === rows ? all.findIndex((row, i) => i > 0 && !some(row) && some(all[i - 1])) : -1, both = gap > 0 && all.slice(gap).some(some);
+  const theirs = rowsOf(r.black, cols).length ? r.black : both ? all.slice(gap).reverse() : r.rows;
+  const wrong = put(both ? all.slice(0, gap) : r.rows, "w") ?? put(theirs, "b");
   if (wrong) return wrong;
+  const { rules, goals, many, only } = rulesFrom(r.rules, ids);
+  // Then the last row ahead is the same one for both.
+  if (same && rules.goal?.where === "far") { rules.goal = { ...rules.goal, where: "marked" }; for (let c = 0; c < cols; c++) goals.push({ r: rows - 1, c, is: "goal" }); }
   // One king on each side: the one nearest the middle of its first row, a normal one before any other.
   const royal = (id: PieceId) => KINGS.includes(id) || !!made.get(id)?.royal;
   const mid = Math.floor(cols / 2), crowned = new Map<PieceId, PieceId>();
-  for (const color of ["w", "b"] as const) {
-    const home = color === "w" ? 0 : rows - 1, its = placements.filter((p) => p.color === color), kings = its.filter((p) => royal(p.pieceId));
+  for (const color of rules.royals ? [] : (["w", "b"] as const)) {
+    if (only && only !== color) continue;
+    const home = color === "w" ? 0 : same ? (above ? above + rowsOf(r.black, cols).length - 1 : 0) : rows - 1, its = placements.filter((p) => p.color === color), kings = its.filter((p) => royal(p.pieceId));
     if (!its.length) continue;
     if (!kings.length) {
       const there = its.find((p) => p.r === home && p.c === mid);
       if (there) there.pieceId = "K"; else { placements.push({ r: home, c: mid, pieceId: "K", color }); on.add(`${home},${mid}`); }
     }
-    if (kings.length < 2) continue;
+    if (kings.length < 2 || many) continue;
     const far = (p: Placement) => (p.pieceId === "K" ? 0 : KINGS.includes(p.pieceId) ? 100 : 200) + Math.abs(p.r - home) * 5 + Math.abs(p.c - mid);
     const [king, ...rest] = [...kings].sort((a, b) => far(a) - far(b));
     // The others are the same piece without a crown. A normal king's double is the King's Hand.
@@ -183,8 +233,10 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
       king.pieceId = crowned.get(own.id)!;
     }
   }
-  for (const id of new Set([...crowned.keys(), ...placements.filter((p) => KINGS.includes(p.pieceId)).flatMap((k) => placements.filter((p) => p.color === k.color && made.get(p.pieceId)?.royal).map((p) => p.pieceId))]))
+  if (!many) for (const id of new Set([...crowned.keys(), ...placements.filter((p) => KINGS.includes(p.pieceId)).flatMap((k) => placements.filter((p) => p.color === k.color && made.get(p.pieceId)?.royal).map((p) => p.pieceId))]))
     made.set(id, { ...made.get(id)!, royal: false });
+  // A side that is to play without one: its kings are the only pieces that count as such, by name.
+  if (only) rules.royals = [...new Set(placements.filter((p) => p.color === only && royal(p.pieceId)).map((p) => p.pieceId))];
 
   const waiting = (from: unknown) => {
     const out: Record<PieceId, number> = {};
@@ -216,15 +268,17 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   const looks = Object.fromEntries(Object.entries(was?.art?.looks ?? {}).filter(([id]) => used.has(id)));
   const { looks: _l, ...rest } = was?.art ?? {};
   const art = { ...rest, ...(Object.keys(looks).length ? { looks } : {}) };
-  const design = withSquares<Design>({
+  const stars = goals.filter((s) => s.r >= 0 && s.r < rows && s.c >= 0 && s.c < cols && !gone.some((x) => x.r === s.r && x.c === s.c));
+  const design = withRules(withSquares<Design>({
     rows, cols, placements, reserves: { w, b },
     customPieces: [...made.values()].filter((d) => stays(d.id)),
     ...(Object.keys(art).length ? { art } : {}),
-  }, gone);
+  }, [...gone, ...stars]), rules);
   const problem = gameProblem(design);
   if (problem) return problem;
   // He may not have noticed that a side has only one.
-  const more = list(r.parts).map((x) => String(list(x)[0] ?? "")).find((x) => /\b(two|three|four|[2-9]|second|more|extra) (extra )?kings?\b/i.test(x));
+  const crowns = (["w", "b"] as const).map((c) => placements.filter((p) => p.color === c && royal(p.pieceId)).length);
+  const more = (many && Math.max(...crowns) > 1) || rules.royals ? undefined : list(r.parts).map((x) => String(list(x)[0] ?? "")).find((x) => /\b(two|three|four|[2-9]|second|more|extra) (extra )?kings?\b/i.test(x));
   if (more) missing ??= more.slice(0, 100);
   return { name: words(r.name, 60) ?? "New game", about: honest(words(r.about, 300), missing), design, missing, ids: also };
 }
@@ -249,12 +303,30 @@ export function gameProblem(design: Design): string | null {
   for (const m of allLegalMoves(start)) {
     if (Date.now() > until) break;
     const after = applyMove(start, m);
-    if ((!kingOn(after, "b") || inCheck(after, "b")) && ["checkmate", "royal-loss"].includes(gameStatus(after).kind)) return "The game can be over with the very first move.";
+    if ((design.rules || !kingOn(after, "b") || inCheck(after, "b")) && ["checkmate", "royal-loss", "won"].includes(gameStatus(after).kind)) return "The game can be over with the very first move.";
   }
   return null;
 }
 const LOOK_MS = 400;
 const kingOn = (s: GameState, color: Color) => s.board.some((row) => row.some((p) => p?.color === color && s.registry[p.id]?.royal));
+
+/** The rules of a game, the way he writes them. */
+function rulesAsAnswer(d: Design) {
+  const r = d.rules, all = buildRegistry(d.customPieces);
+  const kings = (c: Color) => d.placements.filter((p) => p.color === c && (r?.royals ? r.royals.includes(p.pieceId) : all[p.pieceId]?.royal)).length;
+  const [w, b] = [kings("w"), kings("b")], none = !w && !b;
+  const at = (c?: Color) => (d.squares ?? []).filter((s) => s.is === "goal" && s.for === c).map((s) => [s.r + 1, s.c + 1]);
+  const [both, white, black] = [at(), at("w"), at("b")];
+  const out = {
+    ...(r?.lose ? { win: "lose" } : none ? { win: "all" } : r?.open ? { win: "take" } : {}),
+    ...(none ? {} : w && !b ? { kings: "white" } : b && !w ? { kings: "black" } : w > 1 || b > 1 ? { kings: "many" } : {}),
+    ...(r?.goal ? { goal: { who: r.goal.who, where: r.goal.where !== "marked" ? r.goal.where : white.length || black.length ? { white: [...both, ...white], black: [...both, ...black] } : both } } : {}),
+    ...(r?.checks ? { checks: r.checks } : {}), ...(r?.stuck ? { stuck: r.stuck } : {}),
+    ...(r?.turns ? { turns: [r.turns.w, r.turns.b], ...(r.turns.first ? { first: r.turns.first } : {}) } : {}),
+    ...(r?.mustTake ? { mustTake: true } : {}), ...(r?.keep ? { keep: true } : {}), ...(r?.blast ? { blast: true } : {}),
+  };
+  return Object.keys(out).length ? out : null;
+}
 
 /** A game in the same format, so he can change it. */
 export function gameAsAnswer(d: Design, name: string, about?: string) {
@@ -269,10 +341,10 @@ export function gameAsAnswer(d: Design, name: string, about?: string) {
   return {
     name, about: about ?? "", size: [d.rows, d.cols], rows, black: JSON.stringify(rows) === JSON.stringify(black) ? null : black,
     beside: Object.keys(beside).length ? beside : null, ...(JSON.stringify(beside) === JSON.stringify(besideBlack) ? {} : { besideBlack }),
-    gone: d.squares?.length ? d.squares.map((s) => [s.r + 1, s.c + 1]) : null,
+    gone: goneSquares(d).length ? goneSquares(d).map((s) => [s.r + 1, s.c + 1]) : null, rules: rulesAsAnswer(d),
     pieces: d.customPieces.map((p) => {
       const { lines, structure } = linesOf(p);
-      return { id: p.id, name: p.name, structure, ...(p.royal ? { king: true } : {}), ...(p.fx ? { fx: p.fx } : {}), ...(sayable(p) ? { lines: lines.map(({ k, v, steps }) => (k === "path" ? { k, v, steps: stepsSaid(steps!) } : { k, v })) } : { does: lines.map((l: Line) => plainLine(l, { name: p.name })).join(" ") }) };
+      return { id: p.id, name: p.name, structure, ...((d.rules?.royals ? d.rules.royals.includes(p.id) : p.royal) ? { king: true } : {}), ...(p.fx ? { fx: p.fx } : {}), ...(sayable(p) ? { lines: lines.map(({ k, v, steps }) => (k === "path" ? { k, v, steps: stepsSaid(steps!) } : { k, v })) } : { does: lines.map((l: Line) => plainLine(l, { name: p.name })).join(" ") }) };
     }),
   };
 }

@@ -4,6 +4,8 @@ import { canCastle } from "./castling";
 import { buildUserPresetPlacements, loadCustomPieces, type UserPreset } from "./design";
 import { BUILTIN_GAMES } from "./library";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
+import { waysToWin } from "./explain";
+import { rulesFor, withRules } from "./game-rules";
 import { STANDARD_ID } from "./standard";
 import type { Design, PieceDef, PieceId } from "./types";
 
@@ -128,7 +130,7 @@ export function slotsOf(design: Design, base: Design): Slot[] {
   const place = (id: PieceId, was: Set<PieceId>) => Math.min(...[id, ...was].map((x) => ORDER.indexOf(x)).filter((n) => n >= 0), ORDER.length);
   return [...found]
     .flatMap(([id, s]) => {
-      const def = defIn(design, id);
+      const its = defIn(design, id), def = its && design.rules?.royals ? { ...its, royal: design.rules.royals.includes(id) } : its;
       return def ? [{ id, def, each: Math.max(s.w, s.b), was: [...s.was].flatMap((x) => defIn(base, x) ?? []), place: place(id, s.was) }] : [];
     })
     .sort((a, b) => a.place - b.place)
@@ -139,7 +141,7 @@ export function slotsOf(design: Design, base: Design): Slot[] {
 export function swapPiece(design: Design, from: PieceId, to: PieceDef): Design {
   const custom = !PIECE_LIBRARY[to.id];
   return {
-    ...design,
+    ...withRules(design, rulesFor(design.rules, from, [to.id])),
     placements: design.placements.map((p) => (p.pieceId === from ? { ...p, pieceId: to.id } : p)),
     customPieces: [
       ...design.customPieces.filter((p) => p.id !== from && p.id !== to.id),
@@ -157,8 +159,9 @@ export function putBack(design: Design, id: PieceId, base: Design): Design {
   });
   const used = new Set(placements.map((p) => p.pieceId));
   const { [id]: _gone, ...looks } = design.art?.looks ?? {};
+  const back = [...new Set(design.placements.flatMap((p, i) => (p.pieceId === id && placements[i].pieceId !== id ? [placements[i].pieceId] : [])))];
   return {
-    ...design,
+    ...withRules(design, used.has(id) ? design.rules : rulesFor(design.rules, id, back)),
     placements,
     customPieces: [
       ...design.customPieces.filter((p) => p.id !== id || used.has(id)),
@@ -261,12 +264,15 @@ const the = (name: string) => (/^the /i.test(name) ? name : `the ${name}`);
 export function describeGame(template: Pick<Template, "name">, design: Design, base: Design): string {
   const changed = slotsOf(design, base).filter((s) => s.was.length > 0);
   const same = design.placements.length === base.placements.length;
-  if (!changed.length) return same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
+  // What this game does differently comes first: it's what a new player has to know.
+  const played = design.rules ? waysToWin(design).join(" ") : "";
+  if (!changed.length) return played ? `${template.name} with its own rules. ${played}` : same ? `${template.name} with its own look. The rules are the same.` : `Made from ${template.name}.`;
   const parts = changed.map((s) => `${the(s.def.name)} in place of ${several(s.was.map((d) => the(d.name)))}`);
   return [
     `${template.name}, with ${several(parts)}.`,
     lostCastling(design, base) ? "There is no castling." : "",
     changed.some(lostPromotion) ? "What stands in for the pawns doesn't promote." : "",
+    played,
   ].filter(Boolean).join(" ");
 }
 

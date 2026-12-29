@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { WrongPiece } from "@/components/pieces/maker/ToMaker";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
 import { GameTool, GameTools } from "@/components/shell/GameTools";
@@ -66,7 +67,7 @@ import { ReadyBox } from "@/components/multiplayer/ReadyBox";
 import { playVersusComputer } from "@/lib/playable";
 import { lastBackOut } from "@/lib/back-out";
 import { sfx } from "@/lib/sfx";
-import { linesHere } from "@/game/explain";
+import { checksNote, linesHere, moveNote } from "@/game/explain";
 import { secondStepLine } from "@/game/moves";
 import { isStandardChess } from "@/game/standard";
 import { END_REASON_LABEL } from "@/game/rules";
@@ -382,7 +383,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
   } else if (check && match.turn === myColor) {
     banner = "You're in check";
   } else if (match.turn === myColor) {
-    banner = "Your move";
+    banner = `Your move${moveNote(state)}`;
   } else {
     banner = "Your opponent's move";
   }
@@ -609,6 +610,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         )}
         <PlayerStrip
           name={topName}
+          note={checksNote(timeline.shown, opponentColor)}
           isTurn={topIsTurn}
           running={topIsTurn}
           timeLeft={() => liveTimeRemaining(match, opponentColor)}
@@ -686,6 +688,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
         <PlayerStrip
           name={bottomName}
+          note={checksNote(timeline.shown, myColor)}
           isTurn={bottomIsTurn}
           running={bottomIsTurn}
           timeLeft={() => liveTimeRemaining(match, myColor)}
@@ -867,6 +870,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
               </div>
               <div className="rounded-xl border p-3"><SoundSettings /></div>
               <div className="divide-y border-y">{oneScreen && !beside && <LastMovesSwitch />}<AnimationSwitch /></div>
+              <WrongPiece name={match.design_name} design={match.design} moves={state.history} online />
               {!standard && <div className="grid"><GuideButton id={matchId} name={match.design_name} design={match.design} /></div>}
             </div>
           </SheetContent>

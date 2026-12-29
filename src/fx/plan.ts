@@ -225,6 +225,12 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
       const clear = seen ? wait + touch(ms) - seen + early : touch(ms) - 40;
       leave(plan, lost, leaving, from, clear, true);
     }
+    // What it took blows up as it lands.
+    if (move.blown?.length && !isPowerMove(move)) {
+      const boom = touch(ms) + sets;
+      plan.sounds.push({ name: "explosion", delay: boom });
+      for (const q of [{ square: move.epCapture && move.kind === "jumpTake" ? move.epCapture : to }, ...move.blown]) plan.cues.push(sprite("explosion", q.square, boom));
+    }
     if (move.kind === "castle" && move.rookFrom && move.rookTo) {
       plan.motion[squareKey(move.rookTo)] = { kind: "slide", from: move.rookFrom, delay: 0, ms };
     }
@@ -403,14 +409,13 @@ function juggernaut(
   const motion: Motion = { kind: "slide", from, delay: 0, ms };
   plan.motion[squareKey(to)] = motion;
   // Its other half moves the same way. The pair is drawn from one of the two.
-  const wide = prev.cols > prev.rows;
   const isHalf = (s: GameState, q: Square) => {
     const p = at(s, q);
     return p?.id === move.piece.id && p.color === move.piece.color;
   };
   let half: Square | null = null;
   for (const o of [-1, 1]) {
-    const was = wide ? { r: from.r + o, c: from.c } : { r: from.r, c: from.c + o };
+    const was = { r: from.r, c: from.c + o };
     const now = { r: was.r + dr, c: was.c + dc };
     if (!half && isHalf(prev, was) && isHalf(next, now) && !isHalf(next, was)) {
       half = was;
@@ -466,9 +471,7 @@ function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
           (o) =>
             o.piece.id === was.id &&
             !o.also &&
-            (prev.cols > prev.rows
-              ? o.at.c === c && o.at.r === r - 1
-              : o.at.r === r && o.at.c === c - 1),
+            o.at.r === r && o.at.c === c - 1,
         );
         if (other) {
           other.also = sq;

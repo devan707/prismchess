@@ -4,12 +4,13 @@ import { PromotionDialog } from "@/components/chess/PromotionDialog";
 import { BarReserves } from "@/components/designer/ReservesPanel";
 import { Eraser, Plus, RotateCcw } from "@/components/icons";
 import { FullScreen } from "@/components/make/FullScreen";
+import { ToMaker, wrongInTry, type ForMaker } from "@/components/pieces/maker/ToMaker";
 import { Button } from "@/components/ui/button";
 import { choiceTitle, isChoice, moveFor, type Choice } from "@/game/choose";
 import { allLegalMoves, moveTargetsFrom, secondStepLine } from "@/game/moves";
 import { abilitiesOf, buttonsOf } from "@/game/powers";
 import { applyMove } from "@/game/rules";
-import { standStill, TRY_SIZE, tryState } from "@/game/tryout";
+import { standStill, tryState } from "@/game/tryout";
 import type { GameState, Move, PieceDef, PieceId, Square } from "@/game/types";
 
 type Tool = "enemy" | "friend" | "off";
@@ -23,6 +24,8 @@ export function TryPiece({ def, onClose, back }: { def: PieceDef; onClose: () =>
   const [asking, setAsking] = useState<Choice | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [round, setRound] = useState(0);
+  const [bug, setBug] = useState<ForMaker | null>(null);
+  const TRY_SIZE = state.rows;
   const mine = useMemo(() => state.board.flatMap((row, r) => row.flatMap((p, c) => (p?.id === def.id && p.color === "w" ? [{ r, c }] : [])))[0], [state, def.id]);
 
   const play = (m: Move) => { setState(standStill(applyMove(state, m))); setAdding(null); setAsking(null); };
@@ -70,7 +73,7 @@ export function TryPiece({ def, onClose, back }: { def: PieceDef; onClose: () =>
           <div className="absolute inset-0 z-40 grid" style={{ gridTemplateColumns: `repeat(${TRY_SIZE}, 1fr)`, gridTemplateRows: `repeat(${TRY_SIZE}, 1fr)` }}>
             {Array.from({ length: TRY_SIZE * TRY_SIZE }, (_, i) => {
               const r = TRY_SIZE - 1 - Math.floor(i / TRY_SIZE), c = i % TRY_SIZE, here = state.board[r][c], own = here?.id === def.id && here.color === "w";
-              return <button key={i} type="button" className="cursor-pointer disabled:cursor-default" disabled={own || (tool === "off" ? !here : false)} aria-label={`Square ${"abcdefg"[c]}${r + 1}`} onClick={() => put(r, c)} />;
+              return <button key={i} type="button" className="cursor-pointer disabled:cursor-default" disabled={own || (tool === "off" ? !here : false)} aria-label={`Square ${"abcdefghijklmnop"[c]}${r + 1}`} onClick={() => put(r, c)} />;
             })}
           </div>
         )}
@@ -85,6 +88,8 @@ export function TryPiece({ def, onClose, back }: { def: PieceDef; onClose: () =>
           ))}
           <Button type="button" variant="outline" className="ml-auto" onClick={again}><RotateCcw /> Start again</Button>
         </div>
+        <button type="button" className="act -ml-2 px-2 underline underline-offset-4" onClick={() => setBug(wrongInTry(def, start.board, state.history, state.board))}>Something&rsquo;s wrong with it</button>
+        <ToMaker it={bug} onClose={() => setBug(null)} />
       </div>
       {asking && (
         <PromotionDialog

@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate, useRouter, notFound } from "@tansta
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { MyChest } from "@/components/pieces/maker/Chest";
 import { PieceBuilderForm, type PieceBuilderInitial } from "@/components/pieces/PieceBuilderForm";
 import { AppShell } from "@/components/shell/AppShell";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -72,7 +73,7 @@ function EditPiece() {
       back="/create"
       width="wide"
       intro="Your own shared games that use it change too. Other players' games keep their copy."
-      actions={<Button asChild size="sm" variant="outline" className="h-11"><Link to="/pieces/$slug" params={{ slug }}>View</Link></Button>}
+      actions={<><MyChest /><Button asChild size="sm" variant="outline" className="h-11"><Link to="/pieces/$slug" params={{ slug }}>View</Link></Button></>}
     >
       <PieceBuilderForm initial={initial} onSaved={() => navigate({ to: "/create" })} />
     </AppShell>

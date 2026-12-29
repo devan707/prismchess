@@ -89,6 +89,13 @@ upload nothing. They only report the choice.
   picture**, or the upload will not show.
 - For one uploaded picture, `imageUrl` still works. For one picture per side,
   save `{ from: "upload", white, black }`.
+- `uploadArt` saves a piece's pictures. Send a second file as `black` and it sets
+  `imageUrl` to the White one and `look` to both. Each is checked by itself.
+  Until the Black one is approved, others see the stand-in for Black, never the
+  White picture. Give a Black one a light edge first (`lightEdge`).
+- The Wizard's drawings live in `src/lib/drawing.server.ts`: new ones, a change in the
+  player's words, the matching Black one, and a game's cover. A new style is one line in
+  `drawing-looks.ts` and one in `STYLE`. A cover gets `coverPieces()`: approved pictures only.
 - Keep setting `glyph`. It is the fallback, and older screens use it.
 - To preview a piece: `<PieceById id={def.id} color="w" def={def} />` from
   `src/components/chess/PieceGlyph.tsx`.

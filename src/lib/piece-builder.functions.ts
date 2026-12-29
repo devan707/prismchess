@@ -94,6 +94,9 @@ async function generateMovementSummaryFromDef(opts: {
 /** Whether the Wizard made it, and whether he drew its picture. For the badges. */
 const MadeWith = z.array(z.enum(["wizard", "drawing"])).max(2).default([]);
 
+/** What they asked the Wizard for, shown with the piece. Null takes it off, and without it nothing changes. */
+export const Wish = z.string().trim().min(1).max(400).nullable().optional();
+
 const SaveInput = z.object({
   name: z.string().trim().min(1).max(60),
   description: z.string().trim().max(400).default(""),
@@ -101,6 +104,7 @@ const SaveInput = z.object({
   visibility: z.enum(["private", "public"]),
   remixedFromId: UuidSchema.nullable().optional(),
   madeWith: MadeWith,
+  wish: Wish,
 });
 
 export const savePiece = createServerFn({ method: "POST" })
@@ -129,6 +133,7 @@ export const savePiece = createServerFn({ method: "POST" })
           remixed_from_id: data.remixedFromId ?? null,
           movement_summary: movementSummary,
           made_with: data.madeWith,
+          wish: data.wish ?? null,
         } as never)
         .select("id, slug")
         .single();
@@ -153,6 +158,7 @@ const UpdateInput = z.object({
   def: PieceDefJson,
   visibility: z.enum(["private", "public"]),
   madeWith: MadeWith,
+  wish: Wish,
 });
 
 // Admin/mod helper. Returns true if the caller has either role.
@@ -202,6 +208,7 @@ export const updatePiece = createServerFn({ method: "POST" })
         visibility: data.visibility,
         movement_summary: movementSummary,
         // Once made with the Wizard, always. An edit only adds to it.
+        ...(isOwner && data.wish !== undefined ? { wish: data.wish } : {}),
         ...(isOwner ? { made_with: [...new Set([...((existing as { made_with?: string[] }).made_with ?? []), ...data.madeWith])] } : {}),
       } as never)
       .eq("id", data.pieceId)
@@ -385,7 +392,7 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
     });
     const { data: open, error } = await sb
       .from("custom_pieces")
-      .select("id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, is_hidden, is_featured, remixed_from_id, movement_summary")
+      .select("id, slug, name, description, def, visibility, like_count, comment_count, play_count, comments_off, created_at, author_id, image_url, is_hidden, is_featured, remixed_from_id, movement_summary, wish" as "id, slug, name")
       .eq("slug", data.slug)
       .eq("visibility", "public")
       .eq("is_hidden", false)
@@ -395,12 +402,12 @@ export const getPieceBySlug = createServerFn({ method: "GET" })
     const { hiddenForMe } = await import("./hidden.server");
     const row = open ?? (await hiddenForMe("custom_pieces", data.slug));
     if (!row) return null;
-    const typedRow = row as {
+    const typedRow = row as unknown as {
       id: string; slug: string; name: string; description: string;
       def: import("@/integrations/supabase/types").Json; visibility: string; like_count: number;
       comment_count: number; play_count: number; comments_off: boolean;
       created_at: string; author_id: string; image_url: string | null; is_hidden: boolean;
-      is_featured: boolean; remixed_from_id: string | null; movement_summary: string | null;
+      is_featured: boolean; remixed_from_id: string | null; movement_summary: string | null; wish?: string | null;
     };
     const { publicProfiles } = await import("@/lib/public-profiles.server");
     const prof = (await publicProfiles([typedRow.author_id])).get(typedRow.author_id) ?? null;

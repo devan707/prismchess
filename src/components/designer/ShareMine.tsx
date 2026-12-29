@@ -6,6 +6,7 @@ import { useShareNow } from "@/components/designer/useShareNow";
 import { saveSavedGame } from "@/game/library";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
 import { getAccountUser } from "@/lib/guest";
+import { wishOf } from "@/lib/make-draft";
 import { gamePost } from "@/lib/post";
 import { aboutOf, type MyGame } from "@/lib/share-ask";
 import { closeShareMine, openShare } from "@/lib/social-store";
@@ -35,9 +36,12 @@ export default function ShareMine({ game }: { game: MyGame }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [show, setShow] = useState(true);
+  const wish = wishOf(game.savedId);
+
   const share = async () => {
     try {
-      const res = await shareNow({ ...game, description: about.trim(), tutorial: guide });
+      const res = await shareNow({ ...game, description: about.trim(), tutorial: guide }, show);
       closeShareMine();
       openShare({ post: gamePost({ id: res.id, slug: res.slug, name: game.name }), name: game.name, path: `/g/${res.slug}`, fresh: true });
     } catch (e) {
@@ -50,6 +54,7 @@ export default function ShareMine({ game }: { game: MyGame }) {
       open={ready} onOpenChange={(o) => { if (!o) closeShareMine(); }}
       name={game.name} about={about} onAbout={setAbout} design={game.design} guide={guide} onGuide={setGuide}
       write={keep.tutorialFor} updating={false} busy={busy} onShare={() => void share()}
+      wish={wish ? { words: wish, on: show, onChange: setShow } : undefined}
     />
   );
 }

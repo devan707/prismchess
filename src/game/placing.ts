@@ -9,9 +9,8 @@ export type MirroredStep = MirroredCell[];
 const at = (list: Placement[], s: Square) => list.find((p) => p.r === s.r && p.c === s.c) ?? null;
 const same = (a: Placement | null, b: Placement | null) => a?.pieceId === b?.pieceId && a?.color === b?.color;
 
-/** The square across the middle of the board. Boards that are wider than tall are played sideways. */
-export const mirrorSquare = (s: Square, rows: number, cols: number): Square =>
-  cols > rows ? { r: s.r, c: cols - 1 - s.c } : { r: rows - 1 - s.r, c: s.c };
+/** The square across the middle of the board. */
+export const mirrorSquare = (s: Square, rows: number, _cols?: number): Square => ({ r: rows - 1 - s.r, c: s.c });
 
 /** Puts a piece on a square, or empties it with null. With `mirror`, the other side gets the same in
  *  the other color. A Juggernaut takes the next square too. Null when it has no room for that.
