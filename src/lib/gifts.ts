@@ -1,7 +1,7 @@
 import { count, SHARDS } from "@/lib/shards";
 
 /** Giving to the community chest. The numbers are the same as in the database, in
- *  20261230020000_giving_slider.sql. A test keeps them alike. Call it giving or support, never a donation:
+ *  20261230021000_giving_slider.sql. A test keeps them alike. Call it giving or support, never a donation:
  *  payment services keep that word for charities. */
 export const GIFT = {
   /** In dollars. */
