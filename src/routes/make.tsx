@@ -243,7 +243,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const tellHim = <div data-then="tell"><WizardLine onWish={(t) => void tell(t)} busy={wizard.busy} price={wizard.price(false)} /></div>;
   return (
     <VariantLooks art={design.art} asMade>
-      <AppShell title={template.name} back="/create" width="full" className="pt-0">
+      <AppShell title={isOwn(template.id) ? "Your game" : template.name} back="/create" width="full" className="pt-0">
         <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
         <BoardBeside
           rows={design.rows}

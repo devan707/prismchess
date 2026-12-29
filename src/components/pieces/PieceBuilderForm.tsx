@@ -108,7 +108,9 @@ export function PieceBuilderForm(props: Props) {
     : "new";
   const [draft, setDraft] = useState<PieceDraft | null>(null);
   const [round, setRound] = useState(0);
-  useEffect(() => { setDraft(key ? loadPieceDraft(key) : null); }, [key]);
+  /** What was left the last time has been looked for. Before that, the empty form is only there for a moment. */
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setDraft(key ? loadPieceDraft(key) : null); setReady(true); }, [key]);
   const startOver = async () => {
     const drawn = key ? (await loadDrawn(key)).length : 0;
     if (!(await ask({ title: "Start over?", line: `What you changed here goes away${drawn ? ", and so do the pictures the Wizard drew for it" : ""}. A piece you saved stays as it is.`, yes: "Start over", danger: true }))) return;
@@ -117,18 +119,19 @@ export function PieceBuilderForm(props: Props) {
     setRound((n) => n + 1);
     window.scrollTo({ top: 0 });
   };
-  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} onStartOver={startOver} onDone={() => setRound((n) => n + 1)} />;
+  return <PieceForm key={draft ? "draft" : round} {...props} draftKey={key} draft={draft} ready={ready} onStartOver={startOver} onDone={() => setRound((n) => n + 1)} />;
 }
 
 interface FormProps extends Props {
   draftKey: string | null;
   draft: PieceDraft | null;
+  ready: boolean;
   onStartOver: () => Promise<void>;
   /** A new piece is saved, so the next one starts empty. */
   onDone: () => void;
 }
 
-function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStartOver, onDone }: FormProps) {
+function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, onStartOver, onDone }: FormProps) {
   const navigate = useNavigate();
   const isEdit = !!initial;
   const seed = initial ?? template;
@@ -517,7 +520,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
   );
   // Back with an account: what they tapped happens now.
   useEffect(() => {
-    if (guest !== false || onUse) return;
+    if (!ready || guest !== false || onUse) return;
     const then = takeThen(draftKey ?? "new");
     if (then === null) return;
     setJoined(true);
@@ -532,7 +535,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, onStart
     else if (what === "way") setAddingWay(true);
     else if (what === "word" && lines[+more[0]] && more[1]) openAt(+more[0], more[1]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guest]);
+  }, [guest, ready]);
 
   // ── The page ──
   const bar = useBar();

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { buildDefaultDesign } from "../src/game/design";
-import { checkGame, gameAsAnswer, gameProblem, gameVocabulary, STOCK, type GameSpell } from "../src/game/game-wish";
+import { checkGame, gameAsAnswer, gameProblem, gameVocabulary, looksPicked, STOCK, type GameSpell } from "../src/game/game-wish";
 import { GAME_IDEAS } from "../src/game/game-ideas";
-import { TEMPLATES } from "../src/game/templates";
+import { dropOwn, findTemplate, isOwn, keepOwn, TEMPLATES } from "../src/game/templates";
+import { openDrafts, saveDraft } from "../src/lib/make-draft";
 import { isStandardChess } from "../src/game/standard";
 
 const P8 = Array(8).fill("P"), BACK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
@@ -85,4 +86,36 @@ test("he's told about every piece he can use", () => {
   const all = gameVocabulary();
   for (const id of STOCK) expect(all).toContain(`\n${id} `);
   expect(all.length).toBeLessThan(20_000);
+});
+
+test("the pictures he picks are read by the piece's name, and anything else is left out", () => {
+  expect(looksPicked({ pieces: [{ id: "n1", name: "Ninja", look: "Hooded stranger" }, { id: "n2", name: "Rat" }, null, { name: 3, look: "Bat" }] })).toEqual({ Ninja: "Hooded stranger" });
+  expect(looksPicked(null)).toEqual({});
+  expect(looksPicked("no")).toEqual({});
+});
+
+test("a game he made starts from itself, for as long as it's on this device", () => {
+  const kept = new Map<string, string>();
+  const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+  // Object.keys lists what's in it, the way a browser does.
+  (globalThis as any).localStorage = new Proxy(store, { ownKeys: () => [...kept.keys()], getOwnPropertyDescriptor: (_t, k) => (kept.has(k as string) ? { enumerable: true, configurable: true, value: kept.get(k as string) } : undefined) });
+  try {
+    const { design } = fine(checkGame(GAME_IDEAS[1].answer));
+    const id = keepOwn({ name: "Spider Nest", about: "Spiders.", design }, 1)!;
+    expect(isOwn(id)).toBe(true);
+    const t = findTemplate(id)!;
+    expect([t.name, t.rows, t.cols]).toEqual(["Spider Nest", 7, 6]);
+    expect(t.build()).toEqual(design);
+    expect(t.build()).not.toBe(t.build());
+    saveDraft(id, { name: "Spider Nest", design });
+    expect(openDrafts()).toEqual({ [id]: "Spider Nest" });
+    // The oldest go when there are many, but never one that's being worked on.
+    for (let n = 2; n < 60; n++) keepOwn({ name: `Game ${n}`, design }, n);
+    expect([...kept.keys()].filter((k) => k.startsWith("make-base:"))).toHaveLength(41);
+    expect(findTemplate(id)?.name).toBe("Spider Nest");
+    dropOwn(id);
+    expect(findTemplate(id)).toBeNull();
+  } finally {
+    delete (globalThis as any).localStorage;
+  }
 });
