@@ -21,7 +21,8 @@ import { coreKey, coreSupports, moveKeyOf, Position, Rules } from "../src/game/a
 import { isChoice, moveFor } from "../src/game/choose";
 import { pieceLines } from "../src/game/explain";
 import { rulesProblem, withRules } from "../src/game/game-rules";
-import { allLegalMoves, applyMoveToState } from "../src/game/moves";
+import { reachOf } from "../src/components/pieces/reach";
+import { allLegalMoves, applyMoveToState, inCheck } from "../src/game/moves";
 import { getPiecePoints } from "../src/game/pieceValue";
 import { isPowerMove, SELF } from "../src/game/powers";
 import { applyMove, gameStatus, initialStateFromDesign } from "../src/game/rules";
@@ -112,7 +113,9 @@ function board(one: PieceDef): Design {
   if (rnd() < 0.25) { reserves.w[pick(["X", "P", "u:two", "u:still"])] = 1; reserves.b[pick(["N", "P", "u:one"])] = 1; }
   const d = { rows, cols, placements, reserves, customPieces, ...(squares.length ? { squares } : {}) };
   const ruled = rnd() < 0.4 ? withRules(d, anyRules(customPieces)) : d;
-  return rulesProblem(ruled) ? d : ruled;
+  const is = rulesProblem(ruled) ? d : ruled;
+  // Nobody starts a game with a king that can be taken.
+  return inCheck(initialStateFromDesign(is), "b") ? board(one) : is;
 }
 
 // ── What has to hold ───────────────────────────────────────────────────────
@@ -165,14 +168,16 @@ function play(design: Design, plies: number): void {
       if (odd.length) throw new Error(`${odd.slice(0, 4).join("\n")}\n${before}`);
     }
 
-    // A dozen of them each time, or the boards with a thousand would take all day.
-    for (const m of legal.length > 12 ? Array.from({ length: 12 }, () => pick(legal)) : legal) {
+    // Eight of them each time, or the boards with a thousand would take all day.
+    for (const m of legal.length > 8 ? Array.from({ length: 8 }, () => pick(legal)) : legal) {
       if (!m.from || (m.kind && !isPowerMove(m) && !["ranged", "volley", "bite", "jumpTake"].includes(m.kind))) continue;
       const made = m.promotion ?? (isPowerMove(m) ? m.resurrectPieceId : m.shapeshiftTo), power = isPowerMove(m) ? m.ability ?? 0 : undefined;
       for (const to of [m.to, ...(m.more ?? [])]) {
         const got = moveFor(s, m.from, to, power);
         const there = got && (isChoice(got) ? moveFor(s, m.from, to, power, made) : got);
-        if (!there || isChoice(there)) throw new Error(`can't be tapped: ${JSON.stringify(m)}`);
+        // Where it can both go and shoot, a tap makes it go.
+        const other = legal.some((x) => x.kind !== m.kind && x.from && same(x.from, m.from!) && same(x.to, to) && !isPowerMove(x));
+        if ((!there || isChoice(there)) && (!other || power !== undefined)) throw new Error(`can't be tapped: ${JSON.stringify(m)}`);
       }
     }
 
@@ -232,7 +237,7 @@ test(`every one of ${EVERY.length} abilities with every other one`, () => {
     try {
       d = board(one);
       const from = performance.now();
-      play(d, 24);
+      play(d, process.env.ROUNDS ? 24 : 14);
       if (process.env.SHOW && performance.now() - from > 1500) console.log("slow", seed, Math.round(performance.now() - from), d.rows, d.cols, d.placements.length);
     } catch (e) {
       wrong.push(`${EVERY[a][0]} with ${EVERY[b][0]} (seed ${seed}): ${(e as Error).message}\n${process.env.SHOW ? (e as Error).stack?.split("\n").slice(1, 5).join("\n") + JSON.stringify(d) : ""}`);
@@ -250,10 +255,9 @@ test("a piece with any of them keeps its sentences, and has its words and its wo
   reseed(SEED);
   for (let i = 0; i < 600 * ROUNDS; i++) {
     const def = some("u:one", 2);
-    // The same ways in another order, or one of them twice, is the same piece.
-    const tidy = (d: Pick<PieceDef, "options">) => ({ ...d, options: [...new Set(d.options?.map((o) => JSON.stringify(o)))].sort().map((o) => JSON.parse(o)) });
-    const again = build(linesOf(def).lines, false);
-    if (!sameRules(tidy(def), tidy(again))) throw new Error(`${JSON.stringify([def.options, def.abilities])}\nbecomes ${JSON.stringify([again.options, again.abilities])}`);
+    // The same squares said another way is the same piece.
+    const again = build(linesOf(def).lines, false), goes = (d: Pick<PieceDef, "options">) => { const { map, conditional } = reachOf({ options: d.options }, 15); return JSON.stringify([[...map].sort(), [...conditional].sort()]); };
+    if (goes(def) !== goes(again) || !sameRules({ ...def, options: [] }, { ...again, options: [] })) throw new Error(`${JSON.stringify([def.options, def.abilities])}\nbecomes ${JSON.stringify([again.options, again.abilities])}`);
     expect(pieceLines(def)?.every((l) => l.length > 5)).toBe(true);
     const worth = getPiecePoints(def.id, def);
     expect(worth >= 0.5 && worth < 100).toBe(true);

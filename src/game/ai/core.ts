@@ -290,6 +290,7 @@ export interface PowerType {
   ring: [Int16Array[], Int16Array[]] | null;
 }
 
+const SPLASH: Array<[number, number]> = [[-1, 0], [0, 1], [1, 0], [0, -1], [-1, -1], [-1, 1], [1, 1], [1, -1]];
 const KING8: Array<[number, number]> = [
   [-1, -1],
   [-1, 0],
@@ -350,6 +351,8 @@ export class Rules {
   readonly assassin: Int16Array[][] = [];
   readonly assassinHit: Array<Map<number, Int16Array>> = [];
   readonly adj8: Int16Array[] = [];
+  /** The same squares in the order the rulebook goes round them, for what a blast hits. */
+  readonly splash: Int16Array[] = [];
   readonly hasNecro: boolean;
   readonly hasPower: boolean;
   /** Whether lost pieces count for something: a power can bring them back. */
@@ -476,7 +479,7 @@ export class Rules {
     this.hasLeave = this.types.some((t) => t.leave >= 0);
     this.hasBurst = this.blast || this.types.some((t) => t.burst > 0);
     this.hasDoor = this.types.some((t) => t.door);
-    for (let s = 0; s < this.N; s++) this.adj8.push(this.offsets(s, KING8));
+    for (let s = 0; s < this.N; s++) { this.adj8.push(this.offsets(s, KING8)); this.splash.push(this.offsets(s, SPLASH)); }
     if (this.types.some((t) => t.special === S_ASSASSIN)) this.buildAssassin();
     // Hash keys.
     let seed = 0x2545f491;
@@ -1182,7 +1185,7 @@ export class Position {
       }
     for (const m of state.history) {
       const col = m.piece.color === "w" ? 0 : 1;
-      this.touched[m.to.r * R.cols + m.to.c]++;
+      for (const q of [m.to, ...(m.more ?? [])]) this.touched[q.r * R.cols + q.c]++;
       if (m.from) {
         this.touched[m.from.r * R.cols + m.from.c]++;
         if (m.piece.id === "R") this.rFrom[col][m.from.r * R.cols + m.from.c]++;
@@ -1511,6 +1514,7 @@ export class Position {
       newPending = -1,
       newHalf = 0;
     const piece = kind === K_DROP ? codeOf(aux, us) : rest ? this.spent(bd[from], rest - 1) : bd[from];
+    this.mover = piece & CODE;
     const T = types[typeOf(piece)];
     // What a taken piece leaves behind is worked out once it's gone: its square, then its code.
     const fell: number[] = [];
@@ -1572,7 +1576,7 @@ export class Position {
       case K_PSUMMON: {
         const power = T.powers[mvUse(m)]!,
           comes = this.fresh(codeOf(aux & 63, us) | (power.p.gifts ? 0 : RAISED));
-        if (power.ring) this.putAround(power.ring[us][from], comes);
+        if (power.ring) this.putAround(power.ring[us][from], comes, to);
         else this.set(to, comes);
         break;
       }
@@ -1973,7 +1977,7 @@ export class Position {
       }
     if (was > 1 && kind < K_PTAKE && kind !== K_PASS && kind !== K_PROMO && kind !== K_SHAPE && !(kind === K_JUMP && this.changed)) {
       const s = kind === K_BITE ? from : to,
-        p = bd[s] ? this.R.types[typeOf(bd[s])].powers[was - 2] : null;
+        p = bd[s] && (bd[s] & CODE) === this.mover ? this.R.types[typeOf(bd[s])].powers[was - 2] : null;
       if (p?.kind === K_AGAIN && !goesOn(p.p)) {
         const w = waitIn(bd[s], was - 2),
           used = usedOf(p.p, w > GONE - 3 ? w - GONE - 1 : 0) & GONE;
@@ -1984,7 +1988,8 @@ export class Position {
       // Nothing is left of one that blew up.
       if (kind === K_PBLAST) return;
       const s = kind === K_PSWAP || kind === K_PTELEPORT || kind === K_TCASTLE ? to : from;
-      if (!bd[s]) return;
+      // Something else may stand there, left behind by a piece that went up with it.
+      if (!bd[s] || (bd[s] & CODE) !== this.mover) return;
       const w = waitIn(bd[s], use);
       const used = usedOf(this.R.types[typeOf(bd[s])].powers[use]!.p, w > GONE - 3 ? w - GONE - 1 : 0);
       // Used before the move, it rests from the end of this turn on.
@@ -1999,6 +2004,8 @@ export class Position {
     }
   }
   private changed = false;
+  /** The kind and the side of the piece that moves. */
+  private mover = 0;
 
   /** Which second step a move opens for a player's piece, as in the rulebook: 0 for none, 1 to go
    *  somewhere, or 2 more than the place of an ability. */
@@ -2068,7 +2075,7 @@ export class Position {
     for (let i = 0; i < fell.length; i += 2) {
       const code = fell[i + 1],
         how = R.blast ? 2 : code & RAISED ? 0 : R.types[typeOf(code)].burst;
-      for (const s of how === 2 ? [fell[i], ...R.adj8[fell[i]]] : how && taker >= 0 ? [taker] : []) {
+      for (const s of how === 2 ? [fell[i], ...R.splash[fell[i]]] : how && taker >= 0 ? [taker] : []) {
         const t = bd[s];
         if (!t || t & SHIELD_BITS) continue;
         const T = R.types[typeOf(t)];
@@ -2083,10 +2090,14 @@ export class Position {
     for (const s of gone) this.set(s, 0);
   }
 
-  /** The same piece on each of these squares that is free and where it wouldn't be stuck. */
-  private putAround(squares: Int16Array, code: number): void {
+  /** The same piece on each of these squares that is free and where it wouldn't be stuck. With `to`, what
+   *  comes there has had its first move, as anything has that's put on the board. */
+  private putAround(squares: Int16Array, code: number, to = -1): void {
     const walks = this.walks(this.R.types[typeOf(code)]);
-    for (const q of squares) if (!this.bd[q] && !(walks && this.R.farSide(q, code & 1))) this.set(q, code);
+    for (const q of squares) if (!this.bd[q] && !(walks && this.R.farSide(q, code & 1))) {
+      this.set(q, code);
+      if (to >= 0 && q !== to) this.bump(2, q, this.touched);
+    }
   }
 
   /** What the taken pieces leave: on their own square, or else beside it, from behind on. */
@@ -2492,7 +2503,7 @@ export class Position {
       const h = half(s);
       if (h >= 0 && h !== to && h !== twin) gone.add(h);
     };
-    if (p.p.hits === "blast") for (const s of R.adj8[to]) add(s);
+    if (p.p.hits === "blast") for (const s of R.splash[to]) add(s);
     else {
       const cols = R.cols,
         dr = Math.sign(((to / cols) | 0) - ((from / cols) | 0)),

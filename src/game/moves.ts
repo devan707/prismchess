@@ -1028,12 +1028,7 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
     }
   };
   if (def.options && def.options.length > 0) {
-    const onStartingSquare = !state.history.some(
-      (m) =>
-        (m.from && m.from.r === from.r && m.from.c === from.c) ||
-        (m.to.r === from.r && m.to.c === from.c),
-    );
-    goWays(def.options, onStartingSquare);
+    goWays(def.options, untouched(state, from));
   } else if (def.movement || def.capture) {
     const moveSpec = turnedToFace(def.movement ?? {}, def, piece.color, wide);
     const captureSpec = def.capture ? turnedToFace(def.capture, def, piece.color, wide) : moveSpec;
@@ -1239,7 +1234,7 @@ export const tooLate = (state: GameState, sq: Square, i: number): boolean => {
   const p = abilitiesOf(state.registry[state.board[sq.r]?.[sq.c]?.id ?? ""])[i];
   return p?.does === "castle" && !!p.first && !untouched(state, sq);
 };
-const untouched = (state: GameState, sq: Square) => !state.history.some((m) => (m.from && same(m.from, sq)) || same(m.to, sq));
+export const untouched = (state: Pick<GameState, "history">, sq: Square) => !state.history.some((m) => (m.from && same(m.from, sq)) || same(m.to, sq) || m.more?.some((q) => same(q, sq)));
 
 /** The piece that moves along with one that goes `from` one square `to` another, and where it lands.
  *  It only ever lands on an empty square: with no room, it stays. */
@@ -2550,8 +2545,8 @@ function obeysRules(state: GameState, m: Move): boolean {
     return (!prism && !inCheck(halfway, state.turn)) || safeMovesFrom(halfway, m.to).length > 0;
   }
   const preFlipBoard = applyMoveToBoard(state.board, m);
-  // An enemy that changed places isn't on the square it started on any more.
-  const history = (m.kind === "powerSwap" || m.kind === "teamThrow") && m.target?.color !== state.turn ? [...state.history, m] : state.history;
+  // An enemy that changed places isn't on the square it started on any more, and neither is one left behind.
+  const history = m.leaves || (m.kind === "powerSwap" || m.kind === "teamThrow") && m.target?.color !== state.turn ? [...state.history, m] : state.history;
   if (inCheck({ ...state, board: preFlipBoard, history }, state.turn)) return false;
   // The Prism changes pieces as the turn ends, and one of them may then attack the own king.
   if (prism && (isFirstStep
