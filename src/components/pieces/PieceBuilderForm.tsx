@@ -39,7 +39,7 @@ import { did } from "@/lib/levels";
 import { dropPieceDraft, loadPieceDraft, pictureToText, rememberThen, savePieceDraft, setWizardTried, takeThen, textToPicture, wizardTried, type PieceDraft, type PieceFields } from "@/lib/piece-draft";
 import { requestPieceAbility, savePiece, updatePiece } from "@/lib/piece-builder.functions";
 import { signInTo, signUpTo } from "@/lib/redirect-after-auth";
-import { count, inChest, notNow, SHARDS } from "@/lib/shards";
+import { askLine, notNow } from "@/lib/shards";
 import { lostDrawing } from "@/lib/chest.functions";
 import { castSpell, type NotCast } from "@/lib/wizard.functions";
 import { cn } from "@/lib/utils";
@@ -265,7 +265,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
   /** His answer is at the top, on the page and inside a game. */
   const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [ideas, setIdeas] = useState<ReturnType<typeof freshIdeas>>([]);
-  useEffect(() => { setIdeas(freshIdeas()); }, []);
+  useEffect(() => { setIdeas(freshIdeas(structure)); }, [structure]);
   const { chest, setChest, guest, look: lookInChest } = useChest();
   const lost = useServerFn(lostDrawing);
   // A drawing that was paid for when the page closed, and never came.
@@ -291,7 +291,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
   };
   const heSays = (now: Said | null, left: Ask[] = []) => { setSaid(now); setAsks(left); talk.current = now ? { said: now, asks: left } : undefined; };
   /** Something went wrong with an ask. What he wanted to know still stands. */
-  const stillAsking = (now: Said) => (begun && asks.length ? heSays({ ...now, asks, log: said?.log }, asks) : heSays(now));
+  const stillAsking = (now: Said) => { setBefore(null); return begun && asks.length ? heSays({ ...now, asks, log: said?.log }, asks) : heSays(now); };
   /** One of his answers, tapped. It costs nothing. */
   const answer = (i: number) => {
     const [now, ...rest] = asks, a = now?.answers[i], next = a && answered(lines, a);
@@ -386,7 +386,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         return;
       }
       if (!spell) {
-        stillAsking({ you: text, title: "I couldn't read that one", ...(begun && !onUse ? { missing: text } : {}), line: begun ? "Say it in other words, like \"freeze a piece beside it every 3 turns\"." : "Say what it does, like \"a spider that freezes pieces beside it\"." });
+        stillAsking({ you: text, title: "I couldn't read that one", ...(begun && !onUse ? { missing: text } : {}), line: begun ? (structure ? "Say it in other words, like \"swap places with one of my pieces up to 3 squares away\"." : "Say it in other words, like \"freeze a piece beside it every 3 turns\".") : "Say what it does, like \"a spider that freezes pieces beside it\"." });
         return;
       }
       const unchanged = begun && same(spell.lines, lines), newLook = begun ? lookFor(spell.look) : undefined;
@@ -484,10 +484,12 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         await removePicture({ data: { kind: "piece", targetId: row.id } });
       }
 
+      // Said together with the save, or one would cover the other.
+      let passedOn: { description: string } | undefined;
       if (f.abilityRequest.trim()) {
         try {
           await submitAbility({ data: { pieceId: row.id, requestText: f.abilityRequest.trim() } });
-          toast.success("We passed your wish on. The answer comes to your messages here.");
+          passedOn = { description: "We passed your wish on. The answer comes to your messages here." };
         } catch (e) {
           toast.error(e instanceof Error ? e.message : "We couldn't pass your wish on.");
         }
@@ -497,9 +499,9 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
         const refreshed = (row as { refreshedGames?: number }).refreshedGames ?? 0;
         toast.success(refreshed > 0
           ? `Saved "${made.name}" and updated it in ${refreshed} of your shared games.`
-          : `Saved changes to "${made.name}". Other people's games keep the old version.`);
+          : `Saved changes to "${made.name}". Other people's games keep the old version.`, passedOn);
       } else {
-        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`);
+        toast.success(visibility === "public" ? `Everyone can use "${made.name}" now` : `Saved "${made.name}" to your pieces`, passedOn);
       }
       if (waiting) toast.message("You can use your picture right away. Others see it once we've looked at it.");
       if (noPicture) {
@@ -584,7 +586,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
     <h2><span className="block text-sm font-normal text-muted-foreground">My custom piece</span><span className="block font-display text-[1.35rem] font-bold leading-tight">moves most like a</span></h2>
   );
   const price = guest === true ? (begun || wizardTried() || onUse ? undefined : "Your first one needs no account.")
-    : chest ? `An ask takes ${SHARDS.ask} of your ${count(inChest(chest))} shards.` : undefined;
+    : chest ? askLine(chest) : undefined;
   /** With no way to move yet, how far it goes is the first thing to say. */
   const howFar = (
     <section data-how-far className={cn(CARD, "scroll-mb-24 space-y-2.5 pb-3.5")}>
@@ -624,7 +626,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       {!onUse && (
         <>
           <h3 className="flex items-center gap-3 font-sans text-sm font-medium tracking-normal text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or let the Wizard make it</h3>
-          <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} />
+          <WizardCard ideas={ideas} onWish={(t) => void wish(t)} busy={busy} said={said} price={price} hint={structure ? "A wall that..." : undefined} />
         </>
       )}
       {account}

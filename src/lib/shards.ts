@@ -50,6 +50,13 @@ export const notNow = (why: "resting" | "empty" | undefined, visitor: boolean, c
   : why && (visitor || !community) ? "The community chest is empty until Monday"
   : why && `The Wizard takes ${SHARDS.ask} shards, and your chest fills up tomorrow`;
 
+/** What an ask takes, next to the box, and when there's enough for one again. */
+export const askLine = (c: Pick<Chest, "daily" | "extra" | "community">) => {
+  const n = c.daily + c.extra;
+  return n >= SHARDS.ask ? `An ask takes ${SHARDS.ask} of your ${count(n)} shards.`
+    : `An ask takes ${SHARDS.ask} shards, and you have ${n || "none"} left. ${c.community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
+};
+
 /** Why the coach or a guide has to wait. */
 export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
   `That takes ${price} ${price === 1 ? "shard" : "shards"}. ${c.community ? "Your chest fills up tomorrow." : "The community chest is empty until Monday."}`;
@@ -77,6 +84,6 @@ export const PRICES = [
 export const FREE = "Playing, building by hand, the Wizard's ready answers, saving and sharing are free.";
 /** What gives shards. A new reward is one more line. */
 export const SHARD_REWARDS = [
-  { what: "Your chest fills up every day", n: SHARDS.chest, line: "What you don't use stays in it." },
+  { what: `Your chest fills back up to ${SHARDS.chest} every day`, line: "Whatever you used the day before comes back." },
   ...RAID_SHARDS.map((r) => ({ what: `Win Dungeon Raid on ${r.level}`, n: r.shards, line: "Once" })),
 ];

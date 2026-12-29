@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { someGameIdeas } from "@/game/game-ideas";
 import { someIdeas, type Idea } from "@/game/ideas";
 import type { Ask } from "@/game/talk";
+import { cn } from "@/lib/utils";
 
 /** Three ideas, and never the three from the time before. */
 function fresh<T extends { text: string }>(key: string, some: (n: number, last: string[]) => T[]): T[] {
@@ -17,7 +18,7 @@ function fresh<T extends { text: string }>(key: string, some: (n: number, last: 
   try { localStorage.setItem(key, JSON.stringify(now.map((i) => i.text))); } catch { /* private mode */ }
   return now;
 }
-export const freshIdeas = (): Idea[] => fresh("piece-ideas:last", someIdeas);
+export const freshIdeas = (structure = false): Idea[] => (structure ? fresh("structure-ideas:last", (n, last) => someIdeas(n, last, Math.random, true)) : fresh("piece-ideas:last", someIdeas));
 export const freshGameIdeas = () => fresh("game-ideas:last", someGameIdeas);
 
 /** What he said last, and what was said to him. */
@@ -109,6 +110,8 @@ export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked 
   onAsk?: () => void; asked?: string;
 }) {
   const now = onAnswer && said.asks?.[0];
+  const more = !!((said.missing && onAsk) || (said.draw && onDraw));
+  const question = now && <p className={cn("text-base font-semibold leading-snug", more ? "pt-1" : "mt-1")}>{now.q}</p>;
   return (
     <div className="space-y-2">
       {said.log && (
@@ -122,11 +125,11 @@ export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked 
         <div role="status" className="min-w-0 pt-0.5">
           {said.title && <p className="font-display text-base font-bold leading-snug">{said.title}</p>}
           {said.line && <p className="mt-0.5 text-[0.95rem] leading-snug text-foreground/85">{said.line}</p>}
-          {now && <p className="mt-1 text-base font-semibold leading-snug">{now.q}</p>}
+          {!more && question}
         </div>
         {onUndo && <button type="button" onClick={onUndo} className="act -my-1 ml-auto shrink-0 underline underline-offset-4">Undo</button>}
       </div>
-      {((said.missing && onAsk) || (said.draw && onDraw)) && (
+      {more && (
         <div className="flex flex-wrap items-center gap-2 pl-[3.125rem]">
           {said.draw && onDraw && <Button type="button" data-then={`draw:${said.draw}`} variant="outline" className="min-h-11" onClick={onDraw}>Draw it for me</Button>}
           {said.missing && onAsk && (asked ? <p className="text-sm text-muted-foreground">{asked}</p> : <Button type="button" variant="outline" className="min-h-11" onClick={onAsk}>Ask for it to be added</Button>)}
@@ -134,6 +137,8 @@ export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked 
       )}
       {now && (
         <div className="space-y-1 sm:pl-[3.125rem]">
+          {/* What he can't do has its own button, so the question starts a new part under it. */}
+          {more && question}
           <div role="group" aria-label={now.q} className="grid grid-cols-2 gap-2">
             {now.answers.map((a, i) => (
               <button key={`${said.log?.length ?? 0}:${i}`} type="button" data-then={`say:${i}`} className="pick min-h-12 flex-col gap-0 px-2.5 text-[0.95rem] leading-tight" onClick={() => onAnswer(i)}>

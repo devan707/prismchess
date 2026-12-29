@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { askLine, beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.server";
 import { badgeOf } from "../src/lib/badges";
@@ -105,7 +105,11 @@ test("a drawing on its way is remembered until it's here", () => {
 test("the page with the prices names everything that takes shards", () => {
   const { ask, drawing, coach, guide, small, picture } = SHARDS;
   expect(PRICES.map((p) => p.n).sort()).toEqual([ask, drawing, coach, guide, small, picture].sort());
-  expect(SHARD_REWARDS.map((r) => r.n)).toEqual([100, 100, 150, 250, 500]);
+  expect(SHARD_REWARDS.flatMap((r) => ("n" in r ? [r.n] : []))).toEqual([100, 150, 250, 500]);
+  expect(SHARD_REWARDS[0].what).toContain("100");
+  expect(askLine({ daily: 90, extra: 6, community: 9 })).toBe("An ask takes 4 of your 96 shards.");
+  expect(askLine({ daily: 0, extra: 0, community: 9 })).toBe("An ask takes 4 shards, and you have none left. Your chest fills up tomorrow.");
+  expect(askLine({ daily: 3, extra: 0, community: 0 })).toBe("An ask takes 4 shards, and you have 3 left. The community chest is empty until Monday.");
   expect(fillLine({ filled: 0, daily: 40, size: 100 })).toBeNull();
   expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 shards", why: "Your chest is full again." });
 });

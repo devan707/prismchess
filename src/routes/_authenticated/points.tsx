@@ -4,7 +4,9 @@ import { LevelTag } from "@/components/levels/LevelTag";
 import { AppShell } from "@/components/shell/AppShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LEVEL_POINTS, POINTS } from "@/lib/levels";
-import { FREE, PRICES, SHARD_REWARDS } from "@/lib/shards";
+import { useChest } from "@/components/pieces/maker/Chest";
+import woodChest from "@/quests/frame/img/chest-easy.webp";
+import { count, FREE, inChest, PRICES, SHARD_REWARDS } from "@/lib/shards";
 
 export const Route = createFileRoute("/_authenticated/points")({
   head: () => ({ meta: [{ title: "Points and shards · Prism Chess" }, { name: "robots", content: "noindex" }] }),
@@ -32,8 +34,15 @@ function PointsPage() {
 }
 
 function Shards() {
+  const { chest } = useChest();
   return (
     <div className="space-y-6">
+      {chest && (
+        <div className="flex items-center gap-3 px-1">
+          <img src={woodChest} alt="" width={56} height={56} className="h-14 w-14 shrink-0" />
+          <p className="text-[0.95rem] tabular-nums"><b className="block font-display text-xl leading-tight">{count(inChest(chest))} shards</b>{chest.extra > 0 ? `${count(chest.daily)} for today, and ${count(chest.extra)} extra that stay until you use them.` : "in your chest now"}</p>
+        </div>
+      )}
       <p className="px-1 text-sm text-muted-foreground">Shards of light pay for what the AI makes for you. {FREE}</p>
       <List title="What they're for" rows={PRICES.map((p) => ({ what: p.what, n: p.n }))} />
       <List title="How to get them" rows={SHARD_REWARDS.map((r) => ({ ...r, plus: true }))} />
@@ -41,7 +50,7 @@ function Shards() {
   );
 }
 
-function List({ title, rows }: { title: string; rows: { what: string; n: number; line?: string; plus?: boolean }[] }) {
+function List({ title, rows }: { title: string; rows: { what: string; n?: number; line?: string; plus?: boolean }[] }) {
   return (
     <section>
       <h2 className="title-section mb-2">{title}</h2>
@@ -49,7 +58,7 @@ function List({ title, rows }: { title: string; rows: { what: string; n: number;
         {rows.map((r) => (
           <li key={r.what} className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm">
             <span className="min-w-0 flex-1">{r.what}{r.line && <span className="block text-xs text-muted-foreground">{r.line}</span>}</span>
-            <b className="text-base font-semibold tabular-nums">{r.plus && "+"}{r.n}</b>
+            {r.n !== undefined && <b className="text-base font-semibold tabular-nums">{r.plus && "+"}{r.n}</b>}
           </li>
         ))}
       </ul>

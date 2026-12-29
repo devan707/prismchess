@@ -38,7 +38,7 @@ import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, pieceLegend, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
 import { startOf } from "@/lib/playable";
 import { rememberMade } from "@/lib/make-draft";
-import { loadWork, saveWork, unfinishedWork, type SandboxWork } from "@/lib/sandbox-work";
+import { loadWork, saveWork, takeJustMade, unfinishedWork, type SandboxWork } from "@/lib/sandbox-work";
 import { mayReplaceWork } from "@/components/designer/mayReplaceWork";
 import { getAccountUser } from "@/lib/guest";
 import { signInTo } from "@/lib/redirect-after-auth";
@@ -105,6 +105,8 @@ function Sandbox() {
   // What stood on the squares cut out since then, so one tapped by mistake comes back with its piece.
   const lifted = useRef(new Map<string, Placement>());
   const [selectedPiece, setSelectedPiece] = useState<PieceId | "erase" | null>(null);
+  /** They came here from making this one, so it's picked already. */
+  const [justMade, setJustMade] = useState<PieceId | null>(null);
   const suggestDesc = useServerFn(suggestGameDescription);
   const paid = usePaid(SHARDS.small, "The Wizard can write a line about your game.");
   const ship = useServerFn(shipGameOpponent);
@@ -163,8 +165,11 @@ function Sandbox() {
     (async () => {
       const left = unfinishedWork();
       if (search.open === "work") {
-        const w = loadWork();
-        return w ? open(w) : fresh("classic");
+        const w = loadWork(), made = takeJustMade();
+        if (!w) return fresh("classic");
+        open(w);
+        if (made && w.design.customPieces.some((p) => p.id === made)) { setSelectedPiece(made); setJustMade(made); }
+        return;
       }
       if (!search.open && !edit && !duplicate && !remix) return left ? resume(left) : fresh("classic");
       if (left && edit && left.publishedId === edit) return resume(left);
@@ -624,7 +629,9 @@ function Sandbox() {
               <TabsTrigger value="save">Save</TabsTrigger>
             </TabsList>
             <TabsContent value="rules" className="mt-4 space-y-3">
-              <p className="text-sm">Choose the board, the pieces and where they start.</p>
+              {justMade && selectedPiece === justMade
+                ? <p role="status" className="text-sm font-semibold">Your {registry[justMade]?.name ?? "piece"} is ready. Tap a square to put it on the board.</p>
+                : <p className="text-sm">Choose the board, the pieces and where they start.</p>}
               <div className="w-full flex min-h-11 items-center justify-between text-sm">
                 <span className="text-muted-foreground">
                   {sizeInWords(design)}, {design.placements.length} pieces

@@ -47,6 +47,13 @@ export function answered(lines: Line[], a: Answer): Line[] | null {
   return problemWith(next, false) && problemWith(next, true) ? null : next;
 }
 
+/** Which ability a question is about: "When it freezes, how long does it rest?" */
+function about(l: Line, ask: string): string {
+  const does = l.k === "attack" ? "it attacks" : l.k === "place" && l.v.when !== "hit" ? (l.v.from === "lost" ? "it brings one back" : "it puts one down")
+    : l.k === "magic" ? { freeze: "it freezes", shield: "it shields", turn: "it turns one", port: "it teleports" }[l.v.does] : undefined;
+  return does ? `When ${does}, ${ask[0].toLowerCase()}${ask.slice(1)}` : ask;
+}
+
 /** A question about one word, with the sentence's own answers. */
 function aboutWord(lines: Line[], i: number, part: string, values: string[], pick?: string): Ask | null {
   const l = lines[i], info = l && partOf(l, part);
@@ -59,7 +66,7 @@ function aboutWord(lines: Line[], i: number, part: string, values: string[], pic
     return next.v[part] === v && say ? [{ say: say[0].toUpperCase() + say.slice(1), word }] : [];
   }).slice(0, MOST_ANSWERS);
   const mine = answers.findIndex((a) => a.word!.value === (pick ?? l.v[part]));
-  return answers.length > 1 ? { q: part === "often" ? REST : info.ask.replace(/\?.*/, "?"), pick: Math.max(0, mine), answers } : null;
+  return answers.length > 1 ? { q: about(l, part === "often" ? REST : info.ask.replace(/\?.*/, "?")), pick: Math.max(0, mine), answers } : null;
 }
 
 export const ASK_WORDS = `"asks": what you'd ask them back, at most ${MOST_ASKS}, the most important first, or []. Only what they left open and what really changes the piece. Nothing they said already. Each is one of
@@ -100,7 +107,7 @@ export function openAsks(lines: Line[], said: { moves: boolean; often: boolean; 
     const like = (id: string, name: string): Answer => ({ say: `Like a ${name}`, ways: START_WAYS[id].map((x) => ({ ...x })) });
     const all = [like("K", "King"), like("N", "Knight"), like("B", "Bishop"), like("R", "Rook")];
     const mine = all.findIndex((a) => JSON.stringify(a.ways!.map((x) => x.v)) === now);
-    out.push({ q: "How does it move?", pick: Math.max(0, mine), answers: mine < 0 ? [{ say: "As it is now", ways: lines.filter(isWay) }, ...all.slice(0, 3)] : all });
+    out.push({ q: "How does it move?", pick: Math.max(0, mine), answers: mine < 0 ? [{ say: "Keep it as it is", ways: lines.filter(isWay) }, ...all.slice(0, 3)] : all });
   }
   // What happens when it's taken happens on its own square, and once.
   if (l && l.v.when !== "hit") {

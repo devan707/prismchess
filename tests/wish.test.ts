@@ -88,3 +88,10 @@ test("a piece that names the player's own pieces keeps them when the Wizard chan
   expect(kept.lines[1].v.what).toBe("u:mine01");
   expect(JSON.stringify(checkSpell({ structure: false, lines: [{ k: "own", v: {} }, { k: "place", v: { what: "u:other9" } }] }, was)?.lines ?? "")).not.toContain("u:other9");
 });
+
+test("when it does something, said first", () => {
+  const says = (t: string) => readWish(t)!.lines.map((l) => plainLine(l)).slice(1);
+  expect(says("When it takes a piece, it turns into a Pawn")).toEqual(["When it takes a piece, it turns into a Pawn."]);
+  expect(says("When it takes a piece, it turns into a Pawn. At the far end it can turn into any piece.")).toEqual(["When it takes a piece, it turns into a Pawn.", expect.stringContaining("When it reaches the far end, it turns into any of")]);
+  expect(readWish("a wall that only stops enemies")!.lines[0].v.who).toBe("foes");
+});

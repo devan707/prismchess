@@ -59,4 +59,14 @@ export function addPieceToWork(def: PieceDef, fresh: boolean) {
   const open = fresh ? unfinishedWork() : loadWork();
   const w: SandboxWork = open ?? { name: "", description: "", design: buildDefaultDesign(8, 8, "classic") };
   saveWork({ ...w, unsaved: !!open, design: { ...w.design, customPieces: [...w.design.customPieces.filter((p) => p.id !== def.id), def] } });
+  try { sessionStorage.setItem(JUST_MADE, def.id); } catch { /* it's in the list all the same */ }
+}
+const JUST_MADE = "designer:just-made";
+/** The piece that was just made, told once: it's in hand, ready to be put down. */
+export function takeJustMade(): string | null {
+  try {
+    const id = sessionStorage.getItem(JUST_MADE);
+    sessionStorage.removeItem(JUST_MADE);
+    return id;
+  } catch { return null; }
 }
