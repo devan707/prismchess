@@ -9,7 +9,7 @@ import { drawPiece, lostDrawing } from "@/lib/chest.functions";
 import { keepDrawn } from "@/lib/drawn-pictures";
 import { getAccountUser } from "@/lib/guest";
 import { drawingNow, setDrawingNow } from "@/lib/piece-draft";
-import { openDrawing } from "@/lib/image-edit";
+import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
 import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
 
 /** A drawing was paid for and its pictures never came: the phone lost its connection, or the page was closed. */
@@ -23,12 +23,20 @@ export async function settleLost(lost: (x: { data: { id: string } }) => Promise<
   return res.back > 0;
 }
 
-/** A drawing without what's behind it, the way the piece will look on the board. */
+/** A drawing in the size and place it gets on the board, without what's behind it. */
+async function onBoard(url: string): Promise<string> {
+  const src = await openDrawing(url, 400), box = contentBox(src.getContext("2d")!.getImageData(0, 0, src.width, src.height));
+  if (!box) return src.toDataURL();
+  const out = document.createElement("canvas");
+  out.width = out.height = 300;
+  drawView(out, src, standView(src, box));
+  return out.toDataURL();
+}
 function Cut({ url }: { url: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let on = true;
-    void openDrawing(url, 400).then((canvas) => canvas.toDataURL()).catch(() => url).then((x) => { if (on) setSrc(x); });
+    void onBoard(url).catch(() => url).then((x) => { if (on) setSrc(x); });
     return () => { on = false; };
   }, [url]);
   return src ? <img src={src} alt="" className="max-h-full max-w-full object-contain" /> : null;
