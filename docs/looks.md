@@ -99,6 +99,8 @@ upload nothing. They only report the choice.
   and a sample of each in `src/assets/covers/`. A cover gets `coverPieces()`: approved pictures only.
   What the player says goes along word for word, and can change the light, the colors, the view and how
   a cover is drawn.
+- In the game maker he draws a piece's look for that one game too (`PieceSheet`, `useLookDrawings`). It stays in
+  the design on the device, with its Black one, until the game goes to someone else (`own-pictures.ts`).
 - Each paid picture can be drawn once more for free ("Not what I meant"), three a day for each player:
   `REDRAWS` in `shards.ts`, `freeDrawing` in `chest.functions.ts`, `20261230040000_free_redraw.sql`.
 - Keep setting `glyph`. It is the fallback, and older screens use it.

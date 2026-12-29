@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArtPickButton } from "@/components/art/ArtEditor";
 import { PieceById } from "@/components/chess/PieceGlyph";
-import { ChevronLeft, ChevronRight, Images, Shuffle, Undo, Wand2 } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Images, Shuffle, Sparkles, Undo, Wand2 } from "@/components/icons";
 import { LookPicker } from "@/components/looks/LookPicker";
 import { HowItMoves } from "@/components/pieces/HowItMoves";
 import { PieceBuilderForm } from "@/components/pieces/PieceBuilderForm";
+import { Drawing } from "@/components/pieces/maker/Drawing";
 import { PieceLibraryPanel } from "@/components/pieces/PieceLibraryPanel";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -13,14 +14,27 @@ import { PIECE_LIBRARY } from "@/game/pieces";
 import { crowned, lostPromotion, ownMovesFrom, standIns, type Slot } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { pictureLook } from "@/lib/own-pictures";
+import { SHARDS } from "@/lib/shards";
 import type { PieceLook } from "@/looks/types";
 import { FullScreen } from "./FullScreen";
+import type { LookDrawings } from "./useLookDrawings";
+
+/** What the figure is, for "make it of ice". The names of these say nothing about how they look. */
+const FIGURE: Record<string, string> = {
+  K: "a king with a crown", Q: "a queen with a crown", R: "a castle tower", B: "a bishop with a tall pointed hat", N: "a horse", P: "a small, plain foot soldier",
+};
 
 interface Props {
   design: Design;
   slot: Slot;
   /** Where it opens, when that isn't the list of changes. */
-  first?: "moves";
+  first?: "moves" | "draw";
+  /** What the Wizard drew for this game. */
+  drawings: LookDrawings;
+  /** What they asked him to draw before they had an account. */
+  asked?: string;
+  /** Having something drawn needs an account first. */
+  onAccount: (text: string) => void;
   /** This change took castling away. */
   noCastling: boolean;
   onClose: () => void;
@@ -31,9 +45,11 @@ interface Props {
 }
 
 /** Everything a player can change about one kind of piece in their game. */
-export function PieceSheet({ design, slot, first, noCastling, onClose, onLook, onSwap, onPutBack }: Props) {
-  const [step, setStep] = useState<"menu" | "look" | "swap" | "moves">(first ?? "menu");
+export function PieceSheet({ design, slot, first, drawings, asked, onAccount, noCastling, onClose, onLook, onSwap, onPutBack }: Props) {
+  const [step, setStep] = useState<"menu" | "look" | "draw" | "swap" | "moves">(first ?? "menu");
   const { id, def, each, was } = slot;
+  const { load } = drawings, drawn = drawings.made[id] ?? [];
+  useEffect(() => { void load(id); }, [load, id]);
   const look = design.art?.looks?.[id];
   const old = was.map((d) => d.name).join(" and ");
   const swap = (to: PieceDef) => onSwap(def.royal && !to.royal ? crowned(to) : to);
@@ -49,6 +65,31 @@ export function PieceSheet({ design, slot, first, noCastling, onClose, onLook, o
         <PieceBuilderForm
           template={{ pieceId: id, slug: "", name: start.name, description: start.description ?? "", def: start, visibility: "private", imageUrl: start.imageUrl ?? null }}
           onUse={(made) => onSwap(def.royal ? { ...made, royal: true } : made, true)}
+        />
+      </FullScreen>
+    );
+  }
+
+  const wear = async (art: Parameters<typeof pictureLook>[0], his?: boolean) => {
+    try { onLook(await pictureLook(art, his)); } catch { toast.error("We couldn't use that picture. Try another one."); }
+  };
+
+  if (step === "draw") {
+    return (
+      <FullScreen back narrow title={`A new look for the ${def.name}`} line="It's for this game only, and it moves the same as before." onClose={() => setStep("menu")}>
+        <Drawing
+          fresh
+          words={asked ?? ""}
+          about={{ name: def.name, wish: PIECE_LIBRARY[def.id] ? FIGURE[def.id] : def.description }}
+          made={drawn}
+          onMade={(more) => drawings.add(id, more)}
+          piece={drawings.keep(id)}
+          busy={drawings.busy}
+          onBusy={drawings.setBusy}
+          chest={drawings.chest}
+          onChest={drawings.setChest}
+          onAccount={onAccount}
+          onDone={(art) => void wear(art, true)}
         />
       </FullScreen>
     );
@@ -85,14 +126,13 @@ export function PieceSheet({ design, slot, first, noCastling, onClose, onLook, o
             {lostPromotion(slot) && <Note>These don't turn into another piece at the far end. Only Pawns and Shapeshifter Pawns do.</Note>}
             <div className="space-y-2">
               <Row icon={<Images />} name="Pick a new look" line="Over 150 in the gallery. It moves the same." onClick={() => setStep("look")} />
+              <Row icon={<Sparkles />} name="Have the Wizard draw it" line={drawings.busy ? "He's drawing." : drawn.length ? "His pictures are here to pick from." : `Two ideas for ${SHARDS.drawing} shards.`} onClick={() => setStep("draw")} />
               <ArtPickButton
                 kind="piece"
                 label="Use your own picture"
                 takes="when you share it"
                 className="h-14 w-full justify-start gap-3 border-border bg-transparent px-3 text-base font-semibold shadow-none [&_svg]:mr-0 [&_svg]:size-5"
-                onDone={async ({ blob }) => {
-                  try { onLook(await pictureLook(blob)); } catch { toast.error("We couldn't use that picture. Try another one."); }
-                }}
+                onDone={(art) => wear(art)}
               />
               <Row icon={<Shuffle />} name="Swap it for another piece" line={def.royal ? "Another king, or a piece players made." : "A Dragon, a Wizard, or one players made."} onClick={() => setStep("swap")} />
               <Row icon={<Wand2 />} name="Change how it moves" line="Give it moves of your own." onClick={() => setStep("moves")} />

@@ -26,7 +26,7 @@ export type PieceLook =
   /** A picture from the game's own gallery, e.g. "animals/fox". */
   | { from: "library"; id: string }
   /** The maker's own picture, with an optional second one for Black. */
-  | { from: "upload"; white: string; black?: string };
+  | { from: "upload"; white: string; black?: string; /** The Wizard drew it, so its check is paid for. Only while it's on this device. */ drawn?: true };
 
 /** The token a set puts behind a piece it has no picture for. */
 export interface SideFinish {

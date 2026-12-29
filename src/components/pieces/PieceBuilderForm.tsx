@@ -773,7 +773,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             onAnswer={asks.length ? answer : undefined}
             onEnough={() => heSays({ title: "Done", line: "Try it. Change anything you like, or tell me what else it does.", log: said.log })}
             onUndo={before ? () => { setOpen(null); setF(before.f); heSays(before.said, before.asks, before.past); setBefore(null); } : undefined}
-            onDraw={f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
+            onDraw={onUse || f.drawn ? undefined : () => { if (said.draw) askDrawing(said.draw); setSheet("look"); }}
             onWrong={onUse ? undefined : (a) => void wrong(a)}
             onRight={onUse || guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "piece", made: { structure, lines } } }).catch(() => {})}
             onAsk={() => setToMaker(forMaker(said, f.wish, { name, structure, lines }))}

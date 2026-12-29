@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { artUrlForPath, BLACK_ART, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
+import { artUrlForPath, BLACK_ART, cleanDesignArt, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
 import { COVER_STYLE_IDS, COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
 import { forCover } from "../src/lib/cover-game.server";
 import { askedFirst, askFirstAbout, changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
@@ -283,4 +283,13 @@ test("four pieces at most go on a cover, and the ones a player names are among t
   const all = ["Ant", "Bee", "Cat", "Dog", "Emu"].map((name) => ({ name, there: name !== "Bee" }));
   expect(forCover(all, "").map((p) => p.name)).toEqual(["Ant", "Cat", "Dog", "Emu"]);
   expect(forCover(all, "the bee flies over the emu").map((p) => p.name)).toEqual(["Bee", "Emu", "Ant", "Cat"]);
+});
+
+test("a look for one game can have a picture for each side, and only ours get to other players", () => {
+  const at = "11111111-1111-4111-8111-111111111111/", white = artUrlForPath(`${at}look-${at.slice(0, -1)}.png`), black = artUrlForPath(`${at}look-black-${at.slice(0, -1)}.png`);
+  expect([isBlackArt(white), isBlackArt(black)]).toEqual([false, true]);
+  const game = (looks: object) => ({ rows: 8, cols: 8, customPieces: [], placements: [], art: { looks } }) as unknown as Design;
+  const both = { from: "upload" as const, white, black };
+  expect(cleanDesignArt(game({ Q: both })).art?.looks).toEqual({ Q: both });
+  expect(cleanDesignArt(game({ Q: { from: "upload", white: "data:image/webp;base64,AA", drawn: true }, N: { ...both, black: "https://elsewhere.example/x.png" } })).art?.looks).toEqual({});
 });
