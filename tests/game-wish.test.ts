@@ -48,7 +48,7 @@ test("a change keeps the pieces that were there, with their pictures", () => {
 
 test("what can't be played is turned down, with the reason", () => {
   const no = (over: object) => { const x = checkGame(game(over)); expect(typeof x).toBe("string"); return x as string; };
-  expect(no({ rows: [BACK.slice(0, 7), P8] })).toContain("8 wide");
+  expect(no({ rows: [[...BACK, "R"], P8] })).toContain("8 wide");
   expect(no({ rows: [BACK, P8, P8, P8, P8] })).toContain("same squares");
   expect(no({ rows: [["Q9", ...BACK.slice(1)], P8] })).toContain("Q9");
   expect(no({ size: [6, 9] })).toContain("wider");
@@ -181,4 +181,11 @@ test("each side has one king, whatever he forgets", () => {
   expect(own.customPieces[0].royal).toBe(true);
   expect(own.placements.some((p) => p.pieceId === "K")).toBe(false);
   expect(fine(checkGame(game({ parts: [["bees", "pieces"], ["first there wins", "nothing"]] }))).missing).toBe("first there wins");
+});
+
+test("a row that's too short stands in the middle of a new board, and a second king is missing", () => {
+  const big = fine(checkGame(game({ size: [10, 10] }))).design.placements.filter((p) => p.r === 0);
+  expect(big.map((p) => [p.c, p.pieceId])).toEqual(BACK.map((id, i) => [i + 1, id]));
+  expect(checkGame(game({ size: [10, 10] }), big && fine(checkGame(game({}))).design)).toContain("10 wide");
+  expect(fine(checkGame(game({ parts: [["two kings each", "pieces"]] }))).missing).toBe("two kings each");
 });
