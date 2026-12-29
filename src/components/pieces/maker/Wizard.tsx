@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import cardUrl from "@/assets/wizard/card.webp";
 import faceUrl from "@/assets/wizard/face.webp";
-import { Send } from "@/components/icons";
+import { Send, ThumbsUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -157,14 +157,17 @@ export function WizardLine({ onWish, busy, price, asking, fixing }: { onWish: (t
 
 /** What he says about it in one or two short lines, and then what he asks: one question at a time, with
  *  answers to tap. Whatever isn't among them goes in the box below. */
-export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked, onWrong }: {
+export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked, onWrong, onRight }: {
   said: Said; onAnswer?: (answer: number) => void; onEnough?: () => void; onUndo?: () => void;
   onDraw?: () => void;
   /** Sends what's missing on. `asked` is what's said once they did. */
   onAsk?: () => void; asked?: string;
   /** It isn't what they meant. */
   onWrong?: (ask: AskMade) => void;
+  /** It is, and a tap says so. */
+  onRight?: (ask: AskMade) => void;
 }) {
+  const [right, setRight] = useState<string | null>(null);
   const now = onAnswer && said.asks?.[0];
   const more = !!((said.missing && onAsk) || (said.draw && onDraw));
   const question = now && <p className={cn("text-base font-semibold leading-snug", more ? "pt-1" : "mt-1")}>{now.q}</p>;
@@ -192,7 +195,15 @@ export function Speech({ said, onAnswer, onEnough, onUndo, onDraw, onAsk, asked,
         </div>
       )}
       {said.ask && onWrong && (
-        <button type="button" data-then={`wrong:${said.ask.id}:${said.ask.wish}`} className="act -my-1 ml-[3.125rem] underline underline-offset-4" onClick={() => onWrong(said.ask!)}>Not what I meant</button>
+        <div className="-my-1 ml-[2.5rem] flex items-center gap-1">
+          {onRight && (
+            <button type="button" aria-label="He got it right" title="He got it right" aria-pressed={right === said.ask.id} className="act w-11 justify-center px-0 aria-pressed:text-foreground" onClick={() => { if (right !== said.ask!.id) { setRight(said.ask!.id); onRight(said.ask!); } }}>
+              <ThumbsUp className={cn("h-[1.15rem] w-[1.15rem]", right === said.ask.id && "fill-current")} aria-hidden />
+            </button>
+          )}
+          {right === said.ask.id ? <span role="status" className="text-sm text-muted-foreground">Glad it fits.</span>
+            : <button type="button" data-then={`wrong:${said.ask.id}:${said.ask.wish}`} className="act underline underline-offset-4" onClick={() => onWrong(said.ask!)}>Not what I meant</button>}
+        </div>
       )}
       {now && (
         <div className="space-y-1 sm:pl-[3.125rem]">

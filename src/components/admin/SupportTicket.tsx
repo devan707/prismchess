@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { SUPPORT_TOPICS, adminAnswerSupport, adminSetSupportStatus, type adminListSupportMessages } from "@/lib/support.functions";
+import { adminAnswerSupport, adminSetSupportStatus, topicLabel, type adminListSupportMessages } from "@/lib/support.functions";
 
 export type SupportMessage = Awaited<ReturnType<typeof adminListSupportMessages>>[number];
 
@@ -53,7 +53,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
   return (
     <li className="prism-panel space-y-2 rounded-xl border p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{SUPPORT_TOPICS.find((t) => t.value === m.topic)?.label ?? m.topic}</span>
+        <span className="font-medium">{topicLabel(m.topic)}</span>
         <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
       </div>
       <p className="whitespace-pre-wrap break-words">{m.message}</p>

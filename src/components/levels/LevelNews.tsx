@@ -45,7 +45,8 @@ export function LevelNews() {
       });
       // The chest fills up on the first look of a day, and some badges bring a pack.
       const packs = news.badges.some(bringsShards) || !!did && /^You shared/.test(did.what);
-      if (!did || packs) {
+      // Their first finished game may bring one for a friend's link.
+      if (!did || packs || /^You finished/.test(did.what)) {
         const chest = await openChest({ data: { known: !packs } }).catch(() => null);
         if (chest && !gone) rewardShards(chest, () => void router.navigate({ to: "/points", search: { show: "shards" } }));
       }

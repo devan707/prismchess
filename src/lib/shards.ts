@@ -31,6 +31,9 @@ export const RAID_SHARDS = [
 export const EARLY = { badge: "early-adopter", shards: 100, until: Date.UTC(2027, 0, 1, 8) } as const;
 /** For the first piece or game of the Wizard's that they share with everyone. */
 export const FIRST_SHARE = { what: "wizard-share", shards: 100 } as const;
+/** For a friend who joined from their link and finished a game. The friend gets the same. */
+export const FRIEND = { shards: 100, month: 10 } as const;
+export const FRIEND_LINE = `When someone new joins from your link and finishes a game, you both get ${FRIEND.shards} shards.`;
 /** The badges that bring shards. */
 export const bringsShards = (badge: string) => badge === EARLY.badge || RAID_SHARDS.some((r) => r.badge === badge);
 /** Where shards came from, once it's told. */
@@ -38,6 +41,7 @@ const CAME: Record<string, string> = {
   credits: "For the free drawings you had left",
   [EARLY.badge]: "Thank you for being here early",
   [FIRST_SHARE.what]: "For sharing what the Wizard made you",
+  "friend-joined": "For your first game here",
   ...Object.fromEntries(RAID_SHARDS.map((r) => [r.badge, "You won them in Dungeon Raid"])),
 };
 
@@ -85,7 +89,7 @@ export const helpNotNow = (price: number, c: Pick<Chest, "community">) =>
 export function shardNews(won: Chest["won"]): { got: string; why: string } | null {
   const sum = won.reduce((n, w) => n + w.shards, 0);
   if (!sum) return null;
-  const all = [...new Set(won.map((w) => CAME[w.what] ?? "A reward for you"))];
+  const all = [...new Set(won.map((w) => (w.what.startsWith("friend:") ? "A friend joined from your link and played" : CAME[w.what]) ?? "A reward for you"))];
   return { got: `+${count(sum)} shards`, why: `${all.join(". ")}. They stay until you use them.` };
 }
 /** The chest filled up again today. */
@@ -106,6 +110,7 @@ export const FREE = "Playing, building by hand, the Wizard's ready answers, savi
 export const SHARD_REWARDS = [
   { what: `Your chest fills back up to ${SHARDS.chest} every day`, line: "Whatever you used the day before comes back." },
   { what: "Share your first piece or game from the Wizard", n: FIRST_SHARE.shards, line: "Once" },
+  { what: "Bring a friend", n: FRIEND.shards, line: `They join from your link and finish a game. They get ${FRIEND.shards} too. Up to ${FRIEND.month} friends a month.` },
   ...(Date.now() < EARLY.until ? [{ what: "Join before 2027", n: EARLY.shards, line: "Our thank you for being here early" }] : []),
   ...RAID_SHARDS.map((r) => ({ what: `Win Dungeon Raid on ${r.level}`, n: r.shards, line: "Once" })),
 ];

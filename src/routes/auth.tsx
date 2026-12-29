@@ -13,6 +13,7 @@ import logoUrl from "@/assets/logo.webp";
 import { AppShell } from "@/components/shell/AppShell";
 import { RESET_PATH } from "@/lib/password-reset";
 import { safeRedirectFromSearch, withRedirect } from "@/lib/redirect-after-auth";
+import { friendCode } from "@/lib/friend-link";
 import { forgetSignupChoices, rememberSignupChoices, type SignupChoices } from "@/lib/signup-choices";
 
 export const Route = createFileRoute("/auth")({
@@ -110,7 +111,7 @@ function AuthPage() {
       password,
       options: {
         emailRedirectTo: window.location.origin + withRedirect("/auth", redirectTo),
-        data: { signup_choices: signupChoices() },
+        data: { signup_choices: signupChoices(), friend_link: friendCode() ?? undefined },
       },
     });
     setBusy(false);

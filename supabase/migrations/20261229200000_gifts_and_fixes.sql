@@ -1,4 +1,4 @@
--- Two gifts of shards, and the Wizard puts his own mistakes right for free.
+-- Three gifts of shards, and the Wizard puts his own mistakes right for free.
 -- Only adds things, so it can run before the code that uses it. The numbers are the same as in
 -- src/lib/shards.ts. A test keeps them alike.
 
@@ -11,9 +11,52 @@ ALTER TABLE public.published_games ADD COLUMN IF NOT EXISTS wish text CHECK (len
 ALTER TABLE public.published_games ADD COLUMN IF NOT EXISTS made_with text[] NOT NULL DEFAULT '{}'
   CHECK (made_with <@ ARRAY['wizard', 'drawing']);
 
--- The same as in 20261228220000_shards.sql, with two more packs: 100 for everybody who joined early,
--- and 100 for the first thing they share with everyone that the Wizard made. These two are a present
--- from us, so they don't come out of the community chest. A new chest doesn't either: only what's used is filled up from it.
+-- A friend who joined from a player's link. Once they have finished a game, both get 100 shards. The
+-- link holds the start of the player's own number, so no name goes along.
+CREATE TABLE IF NOT EXISTS public.friends_brought (
+  friend uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  brought_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  played_at timestamptz,
+  -- Whether it brings shards to who brought them: ten friends in any 30 days do.
+  counts boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS friends_brought_by_idx ON public.friends_brought (brought_by);
+ALTER TABLE public.friends_brought ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.friends_brought FROM anon, authenticated;
+GRANT ALL ON public.friends_brought TO service_role;
+
+-- Only for an account made in the last week, by somebody who was here before them.
+CREATE OR REPLACE FUNCTION public.note_friend(_user uuid, _code text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF _code !~ '^[0-9a-f]{12}$' THEN RETURN false; END IF;
+  INSERT INTO public.friends_brought (friend, brought_by)
+    SELECT f.id, b.id FROM auth.users f, auth.users b JOIN public.profiles p ON p.id = b.id
+     WHERE f.id = _user AND NOT f.is_anonymous AND f.created_at > now() - interval '7 days'
+       AND b.id BETWEEN (_code || repeat('0', 20))::uuid AND (_code || repeat('f', 20))::uuid
+       AND NOT b.is_anonymous AND p.onboarded AND b.created_at < f.created_at
+     LIMIT 1
+    ON CONFLICT DO NOTHING;
+  RETURN FOUND;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.friend_played(_user uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE _by uuid;
+BEGIN
+  SELECT brought_by INTO _by FROM public.friends_brought WHERE friend = _user AND played_at IS NULL;
+  IF _by IS NULL THEN RETURN; END IF;
+  -- One at a time, so that two friends at once can't both be the tenth.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(_by::text));
+  UPDATE public.friends_brought SET played_at = now(),
+    counts = (SELECT count(*) < 10 FROM public.friends_brought o WHERE o.brought_by = _by AND o.counts AND o.played_at > now() - interval '30 days')
+    WHERE friend = _user AND played_at IS NULL;
+END $$;
+
+-- The same as in 20261228220000_shards.sql, with more packs: 100 for everybody who joined early,
+-- 100 for the first thing they share with everyone that the Wizard made, and 100 for each friend they
+-- brought, who gets the same. These are a present from us, so they don't come out of the community chest. A new chest doesn't either: only what's used is filled up from it.
 CREATE OR REPLACE FUNCTION public.open_chest(_user uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE
@@ -54,6 +97,8 @@ BEGIN
       UNION ALL SELECT _user, 'wizard-share', 100 WHERE
            EXISTS (SELECT 1 FROM public.custom_pieces p WHERE p.author_id = _user AND 'wizard' = ANY (p.made_with) AND p.visibility = 'public' AND NOT p.is_hidden)
         OR EXISTS (SELECT 1 FROM public.published_games g WHERE g.author_id = _user AND 'wizard' = ANY (g.made_with) AND NOT g.is_hidden)
+      UNION ALL SELECT _user, 'friend-joined', 100 FROM public.friends_brought f WHERE f.friend = _user AND f.played_at IS NOT NULL
+      UNION ALL SELECT _user, 'friend:' || f.friend, 100 FROM public.friends_brought f WHERE f.brought_by = _user AND f.counts
       ON CONFLICT DO NOTHING RETURNING shard_packs.what, shard_packs.shards
   ) SELECT COALESCE(sum(packs.shards), 0), COALESCE(sum(packs.shards) FILTER (WHERE packs.what LIKE 'dungeon-raid-%'), 0) INTO won, raid FROM packs;
   IF won > 0 THEN
@@ -77,7 +122,7 @@ CREATE OR REPLACE FUNCTION public.keep_visitor_ask(_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
   DELETE FROM public.paid_drawings WHERE user_id IS NULL AND created_at < now() - interval '1 day';
-  DELETE FROM public.wizard_mistakes WHERE created_at < now() - interval '180 days';
+  DELETE FROM public.wizard_answers WHERE created_at < now() - interval '180 days';
   INSERT INTO public.paid_drawings (id, daily, extra) VALUES (_id, 0, 0);
 END $$;
 
@@ -102,30 +147,46 @@ BEGIN
   RETURN public.return_drawing_shards(_user, _id);
 END $$;
 
--- What he got wrong, to make him better: the wish, what was there, what he made and what they said about
--- it. Nobody's name or account. It's gone after half a year.
-CREATE TABLE IF NOT EXISTS public.wizard_mistakes (
+-- What players say he got right or wrong, to make him better: the wish, what was there, what he made and
+-- what they said about it. Nobody's name or account. It's gone after half a year.
+CREATE TABLE IF NOT EXISTS public.wizard_answers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   makes text NOT NULL CHECK (makes IN ('piece', 'game')),
   wish text NOT NULL,
   made jsonb NOT NULL,
   words text,
+  is_right boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.wizard_mistakes ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.wizard_mistakes FROM anon, authenticated;
-GRANT ALL ON public.wizard_mistakes TO service_role;
+ALTER TABLE public.wizard_answers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.wizard_answers FROM anon, authenticated;
+GRANT ALL ON public.wizard_answers TO service_role;
 
 CREATE OR REPLACE FUNCTION public.keep_mistake(_makes text, _wish text, _made jsonb, _words text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 BEGIN
-  DELETE FROM public.wizard_mistakes WHERE created_at < now() - interval '180 days';
-  INSERT INTO public.wizard_mistakes (makes, wish, made, words) VALUES (_makes, _wish, _made, _words);
+  DELETE FROM public.wizard_answers WHERE created_at < now() - interval '180 days';
+  INSERT INTO public.wizard_answers (makes, wish, made, words) VALUES (_makes, _wish, _made, _words);
 END $$;
 
+-- A tap on the thumb. Once for each ask, which keeps no trace of whose it was here.
+ALTER TABLE public.paid_drawings ADD COLUMN IF NOT EXISTS thumb boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION public.right_ask(_user uuid, _id uuid, _makes text, _wish text, _made jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  UPDATE public.paid_drawings SET thumb = true WHERE id = _id AND user_id = _user AND NOT thumb;
+  IF FOUND THEN INSERT INTO public.wizard_answers (makes, wish, made, is_right) VALUES (_makes, _wish, _made, true); END IF;
+END $$;
+
+-- ── Feedback ─────────────────────────────────────────────────────────────
+-- "Give feedback" arrives with the support messages, under a topic of its own.
+ALTER TABLE public.support_messages DROP CONSTRAINT IF EXISTS support_messages_topic_check;
+ALTER TABLE public.support_messages ADD CONSTRAINT support_messages_topic_check
+  CHECK (topic IN ('bug', 'idea', 'account', 'copyright', 'other', 'feedback'));
+
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',
-    'return_wrong_ask(uuid, uuid)', 'keep_mistake(text, text, jsonb, text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['open_chest(uuid)', 'note_friend(uuid, text)', 'friend_played(uuid)', 'keep_visitor_ask(uuid)', 'take_free_fix(uuid, uuid)', 'return_free_fix(uuid, uuid)',
+    'return_wrong_ask(uuid, uuid)', 'keep_mistake(text, text, jsonb, text)', 'right_ask(uuid, uuid, text, text, jsonb)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP; END $$;

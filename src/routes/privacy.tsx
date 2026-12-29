@@ -72,6 +72,11 @@ function PrivacyPage() {
             and pieces, even without an account.
           </li>
           <li>
+            <strong>Links from friends:</strong> a link that a player shares says which player shared it,
+            as a number and never as a name. Your browser remembers it for 30 days. If you make an account,
+            we keep whose link it was, so that you both get shards. We don&rsquo;t tell them who you are.
+          </li>
+          <li>
             <strong>Guests:</strong> If you play from an invite link without an account, we
             make a temporary guest profile with a made-up name, and keep the game and its
             moves. We delete guest profiles that aren&rsquo;t being used. A game against
@@ -155,8 +160,8 @@ function PrivacyPage() {
           <li>
             <strong>The Wizard:</strong> when you ask the Wizard for a piece or a picture, your
             words and the piece go to an AI service reached through Lovable. We don&rsquo;t send
-            your name or anything about your account. If you tell him he got it wrong, we keep
-            what you asked for and what he made, without your name, for up to 180 days, to make him better.
+            your name or anything about your account. If you tell him he got it right or wrong,
+            we keep what you asked for and what he made, without your name, for up to 180 days, to make him better.
           </li>
           <li>
             <strong>Videos:</strong> a post can hold a YouTube video, and Home can play our
