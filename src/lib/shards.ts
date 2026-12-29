@@ -110,7 +110,7 @@ export function shardNews(won: Chest["won"]): { got: string; why: string } | nul
 }
 /** The chest filled up again today. */
 export const fillLine = (c: Pick<Chest, "filled" | "daily" | "size">) =>
-  c.filled ? { got: `+${count(c.filled)} shards`, why: c.daily >= c.size ? "Your chest is full again." : "Your chest filled up a little." } : null;
+  c.filled ? { got: `+${count(c.filled)} daily shards`, why: c.daily >= c.size ? "Your chest is full again." : "Your chest filled up a little." } : null;
 
 /** What takes shards, in one list for every place that says it. */
 export const PRICES = [

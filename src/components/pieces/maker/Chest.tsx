@@ -101,6 +101,7 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
           Shards pay for what the AI makes for you. Building by hand is always free.
         </SheetDescription>
 
+        {chest && <MoreShards chest={chest} title="Get bonus shards" />}
         {chest && <CommunityChest shards={all} mine />}
         {chest && (
           <dl className="divide-y rounded-lg border px-3.5 text-[0.95rem]">
@@ -109,9 +110,7 @@ function ChestSheet({ chest, onClose }: { chest: Chest | null; onClose: () => vo
             <Link to="/points" search={{ show: "shards" }} className="flex min-h-11 items-center justify-between gap-3 text-[0.95rem] font-medium underline-offset-4 hover:underline">All prices, and how to get more <ChevronRight className="h-4 w-4" aria-hidden /></Link>
           </dl>
         )}
-        {chest ? (
-          <MoreShards chest={chest} title="Get bonus shards" />
-        ) : (
+        {!chest && (
           <div className="space-y-2">
             <p className="text-[0.95rem]">With a free account you get a chest of your own: {SHARDS.chest} shards, every day.</p>
             <Button asChild className="h-12 w-full text-base font-semibold"><Link {...signUpTo()}>Sign up free</Link></Button>

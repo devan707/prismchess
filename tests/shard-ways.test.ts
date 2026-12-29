@@ -30,8 +30,8 @@ test("a badge that takes shards, or what other people do, isn't a quick way", ()
   const easy = BADGES.filter((b) => b.group !== "Secret" && b.count && ["comments", "pieces", "games", "shared_games"].includes(b.count)).map((b) => b.id);
   const w = waysToMore({ ...NEW, badges: easy, counts: { comments: 1, pieces: 12, games: 40, wins: 0, shared_games: 1, spells: 0, drawings: 0, people: 9 } }, 9).find((x) => x.kind === "badge")!;
   expect(w.badge!.id).toBe("first-win");
-  const next = waysToMore({ ...NEW, badges: [...easy, "first-win", "ten-wins"], counts: { wins: 48, streak: 4, sets: 1 } }, 9).find((x) => x.kind === "badge")!;
-  expect([next.what, next.line, next.shards]).toEqual(["Win 50 games", "48 of 50 so far", 25]);
+  const next = waysToMore({ ...NEW, badges: [...easy, "first-win", "ten-wins"], counts: { wins: 49, streak: 4, sets: 1 } }, 9).find((x) => x.kind === "badge")!;
+  expect([next.what, next.line, next.shards]).toEqual(["Win 50 games", "49 of 50 so far", 25]);
 });
 
 test("the raid level they haven't won, and never a quest that's still closed", () => {

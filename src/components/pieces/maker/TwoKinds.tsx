@@ -13,7 +13,7 @@ export function TwoKinds({ chest: c }: { chest: Chest }) {
       </div>
       <div className="py-2.5">
         <div className="flex items-baseline justify-between gap-3"><dt className="font-semibold">Bonus shards</dt><dd><strong>{c.extra ? `+${count(c.extra)}` : 0}</strong></dd></div>
-        <dd className="text-sm text-muted-foreground">On top, as many as you win. They stay until you use them.</dd>
+        <dd className="text-sm text-muted-foreground">On top, with no limit. They stay until you use them.</dd>
       </div>
     </dl>
   );

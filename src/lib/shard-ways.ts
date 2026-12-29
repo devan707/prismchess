@@ -42,8 +42,10 @@ function closestLevel({ points, level }: Stand): Way[] {
   return [{ kind: "level", what: `${next.left.toLocaleString("en-US")} ${next.left === 1 ? "point" : "points"} to level ${next.next}`, line: "See what gives points", shards: levelShards(next.next), to: "/points", minutes: next.left <= 30 ? next.left : next.left * 10 }];
 }
 
-function closestBadge({ badges, counts, sets }: Stand): Way[] {
+function closestBadge({ badges, counts, sets }: Stand, sharing: boolean): Way[] {
   return badgePage(badges).flatMap(({ badge, have }): Way[] => {
+    // Sharing something is there already.
+    if (sharing && badge.count === "shared_games") return [];
     const each = !have && badge.group !== "Secret" && badge.count && EACH[badge.count];
     if (!each) return [];
     const { done, goal } = progressOf(badge, counts, sets)!;
@@ -71,11 +73,11 @@ const quickest = (a: Way, b: Way) => a.minutes - b.minutes || b.shards - a.shard
 
 /** The quickest ways for this player to get more, one of a kind. */
 export function waysToMore(me: Stand, n = 3): Way[] {
-  const made = (me.counts.spells ?? 0) > 0;
+  // Something of his to share, or enough left to ask him for it.
+  const made = (me.counts.spells ?? 0) > 0, share = !!me.toShare && (made || me.shards >= SHARDS.ask);
   return [
-    ...closestLevel(me), ...closestBadge(me), ...nextQuest(me),
+    ...closestLevel(me), ...closestBadge(me, share), ...nextQuest(me),
     { kind: "friend" as const, what: "Bring a friend", line: `You both get ${FRIEND.shards} once they finish a game`, shards: FRIEND.shards, minutes: 20 },
-    // Something of his to share, or enough left to ask him for it.
-    ...(me.toShare && (made || me.shards >= SHARDS.ask) ? [{ kind: "share" as const, what: "Share something the Wizard made you", line: "The first time", shards: FIRST_SHARE.shards, to: "/create", minutes: made ? 2 : 6 }] : []),
+    ...(share ? [{ kind: "share" as const, what: made ? "Share a piece the Wizard made you" : "Make a piece with the Wizard and share it", line: "The first time", shards: FIRST_SHARE.shards, to: "/create", minutes: made ? 2 : 6 }] : []),
   ].sort(quickest).slice(0, n);
 }
