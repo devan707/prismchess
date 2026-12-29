@@ -311,7 +311,7 @@ export function abilityInWords(p: Power, fixed = false): string[] {
       case "dash": { const said = waysInWords(p.options!, fixed, often(p)); return said.length ? said : [`${START_CASE(often(p))}, it has another way to move.`]; }
       case "along": return [
         `When it moves, ${p.all ? (some ? `${some.replace(/^an? /, "every ").replace(/\ban? /g, "")} beside it comes` : "all your pieces beside it come") : `${some ?? "one of your pieces"} beside it comes`} along${p.near ? "" : p.all ? ", wherever there's room" : ", if there's room"}.`,
-        ...(p.near ? ["With no room on its side, it gets off on the nearest free square beside it."] : []),
+        ...(p.near ? ["One with no room on its side gets off on the nearest free square beside it."] : []),
       ];
       case "mirror": return [`When it moves, ${some === "a copy of itself" ? "another one of its kind" : (some ?? "your piece")} on the mirrored square makes the same move in a mirror, if there's room.`];
       case "boost": return [`${whose} ${p.gain === "far" ? "shoot 1 square further" : p.gain === "shot" ? "can't be shot" : "can't be taken from the front"}. That doesn't help a King.`];

@@ -2,6 +2,7 @@ import { useId, useMemo, type CSSProperties } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
 import { FirstMoveMark, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
+import { Expand } from "@/components/icons";
 import { squareStyle, useLooks } from "@/looks/context";
 import { cn } from "@/lib/utils";
 import { often } from "@/game/explain";
@@ -187,8 +188,8 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
   const places = (keys: Iterable<string>) => [...keys].map((key) => { const [r, c] = key.split(",").map(Number); return { key, cx: c + 0.5, cy: r + 0.5 }; });
   return (
     <button type="button" aria-label={label} aria-haspopup="dialog" onClick={(e) => onOpen(e.currentTarget)}
-      className={cn("cursor-zoom-in overflow-hidden rounded-md transition hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95", className)}>
-      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="block h-full w-full">
+      className={cn("relative cursor-zoom-in rounded-md transition hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95", className)}>
+      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="block h-full w-full rounded-md">
         <defs>
           <pattern id={id} width="2" height="2" patternUnits="userSpaceOnUse">
             {[[0, 0], [1, 1], [0, 1], [1, 0]].map(([x, y]) => {
@@ -208,8 +209,9 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
           const kind = map.get(key)!, color = MARK_COLOR[kind];
           return kind === "capture"
             ? <circle key={key} {...at} r={0.3} fill="none" stroke={color} strokeWidth={0.18} />
-            : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) || rests.has(key) ? 0.5 : 1} />;
+            : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
         })}
+        {places(rests).map(({ key, ...at }) => <circle key={key} {...at} r={0.43} fill="none" stroke="var(--color-board-magic)" strokeWidth={0.1} />)}
         {places(shots).map(({ key, ...at }) => (
           <g key={key} fill="none">
             <circle {...at} r={0.36} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.24} />
@@ -218,6 +220,10 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
         ))}
         <circle cx={center + 0.5} cy={center + 0.5} r={0.36} fill="#1c1917" stroke="white" strokeWidth={0.12} />
       </svg>
+      {/* Says that a tap makes it bigger. It hangs over the corner, so it hides as little of the board as it can. */}
+      <span aria-hidden className="absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm">
+        <Expand className="h-3 w-3" strokeWidth={2.5} />
+      </span>
     </button>
   );
 }
