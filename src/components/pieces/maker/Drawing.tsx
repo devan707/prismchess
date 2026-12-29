@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import cartoonUrl from "@/assets/wizard/styles/cartoon.webp";
+import carvedUrl from "@/assets/wizard/styles/carved.webp";
+import crystalUrl from "@/assets/wizard/styles/crystal.webp";
+import pixelUrl from "@/assets/wizard/styles/pixel.webp";
+import cardUrl from "@/assets/wizard/card.webp";
+import faceUrl from "@/assets/wizard/face.webp";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { Sparkles } from "@/components/icons";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
-import { drawnAs, drawnChoices, FIRST_LOOK, HUES, STYLES, type DrawingLook } from "@/lib/drawing-looks";
+import { beforeDrawing, changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
+import { drawnAs, drawnChoices, FIRST_LOOK, HUES, STYLES, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
 import { contentBox, drawView, openDrawing, standView } from "@/lib/image-edit";
 import { inChest, SHARDS, type Chest } from "@/lib/shards";
 import { SHORT, ShardsLeft } from "./ShardsLeft";
@@ -33,21 +39,31 @@ function Cut({ url, black }: { url: string; black?: boolean }) {
 }
 
 /** One of a few, with one picked already. */
-function Pick({ on, onPick, children }: { on: boolean; onPick: () => void; children: ReactNode }) {
-  return <button type="button" aria-pressed={on} onClick={onPick} className="pick grow whitespace-nowrap">{children}</button>;
+function Pick({ on, onPick, children, className = "" }: { on: boolean; onPick: () => void; children: ReactNode; className?: string }) {
+  return <button type="button" aria-pressed={on} onClick={onPick} className={`pick whitespace-nowrap px-1.5 ${className}`}>{children}</button>;
 }
+
+/** The same dragon in each style, so it's picked by eye. */
+const SAMPLE: Record<StyleId, string> = { cartoon: cartoonUrl, carved: carvedUrl, pixel: pixelUrl, crystal: crystalUrl };
 
 /** What a player may choose before he draws. Nobody has to: the first of each is picked. */
 function Looks({ look, onChange }: { look: DrawingLook; onChange: (look: DrawingLook) => void }) {
   const hue = HUES.find((h) => h.id === look.colors);
   return (
     <>
-      <div className="space-y-1.5 pt-1" role="group" aria-label="Colors">
-        <p aria-hidden className="text-sm text-muted-foreground">Colors</p>
-        <div className="flex flex-wrap gap-2">
-          <Pick on={look.colors === "own"} onPick={() => onChange({ ...look, colors: "own" })}>Its own</Pick>
-          <Pick on={!!hue} onPick={() => hue || onChange({ ...look, colors: "blue" })}>One color</Pick>
-          <Pick on={look.colors === "sides"} onPick={() => onChange({ ...look, colors: "sides" })}>White and Black</Pick>
+      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Style">
+        {STYLES.map((x) => (
+          <Pick key={x.id} on={look.style === x.id} onPick={() => onChange({ ...look, style: x.id })} className="flex-col gap-1 p-1.5 text-[13px]">
+            <span className="flex w-full items-center justify-center rounded-sm bg-piece-tile p-1"><img src={SAMPLE[x.id]} alt="" width={96} height={96} className="aspect-square w-full max-w-20 object-contain" /></span>
+            {x.name}
+          </Pick>
+        ))}
+      </div>
+      <div className="space-y-1.5" role="group" aria-label="Colors">
+        <div className="grid grid-cols-3 gap-1.5">
+          <Pick on={look.colors === "own"} onPick={() => onChange({ ...look, colors: "own" })} className="text-[13px]">Its own colors</Pick>
+          <Pick on={!!hue} onPick={() => hue || onChange({ ...look, colors: "blue" })} className="text-[13px]">One color</Pick>
+          <Pick on={look.colors === "sides"} onPick={() => onChange({ ...look, colors: "sides" })} className="text-[13px]">White + Black</Pick>
         </div>
         {hue && (
           <div className="flex justify-between" role="group" aria-label="Which color">
@@ -60,17 +76,11 @@ function Looks({ look, onChange }: { look: DrawingLook; onChange: (look: Drawing
           </div>
         )}
       </div>
-      <div className="space-y-1.5 pb-1" role="group" aria-label="Style">
-        <p aria-hidden className="text-sm text-muted-foreground">Style</p>
-        <div className="flex flex-wrap gap-2">
-          {STYLES.map((x) => <Pick key={x.id} on={look.style === x.id} onPick={() => onChange({ ...look, style: x.id })}>{x.name}</Pick>)}
-        </div>
-      </div>
     </>
   );
 }
 
-/** "Have it drawn": say what it looks like, get two pictures, and take one into the editor. */
+/** The first thing on "Pick a look": say what it looks like, get two pictures, and take one into the editor. */
 export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
   /** What the player asked the Wizard to draw, or nothing yet. */
   words: string;
@@ -90,12 +100,19 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   /** It needs an account first. */
   onAccount: (text: string) => void;
 }) {
-  const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), change = useServerFn(changeDrawing);
+  const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), before = useServerFn(beforeDrawing), change = useServerFn(changeDrawing);
   const [text, setText] = useState(words || about.name.trim());
   const [look, setLook] = useState<DrawingLook>(FIRST_LOOK);
   /** The one they tapped. */
   const [mine, setMine] = useState<string | null>(null);
   const [wish, setWish] = useState("");
+  /** What he asks when he can't tell what it looks like. */
+  const [question, setQuestion] = useState<DrawAsk | null>(null);
+  const [thinking, setThinking] = useState(false);
+  /** There are pictures, and they want two new ones. */
+  const [again, setAgain] = useState(false);
+  const top = useRef<HTMLElement>(null);
+  const toTop = () => requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   const [source, setSource] = useState<{ white: HTMLCanvasElement; black?: HTMLCanvasElement } | null>(null);
   const choices = useMemo(() => drawnChoices(made), [made]);
   const picked = choices.find((c) => c.url === mine);
@@ -104,10 +121,25 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   const none = !!chest && inChest(chest) < SHARDS.drawing;
 
   const make = usePaidDrawing({ keep: piece, onMade, onBusy, onChest, onAccount: () => onAccount(text.trim()) });
-  const go = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy || none || text.trim().length < 2) return;
-    if (await make((id) => draw({ data: { text: text.trim(), id, ...look, piece: { name: about.name.trim().slice(0, 60), wish: about.wish?.trim().slice(0, 400) } } }))) setMine(null);
+  const called = about.name.trim(), wait = busy || thinking;
+  const thePiece = () => ({ name: called.slice(0, 60), wish: about.wish?.trim().slice(0, 400) });
+  /** `sure`: he asked already, or they'd rather he just draws. */
+  const go = async (words: string, sure = false) => {
+    if (wait || none || words.length < 2) return;
+    if (!sure) {
+      setThinking(true);
+      const ask = await before({ data: { text: words, piece: thePiece() } }).catch(() => null);
+      setThinking(false);
+      if (ask) return setQuestion(ask);
+    }
+    toTop();
+    if (await make((id) => draw({ data: { text: words, id, ...look, piece: thePiece() } }))) { setMine(null); setQuestion(null); setAgain(false); toTop(); }
+  };
+  /** Their answer says what it is, and whatever they had said about it stays. */
+  const answer = (a: string) => {
+    const more = text.trim(), words = (more && more.toLowerCase() !== called.toLowerCase() ? `${a}, ${more}` : a).slice(0, 200);
+    setText(words);
+    void go(words, true);
   };
   const take = async (url: string, twin?: string) => {
     try {
@@ -128,16 +160,24 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
     e.preventDefault();
     if (busy || none || !picked || wish.trim().length < 2) return;
     const got = await make((id) => change({ data: { picture: picked.url, text: wish.trim(), id } }), [picked.url, ...(picked.black ? [picked.black] : [])]);
-    if (got) { setMine(got[0]); setWish(""); }
+    if (got) { setMine(got[0]); setWish(""); toTop(); }
   };
 
   return (
-    <section className="space-y-3 rounded-lg border p-3.5" id="have-it-drawn">
-      <div>
-        <h2 className="text-[0.95rem] font-bold">What should it look like?</h2>
-        <p className="text-sm text-muted-foreground">{choices.length ? `Tap ${choices.length > 1 ? "the one you like" : "it"} to use it or change it.` : look.colors === "sides" ? `He draws two in White. Black to match takes ${SHARDS.drawing} more.` : "The Wizard draws two pictures to pick from."}</p>
+    <section ref={top} className="prism-panel prism-edge scroll-mt-16 space-y-3 rounded-xl border border-transparent p-3 sm:p-4" id="have-it-drawn">
+      <div className="flex items-center gap-3">
+        <img src={choices.length ? faceUrl : cardUrl} alt="The Wizard" className={choices.length ? "h-11 w-11 shrink-0 rounded-full bg-piece-tile object-contain p-0.5" : "h-[4.5rem] w-[4.5rem] shrink-0 rounded-lg"} />
+        <div>
+          <h2 className="font-display text-xl font-bold leading-tight">{busy ? "He's drawing" : choices.length ? (choices.length > 1 ? "Which one do you like?" : "Do you like it?") : "The Wizard draws it"}</h2>
+          <p className="mt-0.5 text-[0.95rem] leading-snug text-muted-foreground">{busy ? "Give him a moment." : choices.length ? "Tap a picture." : look.colors === "sides" ? `You get two in White. Black to match takes ${SHARDS.drawing} more.` : `You get two pictures of your ${called || "piece"}.`}</p>
+        </div>
       </div>
-      {choices.length > 0 && (
+      {busy && (
+        <div className="grid grid-cols-2 gap-2" aria-hidden>
+          {[0, 1].map((i) => <div key={i} className="grid aspect-square animate-pulse place-items-center rounded-md bg-piece-tile motion-reduce:animate-none"><Sparkles className="h-8 w-8 text-white/60" /></div>)}
+        </div>
+      )}
+      {choices.length > 0 && !busy && (
         <div className="grid grid-cols-2 gap-2">
           {choices.map(({ url, black: twin }, i) => (
             <button key={url.slice(0, 160) + i} type="button" aria-pressed={mine === url} onClick={() => setMine(mine === url ? null : url)}
@@ -150,35 +190,52 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
           ))}
         </div>
       )}
-      {picked && (
-        <div className="space-y-2 border-b pb-4">
+      {picked && !busy && (
+        <div className="space-y-2">
           {alone ? (
             <>
-              <Button type="button" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none} onClick={() => void goBlack()}>
-                <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `Draw it in Black for ${SHARDS.drawing} shards`}
+              <Button type="button" className="h-[3.25rem] w-full text-base font-bold" disabled={none} onClick={() => void goBlack()}>
+                <Sparkles /> {none ? SHORT : `Draw it in Black for ${SHARDS.drawing} shards`}
               </Button>
-              <button type="button" className="act mx-auto flex underline underline-offset-4" disabled={busy} onClick={() => void take(picked.url)}>Use this one for both sides</button>
+              <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => void take(picked.url)}>Use this one for both sides</button>
             </>
           ) : (
-            <Button type="button" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy} onClick={() => void take(picked.url, picked.black)}>{picked.black ? "Use these two" : "Use this one"}</Button>
+            <Button type="button" className="h-[3.25rem] w-full text-base font-bold" onClick={() => void take(picked.url, picked.black)}>{picked.black ? "Use these two" : "Use this one"}</Button>
           )}
-          <form onSubmit={(e) => void goChange(e)} className="space-y-2">
-            <Input value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} autoComplete="off" aria-label="What should be different?" placeholder="Give it a red cape" className="h-12 text-base md:text-base" />
-            <Button type="submit" variant="outline" className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || wish.trim().length < 2}>
-              <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `Change it for ${SHARDS.drawing} shards`}
+          <form onSubmit={(e) => void goChange(e)} className="space-y-2 pt-1">
+            <label htmlFor="change-drawing" className="block text-sm font-medium">Almost right? Say what to change.</label>
+            <Input id="change-drawing" value={wish} onChange={(e) => setWish(e.target.value)} maxLength={200} autoComplete="off" placeholder="Give it a red cape" className="h-12 text-base md:text-base" />
+            <Button type="submit" variant="outline" className="h-12 w-full text-[0.95rem] font-semibold" disabled={none || wish.trim().length < 2}>
+              <Sparkles /> {none ? SHORT : `Change it for ${SHARDS.drawing} shards`}
             </Button>
           </form>
         </div>
       )}
-      <form onSubmit={(e) => void go(e)} className="space-y-2">
-        {choices.length > 0 && <p className="text-sm text-muted-foreground">Or have two new ones drawn.</p>}
-        <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" aria-label="What should it look like?" placeholder="A dragon made of glass" className="h-12 text-base md:text-base" />
-        <Looks look={look} onChange={setLook} />
-        <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || text.trim().length < 2}>
-          <Sparkles /> {busy ? "Drawing…" : none ? SHORT : `${made.length ? "Draw two more" : "Draw it"} for ${SHARDS.drawing} shards`}
-        </Button>
-        <ShardsLeft chest={chest} none={none} />
-      </form>
+      {choices.length > 0 && !again && !busy && <button type="button" className="act mx-auto flex underline underline-offset-4" onClick={() => { setMine(null); setAgain(true); }}>Draw two new ones</button>}
+      {(!choices.length || again) && !busy && (
+        <form onSubmit={(e) => { e.preventDefault(); void go(text.trim(), !!question); }} className="space-y-3">
+          <div className="space-y-1.5">
+            <label htmlFor="what-to-draw" className="block text-sm font-medium">What should it look like?</label>
+            <Input id="what-to-draw" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder="A dragon made of glass" className="h-12 text-base md:text-base" />
+          </div>
+          {question ? (
+            <div className="space-y-2" role="group" aria-label={question.q}>
+              <div className="flex items-center gap-2.5" role="status">
+                <img src={faceUrl} alt="The Wizard" className="h-10 w-10 shrink-0 rounded-full bg-piece-tile object-contain p-0.5" />
+                <p className="text-base font-semibold leading-snug">{question.q}</p>
+              </div>
+              <div className="grid gap-2">
+                {question.a.map((a) => <button key={a} type="button" className="pick min-h-12 text-[0.95rem] font-semibold text-foreground" onClick={() => answer(a)}>{a}</button>)}
+              </div>
+              <p className="text-center text-sm text-muted-foreground">Tap one, or say it in the box. Each way takes {SHARDS.drawing} shards.</p>
+            </div>
+          ) : <Looks look={look} onChange={setLook} />}
+          <Button type="submit" variant={question ? "outline" : "default"} className="h-[3.25rem] w-full text-base font-bold" disabled={wait || none || text.trim().length < 2}>
+            <Sparkles /> {thinking ? "Thinking…" : none ? SHORT : question ? "Just draw it" : `Draw it for ${SHARDS.drawing} shards`}
+          </Button>
+        </form>
+      )}
+      {!busy && <ShardsLeft chest={chest} none={none} />}
       {chest && none && <MoreShards chest={chest} />}
       {source && <ArtEditor drawn kind="piece" source={source.white} black={source.black} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>

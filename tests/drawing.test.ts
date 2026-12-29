@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { artUrlForPath, BLACK_ART, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
 import { COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
 import { forCover } from "../src/lib/cover-game.server";
-import { changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
+import { askedFirst, askFirstAbout, changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
 import { clearDrawing, frameBox, lightEdge, sameView, STAND, standView } from "../src/lib/image-edit";
 import { coverPieces, decodePng, type Wardrobe } from "../src/lib/share-image.server";
@@ -44,6 +44,13 @@ test("he knows which piece it is, so \"it\" is the catapult and not a pawn", () 
   expect(known).toContain("clearly different");
   // Without a name, what they asked for says what it is.
   expect(drawingAsk("blue", 0, FIRST_LOOK, { wish: "a frog that hops" }).prompt).toContain('The figure is the piece its maker described like this: "a frog that hops"');
+});
+
+test("his question before he draws has two or three answers to tap, and anything else means he just draws", () => {
+  expect(askedFirst('Sure: {"ask": {"q": " What is Bob? ", "a": ["A stone giant", "A ninja", "A ninja", "An owl", "A robot"]}}')).toEqual({ q: "What is Bob?", a: ["A stone giant", "A ninja", "An owl"] });
+  for (const not of ['{"ask": null}', "", "no idea", '{"ask": {"q": "What?", "a": ["One"]}}', '{"ask": {"q": 3, "a": ["A", "B"]}}', '{"ask": {"q": "", "a": ["A frog", "A bat"]}}', '{"ask": "yes"}']) expect(askedFirst(not)).toBeNull();
+  expect(askFirstAbout("blue", {})).toContain('"none yet"');
+  expect(askFirstAbout("made of glass", { name: "Catapult", wish: "throws my pawns" })).toContain('The piece\'s name: "Catapult"');
 });
 
 test("the piece goes along to him", async () => {
