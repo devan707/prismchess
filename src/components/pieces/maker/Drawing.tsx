@@ -227,7 +227,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
               <div className="grid gap-2">
                 {question.a.map((a) => <button key={a} type="button" className="pick min-h-12 text-[0.95rem] font-semibold text-foreground" onClick={() => answer(a)}>{a}</button>)}
               </div>
-              <p className="text-center text-sm text-muted-foreground">Tap one, or say it in the box. Each way takes {SHARDS.drawing} shards.</p>
+              <p className="text-center text-sm text-muted-foreground">Tap one, or say it in the box. It takes {SHARDS.drawing} shards.</p>
             </div>
           ) : <Looks look={look} onChange={setLook} />}
           <Button type="submit" variant={question ? "outline" : "default"} className="h-[3.25rem] w-full text-base font-bold" disabled={wait || none || text.trim().length < 2}>
