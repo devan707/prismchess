@@ -20,6 +20,7 @@ import {
 } from "../powers";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
 import { counts, movesPer } from "../game-rules";
+import { otherHalf } from "../juggernautPairs";
 import { SIDEWAYS, onFarSide, onPawnStart } from "../board";
 import type { Board } from "../types";
 
@@ -1408,17 +1409,14 @@ export class Position {
     const R = this.R,
       cols = R.cols,
       bd = this.bd;
-    const ok = (q: number) =>
-      bd[q] !== 0 && (bd[q] & 1) === color && R.types[typeOf(bd[q])].special === S_JUGG;
-    if (R.wide) {
-      if (s + cols < R.N && ok(s + cols)) return s + cols;
-      if (s - cols >= 0 && ok(s - cols)) return s - cols;
-    } else {
-      const c = s % cols;
-      if (c + 1 < cols && ok(s + 1)) return s + 1;
-      if (c - 1 >= 0 && ok(s - 1)) return s - 1;
-    }
-    return -1;
+    const step = R.wide ? cols : 1,
+      i = R.wide ? (s / cols) | 0 : s % cols,
+      first = s - i * step;
+    const o = otherHalf(i, R.wide ? R.N / cols : cols, (n) => {
+      const t = bd[first + n * step];
+      return t !== 0 && (t & 1) === color && R.types[typeOf(t)].special === S_JUGG;
+    });
+    return o < 0 ? -1 : first + o * step;
   }
 
   /** Capture bookkeeping for a victim standing on `s` (board still untouched). */
@@ -1541,7 +1539,7 @@ export class Position {
         break;
       case K_DRAGON:
         fell.push(to, bd[to]);
-        this.takeVictim(to, bd[to], false);
+        this.takeVictim(to, bd[to], true);
         this.set(to, 0);
         break;
       case K_SHOOT:
@@ -1694,7 +1692,7 @@ export class Position {
           ])
             if (code) {
               this.bury(sq, code, true);
-              if (types[typeOf(code)].special === S_JUGG && !(code & RAISED) && sq === to) {
+              if (types[typeOf(code)].special === S_JUGG && !(code & RAISED)) {
                 const jp = this.partner(sq, code & 1);
                 if (jp >= 0) this.putCorpse(jp, code & CODE);
               }
@@ -1704,10 +1702,14 @@ export class Position {
               }
             }
         }
+        const halves = [[to, cap], [pTo, pCap]].flatMap(([sq, code]) =>
+          code && types[typeOf(code)].special === S_JUGG ? [this.partner(sq, code & 1)] : [],
+        );
         this.set(from, 0);
         if (p !== from) this.set(p, 0);
         this.set(to, piece & CODE);
         this.set(pTo, q);
+        for (const h of halves) if (h >= 0 && h !== to && h !== pTo) this.set(h, 0);
         // A twin dies with its partner only if it still stands there afterwards.
         if (v1 >= 0 && bd[v1] && (bd[v1] & CODE) === (cap & CODE)) this.set(v1, 0);
         if (v2 >= 0 && bd[v2] && (bd[v2] & CODE) === (pCap & CODE)) this.set(v2, 0);

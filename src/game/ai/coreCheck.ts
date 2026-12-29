@@ -395,10 +395,11 @@ function randomDesign(): Design {
       .split(",")
       .map(Number);
     if (id === "J") {
-      const at: [number, number] = [r, c + 1];
-      if (free.has(`${at[0]},${at[1]}`)) {
-        put("J", color, [r, c]);
-        put("J", color, at);
+      // Now and then several of one side stand side by side, so that their halves can be mixed up.
+      const several = rnd() < 0.4 ? 3 : 1;
+      for (let k = 0; k < several && free.has(`${r},${c + 2 * k}`) && free.has(`${r},${c + 2 * k + 1}`); k++) {
+        put("J", color, [r, c + 2 * k]);
+        put("J", color, [r, c + 2 * k + 1]);
       }
     } else if (id === "E" || id === "V") {
       if (free.has(`${r},${cols - 1 - c}`)) {

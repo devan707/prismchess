@@ -1,6 +1,7 @@
 import type { Board, Color, GameState, Leap, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { SIDEWAYS, cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart, squareEq } from "./board";
 import { counts, movesPer, otherSide } from "./game-rules";
+import { otherHalf } from "./juggernautPairs";
 import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, POWERS, powerPieces,
@@ -173,27 +174,23 @@ function pawnDir(color: Color): number { return color === "w" ? 1 : -1; }
 
 const boardIsWide = (_board: Board) => SIDEWAYS;
 
-/** Juggernaut helpers — a J piece is always one half of an adjacent pair. */
-function juggPerpOffsets(wide: boolean): Offset[] {
-  // Pair members sit side-by-side perpendicular to facing.
-  // wide boards face along the column axis → partners differ by row.
-  return wide ? [{ dr: 1, dc: 0 }, { dr: -1, dc: 0 }] : [{ dr: 0, dc: 1 }, { dr: 0, dc: -1 }];
-}
+/** The other half of the Juggernaut on `sq`. Its halves stand side by side as seen from its front. */
 function findJuggPartner(
   board: Board,
   sq: Square,
   color: Color,
   registry: Record<PieceId, PieceDef>,
 ): Square | null {
+  return juggHalf(board, sq, (t) => t.color === color && registry[t.id]?.special === "juggernaut");
+}
+function juggHalf(board: Board, sq: Square, isHalf: (t: Piece) => boolean): Square | null {
   const wide = boardIsWide(board);
-  for (const o of juggPerpOffsets(wide)) {
-    const r = sq.r + o.dr;
-    const c = sq.c + o.dc;
-    if (!inBoardBounds(board, { r, c })) continue;
-    const t = board[r][c];
-    if (t && t.color === color && registry[t.id]?.special === "juggernaut") return { r, c };
-  }
-  return null;
+  const at = (i: number): Square => (wide ? { r: i, c: sq.c } : { r: sq.r, c: i });
+  const i = otherHalf(wide ? sq.r : sq.c, wide ? board.length : board[0].length, (n) => {
+    const t = board[at(n).r]?.[at(n).c];
+    return !!t && isHalf(t);
+  });
+  return i < 0 ? null : at(i);
 }
 /** True if `attacker` lies in the target's front arc (strictly ahead along facing).
  *  Shared by juggernauts and barricades. */
@@ -1441,11 +1438,15 @@ function killMirrorTwin(b: Board, sq: Square, captured: Piece | null | undefined
 
 /** The other half of a Juggernaut on `b`. */
 function juggHalfAt(b: Board, at: Square, color: Color): Square | null {
-  for (const o of juggPerpOffsets(boardIsWide(b))) {
-    const sq = plus(at, o), t = b[sq.r]?.[sq.c];
-    if (t && t.id === "J" && t.color === color) return sq;
-  }
-  return null;
+  return juggHalf(b, at, (t) => t.id === "J" && t.color === color);
+}
+
+/** Whoever takes one half of a Juggernaut takes the other with it. `before` is the board before the move,
+ *  and a half that something else already stands on is gone. */
+function killJuggHalf(b: Board, before: Board, sq: Square, captured: Piece | null | undefined): void {
+  if (captured?.id !== "J") return;
+  const half = juggHalfAt(before, sq, captured.color), t = half && b[half.r][half.c];
+  if (half && t?.id === "J" && t.color === captured.color) b[half.r][half.c] = null;
 }
 
 /** A shield stays on a piece that turns into another one. */
@@ -1476,6 +1477,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   if (move.kind === "dragonAttack") {
     // Dragon stays; enemy removed.
     b[move.to.r][move.to.c] = null;
+    killJuggHalf(b, board, move.to, move.captured);
     killMirrorTwin(b, move.to, move.captured);
     return b;
   }
@@ -1528,20 +1530,7 @@ function moveOnBoard(board: Board, move: Move): Board {
     for (const { square } of move.blown ?? []) b[square.r][square.c] = null;
     if (move.shapeshiftTo && move.from) b[move.from.r][move.from.c] = { id: move.shapeshiftTo, color: move.piece.color, ...shieldOf(move.piece) };
     // Ranged kill on a juggernaut destroys its partner half too.
-    if (move.captured && move.captured.id === "J") {
-      const wide = boardIsWide(b);
-      const { rows, cols } = rowsCols(b);
-      for (const o of juggPerpOffsets(wide)) {
-        const r = move.to.r + o.dr;
-        const c = move.to.c + o.dc;
-        if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
-        const t = b[r][c];
-        if (t && t.id === "J" && t.color === move.captured.color) {
-          b[r][c] = null;
-          break;
-        }
-      }
-    }
+    killJuggHalf(b, board, move.to, move.captured);
     killMirrorTwin(b, move.to, move.captured);
     return b;
   }
@@ -1575,6 +1564,8 @@ function moveOnBoard(board: Board, move: Move): Board {
     b[move.partnerFrom.r][move.partnerFrom.c] = null;
     b[move.to.r][move.to.c] = { id: move.piece.id, color: move.piece.color };
     b[move.partnerTo.r][move.partnerTo.c] = { id: move.partnerPiece.id, color: move.partnerPiece.color };
+    killJuggHalf(b, board, move.to, move.captured);
+    killJuggHalf(b, board, move.partnerTo, move.partnerCaptured);
     if (move.captured) killMirrorTwin(b, move.to, move.captured);
     if (move.partnerCaptured) killMirrorTwin(b, move.partnerTo, move.partnerCaptured);
     return b;
@@ -1597,17 +1588,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   if (move.kind === "juggShift" || move.kind === "juggCharge" || move.kind === "juggExit") {
     if (!move.from) return b;
     const color = move.piece.color;
-    const wide = boardIsWide(b);
-    const { rows, cols } = rowsCols(b);
-    // Find partner adjacent on perp axis
-    let partner: Square | null = null;
-    for (const o of juggPerpOffsets(wide)) {
-      const r = move.from.r + o.dr;
-      const c = move.from.c + o.dc;
-      if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
-      const t = b[r][c];
-      if (t && t.color === color && t.id === "J") { partner = { r, c }; break; }
-    }
+    const partner = juggHalfAt(board, move.from, color);
     if (!partner) return b;
     // Clear current pair cells.
     b[move.from.r][move.from.c] = null;
@@ -1633,16 +1614,10 @@ function moveOnBoard(board: Board, move: Move): Board {
         b[fr][fc] = null;
         b[pr][pc] = null;
       }
-      // Destroy partners of any trampled juggernauts (they lie on perpendicular cells).
-      const wideB = boardIsWide(b);
+      // Whatever is left of a trampled Juggernaut goes with it.
       for (const tj of trampledJuggs) {
-        for (const o of juggPerpOffsets(wideB)) {
-          const r = tj.sq.r + o.dr;
-          const c = tj.sq.c + o.dc;
-          if (r < 0 || r >= b.length || c < 0 || c >= b[0].length) continue;
-          const t = b[r][c];
-          if (t && t.id === "J" && t.color === tj.color) { b[r][c] = null; break; }
-        }
+        const half = juggHalfAt(board, tj.sq, tj.color);
+        if (half) b[half.r][half.c] = null;
       }
     }
     b[move.to.r][move.to.c] = { id: "J", color };
@@ -1661,20 +1636,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   b[move.to.r][move.to.c] = piece;
   if (move.epCapture) b[move.epCapture.r][move.epCapture.c] = null;
   // Side/rear capture of a juggernaut destroys its partner too.
-  if (move.captured && move.captured.id === "J") {
-    const wide = boardIsWide(b);
-    const { rows, cols } = rowsCols(b);
-    for (const o of juggPerpOffsets(wide)) {
-      const r = takenAt(move).r + o.dr;
-      const c = takenAt(move).c + o.dc;
-      if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
-      const t = b[r][c];
-      if (t && t.id === "J" && t.color === move.captured.color) {
-        b[r][c] = null;
-        break;
-      }
-    }
-  }
+  killJuggHalf(b, board, takenAt(move), move.captured);
   killMirrorTwin(b, takenAt(move), move.captured);
   return b;
 }
@@ -2002,6 +1964,10 @@ function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
       pieceId: move.partnerCaptured.id,
       originalOwner: move.partnerCaptured.color,
     });
+    if (move.partnerCaptured.id === "J") {
+      const part = findJuggPartner(state.board, move.partnerTo, move.partnerCaptured.color, state.registry);
+      if (part) nextCorpses.push({ square: part, pieceId: "J", originalOwner: move.partnerCaptured.color });
+    }
     const twinPart = mirrorTwinAt(state.board, move.partnerTo, move.partnerCaptured);
     if (twinPart) {
       nextCorpses.push({ square: twinPart, pieceId: move.partnerCaptured.id, originalOwner: move.partnerCaptured.color });
