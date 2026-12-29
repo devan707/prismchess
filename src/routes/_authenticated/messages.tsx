@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MessageEmailChoice } from "@/components/MessageEmailChoice";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { listDmThreads } from "@/lib/social.functions";
@@ -74,6 +75,7 @@ function MessagesLayout() {
                   </Link>
                 </li>
               ))}
+              <li><MessageEmailChoice className="px-3 py-4" /></li>
             </ul>
           )}
         </aside>
