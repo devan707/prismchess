@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { GameCover } from "@/components/GameCover";
 import { Sparkles } from "@/components/icons";
+import { MoreShards } from "@/components/levels/MoreShards";
 import { useChest } from "@/components/pieces/maker/Chest";
 import { SHORT, ShardsLeft } from "@/components/pieces/maker/ShardsLeft";
 import { settleLost, usePaidDrawing } from "@/components/pieces/maker/usePaidDrawing";
@@ -59,6 +60,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
         </Button>
         <ShardsLeft chest={chest} none={none} />
       </form>
+      {chest && none && <MoreShards chest={chest} className="max-w-md" />}
       {source && <ArtEditor drawn kind="cover" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </div>
   );

@@ -43,6 +43,7 @@ export function EmojiFinder({ value, onPick, name, description }: {
       </Button>
     </div>
     {paid.note && <p className="text-xs tabular-nums text-muted-foreground">{paid.note}</p>}
+    {paid.more}
     {paid.sheet}
     </div>
   );

@@ -31,6 +31,8 @@ export interface Standing {
   /** Badge ids, oldest first. */
   badges: string[];
   counts: Record<BadgeCount, number>;
+  points: number;
+  level: number;
 }
 
 /** The player's own badges, and how far along they are with the rest. */
@@ -39,12 +41,13 @@ export const getStanding = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<Standing> => {
     const { badgesByPlayer } = await import("@/lib/badges.functions");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [badges, counts] = await Promise.all([
+    const [badges, counts, at] = await Promise.all([
       badgesByPlayer(context.supabase, [context.userId]),
       supabaseAdmin.rpc("badge_counts", { _user: context.userId }),
+      supabaseAdmin.from("player_levels").select("points, level").eq("user_id", context.userId).maybeSingle(),
     ]);
     if (counts.error) throw new Error(counts.error.message);
-    return { badges: badges[context.userId] ?? [], counts: counts.data as Record<BadgeCount, number> };
+    return { badges: badges[context.userId] ?? [], counts: counts.data as Record<BadgeCount, number>, points: at.data?.points ?? 0, level: at.data?.level ?? 1 };
   });
 
 /** Staff thank a player for a bug we fixed. The only badge given by hand. */
