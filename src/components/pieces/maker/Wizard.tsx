@@ -27,7 +27,7 @@ export interface Said {
   ask?: { line: number; part: string; values: string[] };
 }
 
-/** The first thing on a new piece: say what it should be, and the Wizard makes it. */
+/** Under the ways to build it by hand: say what it should be, and the Wizard makes it. */
 export function WizardCard({ ideas, onWish, busy, said }: { ideas: Idea[]; onWish: (text: string) => void; busy: boolean; said: Said | null }) {
   const [text, setText] = useState("");
   const send = (e: FormEvent) => { e.preventDefault(); if (text.trim() && !busy) onWish(text.trim()); };
