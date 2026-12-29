@@ -117,6 +117,8 @@ function PrivacyPage() {
               request you made in the piece builder or a message you sent us.</li>
           <li>To send you news about Prism Chess, only if you asked for it.</li>
           <li>To email you when people play something you shared, if you asked for that.</li>
+          <li>To email you when another player writes to you, if you asked for that. The email
+              says who wrote, not what.</li>
           <li>To send periodic community updates (forum highlights, popular variants) if
               you opted in. We don&rsquo;t commit to a fixed schedule.</li>
           <li>To detect, investigate, and prevent fraud, cheating, and abuse.</li>
