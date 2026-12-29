@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildDefaultDesign } from "../src/game/design";
-import { doubts, gameInWords, lookedOver, pieceInWords, wrongFrom } from "../src/game/wish-check";
+import { doubts, gameInWords, lookedOver, pieceInWords, theySaid, wrongFrom } from "../src/game/wish-check";
 import { MOST_TURNS, remember, sayFrom, talkSoFar, type Turn } from "../src/game/wizard-talk";
 import { checkSpell } from "../src/game/wish";
 import { gameAsAnswer } from "../src/game/game-wish";
@@ -242,5 +242,41 @@ describe("what the round with the new abilities found", () => {
     const lines = async (text: string) => (await makePiece({ text, was }, him([{ lines: [QUEEN, END("Q,R,B,N")] }]).ask, null))!.made.spell!.lines.find((l) => l.k === "change")!.v.into;
     expect(await lines("moves all at once in 3 turns")).toBe("u:abc,u:def");
     expect(await lines("it promotes to the usual pieces")).toBe("Q,R,B,N");
+  });
+});
+
+describe("what the second round with the new abilities found", () => {
+  const RIDE = (many: string) => ({ k: "team", v: { then: "along", who: "P", many } }), bus = { structure: false, lines: spell(QUEEN, RIDE("all")).lines, name: "Bus" }, SHORT = { k: "own", v: { does: "take", far: "1", dir: "orth" } };
+  test("only take one, said to a bus, is how many come along", async () => {
+    const a = him([{ lines: [QUEEN, SHORT, RIDE("all")] }, { lines: [QUEEN, RIDE("one")] }]), got = await makePiece({ text: "make it only take one", was: bus }, a.ask, a.look);
+    expect(a.asked[1]).toContain("it still takes all of them along");
+    expect(got!.made.spell!.lines).toEqual(spell(QUEEN, RIDE("one")).lines);
+    expect(got!.made.spell!.missing).toBeUndefined();
+  });
+  test("and nothing else is", () => {
+    const now = spell(QUEEN, RIDE("all"));
+    for (const wish of ["it can only take 1 square away", "it takes a pawn", "make it faster"]) expect(doubts(wish, now, bus.lines).filter((d) => d.now.includes("along"))).toEqual([]);
+    expect(doubts("make it only take one", spell(QUEEN, RIDE("one")), bus.lines)).toEqual([]);
+    expect(doubts("make it only take one", spell(QUEEN), spell(QUEEN).lines)).toEqual([]);
+  });
+});
+
+describe("what's missing is something they asked for", () => {
+  const NINJAS = "chess with ninjas instead of knights";
+  test("their own words count, also written a little differently", () => {
+    expect(theySaid("strike from the shadows", NINJAS)).toBe(false);
+    for (const [part, said] of [["ninja pieces", NINJAS], ["throws grenades", "it trows granades at people"], ["rests for 4 turns", "it needs four turns"], ["it does that", "x"], ["einfriert", "er soll einfrieren"]]) expect(theySaid(part, said)).toBe(true);
+  });
+  test("ninjas that nobody asked to strike from the shadows", async () => {
+    const wrong = { wrong: [{ wish: "strike from the shadows", now: "it isn't there" }] };
+    const game = { ...(gameAsAnswer(buildDefaultDesign(), "Ninja Chess") as object), parts: [["ninjas instead of knights", "pieces"], ["strike from the shadows", "nothing"]] };
+    const a = him([game], [wrong]), got = await makeGame({ text: NINJAS }, a.ask, a.look);
+    expect(got!.made.missing).toBeUndefined();
+    expect(JSON.stringify(got!.made.answer)).not.toContain("shadows");
+    expect(a.asked).toHaveLength(1);
+    const b = him([game, game], [wrong, wrong]);
+    expect((await makeGame({ text: `${NINJAS}, and they strike from the shadows` }, b.ask, b.look))!.made.missing).toBe("strike from the shadows");
+    const c = him([{ lines: [KING], parts: [["leaps like a cat", "nothing"]] }], [{ wrong: [{ wish: "leaps like a cat", now: "" }] }]);
+    expect((await makePiece({ text: "a slow monk" }, c.ask, c.look))!.made.spell!.missing).toBeUndefined();
   });
 });

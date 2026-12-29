@@ -2,6 +2,7 @@ import { LevelTag } from "@/components/levels/LevelTag";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { LitFace } from "@/components/give/Lit";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/AppShell";
@@ -158,9 +159,7 @@ function UserRow({ user }: { user: { username: string; display_name: string | nu
       params={{ username: user.username }}
       className="flex min-w-0 flex-1 items-center gap-3 hover:underline"
     >
-      <div className="flex h-10 w-10 shrink-0 rounded-full bg-muted items-center justify-center text-lg">
-        <AvatarFace avatar={user.avatar} name={user.username} />
-      </div>
+      <LitFace name={user.username} className="h-10 w-10 text-lg"><AvatarFace avatar={user.avatar} name={user.username} /></LitFace>
       <div className="min-w-0">
         <div className="truncate font-medium">{user.display_name ?? user.username}</div>
         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">

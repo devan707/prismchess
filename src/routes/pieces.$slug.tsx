@@ -3,6 +3,7 @@ import { did } from "@/lib/levels";
 import { signInTo } from "@/lib/redirect-after-auth";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { LitMaker } from "@/components/give/Lit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -131,6 +132,7 @@ function PieceDetail() {
               {piece.author && (
                 <p>
                   by{" "}
+                  <LitMaker author={piece.author} />
                   <Link to="/u/$username" params={{ username: piece.author.username }} className="font-medium text-foreground hover:underline">
                     {piece.author.display_name ?? piece.author.username}
                   </Link>

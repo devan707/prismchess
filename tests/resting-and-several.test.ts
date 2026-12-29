@@ -290,7 +290,7 @@ describe("carrying", () => {
     const def = { ...car(), ...build([...START_WAYS.R, full], false) } as PieceDef;
     expect(def.abilities).toEqual([{ does: "along", reach: "next", every: 1, pieces: ["P"], all: true, near: true }]);
     expect(linesOf(def).lines.at(-1)).toEqual(full);
-    expect(plainLine(full)).toBe("When it moves, a Pawn beside it comes along. It takes all of them, and one with no room gets off on the nearest free square beside it.");
+    expect(plainLine(full)).toBe("When it moves, a Pawn beside it comes along. It brings all of them, and one with no room gets off on the nearest free square beside it.");
     expect(estimatePiecePoints(def)).toBeGreaterThan(estimatePiecePoints(car({}, { options: def.options })));
     expect(sceneFor(def, [...START_WAYS.R, full], START_WAYS.R.length).lit.length).toBe(3);
   });
