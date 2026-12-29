@@ -4,7 +4,7 @@ import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wis
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
-import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, truthful, saysLittle, readerAsk, wrongFrom, type Wrong } from "@/game/wish-check";
+import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, truthful, saysLittle, readerAsk, theirsOnly, theySaid, wrongFrom, type Wrong } from "@/game/wish-check";
 import { blasts, checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -44,11 +44,13 @@ const theirWords = (answer: unknown, wrong: Wrong[]) => {
   const a = answer as { parts?: unknown } | null;
   return a && Array.isArray(a.parts) ? { ...a, parts: a.parts.filter((p) => !(Array.isArray(p) && p[1] === "nothing" && typeof p[0] === "string" && wrong.some((w) => w.now && alike(w.now, p[0]) && !alike(w.wish, p[0])))) } : answer;
 };
-
+/** Everything they said so far. */
+const allSaid = (text: string, past: { you: string }[] = [], fix?: { wish: string }) => [text, fix?.wish ?? "", ...past.map((t) => t.you)].join(" ");
 /** What the second look goes by: with a fix that's both. */
 const both = (text: string, fix?: { wish: string }) => (fix ? `${fix.wish}. That wasn't what they meant, and they say: ${text}` : text);
 
-export async function makePiece({ text, was, past = [], fix }: PieceWish, ask: Ask, look: Look | null): Promise<Made<PieceMade>> {
+export async function makePiece({ text, was, past = [], fix }: PieceWish, askHim: Ask, look: Look | null): Promise<Made<PieceMade>> {
+  const said = allSaid(text, past, fix), ask: Ask = async (p) => theirsOnly(await askHim(p), said);
   const then = past.map((t) => ({ ...t, made: t.made && sayable(t.made.lines) ? { ...t.made, lines: hisWay(t.made.lines) } : undefined }));
   const asHis = (p: PieceNow) => JSON.stringify({ name: p.name, structure: p.structure, lines: hisWay(p.lines), ...(p.fx ? { fx: p.fx } : {}) });
   const wish = `${talkSoFar(then, "piece")}${!fix || !was ? `${was ? `The piece now: ${asHis(was)}\n` : ""}The player's wish: ${JSON.stringify(text)}` : `${fix.before && sayable(fix.before.lines) ? `The piece before: ${asHis(fix.before)}\n` : ""}The player's wish: ${JSON.stringify(fix.wish)}
@@ -78,7 +80,7 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   const kept: Spell & { told?: string } = back || looks || !look ? first : await lookedOver<Spell & { told?: string }>(first, {
     // He says it's done, and nothing changed. It may have been so already, so then the second look decides.
     sure: (s) => { const doubt = doubts(text, s, fix ? [] : was?.lines); return doubt.length || !same(s) || asking(text) ? doubt : claims(answer).slice(0, 1).map((wish) => ({ wish, now: "nothing changed: every line is just as it was" })); },
-    look: async (s) => (saysLittle(both(text, fix)) ? [] : seen(look, "piece", readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }), (w) => !blasts(w.wish, s.lines))),
+    look: async (s) => (saysLittle(both(text, fix)) ? [] : seen(look, "piece", readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }), (w) => theySaid(w.wish, said) && !blasts(w.wish, s.lines))),
     again: async (wrong) => {
       const second = theirWords(await ask(againAsk(wish, answer, pieceInWords(first), wrong)), wrong), spell = read(second);
       // Something of it can't be done with the rest, and it was all there before: then the first one is what he's got.
@@ -98,7 +100,8 @@ export interface GameWish { text: string; was?: { design: Design; name: string; 
 /** The answer is his own, for the page to read again with the pictures. Null when he only answered a question. */
 export interface GameMade { answer: unknown; missing?: string; say?: string }
 
-export async function makeGame({ text, was, past, fix }: GameWish, ask: Ask, look: Look | null): Promise<Made<GameMade>> {
+export async function makeGame({ text, was, past, fix }: GameWish, askHim: Ask, look: Look | null): Promise<Made<GameMade>> {
+  const said = allSaid(text, past, fix), ask: Ask = async (p) => theirsOnly(await askHim(p), said);
   const now = was && JSON.stringify(gameAsAnswer(was.design, was.name, was.about)), others = was && alsoOn(was.design);
   const wish = `${others ? `Also on this board:\n${others}\n` : ""}${talkSoFar(past, "game", 6000)}${now ? `The game now: ${now}\n` : ""}${!fix ? `The player's wish for a game: ${JSON.stringify(text)}` : `You made this game for the player's wish: ${JSON.stringify(fix.wish)}
 That's not what they meant. What they say about it: ${JSON.stringify(text)}
@@ -120,7 +123,7 @@ Find what you got wrong, and send the whole game again, put right.`}`;
   // A short wish leaves the game to him. What he says about it has to be so all the same.
   const found: string[] = [], little = saysLittle(both(text, fix));
   const game = look ? await lookedOver(first, {
-    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) }), (w) => !little || alike(tells(g) ?? "", w.wish)); found.push(...wrong.map((w) => w.wish)); return wrong; },
+    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) }), (w) => (!!tells(g) && alike(tells(g)!, w.wish)) || (!little && theySaid(w.wish, said))); found.push(...wrong.map((w) => w.wish)); return wrong; },
     again: async (wrong) => {
       if (!tries) return null;
       const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);

@@ -6,6 +6,7 @@ import { HiddenNote } from "@/components/HiddenNote";
 import { Heart, Send, Trash2, X } from "@/components/icons";
 import { NameBadges } from "@/components/badges/BadgePicture";
 import { LevelTag } from "@/components/levels/LevelTag";
+import { LitFace } from "@/components/give/Lit";
 import { AvatarFace } from "@/components/profile/AvatarFace";
 import { StayInTouchLine } from "@/components/prompts/StayInTouch";
 import { useStayInTouch } from "@/components/prompts/useStayInTouch";
@@ -263,9 +264,9 @@ function One({ c, under, page, fresh, answers, onHeart, onAnswer, onDelete }: {
   const small = "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground";
   return (
     <article id={`c-${c.id}`} aria-label={`${under ? "Reply" : "Comment"} by ${name}`} className={cn("flex gap-2.5 rounded-lg pt-2", fresh && "animate-in fade-in slide-in-from-top-1 duration-500 motion-reduce:animate-none")}>
-      <span aria-hidden className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted", under ? "h-7 w-7 text-xs" : "h-9 w-9 text-sm")}>
+      <LitFace name={visitor ? null : c.author?.username} className={under ? "h-7 w-7 text-xs" : "h-9 w-9 text-sm"}>
         <AvatarFace avatar={c.author?.avatar} name={c.author ? name : null} />
-      </span>
+      </LitFace>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {c.author && !visitor
