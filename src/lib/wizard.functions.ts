@@ -43,11 +43,15 @@ ${partsWords('"lines", "look", "draw", "fx", "name"')}
 ${ASK_WORDS}
 ${SAY_WORDS}, or "lines": [] when there's no piece yet
 Rules:
+- "own", "path" and abilities are for characters. "block", "carry", "flip", "boost", "stand" and "fall" are only for structures: a character that swaps places is "team" "swap", one that protects others is "guard".
 - Leave a word out of "v" to keep its usual value. Use only the values listed.
 - Do exactly what they asked and add no ability they didn't ask for, also not in place of one that no sentence can do. If they don't say how it moves, make it move like a King.
-- "does" is "both" unless they say it only moves or only takes. "Moves 2 squares", "only moves 2 spaces" and "2 square distance" are exactly 2, "x2", and never 1. "Up to 2 squares" is "2".
+- "does" is "both" unless they say it can't take, or only takes. "Can only move forward 1" is about where it goes, so it's still "both". "Moves 2 squares", "only moves 2 spaces" and "2 square distance" are exactly 2, "x2", and never 1. "Up to 2 squares" is "2". What walks, flies or goes through pieces has "jump" "yes", and goes farther than 1.
 - Strong abilities rest: every 3 to 10 turns, or once a game, unless they say how often. One that's only changed keeps how often it works.
 - "Upon capture", "when capturing" and "after it captures" are when it takes a piece. "When captured" is when it's taken.
+- What blows up on the spot is "attack" "self". A grenade, bomb or rocket it throws or shoots is "attack" "blast", and it stays alive itself.
+- A wish about something it does already changes that sentence, and adds no second one. When it leaves a Knight behind and they write "put 4 pawns all around it", it leaves 4 Pawns instead.
+- "Anything", "surprise me" or "something cool" is up to you: add one fitting ability, and it's done by "lines".
 - What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". "It demotes to a pawn upon capture" is {"k":"change","v":{"when":"cap","who":"self","into":"P"}}. The piece it took changes, "who" is "taken", only when they say so, or when it infects or converts.
 - To bring back, revive or resurrect is "from" "lost". To summon, spawn or build is "from" "new".
 - Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares with "dir" "N,S,NE,NW,SE,SW". All eight ways would change nothing.
@@ -61,7 +65,7 @@ Rules:
 - "who", "into" and "what" name pieces only by the ids above, never by a picture. A piece that isn't there, such as "a car" when nobody made one here, can't be named: that part is done by "nothing".
 - "Every 3 turns it can move like a queen" is one more "own" line, {"far":"any","dir":"all","when":"3"}, beside the lines for how it always moves.
 - At most ${MAX_ABILITIES} abilities. "own" and "path" lines never count, except one that rests. When a new one doesn't fit beside those it has, keep what it has, and the new one is done by "nothing". Never drop one that they didn't ask you to drop.
-- No sentence can: put or leave different pieces at once, follow a rule that holds only on one half of the board, send an enemy to a row or square of its choice, copy what the opponent just did, move only every other turn, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
+- No sentence can: put or leave different pieces at once, follow a rule that holds only on one half of the board, send an enemy to a row or square of its choice, copy what the opponent just did, move only every other turn, go on forever, bounce off the edge or go in a spiral, vanish, be safe from everything, turn into a King, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
 - A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
 - What hits from where it stands always has a "shot" that suits it, such as "dagger" for a ninja, or "none" when it punches, bites or stings.
 - They want a new look but don't say which: pick one that suits the piece.

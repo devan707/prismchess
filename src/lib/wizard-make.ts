@@ -4,7 +4,7 @@ import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wis
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
-import { againAsk, doubts, gameInWords, keepOwn, lookedOver, pieceInWords, reader, saysLittle, readerAsk, wrongFrom } from "@/game/wish-check";
+import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, saysLittle, readerAsk, wrongFrom, type Wrong } from "@/game/wish-check";
 import { blasts, checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -31,6 +31,17 @@ const idle = (answer: unknown) => { const p = (answer as { parts?: unknown } | n
 const claims = (answer: unknown) => { const p = (answer as { parts?: unknown } | null)?.parts; return Array.isArray(p) ? p.flatMap((x) => (Array.isArray(x) && x[1] === "lines" && typeof x[0] === "string" ? [x[0].slice(0, 120)] : [])) : []; };
 /** The effects and the picture, by name. */
 const showsIn = (s: Spell) => [...Object.entries(s.fx ?? {}).map(([p, v]) => `${p} ${v}`), ...(s.draw ?? s.look ? [`a picture of ${s.draw ?? s.look}`] : [])].join(", ");
+
+/** Looks once, and has what that finds looked over before anybody acts on it. */
+const seen = async (look: Look, what: "piece" | "game", asked: string, fits: (w: Wrong) => boolean = () => true) => {
+  const wrong = wrongFrom(await look(reader(what), asked)).filter(fits);
+  return wrong.length ? fairOnes(await look(judge(what), judgeAsk(asked, wrong)).catch(() => null), wrong) : wrong;
+};
+/** His second answer without the parts that he only took over from what was found: nobody wished for those. */
+const theirWords = (answer: unknown, wrong: Wrong[]) => {
+  const a = answer as { parts?: unknown } | null;
+  return a && Array.isArray(a.parts) ? { ...a, parts: a.parts.filter((p) => !(Array.isArray(p) && p[1] === "nothing" && typeof p[0] === "string" && wrong.some((w) => w.now && alike(w.now, p[0]) && !alike(w.wish, p[0])))) } : answer;
+};
 
 /** What the second look goes by: with a fix that's both. */
 const both = (text: string, fix?: { wish: string }) => (fix ? `${fix.wish}. That wasn't what they meant, and they say: ${text}` : text);
@@ -60,15 +71,16 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   const parts = (answer as { parts?: unknown }).parts, looks = same(first) && !first.missing && !!(first.fx || first.look || first.draw) && Array.isArray(parts) && parts.length > 0 && parts.every((p) => Array.isArray(p) && /^(fx|look|draw|name)$/.test(String(p[1])));
   const kept: Spell & { told?: string } = back || looks || !look ? first : await lookedOver<Spell & { told?: string }>(first, {
     // He says it's done, and nothing changed. It may have been so already, so then the second look decides.
-    sure: (s) => { const seen = doubts(text, s, fix ? [] : was?.lines); return seen.length || !same(s) || asking(text) ? seen : claims(answer).slice(0, 1).map((wish) => ({ wish, now: "nothing changed: every line is just as it was" })); },
-    look: async (s) => (saysLittle(both(text, fix)) ? [] : wrongFrom(await look(reader("piece"), readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }))).filter((w) => !blasts(w.wish, s.lines))),
+    sure: (s) => { const doubt = doubts(text, s, fix ? [] : was?.lines); return doubt.length || !same(s) || asking(text) ? doubt : claims(answer).slice(0, 1).map((wish) => ({ wish, now: "nothing changed: every line is just as it was" })); },
+    look: async (s) => (saysLittle(both(text, fix)) ? [] : seen(look, "piece", readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }), (w) => !blasts(w.wish, s.lines))),
     again: async (wrong) => {
-      const second = await ask(againAsk(wish, answer, pieceInWords(first), wrong)), spell = read(second);
+      const second = theirWords(await ask(againAsk(wish, answer, pieceInWords(first), wrong)), wrong), spell = read(second);
       return spell && { ...spell, told: sayFrom(second) };
     },
   });
   // What he said about a first try that's gone doesn't count.
-  const { told, ...spell } = "told" in kept ? kept : { ...kept, told: say };
+  const { told, ...made } = "told" in kept ? kept : { ...kept, told: say };
+  const spell = was && !fix && !back ? putBack(text, made, was.lines) : made;
   // Nothing changed, so it costs nothing. Also when he says that it can't be done.
   return { made: { spell, ...(told ? { say: told } : {}) }, free: nothing({ ...spell, missing: undefined }) };
 }
@@ -96,10 +108,10 @@ Find what you got wrong, and send the whole game again, put right.`}`;
   if (typeof read === "string") return null;
   const first: GameSpell & { answer: unknown } = { ...read, answer };
   const game = look && !saysLittle(both(text, fix)) ? await lookedOver(first, {
-    look: async (g) => wrongFrom(await look(reader("game"), readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing }))),
+    look: async (g) => seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing })),
     again: async (wrong) => {
       if (!tries) return null;
-      const second = await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), got = checkGame(second, was?.design);
+      const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);
       return typeof got === "string" ? null : { ...got, answer: second };
     },
   }) : first;

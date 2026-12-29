@@ -15,7 +15,8 @@ const him = (answers: unknown[], looks: unknown[] = []) => {
   const asked: string[] = [], looked: string[] = [];
   return { asked, looked,
     ask: async (p: string) => { asked.push(p); const a = answers.shift(); if (a instanceof Error) throw a; return a; },
-    look: async (_: string, p: string) => { looked.push(p); const a = looks.shift() ?? { wrong: [] }; if (a instanceof Error) throw a; return a; } };
+    // Whoever goes over what was found agrees with it here.
+    look: async (rules: string, p: string) => { if (rules.includes("complaints")) return null; looked.push(p); const a = looks.shift() ?? { wrong: [] }; if (a instanceof Error) throw a; return a; } };
 };
 
 describe("he looks at what he made", () => {
@@ -68,7 +69,7 @@ describe("he looks at what he made", () => {
     expect(doubts("teleport anywhere", less, was.lines)).toMatchObject(gone);
     expect(doubts("teleport anywhere instead", less, was.lines)).toEqual([]);
     const a = him([{ lines: [KING, PORT] }, { lines: [KING, PORT] }]);
-    expect((await makePiece({ text: "teleport anywhere", was }, a.ask, a.look))!.made.spell!.missing).toMatch(/puts down a new Pawn/);
+    expect((await makePiece({ text: "teleport anywhere", was }, a.ask, a.look))!.made.spell!).toMatchObject({ lines: [{ k: "own" }, { k: "magic" }, { k: "place" }], missing: undefined });
   });
   test("only a look or a sound isn't looked over, and the second look is told what it shows", async () => {
     const was = { name: "K", structure: false, lines: spell(KING).lines };
@@ -103,7 +104,7 @@ describe("he looks at what he made", () => {
     const words = gameInWords(buildDefaultDesign());
     expect(words).toContain("R N B Q K B N R / P P P P P P P P. Black: the same");
     expect(words).toContain("checkmate");
-    expect(pieceInWords(spell({ k: "path", v: {}, steps: [{ dir: "diag", far: 3 }, { dir: "turn", far: 1 }] }))).toContain("Step by step: 3 diagonally, then 1 a quarter turn to the side");
+    expect(pieceInWords(spell({ k: "path", v: {}, steps: [{ dir: "diag", far: 3 }, { dir: "turn", far: 1 }] }))).toBe("In one move it goes 3 diagonally, then 1 on the other diagonal, over anything in between.");
   });
   test("lookedOver keeps what he said himself", async () => {
     expect(await lookedOver({ missing: "dice" }, { look: async () => [{ wish: "cards", now: "" }], again: async () => null })).toEqual({ missing: "dice, cards" });
@@ -258,5 +259,47 @@ describe("what the second round with the new abilities found", () => {
     for (const wish of ["it can only take 1 square away", "it takes a pawn", "make it faster"]) expect(doubts(wish, now, bus.lines).filter((d) => d.now.includes("along"))).toEqual([]);
     expect(doubts("make it only take one", spell(QUEEN, RIDE("one")), bus.lines)).toEqual([]);
     expect(doubts("make it only take one", spell(QUEEN), spell(QUEEN).lines)).toEqual([]);
+  });
+});
+
+describe("what 100 new wishes found", () => {
+  test("steps in the words of a wish", () => {
+    const path = (steps: unknown[], v = {}) => pieceInWords(spell({ k: "path", v, steps }));
+    expect(path([{ dir: "diag", far: 1 }, { dir: "half", far: 1 }], { between: "block" })).toBe("In one move it goes 1 diagonally, then 1 straight, and pieces in the way block it.");
+    expect(path([{ dir: "orth", far: 1 }, { dir: "half", far: "any" }], { between: "block", does: "move" })).toBe("In one move it goes 1 straight, then any distance diagonally, and pieces in the way block it, but it can't capture that way.");
+    expect(pieceInWords(spell(KING, { k: "path", v: {}, steps: [{ dir: "all", far: 2 }, { dir: "all", far: 2 }] }))).toMatch(/^In one move it goes 2 in any direction, then 2 in any direction, over anything in between\. It goes 1 square in any direction\.$/);
+  });
+  test("what was found is looked over before he spoils a good piece", async () => {
+    const DEMOTE = { k: "change", v: { when: "cap", who: "self", into: "P" } };
+    let asks = 0;
+    const got = await makePiece({ text: "upon capture: demote to regular pawn" }, async () => (asks++, { lines: [QUEEN, DEMOTE] }), async (rules) => (rules.includes("complaints") ? { fair: [] } : { wrong: [{ wish: "upon capture", now: "when it takes a piece" }] }));
+    expect(asks).toBe(1);
+    expect(got!.made.spell!.missing).toBeUndefined();
+    // Only the fair one counts.
+    const seen: string[] = [];
+    await makePiece({ text: "a red queen that jumps far" }, async (p) => (seen.push(p), { lines: [KING] }), async (rules) => (rules.includes("complaints") ? { fair: ["2"] } : { wrong: [{ wish: "red", now: "white" }, { wish: "jumps far", now: "goes 1 square" }] }));
+    expect(seen[1]).toContain("jumps far");
+    expect(seen[1]).not.toContain('- "red"');
+  });
+  test("a complaint isn't part of the wish", async () => {
+    const a = him([{ lines: [KING] }, { lines: [QUEEN], parts: [["moves far", "lines"], ["it only goes 1 square", "nothing"]] }], [{ wrong: [{ wish: "moves far", now: "it only goes 1 square" }] }]);
+    expect((await makePiece({ text: "a king that moves far" }, a.ask, a.look))!.made.spell!.missing).toBeUndefined();
+  });
+  test("a character that swaps places or protects says so in its own way", () => {
+    expect(spell(KING, { k: "carry", v: { who: "mine", far: "anywhere", often: "1" } }).lines[1]).toMatchObject({ k: "team", v: { then: "swap", where: "anywhere", often: "1" } });
+    expect(spell(KING, { k: "boost", v: { gain: "shot", who: "mine" } }).lines[1]).toMatchObject({ k: "guard", v: { who: "mine", gain: "shot" } });
+    expect(checkSpell({ structure: true, lines: [{ k: "carry", v: { who: "mine" } }] })!.lines[0].k).toBe("carry");
+  });
+  test("turning into nothing isn't turning into a Queen, and nobody turns into a King", () => {
+    expect(spell(KING, { k: "change", v: { when: "turn", who: "self", into: "" } }).lines).toHaveLength(1);
+    expect(spell(KING, { k: "change", v: { when: "end", who: "self", into: "K" } })).toMatchObject({ missing: "turning into a King", lines: [{ k: "own" }] });
+  });
+  test("an ability nobody gave away comes back, and the new one waits", async () => {
+    const SHOT = { k: "attack", v: { when: "turn", hit: "one", far: "1-2" } }, FREEZE = { k: "magic", v: { does: "freeze" } }, TOWER = { k: "place", v: { when: "cap", what: "X" } }, BLOCK = { k: "guard", v: { gain: "front" } };
+    const was = { structure: false, lines: spell(KING, SHOT, FREEZE).lines, name: "Archer" };
+    const a = him([{ lines: [KING, SHOT, TOWER, BLOCK] }, { lines: [KING, SHOT, TOWER, BLOCK] }]), got = (await makePiece({ text: "builds a tower when it takes and is safe from the front", was }, a.ask, a.look))!.made.spell!;
+    expect(got.lines.map((l) => l.k)).toEqual(["own", "attack", "place", "magic"]);
+    expect(got.missing).toContain("a fourth ability");
+    expect(got.missing).not.toContain("freezes");
   });
 });
