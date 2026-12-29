@@ -124,3 +124,10 @@ test("castling that needs both to have stayed is gone once the piece has moved",
   expect(tooLate(next, m.to, 0)).toBe(true);
   expect(powerMovesFrom({ ...next, turn: "w" }, m.to, 0)).toEqual([]);
 });
+
+test("with nothing open the board shows how a piece moves, and a jump has something to jump over", () => {
+  const pawn = [line("own", { does: "move", dir: "fwd" }), line("change", { when: "end", into: "Q" })];
+  expect(sceneFor(made(pawn), pawn, null).marks.length).toBeGreaterThan(0);
+  const hop = [line("own", { far: "x2", jump: "need" })];
+  expect(sceneFor(made(hop), hop, 0).marks.length).toBeGreaterThan(0);
+});

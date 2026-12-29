@@ -80,7 +80,9 @@ const powerMarks = (moves: Move[]): Scene["marks"] => moves.flatMap((m) =>
 /** What the small board on top shows: the sentence that's open, or else the first ability, or the moves. */
 export function sceneFor(def: PieceDef, lines: Line[], open: number | null): Scene {
   const scene = oneSentence(def, lines, open);
-  if (open !== null || def.immobile || !scene.from) return scene;
+  if (open !== null || def.immobile) return scene;
+  // What came of an ability says nothing about how the piece moves, and that's what they look for first.
+  if (!scene.from) return oneSentence(def, lines.filter(isWay), null);
   // Nothing is open, so the board shows the whole piece: where it goes as well as what it can do.
   const taken = new Set(scene.marks.map((m) => at(m.square)));
   const goes = { ...def, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined } as PieceDef;
