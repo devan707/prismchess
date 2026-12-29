@@ -418,6 +418,7 @@ export class Rules {
   readonly adj8: Int16Array[] = [];
   /** The same squares in the order the rulebook goes round them, for what a blast hits. */
   readonly splash: Int16Array[] = [];
+  /** Whether it matters who fell where. */
   readonly hasNecro: boolean;
   readonly hasPower: boolean;
   /** Whether lost pieces count for something: a power can bring them back. */
@@ -547,6 +548,7 @@ export class Rules {
     const some = (f: (p: PowerType) => boolean) => this.types.some((t) => t.powers.some((p) => p && f(p)));
     this.hasPower = some((p) => p.kind !== K_VOLLEY && p.kind !== K_AGAIN && p.kind !== K_DASH);
     this.hasReturn = some((p) => p.kind === K_PRETURN);
+    if (some((p) => !!p.p.fell)) this.hasNecro = true;
     this.counts = some((p) => !!this.turns || p.fresh !== 0 || !!p.p.times || p.p.every !== 1 || p.p.when === "before" || p.kind === K_PFREEZE || p.kind === K_PSHIELD);
     this.hasBreaks = this.types.some((t) => t.breaks > 0);
     this.hasBoost = this.types.some((t) => t.boosts.length > 0);
@@ -2042,11 +2044,22 @@ export class Position {
         if (rest) this.mark(from, piece);
         this.set(to, this.fresh(codeOf(aux & 63, us) | RAISED));
         break;
-      case K_PRETURN:
-        this.push(12, us, aux & 63);
-        this.addLost(us, aux & 63, -1);
-        this.set(to, this.fresh(codeOf(aux & 63, us) | RAISED));
+      case K_PRETURN: {
+        const t = aux & 63, p = T.powers[mvUse(m)]!.p;
+        if (p.fell) this.raise(to);
+        else {
+          const side = p.whose === "foes" || (p.whose === "both" && this.lost[us * 64 + t] <= 0) ? us ^ 1 : us;
+          this.push(12, side, t);
+          this.addLost(side, t, -1);
+          if (R.hasNecro) {
+            const code = codeOf(t, side), i = this.pool[(side ^ 1) * R.zCode + code] > 0 ? (side ^ 1) * R.zCode + code : side * R.zCode + code;
+            this.push(6, i, 0);
+            this.pool[i]--;
+          }
+        }
+        this.set(to, this.fresh(codeOf(t, us) | RAISED));
         break;
+      }
       case K_PSUMMON: {
         const power = T.powers[mvUse(m)]!,
           comes = this.fresh(codeOf(aux & 63, us) | (power.p.gifts ? 0 : RAISED));
@@ -2165,14 +2178,7 @@ export class Position {
       }
       case K_RAISE: {
         const cp = this.corpse[to];
-        const i = ((cp & 1) ^ 1) * R.zCode + cp;
-        this.push(6, i, 0);
-        this.pool[i]--;
-        if (R.hasReturn && this.lost[(cp & 1) * 64 + typeOf(cp)] > 0) {
-          this.push(12, cp & 1, typeOf(cp));
-          this.addLost(cp & 1, typeOf(cp), -1);
-        }
-        this.putCorpse(to, 0);
+        this.raise(to);
         this.set(to, this.fresh(codeOf(typeOf(cp), us) | RAISED));
         break;
       }
@@ -3285,6 +3291,17 @@ export class Position {
       (this.R.wide ? ((a / cols) | 0) === ((b / cols) | 0) : a % cols === b % cols)
     );
   }
+  /** The last one that fell on `s` gets up: it isn't lost any more, and nobody lies there. */
+  private raise(s: number): void {
+    const cp = this.corpse[s], i = ((cp & 1) ^ 1) * this.R.zCode + cp;
+    this.push(6, i, 0);
+    this.pool[i]--;
+    if (this.R.hasReturn && this.lost[(cp & 1) * 64 + typeOf(cp)] > 0) {
+      this.push(12, cp & 1, typeOf(cp));
+      this.addLost(cp & 1, typeOf(cp), -1);
+    }
+    this.putCorpse(s, 0);
+  }
   private raisable(s: number): boolean {
     const cp = this.corpse[s];
     if (!cp || this.bd[s]) return false;
@@ -3564,10 +3581,18 @@ export class Position {
       }
       return n;
     }
+    if (power.p.fell) {
+      for (let j = 0; j < reach.length; j++) {
+        const q = reach[j], cp = this.corpse[q], type = typeOf(cp), whose = power.p.whose;
+        if (!cp || bd[q] || !power.ok[type] || (whose !== "both" && ((cp & 1) === us) === (whose === "foes")) || this.pool[((cp & 1) ^ 1) * R.zCode + cp] <= 0) continue;
+        if (!(this.walks(R.types[type]) && R.farSide(q, us))) out[n++] = mk(s, q, kind, type | tag);
+      }
+      return n;
+    }
     for (const type of power.types) {
       // A maker can allow more than anyone could look through.
       if (n + reach.length > out.length) return n;
-      if (kind === K_PRETURN && this.lost[us * 64 + type] <= 0) continue;
+      if (kind === K_PRETURN && (power.p.whose === "foes" || this.lost[us * 64 + type] <= 0) && (!power.p.whose || this.lost[(us ^ 1) * 64 + type] <= 0)) continue;
       const walks = this.walks(R.types[type]),
         squares = power.ring ? this.placesOf(s, code, power) : reach;
       for (let j = 0; j < squares.length; j++) {

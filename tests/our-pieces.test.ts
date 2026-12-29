@@ -119,6 +119,56 @@ test("nobody can hide a King behind another piece from it", () => {
   expect(allLegalMoves(black).every((m) => m.piece.id === "K" && m.to.c !== 2)).toBe(true);
 });
 
+test("bringing back what fell, from either side, does what our Necromancer does", () => {
+  const caller = made("u:Caller", [line("own"), line("place", { from: "any", at: "fell", what: "", far: "next", often: "1" })]);
+  let seed = 5, raised = 0, turned = 0;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = <T,>(of: T[]) => of[Math.floor(rnd() * of.length)];
+  for (let i = 0; i < 50; i++) {
+    const put: [string, "w" | "b", number, number][] = [["K", "w", 0, 4], ["K", "b", 7, 4]];
+    for (let r = 1; r < 7; r++) for (let c = 0; c < 8; c++) if (!(r === 3 && c === 3) && rnd() < 0.5) put.push([any(["N", "B", "R", "Q", "A", "P", "D"]), rnd() < 0.5 ? "b" : "w", r, c]);
+    // The same game with ours and with a player's, a few takes long.
+    let ours = game([["M", "w", 3, 3], ...put]), theirs = game([["u:Caller", "w", 3, 3], ...put], [caller]);
+    const same = (m: { from: unknown; to: unknown; promotion?: string }) => JSON.stringify([m.from, m.to, m.promotion]);
+    for (let ply = 0; ply < 14; ply++) {
+      const up = (s: GameState) => legalMovesFrom({ ...s, turn: "w" }, { r: 3, c: 3 }).filter((m) => m.kind === "necroRaise" || m.kind === "powerReturn");
+      // A piece that never moves is left lying by ours, and so is a Pawn that would come back on its last row by a player's.
+      const say = (s: GameState) => up(s).filter((m) => !(m.resurrectPieceId === "P" && m.to.r === 7)).map((m) => `${m.to.r}${m.to.c}${m.resurrectPieceId}${m.resurrectOriginalOwner === "b" ? "b" : ""}`).sort();
+      if (ours.board[3][3]?.id === "M" && theirs.board[3][3]?.id === "u:Caller") expect(say(theirs)).toEqual(say(ours));
+      const lift = ours.turn === "w" && rnd() < 0.7 ? any(up(ours)) : undefined;
+      if (lift) {
+        const its = up(theirs).find((m) => same(m) === same(lift))!;
+        ours = applyMove(ours, lift); theirs = applyMove(theirs, its);
+        const [a, b] = [ours, theirs].map((s) => s.board[lift.to.r][lift.to.c]!);
+        expect(b).toEqual(a);
+        expect([theirs.corpses, theirs.captured]).toEqual([ours.corpses, ours.captured]);
+        raised++;
+        if (a.undead) turned++;
+        continue;
+      }
+      const takes = allLegalMoves(ours).filter((m) => m.from && m.piece.id !== "M" && m.captured && m.captured.id !== "M"), m = any(takes.length ? takes : allLegalMoves(ours).filter((x) => x.from && x.piece.id !== "M" && !x.kind));
+      const twin = m && legalMovesFrom(theirs, m.from!).find((x) => same(x) === same(m) && x.kind === m.kind);
+      if (!m || !twin) break;
+      ours = applyMove(ours, m); theirs = applyMove(theirs, twin);
+    }
+  }
+  expect([raised > 10, turned > 5]).toEqual([true, true]);
+  expect(pieceLines(caller)!.join(" ")).toContain("it can bring back a piece that either side has lost, next to it. It comes back on your side. It comes back on the square where it fell, when that's empty.");
+});
+
+test("a lost enemy can come back on any free square too, and only once", () => {
+  const thief = made("u:Thief", [line("own"), line("place", { when: "cap", from: "theirs", what: "", far: "next", often: "1" })]);
+  const s = game([["K", "w", 0, 0], ["K", "b", 7, 7], ["u:Thief", "w", 3, 3], ["N", "b", 4, 3], ["R", "w", 1, 1]], [thief]);
+  const mid = applyMove(s, legalMovesFrom(s, { r: 3, c: 3 }).find((m) => m.captured)!);
+  // What it just took is one of the lost ones by then.
+  expect(mid.turn).toBe("w");
+  const back = legalMovesFrom(mid, { r: 4, c: 3 }).filter((m) => m.kind === "powerReturn");
+  expect(back).toHaveLength(8);
+  const after = applyMove(mid, back[0]);
+  expect(after.board[back[0].to.r][back[0].to.c]).toEqual({ id: "N", color: "w", raisedOnce: true, undead: true });
+  expect(after.captured).toEqual({ w: [], b: [] });
+  expect(waysFrom(thief.options!)).toEqual([line("own")]);
+});
+
 const TWIN = line("team", { then: "mirror", life: "one" });
 const mirrored = (id: string, color: "w" | "b", r: number, c: number): [string, "w" | "b", number, number][] => [[id, color, r, c], [id, color, r, 7 - c]];
 

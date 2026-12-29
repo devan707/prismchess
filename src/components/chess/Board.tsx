@@ -16,7 +16,7 @@ import { FILES, findRoyals } from "@/game/board";
 import { facesOf, wayOf, WAYS } from "@/game/facing";
 import { lookAt } from "@/game/look";
 import { armorOf, crackedOf, inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
-import { abilitiesOf, isAction, POWERS, type Action } from "@/game/powers";
+import { abilitiesOf, bringsFrom, canBeBrought, isAction, powerPieces, POWERS, raises, type Action } from "@/game/powers";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
@@ -274,14 +274,15 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const checkColor = inCheck(state, state.turn) ? state.turn : null;
   const checkSquares = checkColor ? findRoyals(state, checkColor) : [];
 
-  // Spirit View: when the human's Necromancer is selected, expose a map of
+  // Spirit View: when the human's Necromancer, or another piece that brings others back where they fell, is selected, expose a map of
   // corpses keyed by "r,c" → most-recent corpse to render as a ghost overlay.
   const selectedPiece = selected ? state.board[selected.r][selected.c] : null;
   const selectedDef = selectedPiece ? state.registry[selectedPiece.id] : null;
   const necromancerSelected =
     !!selectedPiece &&
     selectedPiece.color === humanColor &&
-    selectedDef?.special === "necromancer";
+    raises(selectedDef ?? undefined);
+  const lifts = abilitiesOf(selectedDef ?? undefined).find((p) => p.does === "return" && p.fell);
   type GhostInfo = {
     id: string;
     color: "w" | "b";
@@ -303,7 +304,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
       const cdef = state.registry[corp.pieceId];
       if (!cdef) continue;
       if (cdef.special === "juggernaut" || cdef.special === "portal") continue;
-      if (cdef.immobile) continue;
+      if (lifts ? !canBeBrought(cdef) || !bringsFrom(lifts, humanColor, corp.originalOwner) || (lifts.pieces?.length && !powerPieces(selectedDef!, lifts)!.includes(corp.pieceId)) : cdef.immobile) continue;
       const occupied = !!state.board[corp.square.r][corp.square.c];
       ghostMap.set(key, {
         id: corp.pieceId,

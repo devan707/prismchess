@@ -5,7 +5,7 @@
 import { broad, cellsOf, shapeOf, sizeOf, tall } from "./big";
 import { compileOption } from "./customMovement";
 import { legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "./moves";
-import { abilitiesOf, everyWay, isAction, isSteady, MAX_RANGE, SELF, TOOK, turnOlder, type Power } from "./powers";
+import { abilitiesOf, everyWay, isAction, isSteady, MAX_RANGE, reaches, SELF, TOOK, turnOlder, type Power } from "./powers";
 import { applyMove, initialStateFromDesign } from "./rules";
 import { build, isAbility, isWay, powerFrom, type Line } from "./sentences";
 import { MAX_SIDE } from "./squares";
@@ -76,6 +76,14 @@ const named = (p: Power | undefined, me: PieceId, or: PieceId) => {
   return id === SELF ? me : (id ?? or);
 };
 
+/** A lost piece for one that brings them back, and where it fell when that matters. */
+function fallen(p: Power, id: PieceId, at: Square, put: Put[]): Partial<GameState> {
+  const color: Color = p.whose === "foes" || p.whose === "both" ? "b" : "w", all: Square[] = [];
+  for (let r = 6; r >= 0; r--) for (let c = 0; c < 7; c++) if (reaches(p, [at], r, c) && !put.some(([, , y, x]) => y === r && x === c)) all.push({ r, c });
+  const near = all.sort((a, b) => Math.hypot(a.r - at.r - 0.6, a.c - at.c - 0.5) - Math.hypot(b.r - at.r - 0.6, b.c - at.c - 0.5))[0], lost = [{ id, color } as Piece];
+  return { captured: color === "b" ? { w: lost, b: [] } : { w: [], b: lost }, ...(p.fell && near ? { corpses: [{ square: near, pieceId: id, originalOwner: color }] } : {}) };
+}
+
 /** Where the pieces stand to try this one out: things to take, and friends for what needs them. */
 export function tryState(def: PieceDef): GameState {
   const me = def.id, list = abilitiesOf(def), put: Put[] = [];
@@ -112,7 +120,8 @@ export function tryState(def: PieceDef): GameState {
   if (foe) put.push([foe.pieces?.[0] ?? "B", "b", 2, 4]);
   const back = has("return");
   const state = start(def, put);
-  return back ? { ...state, captured: { ...state.captured, w: [{ id: named(back, me, "Q"), color: "w" }, { id: "P", color: "w" }] } } : state;
+  return !back ? state : back.whose || back.fell ? { ...state, ...fallen(back, named(back, me, "Q"), ME, put) }
+    : { ...state, captured: { ...state.captured, w: [{ id: named(back, me, "Q"), color: "w" }, { id: "P", color: "w" }] } };
 }
 
 export interface Scene {
@@ -216,7 +225,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
     }
     case "place": {
       if (l.v.when === "hit") return played([[me, "w", 3, 3], ["R", "b", 5, 3], ["P", "b", 2, 1]], { r: 5, c: 3 }, (m) => near(m.to, { r: 3, c: 3 }), "b") ?? moving();
-      return using(basic, p!.does === "return" ? { captured: { w: [{ id: named(p, me, "Q"), color: "w" }], b: [] } } : {});
+      return using(basic, p!.does === "return" ? fallen(p!, named(p, me, "Q"), ME, basic) : {});
     }
     case "magic": {
       const who = named(p, me, "R");

@@ -3,7 +3,7 @@ import { joinBodies } from "./big";
 import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
 import { allLegalMoves, applyMoveToState, hasGone, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
 import { buildRegistry } from "./pieces";
-import { abilitiesOf, freshPiece, lostPieces } from "./powers";
+import { abilitiesOf, freshPiece, hasRaising, lostPieces } from "./powers";
 import { crowned, ruledWinner, rulesAtStart, type RuledEnd } from "./game-rules";
 import { bareBoard } from "./squares";
 import { isStandardChess } from "./standard";
@@ -108,7 +108,7 @@ export function positionKey(s: GameState): string {
   const { board, registry, history } = s;
   const rights: string[] = [];
   const corpses =
-    s.corpses.length && (s.startingPieceIds ?? []).some((id) => registry[id]?.special === "necromancer")
+    s.corpses.length && (hasRaising(registry) || (s.startingPieceIds ?? []).some((id) => registry[id]?.special === "necromancer"))
       ? s.corpses.map((x) => `${x.square.r},${x.square.c}${x.originalOwner}${x.pieceId}`).sort()
       : [];
 

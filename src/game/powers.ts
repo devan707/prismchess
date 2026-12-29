@@ -70,8 +70,10 @@ export interface Power {
   /** Castle: also out of danger, and through it. */
   bold?: true;
   /** Swap, throw and boost: pieces of both sides, or only the other side's. A boost for the piece itself
-   *  and nobody else is "self". */
+   *  and nobody else is "self". Return: a piece that the other side lost, or that either side did. Left out: your own. */
   whose?: "both" | "foes" | "self";
+  /** Return: only on the square where that piece fell, and only the last one that fell there, as with a Necromancer. */
+  fell?: true;
   /** Swap: the player's own King can trade places too, as with a Portal. */
   kings?: true;
   /** Throw: the other way round. The first piece in a line, up to so far away, comes right beside it. */
@@ -392,6 +394,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
   switch (p.does) {
     case "dash": return (p.every > 1 || p.every === 0 || !!p.times) && p.every < MAX_EVERY && !p.when && !names && goodWays(p.options) ? p : undefined;
     case "summon": return p.pieces && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
+    case "return": return p.whose !== "self" && (p.fell === undefined || p.fell === true) ? p : undefined;
     case "become":
     case "grow": return names && !p.when ? p : undefined;
     case "leave": return names && !p.when && (!p.each || aroundPlaces(p.dir)) ? p : undefined;
@@ -613,3 +616,14 @@ export function readyLine(piece: Piece, def: PieceDef | undefined): string | nul
 /** The lost pieces of a side that a power can bring back, one entry for each piece. */
 export const lostPieces = (state: Pick<GameState, "captured">, color: Color): Piece[] =>
   [...state.captured.w, ...state.captured.b].filter((p) => p.color === color && !p.raisedOnce);
+/** Whether it brings back what this side lost, for a piece of `own`. */
+export const bringsFrom = (p: Power, own: Color, lost: Color): boolean => p.whose === "both" || (lost === own) !== (p.whose === "foes");
+/** Whether a piece brings others back on the squares where they fell. */
+export const raises = (def: PieceDef | undefined): boolean => def?.special === "necromancer" || abilitiesOf(def).some((p) => p.does === "return" && p.fell);
+const raising = new WeakMap<object, boolean>();
+/** Whether anything in this game does, so that it matters who fell where. */
+export const hasRaising = (registry: Record<PieceId, PieceDef>): boolean => {
+  let on = raising.get(registry);
+  if (on === undefined) raising.set(registry, (on = Object.values(registry).some((d) => abilitiesOf(d).some((p) => p.does === "return" && p.fell))));
+  return on;
+};

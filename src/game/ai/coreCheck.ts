@@ -301,6 +301,7 @@ function anyAbility(some: PieceId[]): Power {
     if (rnd() < 0.6) p.max = (p.min ?? 1) + pick([0, 1, 3]);
   }
   if (does === "summon" && rnd() < 0.5) p.gifts = true;
+  if (does === "return" && rnd() < 0.7) Object.assign(p, pick([{}, { whose: "foes" }, { whose: "both" }]), rnd() < 0.6 ? { fell: true } : {});
   if ((does === "summon" || does === "leave") && rnd() < 0.5) Object.assign(p, { each: true, dir: pick(["orth", "diag", "all", "fwd", "N,E", "SW,W,NE"]) });
   if (does === "dash") {
     const from = BASE_PIECES.flatMap((x) => x.options ?? []).filter((o) => o.condition === "none");

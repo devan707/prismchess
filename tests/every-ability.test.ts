@@ -57,7 +57,7 @@ function anyValue(l: Line, part: string): string | undefined {
 }
 function anyLine(k: Exclude<Line["k"], "path" | "kept">, set: Line["v"] = {}): Line {
   let l = line(k, set);
-  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "", life: "" })) {
+  for (const part of Object.keys({ ...KIND[k].start, dir: "", who: "", where: "", reach: "", whose: "", turns: "", sides: "", many: "", room: "", kings: "", spot: "", life: "", at: "" })) {
     if (part in set || rnd() < 0.35) continue;
     const v = anyValue(l, part);
     if (v !== undefined) l = setPart(l, part, v);
@@ -75,7 +75,7 @@ const EVERY: [name: string, make: () => Line][] = [
   ...["wide", "long", "square"].map((size): [string, () => Line] => [`is ${size}`, () => line("body", { size })]),
   ...ABILITY_KINDS.flatMap((k): [string, () => Line][] => {
     const { first } = KIND[k], start = line(k);
-    if (k === "place") return [["new", { from: "new" }], ["several", { from: "new", far: "each" }], ["lost", { from: "lost" }], ["left", { when: "hit" }], ["left, several", { when: "hit", far: "each" }]].map(([n, v]) => [`place ${n}`, () => anyLine(k, v as Line["v"])]);
+    if (k === "place") return [["new", { from: "new" }], ["several", { from: "new", far: "each" }], ["lost", { from: "lost" }], ["where it fell", { from: pick(["any", "theirs", "any", "lost"]), at: "fell" }], ["left", { when: "hit" }], ["left, several", { when: "hit", far: "each" }]].map(([n, v]) => [`place ${n}`, () => anyLine(k, v as Line["v"])]);
     if (k === "team") return [...(partOf(start, first)!.options ?? []).map((o): [string, () => Line] => [`team ${o.label}`, () => anyLine(k, { then: o.value })]), ["team Carry", () => anyLine(k, { then: "along", who: pick(["", "", "P", "P,N"]), many: "all" })], ["team Get off", () => anyLine(k, { then: "along", who: pick(["", "", "P"]), room: "near" })]];
     const by = partOf(start, first)?.options ? first : "when";
     return (partOf(start, by)?.options ?? []).filter((o) => !o.more).map((o) => [`${k} ${o.label}`, () => anyLine(k, { [by]: o.value })]);

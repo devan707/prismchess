@@ -340,12 +340,15 @@ export function abilityInWords(p: Power, fixed = false): string[] {
   if (p.does === "throw")
     return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
   const { verb, any, after, note } = POWERS[(p as Action).does];
-  const what = p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece")
+  const lostBy = p.does === "return" && p.whose ? ` that ${p.whose === "both" ? "either" : "the other"} side has lost` : "";
+  const what = lostBy ? `${some ?? "a piece"}${lostBy},` : p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece")
     : p.all ? (some ? some.replace(/^an? /, "every ").replace(/\ban? /g, "") : p.does === "shield" ? "itself and all your pieces" : "every enemy") : picksPieces((p as Action).does) && some ? some : any;
   const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && (p.each ? aroundWords(p.dir) : reachOf(p)), after].filter(Boolean).join(" ")}.`];
   if (p.all) out.push("It works on all of them in reach at once.");
   if (p.kings) out.push("Its own King can trade places too.");
   if (p.each) out.push("They come all at once, wherever there's room.");
+  if (lostBy) out.push("It comes back on your side.");
+  if (p.fell) out.push("It comes back on the square where it fell, when that's empty.");
   if (note) out.push(p.turns ? note.replace(/two turns/i, (x) => { const n = `${["one", "two", "three", "four", "five", "six"][p.turns! - 1]} turn${p.turns === 1 ? "" : "s"}`; return x[0] === "T" ? START_CASE(n) : n; }) : note);
   if (p.gifts) out.push(p.pieces?.length === 1 && p.pieces[0] === SELF ? "The copy can do the same." : "It comes with its own abilities.");
   else if (p.pieces?.includes(SELF) && POWERS[(p as Action).does].brings) out.push("The copy has no power of its own.");

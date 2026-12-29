@@ -46,7 +46,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot", "life"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot", "life", "at"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -253,6 +253,10 @@ function aroundIn(t: string): Line["v"] | undefined {
   if (!said && !/\baround|beside|next to\b/.test(t)) return undefined;
   return { far: "each", dir: count === 8 ? "all" : count === 4 && said === "all" ? "orth" : (said ?? (count === 2 ? "side" : count > 4 ? "all" : "orth")) };
 }
+/** Whose lost piece it brings back. */
+const lostBy = (t: string) => (/\b(?:either (?:side|player)|both (?:sides|players)|any (?:side|dead|fallen|taken|captured|lost)|friend or (?:foe|enemy)|enem(?:y|ies) or (?:friends?|allies|ally)|friends? or enem(?:y|ies)|like (?:the |a )?necromancer)\b/.test(t) ? "any"
+  : /\b(?:enem(?:y|ies)|enemy's|opponents?|opponent's|foes?|their|other side|other side's|it (?:took|has taken|captured|killed|has killed)|you(?:'ve| have)? (?:took|taken|captured|killed))\b/.test(t) ? "theirs" : "lost");
+const WHERE_FELL = /\b(?:where (?:it|they|he|she) (?:last )?(?:fell|died|(?:was|were|got) (?:taken|captured|killed|lost))|(?:on|to|at) (?:the|its|their) (?:square|spot|place|grave)s? (?:it|they|where|of death)|where (?:the|that) (?:\w+ )?(?:fell|died)|on (?:its|their|the) graves?|like (?:the |a )?necromancer)\b/;
 /** Twins that fall together. */
 const ONE_LIFE = /\bshares? (?:one|a|the same|their) (?:life|soul)\b|\b(?:both|the other(?: one)?|its twin|the twin) (?:also |too )?(?:dies?|die|falls?|(?:is|are|gets?) (?:also )?(?:taken|captured|killed|gone|lost|removed))\b|\b(?:die|fall|are taken|are captured) together\b|\blike (?:the |a )?(?:twin towers?|shadow knights?)\b/;
 /** It takes all of them, and not only the first: "tramples everything in its way". */
@@ -362,7 +366,7 @@ function abilityIn(said: string): Line | null {
   if (/\b(teleports?|warps?|blinks?|vanish(es)?|appears?|pops? up|flies anywhere)\b/.test(t)) return line("magic", { does: "port", when, far: reachIn(t, "anywhere"), often: every("5") });
   if (/\b(to|on|onto|join(s)?) (my|your|our|its) (side|team|army)\b|\b(converts?|hypnoti[sz]es?|charms?|recruits?|mind control|steals?|possess(es)?|tames?)\b/.test(t))
     return when === "cap" ? line("change", { when: "cap", who: "taken", into: "" }) : line("magic", { does: "turn", who, far: reachIn(t, "near"), often: often ?? "0" });
-  if (/\b(brings? .*back|revives?|resurrects?|raises?|returns?)\b/.test(t)) return line("place", { from: "lost", when, what: who, far: reachIn(t, "next"), often: every("0") });
+  if (/\b(brings? .*back|revives?|resurrects?|raises?|reanimates?|returns?)\b/.test(t)) return line("place", { from: lostBy(t), ...(WHERE_FELL.test(t) ? { at: "fell" } : {}), when, what: pick.filter((id) => !(id === "M" && /\blike (?:the |a )?necromancer\b/.test(t))).join(","), far: reachIn(t, "next"), often: every("0") });
   const infect = /\b(bites?|infects?|zombif|makes? more|multipl|turns? (what|whatever|the piece|a piece|pieces|enemies|anything) .*into (another|a|an|more))\b/.test(t);
   if (infect && /\b(tak(es|en)|captur|bites?|infects?|eats?|kills?|into)\b/.test(t)) return line("change", { when: "cap", who: "taken", into: pick[0] ?? SELF });
   if (/\b(turns?|transforms?|changes?|becomes?|morphs?|evolves?|shape\s?shifts?|promotes?|demotes?)\b/.test(t)) {

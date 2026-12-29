@@ -1,4 +1,4 @@
-import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
+import type { Board, Color, Corpse, GameState, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { SIDEWAYS, cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart, squareEq } from "./board";
 import { bodyAt, cellsOf, firstOf, FOE, FREE, GATE, goBig, goesOut, inBody, isFirst, isTrain, OFF, ranOver, ringOf, shapeOf, sideBetween, sizeOf, STOP, swings, wentBy } from "./big";
 import { counts, movesPer, otherSide } from "./game-rules";
@@ -8,7 +8,7 @@ import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, fireDirs, goesOn, MAX_ABILITIES, POWERS, powerPieces,
   reaches, readyAt, rested, SELF, SHIELDED_FOR, sidesOf, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
-  hasGain, sharesLife, swapsKing,
+  bringsFrom, hasGain, sharesLife, swapsKing,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -1759,7 +1759,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   }
   if (move.kind === "powerReturn" || move.kind === "powerSummon") {
     // The piece with the power stays where it is.
-    for (const { r, c } of [move.to, ...(move.more ?? [])]) b[r][c] = { id: move.resurrectPieceId!, color: move.piece.color, ...(move.gifted ? {} : { raisedOnce: true }) };
+    for (const { r, c } of [move.to, ...(move.more ?? [])]) b[r][c] = { id: move.resurrectPieceId!, color: move.piece.color, ...(move.gifted ? {} : { raisedOnce: true }), ...(move.resurrectOriginalOwner ? { undead: true } : {}) };
     return b;
   }
   if (move.kind === "bite") {
@@ -2153,6 +2153,8 @@ function abilityNext(state: GameState, m: Move, board: Board): number | undefine
   if (!p || p.id !== m.piece.id || p.color !== m.piece.color || p.raisedOnce || p.frozen) return undefined;
   // What it just did counts, so a first move it still had is over.
   const next: GameState = { ...state, board, history: [...state.history, m] };
+  // What it just took is lost by now, for one that brings pieces back.
+  if (list.some((a) => a.does === "return" && a.when)) Object.assign(next, { captured: lostAfter(state, m), corpses: fallenAfter(state, m) });
   if (went && crossesAura(next, m)) return undefined;
   if (on !== undefined) return usesFrom(next, at, on).length ? on : undefined;
   if (m.kind === "powerFire" && list[m.ability ?? 0]?.when === "before")
@@ -2183,72 +2185,59 @@ function anyLegalMove(state: GameState): boolean {
   return safeDrops(state).length > 0;
 }
 
-function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
-  const board = applyMoveToBoard(state.board, move);
-  const use = hasWaiting(state) ? followUp(state, move, board) : undefined;
-  const whole = use === undefined && endsTurn(state, move);
-  // With more than one move in a turn, a check ends it: nobody takes a king with the second one.
-  const goesOnTurn = whole && !lastMove && (state.left ?? 1) > 1 && !inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, move] }, otherSide(state.turn));
-  const flipTurn = whole && !goesOnTurn;
-  if (hasWaiting(state)) countTurn(state, move, board, flipTurn);
-  const reserves = {
-    w: { ...state.reserves.w },
-    b: { ...state.reserves.b },
-  };
-  if (move.kind === "drop" && move.dropPieceId) {
-    reserves[move.piece.color][move.dropPieceId] = Math.max(0, (reserves[move.piece.color][move.dropPieceId] ?? 0) - 1);
+/** What each side has taken once this move is made, less what it brought back. */
+function lostAfter(state: GameState, move: Move): GameState["captured"] {
+  if (!(move.captured || move.partnerCaptured || move.kind === "resurrect" || move.kind === "necroRaise" || move.kind === "powerReturn" || move.juggTrampled || move.blown)) return state.captured;
+  const w = [...state.captured.w];
+  const b = [...state.captured.b];
+  const targetPool = state.turn === "w" ? w : b;
+  // For juggCharge/juggShift, `captured` is also the first entry in juggTrampled — don't double-count.
+  if (move.captured && move.kind !== "juggCharge" && move.kind !== "juggShift") {
+    for (const { square, piece } of takenBy(move)) {
+      targetPool.push(piece);
+      if (piece.id === "J") targetPool.push({ id: "J", color: piece.color });
+      // Mirrored twins die in pairs (Shadow Knight, Twin Tower).
+      if ((piece.id === "E" || piece.id === "V") && mirrorTwinAt(state.board, square, piece)) targetPool.push({ id: piece.id, color: piece.color });
+    }
   }
-  let captured = state.captured;
-  if (move.captured || move.partnerCaptured || move.kind === "resurrect" || move.kind === "necroRaise" || move.kind === "powerReturn" || move.juggTrampled || move.blown) {
-    const w = [...state.captured.w];
-    const b = [...state.captured.b];
-    const targetPool = state.turn === "w" ? w : b;
-    // For juggCharge/juggShift, `captured` is also the first entry in juggTrampled — don't double-count.
-    if (move.captured && move.kind !== "juggCharge" && move.kind !== "juggShift") {
-      for (const { square, piece } of takenBy(move)) {
-        targetPool.push(piece);
-        if (piece.id === "J") targetPool.push({ id: "J", color: piece.color });
-        // Mirrored twins die in pairs (Shadow Knight, Twin Tower).
-        if ((piece.id === "E" || piece.id === "V") && mirrorTwinAt(state.board, square, piece)) targetPool.push({ id: piece.id, color: piece.color });
-      }
+  if (move.partnerCaptured) {
+    targetPool.push(move.partnerCaptured);
+    if ((move.partnerCaptured.id === "E" || move.partnerCaptured.id === "V") &&
+        move.partnerTo && mirrorTwinAt(state.board, move.partnerTo, move.partnerCaptured)) {
+      targetPool.push({ id: move.partnerCaptured.id, color: move.partnerCaptured.color });
     }
-    if (move.partnerCaptured) {
-      targetPool.push(move.partnerCaptured);
-      if ((move.partnerCaptured.id === "E" || move.partnerCaptured.id === "V") &&
-          move.partnerTo && mirrorTwinAt(state.board, move.partnerTo, move.partnerCaptured)) {
-        targetPool.push({ id: move.partnerCaptured.id, color: move.partnerCaptured.color });
-      }
-    }
-    if (move.juggTrampled) {
-      for (const p of move.juggTrampled) {
-        targetPool.push(p);
-        if (p.id === "J") targetPool.push({ id: "J", color: p.color });
-      }
-    }
-    if (move.kind === "resurrect" && move.resurrectPieceId) {
-      const friendly = state.turn === "w" ? b : w;
-      const idx = friendly.findIndex((p) => p.id === move.resurrectPieceId);
-      if (idx >= 0) friendly.splice(idx, 1);
-    }
-    // necroRaise consumes one matching piece from the graveyard (the pool
-    // belonging to the opposite color of the victim's original owner).
-    if (move.kind === "necroRaise" && move.resurrectPieceId) {
-      const owner = move.resurrectOriginalOwner;
-      if (owner) {
-        const pool = owner === "w" ? b : w; // captor pool
-        dropLost(pool, move.resurrectPieceId, owner);
-      }
-    }
-    // What goes in a blast counts for the other side of each piece, its own included.
-    for (const { piece } of move.blown ?? []) if (isFirst(piece)) (piece.color === "w" ? b : w).push(piece);
-    if (move.kind === "powerReturn") {
-      const own = move.piece.color;
-      if (!dropLost(own === "w" ? b : w, move.resurrectPieceId!, own, true)) dropLost(own === "w" ? w : b, move.resurrectPieceId!, own, true);
-    }
-    captured = { w, b };
   }
-  if (state.rules?.keep)
-    for (const p of handTaken(state, move)) reserves[state.turn][p.id] = (reserves[state.turn][p.id] ?? 0) + 1;
+  if (move.juggTrampled) {
+    for (const p of move.juggTrampled) {
+      targetPool.push(p);
+      if (p.id === "J") targetPool.push({ id: "J", color: p.color });
+    }
+  }
+  if (move.kind === "resurrect" && move.resurrectPieceId) {
+    const friendly = state.turn === "w" ? b : w;
+    const idx = friendly.findIndex((p) => p.id === move.resurrectPieceId);
+    if (idx >= 0) friendly.splice(idx, 1);
+  }
+  // necroRaise consumes one matching piece from the graveyard (the pool
+  // belonging to the opposite color of the victim's original owner).
+  if (move.kind === "necroRaise" && move.resurrectPieceId) {
+    const owner = move.resurrectOriginalOwner;
+    if (owner) {
+      const pool = owner === "w" ? b : w; // captor pool
+      dropLost(pool, move.resurrectPieceId, owner);
+    }
+  }
+  // What goes in a blast counts for the other side of each piece, its own included.
+  for (const { piece } of move.blown ?? []) if (isFirst(piece)) (piece.color === "w" ? b : w).push(piece);
+  if (move.kind === "powerReturn") {
+    const own = move.resurrectOriginalOwner ?? move.piece.color;
+    if (raisesThere(state, move)) dropLost(own === "w" ? b : w, move.resurrectPieceId!, own);
+    else if (!dropLost(own === "w" ? b : w, move.resurrectPieceId!, own, true)) dropLost(own === "w" ? w : b, move.resurrectPieceId!, own, true);
+  }
+  return { w, b };
+}
+/** Who lies where once this move is made. */
+function fallenAfter(state: GameState, move: Move): Corpse[] {
   // Corpse tracking: only pieces ACTUALLY captured by this move become
   // corpses. (Earlier diff-based tracking incorrectly added "corpses" for
   // pieces that merely moved away from a square.)
@@ -2310,11 +2299,33 @@ function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
   }
   // necroRaise: the target square is no longer a corpse square — clear ALL
   // corpses there so it cannot be raised from again.
-  if (move.kind === "necroRaise") {
+  if (raisesThere(state, move)) {
     nextCorpses = nextCorpses.filter(
       (cp) => !(cp.square.r === move.to.r && cp.square.c === move.to.c),
     );
   }
+  return nextCorpses;
+}
+
+function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
+  const board = applyMoveToBoard(state.board, move);
+  const use = hasWaiting(state) ? followUp(state, move, board) : undefined;
+  const whole = use === undefined && endsTurn(state, move);
+  // With more than one move in a turn, a check ends it: nobody takes a king with the second one.
+  const goesOnTurn = whole && !lastMove && (state.left ?? 1) > 1 && !inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, move] }, otherSide(state.turn));
+  const flipTurn = whole && !goesOnTurn;
+  if (hasWaiting(state)) countTurn(state, move, board, flipTurn);
+  const reserves = {
+    w: { ...state.reserves.w },
+    b: { ...state.reserves.b },
+  };
+  if (move.kind === "drop" && move.dropPieceId) {
+    reserves[move.piece.color][move.dropPieceId] = Math.max(0, (reserves[move.piece.color][move.dropPieceId] ?? 0) - 1);
+  }
+  const captured = lostAfter(state, move);
+  if (state.rules?.keep)
+    for (const p of handTaken(state, move)) reserves[state.turn][p.id] = (reserves[state.turn][p.id] ?? 0) + 1;
+  const nextCorpses = fallenAfter(state, move);
   // King's Hand makes two king-steps per turn. The first move keeps the
   // turn with the same player; the second (or a handPass) flips it. End-of-
   // turn effects (prism aura sweep, enPassant clearing) only run when the
@@ -2527,6 +2538,16 @@ function allowed(state: GameState, moves: Move[]): Move[] {
   });
 }
 
+/** The last piece that fell on each square. Those below it stay where they are. */
+function lastFallen(state: GameState): Corpse[] {
+  const last = new Map<number, Corpse>();
+  for (const x of state.corpses ?? []) last.set(x.square.r * 100 + x.square.c, x);
+  return [...last.values()];
+}
+/** Whether this move brings a piece back where it fell. */
+const raisesThere = (state: GameState, m: Move): boolean =>
+  m.kind === "necroRaise" || (m.kind === "powerReturn" && !!abilitiesOf(state.registry[m.piece.id])[m.ability ?? 0]?.fell);
+
 /** Everything one ability of a piece could be used for, without looking at the own king's safety. */
 function usesFrom(state: GameState, from: Square, i: number): Move[] {
   const { board, registry } = state;
@@ -2548,7 +2569,18 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
   const named = powerPieces(def, power);
   if (on === "itself")
     return [...new Set(named)].filter((id) => id !== piece.id && canBeBrought(registry[id]) && !stuck(id, from)).map((id) => ({ ...base, to: from, promotion: id }));
-  const ids = !brings ? [] : [...new Set(does === "return" ? lostPieces(state, turn).map((p) => p.id) : named)]
+  if (does === "return" && power.fell) {
+    const out: Move[] = [], body = bodyAt(board, from);
+    for (const { square: to, pieceId: id, originalOwner: owner } of lastFallen(state)) {
+      if (board[to.r][to.c] !== null || !reaches(power, body, to.r, to.c) || !bringsFrom(power, turn, owner)) continue;
+      if (!canBeBrought(registry[id]) || (named && !named.includes(id)) || stuck(id, to)) continue;
+      if (!state.captured[owner === "w" ? "b" : "w"].some((p) => p.id === id && p.color === owner)) continue;
+      out.push({ ...base, to: { ...to }, resurrectPieceId: id, ...(owner === turn ? {} : { resurrectOriginalOwner: owner }) });
+    }
+    return out;
+  }
+  const other: Color = turn === "w" ? "b" : "w", mine = does === "return" && power.whose !== "foes" ? lostPieces(state, turn).map((p) => p.id) : [];
+  const ids = !brings ? [] : [...new Set(does === "return" ? [...mine, ...(power.whose ? lostPieces(state, other).map((p) => p.id) : [])] : named)]
     .filter((id) => canBeBrought(registry[id]) && (!named || named.includes(id)));
   if (brings && !ids.length) return [];
   if (power.each && does === "summon") {
@@ -2584,7 +2616,7 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
         if (!stuck(piece.id, to)) out.push({ ...base, to });
         return;
       }
-      for (const id of ids) if (!stuck(id, to)) out.push({ ...base, to, resurrectPieceId: id, ...(power.gifts ? { gifted: true as const } : {}) });
+      for (const id of ids) if (!stuck(id, to)) out.push({ ...base, to, resurrectPieceId: id, ...(power.gifts ? { gifted: true as const } : {}), ...(does === "return" && !mine.includes(id) ? { resurrectOriginalOwner: other } : {}) });
     }),
   );
   // Magic on all of them is one move: to the first of them, with the others in `also`.

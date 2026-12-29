@@ -54,7 +54,7 @@ Rules:
 - A wish about something it does already changes that sentence, and adds no second one. When it leaves a Knight behind and they write "put 4 pawns all around it", it leaves 4 Pawns instead.
 - "Anything", "surprise me" or "something cool" is up to you: add one fitting ability, and it's done by "lines".
 - What demotes, promotes, transforms or shapeshifts is the piece itself: "who" is "self". "It demotes to a pawn upon capture" is {"k":"change","v":{"when":"cap","who":"self","into":"P"}}. The piece it took changes, "who" is "taken", only when they say so, or when it infects or converts.
-- To bring back, revive or resurrect is "from" "lost". To summon, spawn or build is "from" "new".
+- To bring back, revive or resurrect is "from" "lost" for their own pieces, "theirs" for one that the other side lost, and "any" for both. On the square where it fell or died is "at" "fell". What the Necromancer does is "any" with "at" "fell". To summon, spawn or build is "from" "new".
 - Several "own" lines together say things one can't: "no sideways for the 2-square move" is one line of 1 square any way, and one of exactly 2 squares with "dir" "N,S,NE,NW,SE,SW". All eight ways would change nothing.
 - "It moves 3 times, 2 squares each" is one path with 3 steps: {"k":"path","v":{"does":"both","when":"any"},"steps":[{"dir":"all","far":2},{"dir":"all","far":2},{"dir":"all","far":2}]}.
 - "Any piece" to become or to put down is ${ANY_PIECE}. "Any normal piece except a queen" is R,B,N,P.

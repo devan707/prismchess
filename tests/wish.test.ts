@@ -247,3 +247,12 @@ test("two that share one life, in a player's words", () => {
   expect(life("A rook with a twin that mirrors its moves")).toMatchObject({ then: "mirror" });
   expect(life("A rook with a twin that mirrors its moves")!.life).toBeUndefined();
 });
+
+test("whose lost piece comes back, and where, in a player's words", () => {
+  const back = (t: string) => { const v = readWish(t)?.lines.find((l) => l.k === "place")?.v; return v && [v.from, v.at ?? "free", v.what].join(" ").trim(); };
+  expect(back("A witch that raises a fallen enemy next to it on the square where it died")).toBe("theirs fell");
+  expect(back("A priest that brings back my queen, once a game")).toBe("lost free Q");
+  expect(back("A shaman that revives any fallen piece, yours or theirs")).toBe("any free");
+  expect(back("A lich that moves like a king and raises the dead like a Necromancer")).toBe("any fell");
+  expect(back("A healer that resurrects friends where they fell")).toBe("lost fell");
+});
