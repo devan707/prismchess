@@ -14,10 +14,10 @@ const urlOf = (name: SoundName) => urls[`../assets/sfx/${name}.mp3`];
 const buffers = new Map<SoundName, AudioBuffer>();
 const asked = new Set<SoundName>();
 /** Waiting or playing, so an undo can call them off. */
-const active = new Set<{ stop: () => void; startsAt: number }>();
+const active = new Set<{ stop: () => void; startsAt: number; name?: SoundName; g?: GainNode }>();
 /** The same sound twice in this time is one event drawn on two boards. */
 const SAME = 0.08;
-const lastAt = new Map<SoundName, number>();
+const lastAt = new Map<string, number>();
 let out: GainNode | null = null;
 
 function output(a: AudioContext): GainNode {
@@ -76,8 +76,8 @@ function tone(
   keep(osc, t0);
 }
 
-function keep(source: AudioScheduledSourceNode, startsAt: number) {
-  const entry = { stop: () => source.stop(), startsAt };
+function keep(source: AudioScheduledSourceNode, startsAt: number, name?: SoundName, g?: GainNode) {
+  const entry = { stop: () => source.stop(), startsAt, name, g };
   active.add(entry);
   source.onended = () => active.delete(entry);
 }
@@ -118,8 +118,9 @@ function voice(name: SoundName): SoundName | null {
   return TONES[name] ? name : null;
 }
 
-/** Plays one sound, `delay` milliseconds from now. */
-function play(name: SoundName, delay = 0) {
+/** Plays one sound, `delay` milliseconds from now. `higher` is how many times the speed, for a
+ *  higher note of the same sound. */
+function play(name: SoundName, delay = 0, higher = 1) {
   if (!soundPrefs().effects.on) return;
   load([name]);
   const a = audio();
@@ -132,7 +133,7 @@ function play(name: SoundName, delay = 0) {
       .resume()
       .then(() => {
         const late = performance.now() - asked;
-        if (a.state === "running" && late < 200) play(name, Math.max(0, delay - late));
+        if (a.state === "running" && late < 200) play(name, Math.max(0, delay - late), higher);
       })
       .catch(() => {});
     return;
@@ -140,9 +141,10 @@ function play(name: SoundName, delay = 0) {
   const real = voice(name);
   if (!real) return;
   const at = a.currentTime + delay / 1000;
-  const before = lastAt.get(real);
+  const note = `${real} ${higher}`;
+  const before = lastAt.get(note);
   if (before !== undefined && Math.abs(at - before) < SAME) return;
-  lastAt.set(real, at);
+  lastAt.set(note, at);
   const { level } = SOUNDS[real];
   const buffer = buffers.get(real);
   if (!buffer) {
@@ -154,10 +156,37 @@ function play(name: SoundName, delay = 0) {
   const source = a.createBufferSource();
   const g = a.createGain();
   source.buffer = buffer;
+  source.playbackRate.value = higher;
   g.gain.value = level;
   source.connect(g).connect(output(a));
   source.start(at);
-  keep(source, at);
+  keep(source, at, real, g);
+}
+
+/** Waits until these can be heard, for something that starts together with its sound. Not when
+ *  nothing would be heard anyway: the sound is off, or the page hasn't been touched yet. */
+async function ready(names: readonly SoundName[]) {
+  if (!soundPrefs().effects.on || audio()?.state !== "running") return;
+  await Promise.all(
+    names.map((n) => {
+      if (buffers.has(n)) return;
+      asked.add(n);
+      return fetchSound(n);
+    }),
+  );
+}
+
+/** Fades these out, and calls off the ones still to come. */
+function hush(names: readonly SoundName[]) {
+  const now = audio()?.currentTime ?? 0;
+  for (const s of active) {
+    if (!s.name || !s.g || !names.includes(s.name)) continue;
+    if (s.startsAt > now) s.stop();
+    else {
+      s.g.gain.setTargetAtTime(0, now, 0.09);
+      setTimeout(s.stop, 500);
+    }
+  }
 }
 
 let last = 0;
@@ -179,4 +208,4 @@ function cancel() {
   lastAt.clear();
 }
 
-export const sfx = { load, play, hear, cancel };
+export const sfx = { load, play, hear, cancel, ready, hush };
