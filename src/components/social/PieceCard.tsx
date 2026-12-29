@@ -22,7 +22,7 @@ export function PieceCard({ piece: p, staff }: { piece: SharedPiece; staff?: Rea
         </span>
         <TinyReach def={def} className="h-18 w-18 shrink-0 @xs:order-last" />
         <span className="min-w-0 flex-1 basis-full pt-0.5 @xs:basis-0">
-          <span className="title-card block truncate">{p.name}</span>
+          <span className="title-card line-clamp-2 break-words">{p.name}</span>
           {p.description && <span className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">{p.description}</span>}
         </span>
       </Link>
