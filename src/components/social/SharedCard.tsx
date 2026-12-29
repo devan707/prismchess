@@ -3,7 +3,7 @@ import { PieceById } from "@/components/chess/PieceGlyph";
 import { GameCover } from "@/components/GameCover";
 import { ChevronRight, Play } from "@/components/icons";
 import { menuPicture } from "@/components/menuPicture";
-import { TinyReach } from "@/components/pieces/PieceReachPreview";
+import { MovesPeek } from "@/components/pieces/MovesPeek";
 import { MakerLink } from "@/components/social/MakerLink";
 import { Button } from "@/components/ui/button";
 import type { PieceDef } from "@/game/types";
@@ -33,7 +33,7 @@ export function SharedCard({ card: { post, line, by, cover, piece } }: { card: S
         {by ? <MakerLink maker={by} className="-my-1.5" /> : <p className="line-clamp-2 text-xs text-muted-foreground">{line}</p>}
       </div>
       {piece
-        ? <Link {...page} aria-label={`See ${post.name}`} className="flex min-h-11 shrink-0 items-center gap-1 text-muted-foreground"><TinyReach def={def} className="h-16 w-16" /><ChevronRight className="h-4 w-4" aria-hidden /></Link>
+        ? <div className="flex shrink-0 items-center"><MovesPeek def={def} post={post} className="h-16 w-16" /><Link {...page} aria-label={`See ${post.name}`} className="-mr-2 flex h-16 w-11 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronRight className="h-4 w-4" aria-hidden /></Link></div>
         : <Button asChild variant="secondary" className="shrink-0"><Link {...startOf(`${post.kind === "game" ? "published" : "builtin"}:${post.slug}`)} aria-label={`Play ${post.name}`}><Play /> Play</Link></Button>}
     </div>
   );
