@@ -67,12 +67,12 @@ export { FX_WORDS };
 /** Every piece it can turn into or put down, for "any piece". */
 export const ANY_PIECE = BRINGABLE.join(",");
 /** What he answers about the wish, part by part. It's what keeps "missing" honest. */
-export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", is done when your answer doesn't have it`;
+export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", and what's true anyway are done, never "nothing"`;
 /** The parts of the wish that nothing does. */
 export function undone(raw: unknown): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const [part, by] = Array.isArray(x) ? x : [];
-    return typeof part === "string" && part.trim() && by === "nothing" ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
+    return typeof part === "string" && part.trim() && by === "nothing" && !/^no en.?passant/i.test(part.trim()) ? [part.trim().replace(/[.,;\s]+$/, "")] : [];
   });
   return left.length ? left.join(", ").slice(0, 300) : undefined;
 }

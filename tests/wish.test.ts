@@ -99,7 +99,7 @@ test("when it does something, said first", () => {
 test("what's missing is the parts that nothing does", () => {
   const spell = (parts: unknown, more = {}) => checkSpell({ lines: [{ k: "own", v: {} }], parts, ...more })?.missing;
   expect(spell([["moves 1", "lines"], ["looks like a shark", "look"]])).toBeUndefined();
-  expect(spell([["moves 1", "lines"], ["let it enposant.", "nothing"], ["and dance", "nothing"]])).toBe("let it enposant, and dance");
+  expect(spell([["moves 1", "lines"], ["let it enposant.", "nothing"], ["No en passant", "nothing"], ["and dance", "nothing"]])).toBe("let it enposant, and dance");
   expect(spell(["odd", [null, "nothing"], ["", "nothing"]])).toBeUndefined();
   expect(spell(undefined, { missing: "en passant" })).toBe("en passant");
 });
