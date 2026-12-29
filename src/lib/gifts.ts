@@ -50,7 +50,7 @@ export const chestFor = (dollars: number) => [...CHESTS].reverse().find((c) => d
 export const chestOfSize = (size: number) => [...CHESTS].reverse().find((c) => size >= c.holds) ?? CHESTS[0];
 
 /** What a chest of this size does, in the words that every page uses. */
-export const chestLine = (holds: number) => `It fills up to ${holds} shards every day.`;
+export const chestLine = (holds: number) => `Fills up to ${holds} a day while the community chest has enough.`;
 
 export type Often = "once" | "weekly";
 
