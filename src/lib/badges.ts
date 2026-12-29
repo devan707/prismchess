@@ -59,6 +59,8 @@ export interface Badge {
   goal?: number;
   /** Rare ones also show beside the player's name. */
   byName?: boolean;
+  /** Nobody can get it yet, so it shows only to who has it. Take this off when giving opens. */
+  waits?: boolean;
   /** Only one of these can be had, so they count as one badge. */
   oneOf?: string;
 }
@@ -94,7 +96,7 @@ export const BADGES: Badge[] = [
   { id: "topic-five-replies", name: "5 replies", called: "the 5 replies badge", line: "Start a topic that gets 5 replies", picture: fiveReplies, group: "Community", count: "answers", goal: 5 },
   { id: "invited-a-friend", name: "Friend invited", called: "the Friend invited badge", line: "Play a friend you invited", picture: friendInvited, group: "Community", count: "friends", goal: 1 },
   { id: "found-a-bug", name: "Bug found", called: "the Bug found badge", line: "Report a bug that we fix", picture: bugFound, group: "Community" },
-  { id: "light-keeper", name: "Light keeper", called: "the Light keeper badge", line: "Give to the community chest", picture: lightKeeper, group: "Community" },
+  { id: "light-keeper", name: "Light keeper", called: "the Light keeper badge", line: "Give to the community chest", picture: lightKeeper, group: "Community", waits: true },
   // Won in Chess Quests, one for each level. See src/quests/quests.ts. A new level only adds a line and a row.
   { id: "the-escape-easy", name: "Bronze key", called: "the bronze key", line: "The Escape, Easy", picture: bronzeKey, ...chest },
   { id: "the-escape-normal", name: "Silver key", called: "the silver key", line: "The Escape, Medium", picture: silverKey, ...chest },
@@ -132,6 +134,7 @@ export function badgePage(mine: readonly string[], now = new Date()): { badge: B
   const open = (b: Badge) => !b.oneOf || GIFTS.some((g) => g.badges[0] === b.id && day >= g.from && day <= g.to);
   return BADGES.flatMap((badge): { badge: Badge; have: boolean }[] => {
     if (mine.includes(badge.id)) return [{ badge, have: true }];
+    if (badge.waits) return [];
     if (badge.oneOf && BADGES.some((b) => b.oneOf === badge.oneOf && mine.includes(b.id))) return [];
     if (badge.group === "Limited" && !(badge.oneOf && open(badge))) return [];
     return [{ badge, have: false }];
