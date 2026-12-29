@@ -50,7 +50,7 @@
 //      last   who goes out last. joins: who comes with the light. ready: after how many turns he can burst again.
 //      bolt   how far a Crossbowman on the far bank shoots along the bridge, once it's whole. The shield stops him.
 //      fuel   how many turns a torch burns. after: the same once the Wizard's light has come.
-//             With twos: true they come two at a time. Beside soldiers they keep coming until the last soldier is gone. tail: [every, behind, most, row], then, once somebody is as far up as `row`, they come up behind whoever goes last.
+//             With twos: true they come two at a time. Beside soldiers they keep coming until the last soldier is gone, or with thin: n until n or fewer are left. front: [row, ...squares]: hounds that come toward them after that, once somebody is as far up as row. tail: [every, behind, most, row], then, once somebody is as far up as `row`, they come up behind whoever goes last.
 //      hints  a road in parts says in words what fire can do. Only for Easy: on the other levels the board shows it.
 //      weeds  true: nobody carries a torch into dry grass, and everybody takes it a square at a time.
 //      flame  how many turns brush and grass burn, on a map that has them. Every enemy turn the fire goes one square further.
@@ -388,7 +388,7 @@ export const DUNGEONS = [
           "TT.TTTT",
           "TT.TTTT",
           "TT.TTTT",
-          "TT.TTTT",
+          "TT:TTTT",
           "TT:~TTT",
           "TT:~TTT",
           "TT:~TTT",
@@ -442,10 +442,10 @@ export const DUNGEONS = [
         hunt: { joins: "Z", last: "Z", ready: 0, weeds: true, flame: 2, ember: 3, fuels: [8, 10, 12, 12, 5, 4, 8], reach: 2, save: 9, stay: 0, daze: 0, parts: [
           { is: "walk", every: 3, most: 3, from: [[63, 1], [63, 5]] },
           { is: "walk", torch: 1, together: true, hounds: [[51, 3], [53, 1], [52, 3]], every: 4, most: 5, from: [[58, 1], [58, 5], [58, 3]] },
-          { is: "walk", torch: 2, together: true, hounds: [[47, 5], [44, 1], [49, 3]], every: 4, most: 5, from: [[53, 4], [52, 2], [52, 5]] },
+          { is: "walk", torch: 2, together: true, hounds: [[47, 5], [44, 1]], every: 4, most: 5, from: [[53, 4], [52, 2], [52, 5]] },
           { is: "brush", torch: 3, row: 41, together: true, hounds: [[45, 1], [45, 3], [33, 3], [35, 4], [31, 4], [36, 1]], every: 2, most: 6, from: [[34, 6]] }, // two behind them, the rest ahead, and more down the trail out of the forest
           { is: "road", torch: 4 },
-          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 1], [28, 4]], every: 6, twos: true, most: 4, from: [[29, 1], [29, 5], [29, 3]], tail: [3, 3, 3, 22] }, // they come in twos. Hard: three at once
+          { is: "men", row: 24, men: [[12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], drum: 8, home: [24, 4], hounds: [[28, 1], [28, 4]], every: 6, twos: true, most: 4, from: [[29, 1], [29, 5], [29, 3]], thin: 2, front: [20, [11, 2]], tail: [4, 3, 2, 20] }, // they come in twos. Hard: three at once
           { is: "stand", torch: 6, last: true, rounds: 2, ring: 6, hounds: [[8, 3], [7, 5], [7, 2], [9, 0]], every: 2, most: 5, from: [[10, 1], [9, 5], [7, 0], [9, 3], [7, 6]] },
         ] },
       },

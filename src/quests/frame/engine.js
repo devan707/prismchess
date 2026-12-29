@@ -418,7 +418,7 @@ export const Dungeon = (() => {
     const T = g.tale, q = HUNT, calm = new Set(cells.filter(s => g.stun[s])); for (const s of calm) g.stun[s]--; if (T[ACT] > 1) return told;
     const { over, fell } = burnDown(g, told); if (over) return told;
     if (onto(g)) { // the pack runs from the new torch, and the next part begins
-      const p = PARTS[++T[STAGE]], runs = !p.together || heroes(g).every(h => lit(g, h)), gone = runs ? Array.from({ length: T[N_] }, (_, i) => g.pack[i * 2]) : []; T[BEGAN] = T[TURN]; if (runs) T[N_] = 0; for (const s of gone) g.b[s] = g.stun[s] = 0; if (gone.length) told?.push(["flee", gone]); told?.push(["part", T[STAGE]]);
+      const p = PARTS[++T[STAGE]], runs = !p.together || heroes(g).every(h => lit(g, h)), gone = runs ? Array.from({ length: T[N_] }, (_, i) => g.pack[i * 2]) : []; T[BEGAN] = T[TURN]; T[DIM] = 0; if (runs) T[N_] = 0; for (const s of gone) g.b[s] = g.stun[s] = 0; if (gone.length) told?.push(["flee", gone]); told?.push(["part", T[STAGE]]);
       for (const s of p.men ?? []) place(g, s, MAN | 4 << 2, told, "men"); for (const s of p.hounds ?? []) if (T[N_] < PACK) place(g, s, 0, told, "come"); if (runs) return told;
     }
     const p = PARTS[T[STAGE]], since = T[TURN] - T[BEGAN], here = heroes(g), off = s => Math.min(...here.map(h => gap(h, s))), light = new Uint8Array(N); for (const s of cells) if (lit(g, s)) light[s] = 1;
@@ -458,11 +458,12 @@ export const Dungeon = (() => {
     }
     // Beside soldiers the hounds keep coming for as long as one of them stands. After that they come up from behind: every tail[0] turns one shows up tail[1] squares behind whoever goes last, until there are tail[2]. They start once somebody is as far up as row tail[3].
     const dogs = Array.from({ length: T[N_] }, (_, i) => g.pack[i * 2 + 1] & MAN).filter(x => !x).length, calmed = p.men && dogs === T[N_];
+    if (calmed && p.front && !T[DIM] && here.some(h => (h / WIDE | 0) <= p.front[0])) { T[DIM] = 1; for (const s of p.front.slice(1)) place(g, s, 0, told, "come"); } // and once somebody is as far up as row front[0], these come toward them
     if (calmed && p.tail && here.some(h => (h / WIDE | 0) <= p.tail[3]) && since % p.tail[0] === 0 && dogs < p.tail[2]) {
       const last = here.reduce((a, b) => (dist[DOOR][b] > dist[DOOR][a] ? b : a)), back = flood([last], () => true, 12), s = cells.filter(s => !g.b[s] && !lit(g, s) && ground(g, s) && back[s] >= p.tail[1] && back[s] < 99 && dist[DOOR][s] > dist[DOOR][last] && off(s) >= 3).sort((a, b) => back[a] - back[b] || b - a)[0];
       if (s !== undefined) { g.b[s] = HOUND; g.stun[s] = 0; g.pack.set([s, 0], T[N_]++ * 2); told?.push(["come", s]); }
     }
-    if (p.every && since > 0 && since % p.every === 0 && dogs < p.most && !calmed && !(p.last && dark(g))) for (let k = 0; k < (p.twos ? 2 : 1) && dogs + k < p.most; k++) { const s = p.from.map((_, i) => p.from[(i + since * 2) % p.from.length]).find(([r, c]) => !g.b[r * WIDE + c] && off(r * WIDE + c) >= 2 && !lit(g, r * WIDE + c)); if (s) place(g, s, 0, told, "come"); }
+    if (p.every && since > 0 && since % p.every === 0 && dogs < p.most && !calmed && !(p.last && dark(g)) && !(p.thin && T[N_] - dogs <= p.thin)) for (let k = 0; k < (p.twos ? 2 : 1) && dogs + k < p.most; k++) { const s = p.from.map((_, i) => p.from[(i + since * 2) % p.from.length]).find(([r, c]) => !g.b[r * WIDE + c] && off(r * WIDE + c) >= 2 && !lit(g, r * WIDE + c)); if (s) place(g, s, 0, told, "come"); }
     return told;
   }
 
