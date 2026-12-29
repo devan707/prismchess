@@ -1774,7 +1774,7 @@ export class Position {
         }
         if (less) this.mark(l[i], code - less);
       }
-    if (was > 1 && kind !== K_PASS && kind !== K_PROMO && kind !== K_SHAPE && !(kind === K_JUMP && this.changed)) {
+    if (was > 1 && kind < K_PTAKE && kind !== K_PASS && kind !== K_PROMO && kind !== K_SHAPE && !(kind === K_JUMP && this.changed)) {
       const s = kind === K_BITE ? from : to,
         p = bd[s] ? this.R.types[typeOf(bd[s])].powers[was - 2] : null;
       if (p?.kind === K_AGAIN && !goesOn(p.p)) {
@@ -2308,7 +2308,7 @@ export class Position {
     if (!t) return false;
     if ((t & 1) === color || t & SHIELD_BITS) return true;
     const T = this.R.types[typeOf(t)];
-    return T.solid || T.special === S_JUGG || T.wall;
+    return T.solid || T.special === S_JUGG || T.wall || this.boosted(q, "front");
   }
 
   shift(s: number, dr: number, dc: number): number {

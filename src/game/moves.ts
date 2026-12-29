@@ -708,8 +708,8 @@ export function pseudoMovesFrom(state: GameState, from: Square): Move[] {
       // their front cannot be trampled — the charge stops BEFORE that cell.
       // Because the charger and any opposing juggernaut always face each
       // other, this means juggernauts can never charge through one another.
-      if (frontImmuneBlocker(t1, nF, from, state.registry, wide)) break;
-      if (frontImmuneBlocker(t2, nP, from, state.registry, wide)) break;
+      if (frontImmuneBlocker(t1, nF, from, state.registry, wide) || strengthOf(state, nF, "front")) break;
+      if (frontImmuneBlocker(t2, nP, from, state.registry, wide) || strengthOf(state, nP, "front")) break;
       if (t1 && t1.color !== piece.color && !isFixture(t1, state.registry)) trampled.push(t1);
       if (t2 && t2.color !== piece.color && !isFixture(t2, state.registry)) trampled.push(t2);
       curF = nF; curP = nP;
@@ -1293,13 +1293,13 @@ function anyHas(registry: GameState["registry"], does: "leave" | "burst"): boole
 /** What goes with a taken piece that blows up: what took it by going there, or everything around it as
  *  well. Kings, Prisms and what has a shield stay. `after` is the board without the taken piece. */
 function burstBy(state: GameState, m: Move, after: Board): NonNullable<Move["blown"]> {
-  if (!m.captured || m.kind === "bite" || m.kind === "juggShift" || m.kind === "juggCharge" || m.kind === "shadowLink" || m.kind === "twinLink") return [];
+  if ((!m.captured && !m.blown) || m.kind === "bite" || m.kind === "juggShift" || m.kind === "juggCharge" || m.kind === "shadowLink" || m.kind === "twinLink") return [];
   const { registry } = state, gone = new Map<string, { square: Square; piece: Piece }>();
   const add = (square: Square | null) => {
     const piece = square && after[square.r]?.[square.c];
     if (piece) gone.set(`${square.r},${square.c}`, { square, piece });
   };
-  for (const { square: at, piece } of [{ square: takenAt(m), piece: m.captured }, ...(m.blown ?? [])]) {
+  for (const { square: at, piece } of [...(m.captured && m.kind !== "powerBlast" ? [{ square: takenAt(m), piece: m.captured }] : []), ...(m.blown ?? [])]) {
     const how = piece.raisedOnce ? undefined : traitOf(registry[piece.id], "burst")?.hits;
     if (!how) continue;
     const squares = how === "one" ? (staysPut(m) || isPowerMove(m) ? [] : [m.to]) : [{ dr: 0, dc: 0 }, ...STRAIGHT, ...SLANTED].map((o) => plus(at, o));
@@ -1355,7 +1355,7 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
     });
   if (bursts)
     out = out.map((m) => {
-      if (!m.captured) return m;
+      if (!m.captured && !m.blown) return m;
       const more = burstBy(state, m, applyMoveToBoard(state.board, m));
       return more.length ? { ...m, blown: [...(m.blown ?? []), ...more] } : m;
     });

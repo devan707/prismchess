@@ -36,6 +36,8 @@ export interface MoveStep {
   over?: boolean;
   /** Goes only over the first piece in its way, see `Hop`. Counts on a single step that doesn't jump. */
   hop?: Hop;
+  /** A jump that can also stop on any square before its last one. "unlimited" is as far as the board goes. */
+  each?: true;
   whose?: "mine" | "foes";
   /** Whether this step can capture an enemy on the landing square.
    *  For multi-step chains, only the final step's flag is used. */
@@ -145,6 +147,8 @@ function relDirOffsets(prev: Offset, rel: StepDirRel): Offset[] {
   }
 }
 
+/** No board has a longer side than this and one more. */
+const LONGEST = 15;
 function offsetKey(o: Offset) { return `${o.dr},${o.dc}`; }
 
 // ---------- compiler ----------
@@ -185,6 +189,9 @@ export function compileMovement(steps: MoveStep[]): CompiledMovement {
     } else if (typeof s.distance === "number" && s.distance > 1 && !s.jumps) {
       const slides: SlideDir[] = dirs.map((d) => ({ dr: d.dr, dc: d.dc, max: s.distance as number, ...(s.exact ? { exact: true } : {}) }));
       moveSpec = { slides };
+    } else if (s.each && s.jumps) {
+      const far = s.distance === "unlimited" ? LONGEST : s.distance;
+      moveSpec = { leaps: dirs.flatMap((d) => Array.from({ length: far }, (_, i) => ({ dr: d.dr * (i + 1), dc: d.dc * (i + 1) }))) };
     } else {
       const dist = s.distance === "unlimited" ? 1 : s.distance;
       const over = s.over && dist > 1 ? { over: true as const } : {};
