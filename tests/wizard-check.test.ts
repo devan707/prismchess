@@ -244,3 +244,19 @@ describe("what the round with the new abilities found", () => {
     expect(await lines("it promotes to the usual pieces")).toBe("Q,R,B,N");
   });
 });
+
+describe("what the second round with the new abilities found", () => {
+  const RIDE = (many: string) => ({ k: "team", v: { then: "along", who: "P", many } }), bus = { structure: false, lines: spell(QUEEN, RIDE("all")).lines, name: "Bus" }, SHORT = { k: "own", v: { does: "take", far: "1", dir: "orth" } };
+  test("only take one, said to a bus, is how many come along", async () => {
+    const a = him([{ lines: [QUEEN, SHORT, RIDE("all")] }, { lines: [QUEEN, RIDE("one")] }]), got = await makePiece({ text: "make it only take one", was: bus }, a.ask, a.look);
+    expect(a.asked[1]).toContain("it still takes all of them along");
+    expect(got!.made.spell!.lines).toEqual(spell(QUEEN, RIDE("one")).lines);
+    expect(got!.made.spell!.missing).toBeUndefined();
+  });
+  test("and nothing else is", () => {
+    const now = spell(QUEEN, RIDE("all"));
+    for (const wish of ["it can only take 1 square away", "it takes a pawn", "make it faster"]) expect(doubts(wish, now, bus.lines).filter((d) => d.now.includes("along"))).toEqual([]);
+    expect(doubts("make it only take one", spell(QUEEN, RIDE("one")), bus.lines)).toEqual([]);
+    expect(doubts("make it only take one", spell(QUEEN), spell(QUEEN).lines)).toEqual([]);
+  });
+});
