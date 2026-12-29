@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { Sparkles } from "@/components/icons";
+import { MoreShards } from "@/components/levels/MoreShards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { changeDrawing, drawBlack, drawPiece } from "@/lib/chest.functions";
@@ -176,6 +177,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
         </Button>
         <ShardsLeft chest={chest} none={none} />
       </form>
+      {chest && none && <MoreShards chest={chest} />}
       {source && <ArtEditor drawn kind="piece" source={source.white} black={source.black} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>
   );

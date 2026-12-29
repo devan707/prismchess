@@ -104,6 +104,15 @@ test("what's missing is the parts that nothing does", () => {
   expect(spell(undefined, { missing: "en passant" })).toBe("en passant");
 });
 
+test("an explosion takes what's beside it, and his own question is no part of the wish", () => {
+  const boom = (part: string, hit = "blast") => checkSpell({ lines: [{ k: "own", v: {} }, { k: "attack", v: { hit, far: "1-3" } }], parts: [[part, "nothing"]] })?.missing;
+  expect(boom("take everything next to where they hit")).toBeUndefined();
+  expect(boom("take everything next to where they hit", "one")).toBe("take everything next to where they hit");
+  expect(boom("everything 2 squares around it")).toBe("everything 2 squares around it");
+  expect(boom("explodes when it's taken")).toBe("explodes when it's taken");
+  expect(boom("how long does it rest?")).toBeUndefined();
+});
+
 test("a piece that could only take can move too", () => {
   expect(checkSpell({ lines: [{ k: "own", v: { does: "take", far: "3" } }] })?.lines[0].v.does).toBe("both");
   expect(checkSpell({ lines: [{ k: "own", v: { does: "move" } }, { k: "own", v: { does: "take", dir: "diag" } }] })?.lines.map((l) => l.v.does)).toEqual(["move", "take"]);

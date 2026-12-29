@@ -4,7 +4,7 @@ import marble from "@/assets/frames/marble.webp";
 import steel from "@/assets/frames/steel.webp";
 
 /** The points each level starts at. The same numbers are in `level_for` in the database. */
-export const LEVEL_POINTS = [0, 10, 50, 150, 350, 700, 1300, 2200, 3500, 5000] as const;
+export const LEVEL_POINTS = [0, 10, 50, 150, 350, 700, 1300, 2200, 5000, 15000] as const;
 export const TOP_LEVEL = LEVEL_POINTS.length;
 
 /** How a level looks: its label by the name and the frame around the player's picture. */
