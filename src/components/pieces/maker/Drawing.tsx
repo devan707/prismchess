@@ -5,11 +5,23 @@ import { ArtEditor, type EditedArt } from "@/components/art/ArtEditor";
 import { Sparkles } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { drawPiece } from "@/lib/chest.functions";
+import { drawPiece, lostDrawing } from "@/lib/chest.functions";
 import { keepDrawn } from "@/lib/drawn-pictures";
 import { getAccountUser } from "@/lib/guest";
+import { drawingNow, setDrawingNow } from "@/lib/piece-draft";
 import { openPicture } from "@/lib/image-edit";
 import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
+
+/** A drawing was paid for and its pictures never came: the phone lost its connection, or the page was closed. */
+export async function settleLost(lost: (x: { data: { id: string } }) => Promise<{ back: number; chest: Chest | null }>, onChest: (chest: Chest) => void): Promise<boolean> {
+  const id = drawingNow();
+  if (!id) return false;
+  const res = await lost({ data: { id } });
+  setDrawingNow(null);
+  if (res.chest) onChest(res.chest);
+  if (res.back) toast.message("The drawing got lost on the way", { id: "lost-drawing", description: `Your ${res.back} shards are back in your chest.` });
+  return res.back > 0;
+}
 
 /** "Have it drawn": say what it looks like, get two pictures, and take one into the editor. */
 export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
@@ -29,7 +41,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
   /** It needs an account first. */
   onAccount: (text: string) => void;
 }) {
-  const draw = useServerFn(drawPiece);
+  const draw = useServerFn(drawPiece), lost = useServerFn(lostDrawing);
   const [text, setText] = useState(words);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
   const none = !!chest && inChest(chest) < SHARDS.drawing;
@@ -43,15 +55,19 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
         onAccount(text.trim());
         return;
       }
-      const res = await draw({ data: { text: text.trim() } });
+      const id = crypto.randomUUID();
+      setDrawingNow(id);
+      const res = await draw({ data: { text: text.trim(), id } });
       if (res.chest) onChest(res.chest);
+      if (res.ok && piece) await keepDrawn(piece, res.pictures);
+      setDrawingNow(null);
       if (res.ok) {
-        if (piece) await keepDrawn(piece, res.pictures);
         onMade(res.pictures);
         if (res.half) toast.message("Only one picture came out, so half your shards are back.");
       } else toast.error(res.error);
     } catch {
-      toast.error("We couldn't reach the Wizard. Try again in a moment.");
+      // What was paid goes back now, or the next time the page opens.
+      if (!(await settleLost(lost, onChest).catch(() => false))) toast.error("We couldn't reach the Wizard. Check your connection and try again.");
     } finally {
       onBusy(false);
     }
@@ -69,7 +85,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
     <section className="space-y-3 rounded-lg border p-3.5" id="have-it-drawn">
       <div>
         <h2 className="text-[0.95rem] font-bold">What should it look like?</h2>
-        <p className="text-sm text-muted-foreground">{made.length ? `Tap ${made.length > 1 ? "one" : "it"} to use it.` : "The Wizard makes two pictures to pick from."}</p>
+        <p className="text-sm text-muted-foreground">{made.length ? `Tap ${made.length > 1 ? "one" : "it"} to use it.` : "The Wizard draws two pictures to pick from."}</p>
       </div>
       {made.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
@@ -83,7 +99,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || text.trim().length < 2}>
           <Sparkles /> {busy ? "Drawing…" : none ? `It takes ${SHARDS.drawing} shards` : `${made.length ? "Draw two more" : "Draw it"} for ${SHARDS.drawing} shards`}
         </Button>
-        {chest && <p className="text-center text-sm tabular-nums text-muted-foreground">You have {count(inChest(chest))}.{none && (chest.community ? " Your chest fills up again tomorrow." : " The community chest is empty until Monday.")}</p>}
+        {chest && <p className="text-center text-sm tabular-nums text-muted-foreground">You have {count(inChest(chest))} shards.{none && (chest.community ? " Your chest fills up again tomorrow." : " The community chest is empty until Monday.")}</p>}
       </form>
       {source && <ArtEditor kind="piece" source={source} onClose={() => setSource(null)} onDone={(art) => { setSource(null); onDone(art); }} />}
     </section>

@@ -1,9 +1,9 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAKER_LIMITS, MAKER_MONTH } from "../src/lib/maker-ai.server";
+import { MAKER_LIMITS, MAKER_MONTH, MAKER_PLAYER } from "../src/lib/maker-ai.server";
 import { badgeOf } from "../src/lib/badges";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
-import { rememberThen, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
+import { drawingNow, rememberThen, setDrawingNow, setWizardTried, takeThen, wizardTried } from "../src/lib/piece-draft";
 import { RAID_SHARDS, SHARDS, wonLine } from "../src/lib/shards";
 
 const sql = readFileSync("supabase/migrations/20261228220000_shards.sql", "utf8");
@@ -62,13 +62,15 @@ test("new shards are said once, with where they're from", () => {
 });
 
 test("what a visitor tapped waits a day, and happens once", () => {
-  rememberThen("word:0:far");
-  expect(takeThen()).toBe("word:0:far");
-  expect(takeThen()).toBeNull();
-  rememberThen("wish:a frog: it jumps");
-  expect(takeThen(Date.now() + 2 * 86_400_000)).toBeNull();
+  rememberThen("word:0:far", "new");
+  // Opening another piece on the way doesn't use it up.
+  expect(takeThen("copy:1")).toBeNull();
+  expect(takeThen("new")).toBe("word:0:far");
+  expect(takeThen("new")).toBeNull();
+  rememberThen("wish:a frog: it jumps", "new");
+  expect(takeThen("new", Date.now() + 2 * 86_400_000)).toBeNull();
   kept.set("piece-then", "not json");
-  expect(takeThen()).toBeNull();
+  expect(takeThen("new")).toBeNull();
 });
 
 test("a visitor's one try is remembered, and a browser that stores nothing still works", () => {
@@ -76,7 +78,26 @@ test("a visitor's one try is remembered, and a browser that stores nothing still
   setWizardTried();
   expect(wizardTried()).toBe(true);
   (globalThis as any).localStorage = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); }, removeItem() { throw new Error("no"); } };
-  setWizardTried(); rememberThen("try");
+  setWizardTried(); rememberThen("try", "new");
   expect(wizardTried()).toBe(false);
-  expect(takeThen()).toBeNull();
+  expect(takeThen("new")).toBeNull();
+});
+
+test("Supabase turns down an UPDATE or DELETE without a WHERE, so there is none", () => {
+  const plain = sql.replace(/--.*$/gm, "");
+  const changes = [...plain.matchAll(/\b(?:UPDATE public\.\w+(?:\s+AS)?(?:\s+\w+)? SET|DELETE FROM)\b[^;$]*/g)].map((m) => m[0]);
+  expect(changes.length).toBeGreaterThan(8);
+  for (const c of changes) expect(c).toMatch(/\bWHERE\b/);
+});
+
+test("one player can use every shard they could have, and not everybody's day", () => {
+  const most = SHARDS.chest + RAID_SHARDS.reduce((n, r) => n + r.shards, 0);
+  expect(MAKER_PLAYER.drawing * SHARDS.drawing).toBeGreaterThanOrEqual(most);
+  expect(MAKER_PLAYER.wizard).toBeLessThan(MAKER_LIMITS.wizard / 4);
+  expect(MAKER_PLAYER.drawing).toBeLessThan(MAKER_LIMITS.drawing / 4);
+});
+
+test("a drawing on its way is remembered until it's here", () => {
+  setDrawingNow("a"); expect(drawingNow()).toBe("a");
+  setDrawingNow(null); expect(drawingNow()).toBeNull();
 });

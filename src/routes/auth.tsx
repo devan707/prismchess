@@ -41,6 +41,10 @@ function AuthPage() {
   const [forgot, setForgot] = useState(() => new URLSearchParams(window.location.search).has("forgot"));
   const [sentTo, setSentTo] = useState<string | null>(null);
 
+  /** Where the link to confirm a new account went. */
+  const [confirmAt, setConfirmAt] = useState<string | null>(null);
+  const pieceWaits = !!redirectTo?.startsWith("/pieces/");
+
   const signupChoices = (): SignupChoices => ({
     age_confirmed: true,
     terms_accepted: true,
@@ -112,7 +116,8 @@ function AuthPage() {
     setBusy(false);
     if (error) return toast.error(error.message);
     if (!data.session) {
-      toast.success("Check your email for a link to confirm your account.");
+      setConfirmAt(email);
+      window.scrollTo({ top: 0 });
       return;
     }
     toast.success("Account created! Let's finish setting up.");
@@ -174,7 +179,7 @@ function AuthPage() {
             <TabsTrigger value="signup">Create an account</TabsTrigger>
           </TabsList>
 
-          {!forgot && (
+          {!forgot && !(confirmAt && tab === "signup") && (
             <>
               <Button variant="outline" className="mt-4 h-12 w-full text-base font-semibold" onClick={google} disabled={busy}>Continue with Google</Button>
               <div className="my-4 flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with your email</div>
@@ -224,6 +229,15 @@ function AuthPage() {
           </TabsContent>
 
           <TabsContent value="signup">
+            {confirmAt ? (
+              <div className="space-y-4" role="status">
+                <h2 className="title-card">Check your email</h2>
+                <p className="text-[0.95rem]">We&rsquo;ve sent a link to <span className="break-all font-medium">{confirmAt}</span>. Open it to finish your account.{pieceWaits && " Your piece waits in this browser."}</p>
+                <p className="text-sm text-muted-foreground">Did it open somewhere else? Come back here and sign in, and you carry on where you were. It may land in spam.</p>
+                <Button type="button" className="w-full" onClick={() => { setConfirmAt(null); setTab("signin"); }}>I&rsquo;ve opened it, sign in</Button>
+                <button type="button" onClick={() => setConfirmAt(null)} className="mx-auto flex min-h-11 items-center text-sm text-muted-foreground underline hover:text-foreground">Use another email</button>
+              </div>
+            ) : (
             <form onSubmit={signUp} className="space-y-4">
               <div>
                 <Label className="mb-1.5 block" htmlFor="email-u">Email</Label>
@@ -237,6 +251,7 @@ function AuthPage() {
               {consentRows}
               <Button type="submit" className="w-full" disabled={busy || !canSignUp}>Create account</Button>
             </form>
+            )}
           </TabsContent>
         </Tabs>
 
