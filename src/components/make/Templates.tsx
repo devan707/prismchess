@@ -41,7 +41,7 @@ export function Templates() {
 function Tile({ name, id, picture, corner, line, first }: { name: string; id: string; picture?: string; corner?: string; line: string; first?: boolean }) {
   return (
     <Card className={cn("flex h-full flex-col overflow-hidden transition hover:border-foreground/40", first && "prism-edge")}>
-      <GameCover name={name} id={id} src={picture} lines={3} className="aspect-[4/3]" corner={corner} />
+      <GameCover name={name} id={id} src={picture} lines={3} className="aspect-[4/3] lg:aspect-[2/1]" corner={corner} />
       <span className="p-3 text-sm text-muted-foreground"><span className="line-clamp-3">{line}</span></span>
     </Card>
   );
