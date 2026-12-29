@@ -88,11 +88,18 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   let lines = read(r.lines);
   lines = lines.filter((l) => (structure ? !isWay(l) && !(ABILITY_KINDS as string[]).includes(l.k) : isWay(l) || (ABILITY_KINDS as string[]).includes(l.k)));
   lines = whole(lines, structure);
+  // Two that can't go together: the first stays, and the player hears about the other one.
+  let lost: Line | undefined;
+  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.reduce<Line[]>((all, l) => {
+    if (isWay(l) || !problemWith([...all, l], false)) return [...all, l];
+    lost ??= l;
+    return all;
+  }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
   if (problemWith(lines, structure)) return null;
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
-  const asks = structure ? [] : asksFrom(r.asks, lines, read);
+  const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: text(r.missing, 300), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */

@@ -38,6 +38,7 @@ Rules:
 - Several "own" lines together say things one can't: "2 squares but not sideways" is one line for each way it may go.
 - "Any piece" to become or to put down means all of the ids. "Any normal piece except a queen" is R,B,N,P.
 - "far" of an ability is how far away it works: the square it teleports to, the enemy it freezes, the square a new piece lands on. Teleporting moves the piece itself, never another one.
+- When it's taken it can leave one piece behind, not two.
 - To have copies that can make copies too, set "with" to "yes".
 - "missing" is only for what nothing in your answer does. Go through the wish once more: what a line, "look", "draw" or "fx" does is never missing, and neither is a wish that asks for nothing, such as "anything". If all of it is done, "missing" is null.
 - If no sentence can do a part of the wish, make the closest piece and put that part in "missing". Never pretend.

@@ -372,6 +372,11 @@ function wordsOf(l: Line, part: string, info: PartInfo, c: Context): string {
   if (part === "often" && !info.options!.some((x) => x.value === v)) return `every ${v} turns`;
   return (info.options!.find((x) => x.value === v) ?? info.options![0]).words;
 }
+/** What one word of it says now, such as "a Pawn or a Knight". */
+export const wordsFor = (l: Line, part: string, c: Context = {}): string | undefined => {
+  const info = partOf(l, part, c);
+  return info && wordsOf(l, part, info, c);
+};
 /** The whole sentence as plain text. */
 export const plainLine = (l: Line, c: Context = {}) => {
   const s = sayLine(l, c).map((w) => (typeof w === "string" ? w : w.words)).join("");

@@ -122,7 +122,7 @@ describe("what the Wizard makes of it", () => {
     expect(lines("Moves like a pawn. It makes copies of itself and the copies can also make copies").at(-1)).toContain("What it puts down keeps its abilities.");
   });
   test("a path without its steps is left out, and he's never told of it", () => {
-    expect(vocabulary()).not.toContain('"steps"');
+    expect(vocabulary()).not.toContain("a path of its own");
     const s = checkSpell({ structure: false, lines: [{ k: "own", v: { far: "steps" } }, { k: "own", v: { far: "LL" } }, { k: "magic", v: { does: "port", far: "2-" } }] })!;
     expect(s.lines.map((l) => l.v.far)).toEqual(["LL", "2-"]);
   });
