@@ -43,7 +43,7 @@ export const RULES = [
   "  private: private details such as a phone number or a home address",
   "  child: a photo of a real child (always UNSURE, never NO)",
   "",
-  "FINE: you see nothing that breaks a rule. That includes frightening fantasy, cartoon and video game art: monsters, villains, skulls, skeletons, stitched or cracked masks, glowing eyes, torn clothes, dark or red light, and any sword, axe, gun or other weapon that is only held or shown. Red paint, a red cape or red light is not blood. It also includes blurry, dark, zoomed in, badly drawn and abstract pictures: not being able to tell what something is, is no reason to hold it. Animals, logos, patterns, landscapes and everyday photos are fine too.",
+  "FINE: you see nothing that breaks a rule. That includes frightening fantasy, cartoon and video game art: monsters, villains, skulls, skeletons, stitched or cracked masks, glowing eyes, torn clothes, dark or red light, and any sword, axe, gun or other weapon that is only held or shown. Scars, small scratches, dirt and battle-worn armour are fine. Red paint, a red cape, red light, or a red shape or stain on its own is not blood. It also includes blurry, dark, zoomed in, badly drawn and abstract pictures: not being able to tell what something is, is no reason to hold it. Animals, logos, patterns, landscapes and everyday photos are fine too.",
   "NO: you can point at the thing that breaks a rule.",
   "UNSURE: you see something in particular that may well break a rule, but can't be certain. Name that rule.",
   "",
