@@ -18,7 +18,8 @@ import {
   abilitiesOf, canBeBrought, canTeam, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR,
   TOOK, traitOf, usedOf, worksOn, type Power,
 } from "../powers";
-import { oneFurther, turnsInto } from "../moves";
+import { canBeHeld, oneFurther, turnsInto } from "../moves";
+import { counts, movesPer } from "../game-rules";
 import { onFarSide, onPawnStart } from "../board";
 import type { Board } from "../types";
 
@@ -357,6 +358,30 @@ export class Rules {
   readonly SECOND: number;
   readonly mA: Int32Array;
   readonly mB: Int32Array;
+  // What this game does differently: see game-rules.ts.
+  /** Kings can be taken, so nothing is check. */
+  readonly open: boolean;
+  readonly lose: boolean;
+  readonly mustTake: boolean;
+  readonly keep: boolean;
+  readonly blast: boolean;
+  /** Checks to give, 0 where that doesn't count. */
+  readonly checks: number;
+  /** Moves in a turn by color, or null where it's always one. */
+  readonly turns: [number, number] | null;
+  /** By color: 1 for each square it has to get to, and by type who has to. */
+  readonly goals: [Uint8Array, Uint8Array] | null;
+  readonly runs: boolean[] = [];
+  /** By type: whether it keeps its side in the game, and whether it can wait in a hand. */
+  readonly stays: boolean[] = [];
+  readonly held: boolean[] = [];
+  readonly kingless: [boolean, boolean];
+  /** What it means to have no move left: 1 a win, -1 a loss, 0 a draw. */
+  readonly stuck: number;
+  /** Whether anything but the king decides a game. */
+  readonly ruled: boolean;
+  /** Hash slots for the moves left in a turn, and for the checks given. */
+  readonly RULE: number;
 
   constructor(
     readonly rows: number,
@@ -364,6 +389,22 @@ export class Rules {
     state: GameState,
   ) {
     this.N = rows * cols;
+    const rules = state.rules ?? {};
+    this.open = !!rules.open;
+    this.lose = !!rules.lose;
+    this.mustTake = !!rules.mustTake;
+    this.keep = !!rules.keep;
+    this.blast = !!rules.blast;
+    this.checks = rules.checks ?? 0;
+    this.stuck = rules.stuck === "wins" ? 1 : rules.stuck === "loses" ? -1 : 0;
+    this.turns = state.left === undefined ? null : [movesPer(rules, "w"), movesPer(rules, "b")];
+    this.goals = rules.goal && state.goals ? (["w", "b"] as const).map((c) => {
+      const on = new Uint8Array(this.N);
+      for (const s of state.goals![c]) on[s.r * cols + s.c] = 1;
+      return on;
+    }) as [Uint8Array, Uint8Array] : null;
+    this.kingless = [!!state.kingless?.w, !!state.kingless?.b];
+    this.ruled = !!this.goals || this.checks > 0 || this.lose || this.kingless[0] || this.kingless[1];
     this.wide = cols > rows;
     this.around = [1, -1].map((d) => {
       const at = (f: number, side: number): [number, number] => (this.wide ? [-side, f * d] : [f * d, -side]);
@@ -402,14 +443,20 @@ export class Rules {
     for (const id of promoIds) this.promos.push(this.typeIndex.get(id)!);
     this.hasNecro = this.types.some((t) => t.special === S_NECRO);
     for (const t of this.types) this.addPowers(t);
+    const who = rules.goal?.who;
+    for (const { id, def } of this.types) {
+      this.stays.push(counts(def));
+      this.held.push(canBeHeld(def));
+      this.runs.push(who === "any" ? counts(def) : who === "king" ? !!def.royal : id === who);
+    }
     const some = (f: (p: PowerType) => boolean) => this.types.some((t) => t.powers.some((p) => p && f(p)));
     this.hasPower = some((p) => p.kind !== K_VOLLEY && p.kind !== K_AGAIN);
     this.hasReturn = some((p) => p.kind === K_PRETURN);
-    this.counts = some((p) => p.fresh !== 0 || !!p.p.times || p.p.every !== 1 || p.p.when === "before" || p.kind === K_PFREEZE || p.kind === K_PSHIELD);
+    this.counts = some((p) => !!this.turns || p.fresh !== 0 || !!p.p.times || p.p.every !== 1 || p.p.when === "before" || p.kind === K_PFREEZE || p.kind === K_PSHIELD);
     this.hasBoost = this.types.some((t) => t.boosts.length > 0);
     if (this.hasBoost) for (const t of this.types) if (t.shots) t.further = [this.shotsFor(t.def, 0, true)!, this.shotsFor(t.def, 1, true)!];
     this.hasLeave = this.types.some((t) => t.leave >= 0);
-    this.hasBurst = this.types.some((t) => t.burst > 0);
+    this.hasBurst = this.blast || this.types.some((t) => t.burst > 0);
     this.hasDoor = this.types.some((t) => t.door);
     for (let s = 0; s < this.N; s++) this.adj8.push(this.offsets(s, KING8));
     if (this.types.some((t) => t.special === S_ASSASSIN)) this.buildAssassin();
@@ -430,7 +477,8 @@ export class Rules {
       this.zB[i] = rnd();
     }
     this.MORE = this.MARKS + this.room * 64 + (this.N > 144 ? this.room : 0);
-    const misc = this.MORE + (this.types.some((t) => t.powers.length > 1 || t.follows) ? this.room * 68 : 0);
+    this.RULE = this.MORE + (this.types.some((t) => t.powers.length > 1 || t.follows) ? this.room * 68 : 0);
+    const misc = this.RULE + 32;
     this.mA = new Int32Array(misc);
     this.mB = new Int32Array(misc);
     for (let i = 0; i < misc; i++) {
@@ -703,6 +751,8 @@ export class Rules {
       value: Math.round(getPiecePoints(id, def.power || def.abilities ? { ...def, power: undefined, abilities: def.abilities?.filter((p) => !isAction(p) || isSteady(p)) } : def) * 100),
     };
     this.typeIndex.set(id, this.types.length);
+    // A king that is only a piece like any other here.
+    if (!t.royal && !t.immobile && t.value <= 0) t.value = 300;
     this.types.push(t);
     const generic = special === S_NONE && !t.immobile;
     if (generic) {
@@ -964,6 +1014,9 @@ export class Position {
   /** For a player's piece between two steps: 1 when it may go somewhere, otherwise 2 more than the
    *  place of the ability that is waiting. 0 for a King's Hand. */
   half = 0;
+  /** Moves the side to move still has in this turn, and the checks given by each side. */
+  left = 1;
+  readonly given = [0, 0];
   hA = 0;
   hB = 0;
   /** Material in centipawns by color (royals excluded). */
@@ -1111,6 +1164,10 @@ export class Position {
     this.xorMisc(this.miscEp());
     this.xorMisc(this.miscPending());
     if (this.stm) this.xorMisc(1);
+    this.left = state.left ?? 1;
+    this.given[0] = state.checks?.w ?? 0;
+    this.given[1] = state.checks?.b ?? 0;
+    this.xorRules();
     for (const c of [0, 1]) {
       if (this.kMoved[c]) this.xorMisc(2 + c);
       if (this.jMoved[c]) this.xorMisc(4 + c);
@@ -1129,6 +1186,17 @@ export class Position {
       this.hA ^= this.R.mA[i];
       this.hB ^= this.R.mB[i];
     }
+  }
+  private xorRules(): void {
+    if (this.R.turns) this.xorMisc(this.R.RULE + this.left);
+    if (this.R.checks) for (const c of [0, 1]) if (this.given[c]) this.xorMisc(this.R.RULE + 4 + c * 10 + this.given[c]);
+  }
+  private setRules(left: number, checker = -1): void {
+    this.push(13, this.left, this.given[0] | (this.given[1] << 8));
+    this.xorRules();
+    this.left = left;
+    if (checker >= 0) this.given[checker]++;
+    this.xorRules();
   }
   private miscReserve(col: number, t: number, n: number): number {
     return n > 0 ? 400 + (((col * 64 + t) * 12 + Math.min(n, 11)) % 1536) : 0;
@@ -1320,8 +1388,50 @@ export class Position {
     }
   }
 
-  /** Play `m`. Returns false (and undoes it) when it leaves the mover's royal attacked. */
-  make(m: number): boolean {
+  /** Whether a move takes something from the other side. */
+  taking(m: number): boolean {
+    const kind = mvKind(m), them = this.stm ^ 1;
+    const foe = (code: number) => code !== 0 && (code & 1) === them;
+    if (foe(this.victim(m))) return true;
+    return (kind === K_SHADOW || kind === K_TWIN) && (foe(this.bd[mvTo(m)]) || foe(this.bd[this.mirror(mvTo(m))]));
+  }
+  /** What a move adds to the hand of the player who made it: see `handTaken` in the rulebook. */
+  private keepTaken(m: number): void {
+    const kind = mvKind(m), us = this.stm;
+    const give = (code: number) => {
+      if (!code || (code & 1) === us || !this.R.held[typeOf(code)]) return;
+      const t = typeOf(code), n = this.reserves[us][t];
+      this.push(5, us * 64 + t, n);
+      this.setReserve(us, t, n + 1);
+    };
+    if (kind === K_SHADOW || kind === K_TWIN) {
+      const from = mvFrom(m), to = mvTo(m), p = this.mirror(from), q = this.mirror(to);
+      if (to !== p) give(this.bd[to]);
+      if (q !== from) give(this.bd[q]);
+    } else give(this.victim(m));
+  }
+  /** Deep in the question whether there's any move at all, nobody asks it again. */
+  private probing = false;
+  private deep = 0;
+  private readonly any: Int32Array[] = [];
+  private anyMove(): boolean {
+    const was = this.probing, buf = (this.any[this.deep] ??= new Int32Array(1 << 14));
+    this.probing = true;
+    this.deep++;
+    let found = false;
+    for (let i = 0, n = this.gen(buf); i < n && !found; i++)
+      if (this.make(buf[i])) {
+        this.unmake();
+        found = true;
+      }
+    this.probing = was;
+    this.deep--;
+    return found;
+  }
+
+  /** Play `m`. Returns false (and undoes it) when it leaves the mover's royal attacked. `last` ends the
+   *  turn with it, however many moves were left. */
+  make(m: number, last = false): boolean {
     const R = this.R,
       types = R.types,
       bd = this.bd,
@@ -1354,6 +1464,7 @@ export class Position {
       }
     }
 
+    if (R.keep) this.keepTaken(m);
     switch (kind) {
       case K_PASS:
         check = false;
@@ -1659,7 +1770,7 @@ export class Position {
       this.write(mid, 0);
       this.write(from, saved);
       if (bad) return false;
-      return this.replayHand2(m);
+      return this.replayHand2(m, last);
     }
 
     const prism = this.auraList.length > 0;
@@ -1673,7 +1784,8 @@ export class Position {
         newEp = this.ep;
       }
     }
-    this.finish(kind, from, to, flip, newEp, newPending, them, base, mvUse(m), newHalf);
+    const more = flip && !last && this.goesOn(them);
+    this.finish(kind, from, to, flip && !more, more ? -1 : newEp, newPending, them, base, mvUse(m), newHalf, more);
     if (newHalf) {
       // Leaving it at that is always allowed, unless a Prism then turns a piece against the own king.
       if (!prism) return true;
@@ -1688,7 +1800,18 @@ export class Position {
       this.unmake();
       return false;
     }
-    return true;
+    return !more || this.hasMore(m);
+  }
+
+  /** Whether the turn isn't over yet with this move. Giving check always ends it. */
+  private goesOn(them: number): boolean {
+    return this.left > 1 && !this.royalAttacked(them);
+  }
+  /** More moves in this turn, but nothing to do with them: then it's over after all. */
+  private hasMore(m: number): boolean {
+    if ((this.probing && !this.auraList.length) || this.anyMove()) return true;
+    this.unmake();
+    return this.make(m, true);
   }
 
   /** After a King's Hand's first step: is the own king safe, or can the second step make it so? */
@@ -1706,7 +1829,7 @@ export class Position {
   }
 
   /** Second half of a royal two-step once both squares are known to be safe. */
-  private replayHand2(m: number): boolean {
+  private replayHand2(m: number, last: boolean): boolean {
     const from = m & 255,
       to = (m >> 8) & 255,
       us = this.stm,
@@ -1716,6 +1839,7 @@ export class Position {
     this.push(9, this.hA, this.hB);
     this.push(8, this.ep, this.pending | (this.half << 16));
     const cap = bd[to];
+    if (this.R.keep) this.keepTaken(m);
     if (cap) this.takeVictim(to, cap, true);
     this.set(from, 0);
     this.set(to, piece);
@@ -1724,12 +1848,13 @@ export class Position {
     if (cap && this.R.hasLeave) this.leaveBehind(fell);
     this.bump(2, to, this.touched);
     this.bump(2, from, this.touched);
-    this.finish(K_HAND2, from, to, true, -1, -1, us ^ 1, base);
+    const more = !last && this.goesOn(us ^ 1);
+    this.finish(K_HAND2, from, to, !more, -1, -1, us ^ 1, base, 0, 0, more);
     if (this.flipped && this.royalAttacked(us)) {
       this.unmake();
       return false;
     }
-    return true;
+    return !more || this.hasMore(m);
   }
 
   private finish(
@@ -1743,6 +1868,7 @@ export class Position {
     base: number,
     use = 0,
     newHalf = 0,
+    more = false,
   ): void {
     this.xorMisc(this.miscEp());
     this.xorMisc(this.miscPending());
@@ -1753,12 +1879,14 @@ export class Position {
     this.xorMisc(this.miscEp());
     this.xorMisc(this.miscPending());
     this.flipped = false;
-    if ((flip || newHalf) && this.R.counts) this.countTurn(kind, from, to, them ^ 1, flip, use, was);
+    if ((flip || newHalf || more) && this.R.counts) this.countTurn(kind, from, to, them ^ 1, flip, use, was);
     if (this.auraList.length) this.prism(kind, from, to, flip);
     if (flip) {
       this.stm = them;
       this.xorMisc(1);
-    }
+      const checker = this.R.checks && this.royalAttacked(them) ? them ^ 1 : -1;
+      if (this.R.turns || checker >= 0) this.setRules(this.R.turns?.[them] ?? 1, checker);
+    } else if (more) this.setRules(this.left - 1);
     this.frames[this.fp++] = flip ? base : base | (1 << 30);
   }
 
@@ -1873,12 +2001,12 @@ export class Position {
     };
     for (let i = 0; i < fell.length; i += 2) {
       const code = fell[i + 1],
-        how = code & RAISED ? 0 : R.types[typeOf(code)].burst;
+        how = R.blast ? 2 : code & RAISED ? 0 : R.types[typeOf(code)].burst;
       for (const s of how === 2 ? [fell[i], ...R.adj8[fell[i]]] : how && taker >= 0 ? [taker] : []) {
         const t = bd[s];
         if (!t || t & SHIELD_BITS) continue;
         const T = R.types[typeOf(t)];
-        if (T.royal || T.solid) continue;
+        if ((T.royal && !R.open) || T.solid) continue;
         add(s);
         if (T.special === S_JUGG) add(this.partner(s, t & 1));
         else add(this.twinOf(s, t));
@@ -2011,6 +2139,11 @@ export class Position {
         case 11:
           if (canBeBrought(this.R.types[b].def)) this.lost[a * 64 + b]--;
           break;
+        case 13:
+          this.left = a;
+          this.given[0] = b & 255;
+          this.given[1] = b >> 8;
+          break;
         case 12:
           if (canBeBrought(this.R.types[b].def)) this.lost[a * 64 + b]++;
           break;
@@ -2027,6 +2160,7 @@ export class Position {
     this.ep = -1;
     this.stm ^= 1;
     this.xorMisc(1);
+    if (this.R.turns) this.setRules(this.R.turns[this.stm]);
     this.frames[this.fp++] = base;
   }
 
@@ -2038,9 +2172,53 @@ export class Position {
 
   // ── Attacks ────────────────────────────────────────────────────────────
   royalAttacked(color: number): boolean {
+    return !this.R.open && this.kingHit(color);
+  }
+  /** The same where kings can be taken and nobody calls it check. */
+  kingHit(color: number): boolean {
     const ro = this.royals[color];
     for (let i = 0; i < ro.length; i++) if (this.attacked(ro[i], color ^ 1)) return true;
     return false;
+  }
+
+  private alive(c: number): boolean {
+    const { stays } = this.R;
+    for (let i = 0; i < this.count[c]; i++) if (stays[typeOf(this.bd[this.list[c][i]])]) return true;
+    const res = this.reserves[c];
+    for (let t = 0; t < res.length; t++) if (res[t] > 0 && stays[t]) return true;
+    return false;
+  }
+  private there(c: number): boolean {
+    const on = this.R.goals![c], { runs } = this.R;
+    for (let i = 0; i < this.count[c]; i++) {
+      const s = this.list[c][i];
+      if (on[s] && runs[typeOf(this.bd[s])]) return true;
+    }
+    return false;
+  }
+  /** The side that has won already, or -1. In the order of `gameStatus`. */
+  winner(): number {
+    const { R } = this, now = this.stm, last = now ^ 1;
+    if (R.ruled) {
+      if (R.goals) {
+        if (this.there(last)) return last;
+        if (this.there(now)) return now;
+      }
+      if (R.checks) {
+        if (this.given[last] >= R.checks) return last;
+        if (this.given[now] >= R.checks) return now;
+      }
+      if (R.lose) {
+        if (!this.alive(last)) return last;
+        if (!this.alive(now)) return now;
+      } else {
+        if (R.kingless[now] && !this.alive(now)) return last;
+        if (R.kingless[last] && !this.alive(last)) return now;
+      }
+    }
+    if (!R.kingless[now] && !this.royals[now].length) return last;
+    if (!R.kingless[last] && !this.royals[last].length) return now;
+    return -1;
   }
 
   /** Only two plain kings left and nothing to drop: a draw, as in rules.ts. */
@@ -2433,7 +2611,22 @@ export class Position {
     // Left out of the quick look at captures: `Brain` counts what a ready power is worth instead.
     if (R.hasPower && !onlyLoud) n = this.genPowers(out, n);
     if (!onlyLoud) n = this.genDrops(out, n);
-    return n;
+    return R.mustTake && !onlyLoud ? this.onlyTaking(out, n) : n;
+  }
+  /** Where taking is forced, only that is left once there's a legal way to do it. */
+  private onlyTaking(out: Int32Array, n: number): number {
+    const was = this.probing;
+    let k = 0, forced = false;
+    this.probing = true;
+    for (let i = 0; i < n && !forced; i++)
+      if (this.taking(out[i]) && this.make(out[i])) {
+        this.unmake();
+        forced = true;
+      }
+    this.probing = was;
+    if (!forced) return n;
+    for (let i = 0; i < n; i++) if (this.taking(out[i])) out[k++] = out[i];
+    return k;
   }
 
   private genPowers(out: Int32Array, n: number): number {
@@ -2621,6 +2814,8 @@ export class Position {
       const behind = R.types[t].id === "X" ? (us === 0 ? -R.cols : R.cols) : 0;
       for (let s = 0; s < R.N; s++) {
         if (bd[s] || R.gone[s]) continue;
+        // Where hands fill up as you play, a pawn isn't put down where it would be stuck.
+        if (R.keep && R.farSide(s, us) && this.walks(R.types[t])) continue;
         if (behind) {
           const b = s + behind;
           if (b < 0 || b >= R.N || !bd[b] || (bd[b] & 1) !== us) continue;

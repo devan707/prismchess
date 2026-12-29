@@ -333,7 +333,7 @@ export function draftId(design: Design): string {
     .filter((d) => used.has(d.id))
     .sort((x, y) => (x.id < y.id ? -1 : 1))
     .map((d) => [d.id, d.options, d.movement, d.capture, d.rangedCapture, d.special, d.royal, d.immobile, d.facesForward, d.canBePromoted, ...(d.power || d.promotes ? [d.power, d.promotes] : []), ...(d.abilities?.length || d.falls || d.turnsOnly ? [d.abilities, d.falls, d.turnsOnly] : [])]);
-  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : [])]))}`;
+  return `${oldDraftId(design)}:${hashText(steady([counts, w, b, rules, ...(design.squares?.length ? [design.squares] : []), ...(design.rules ? [design.rules] : [])]))}`;
 }
 
 /** What unsaved boards were remembered by before: many different games shared one. */

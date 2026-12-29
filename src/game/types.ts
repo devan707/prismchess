@@ -278,6 +278,15 @@ export interface GameState {
   standard?: true;
   /** Normal chess: moves by either side since a pawn moved or a piece was taken. */
   quietPlies?: number;
+  /** What this game does differently, and the squares each side has to get to. */
+  rules?: GameRules;
+  goals?: { w: Square[]; b: Square[] };
+  /** Moves the side to move still has in this turn. Left out where a turn is one move. */
+  left?: number;
+  /** Checks each side has given, where that counts. */
+  checks?: { w: number; b: number };
+  /** Sides that started without a king: they play on until they have nothing left. */
+  kingless?: { w?: true; b?: true };
 }
 
 /** Normal chess has all six. Other variants use the middle three. */
@@ -298,8 +307,36 @@ export interface Placement {
 export interface SquareRule {
   r: number;
   c: number;
-  /** "gone": cut out of the board. Nothing can stand on it or slide over it. */
-  is: "gone";
+  /** "gone": cut out of the board. Nothing can stand on it or slide over it.
+   *  "goal": a square to get to, in a game that is won that way. */
+  is: "gone" | "goal";
+  /** Whose goal it is. Everybody's when it's left out. */
+  for?: Color;
+}
+
+/** What a game does differently from normal chess. Everything here is left out where it's the normal way.
+ *  See game-rules.ts. */
+export interface GameRules {
+  /** The pieces that take the King's place. A side that starts without one plays until it has nothing left. */
+  royals?: PieceId[];
+  /** Nobody has to answer a check. A king can be taken, and that wins. */
+  open?: true;
+  /** Whoever has no pieces left wins. */
+  lose?: true;
+  /** Getting there wins as well: a king, any piece, or one kind. */
+  goal?: { who: "king" | "any" | PieceId; where: "far" | "middle" | "marked" };
+  /** Giving check this many times wins as well. */
+  checks?: number;
+  /** What it means to have no move left. A draw when it's left out. */
+  stuck?: "loses" | "wins";
+  /** Moves in a turn, by side, and how many White has in the very first one. Giving check ends a turn. */
+  turns?: { w: number; b: number; first?: number };
+  /** Whoever can take has to. */
+  mustTake?: true;
+  /** What you take is yours to put down later. */
+  keep?: true;
+  /** What is taken blows up, with everything around it. */
+  blast?: true;
 }
 
 export interface Design {
@@ -312,6 +349,8 @@ export interface Design {
   reserves: { w: Reserves; b: Reserves };
   /** Pieces defined (or overridden) by the user, keyed by id. */
   customPieces: PieceDef[];
+  /** What this game does differently from normal chess. Left out when it's nothing. */
+  rules?: GameRules;
   /** Set, board and one-off looks the maker picked. Display only: the rules
    *  and the computer opponent never read it. */
   art?: VariantArt;

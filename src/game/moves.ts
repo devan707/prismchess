@@ -1,5 +1,6 @@
 import type { Board, Color, GameState, Leap, Move, MoveTarget, MovementSpec, Offset, Piece, PieceDef, PieceId, Square } from "./types";
 import { cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart } from "./board";
+import { counts, movesPer, otherSide } from "./game-rules";
 import { compileOption } from "./customMovement";
 import {
   abilitiesOf, canBeBrought, canTeam, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, fireDirs, goesOn, POWERS, powerPieces,
@@ -1300,12 +1301,12 @@ function burstBy(state: GameState, m: Move, after: Board): NonNullable<Move["blo
     if (piece) gone.set(`${square.r},${square.c}`, { square, piece });
   };
   for (const { square: at, piece } of [...(m.captured && m.kind !== "powerBlast" ? [{ square: takenAt(m), piece: m.captured }] : []), ...(m.blown ?? [])]) {
-    const how = piece.raisedOnce ? undefined : traitOf(registry[piece.id], "burst")?.hits;
+    const how = state.rules?.blast ? "blast" : piece.raisedOnce ? undefined : traitOf(registry[piece.id], "burst")?.hits;
     if (!how) continue;
     const squares = how === "one" ? (staysPut(m) || isPowerMove(m) ? [] : [m.to]) : [{ dr: 0, dc: 0 }, ...STRAIGHT, ...SLANTED].map((o) => plus(at, o));
     for (const square of squares) {
       const p = after[square.r]?.[square.c];
-      if (!p || p.shield || registry[p.id]?.royal || isFixture(p, registry)) continue;
+      if (!p || p.shield || (registry[p.id]?.royal && !state.rules?.open) || isFixture(p, registry)) continue;
       add(square);
       add(mirrorTwinAt(after, square, p));
       if (p.id === "J") add(findJuggPartner(after, square, p.color, registry));
@@ -1322,7 +1323,7 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
   const piece = moves[0].piece, def = registry[piece.id];
   const bite = traitOf(def, "bite"), grow = traitOf(def, "grow");
   const teams = !piece.raisedOnce && !!(traitOf(def, "along") || traitOf(def, "mirror"));
-  const leaves = anyHas(registry, "leave"), bursts = anyHas(registry, "burst");
+  const leaves = anyHas(registry, "leave"), bursts = !!state.rules?.blast || anyHas(registry, "burst");
   if (!bite && !grow && !teams && !leaves && !bursts) return moves;
   let out = moves;
   if (bite) {
@@ -1386,6 +1387,8 @@ export function dropMoves(state: GameState, color: Color): Move[] {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (state.board[r][c] !== null) continue;
+        // Where hands fill up as you play, a pawn isn't put down where it would be stuck.
+        if (state.rules?.keep && stuckAt(state, id, { r, c }, color)) continue;
         if (barricadeOnly) {
           const br = r - dir;
           if (br < 0 || br >= rows) continue;
@@ -1778,6 +1781,8 @@ export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): 
 }
 
 export function inCheck(state: GameState, color: Color): boolean {
+  // Where kings can be taken, nobody has to look after theirs.
+  if (state.rules?.open) return false;
   const royals = findRoyals(state, color);
   if (royals.length === 0) return false;
   const opp: Color = color === "w" ? "b" : "w";
@@ -1870,9 +1875,24 @@ function endsTurn(state: GameState, move: Move): boolean {
 
 /** Apply a move to a full GameState (for "would this leave me in check" tests). */
 function applyMoveToState(state: GameState, move: Move): GameState {
+  const next = afterMove(state, move, false);
+  // More moves in this turn, but nothing to do with them: the turn is over after all.
+  return next.left !== undefined && next.turn === state.turn && !next.pendingHand && !anyLegalMove({ ...next, history: [...state.history, move] }) ? afterMove(state, move, true) : next;
+}
+
+function anyLegalMove(state: GameState): boolean {
+  for (let r = 0; r < state.board.length; r++)
+    for (let c = 0; c < state.board[0].length; c++) if (state.board[r][c]?.color === state.turn && freeMovesFrom(state, { r, c }).length) return true;
+  return safeDrops(state).length > 0;
+}
+
+function afterMove(state: GameState, move: Move, lastMove: boolean): GameState {
   const board = applyMoveToBoard(state.board, move);
   const use = hasWaiting(state) ? followUp(state, move, board) : undefined;
-  const flipTurn = use === undefined && endsTurn(state, move);
+  const whole = use === undefined && endsTurn(state, move);
+  // With more than one move in a turn, a check ends it: nobody takes a king with the second one.
+  const goesOnTurn = whole && !lastMove && (state.left ?? 1) > 1 && !inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, move] }, otherSide(state.turn));
+  const flipTurn = whole && !goesOnTurn;
   if (hasWaiting(state)) countTurn(state, move, board, flipTurn);
   const reserves = {
     w: { ...state.reserves.w },
@@ -1933,6 +1953,8 @@ function applyMoveToState(state: GameState, move: Move): GameState {
     }
     captured = { w, b };
   }
+  if (state.rules?.keep)
+    for (const p of handTaken(state, move)) reserves[state.turn][p.id] = (reserves[state.turn][p.id] ?? 0) + 1;
   // Corpse tracking: only pieces ACTUALLY captured by this move become
   // corpses. (Earlier diff-based tracking incorrectly added "corpses" for
   // pieces that merely moved away from a square.)
@@ -2017,7 +2039,7 @@ function applyMoveToState(state: GameState, move: Move): GameState {
   // turn with the same player; the second (or a handPass) flips it. End-of-
   // turn effects (prism aura sweep, enPassant clearing) only run when the
   // turn actually flips.
-  const nextPendingHand = flipTurn ? null : use !== undefined && !goes(move) ? { ...move.from! } : { r: move.to.r, c: move.to.c };
+  const nextPendingHand = whole ? null : use !== undefined && !goes(move) ? { ...move.from! } : { r: move.to.r, c: move.to.c };
   const next: GameState = {
     ...state,
     board,
@@ -2030,14 +2052,27 @@ function applyMoveToState(state: GameState, move: Move): GameState {
               ? { r: (move.from.r + move.to.r) / 2, c: move.from.c }
               : { r: move.from.r, c: (move.from.c + move.to.c) / 2 })
           : null)
-      : state.enPassant,
+      : goesOnTurn ? null : state.enPassant,
+    ...(state.left !== undefined ? { left: flipTurn ? movesPer(state.rules, otherSide(state.turn)) : goesOnTurn ? state.left - 1 : state.left } : {}),
     turn: flipTurn ? (state.turn === "w" ? "b" : "w") : state.turn,
     pendingHand: nextPendingHand,
     ...(use !== undefined || state.pendingUse !== undefined ? { pendingUse: use } : {}),
   };
   applyPrismFlips(next.board, move, state.registry, flipTurn);
+  if (next.checks && flipTurn && inCheck({ ...next, history: [...state.history, move] }, next.turn)) next.checks = { ...next.checks, [state.turn]: next.checks[state.turn] + 1 };
   return next;
 }
+
+/** What a move adds to the hand of the player who made it, where taken pieces change sides. */
+function handTaken(state: GameState, m: Move): Piece[] {
+  return [m.captured, m.partnerCaptured].filter((p): p is Piece => !!p && p.color !== state.turn && canBeHeld(state.registry[p.id]));
+}
+/** Pieces that can wait in a hand: no kings, nothing that stands still, and no half of a pair. */
+export const canBeHeld = (d: PieceDef | undefined): boolean => counts(d) && !d!.royal && !["portal", "juggernaut", "shadowKnight", "twinTower"].includes(d!.special ?? "");
+
+/** Whether a move takes something from the other side. */
+export const takes = (m: Move): boolean =>
+  [m.captured, m.partnerCaptured, ...(m.juggTrampled ?? [])].some((p) => !!p && p.color !== m.piece.color) && m.kind !== "portalSwap";
 
 /** PRISM EFFECTS — flip non-royal pieces that pass through or sit in the
  *  rainbow aura around any Prism. Mutates `board` in place. With a color, only
@@ -2333,7 +2368,22 @@ function throwsFrom(state: GameState, from: Square, p: Power, i: number): Move[]
   return out;
 }
 
+const forced = new WeakMap<GameState, boolean>();
+/** Whether the side to move can take something, in a game where it then has to. */
+function hasToTake(state: GameState): boolean {
+  if (!state.rules?.mustTake || state.pendingHand) return false;
+  let on = forced.get(state);
+  if (on === undefined) {
+    on = state.board.some((row, r) => row.some((p, c) => p?.color === state.turn && freeMovesFrom(state, { r, c }).some(takes)));
+    forced.set(state, on);
+  }
+  return on;
+}
 export function legalMovesFrom(state: GameState, from: Square): Move[] {
+  const all = freeMovesFrom(state, from);
+  return all.length && hasToTake(state) ? all.filter(takes) : all;
+}
+function freeMovesFrom(state: GameState, from: Square): Move[] {
   if (state.pendingHand && state.pendingUse !== undefined) return secondStepFrom(state, from, state.pendingUse);
   const out = safeMovesFrom(state, from);
   out.push(...powerMovesFrom(state, from));
@@ -2416,10 +2466,24 @@ function hasPrism(state: GameState): boolean {
 /** Whether the turn would end with the mover's own king in check once the Prism has changed pieces. */
 function prismExposes(state: GameState, m: Move): boolean {
   if (!hasPrism(state)) return false;
-  const board = applyMoveToBoard(state.board, m);
-  // Nothing changed sides, so the position is the one that was already checked.
-  if (!applyPrismFlips(board, m, state.registry)) return false;
-  return inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, m] }, state.turn);
+  const exposed = (over: boolean) => {
+    const board = applyMoveToBoard(state.board, m);
+    // Nothing changed sides, so the position is the one that was already checked.
+    if (!applyPrismFlips(board, m, state.registry, over)) return false;
+    return inCheck({ ...state, board, enPassant: null, pendingHand: null, history: [...state.history, m] }, state.turn);
+  };
+  const at = exposed(true);
+  // In the middle of a turn of several moves the Prism doesn't change what stands beside it yet.
+  return (state.left ?? 1) < 2 || at === exposed(false) || turnOver(state, m) ? at : !at;
+}
+
+/** Whether a turn of more than one move is over with this one. Where it opens a second step, that may be left out. */
+function turnOver(state: GameState, m: Move): boolean {
+  const next = played(state, m);
+  if (next.turn !== state.turn) return true;
+  if (!next.pendingHand) return false;
+  const at = next.pendingHand;
+  return applyMoveToState(next, { from: at, to: at, piece: next.board[at.r][at.c]!, captured: null, kind: "handPass" }).turn !== state.turn;
 }
 
 /** The position after a move, with the move on record: some pieces have moves only until they've moved. */
@@ -2447,7 +2511,8 @@ function obeysRules(state: GameState, m: Move): boolean {
   const prism = hasPrism(state);
   const twoSteps = m.piece.id === "H" || m.piece.id === "G" || m.piece.id === "L";
   const isFirstStep = !state.pendingHand && twoSteps && m.kind !== "handDouble" && !endsTurn(state, m);
-  if (isFirstStep && m.piece.id === "H") {
+  const crowned = !!state.registry[m.piece.id]?.royal;
+  if (isFirstStep && !crowned) {
     const halfway = played(state, m);
     return (!prism && !inCheck(halfway, state.turn)) || safeMovesFrom(halfway, m.to).length > 0;
   }
@@ -2462,7 +2527,7 @@ function obeysRules(state: GameState, m: Move): boolean {
   // Royal hand-pieces (Regent/Lich King) using the 2-square combo must
   // also not pass through an attacked intermediate square (classic
   // can't-move-through-check rule).
-  if (m.kind === "handDouble" && m.from && (m.piece.id === "G" || m.piece.id === "L")) {
+  if (m.kind === "handDouble" && m.from && crowned) {
     const midR = (m.from.r + m.to.r) >> 1;
     const midC = (m.from.c + m.to.c) >> 1;
     // Simulate royal at the intermediate square (origin emptied).
@@ -2590,12 +2655,10 @@ export function allLegalMoves(state: GameState): Move[] {
       out.push(...legalMovesFrom(state, { r, c }));
     }
   }
-  // Drops
-  for (const m of dropMoves(state, state.turn)) {
-    const preFlipBoard = applyMoveToBoard(state.board, m);
-    if (!inCheck({ ...state, board: preFlipBoard }, state.turn) && !prismExposes(state, m)) out.push(m);
-  }
+  if (!hasToTake(state)) out.push(...safeDrops(state));
   return out;
 }
+const safeDrops = (state: GameState): Move[] =>
+  dropMoves(state, state.turn).filter((m) => !inCheck({ ...state, board: applyMoveToBoard(state.board, m) }, state.turn) && !prismExposes(state, m));
 
 export { applyMoveToState };

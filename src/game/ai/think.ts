@@ -182,6 +182,7 @@ export class Thinker {
             ]
           : i;
       }),
+      ...(state.rules || state.kingless ? [state.rules, state.goals, state.kingless] : []),
       Object.keys(state.reserves.w),
       Object.keys(state.reserves.b),
       known,

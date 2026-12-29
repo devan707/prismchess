@@ -8,11 +8,12 @@
  * the board after a move, whose turn it is, and check. Run it after any change
  * to `moves.ts`; it prints the first differences it finds and exits 1.
  */
-import type { Design, GameState, Hop, Move, PieceDef, PieceId } from "../types";
+import type { Design, GameRules, GameState, Hop, Move, PieceDef, PieceId } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
-import { applyMove, initialStateFromDesign, onlyBareKings } from "../rules";
+import { applyMove, gameStatus, initialStateFromDesign, onlyBareKings } from "../rules";
 import { BUILTIN_GAMES } from "../library";
-import { ALL_BUILTIN_IDS } from "../pieces";
+import { canBeKing, ruledWinner, withRules } from "../game-rules";
+import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
@@ -402,11 +403,30 @@ function randomDesign(): Design {
     reserves.w[pick(["N", "R", "P", "A"])] = 1;
     reserves.b.Q = 1;
   }
-  return { rows, cols, placements, reserves, customPieces, ...(squares.length ? { squares } : {}) };
+  const rules = rnd() < 0.6 ? anyRules(customPieces) : undefined;
+  if (rules?.goal?.where === "marked")
+    for (const [r, c] of cells) if (rnd() < 0.05) squares.push({ r, c, is: "goal", ...(rnd() < 0.5 ? { for: pick(["w", "b"] as const) } : {}) });
+  return withRules({ rows, cols, placements, reserves, customPieces, ...(squares.length ? { squares } : {}) }, rules);
+}
+/** Rules with every setting picked at random. */
+function anyRules(own: PieceDef[]): GameRules {
+  const r: GameRules = {}, on = (p: number) => rnd() < p;
+  const could = ["K", "G", "L", "Q", "R", "B", "N", "A", "D", "S", "H", "W", "M", "u:zebra", "u:hopper", "u:mix"].filter((id) => canBeKing(own.find((p) => p.id === id) ?? PIECE_LIBRARY[id]));
+  if (on(0.3)) r.royals = on(0.3) ? [] : [pick(could), ...(on(0.4) ? [pick(could)] : [])];
+  if (on(0.25)) r.open = true;
+  if (on(0.15)) r.lose = true;
+  if (on(0.3)) r.goal = { who: pick(["king", "any", "P", "N"]), where: pick(["far", "middle", "marked"] as const) };
+  if (on(0.25)) r.checks = pick([1, 2, 3, 5]);
+  if (on(0.3)) r.stuck = pick(["loses", "wins"] as const);
+  if (on(0.35)) r.turns = { w: pick([1, 2, 3]), b: pick([1, 2, 3]), ...(on(0.5) ? { first: 1 } : {}) };
+  if (on(0.25)) r.mustTake = true;
+  if (on(0.25)) r.keep = true;
+  if (on(0.2)) r.blast = true;
+  return r;
 }
 
 function snapshot(p: Position, R: Rules): string {
-  let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|`;
+  let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|${p.left}|${p.given}|${R.types.flatMap((t, i) => [0, 1].filter((c) => p.reserves[c][i] > 0).map((c) => `${t.id}${c}${p.reserves[c][i]}`)).sort()}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
       out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? "r" : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
@@ -414,7 +434,7 @@ function snapshot(p: Position, R: Rules): string {
 }
 function snapshotState(s: GameState): string {
   const sq = (x: { r: number; c: number } | null | undefined) => (x ? x.r * s.cols + x.c : -1);
-  let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|`;
+  let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|${s.left ?? 1}|${s.checks ? [s.checks.w, s.checks.b] : "0,0"}|${(["w", "b"] as const).flatMap((c, i) => Object.entries(s.reserves[c]).filter(([, n]) => n > 0).map(([id, n]) => `${id}${i}${n}`)).sort()}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
       if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
@@ -434,7 +454,7 @@ if (import.meta.main) {
   const fail = (what: string, s: GameState, detail: string) => {
     if (bad++ < 6)
       console.log(
-        `DIFF ${what} ${s.rows}x${s.cols} ply ${s.history.length}\n  ${detail}\n  ${snapshotState(s)}\n  last ${JSON.stringify(s.history.at(-1) ?? null)}\n  ${[...new Set(s.board.flat().map((x) => x?.id ?? ""))].flatMap((id) => (s.registry[id]?.abilities || s.registry[id]?.power ? [`${id} ${JSON.stringify([s.registry[id].power, s.registry[id].abilities, s.registry[id].promotes])}`] : [])).join("\n  ")}`,
+        `DIFF ${what} ${s.rows}x${s.cols} ply ${s.history.length}\n  ${detail}\n  ${snapshotState(s)}\n  last ${JSON.stringify(s.history.at(-1) ?? null)}\n  rules ${JSON.stringify(s.rules)}\n  ${[...new Set(s.board.flat().map((x) => x?.id ?? ""))].flatMap((id) => (s.registry[id]?.abilities || s.registry[id]?.power ? [`${id} ${JSON.stringify([s.registry[id].power, s.registry[id].abilities, s.registry[id].promotes])}`] : [])).join("\n  ")}`,
       );
   };
   while (Date.now() < until && bad < 200) {
@@ -456,7 +476,12 @@ if (import.meta.main) {
       if (live && (live.mat[0] !== p.mat[0] || live.mat[1] !== p.mat[1]))
         fail("material sum", s, "");
       positions++;
+      for (const k of Object.keys(s.rules ?? {})) used[`rule ${k}`] = (used[`rule ${k}`] ?? 0) + 1;
+      if (s.rules?.turns && s.left !== undefined && s.history.at(-1)?.piece.color === s.turn) used["went on"] = (used["went on"] ?? 0) + 1;
       if (onlyBareKings(s) !== p.bareKings()) fail("bare kings", s, "");
+      const won = gameStatus(s), who = won.kind === "won" && won.how !== "stuck" || won.kind === "royal-loss" ? (won.winner === "w" ? 0 : 1) : -1;
+      if (who >= 0 && "how" in won) used[`won by ${won.how}`] = (used[`won by ${won.how}`] ?? 0) + 1;
+      if (who !== p.winner()) fail("winner", s, `rules ${JSON.stringify(won)}, core ${p.winner()}, ${JSON.stringify(s.rules)}`);
       const wantCheck = inCheck(s, s.turn);
       if (wantCheck !== p.royalAttacked(p.stm)) fail("check", s, `rules ${wantCheck}`);
       const want = new Set(legal.map((m) => moveKeyOf(m, R)));
