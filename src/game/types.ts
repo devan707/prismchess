@@ -30,6 +30,8 @@ export interface Piece {
   /** The way it faces, for a piece that turns: see WAYS in facing.ts. Left out while it faces the
    *  other side, as every other piece always does. */
   face?: number;
+  /** Which square of a piece on more than one square this is: see big.ts. Left out for any other piece. */
+  part?: number;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -121,6 +123,9 @@ export interface PieceDef {
   facesForward?: true;
   /** How it turns, for one that doesn't always face the other side. See facing.ts. */
   faces?: import("./facing").Faces;
+  /** How many squares it stands on, for one with more than one: two side by side, two in a line, or four in
+   *  a square. See big.ts. */
+  size?: import("./big").Size;
   /** Something it can do instead of moving, such as take any piece once a game. See powers.ts. */
   power?: import("./powers").Power;
   /** What it can do besides moving, as the piece maker saves it now. See `abilitiesOf` in powers.ts,
@@ -184,7 +189,8 @@ export interface Move {
   kind?: MoveKind;
   /** Pawn promotion target id (must be canBePromoted). */
   promotion?: PieceId;
-  /** Where the taken piece stood, when that isn't `to`: in passing, or jumped over. */
+  /** Where the taken piece stood, when that isn't `to`: in passing, jumped over, or under another square of a
+   *  big piece. */
   epCapture?: Square;
   /** Drop piece id (drops only). */
   dropPieceId?: PieceId;
@@ -222,6 +228,11 @@ export interface Move {
    *  a way that rests, and `rest` is what that ability then waits, as in `Piece.wait`. */
   ability?: number;
   rest?: number;
+  /** A piece on more than one square: all the squares it stands on after this move, in the order of `Piece.part`.
+   *  `to` is where the square of it on `from` went, or for a train the end that led. */
+  cells?: Square[];
+  /** What else it landed on, besides `captured`. */
+  took?: { square: Square; piece: Piece }[];
   /** The way a piece faces after this move: the one that moved or turned, or the one that changed sides. Left
    *  out for whatever always faces the other side. */
   face?: number;

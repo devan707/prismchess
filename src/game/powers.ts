@@ -1,6 +1,7 @@
+import { sizeOf } from "./big";
 import { SIDES, type Side } from "./facing";
 import { compileOption, type MoveOption } from "./customMovement";
-import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId } from "./types";
+import type { Color, GameState, Move, MoveKind, Piece, PieceDef, PieceId, Square } from "./types";
 
 /**
  * Abilities: what a player-made piece can do besides moving. "Power" is the older word for them.
@@ -345,6 +346,9 @@ export function inReach(p: Power, dr: number, dc: number): boolean {
   const n = far(dr, dc);
   return n >= (p.min ?? 1) && (p.reach === "near" && p.max ? n <= p.max : REACHES[p.reach].test(dr, dc));
 }
+/** The same from a piece that covers these squares: from any of them, and as far off as the nearest one. */
+export const reaches = (p: Power, body: Square[], r: number, c: number): boolean =>
+  body.some((s) => inReach(p, r - s.r, c - s.c)) && (body.length < 2 || body.every((s) => far(r - s.r, c - s.c) >= (p.min ?? 1)));
 
 /** How often, as offered in the piece maker. The rules take any number up to MAX_EVERY. */
 export const EVERY_CHOICES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20];
@@ -429,6 +433,9 @@ const goodWays = (options: MoveOption[] | undefined) =>
   Array.isArray(options) && options.length > 0 && options.length <= 10 && options.every((o) => o?.condition === "none" && Array.isArray(o.steps) && o.steps.every((s) => s?.direction) && !compileOption(o).error);
 const WHENS = { take: 1, before: 1, after: 1 };
 
+/** What a piece on more than one square can't do: it would have to change places with something, or turn into it. */
+export const NOT_BIG = new Set<Power["does"]>(["swap", "teleport", "castle", "throw", "become", "grow", "bite", "mirror"]);
+
 const listed = new WeakMap<PieceDef, Power[]>();
 const NONE: Power[] = [];
 /** Everything a piece can do besides moving, shooting and turning at the far side: what the new
@@ -438,7 +445,8 @@ export function abilitiesOf(def: PieceDef | undefined): Power[] {
   if (!def || (!def.power && !def.abilities?.length)) return NONE;
   let list = listed.get(def);
   if (!list) {
-    list = [def.power, ...(Array.isArray(def.abilities) ? def.abilities : [])].filter((p): p is Power => !!knownPower(p)).slice(0, MAX_ABILITIES);
+    const big = !!sizeOf(def);
+    list = [def.power, ...(Array.isArray(def.abilities) ? def.abilities : [])].filter((p): p is Power => !!p && !!knownPower(p) && !(big && NOT_BIG.has(p.does))).slice(0, MAX_ABILITIES);
     listed.set(def, list);
   }
   return list;
@@ -486,10 +494,11 @@ export const powerPieces = (def: PieceDef, power: Power | undefined = abilitiesO
 export const pieceIdsFrom = (def: PieceDef | undefined): PieceId[] =>
   def ? [...abilitiesOf(def).flatMap((p) => powerPieces(def, p) ?? []), ...(def.promotes ?? [])].filter((id) => id !== TOOK) : [];
 
-/** Pieces that never come back or get summoned: kings, pairs that share one life, and the Prism. */
+/** Pieces that never come back or get summoned: kings, pairs that share one life, the Prism, and pieces on more
+ *  than one square. */
 const PAIRED = new Set(["prism", "juggernaut", "shadowKnight", "twinTower"]);
 export const canBeBrought = (def: PieceDef | undefined) =>
-  !!def && !def.royal && !(def.special && PAIRED.has(def.special));
+  !!def && !def.royal && !(def.special && PAIRED.has(def.special)) && !sizeOf(def);
 
 /** Whether a power can be used on this kind of piece at all. Kings are always safe, and nothing
  *  can take or turn a piece that has the same power. A Barricade, a Prism and pairs that share one

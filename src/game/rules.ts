@@ -1,4 +1,5 @@
 import type { Color, Design, GameState, Move, Piece, Square, Taken } from "./types";
+import { joinBodies } from "./big";
 import { SIDEWAYS, findRoyals, inBoardBounds } from "./board";
 import { allLegalMoves, applyMoveToState, inCheck, pseudoMovesFrom, turnedBy, untouched } from "./moves";
 import { buildRegistry } from "./pieces";
@@ -29,6 +30,7 @@ export function initialStateFromDesign(design: Design): GameState {
     board[pl.r][pl.c] = freshPiece({ id: pl.pieceId, color: pl.color }, registry[pl.pieceId]);
     startingSet.add(pl.pieceId);
   }
+  joinBodies(board, registry);
   for (const color of ["w", "b"] as const) {
     for (const [id, count] of Object.entries(design.reserves[color] ?? {})) {
       if (count && registry[id]) startingSet.add(id);
@@ -68,7 +70,7 @@ function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken
       const landed = (s: Square | undefined, took: Piece | null | undefined) =>
         s?.r === r && s.c === c && took?.id === piece.id && took.color === piece.color;
       // Gone, or another piece stands there. A Prism can turn a piece round, which takes nothing.
-      const gone = piece.color !== move.piece.color && now?.id !== piece.id;
+      const gone = piece.color !== move.piece.color && (now?.id !== piece.id || !!move.cells?.some((q) => q.r === r && q.c === c));
       if (gone || move.blown?.some((b) => b.square.r === r && b.square.c === c) || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
         out.push({ square: { r, c }, piece });
     }),
@@ -134,7 +136,7 @@ export function positionKey(s: GameState): string {
         if (castles || registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
           if (untouched(s, { r, c })) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}${p.face !== undefined ? `>${p.face}` : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}${p.face !== undefined ? `>${p.face}` : ""}${p.part ? `#${p.part}` : ""}`;
       })
       .join(","),
   );

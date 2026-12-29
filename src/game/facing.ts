@@ -1,3 +1,4 @@
+import { sizeOf } from "./big";
 import { SIDEWAYS } from "./board";
 import type { Color, Leap, MovementSpec, Offset, Piece, PieceDef, Square } from "./types";
 
@@ -35,7 +36,8 @@ export const homeWay = (color: Color): number => (color === "w" ? 0 : 4) + (SIDE
 /** How a piece turns, for one that does. */
 export const facesOf = (def: PieceDef | undefined): Faces | undefined => {
   const f = def?.faces;
-  return f && def.facesForward && !def.special && !def.immobile && (f.how === "moved" || (f.how === "turn" && (f.by === undefined || f.by === 1 || f.by === 2))) ? f : undefined;
+  // Two side by side that turned as they went would sweep over squares that nobody sees.
+  return f && def.facesForward && !def.special && !def.immobile && !(f.how === "moved" && sizeOf(def) === "wide") && (f.how === "moved" || (f.how === "turn" && (f.by === undefined || f.by === 1 || f.by === 2))) ? f : undefined;
 };
 /** The way a piece faces right now. */
 export const wayOf = (piece: Piece, def: PieceDef | undefined): number => (piece.face !== undefined && facesOf(def) ? piece.face : homeWay(piece.color));
@@ -97,6 +99,8 @@ export function wayBy(dr: number, dc: number): number {
 }
 export const wayTo = (from: Square, to: Square): number => wayBy(to.r - from.r, to.c - from.c);
 
-/** The ways a piece that faces this way can turn to at once. */
-export const turnsTo = (faces: Faces, way: number): number[] =>
-  (faces.by ? [way + faces.by, way + 8 - faces.by] : [1, 2, 3, 4, 5, 6, 7].map((k) => way + k)).map((k) => k % 8);
+/** The ways a piece that faces this way can turn to at once. A pair of squares only goes round by quarters. */
+export const turnsTo = (faces: Faces, way: number, pair = false): number[] => {
+  const by = faces.by && pair ? 2 : faces.by;
+  return (by ? [way + by, way + 8 - by] : (pair ? [2, 4, 6] : [1, 2, 3, 4, 5, 6, 7]).map((k) => way + k)).map((k) => k % 8);
+};

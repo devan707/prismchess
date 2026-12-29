@@ -19,6 +19,7 @@ import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { bodyAt, cellsOf, shapeOf, sizeOf, SIZES } from "../big";
 import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
 let seed = (import.meta.main && Number(process.argv[3] ?? 1) | 0) || 1;
@@ -270,7 +271,9 @@ const STRUCTURES: PieceDef[] = [
   { id: "u:lamp", name: "Lamp", glyph: "l", immobile: true, falls: "never", special: "prism", turnsOnly: "foes" },
 ];
 const QUEEN: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: "unlimited", jumps: false, captures: true }] };
-const favored = ((import.meta.main && process.argv[4]?.split(",")) || []) as Power["does"][];
+/** Kinds of abilities to look at more often. "big" is for pieces on more than one square. */
+const asked = (import.meta.main && process.argv[4]?.split(",")) || [], manyBig = asked.includes("big");
+const favored = asked.filter((x) => x !== "big") as Power["does"][];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
   const does = favored.length && rnd() < 0.6 ? pick(favored) : pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again", "dash", "dash", "dash", "summon"]) as Power["does"];
@@ -326,7 +329,9 @@ function anyAbility(some: PieceId[]): Power {
 }
 
 /** Lets a piece turn, any of the ways its maker can pick. */
-export function anyFaces(p: PieceDef): PieceDef {
+export function anyFaces(piece: PieceDef): PieceDef {
+  // And some stand on more than one square.
+  const p = piece.facesForward && piece.options && !piece.special && rnd() < (manyBig ? 0.9 : 0.35) ? { ...piece, size: pick(SIZES) } : piece;
   if (!p.facesForward || p.immobile || p.special || rnd() < 0.35) return p;
   const by = pick([undefined, undefined, 1, 2] as const);
   return { ...p, faces: rnd() < 0.4 ? { how: "moved" } : { how: "turn", ...(by ? { by } : {}), ...(rnd() < 0.5 ? { after: true as const } : {}) } };
@@ -360,7 +365,7 @@ function withPowers(pieces: PieceDef[]): PieceDef[] {
 function randomDesign(): Design {
   const built = rnd() < 0.3;
   const customPieces = [...(rnd() < 0.6 ? withPowers(TEST_PIECES) : TEST_PIECES), ...(built ? STRUCTURES : [])];
-  const side = rnd() < 0.15 ? MAX_SIDE - 2 : 8;
+  const side = rnd() < 0.15 ? MAX_SIDE - 2 : 8, bigs = manyBig ? customPieces.filter(sizeOf).map((p) => p.id) : [];
   const rows = 3 + Math.floor(rnd() * side),
     cols = 3 + Math.floor(rnd() * side);
   // Half the boards have squares cut out: a few, or as many as every third one.
@@ -397,7 +402,7 @@ function randomDesign(): Design {
   put(pick(["K", "K", "G", "L"]), "b");
   const n = 2 + Math.floor(rnd() * Math.min(22, cells.length * 0.5));
   for (let i = 0; i < n && free.size > 3; i++) {
-    const id = gifted.length && rnd() < 0.5 ? pick(gifted) : pick(kinds),
+    const id = bigs.length && rnd() < 0.4 ? pick(bigs) : gifted.length && rnd() < 0.5 ? pick(gifted) : pick(kinds),
       color = rnd() < 0.5 ? ("w" as const) : ("b" as const);
     const [r, c] = pick([...free])
       .split(",")
@@ -415,7 +420,11 @@ function randomDesign(): Design {
         put(id, color, [r, cols - 1 - c]);
       }
     } else if ((id === "Y" || id === "u:lamp") && placements.filter((p) => p.pieceId === id).length > 1) continue;
-    else put(id, color, [r, c]);
+    else {
+      const own = customPieces.find((p) => p.id === id), size = sizeOf(own), all = size ? cellsOf({ r, c }, shapeOf(size, 0)) : [];
+      if (!size) put(id, color, [r, c]);
+      else if (all.every((q) => free.has(`${q.r},${q.c}`))) for (const q of all) put(id, color, [q.r, q.c]);
+    }
   }
   const reserves: Design["reserves"] = { w: {}, b: {} };
   if (rnd() < 0.3) {
@@ -452,7 +461,7 @@ export function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|${p.left}|${p.given}|${R.types.flatMap((t, i) => [0, 1].filter((c) => p.reserves[c][i] > 0).map((c) => `${t.id}${c}${p.reserves[c][i]}`)).sort()}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? `r${[0, 1, 2].filter((i) => R.types[typeOf(p.bd[s])].powers[i]?.kind === K_DASH).map((i) => waitIn(p.bd[s], i))}` : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))}>${p.way(s, p.bd[s])},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? `r${[0, 1, 2].filter((i) => R.types[typeOf(p.bd[s])].powers[i]?.kind === K_DASH).map((i) => waitIn(p.bd[s], i))}` : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))}>${p.way(s, p.bd[s])}${p.more[s] >> 4 ? `#${p.more[s] >> 4}` : ""},`;
   return out;
 }
 export function snapshotState(s: GameState): string {
@@ -460,7 +469,7 @@ export function snapshotState(s: GameState): string {
   let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|${s.left ?? 1}|${s.checks ? [s.checks.w, s.checks.b] : "0,0"}|${(["w", "b"] as const).flatMap((c, i) => Object.entries(s.reserves[c]).filter(([, n]) => n > 0).map(([id, n]) => `${id}${i}${n}`)).sort()}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
-      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? `r${[p.wait, p.wait2, p.wait3].filter((_, i) => dashesOf(s.registry[p.id]).some((d) => d.i === i)).map((w) => (w ?? 0) & 31)}` : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)}>${wayOf(p, s.registry[p.id])},`;
+      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? `r${[p.wait, p.wait2, p.wait3].filter((_, i) => dashesOf(s.registry[p.id]).some((d) => d.i === i)).map((w) => (w ?? 0) & 31)}` : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)}>${wayOf(p, s.registry[p.id])}${p.part ? `#${p.part}` : ""},`;
     }),
   );
   return out;
@@ -499,6 +508,8 @@ if (import.meta.main) {
       if (live && (live.mat[0] !== p.mat[0] || live.mat[1] !== p.mat[1]))
         fail("material sum", s, "");
       positions++;
+      if (s.board.some((row, r) => row.some((x, c) => x?.part && bodyAt(s.board, { r, c }).some((q, i) => { const t = s.board[q.r]?.[q.c]; return !t || JSON.stringify({ ...t, part: 0 }) !== JSON.stringify({ ...x, part: 0 }) || t.part !== (x.part! & ~3) + i; })))) fail("in pieces", s, "");
+      if (s.board.some((row) => row.some((x) => x && !x.part && sizeOf(s.registry[x.id])))) fail("cut off", s, "");
       for (const k of Object.keys(s.rules ?? {})) used[`rule ${k}`] = (used[`rule ${k}`] ?? 0) + 1;
       if (s.rules?.turns && s.left !== undefined && s.history.at(-1)?.piece.color === s.turn) used["went on"] = (used["went on"] ?? 0) + 1;
       if (onlyBareKings(s) !== p.bareKings()) fail("bare kings", s, "");
@@ -537,6 +548,9 @@ if (import.meta.main) {
         applied++;
         if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "bite" || m.kind === "volley" || m.kind === "rotate") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
         if (m.face !== undefined) used.faced = (used.faced ?? 0) + 1;
+        if (m.cells) used[`big ${s.registry[m.piece.id].size}`] = (used[`big ${s.registry[m.piece.id].size}`] ?? 0) + 1;
+        if (m.took) used["took several"] = (used["took several"] ?? 0) + 1;
+        if (m.captured?.part) used["took a big one"] = (used["took a big one"] ?? 0) + 1;
         if (m.rest !== undefined) used.rests = (used.rests ?? 0) + 1;
         if (m.rest !== undefined && m.piece.raisedOnce) used["rests, brought in"] = (used["rests, brought in"] ?? 0) + 1;
         for (const k of ["more", "mate", "mates", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;

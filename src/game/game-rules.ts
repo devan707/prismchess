@@ -3,6 +3,7 @@
  * so every game made before this has no rules at all and plays as it always did.
  */
 import type { Board, Color, Design, GameRules, GameState, Piece, PieceDef, PieceId, Square } from "./types";
+import { sizeOf } from "./big";
 import { onFarSide } from "./board";
 
 export const MAX_TURNS = 3;
@@ -16,7 +17,7 @@ export const movesPer = (rules: GameRules | undefined, color: Color) => rules?.t
 
 /** Only for pieces that can be driven into a corner: nothing that stands still, and no half of a pair. */
 export const canBeKing = (d: PieceDef | undefined): boolean =>
-  !!d && !d.immobile && !["prism", "portal", "juggernaut", "shadowKnight", "twinTower", "pawn", "shapeshifter"].includes(d.special ?? "") && d.id !== "J" && d.id !== "E" && d.id !== "V";
+  !!d && !d.immobile && !["prism", "portal", "juggernaut", "shadowKnight", "twinTower", "pawn", "shapeshifter"].includes(d.special ?? "") && d.id !== "J" && d.id !== "E" && d.id !== "V" && !sizeOf(d);
 
 /** Walls, Prisms and other things that never move don't keep a side in the game. */
 export const counts = (d: PieceDef | undefined): boolean => !!d && !d.immobile && d.special !== "prism";
