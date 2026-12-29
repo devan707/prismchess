@@ -81,10 +81,10 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
           <button type="button" className="pick block w-full max-w-md overflow-hidden p-0 text-left" disabled={saving} aria-label={`Use cover ${i + 1}`} onClick={() => void take(url)}>
             <GameCover name={gameName} id={`pub:${gameId}`} src={url} as="span" className="aspect-[1200/630] w-full" />
           </button>
-          {i === 0 && job && !busy && <div className="flex max-w-md justify-center"><NotWhatIMeant open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="The archer is missing" /></div>}
+          {i === 0 && job && <div className={busy ? "hidden" : "flex max-w-md justify-center"}><NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="The archer is missing" /></div>}
         </Fragment>
       ))}
-      <form onSubmit={go} className="max-w-md space-y-2">
+      <form onSubmit={go} className={wrong ? "hidden" : "max-w-md space-y-2"}>
         <label className="block space-y-1.5">
           <span className="block text-sm font-medium">What should it look like?</span>
           <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={300} rows={2} placeholder="Snow at night, all in blue, the Dragon big in front" className="text-base md:text-base" />
