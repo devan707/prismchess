@@ -13,7 +13,7 @@ import { BRINGABLE, build, isWay, linesOf, MAX_WAYS, plainLine, type Line } from
 import { stepsSaid } from "./spell-extras";
 import { MAX_SIDE, MIN_SIDE, withSquares } from "./squares";
 import type { Design, Color, GameState, PieceDef, PieceId, Placement, SquareRule } from "./types";
-import { checkSpell, FX_WORDS, vocabulary } from "./wish";
+import { checkSpell, FX_WORDS, partsWords, undone, vocabulary } from "./wish";
 
 export interface GameSpell {
   name: string;
@@ -57,7 +57,8 @@ export const GAME_FORMAT = `{"name": a short name for the game, "about": one or 
 "black": Black's rows the same way, the row nearest Black first, columns in the same order as White's. null when Black mirrors White,
 "beside": {id: how many White can put down during the game} or null, "besideBlack": Black's the same way, or null when Black has the same, "gone": [[row, column]] squares cut out of the board, counted from 1, row 1 nearest White, or null,
 "pieces": [{"id": "n1", "name": one to three words, "structure": true or false, "look": the picture from the list that fits it best, "fx": {part: value} or null, "king": true only if it takes the king's place, "lines": [{"k": kind, "v": {word: value}}]}]. A sentence can name another new piece by its id. A piece that others only put down or turn into has to be here too, and nowhere on the board. One of the game's own pieces can wear another picture: {"id": "R", "look": the picture}. It keeps its own name, also in "about",
-"missing": the part of the wish the game can't do, in a few of the player's own words, or null}`;
+"parts": [...]}
+${partsWords('"board", "pieces", "beside", "look", "name"')}`;
 
 /** The pictures he picked: for new pieces by the piece's name, for the game's own by their id. */
 export function looksPicked(raw: unknown): Record<string, string> {
@@ -69,7 +70,7 @@ export function looksPicked(raw: unknown): Record<string, string> {
   return out;
 }
 
-type Raw = { name?: unknown; about?: unknown; size?: unknown; rows?: unknown; black?: unknown; beside?: unknown; besideBlack?: unknown; gone?: unknown; pieces?: unknown; missing?: unknown };
+type Raw = { name?: unknown; about?: unknown; size?: unknown; rows?: unknown; black?: unknown; beside?: unknown; besideBlack?: unknown; gone?: unknown; pieces?: unknown; missing?: unknown; parts?: unknown };
 const words = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().replace(/\s+/g, " ").slice(0, n) : undefined);
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 /** The rows of one side. He may also send them as one long list, or each row as a line of text. */
@@ -109,7 +110,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
     const id = ownId(words(p!.name, 40) ?? "New piece", i, taken);
     taken.add(id); ids.set(key, id); also.set(key, id);
   }
-  let fresh = 0, missing = words(r.missing, 300);
+  let fresh = 0, missing = undone(r.parts) ?? words(r.missing, 300);
   for (const x of list(r.pieces)) {
     const p = x as { id?: unknown; name?: unknown; structure?: unknown; king?: unknown; lines?: unknown; fx?: unknown } | null;
     const key = words(p?.id, 40);
@@ -155,6 +156,18 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   };
   const wrong = put(r.rows, "w") ?? put(rowsOf(r.black, cols).length ? r.black : r.rows, "b");
   if (wrong) return wrong;
+  // One king on each side. With a normal king on the board too, a new piece isn't one, and a side without any gets one.
+  const royal = (id: PieceId) => KINGS.includes(id) || !!made.get(id)?.royal;
+  for (const color of ["w", "b"] as const) {
+    const its = placements.filter((p) => p.color === color);
+    if (its.some((p) => KINGS.includes(p.pieceId))) for (const p of its) if (made.get(p.pieceId)?.royal) made.set(p.pieceId, { ...made.get(p.pieceId)!, royal: false });
+  }
+  for (const color of ["w", "b"] as const) {
+    const its = placements.filter((p) => p.color === color);
+    if (!its.length || its.some((p) => royal(p.pieceId))) continue;
+    const at = color === "w" ? 0 : rows - 1, c = Math.floor(cols / 2), there = placements.find((p) => p.r === at && p.c === c);
+    if (there) there.pieceId = "K"; else { placements.push({ r: at, c, pieceId: "K", color }); on.add(`${at},${c}`); }
+  }
 
   const waiting = (from: unknown) => {
     const out: Record<PieceId, number> = {};

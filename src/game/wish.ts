@@ -67,7 +67,7 @@ export { FX_WORDS };
 /** Every piece it can turn into or put down, for "any piece". */
 export const ANY_PIECE = BRINGABLE.join(",");
 /** What he answers about the wish, part by part. It's what keeps "missing" honest. */
-export const PARTS_WORDS = `"parts": the wish cut into its parts, each [the part in the player's own words, what in your answer does it: "lines", "look", "draw", "fx", "name" or "nothing"]`;
+export const partsWords = (by: string) => `"parts": every whole thing the wish asks for, not single words, each as [that part in the player's own words, what in your answer really does it: ${by} or "nothing"]. What they don't want, such as "no en passant", is done when your answer doesn't have it`;
 /** The parts of the wish that nothing does. */
 export function undone(raw: unknown): string | undefined {
   const left = (Array.isArray(raw) ? raw : []).flatMap((x) => {
@@ -93,6 +93,8 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
     if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
+    // An ability that reaches "5" reaches up to 5.
+    if (["attack", "place", "magic", "carry"].includes(l.k) && /^\d\d?$/.test(v.far ?? "")) v.far = `1-${v.far}`;
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p]))
       v[p] = v[p].split(",").map((s) => also.get(s.trim()) ?? s.trim()).filter((id) => id === SELF || id === TOOK || BRINGABLE.includes(id) || theirs.has(id)).join(",");
     return [line(l.k as "own", v)];
