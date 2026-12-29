@@ -58,8 +58,8 @@ export const GAME_FORMAT = `{"name": a short name for the game, "about": one or 
 "black": Black's rows the same way, the row nearest Black first, columns in the same order as White's. null when Black mirrors White,
 "beside": {id: how many White can put down during the game} or null, "besideBlack": Black's the same way, or null when Black has the same, "gone": [[row, column]] squares cut out of the board, counted from 1, row 1 nearest White, or null,
 "rules": null when it's won and played like normal chess, or only what's different:
-  {"win": "mate" trap the king, "take" nobody has to answer a check and taking the king wins, "all" there are no kings and taking everything wins, "lose" there are no kings and whoever loses everything first wins,
-  "kings": "many" when a side has more than one king (then every K, G, L and new piece with "king": true counts), "white" or "black" when only that side has a king and the other plays until all of its pieces are gone,
+  {"win": "mate" trap the king, "take" nobody has to answer a check and taking the king wins, "all" there are no kings and taking everything wins, "lose" there are no kings, a K is a piece like any other, and whoever loses everything first wins,
+  "kings": "many" when a side has more than one king (then every K, G, L and new piece with "king": true counts. With "win" "take" all of them have to be taken, with "mate" trapping one is enough), "white" or "black" when only that side has a king and the other plays until all of its pieces are gone,
   "goal": {"who": "king", "any" or an id, "where": "far" the last row ahead, "middle" the middle squares, or [[row, column]] squares, or {"white": [[row, column]], "black": [[row, column]]}} getting there wins as well,
   "checks": giving check this many times wins as well,
   "stuck": "loses" or "wins" for whoever has no move left. Normally that's a draw,
