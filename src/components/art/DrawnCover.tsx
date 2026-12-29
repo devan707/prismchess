@@ -45,13 +45,13 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
   return (
     <div className="space-y-3">
       {made.map((url, i) => (
-        <button key={url.slice(-80)} type="button" className="pick block w-full max-w-md overflow-hidden p-0" disabled={saving} aria-label={`Use cover ${i + 1}`} onClick={() => void take(url)}>
+        <button key={url.slice(-80)} type="button" className="pick block w-full max-w-md overflow-hidden p-0 text-left" disabled={saving} aria-label={`Use cover ${i + 1}`} onClick={() => void take(url)}>
           <GameCover name={gameName} id={`pub:${gameId}`} src={url} as="span" className="aspect-[1200/630] w-full" />
         </button>
       ))}
       <form onSubmit={go} className="max-w-md space-y-2">
         <label className="block space-y-1.5">
-          <span className="text-sm text-muted-foreground">{made.length ? "Tap one to use it, or say what he should draw." : "He puts the game's own pieces on it. Say what happens, or leave it to him."}</span>
+          <span className="block text-sm text-muted-foreground">{made.length ? "Tap one to use it, or say what he should draw." : "He puts the game's own pieces on it. Say what happens, or leave it to him."}</span>
           <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder="A battle in the snow at night" className="h-12 text-base md:text-base" />
         </label>
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none}>

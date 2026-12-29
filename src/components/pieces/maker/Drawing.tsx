@@ -140,8 +140,8 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
             <button key={url.slice(0, 160) + i} type="button" aria-pressed={mine === url} onClick={() => setMine(mine === url ? null : url)}
               aria-label={`Picture ${i + 1}${twin ? ", White and Black" : ""}`} className="pick aspect-square p-2">
               <span className="flex size-full items-center justify-center rounded-sm bg-piece-tile p-2">
-                <span className={twin ? "w-1/2" : "contents"}><Cut url={url} /></span>
-                {twin && <span className="w-1/2"><Cut url={twin} black /></span>}
+                <span className={twin ? "w-[62%] shrink-0" : "contents"}><Cut url={url} /></span>
+                {twin && <span className="-ml-[24%] w-[62%] shrink-0"><Cut url={twin} black /></span>}
               </span>
             </button>
           ))}
@@ -168,6 +168,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
         </div>
       )}
       <form onSubmit={(e) => void go(e)} className="space-y-2">
+        {choices.length > 0 && <p className="text-sm text-muted-foreground">Or have two new ones drawn.</p>}
         <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" aria-label="What should it look like?" placeholder="A dragon made of glass" className="h-12 text-base md:text-base" />
         <Looks look={look} onChange={setLook} />
         <Button type="submit" variant={made.length ? "outline" : "secondary"} className="h-12 w-full text-[0.95rem] font-semibold" disabled={busy || none || text.trim().length < 2}>
