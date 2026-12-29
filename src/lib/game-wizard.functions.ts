@@ -16,12 +16,14 @@ const DesignIn = z.object({
 }).refine((d) => JSON.stringify(d).length < 60_000);
 const WishIn = z.object({ text: z.string().trim().min(2).max(400), was: z.object({ design: DesignIn, name: z.string().max(80), about: z.string().max(1000).optional() }).optional() });
 
-const rules = () => `You are the Wizard in a chess game where players make their own games. Turn the player's wish into a game that two people can play, using ONLY the parts below.
+const rules = (pictures: string) => `You are the Wizard in a chess game where players make their own games. Turn the player's wish into a game that two people can play, using ONLY the parts below.
 The board is 3 to 16 squares each way and never wider than tall. White starts at the bottom, Black at the top. Each side has exactly one king: K, G, L, or a new piece with "king": true. You win by trapping the other king.
 Moves of normal pieces as sentences: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}.
 "${SELF}" in a sentence is the piece itself.
 
 ${gameVocabulary()}
+
+The pictures for new pieces: ${pictures}
 
 Answer with one JSON object and nothing else:
 ${GAME_FORMAT}
@@ -44,7 +46,10 @@ export const castGame = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GameCast> => {
     const was = data.was as { design: Design; name: string; about?: string } | undefined;
     const { askWizard } = await import("@/lib/wizard-ask.server");
-    const res = await askWizard<unknown>(rules(), async (say) => {
+    const { LIBRARY } = await import("@/looks/catalog");
+    // Many are there twice, seen from another side.
+    const names = Object.values(LIBRARY).map((l) => l.name), pictures = names.filter((n) => !names.some((o) => o !== n && n.startsWith(`${o} `))).join(", ");
+    const res = await askWizard<unknown>(rules(pictures), async (say) => {
       const now = was && JSON.stringify(gameAsAnswer(was.design, was.name, was.about)), others = was && alsoOn(was.design);
       const wish = `${others ? `Also on this board:\n${others}\n` : ""}${now ? `The game now: ${now}\n` : ""}The player's wish for a game: ${JSON.stringify(data.text)}`;
       let answer = await say(wish), read = checkGame(answer, was?.design);

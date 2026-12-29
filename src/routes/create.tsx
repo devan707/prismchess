@@ -158,6 +158,7 @@ function Create() {
       <div className="space-y-6">
         <FirstPieceCard from="create" />
         <Templates />
+        <GameWizard />
 
         <section className="space-y-3">
           <h2 className="title-section">Or build your own</h2>
@@ -178,8 +179,6 @@ function Create() {
             </Link>
           </div>
         </section>
-
-        <GameWizard />
 
         <NewBoards />
 

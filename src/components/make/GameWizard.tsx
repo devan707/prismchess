@@ -9,7 +9,7 @@ import { ChestButton, useChest } from "@/components/pieces/maker/Chest";
 import { freshGameIdeas, WizardCard, type Said } from "@/components/pieces/maker/Wizard";
 import { ask } from "@/components/ui/ask";
 import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
-import { checkGame, gameAsAnswer, STOCK, type GameSpell } from "@/game/game-wish";
+import { checkGame, gameAsAnswer, looksPicked, STOCK, type GameSpell } from "@/game/game-wish";
 import { dropOwn, isOwn, keepOwn } from "@/game/templates";
 import type { Design, PieceDef } from "@/game/types";
 import { castGame } from "@/lib/game-wizard.functions";
@@ -21,13 +21,13 @@ import { count, inChest, notNow, SHARDS } from "@/lib/shards";
 import type { NotCast } from "@/lib/wizard.functions";
 
 /** New pieces get a look by their name. One that nothing fits wears a piece that isn't in this game. */
-function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}): Design {
+function dress(design: Design, was?: Design, looks: GameIdea["looks"] = {}, picked: Record<string, string> = {}): Design {
   const had = new Set(was?.customPieces.map((d) => d.id)), on = new Set<string>(design.placements.map((p) => p.pieceId));
   const spare = STOCK.filter((id) => !on.has(id) && !["K", "G", "L", "Q", "R", "B", "N", "P"].includes(id));
   return {
     ...design,
     customPieces: design.customPieces.map((d): PieceDef => (had.has(d.id) || d.look || d.imageUrl ? d
-      : { ...d, look: looks[d.name] ?? lookFor(d.name) ?? { from: "set", piece: spare.shift() ?? "A" } })),
+      : { ...d, look: looks[d.name] ?? lookFor(d.name) ?? lookFor(picked[d.name]) ?? { from: "set", piece: spare.shift() ?? "A" } })),
   };
 }
 /** What he needs to know of a game. Its pictures stay here. */
@@ -61,7 +61,7 @@ export function useGameWizard() {
       const same = !!was && plain(read.design) === plain(was.design);
       if (same && !read.missing && read.name === was.name) return { game: null, said: { you: text, title: "That's how it is now", line: "Tell me what's different, or tap a piece to change it." } };
       if (visitor && !was) setGameTried();
-      const game = { ...read, design: dress(read.design, was?.design, idea?.looks) };
+      const game = { ...read, design: dress(read.design, was?.design, idea?.looks, looksPicked(answer)) };
       return { game, said: {
         you: text,
         title: read.missing ? "The game can't do all of that yet" : was ? (same ? `It's called ${read.name} now` : "Done") : `Here's ${read.name}`,
@@ -73,7 +73,7 @@ export function useGameWizard() {
   };
 
   /** What an ask costs, with the chest beside it. */
-  const price = (free: boolean) => (chest || guest) && (
+  const price = (free: boolean) => (chest || (guest && free)) && (
     <div className="flex min-h-9 items-center justify-between gap-2">
       <span>{chest ? `An ask takes ${SHARDS.ask} of your ${count(inChest(chest))} shards.` : free ? "Your first one needs no account." : ""}</span>
       <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>
