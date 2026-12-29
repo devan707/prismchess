@@ -8,7 +8,7 @@ export const blankEmails = (text: string) =>
 
 /** A first title for the forum, from the start of the message. They can change it. */
 export function titleFrom(message: string): string {
-  const first = blankEmails(message).trim().split(/\n|(?<=[.!?])\s/)[0].trim().replace(/\.$/, "");
+  const first = blankEmails(message).trim().replace(/([.!?])\s[^]*$|\n[^]*$/, "$1").trim().replace(/\.$/, "");
   if (first.length <= 80) return first;
   const cut = first.slice(0, 80);
   return `${cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : 79)}…`;
