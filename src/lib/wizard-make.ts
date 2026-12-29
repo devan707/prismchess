@@ -6,7 +6,7 @@ import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
 import { againAsk, doubts, gameInWords, lookedOver, pieceInWords, reader, readerAsk, wrongFrom } from "@/game/wish-check";
 import { checkSpell, type Spell } from "@/game/wish";
-import { sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
+import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
 export type Ask = (prompt: string) => Promise<unknown>;
 /** A small one, with words of its own to go by. */
@@ -24,6 +24,8 @@ export const sayable = (lines: Line[]) => !lines.some((l) => l.k === "kept" || (
 const hisWay = (lines: Line[]) => lines.map(({ k, v, steps }) => (k === "path" ? { k, v: steps!.length > 1 && !steps![0].jumps ? { ...v, between: "block" } : v, steps: stepsSaid(steps!) } : { k, v }));
 const plain = (lines: Line[]) => JSON.stringify(lines.map(({ k, v, steps }) => [k, steps, Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
+/** He put nothing of the wish into it. */
+const idle = (answer: unknown) => { const p = (answer as { parts?: unknown } | null)?.parts; return Array.isArray(p) && p.every((x) => Array.isArray(x) && x[1] === "nothing"); };
 /** The effects and the picture, by name. */
 const showsIn = (s: Spell) => [...Object.entries(s.fx ?? {}).map(([p, v]) => `${p} ${v}`), ...(s.draw ?? s.look ? [`a picture of ${s.draw ?? s.look}`] : [])].join(", ");
 
@@ -34,19 +36,24 @@ export async function makePiece({ text, was, past = [] }: PieceWish, ask: Ask, l
   // An empty answer is a no, unless he said something.
   const first = (answer as { lines?: unknown[] } | null)?.lines?.length ? checkSpell(answer, was?.lines) : null;
   const same = (s: Spell) => !!was && plain(s.lines) === plain(was.lines), nothing = (s: Spell) => same(s) && !s.missing && !s.look && !s.draw && !s.fx && (!s.name || s.name === was!.name);
-  if (say && (!first || nothing(first))) return { made: { spell: null, say }, free: true };
+  if (say && (!first || nothing(first) || (asking(text) && idle(answer) && (!was || same(first))))) return { made: { spell: null, say }, free: true };
   if (!first) return null;
   // Back to one from before: that's the very piece, and the wish doesn't say what it did.
   const back = !same(first) && past.some((t) => t.made && plain(t.made.lines) === plain(first.lines));
   // Only how it looks or sounds was asked for, and that he knows by name: nothing to look over.
   const parts = (answer as { parts?: unknown }).parts, looks = same(first) && !first.missing && !!(first.fx || first.look || first.draw) && Array.isArray(parts) && parts.length > 0 && parts.every((p) => Array.isArray(p) && /^(fx|look|draw|name)$/.test(String(p[1])));
-  const spell = back || looks || !look ? first : await lookedOver(first, {
+  const kept: Spell & { told?: string } = back || looks || !look ? first : await lookedOver<Spell & { told?: string }>(first, {
     sure: (s) => doubts(text, s, was?.lines),
     look: async (s) => wrongFrom(await look(reader("piece"), readerAsk(text, pieceInWords(s), { before: was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }))),
-    again: async (wrong) => checkSpell(await ask(againAsk(wish, answer, pieceInWords(first), wrong)), was?.lines),
+    again: async (wrong) => {
+      const second = await ask(againAsk(wish, answer, pieceInWords(first), wrong)), spell = checkSpell(second, was?.lines);
+      return spell && { ...spell, told: sayFrom(second) };
+    },
   });
+  // What he said about a first try that's gone doesn't count.
+  const { told, ...spell } = "told" in kept ? kept : { ...kept, told: say };
   // Nothing changed, so it costs nothing.
-  return { made: { spell, ...(say ? { say } : {}) }, free: nothing(spell) };
+  return { made: { spell, ...(told ? { say: told } : {}) }, free: nothing(spell) };
 }
 
 export interface GameWish { text: string; was?: { design: Design; name: string; about?: string }; past?: Turn[] }
@@ -58,7 +65,7 @@ export async function makeGame({ text, was, past }: GameWish, ask: Ask, look: Lo
   const wish = `${others ? `Also on this board:\n${others}\n` : ""}${talkSoFar(past, "game", 6000)}${now ? `The game now: ${now}\n` : ""}The player's wish for a game: ${JSON.stringify(text)}`;
   let answer = await ask(wish), read = checkGame(answer, was?.design), tries = 1;
   const say = sayFrom(answer), plainGame = (d: Design) => JSON.stringify(gameAsAnswer(d, ""));
-  if (say && (typeof read === "string" || (was && !read.missing && plainGame(read.design) === plainGame(was.design)))) return { made: { answer: null, say }, free: true };
+  if (say && (typeof read === "string" || (was && (!read.missing || (asking(text) && idle(answer))) && plainGame(read.design) === plainGame(was.design)))) return { made: { answer: null, say }, free: true };
   if (typeof read === "string") {
     // An empty answer is a no.
     if (!Object.values(answer ?? {}).some((x) => x !== null)) return null;
@@ -77,5 +84,6 @@ export async function makeGame({ text, was, past }: GameWish, ask: Ask, look: Lo
       return typeof got === "string" ? null : { ...got, answer: second };
     },
   }) : first;
-  return { made: { answer: game.answer, ...(game.missing ? { missing: game.missing } : {}), ...(say ? { say } : {}) }, free: !!was && !game.missing && plainGame(game.design) === plainGame(was.design) };
+  const told = sayFrom(game.answer);
+  return { made: { answer: game.answer, ...(game.missing ? { missing: game.missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && !game.missing && plainGame(game.design) === plainGame(was.design) };
 }

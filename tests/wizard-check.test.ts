@@ -42,6 +42,8 @@ describe("he looks at what he made", () => {
     expect(got!.made.spell).toMatchObject({ name: "Bouncy Ball", missing: BALL });
     expect(got!.made.spell!.lines).toHaveLength(1);
     expect(a.asked[1]).toContain("it can teleport");
+    const c = him([{ lines: [KING, PORT], say: "It teleports now." }, { lines: [KING], parts: [[BALL, "nothing"]], say: "Only abilities rest." }]);
+    expect((await makePiece({ text: BALL }, c.ask, c.look))!.made.say).toBe("Only abilities rest.");
     const b = him([{ lines: [KING] }]);
     expect((await makePiece({ text: "a slow king" }, b.ask, b.look))!.made.spell!.missing).toBeUndefined();
     expect([b.asked.length, b.looked.length]).toEqual([1, 1]);
@@ -51,9 +53,6 @@ describe("he looks at what he made", () => {
     const a = him([{ lines: [KING] }, { lines: [KING] }], [wrong, wrong]);
     expect((await makePiece({ text: "it freezes the piece it took" }, a.ask, a.look))!.made.spell!.missing).toBe("it freezes the piece it took");
     expect([a.asked.length, a.looked.length]).toEqual([2, 2]);
-    // Something extra is no part of the wish that's missing.
-    const x = { wrong: [{ wish: "", now: "it blows up", extra: true }] }, b = him([{ lines: [KING] }, { lines: [KING] }], [x, x]);
-    expect((await makePiece({ text: "a slow king" }, b.ask, b.look))!.made.spell!.missing).toBeUndefined();
   });
   test("a wrong hunch changes nothing", async () => {
     const a = him([{ lines: [KING] }, { lines: [KING] }]);
@@ -95,6 +94,7 @@ describe("he looks at what he made", () => {
     const words = gameInWords(buildDefaultDesign());
     expect(words).toContain("R N B Q K B N R / P P P P P P P P. Black: the same");
     expect(words).toContain("checkmate");
+    expect(pieceInWords(spell({ k: "path", v: {}, steps: [{ dir: "diag", far: 3 }, { dir: "turn", far: 1 }] }))).toContain("Step by step: 3 diagonally, then 1 a quarter turn to the side");
   });
   test("lookedOver keeps what he said himself", async () => {
     expect(await lookedOver({ missing: "dice" }, { look: async () => [{ wish: "cards", now: "" }], again: async () => null })).toEqual({ missing: "dice, cards" });
@@ -116,6 +116,11 @@ describe("he remembers", () => {
     expect(await makePiece({ text: "why?", was: now, past }, a.ask, a.look)).toEqual({ made: { spell: null, say: "Because you wanted it faster." }, free: true });
     const b = him([{ lines: [], say: "Pieces that move, shoot or freeze." }]);
     expect((await makePiece({ text: "what can you do?" }, b.ask, b.look))!.made.spell).toBeNull();
+    // Also when he calls it something he can't do, and with a picture he sends along.
+    const c = him([{ lines: now.lines, look: "Spider", parts: [["can it fly?", "nothing"]], say: "No, nothing flies here." }]);
+    expect(await makePiece({ text: "can it fly?", was: now, past }, c.ask, c.look)).toEqual({ made: { spell: null, say: "No, nothing flies here." }, free: true });
+    const d = him([{ lines: now.lines, parts: [["roll dice", "nothing"]], say: "No dice here." }]);
+    expect((await makePiece({ text: "roll dice", was: now, past }, d.ask, d.look))!.made).toMatchObject({ say: "No dice here.", spell: { missing: "roll dice" } });
     // Rude: no piece and nothing said.
     expect(await makePiece({ text: "something rude" }, him([{ lines: [], say: null }]).ask, null)).toBeNull();
   });

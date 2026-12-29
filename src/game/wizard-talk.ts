@@ -28,6 +28,8 @@ export function talkSoFar(past: Turn[] | undefined, what: "piece" | "game", room
   return `What was said before, oldest first, and the ${what} as it was after each time:\n${all.map((t, i) => `${i + 1}. Player: ${JSON.stringify(t.you)} You: ${JSON.stringify(t.he)}${t.made ? ` The ${what} then: ${t.made}` : ""}`).join("\n")}\n`;
 }
 
+/** Whether it's a question and no wish. */
+export const asking = (text: string) => /\?\s*$/.test(text) || /^\s*(why|what|how|who|tell me|explain)\b/i.test(text);
 /** The part of his answer for a question. */
 export const SAY_WORDS = `"say": null, or when the player asks you something, such as "why?", "what can you do?" or "is it too strong?", your answer in one or two short, plain, friendly sentences. A question changes nothing: then send what's there back as it is`;
 export const talkRules = (what: "piece" | "game") => `- A question gets an answer in "say", only about this ${what} and what you can make here. Say only what's true of it, and that something can't be done when nothing above can do it. A wish needs no "say".
