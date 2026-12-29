@@ -170,7 +170,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   };
   /** The last one once more for free, made from the same picture as before. Without that picture he can't. */
   const job = redraw?.job, from = job && "of" in job ? made.find((u) => sealOf(u) === job.of) : undefined;
-  const canAgain = job?.is === "piece" || !!from;
+  const canAgain = job?.is === "piece" || !!from, saying = wrong && canAgain;
   const goAgain = async (what: string) => {
     if (busy || !job || !redraw) return;
     const more = { id: redraw.id, again: { id: redraw.id, wrong: what } };
@@ -210,7 +210,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
           ))}
         </div>
       )}
-      {picked && !busy && !wrong && (
+      {picked && !busy && !saying && (
         <div className="space-y-2">
           {alone ? (
             <>
@@ -234,7 +234,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
       {choices.length > 0 && !again && (
         <div className={busy ? "hidden" : "flex flex-wrap justify-center gap-x-6"}>
           {canAgain && <NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="It's missing its wings" />}
-          {!wrong && <button type="button" className="act underline underline-offset-4" onClick={() => { setMine(null); setAgain(true); }}>Draw two new ones</button>}
+          {!saying && <button type="button" className="act underline underline-offset-4" onClick={() => { setMine(null); setAgain(true); }}>Draw two new ones</button>}
         </div>
       )}
       {(!choices.length || again) && !busy && (

@@ -84,7 +84,7 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
           {i === 0 && job && <div className={busy ? "hidden" : "flex max-w-md justify-center"}><NotWhatIMeant key={redraw?.id} open={wrong} onOpen={setWrong} onAgain={(what) => void goAgain(what)} placeholder="The archer is missing" /></div>}
         </Fragment>
       ))}
-      <form onSubmit={go} className={wrong ? "hidden" : "max-w-md space-y-2"}>
+      <form onSubmit={go} className={wrong && job && !busy ? "hidden" : "max-w-md space-y-2"}>
         <label className="block space-y-1.5">
           <span className="block text-sm font-medium">What should it look like?</span>
           <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={300} rows={2} placeholder="Snow at night, all in blue, the Dragon big in front" className="text-base md:text-base" />
