@@ -150,7 +150,7 @@ function Directions({ ask, value, options, onChange }: { ask: string; value: str
               </button>
             ) : <span key="me" aria-hidden className="flex h-11 w-11 items-center justify-center"><span className="h-2.5 w-2.5 rounded-full bg-foreground" /></span>))}
           </div>
-          <p className="text-sm text-muted-foreground">Tap each way it can go. Up is forward.</p>
+          <p className="text-sm text-muted-foreground">Tap each way you want. Up is forward.</p>
         </div>
       )}
     </div>

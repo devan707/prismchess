@@ -4,7 +4,7 @@
  */
 import { compileOption } from "./customMovement";
 import { legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "./moves";
-import { abilitiesOf, isAction, isSteady, MAX_RANGE, SELF, TOOK, turnOlder, type Power } from "./powers";
+import { abilitiesOf, everyWay, isAction, isSteady, MAX_RANGE, SELF, TOOK, turnOlder, type Power } from "./powers";
 import { applyMove, initialStateFromDesign } from "./rules";
 import { build, isAbility, isWay, powerFrom, type Line } from "./sentences";
 import { MAX_SIDE } from "./squares";
@@ -18,7 +18,7 @@ export const at = (s: Square) => `${s.r},${s.c}`;
 
 /** What goes far needs a bigger board, or there would be nothing to see. */
 export function roomFor(def: PieceDef): number {
-  const ways = (def.options ?? []).map((o) => {
+  const ways = everyWay(def).map((o) => {
     const [s] = o.steps, { leaps } = compileOption(o).spec;
     if (o.steps.length < 2) return typeof s.distance === "number" && (s.exact || s.jumps) && !s.each ? s.distance : 0;
     return Math.min(...(leaps ?? []).map((q) => Math.max(Math.abs(q.dr), Math.abs(q.dc))), MAX_RANGE);
@@ -26,12 +26,14 @@ export function roomFor(def: PieceDef): number {
   const does = abilitiesOf(def).map((p) => (p.does === "castle" ? (p.far ?? 0) + 3 : p.min ?? 0));
   return Math.min(MAX_SIDE, Math.max(TRY_SIZE, ...ways.map((n) => n + 2), ...does.map((n) => n + 2)));
 }
+/** Only how it moves, the ways that rest as well. */
+const movesOnly = (def: PieceDef): PieceDef => ({ ...def, abilities: abilitiesOf(def).filter((p) => p.does === "dash"), power: undefined, rangedCapture: undefined, promotes: undefined });
 /** Where it starts from: the usual square, or one it can go somewhere from. */
 export function startOf(def: PieceDef): Square {
-  const size = roomFor(def), ways = def.options?.filter((o) => o.steps.every((s) => !s.hop && !s.over)) ?? [];
+  const size = roomFor(def), ways = everyWay(def).filter((o) => o.steps.every((s) => !s.hop && !s.over));
   if (!ways.length || def.immobile) return ME;
   const all = [ME, ...Array.from({ length: size * size }, (_, i) => ({ r: Math.floor(i / size), c: i % size })).filter((q) => q.r > 0 && q.r < size - 1 && q.c > 0 && q.c < size - 1), ...Array.from({ length: size }, (_, c) => ({ r: size - 1, c }))];
-  const only = { ...def, options: ways, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined } as PieceDef;
+  const only = { ...movesOnly(def), options: ways, abilities: undefined };
   return all.find((q) => moveTargetsFrom(start(only, [[def.id, "w", q.r, q.c]]), q).some((t) => !near(t.square, q))) ?? ME;
 }
 function design(def: PieceDef, put: Put[], waiting = 0): Design {
@@ -89,7 +91,7 @@ export function tryState(def: PieceDef): GameState {
   else if (thrown?.whose === "foes") put.push([thrown.pieces?.[0] ?? "P", "b", 1, 2]);
   if (swap?.whose === "foes") put.push([swap.pieces?.[0] ?? "R", "b", 2, 4]);
   // What jumps over pieces gets one of each side beside it.
-  if (def.options?.some((o) => o.steps.some((s) => s.hop || s.over))) put.push(["P", "b", 2, 3], ["P", "w", 2, 4], ["P", "b", 2, 2]);
+  if (everyWay(def).some((o) => o.steps.some((s) => s.hop || s.over))) put.push(["P", "b", 2, 3], ["P", "w", 2, 4], ["P", "b", 2, 2]);
   const foe = list.find((p) => (p.does === "take" || p.does === "freeze" || p.does === "turn") && (p.pieces?.length || p.reach === "next"));
   if (foe) put.push([foe.pieces?.[0] ?? "B", "b", 2, 4]);
   const back = has("return");
@@ -107,7 +109,7 @@ export interface Scene {
 }
 
 const powerMarks = (moves: Move[]): Scene["marks"] => moves.flatMap((m) =>
-  (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }, ...(m.blown ?? [])]).map(({ square }) => ({
+  (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }, ...(m.more ?? []).map((square) => ({ square })), ...(m.blown ?? [])]).map(({ square }) => ({
     square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const,
   })));
 
@@ -119,7 +121,7 @@ export function sceneFor(def: PieceDef, lines: Line[], open: number | null): Sce
   if (!scene.from) return oneSentence(def, lines.filter(isWay), null);
   // Nothing is open, so the board shows the whole piece: where it goes as well as what it can do.
   const taken = new Set(scene.marks.map((m) => at(m.square)));
-  const goes = { ...def, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined } as PieceDef;
+  const goes = movesOnly(def);
   const state = { ...scene.state, registry: { ...scene.state.registry, [def.id]: goes } };
   return { ...scene, marks: [...scene.marks, ...moveTargetsFrom(state, scene.from).filter((t) => !taken.has(at(t.square)))] };
 }
@@ -135,9 +137,9 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
   };
   if (!l || isWay(l) || l.k === "stand" || l.k === "fall") {
     // Only the moves: a way to move that's open is shown by itself.
-    const only = { ...def, abilities: undefined, power: undefined, rangedCapture: undefined, promotes: undefined, ...(l && isWay(l) ? { options: build([l], false).options } : {}) } as PieceDef;
+    const only = movesOnly(l && isWay(l) ? { ...def, abilities: undefined, ...build([l], false) } : def);
     const from = startOf(only), show = (put: Put[]): Scene => { const state = start(only, put); return { state, from, marks: moveTargetsFrom(state, from), lit: [] }; };
-    const scene = show(near(from, ME) ? basic : [[me, "w", from.r, from.c], ...show([[me, "w", from.r, from.c]]).marks.slice(0, 1).map((m): Put => ["P", "b", m.square.r, m.square.c])]), hop = only.options?.flatMap((o) => o.steps).find((s) => s.hop || s.over);
+    const scene = show(near(from, ME) ? basic : [[me, "w", from.r, from.c], ...show([[me, "w", from.r, from.c]]).marks.slice(0, 1).map((m): Put => ["P", "b", m.square.r, m.square.c])]), hop = everyWay(only).flatMap((o) => o.steps).find((s) => s.hop || s.over);
     if (!hop && scene.marks.length) return scene;
     // It needs something to jump over, so there's a piece in its way. Whose and where shows the most is the one.
     const at = [1, ...(hop?.exact || hop?.over ? [Number(hop.distance) - 1] : [])], room = scene.state.rows;

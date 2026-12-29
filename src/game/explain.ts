@@ -5,7 +5,7 @@ import { crowned, movesPer } from "./game-rules";
 import { allLegalMoves, isTrebuchet, promotionOptionsFor, takes } from "./moves";
 import { isShaped } from "./squares";
 import { buildRegistry, nameOfPiece, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
-import { abilitiesOf, goesOn, MAX_RANGE, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
+import { abilitiesOf, dashesOf, goesOn, MAX_RANGE, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
 import type { Design, GameState, Hop, MovementSpec, Offset, PieceDef, PieceId } from "./types";
 import { canCastle, canCastleJuggernaut } from "./castling";
 
@@ -222,11 +222,12 @@ function waysOfOptions(all: MoveOption[], fixed: boolean): Way[] | null {
   return out;
 }
 
-/** One way made of several steps, as a sentence. */
-export const pathInWords = (opt: MoveOption): string => {
-  const ways = waysOfOptions([opt], false);
-  return ways?.length ? join(ways).map((w) => sentence(w, false)).join(" ") : "It has a path of its own.";
-};
+/** One way made of several steps, as a sentence. `often` is how often it can, for one that rests. */
+export const pathInWords = (opt: MoveOption, often?: string): string => waysInWords([opt], false, often).join(" ") || "It has a path of its own.";
+/** Ways of moving, a sentence for each. */
+function waysInWords(options: MoveOption[], fixed: boolean, often?: string): string[] {
+  return join(waysOfOptions(options, fixed) ?? []).map((w) => (often ? sentence(w, fixed).replace(/^It /, `${START_CASE(often)}, it `) : sentence(w, fixed)));
+}
 
 function shooting(def: PieceDef): string[] | null {
   const leaps = def.rangedCapture?.spec.leaps ?? [];
@@ -260,7 +261,8 @@ export const aPiece = (ids: PieceId[]) => list(ids.map((id) => {
   return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
 }));
 
-const often = (p: Power) => (p.times ? `${p.times === 2 ? "twice" : "three times"} a game` : p.every === 0 ? "once a game" : `every ${p.every} turns`);
+/** "every 3 turns", "once a game". */
+export const often = (p: Power) => (p.times ? `${p.times === 2 ? "twice" : "three times"} a game` : p.every === 0 ? "once a game" : `every ${p.every} turns`);
 const START_CASE = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** How often and when, up to "it can". */
 function whenOf(p: Power): string {
@@ -289,8 +291,12 @@ function fireLines(p: Power): string[] {
   return out;
 }
 
-/** What one ability does. */
-export function abilityInWords(p: Power): string[] {
+/** Where several pieces at once come. */
+export const AROUND: Record<string, string> = { orth: "on all 4 sides of it", diag: "on all 4 corners of it", all: "all around it", side: "on both sides of it" };
+const aroundWords = (dir?: string) => AROUND[dir ?? "orth"] ?? `next to it, ${wayWords(dir)}`;
+
+/** What one ability does. `fixed` is for a piece that goes the same way on the board for both sides. */
+export function abilityInWords(p: Power, fixed = false): string[] {
   const some = p.pieces?.length ? aPiece(p.pieces) : null;
   if (!isAction(p)) {
     const whose = p.whose === "self" ? "This piece" : `${p.whose === "both" ? "Pieces of both sides" : "Your own pieces"} beside it`;
@@ -301,7 +307,8 @@ export function abilityInWords(p: Power): string[] {
           : `A piece it takes turns into ${some} on its side, and it stays where it is.`,
         `${p.pieces?.includes(SELF) ? "The new one does the same. " : !some ? "It can't use a power any more. " : ""}A King can't be turned.`,
       ];
-      case "leave": return [`When it's taken, it leaves ${some} behind.`];
+      case "leave": return [p.each ? `When it's taken, it leaves ${some} ${aroundWords(p.dir)}, wherever there's room.` : `When it's taken, it leaves ${some} behind.`];
+      case "dash": { const said = waysInWords(p.options!, fixed, often(p)); return said.length ? said : [`${START_CASE(often(p))}, it has another way to move.`]; }
       case "along": return [`When it moves, ${some ?? "one of your pieces"} beside it comes along, if there's room.`];
       case "mirror": return [`When it moves, ${some === "a copy of itself" ? "another one of its kind" : (some ?? "your piece")} on the mirrored square makes the same move in a mirror, if there's room.`];
       case "boost": return [`${whose} ${p.gain === "far" ? "shoot 1 square further" : p.gain === "shot" ? "can't be shot" : "can't be taken from the front"}. That doesn't help a King.`];
@@ -327,7 +334,8 @@ export function abilityInWords(p: Power): string[] {
     return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
   const { verb, any, after, note } = POWERS[(p as Action).does];
   const what = p.does === "become" ? some! : p.does === "swap" && p.whose && !some ? (p.whose === "foes" ? "an enemy" : "any piece") : picksPieces((p as Action).does) && some ? some : any;
-  const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && reachOf(p), after].filter(Boolean).join(" ")}.`];
+  const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && (p.each ? aroundWords(p.dir) : reachOf(p)), after].filter(Boolean).join(" ")}.`];
+  if (p.each) out.push("They come all at once, wherever there's room.");
   if (note) out.push(p.turns ? note.replace(/two turns/i, (x) => { const n = `${["one", "two", "three", "four", "five", "six"][p.turns! - 1]} turn${p.turns === 1 ? "" : "s"}`; return x[0] === "T" ? START_CASE(n) : n; }) : note);
   if (p.gifts) out.push(p.pieces?.length === 1 && p.pieces[0] === SELF ? "The copy can do the same." : "It comes with its own abilities.");
   else if (p.pieces?.includes(SELF) && POWERS[(p as Action).does].brings) out.push("The copy has no power of its own.");
@@ -336,7 +344,7 @@ export function abilityInWords(p: Power): string[] {
 
 /** What its abilities do, and what it becomes on the far side. */
 export function giftsInWords(def: PieceDef): string[] {
-  const out = abilitiesOf(def).flatMap(abilityInWords).filter((line, i, all) => all.indexOf(line) === i);
+  const out = abilitiesOf(def).flatMap((p) => abilityInWords(p, !def.facesForward)).filter((line, i, all) => all.indexOf(line) === i);
   if (def.promotes?.length) out.push(`When it gets to the far side, it turns into ${aPiece(def.promotes)}.`);
   return out;
 }
@@ -400,7 +408,9 @@ export function inShort(def: PieceDef): string {
       : p && isAction(p) ? `Never moves. ${POWERS[p.does].short}` : "Never moves";
   }
   if (def.special === "pawn") return !def.rangedCapture ? SHORT.P : def.fx?.shot === "snowball" ? "A pawn that throws snowballs" : "A pawn that can also shoot";
-  const ways = def.special ? null : waysOf(def);
+  const plain = def.special ? null : waysOf(def), rests = dashesOf(def);
+  // One that has to rest after every move says that first.
+  const ways = plain?.length || !rests.length ? plain : waysOfOptions(rests[0].p.options!, !def.facesForward);
   if (!ways?.length) return ways && def.rangedCapture ? "Stays put and shoots" : "Tap to see what it does";
   const said = join(ways).map((w) => {
     const to = w.dirs && towards(w.dirs, !def.facesForward);
@@ -412,9 +422,10 @@ export function inShort(def: PieceDef): string {
       : `${w.far === 1 ? "" : w.exact ? "exactly " : "up to "}${count(w.far as number)} ${to}`;
     return w.kind === "capture-only" ? `${how} to take` : how;
   });
-  const more = said.length > 1 ? " and more" : "";
+  const more = said.length + (rests.length && plain?.length ? 1 : 0) > 1 ? " and more" : "";
   // The first way as it is, or in fewer words, before any other.
-  const line = said.flatMap((s) => [s, tight(s)]).map((s) => s + more).find((s) => s.length <= LINE) ?? "Moves in a way of its own";
+  const lead = plain?.length || !rests.length ? said : [`${said[0]}, ${often(rests[0].p)}`];
+  const line = lead.flatMap((s) => [s, tight(s)]).map((s) => s + more).find((s) => s.length <= LINE) ?? "Moves in a way of its own";
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 const tight = (s: string) => s.replace("in a straight line", "straight").replace("in any direction", "any way").replace(/(straight|diagonally) toward /, "toward ");
@@ -433,14 +444,17 @@ export function movesInWords(def: PieceDef | undefined): string[] | null {
   if (def.special) return null;
   const ways = waysOf(def);
   const shots = shooting(def);
-  const gifts = giftsInWords(def);
+  const gifts = giftsInWords(def), rests = dashesOf(def).map(({ p }) => waysOfOptions(p.options!, !def.facesForward));
   if (!ways || !shots || (!ways.length && !shots.length && !gifts.length)) return null;
-  const joined = join(ways);
-  const lines = joined.map((w) => sentence(w, !def.facesForward));
+  const lines = join(ways).map((w) => sentence(w, !def.facesForward));
+  // The ones that rest come right after, and are in the way of the same pieces.
+  const own = dashesOf(def).flatMap(({ p }) => abilityInWords(p, !def.facesForward));
+  lines.push(...own);
+  const joined = [...join(ways), ...rests.flatMap((x) => (x ? join(x) : []))];
   if (joined.some((w) => w.dirs && !w.jumps && !w.exact && !w.hop && !w.each && w.far !== 1))
     lines.push(joined.some((w) => w.jumps || w.hop || w.each || w.bent || w.words) ? "Other pieces block its way, except when it jumps." : "Other pieces block its way.");
   if (isTrebuchet(def)) shots.push("It can capture a Juggernaut or a Barricade from the front.");
-  return [...lines, ...shots, ...gifts, ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
+  return [...lines, ...shots, ...gifts.filter((l) => !own.includes(l)), ...(def.royal ? ["It's the king of its side. If it's trapped, the game is over."] : [])];
 }
 
 /** What any piece does, one idea on a line: ours as we wrote it, a player's worked out from its moves. */

@@ -26,7 +26,7 @@ import { PIECE_LIBRARY, rememberNames } from "@/game/pieces";
 import { estimatePiecePoints } from "@/game/pieceValue";
 import { MAX_ABILITIES } from "@/game/powers";
 import {
-  build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
+  abilityCount, build, FAR_END, isAbility, isWay, KIND, line as newLine, linesOf, MAX_WAYS, partOf, plainLine, problemWith, setPart, START_WAYS, stillLike, STRUCTURE_KINDS,
   type AbilityKind, type Line, type StructureKind,
 } from "@/game/sentences";
 import type { PieceDef } from "@/game/types";
@@ -328,7 +328,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   const setLine = (i: number, l: Line) => change(lines.map((x, k) => (k === i ? l : x)));
   const drop = (i: number) => { setOpen(null); change(lines.filter((_, k) => k !== i)); };
   const ways = lines.flatMap((l, i) => (isWay(l) ? [i] : [])), others = lines.flatMap((l, i) => (isWay(l) ? [] : [i]));
-  const abilities = lines.filter(isAbility);
+  const used = abilityCount(lines);
 
   /** Fills in the moves of a normal piece. Moves of the player's own stay, unless they say so. */
   const startFrom = async (from: string) => {
@@ -416,7 +416,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
       const unchanged = begun && same(spell.lines, lines), newLook = begun ? lookFor(spell.look) : undefined;
       const dressed = !!(newLook || spell.draw || (spell.fx && !same({ ...fx, ...spell.fx }, fx)));
       if (begun && unchanged && !dressed && !spell.missing && (!spell.name || spell.name === name)) {
-        stillAsking({ you: text, title: abilities.length >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: abilities.length >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Change it yourself, or tell me what's different." });
+        stillAsking({ you: text, title: used >= MAX_ABILITIES ? "It has three abilities already" : "That's how it is now", line: used >= MAX_ABILITIES ? "Take one off first, then ask me again." : "Change it yourself, or tell me what's different." });
         return;
       }
       setBefore(begun ? { f, said, asks } : null);
@@ -772,7 +772,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
             <div className="flex items-center justify-between"><h2 className="title-card">What kind of ability?</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
             <KindPicker onPick={addAbility} me={def} />
           </section>
-        ) : abilities.length < MAX_ABILITIES && (
+        ) : used < MAX_ABILITIES && (
           <Button type="button" data-then="ability" variant="outline" className="h-12 w-full text-[0.95rem]" onClick={() => { setAdding(true); setAddingWay(false); setOpen(null); show("#ability-kinds"); }}><Plus /> Add an ability</Button>
         ))}
 

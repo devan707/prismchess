@@ -1,8 +1,10 @@
 import { useMemo, type CSSProperties } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
-import { FirstMoveMark, KeyMark, MARK_KEY, MoveMark, ShootMark } from "@/components/chess/MoveMarks";
+import { FirstMoveMark, KeyMark, MARK_KEY, MoveMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
 import { squareStyle, useLooks } from "@/looks/context";
+import { often } from "@/game/explain";
+import { dashesOf } from "@/game/powers";
 import { reachOf } from "./reach";
 
 interface Props {
@@ -132,6 +134,9 @@ const LARGEST = 21;
 export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }: Props) {
   // Resolve the effective options / specs from either source.
   const effOptions: MoveOption[] = options ?? def?.options ?? [];
+  // Ways it can only go now and then are marked, and the key says how often.
+  const dashes = options ? [] : dashesOf(def), resting = useMemo(() => dashes.flatMap(({ p }) => p.options!), [def, !options]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rest = new Set(dashes.map(({ p }) => often(p)));
   const special = specsForSpecial(def);
   const effRanged: MovementSpec | undefined =
     rangedSpec ?? def?.rangedCapture?.spec ?? special?.ranged;
@@ -144,17 +149,17 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
   // Big enough for its longest jump or shot.
   const size = useMemo(() => {
     const leaps = [
-      ...effOptions.flatMap((o) => compileOption(o).spec.leaps ?? []),
+      ...[...effOptions, ...resting].flatMap((o) => compileOption(o).spec.leaps ?? []),
       ...[legacyMovement, legacyCapture, effRanged].flatMap((s) => s?.leaps ?? []),
     ];
     const far = Math.max(0, ...leaps.flatMap((o) => [Math.abs(o.dr), Math.abs(o.dc)]));
     return Math.max(least, Math.min(LARGEST, 2 * far + 1));
-  }, [effOptions, legacyMovement, legacyCapture, effRanged, least]);
+  }, [effOptions, resting, legacyMovement, legacyCapture, effRanged, least]);
   const center = Math.floor(size / 2);
 
-  const { map, shots, slides, conditional, error } = useMemo(
-    () => reachOf({ options: effOptions, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size),
-    [effOptions, effRanged, legacyMovement, legacyCapture, size],
+  const { map, shots, slides, conditional, rests, error } = useMemo(
+    () => reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size),
+    [effOptions, resting, effRanged, legacyMovement, legacyCapture, size],
   );
 
   const { board: theme } = useLooks();
@@ -189,6 +194,7 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
                   {shot && <ShootMark walks={kind === "capture" ? undefined : kind} className="absolute inset-0 z-[2] m-auto h-[70%] w-[70%]" />}
                   {kind && (!shot || kind === "capture") && <MoveMark kind={kind} />}
                   {kind && conditional.has(key) && <FirstMoveMark />}
+                  {rests.has(key) && <RestMark />}
                 </>
               )}
             </div>
@@ -223,6 +229,9 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9 }:
           )}
           {conditional.size > 0 && (
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
+          )}
+          {rests.size > 0 && (
+            <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c) => c.toUpperCase())}</li>
           )}
         </ul>
       )}

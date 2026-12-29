@@ -11,7 +11,7 @@ import type { PieceFx } from "@/fx/types";
 import { asksFrom, openAsks, type Ask } from "./talk";
 import { fxFrom, FX_WORDS, PATH_WORDS, pathLine } from "./spell-extras";
 import {
-  ABILITY_KINDS, BRINGABLE, isAbility, isWay, KIND, line, MAX_WAYS, partOf, plainLine, powerFrom, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, tidy,
+  ABILITY_KINDS, abilityCount, BRINGABLE, isAbility, isResting, isWay, KIND, line, MAX_WAYS, partOf, plainLine, powerFrom, problemWith, setPart, START_WAYS, STRUCTURE_KINDS, tidy,
   type AbilityKind, type Line, type StructureKind,
 } from "./sentences";
 
@@ -39,7 +39,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -127,12 +127,12 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
   if (problemWith(lines, structure)) return null;
   // With no room for one more he sometimes takes out one that nobody asked him to take out.
-  const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter(isAbility);
-  const out = had.length >= MAX_ABILITIES && lines.filter(isAbility).length >= MAX_ABILITIES ? had.find((l) => !lines.some((x) => does(x) === does(l))) : undefined;
+  const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter((l) => isAbility(l) || isResting(l));
+  const out = had.length >= MAX_ABILITIES && abilityCount(lines) >= MAX_ABILITIES ? had.find((l) => !lines.some((x) => does(x) === does(l))) : undefined;
   const text = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : undefined);
   const asks = asksFrom(r.asks, lines, read);
   const look = text(r.look, 60), draw = text(r.draw, 200), fx = fxFrom(r.fx);
-  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
+  return { name: text(r.name, 40), structure, lines, missing: undone(r.parts) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
 /** Not too many of anything, and everything a structure needs. */
@@ -142,7 +142,10 @@ function whole(lines: Line[], structure: boolean): Line[] {
     return does.length ? [...does, lines.find((l) => l.k === "stand") ?? line("stand"), lines.find((l) => l.k === "fall") ?? line("fall", does[0].k === "flip" ? { how: "never" } : {})] : [];
   }
   const ways = lines.filter(isWay).filter((l, i, all) => all.findIndex((x) => JSON.stringify([x.k, x.v, x.steps]) === JSON.stringify([l.k, l.v, l.steps])) === i).slice(0, MAX_WAYS);
-  return [...(ways.length ? ways : START_WAYS.K), ...lines.filter(isAbility).slice(0, MAX_ABILITIES)];
+  // A way that rests takes the room of an ability.
+  let room = MAX_ABILITIES;
+  const kept = [...ways, ...lines.filter(isAbility)].filter((l) => (!isAbility(l) && !isResting(l)) || room-- > 0);
+  return kept.some(isWay) ? kept : [...START_WAYS.K, ...kept];
 }
 
 // ── Reading plain words ────────────────────────────────────────────────────
@@ -162,7 +165,7 @@ function restIn(t: string): string | undefined {
   if (/\bonce (a|per) game\b|\bone time\b|\bonly once\b/.test(t)) return "0";
   if (/\btwice (a|per) game\b|\b2 times\b/.test(t)) return "x2";
   if (/\b3 times (a|per) game\b|\bthree times\b/.test(t)) return "x3";
-  const n = t.match(/\bevery (\d+)(?:st|nd|rd|th)? (?:turns?|moves|rounds?)\b/)?.[1] ?? t.match(/\b(?:rests?|waits?|recharges?|cooldown)\D{0,16}(\d+)/)?.[1];
+  const n = t.match(/\b(?:every|once in|once per) (\d+)(?:st|nd|rd|th)? (?:turns?|moves|rounds?)\b/)?.[1] ?? t.match(/\b(?:rests?|waits?|recharges?|cooldown)\D{0,16}(\d+)/)?.[1];
   if (n) return String(Math.min(20, Math.max(1, +n)));
   if (/\bevery other turn\b/.test(t)) return "2";
   if (/\b(every|each) (turn|time)\b|\balways\b/.test(t)) return "1";
@@ -198,6 +201,33 @@ const KNOWN: [RegExp, () => Line[]][] = [
   [/\blike (?:an? |the )?(?:in )?checkers? king\b/, () => [own({ dir: "diag", does: "move" }), own({ far: "2", dir: "diag", jump: "take" })]],
   [/\blike (?:an? |the )?(?:in )?(?:checkers?|draughts)\b/, () => [own({ dir: "fdiag", does: "move" }), own({ far: "2", dir: "fdiag", jump: "take" })]],
 ];
+const HOW = /\b(?:moves?|jumps?|goes|go|walks?|slides?|flies|fly|acts?|works?)\b/;
+/** "Every 3 turns it can move like a queen": the ways it can only go now and then, and what else the wish says. */
+function restingIn(t: string): [ways: Line[], rest: string] {
+  const parts = t.replace(/\b((?:every|once) [^.,;]{1,16}), (?=(?:it|he|she) )/g, "$1 ").split(/([.;]|, (?:and|but|then) |, |\b(?:and|but|then) (?=(?:once|every|twice|it|he|she|can|also)\b))/);
+  const ways: Line[] = [];
+  const rest = parts.filter((s) => {
+    const often = restIn(s);
+    if (!often || often === "1") return true;
+    const does = ` ${s.replace(/\b(?:once )?(?:every|in|per) (?:other|\d+)(?:st|nd|rd|th)? (?:turns?|moves|rounds?)\b|\bonce in \d+ turns?\b|\b(?:once|twice|\d+ times|three times) (?:a|per) game\b|\bonly once\b/g, " ").replace(/^\s*(?:(?:it|he|she|this piece|the piece|that|which|who|to|can|may|also|then|and|but|only)\s+)+/, "").trim()} `;
+    // Only when it's about nothing but where it goes.
+    if (does.search(HOW) !== 1 || abilityIn(does.replace(/\blike (?:an? |the )?[a-z]+/, " "))) return true;
+    const its = waysIn(does).map((l) => setPart(l, "when", often));
+    ways.push(...its);
+    return !its.length;
+  });
+  return [ways, rest.join("")];
+}
+/** "4 pawns around it": which squares they go to, or nothing for one piece on one square. */
+function aroundIn(t: string): Line["v"] | undefined {
+  if (/\bin front of (?:it|itself|him|her)\b/.test(t)) return { far: "each", dir: "fwd" };
+  const n = t.match(/\b(2|3|4|5|6|7|8|two|three|four|five|six|seven|eight|several|many|some) (?:[a-z]+ ){0,2}?(?:pawns|knights|horses|bishops|rooks|queens|archers|dragons|barricades|necromancers|assassins|walls|rocks|stones|copies|clones|babies|pieces|more)\b/)?.[1];
+  const said = /\bcorners?\b|\bdiagonal/.test(t) ? "diag" : /\b(?:both sides|left and right)\b/.test(t) ? "side" : /\ball around\b|\bsurround|\bcompletely around\b/.test(t) ? "all" : /\b(?:all|every|each|4|four) sides?\b/.test(t) ? "orth" : undefined;
+  if (!n && !(said && /\b(?:all|every|each|both|surround\w*)\b/.test(t))) return undefined;
+  const count = NUMBER[n ?? ""] ?? +(n ?? 0);
+  if (!said && !/\baround|beside|next to\b/.test(t)) return undefined;
+  return { far: "each", dir: count === 8 ? "all" : count === 4 && said === "all" ? "orth" : (said ?? (count === 2 ? "side" : count > 4 ? "all" : "orth")) };
+}
 /** The ways it says it moves. */
 function waysIn(t: string): Line[] {
   const known = KNOWN.find(([r]) => r.test(t));
@@ -239,11 +269,12 @@ const turnsIn = (t: string): Line["v"] => { const n = t.match(/\bfor (\d) (?:tur
 function abilityIn(said: string): Line | null {
   const often = restIn(said), t = said.replace(/\bevery (other|\d+)(st|nd|rd|th)? turns?\b|\beach turn\b|\bevery turn\b/g, " ").replace(/ (when|if)ever i (want|like|choose|say)\b/, " "), when = whenIn(t), pick = pieceIn(t), who = pick.join(",");
   const every = (or: string) => often ?? (when === "cap" ? "1" : or);
-  const hits = t.replace(/\bwhen (it|he|she)('s| is| gets)? (taken|captured|killed|dead|destroyed)\b.*|\bwhen (it|he|she) dies\b.*/, "");
+  const hit = t.match(/\bwhen (?:(?:it|he|she)(?:'s| is| gets)? )?(?:taken|captured|killed|dead|destroyed)\b(.*)|\bwhen (?:it|he|she) dies\b(.*)/), hits = hit ? t.slice(0, hit.index) : t;
+  const ring = aroundIn(said);
   if (hits !== t || /\bleaves?\b.*\bbehind\b/.test(t)) {
-    const from = pieceIn(hits.length > 4 ? hits : t);
+    const after = pieceIn(hit?.[1] ?? hit?.[2] ?? ""), from = after.length && /\b(leaves?|turns?|becomes?|puts?|drops?|spawns?|makes?)\b/.test(hit?.[1] ?? hit?.[2] ?? "") ? after : pieceIn(hits.length > 4 ? hits : t);
     if (/\bblows? up|explod|\b(goes|takes?) .*\b(with it|along)\b/.test(t)) return line("attack", { when: "hit", hit: /\b(what|whatever|whoever|attacker|taker|capturer|the piece that)\b/.test(t) && !/\b(around|everything|beside|next to|adjacent|near)/.test(t) ? "taker" : "self" });
-    return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P") });
+    return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P"), ...ring });
   }
   if (/\b(?:can'?t|cannot|can not|never) be (?:taken|captured|killed|attacked|hit) (?:from|in) (?:the )?front\b|\bsafe from the front\b|\bfront armou?r\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "front" });
   if (/\b(?:can'?t|cannot|can not|never) be shot\b|\bsafe from shots\b/.test(t)) return line("guard", { who: /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", gain: "shot" });
@@ -276,7 +307,7 @@ function abilityIn(said: string): Line | null {
   if (/\b(makes?|creates?|spawns?|summons?|builds?|lays?|places?|puts?|drops?|calls?|gives? birth|duplicates?|clones?)\b/.test(t)) {
     const self = /\b(copy|copies|more|another|clone|itself|duplicates?|clones?|bab(y|ies))\b/.test(t);
     const what = who || (self ? SELF : WALLS.test(t) ? "X" : "");
-    if (what) return line("place", { from: "new", when, what, far: reachIn(t, "next"), often: every(who === "P" ? "5" : "10"), ...(what === SELF && /\bcop(y|ies) (can|could|that can|also|to|do)\b|\bkeeps? (its|their|all) (power|abilit)/.test(t) ? { with: "yes" } : {}) });
+    if (what) return line("place", { from: "new", when, what, far: reachIn(t, "next"), often: every(who === "P" && (!ring || ring.dir === "fwd") ? "5" : "10"), ...ring, ...(what === SELF && /\bcop(y|ies) (can|could|that can|also|to|do)\b|\bkeeps? (its|their|all) (power|abilit)/.test(t) ? { with: "yes" } : {}) });
   }
   if (/\b(blows? (itself )?up|explod(e|es)|self.?destructs?|kamikaze)\b/.test(t)) return line("attack", { hit: "self", when, often: "0" });
   if (/\b(shoots?|fires?|hits?|strikes?|burns?|blasts?|zaps?|attacks?|snipes?|spits?|breath(es)?|destroys?|kills?|takes?|grabs?|captures?|lightning|bombs?|cannon|laser|arrows?|stings?|smash(es)?)\b/.test(t)) {
@@ -334,11 +365,11 @@ export function readWish(text: string, was?: Was): Spell | null {
   }
   // What it's called says how it moves only when nothing else does: a war horse, a bishop with a bow.
   const called = t.match(/^ (?:i want |i'd like |make (?:me )?|give me |create )?(?:an?|the|my) ([a-z' -]{2,40}?) (?=(?:that|which|who|whose|with|can)\b)/);
-  const does = called ? t.slice(called[0].length - 1) : t;
-  const said = waysIn(does), ways = said.length ? said : called ? LIKE.filter(([r, id]) => id !== "K" && r.test(called[1])).slice(0, 1).flatMap(([, id]) => START_WAYS[id]) : [];
+  const [resting, does] = restingIn(called ? t.slice(called[0].length - 1) : t);
+  const said = waysIn(does), ways = said.length ? said : called && !resting.length ? LIKE.filter(([r, id]) => id !== "K" && r.test(called[1])).slice(0, 1).flatMap(([, id]) => START_WAYS[id]) : [];
   const lines = abilitiesIn(does).filter((l) => !(l.k === "attack" && said.some((w) => w.v.does === "take")) && !(l.k === "change" && l.v.who === "taken" && said.some((w) => w.v.does === "take")));
-  if (!said.length && !lines.length) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
-  return { name, structure: false, lines: whole([...ways, ...lines], false), missing };
+  if (!said.length && !lines.length && !resting.length) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
+  return { name, structure: false, lines: whole([...(ways.length ? ways : START_WAYS.K), ...resting, ...lines], false), missing };
 }
 
 /** Every ability in a wish. "…and" can join two of them, or belong to one. */
@@ -380,7 +411,8 @@ function change(t: string, was: Was, name: string | undefined, missing: string |
     if (!does) return name ? { ...same, lines } : missing ? { ...same, lines, missing } : null;
     return { ...same, lines: whole([does, ...lines.filter((l) => !isAbility(l))], true), missing };
   }
-  const found = abilitiesIn(t), ways = waysIn(t);
+  const [resting, left] = off ? [[], t] : restingIn(t);
+  const found = abilitiesIn(left), ways = waysIn(left);
   if (off) {
     const l = found[0], i = lastOf(lines, (x) => isAbility(x) && (!l || (x.k === l.k && (l.k !== "magic" || x.v.does === l.v.does))));
     if (i >= 0) return { ...same, lines: lines.filter((_, k) => k !== i) };
@@ -391,7 +423,11 @@ function change(t: string, was: Was, name: string | undefined, missing: string |
     lines = [...(more ? lines.filter(isWay) : []), ...ways, ...lines.filter(isAbility)];
     done = true;
   }
-  const often = restIn(t);
+  if (resting.length) {
+    lines = [...lines.filter(isWay).filter((l) => !resting.some((r) => JSON.stringify({ ...r.v, when: "" }) === JSON.stringify({ ...l.v, when: "" }) && isResting(l))), ...resting, ...lines.filter(isAbility)];
+    done = true;
+  }
+  const often = resting.length ? undefined : restIn(t);
   if (found.length) {
     for (const l of found) {
       // "Freeze it for…" on a piece that already freezes changes that one.
@@ -400,18 +436,19 @@ function change(t: string, was: Was, name: string | undefined, missing: string |
     }
     done = true;
   } else if (often !== undefined || squaresIn(t) || /\b(anywhere|beside|next to)\b/.test(t)) {
-    const i = lastOf(lines, (x) => isAbility(x) && x.k !== "kept");
+    const i = lastOf(lines, (x) => (isAbility(x) && x.k !== "kept") || (often !== undefined && often !== "1" && isResting(x)));
     if (i >= 0) {
       let l = lines[i];
+      if (often !== undefined && isResting(l)) l = setPart(l, "when", often);
       if (often !== undefined && "often" in l.v) l = setPart(l, "often", often);
       const s = squaresIn(t);
-      if ("far" in l.v && (s || /\b(anywhere|beside|next to)\b/.test(t))) l = setPart(l, "far", l.k === "attack" ? (s ? `${s[0]}-${s[1]}` : /anywhere/.test(t) ? "board" : "1-1") : l.k === "team" ? String(Math.min(3, s?.[1] ?? 1)) : reachIn(t, l.v.far));
+      if (isAbility(l) && "far" in l.v && (s || /\b(anywhere|beside|next to)\b/.test(t))) l = setPart(l, "far", l.k === "attack" ? (s ? `${s[0]}-${s[1]}` : /anywhere/.test(t) ? "board" : "1-1") : l.k === "team" ? String(Math.min(3, s?.[1] ?? 1)) : reachIn(t, l.v.far));
       done = JSON.stringify(l) !== JSON.stringify(lines[i]);
       lines = lines.map((x, k) => (k === i ? l : x));
     }
   }
   if (!done && !name) return missing ? { ...same, lines, missing } : null;
-  if (lines.filter(isAbility).length > MAX_ABILITIES) return { ...same, lines: was.lines, missing: undefined };
+  if (abilityCount(lines) > MAX_ABILITIES) return { ...same, lines: was.lines, missing: undefined };
   return { ...same, lines: whole(lines, false), missing };
 }
 export type { AbilityKind, StructureKind };

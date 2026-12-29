@@ -194,8 +194,10 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     }
   } else if (move.kind === "necroRaise" || move.kind === "resurrect" || isPowerMove(move)) {
     plan.sounds.push({ name: "raise", delay: 0 });
-    plan.cues.push(sprite("raise", to));
-    plan.motion[squareKey(to)] = { kind: "rise", delay: 250, ms: 440 };
+    for (const q of [to, ...(move.more ?? [])]) {
+      plan.cues.push(sprite("raise", q));
+      plan.motion[squareKey(q)] = { kind: "rise", delay: 250, ms: 440 };
+    }
   } else if (def?.special === "juggernaut") {
     leaving = lost.length ? pickOr("fall") : undefined;
     juggernaut(plan, prev, next, move, from, lost, leaving);

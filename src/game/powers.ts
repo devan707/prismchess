@@ -440,6 +440,8 @@ export function dashesOf(def: PieceDef | undefined): { p: Power; i: number }[] {
   }
   return list;
 }
+/** Every way a piece can move, those that rest as well. */
+export const everyWay = (def: PieceDef | undefined): MoveOption[] => [...(def?.options ?? []), ...dashesOf(def).flatMap(({ p }) => p.options!)];
 const dashed = new WeakMap<PieceDef, { p: Power; i: number }[]>();
 const NO_DASH: { p: Power; i: number }[] = [];
 

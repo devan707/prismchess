@@ -115,6 +115,16 @@ export function FirstMoveMark({ className }: { className?: string }) {
   );
 }
 
+/** Round a square that it can only go to now and then, in the color of what an ability does. */
+export function RestMark() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" className="pointer-events-none absolute inset-0 z-[2] h-full w-full">
+      <circle cx="12" cy="12" r="8.6" stroke="rgb(20 12 24 / 0.8)" strokeWidth="3.6" />
+      <circle cx="12" cy="12" r="8.6" stroke="var(--color-board-magic)" strokeWidth="2.2" />
+    </svg>
+  );
+}
+
 /** A mark in a key, the size of a letter. On a square of the board, its color looks as it does there. */
 export function KeyMark({ square, children }: { square?: CSSProperties; children: ReactNode }) {
   return (
