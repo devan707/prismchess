@@ -400,7 +400,7 @@ function PieceForm({ onSaved, initial, template, onUse, draftKey, draft, ready, 
       const named = spell.name && (!name || begun) ? spell.name : name;
       set({
         structure: spell.structure, lines: spell.lines, name: named,
-        ...(begun ? (newLook ? { look: newLook, iconMode: "library" as const } : {}) : { look: idea?.look ?? (spell.draw ? undefined : lookFor(spell.look)) ?? lookFor(spell.name) ?? lookFor(spell.look) }),
+        ...(begun ? (newLook ? { look: newLook, iconMode: "library" as const } : {}) : { look: idea?.look ?? (spell.draw ? lookFor(spell.name) : undefined) ?? lookFor(spell.look) ?? lookFor(spell.name) }),
         ...(spell.fx ? { fx: { ...fx, ...spell.fx } } : {}),
         // Inside a game a visitor only gets the plain reader, and nothing there asks for an account.
         ...(onUse || !his ? {} : { wizard: true }),

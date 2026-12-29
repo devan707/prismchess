@@ -3,8 +3,8 @@ import { GAME_IDEAS } from "../src/game/game-ideas";
 import { gameAnswered, gameAsksFrom, openGameAsks } from "../src/game/game-talk";
 import { checkGame } from "../src/game/game-wish";
 import { IDEAS } from "../src/game/ideas";
-import { isAbility, plainLine } from "../src/game/sentences";
-import { answered } from "../src/game/talk";
+import { isAbility, line, plainLine } from "../src/game/sentences";
+import { answered, openAsks } from "../src/game/talk";
 import { checkSpell, withAsks } from "../src/game/wish";
 
 test("every idea gets a few questions, and every answer to them works, one after another", () => {
@@ -80,4 +80,11 @@ test("his questions about a game change the board they're about", () => {
   expect([two.design.rows, two.design.placements.length]).toEqual([10, 32]);
   const three = gameAnswered(two.design, g.name, two.about, room.answers[2]) as typeof one;
   expect(three.design.reserves).toEqual({ w: { X: 2 }, b: { X: 2 } });
+});
+
+test("the way it moves already is one of the answers, in words", () => {
+  const q = (far: string, dir = "all") => openAsks([line("own", { far, dir })], { moves: false, often: true, far: true })[0].answers[0].say;
+  expect(q("2")).toBe("Up to 2, any way");
+  expect(q("L3")).toBe("3 and 1 to the side");
+  expect(openAsks([line("own", { far: "2" }), line("own", { far: "L" })], { moves: false, often: true, far: true })[0].answers[0].say).toBe("Keep it as it is");
 });
