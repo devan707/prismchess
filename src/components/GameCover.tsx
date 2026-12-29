@@ -1,20 +1,23 @@
-import type { ReactNode } from "react";
-import { menuPicture } from "@/components/menuPicture";
+import type { CSSProperties, ReactNode } from "react";
+import { lightOf, menuPicture } from "@/components/menuPicture";
 import { coverNameSize } from "@/lib/cover-name";
 import { cn } from "@/lib/utils";
 
 // Quiet colors for a cover with no picture, so the name stands out and the page stays calm.
 const HUES = [20, 55, 85, 155, 200, 250, 300, 345];
 
-function glowFor(id: string): string {
+function hueOf(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return `radial-gradient(circle at 50% 35%, oklch(0.5 0.07 ${HUES[h % HUES.length]}) 0%, #0b1012 95%)`;
+  return HUES[h % HUES.length];
 }
 
-/** A game's cover with its name across the bottom, in the silver of the Prism Chess
+/** A game's cover with its name across the bottom, in the letters of the Prism Chess
  *  title. The name is real text, so a player's own game gets it too and a screen
  *  reader can read it: don't write the name again under the picture.
+ *
+ *  On the light theme our own pictures are light too. A player's picture, or a quest's,
+ *  stays as it is there, and the name stands under it.
  *
  *  Give it its shape with a class, such as `aspect-[4/3]`. */
 export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, className, position, art }: {
@@ -36,18 +39,23 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
   // Castle Siege is a shared game with a picture of ours.
   const ours = !src && /castle siege/i.test(name) ? menuPicture("castle-siege") : undefined;
   const picture = src || ours;
+  const light = picture && lightOf(picture);
+  const image = cn("absolute inset-0 h-full w-full object-cover", ours ? "object-[50%_30%]" : position);
   return (
     <span
-      className={cn("@container relative block overflow-hidden bg-black", className)}
-      style={picture ? undefined : { background: glowFor(id) }}
+      className={cn("@container relative block overflow-hidden", !picture ? "cover-glow" : light ? "bg-black light:bg-[#d9d2ea]" : "cover-under bg-black", className)}
+      style={picture ? undefined : { "--hue": hueOf(id) } as CSSProperties}
     >
       {picture ? (
-        <img src={picture} alt="" loading="lazy" className={cn("absolute inset-0 h-full w-full object-cover", ours ? "object-[50%_30%]" : position)} />
+        <>
+          <img src={picture} alt="" loading="lazy" className={cn(image, light && "light:hidden")} />
+          {light && <img src={light} alt="" loading="lazy" className={cn(image, "dark:hidden")} />}
+        </>
       ) : (
         <span aria-hidden className="cover-squares absolute inset-0" />
       )}
       {art}
-      {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white">{corner}</span>}
+      {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white light:bg-white/85 light:text-[#3a2670]">{corner}</span>}
       <span className="absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]">
         <Name
           className="cover-name w-full break-words"
