@@ -140,11 +140,11 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   if (!structure && lines.filter(isWay).every((l) => l.v.does === "take")) lines = lines.map((l) => (isWay(l) ? { ...l, v: { ...l.v, does: "both" } } : l));
   // Two that can't go together: the first stays, and the player hears about the other one.
   let lost: Line | undefined;
-  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.reduce<Line[]>((all, l) => {
-    if (isWay(l) || !problemWith([...all, l], false)) return [...all, l];
+  if (!structure && !problemWith(lines.filter(isWay), false)) lines = lines.filter((l) => !isWay(l)).reduce<Line[]>((all, l) => {
+    if (!problemWith([...all, l], false)) return [...all, l];
     lost ??= l;
     return all;
-  }, lines.filter(isWay)).filter((l, i, all) => !isWay(l) || all.indexOf(l) === i);
+  }, lines.filter(isWay));
   if (problemWith(lines, structure)) return null;
   // With no room for one more he sometimes takes out one that nobody asked him to take out.
   const does = (l: Line) => [l.k, l.v.does ?? l.v.then ?? l.v.gain ?? "", l.v.hit === "self" ? "self" : ""].join(), had = was.filter((l) => isAbility(l) || isResting(l));
