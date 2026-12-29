@@ -2,7 +2,7 @@ import type { Board, Color, GameState, Move, MoveTarget, MovementSpec, Offset, P
 import { cloneBoard, findRoyals, inBoardBounds, onFarSide, onPawnStart } from "./board";
 import { compileOption } from "./customMovement";
 import {
-  abilitiesOf, canBeBrought, canTeam, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, FIRE_WAYS, POWERS, powerPieces, REACHES,
+  abilitiesOf, canBeBrought, canTeam, freshPiece, FROZEN_FOR, isAction, isPowerMove, inReach, isSteady, lostPieces, FIRE_WAYS, POWERS, powerPieces,
   readyAt, SELF, SHIELDED_FOR, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type FireWay, type Power,
 } from "./powers";
 
@@ -1407,7 +1407,7 @@ function moveOnBoard(board: Board, move: Move): Board {
   }
   if (move.kind === "powerReturn" || move.kind === "powerSummon") {
     // The piece with the power stays where it is.
-    b[move.to.r][move.to.c] = { id: move.resurrectPieceId!, color: move.piece.color, raisedOnce: true };
+    b[move.to.r][move.to.c] = { id: move.resurrectPieceId!, color: move.piece.color, ...(move.gifted ? {} : { raisedOnce: true }) };
     return b;
   }
   if (move.kind === "bite") {
@@ -1744,6 +1744,7 @@ function hasWaiting(state: GameState): boolean {
 /** Its pieces wait one turn less once a turn of the mover's is over, and a used ability starts
  *  waiting. Mutates `board`, which is the position after the move and before the Prism. */
 function countTurn(state: GameState, move: Move, board: Board, over: boolean): void {
+  if (move.gifted) board[move.to.r][move.to.c] = freshPiece(board[move.to.r][move.to.c]!, state.registry[move.resurrectPieceId!]);
   if (over)
     board.forEach((row, r) =>
       row.forEach((p, c) => {
@@ -2143,7 +2144,7 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
   if (!piece || !readyAt(piece, i)) return [];
   const turn = piece.color, def = registry[piece.id], power = abilitiesOf(def)[i];
   if (!power || !isAction(power)) return [];
-  const { does, reach } = power;
+  const { does } = power;
   const { kind, brings, on, self } = POWERS[does];
   const base = { from, piece, captured: null, kind, ability: i };
   const stuck = (id: PieceId, at: Square) => stuckAt(state, id, at, turn);
@@ -2161,7 +2162,7 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
   board.forEach((row, r) =>
     row.forEach((there, c) => {
       const here = r === from.r && c === from.c;
-      if (here ? !self : !REACHES[reach].test(r - from.r, c - from.c)) return;
+      if (here ? !self : !inReach(power, r - from.r, c - from.c)) return;
       const to = { r, c };
       if (on !== "empty") {
         if (!there || !worksOn(does, registry[there.id])) return;
@@ -2181,7 +2182,7 @@ function usesFrom(state: GameState, from: Square, i: number): Move[] {
         if (!stuck(piece.id, to)) out.push({ ...base, to });
         return;
       }
-      for (const id of ids) if (!stuck(id, to)) out.push({ ...base, to, resurrectPieceId: id });
+      for (const id of ids) if (!stuck(id, to)) out.push({ ...base, to, resurrectPieceId: id, ...(power.gifts ? { gifted: true as const } : {}) });
     }),
   );
   return out;

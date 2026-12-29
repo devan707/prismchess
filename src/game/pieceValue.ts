@@ -42,7 +42,8 @@ const IN_REACH = { next: 0.35, near: 0.6, line: 0.7, anywhere: 1 };
 export const powerReach = (p: Action) =>
   p.does === "fire" ? fireReach(p)
     : POWERS[p.does].on === "around" || POWERS[p.does].on === "itself" || POWERS[p.does].on === "way" ? 1
-    : POWERS[p.does].brings ? (p.reach === "next" ? 0.9 : 1) : IN_REACH[p.reach];
+    : POWERS[p.does].brings ? (p.reach === "next" ? 0.9 : 1)
+    : p.reach === "near" && p.max ? Math.min(1, 0.225 + 0.125 * p.max) : IN_REACH[p.reach];
 /** The same for an attack: the ways it goes, how far, and how much it hits. */
 function fireReach(p: Power): number {
   const far = Math.min(8, p.max ?? 8), from = p.min ?? 1;
@@ -125,6 +126,7 @@ export function estimatePiecePoints(def: PieceDef): number {
       const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
       let optScore = dirCount * (s.distance === "unlimited" ? 1.1 : 0.35 * distScore);
       if (s.over && s.jumps && opt.steps.length === 1) optScore *= 0.5;
+      if (opt.again) optScore *= 1.7;
       if (opt.kind === "capture-only") optScore *= 0.5;
       if (opt.kind === "move-only") optScore *= 0.85;
       if (opt.condition === "from-starting-square") optScore *= 0.25;

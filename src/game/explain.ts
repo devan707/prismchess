@@ -74,6 +74,8 @@ interface Way {
   over?: boolean;
   /** Jumps so far straight, then so far to the side, whichever way. */
   bent?: [number, number];
+  /** That jump over and over in one line. */
+  again?: true;
   words?: string;
 }
 
@@ -85,6 +87,7 @@ function sentence(w: Way, fixed: boolean): string {
   if (w.bent) how = isKnight(w)
     ? "jumps in an L like a Knight: 2 squares straight, then 1 to the side"
     : `jumps in a long L: ${w.bent[0]} squares straight, then ${w.bent[1]} to the side`;
+  if (w.again) how += ". It can make the same jump again and again in one line, until a piece is in the way";
   if (w.dirs) {
     const to = towards(w.dirs, fixed);
     how = w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
@@ -132,6 +135,7 @@ function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): 
   const out: Way[] = [];
   const base = { kind, first };
   const bent = new Map(spec.leaps?.filter((o) => !along(o)).map((o) => [key(o), o]));
+  const riders = new Set(spec.slides?.filter((o) => !along(o) && !o.max && !o.exact).map(key));
   for (const o of spec.leaps ?? []) {
     const hit = along(o);
     if (hit) {
@@ -147,6 +151,15 @@ function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): 
   if (spec.slidersJump) return null;
   for (const s of spec.slides ?? []) {
     const hit = along(s);
+    if (!hit && !s.max && !s.exact) {
+      if (!riders.has(key(s))) continue;
+      const [a, b] = [Math.abs(s.dr), Math.abs(s.dc)].sort((x, y) => y - x);
+      const all = allEight([a, b]);
+      if (!all.every((k) => riders.has(k))) return null;
+      all.forEach((k) => riders.delete(k));
+      out.push({ ...base, bent: [a, b], again: true });
+      continue;
+    }
     if (!hit || hit[1] !== 1) return null;
     out.push({ ...base, dirs: [hit[0]], far: s.max || "unlimited", ...(s.exact ? { exact: true } : {}) });
   }
@@ -155,7 +168,9 @@ function waysOfSpec(spec: MovementSpec | undefined, kind: Kind, first = false): 
 
 /** What a player set in the piece builder. Ways of the same kind are read together, since an L
  *  can be made of four of them. */
-function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
+function waysOfOptions(all: MoveOption[], fixed: boolean): Way[] | null {
+  // Some pieces were saved with a step that had no distance. It goes nowhere.
+  const options = all.filter((o) => o.steps.every((s) => s.distance));
   const out: Way[] = [];
   const done = new Set<MoveOption>();
   for (const opt of options) {
@@ -168,7 +183,7 @@ function waysOfOptions(options: MoveOption[], fixed: boolean): Way[] | null {
     const together = waysOfSpec({ leaps: specs.flatMap((c) => c.spec.leaps ?? []), slides: specs.flatMap((c) => c.spec.slides ?? []) }, opt.kind, first);
     if (together) {
       // In the order the maker put them.
-      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && x.over === w.over && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && String(x.dirs) === String(w.dirs)));
+      const at = (w: Way) => specs.findIndex((c) => waysOfSpec(c.spec, opt.kind, first)?.some((x) => x.far === w.far && x.exact === w.exact && x.over === w.over && String(x.jumps) === String(w.jumps) && String(x.bent) === String(w.bent) && x.again === w.again && String(x.dirs) === String(w.dirs)));
       out.push(...together.map((w) => ({ w, at: at(w) })).sort((a, b) => (a.at < 0 ? 99 : a.at) - (b.at < 0 ? 99 : b.at)).map((x) => x.w));
       continue;
     }
@@ -229,11 +244,17 @@ function whenOf(p: Power): string {
   return START_CASE(`${often}${p.when === "take" ? "when it takes a piece," : p.when === "before" ? "before it moves," : p.when === "after" ? "after it moves," : "instead of moving,"}`);
 }
 const WAY = { orth: "in a straight line", diag: "diagonally", all: "in any direction", fwd: "straight forward", fdiag: "diagonally forward", back: "straight back", bdiag: "diagonally back", side: "sideways", any: "" };
-function fireLines(p: Power): string[] {
-  const min = p.min ?? 1, max = p.max;
-  const far = p.dir === "any" ? "anywhere on the board"
-    : !max ? (min > 1 ? `${min} or more squares away` : "any distance away")
+const farAway = (min = 1, max?: number) =>
+  !max ? (min > 1 ? `${min} or more squares away` : "any distance away")
     : min === max ? `${max === 1 ? "right next to it" : `exactly ${count(max)} away`}` : min === 1 ? `up to ${count(max)} away` : `${min} to ${max} squares away`;
+/** Where an ability reaches. */
+const reachOf = (p: Power) =>
+  p.reach === "near" && (p.min || p.max) ? farAway(p.min, p.max ?? 3)
+    : (p.min ?? 1) > 1 && p.reach === "anywhere" ? farAway(p.min)
+    : REACHES[p.reach].words;
+function fireLines(p: Power): string[] {
+  const { max } = p;
+  const far = p.dir === "any" ? "anywhere on the board" : farAway(p.min, max);
   const where = [far, WAY[p.dir!]].filter(Boolean).join(" ");
   const what = p.hits === "line" ? "every enemy in the line at once" : p.hits === "blast" ? "an enemy and the enemies right beside it" : "an enemy";
   const out = [`${whenOf(p)} it can hit ${what}, ${where}. It stays where it is.`];
@@ -274,9 +295,10 @@ export function abilityInWords(p: Power): string[] {
     return [`${whenOf(p)} it can throw ${some ?? "one of your pieces"} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
   const { verb, any, after, note } = POWERS[(p as Action).does];
   const what = p.does === "become" ? some! : p.does === "swap" && p.whose === "both" && !some ? "any piece" : picksPieces((p as Action).does) && some ? some : any;
-  const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && REACHES[p.reach].words, after].filter(Boolean).join(" ")}.`];
+  const out = [`${whenOf(p)} it can ${[verb, what, p.does !== "become" && picksReach((p as Action).does) && reachOf(p), after].filter(Boolean).join(" ")}.`];
   if (note) out.push(note);
-  if (p.pieces?.includes(SELF) && POWERS[(p as Action).does].brings) out.push("The copy has no power of its own.");
+  if (p.gifts) out.push(p.pieces?.length === 1 && p.pieces[0] === SELF ? "The copy can do the same." : "It comes with its own abilities.");
+  else if (p.pieces?.includes(SELF) && POWERS[(p as Action).does].brings) out.push("The copy has no power of its own.");
   return out;
 }
 

@@ -79,6 +79,8 @@ export interface MoveOption {
   kind: MoveOptionKind;
   /** When this option is available. */
   condition: MoveCondition;
+  /** The same jump again and again in one line, as long as it lands on empty squares. */
+  again?: true;
 }
 
 export interface CompiledOption {
@@ -95,7 +97,8 @@ export function compileOption(opt: MoveOption): CompiledOption {
   const stepsAsCapturing = opt.steps.map((s) => ({ ...s, captures: true }));
   const c = compileMovement(stepsAsCapturing);
   if (c.error) return { spec: {}, kind: opt.kind, condition: opt.condition, error: c.error };
-  return { spec: c.moveSpec, kind: opt.kind, condition: opt.condition };
+  const spec: MovementSpec = opt.again ? { slides: [...(c.moveSpec.slides ?? []), ...(c.moveSpec.leaps ?? []).map(({ dr, dc }) => ({ dr, dc }))] } : c.moveSpec;
+  return { spec, kind: opt.kind, condition: opt.condition };
 }
 
 
