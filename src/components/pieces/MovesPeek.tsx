@@ -21,15 +21,16 @@ interface Props {
 export function MovesPeek({ def, post, className }: Props) {
   // Once it has been open it stays, so it can slide away.
   const [open, setOpen] = useState<boolean>();
+  const board = useRef<HTMLElement | null>(null);
   return (
     <>
-      <TinyReach def={def} className={className} label={`See how ${post.name} moves`} onOpen={() => setOpen(true)} />
-      {open !== undefined && <MovesWindow def={def} post={post} open={open} onClose={() => setOpen(false)} />}
+      <TinyReach def={def} className={className} label={`See how ${post.name} moves`} onOpen={(button) => { board.current = button; setOpen(true); }} />
+      {open !== undefined && <MovesWindow def={def} post={post} open={open} onClose={() => setOpen(false)} onShut={() => board.current?.focus({ preventScroll: true })} />}
     </>
   );
 }
 
-function MovesWindow({ def, post, open, onClose }: Omit<Props, "className"> & { open: boolean; onClose: () => void }) {
+function MovesWindow({ def, post, open, onClose, onShut }: Omit<Props, "className"> & { open: boolean; onClose: () => void; onShut: () => void }) {
   useBackCloses(open, onClose);
   const [phone] = useState(() => matchMedia("(max-width: 639px)").matches);
   const pull = usePullDown(onClose);
@@ -48,12 +49,16 @@ function MovesWindow({ def, post, open, onClose }: Omit<Props, "className"> & { 
       <Button asChild variant="secondary" className="mt-5 h-11 w-full sm:mt-0 sm:w-auto sm:justify-self-start"><Link to={pageOf(post) as never} replace>See the piece</Link></Button>
     </>
   );
-  const focus = (e: Event) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus({ preventScroll: true }); };
+  // Keys and screen readers go into the window, and back to the tiny board after it.
+  const focus = {
+    onOpenAutoFocus: (e: Event) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus({ preventScroll: true }); },
+    onCloseAutoFocus: (e: Event) => { e.preventDefault(); onShut(); },
+  };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       {phone
-        ? <SheetContent side="bottom" onOpenAutoFocus={focus} {...pull} className="mx-auto max-h-[88dvh] max-w-lg overflow-y-auto overscroll-contain pb-[max(1.25rem,env(safe-area-inset-bottom))]">{inside}</SheetContent>
-        : <DialogContent onOpenAutoFocus={focus} className="max-w-2xl">{inside}</DialogContent>}
+        ? <SheetContent side="bottom" {...focus} {...pull} className="mx-auto max-h-[88dvh] max-w-lg overflow-y-auto overscroll-contain pb-[max(1.25rem,env(safe-area-inset-bottom))]">{inside}</SheetContent>
+        : <DialogContent {...focus} className="max-w-2xl">{inside}</DialogContent>}
     </Dialog>
   );
 }

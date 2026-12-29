@@ -175,14 +175,14 @@ function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: num
 
 /** How a piece moves, the size of a thumbnail: the same marks and colors as the big picture, without
  *  words, and a button to see more. Nothing for a piece that never moves, or can't be drawn. */
-export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; className?: string; label: string; onOpen: () => void }) {
+export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; className?: string; label: string; onOpen: (button: HTMLElement) => void }) {
   const { size, center, map, shots, slides, conditional, error } = useReach({ def, least: 7, tiny: true });
   const { board: theme } = useLooks();
   const id = useId();
   if (error || map.size + shots.size === 0) return null;
   const places = (keys: Iterable<string>) => [...keys].map((key) => { const [r, c] = key.split(",").map(Number); return { key, cx: c + 0.5, cy: r + 0.5 }; });
   return (
-    <button type="button" aria-label={label} aria-haspopup="dialog" onClick={onOpen}
+    <button type="button" aria-label={label} aria-haspopup="dialog" onClick={(e) => onOpen(e.currentTarget)}
       className={cn("cursor-zoom-in overflow-hidden rounded-md transition hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95", className)}>
       <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="block h-full w-full">
         <defs>
