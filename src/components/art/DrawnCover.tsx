@@ -74,9 +74,9 @@ export function DrawnCover({ gameId, gameName, saving, onDone }: { gameId: strin
           <span className="block text-sm text-muted-foreground">{made.length ? "Tap one to use it, or say what he should draw." : "He puts the game's own pieces on it. Say what happens, or leave it to him."}</span>
           <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" placeholder="A battle in the snow at night" className="h-12 text-base md:text-base" />
         </label>
-        <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Style">
+        <div className="grid grid-cols-2 gap-1.5 min-[340px]:grid-cols-4" role="group" aria-label="Style">
           {COVER_STYLES.map((s) => (
-            <button key={s.id} type="button" aria-pressed={style === s.id} onClick={() => setStyle(s.id)} className="pick flex-col gap-1 whitespace-nowrap p-1.5 text-[13px]">
+            <button key={s.id} type="button" aria-pressed={style === s.id} onClick={() => setStyle(s.id)} className="pick flex-col gap-1 whitespace-nowrap p-1.5 text-[11px] min-[380px]:text-[13px]">
               <img src={SAMPLE[s.id]} alt="" width={96} height={96} className="aspect-square w-full rounded-sm object-cover" />
               {s.name}
             </button>
