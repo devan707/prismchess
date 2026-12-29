@@ -2,6 +2,7 @@
 # In the draft's project folder. $1 = a file with lines "name address" for the pictures.
 P=$PWD; OUT=$P/look-test; mkdir -p $OUT /tmp/t; export OUT
 curl -sL https://github.com/devan707/prismchess/archive/refs/heads/look-kit.tar.gz | tar xz -C /tmp/t
+N=/tmp/t/prismchess-look-kit; mkdir -p $N/look/public/api/public/piece-img/00000000-0000-0000-0000-000000000000
 while read -r n u; do [ -n "$u" ] && curl -sL "$u" -o $N/look/public/api/public/piece-img/00000000-0000-0000-0000-000000000000/$n.png; done < "${1:-/dev/null}"
 ls -la $N/look/public/api/public/piece-img/00000000-0000-0000-0000-000000000000 > $OUT/pics.log
 ln -sfn $P/node_modules $N/node_modules
