@@ -34,7 +34,7 @@ export function GameTile({ id, name, rows, cols, line, picture, post, given, off
   return (
     <Card className={cn("flex h-full flex-col overflow-hidden transition hover:border-foreground/40", className)}>
       <Link {...((page ? { to: page } : startOf(id)) as { to: "/" })} className="flex flex-1 flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <GameCover name={name} id={id} src={picture} as="h3" lines={3} className={cn("aspect-[4/3]", dim && "[&>img]:brightness-[0.4] [&>img]:grayscale")} corner={corner ?? (rows && cols ? `${rows}×${cols}` : undefined)} />
+        <GameCover name={name} id={id} src={picture} as="h3" lines={3} className={cn("aspect-[4/3]", dim && "[&>img]:brightness-[0.4] [&>img]:grayscale light:[&>img]:brightness-100 light:[&>img]:opacity-45")} corner={corner ?? (rows && cols ? `${rows}×${cols}` : undefined)} />
         {/* The space around it stays outside, or a third line peeks out under the two. */}
         {line && <span className="p-3 text-sm text-muted-foreground"><span className="line-clamp-2">{line}</span></span>}
         {children}
