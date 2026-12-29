@@ -26,6 +26,9 @@ export type ColorsId = "own" | "sides" | HueId;
 export type DrawingLook = { colors: ColorsId; style: StyleId };
 export const FIRST_LOOK: DrawingLook = { colors: "own", style: "cartoon" };
 
+/** What he asks when he can't tell what a piece looks like, and answers to tap. */
+export type DrawAsk = { q: string; a: string[] };
+
 export const STYLE_IDS = STYLES.map((s) => s.id) as [StyleId, ...StyleId[]];
 export const COLORS_IDS = ["own", "sides", ...HUES.map((h) => h.id)] as [ColorsId, ...ColorsId[]];
 
