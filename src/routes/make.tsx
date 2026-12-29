@@ -141,15 +141,15 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     if (!roomFor(ROOM)) return toast.error("There's no room left on this device to keep another change. Delete a game you don't need first.");
     const was = latest.current, asking = was.asks?.[0], fix = was.said?.fix;
     // An answer in their own words is about what he asked.
-    const { game, said, asks } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about }, fix);
-    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, log: was.said?.log } : {}) } }); return; }
-    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
+    const { game, said, asks, past, told } = await wizard.wish(asking ? `${asking.q} ${text}`.slice(0, 400) : text, { design: was.design, name, about: was.about }, was.past, fix);
+    if (!game) { if (here.current) change({ said: { ...said, you: text, ...(was.asks?.length ? { asks: was.asks, ...(told ? {} : { log: was.said?.log }) } : {}), ...(told && was.said?.ask ? { ask: was.said.ask } : {}) }, ...(told ? { past } : {}) }); return; }
+    const made: MakeDraft = { ...latest.current, design: game.design, name: game.name, about: game.about ?? was.about, wizard: true, said: { ...said, you: text }, asks, past, guide: undefined, kept: false, base: isOwn(template.id) ? undefined : bareBase(game.design) };
     if (!here.current) {
       // They left the page. It goes where they'd look for it, unless that has changed meanwhile.
       if (JSON.stringify(loadDraft(template.id)?.design) === JSON.stringify(was.design)) saveDraft(template.id, made);
       else {
         const id = keepOwn({ name: made.name, about: made.about, design: made.design });
-        if (id) saveDraft(id, { name: made.name, about: made.about, design: made.design, wizard: true, said });
+        if (id) saveDraft(id, { name: made.name, about: made.about, design: made.design, wizard: true, said, past });
       }
       toast.message(`The Wizard changed ${made.name}`, { description: "It waits on Create." });
       return;
@@ -343,7 +343,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
             {(draft.said || wizard.busy || draft.wizard) && (
               <section className="space-y-3">
                 {wizard.busy ? <p role="status" className="px-1 text-sm text-muted-foreground">The Wizard is changing it. This can take half a minute.</p>
-                  : draft.said && <Speech said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onRight={wizard.guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => {})} onAsk={askFor} asked={sent && sent === draft.said ? SENT : undefined} />}
+                  : draft.said && <Speech earlier={draft.past} said={locked ? { ...draft.said, line: `${draft.said.line ?? ""} With a free account you can play it, change it and keep it.`.trim() } : draft.said} onAnswer={draft.asks?.length ? answer : undefined} onEnough={() => change({ asks: undefined, said: { title: "Done", line: "Play it, tap a piece to change it, or tell me what else.", log: draft.said?.log } })} onUndo={before ? undo : undefined} onWrong={(a) => void wrong(a)} onRight={wizard.guest !== false ? undefined : (a) => void right({ data: { id: a.id, wish: a.wish, makes: "game", made: gameAsAnswer(latest.current.design, name, latest.current.about) } }).catch(() => {})} onAsk={askFor} asked={sent && sent === draft.said ? SENT : undefined} />}
                 {draft.wizard && tellHim}
               </section>
             )}
