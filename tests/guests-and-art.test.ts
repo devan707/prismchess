@@ -6,7 +6,7 @@ import type { Color, Move } from "../src/game/types";
 import { currentState, designProblem, refereeMove } from "../src/lib/match-rules";
 import { checkImage } from "../src/lib/image-check";
 import { cleanDesignArt, isOwnArtUrl } from "../src/lib/art-url";
-import { clearBackground, contentBox, edgeColours, frameBox, hasClearParts, holdView, viewFor, type Pixels } from "../src/lib/image-edit";
+import { clearBackground, clearFlat, contentBox, edgeColours, frameBox, hasClearParts, holdView, viewFor, type Pixels } from "../src/lib/image-edit";
 import { decodePng, drawShareCard } from "../src/lib/share-image.server";
 
 const finish = { line: "#111111", rim: "#888888", fill: "#ffffff" };
@@ -106,4 +106,18 @@ test("share pictures come out as real 1200x630 PNGs, whatever the name", async (
     expect([ok.width, ok.height]).toEqual([1200, 630]);
   }
   expect((await decodePng(PNG))?.w).toBe(1);
+});
+
+test("the Wizard's drawing loses its bright background, also between its legs", () => {
+  const w = 40, h = 40, data = new Uint8ClampedArray(w * h * 4);
+  const at = (x: number, y: number, c: number[]) => data.set([...c, 255], (y * w + x) * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const inside = x >= 10 && x < 30 && y >= 10 && y < 30, gap = x >= 17 && x < 23 && y >= 17 && y < 23;
+    at(x, y, inside && !gap ? (x < 20 ? [200, 30, 40] : [120, 40, 140]) : [240, 20, 150]);
+  }
+  const out = clearFlat({ width: w, height: h, data }).data, alpha = (x: number, y: number) => out[(y * w + x) * 4 + 3];
+  expect(alpha(2, 2)).toBe(0);
+  expect(alpha(20, 20)).toBe(0);
+  expect(alpha(13, 20)).toBe(255);
+  expect(alpha(27, 20)).toBe(255);
 });

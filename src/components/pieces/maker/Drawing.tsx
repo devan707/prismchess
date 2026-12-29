@@ -9,7 +9,7 @@ import { drawPiece, lostDrawing } from "@/lib/chest.functions";
 import { keepDrawn } from "@/lib/drawn-pictures";
 import { getAccountUser } from "@/lib/guest";
 import { drawingNow, setDrawingNow } from "@/lib/piece-draft";
-import { clearBackground, openPicture } from "@/lib/image-edit";
+import { openDrawing } from "@/lib/image-edit";
 import { count, inChest, SHARDS, type Chest } from "@/lib/shards";
 
 /** A drawing was paid for and its pictures never came: the phone lost its connection, or the page was closed. */
@@ -28,13 +28,7 @@ function Cut({ url }: { url: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let on = true;
-    void (async () => {
-      const blob = await (await fetch(url)).blob(), canvas = await openPicture(new File([blob], "piece", { type: blob.type }), 400);
-      const ctx = canvas.getContext("2d")!, own = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      own.data.set(clearBackground(own, 35).data);
-      ctx.putImageData(own, 0, 0);
-      return canvas.toDataURL();
-    })().catch(() => url).then((x) => { if (on) setSrc(x); });
+    void openDrawing(url, 400).then((canvas) => canvas.toDataURL()).catch(() => url).then((x) => { if (on) setSrc(x); });
     return () => { on = false; };
   }, [url]);
   return src ? <img src={src} alt="" className="max-h-full max-w-full object-contain" /> : null;
@@ -91,8 +85,7 @@ export function Drawing({ words, made, onMade, piece, busy, onBusy, chest, onChe
   };
   const take = async (url: string) => {
     try {
-      const blob = await (await fetch(url)).blob();
-      setSource(await openPicture(new File([blob], "piece", { type: blob.type })));
+      setSource(await openDrawing(url));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "We couldn't open that picture.");
     }

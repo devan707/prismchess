@@ -104,6 +104,34 @@ export function clearBackground(src: Pixels, strength: number): Pixels {
   return { width: w, height: h, data };
 }
 
+/**
+ * Clears a drawing that stands on one flat, bright color, also where that color shows between its arms
+ * and legs. The color is the one along the edges, so nothing else in the drawing goes with it.
+ */
+export function clearFlat(src: Pixels): Pixels {
+  const out = clearBackground(src, 35), { width: w, height: h } = src, data = out.data;
+  const back = [0, 1, 2].map((k) => {
+    const all: number[] = [];
+    for (let x = 0; x < w; x++) all.push(src.data[x * 4 + k], src.data[((h - 1) * w + x) * 4 + k]);
+    return all.sort((a, b) => a - b)[all.length >> 1];
+  });
+  for (let i = 0; i < data.length; i += 4) {
+    const far = Math.hypot(src.data[i] - back[0], src.data[i + 1] - back[1], src.data[i + 2] - back[2]);
+    // All of it close by, and less and less of it where it mixes with the outline.
+    if (far < 110) data[i + 3] = Math.min(data[i + 3], far < 60 ? 0 : Math.round(((far - 60) / 50) * 255));
+  }
+  return out;
+}
+
+/** A drawing the Wizard made, without what's behind it. */
+export async function openDrawing(url: string, most?: number): Promise<HTMLCanvasElement> {
+  const blob = await (await fetch(url)).blob(), canvas = await openPicture(new File([blob], "piece", { type: blob.type }), most);
+  const ctx = canvas.getContext("2d")!, own = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  own.data.set(clearFlat(own).data);
+  ctx.putImageData(own, 0, 0);
+  return canvas;
+}
+
 /** The part of the picture that isn't see-through. Null when nothing is left. */
 export function contentBox({ width, height, data }: Pixels): Box | null {
   let x0 = width, y0 = height, x1 = -1, y1 = -1;
