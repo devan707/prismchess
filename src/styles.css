@@ -321,6 +321,9 @@
       padding-block: 3cqw 3.4cqw;
       background: linear-gradient(#efe9fa, #faf8ff);
     }
+    & .cover-name {
+      font-size: var(--under) !important;
+    }
   }
 }
 /* A cover with no picture: a quiet glow in its game's own --hue, and a faint board on it. */
