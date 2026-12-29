@@ -185,6 +185,8 @@ export interface Move {
   resurrectPieceId?: PieceId;
   /** It comes with its own abilities. Otherwise what is put on the board never has any. */
   gifted?: true;
+  /** More squares that get the same piece in the same move. */
+  more?: Square[];
   /** Original owner of the corpse being raised (for necroRaise). If it
    *  differs from the necromancer's color the result is an undead piece. */
   resurrectOriginalOwner?: Color;
@@ -209,10 +211,14 @@ export interface Move {
   target?: Piece;
   /** How many turns a freeze or a shield lasts, when that isn't the usual two. */
   turns?: number;
-  /** Which of the piece's abilities was used: its place in `abilitiesOf`. */
+  /** Which of the piece's abilities was used: its place in `abilitiesOf`. With a plain move, it went
+   *  a way that rests, and `rest` is what that ability then waits, as in `Piece.wait`. */
   ability?: number;
+  rest?: number;
   /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
   mate?: { from: Square; to: Square };
+  /** The others that come along with it at the same time: see `matesOf`. */
+  mates?: { from: Square; to: Square }[];
   /** What a taken piece leaves behind. */
   leaves?: { square: Square; piece: Piece }[];
   /** Everything that went in a blast, the piece itself first. With an attack, what it hit besides

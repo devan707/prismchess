@@ -131,7 +131,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 && abilitiesOf(state.registry[state.board[state.pendingHand.r]?.[state.pendingHand.c]?.id ?? ""])[state.pendingUse!]?.does !== "again" ? state.pendingUse! : null;
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
-    (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }]).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
+    (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? [])].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
   const powerTargets = useMemo<{ square: Square; kind: Marked; walks?: undefined }[]>(
     () => (usesNow !== null ? marksFor(legalMovesFrom(state, state.pendingHand!).filter((m) => m.kind !== "handPass"))
       : powerOn !== null && selected ? marksFor(powerMovesFrom(state, selected, powerOn)) : []),

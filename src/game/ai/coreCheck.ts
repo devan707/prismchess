@@ -1,12 +1,13 @@
 /**
  * Proves that `core.ts` plays the same game as `moves.ts`.
  *
- *   bun src/game/ai/coreCheck.ts [seconds] [seed]
+ *   bun src/game/ai/coreCheck.ts [seconds] [seed] [abilities to see more of, such as dash,summon]
  *
  * Plays random games on the built-in games and on made-up boards full of
  * random pieces, some of them with squares cut out, and at every position compares the full list of legal moves,
  * the board after a move, whose turn it is, and check. Run it after any change
  * to `moves.ts`; it prints the first differences it finds and exits 1.
+ * `tests/every-ability.test.ts` mixes the pieces that players can really make, and checks more than this.
  */
 import type { Design, GameRules, GameState, Hop, Move, PieceDef, PieceId } from "../types";
 import { allLegalMoves, applyMoveToState, inCheck } from "../moves";
@@ -16,17 +17,19 @@ import { canBeKing, ruledWinner, withRules } from "../game-rules";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
-import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
-import { Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
+import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
-let seed = Number(process.argv[3] ?? 1) | 0 || 1;
-const rnd = () => {
+let seed = (import.meta.main && Number(process.argv[3] ?? 1) | 0) || 1;
+/** Starts the random numbers over, so a game that went wrong can be played again. */
+export const reseed = (n: number) => { seed = n | 0 || 1; };
+export const rnd = () => {
   seed ^= seed << 13;
   seed ^= seed >>> 17;
   seed ^= seed << 5;
   return (seed >>> 0) / 4294967296;
 };
-const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+export const pick = <T>(a: T[]): T => a[Math.floor(rnd() * a.length)];
 
 /** Goes a set distance or not at all, and only when nothing is in the way. */
 const exactly = (
@@ -265,9 +268,11 @@ const STRUCTURES: PieceDef[] = [
   { id: "u:ferry", name: "Ferry", glyph: "f", immobile: true, falls: "any", abilities: [{ does: "swap", reach: "near", every: 2, whose: "both" }] },
   { id: "u:lamp", name: "Lamp", glyph: "l", immobile: true, falls: "never", special: "prism", turnsOnly: "foes" },
 ];
+const QUEEN: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: "unlimited", jumps: false, captures: true }] };
+const favored = ((import.meta.main && process.argv[4]?.split(",")) || []) as Power["does"][];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
-  const does = pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again"]) as Power["does"];
+  const does = favored.length && rnd() < 0.6 ? pick(favored) : pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again", "dash", "dash", "dash", "summon"]) as Power["does"];
   const named = some.length ? some : ["P"];
   const every = pick([0, 1, 1, 1, 2, 3, 5]);
   const p: Power = { does, reach: pick(Object.keys(REACHES) as PowerReach[]), every: isTrait(does) ? 1 : every };
@@ -291,6 +296,13 @@ function anyAbility(some: PieceId[]): Power {
     if (rnd() < 0.6) p.max = (p.min ?? 1) + pick([0, 1, 3]);
   }
   if (does === "summon" && rnd() < 0.5) p.gifts = true;
+  if ((does === "summon" || does === "leave") && rnd() < 0.5) Object.assign(p, { each: true, dir: pick(["orth", "diag", "all", "fwd", "N,E", "SW,W,NE"]) });
+  if (does === "dash") {
+    const from = BASE_PIECES.flatMap((x) => x.options ?? []).filter((o) => o.condition === "none");
+    Object.assign(p, { every: pick([0, 2, 2, 3, 5]), options: Array.from({ length: pick([1, 1, 2]) }, () => (rnd() < 0.4 ? QUEEN : pick(from))) });
+    if (rnd() < 0.2) p.times = pick([2, 3]);
+    return p;
+  }
   if ((does === "swap" || does === "throw") && rnd() < 0.5) p.whose = pick(["both", "foes"]);
   if (does === "throw" && rnd() < 0.4) {
     p.pull = true;
@@ -316,7 +328,7 @@ function withPowers(pieces: PieceDef[]): PieceDef[] {
   const some = (from: PieceId[]) => from.filter(() => rnd() < 0.3);
   const any = ["Q", "R", "B", "N", "P", "A", "D", "S", "X", "W", "M", "T", "H", "Z", "K", "J", "E", "Y", "u:zebraf", "u:hopper"];
   return pieces.map((p) => {
-    if (p.special || rnd() < 0.5) return p;
+    if (p.special || (!favored.length && rnd() < 0.5)) return p;
     if (rnd() < 0.7) return { ...p, abilities: Array.from({ length: pick([1, 1, 2, 3]) }, () => anyAbility(some(any))), ...(rnd() < 0.3 ? { promotes: some(any) } : {}) };
     const does = pick(Object.keys(POWERS) as PowerAction[]);
     const named = [...some(any), ...(rnd() < 0.3 ? [SELF] : [])];
@@ -412,7 +424,7 @@ function randomDesign(): Design {
   return withRules({ rows, cols, placements, reserves, customPieces, ...(squares.length ? { squares } : {}) }, rules);
 }
 /** Rules with every setting picked at random. */
-function anyRules(own: PieceDef[]): GameRules {
+export function anyRules(own: PieceDef[]): GameRules {
   const r: GameRules = {}, on = (p: number) => rnd() < p;
   const could = ["K", "G", "L", "Q", "R", "B", "N", "A", "D", "S", "H", "W", "M", "u:zebra", "u:hopper", "u:mix"].filter((id) => canBeKing(own.find((p) => p.id === id) ?? PIECE_LIBRARY[id]));
   if (on(0.3)) r.royals = on(0.3) ? [] : [pick(could), ...(on(0.4) ? [pick(could)] : [])];
@@ -428,19 +440,19 @@ function anyRules(own: PieceDef[]): GameRules {
   return r;
 }
 
-function snapshot(p: Position, R: Rules): string {
+export function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|${p.left}|${p.given}|${R.types.flatMap((t, i) => [0, 1].filter((c) => p.reserves[c][i] > 0).map((c) => `${t.id}${c}${p.reserves[c][i]}`)).sort()}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? "r" : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? `r${[0, 1, 2].filter((i) => R.types[typeOf(p.bd[s])].powers[i]?.kind === K_DASH).map((i) => waitIn(p.bd[s], i))}` : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
   return out;
 }
-function snapshotState(s: GameState): string {
+export function snapshotState(s: GameState): string {
   const sq = (x: { r: number; c: number } | null | undefined) => (x ? x.r * s.cols + x.c : -1);
   let out = `${s.turn === "w" ? 0 : 1}|${sq(s.enPassant)}|${sq(s.pendingHand)}|${s.pendingHand && s.pendingUse !== undefined ? s.pendingUse + 2 : 0}|${s.left ?? 1}|${s.checks ? [s.checks.w, s.checks.b] : "0,0"}|${(["w", "b"] as const).flatMap((c, i) => Object.entries(s.reserves[c]).filter(([, n]) => n > 0).map(([id, n]) => `${id}${i}${n}`)).sort()}|`;
   s.board.forEach((row, r) =>
     row.forEach((p, c) => {
-      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? "r" : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
+      if (p) out += `${r * s.cols + c}${p.id}${p.color === "w" ? 0 : 1}${p.raisedOnce ? `r${[p.wait, p.wait2, p.wait3].filter((_, i) => dashesOf(s.registry[p.id]).some((d) => d.i === i)).map((w) => (w ?? 0) & 31)}` : [p.wait, p.wait2, p.wait3].map((w) => (w ?? 0) & 31)}${"_".repeat(p.frozen ?? 0)}${"^".repeat(p.shield ?? 0)},`;
     }),
   );
   return out;
@@ -516,7 +528,9 @@ if (import.meta.main) {
         if (c === undefined) continue;
         applied++;
         if (isPowerMove(m) || m.kind === "jumpTake" || m.kind === "bite" || m.kind === "volley") used[m.kind!] = (used[m.kind!] ?? 0) + 1;
-        for (const k of ["mate", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
+        if (m.rest !== undefined) used.rests = (used.rests ?? 0) + 1;
+        if (m.rest !== undefined && m.piece.raisedOnce) used["rests, brought in"] = (used["rests, brought in"] ?? 0) + 1;
+        for (const k of ["more", "mate", "mates", "leaves", "shapeshiftTo", "blown"] as const) if (m[k]) used[k] = (used[k] ?? 0) + 1;
         const next = applyMoveToState(s, m);
         if (next.pendingUse !== undefined) used.halfway = (used.halfway ?? 0) + 1;
         p.make(c);
