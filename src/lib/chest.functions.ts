@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { COLORS_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS } from "@/lib/drawing-looks";
+import { COLORS_IDS, COVER_STYLE_IDS, drawnAs, FIRST_LOOK, sealOf, STYLE_IDS } from "@/lib/drawing-looks";
 import { SHARDS, type Chest } from "@/lib/shards";
 
 const NOT_NOW = "The Wizard can't draw right now. Your shards are back in your chest.";
@@ -126,14 +126,18 @@ export const changeDrawing = createServerFn({ method: "POST" })
  *  way as a picture of their own, check included. */
 export const drawCover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ gameId: z.string().uuid(), text: z.string().trim().max(200), id: z.string().uuid() }).parse(i))
+  .inputValidator((i: unknown) => z.object({
+    gameId: z.string().uuid(), text: z.string().trim().max(200), id: z.string().uuid(),
+    // A page opened before there were styles doesn't send one.
+    style: z.enum(COVER_STYLE_IDS).default("storybook"),
+  }).parse(i))
   .handler(async ({ data, context }): Promise<Drawn> => {
     if (context.claims.is_anonymous) return { ok: false, error: ACCOUNT, chest: null };
     const { gameForCover } = await import("@/lib/cover-game.server");
     const game = await gameForCover(data.gameId, context.userId, data.text);
     if (!game) return { ok: false, error: "You can only change your own pictures.", chest: null };
     const { drawCoverOf } = await import("@/lib/drawing.server");
-    return paidDrawing(context.userId, data.id, (key) => [drawCoverOf(key, game, data.text)]);
+    return paidDrawing(context.userId, data.id, (key) => [drawCoverOf(key, game, data.text, data.style)]);
   });
 
 /** The answer never came: the phone lost its connection, or the page was closed. What it cost goes back,

@@ -29,6 +29,16 @@ export const FIRST_LOOK: DrawingLook = { colors: "own", style: "cartoon" };
 export const STYLE_IDS = STYLES.map((s) => s.id) as [StyleId, ...StyleId[]];
 export const COLORS_IDS = ["own", "sides", ...HUES.map((h) => h.id)] as [ColorsId, ...ColorsId[]];
 
+/** A cover's style is the whole picture's, so covers in the same one look like a set. */
+export const COVER_STYLES = [
+  { id: "storybook", name: "Storybook" },
+  { id: "comic", name: "Comic" },
+  { id: "pixel", name: "Pixel" },
+  { id: "tabletop", name: "Tabletop" },
+] as const;
+export type CoverStyle = (typeof COVER_STYLES)[number]["id"];
+export const COVER_STYLE_IDS = COVER_STYLES.map((s) => s.id) as [CoverStyle, ...CoverStyle[]];
+
 /** A picture he drew carries what it is in its own address, `data:image/webp;is=white;seal=…;base64,…`,
  *  so it stays with it wherever the picture is kept. The seal is ours: he only goes on with pictures he drew. */
 export type DrawnAs = "piece" | "white" | "black";

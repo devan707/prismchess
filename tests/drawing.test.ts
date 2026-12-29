@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { artUrlForPath, BLACK_ART, cleanPieceArt, isBlackArt, isOwnArtUrl } from "../src/lib/art-url";
-import { COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
+import { COVER_STYLE_IDS, COLORS_IDS, drawnAs, drawnChoices, FIRST_LOOK, HUES, sealOf, STYLES, twinOf, withMarks } from "../src/lib/drawing-looks";
 import { forCover } from "../src/lib/cover-game.server";
 import { changeAsk, coverAsk, drawBlackOf, drawChanged, drawCoverOf, drawingAsk, drawnPicture, drawOne, isSealed, sealed } from "../src/lib/drawing.server";
 import { KEEP_DRAWN, withDrawn } from "../src/lib/drawn-pictures";
@@ -199,6 +199,25 @@ test("a cover's words name each piece in the order its picture is sent, and noth
   await drawCoverOf("secret", { ...it, pieces: [] }, "");
   expect(sent[2].url).toEndWith("/generations");
   expect(JSON.parse(String(sent[2].init.body)).prompt).toContain("ordinary chess pieces. Two or three");
+});
+
+test("a cover's style is for the whole picture, and storybook leaves the pieces as they are", async () => {
+  const it = { name: "Outback Express", pieces: [{ name: "Train", png: new Uint8Array([137, 80, 78, 71]) }] };
+  const asks = COVER_STYLE_IDS.map((s) => coverAsk(it, "a race", s));
+  expect(new Set(asks).size).toBe(4);
+  expect(asks[0]).toBe(coverAsk(it, "a race"));
+  expect(asks[0]).toContain("its colors and its style.");
+  expect(asks[0]).not.toContain("Style of the whole picture");
+  for (const a of asks.slice(1)) {
+    expect(a).toContain("draw it new in the style of the whole picture");
+    expect(a).toContain("Style of the whole picture, the pieces too: ");
+    expect(a).not.toContain("warm light.");
+  }
+  // Whatever the style: room for the name, nothing written, nothing for grown-ups only.
+  for (const a of asks) for (const always of ["The bottom third is calm", "No words, letters or numbers", "no blood or gore", '"a race"']) expect(a).toContain(always);
+  const sent = answers({ data: [{ b64_json: "UklGRnew" }] });
+  await drawCoverOf("secret", it, "a race", "pixel");
+  expect((sent[0].init.body as FormData).get("prompt")).toBe(asks[2]);
 });
 
 test("four pieces at most go on a cover, and the ones a player names are among them", () => {
