@@ -4,7 +4,7 @@ import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wis
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
-import { againAsk, doubts, gameInWords, lookedOver, pieceInWords, reader, saysLittle, readerAsk, wrongFrom } from "@/game/wish-check";
+import { againAsk, doubts, gameInWords, keepOwn, lookedOver, pieceInWords, reader, saysLittle, readerAsk, wrongFrom } from "@/game/wish-check";
 import { blasts, checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -27,6 +27,8 @@ const plain = (lines: Line[]) => JSON.stringify(lines.map(({ k, v, steps }) => [
 
 /** He put nothing of the wish into it. */
 const idle = (answer: unknown) => { const p = (answer as { parts?: unknown } | null)?.parts; return Array.isArray(p) && p.every((x) => Array.isArray(x) && x[1] === "nothing"); };
+/** What he says he did with the piece's own sentences. */
+const claims = (answer: unknown) => { const p = (answer as { parts?: unknown } | null)?.parts; return Array.isArray(p) ? p.flatMap((x) => (Array.isArray(x) && x[1] === "lines" && typeof x[0] === "string" ? [x[0].slice(0, 120)] : [])) : []; };
 /** The effects and the picture, by name. */
 const showsIn = (s: Spell) => [...Object.entries(s.fx ?? {}).map(([p, v]) => `${p} ${v}`), ...(s.draw ?? s.look ? [`a picture of ${s.draw ?? s.look}`] : [])].join(", ");
 
@@ -44,7 +46,7 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   // An empty answer is a no, unless he said something.
   // When nothing they asked for can be made, the piece stays the way it was.
   const read = (a: unknown) => {
-    const s = checkSpell(a, was?.lines);
+    const got = checkSpell(a, was?.lines), s = got && was && !fix ? { ...got, lines: keepOwn(text, got.lines, was.lines) } : got;
     return s?.missing && was?.lines.length && (a as { parts?: unknown[] }).parts?.length && idle(a) ? { ...s, structure: was.structure, lines: was.lines } : s;
   };
   const first = (answer as { lines?: unknown[] } | null)?.lines?.length ? read(answer) : null;
@@ -57,7 +59,8 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   // Only how it looks or sounds was asked for, and that he knows by name: nothing to look over.
   const parts = (answer as { parts?: unknown }).parts, looks = same(first) && !first.missing && !!(first.fx || first.look || first.draw) && Array.isArray(parts) && parts.length > 0 && parts.every((p) => Array.isArray(p) && /^(fx|look|draw|name)$/.test(String(p[1])));
   const kept: Spell & { told?: string } = back || looks || !look ? first : await lookedOver<Spell & { told?: string }>(first, {
-    sure: (s) => doubts(text, s, fix ? [] : was?.lines),
+    // He says it's done, and nothing changed. It may have been so already, so then the second look decides.
+    sure: (s) => { const seen = doubts(text, s, fix ? [] : was?.lines); return seen.length || !same(s) || asking(text) ? seen : claims(answer).slice(0, 1).map((wish) => ({ wish, now: "nothing changed: every line is just as it was" })); },
     look: async (s) => (saysLittle(both(text, fix)) ? [] : wrongFrom(await look(reader("piece"), readerAsk(both(text, fix), pieceInWords(s), { before: fix ? fix.before && pieceInWords(fix.before) : was && pieceInWords(was), missing: s.missing, shows: showsIn(s) }))).filter((w) => !blasts(w.wish, s.lines))),
     again: async (wrong) => {
       const second = await ask(againAsk(wish, answer, pieceInWords(first), wrong)), spell = read(second);

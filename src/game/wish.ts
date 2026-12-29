@@ -36,6 +36,13 @@ export interface Spell {
 /** Every sentence and every choice, written out from the sentences themselves so it can't go stale. */
 export function vocabulary(): string {
   const kinds = ["own", ...ABILITY_KINDS, ...STRUCTURE_KINDS, "stand", "fall"] as const;
+  // A long list of choices is written out once. Where another kind has the very same one, it says so.
+  const told = new Map<string, string>();
+  const short = (k: string, p: string, words: string) => {
+    const was = told.get(words);
+    if (!was && words.length > 100) told.set(words, `the same as "${p}" of ${k}`);
+    return was ?? words;
+  };
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
@@ -50,7 +57,7 @@ export function vocabulary(): string {
           if (!all.has(key)) all.set(key, `${once && `once ${once}: `}piece ids with commas between${many ? "" : ", only one"}${any ? `, "" is ${any}` : ""}${self ? `, "${SELF}" is ${self}` : ""}${took ? `, "${TOOK}" is the piece it took` : ""}`);
         }
         // "steps" is a path set by hand, which can't be put in one word.
-        info.options?.forEach((o) => o.value !== "steps" && !(info.squares && /^x|^[2-9]/.test(o.value)) && all.set(o.value, o.words));
+        info.options?.forEach((o) => o.value !== "steps" && !(info.squares && /^x|^[2-9]/.test(o.value)) && (o.words === `every ${o.value} turns` ? all.set("n", 'every n turns, any number from 2 to 28, such as "3"') : all.set(o.value, o.words)));
         if (info.squares) {
           all.set("n", `up to n squares, any number from 2 to ${MAX_RANGE}, such as "4"`);
           all.set("xn", `exactly n squares, never sooner, such as "x4"`);
@@ -64,7 +71,7 @@ export function vocabulary(): string {
     seen(first);
     // Some words are there only once another one is set.
     for (const p of Object.keys(first.v)) partOf(first, p)?.options?.forEach((o) => seen(setPart(first, p, o.value), `${p} is "${o.value}"`));
-    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${[...all].map(([v, w]) => `${v[0] === "*" ? "" : `"${v}" `}${w}`).join("; ")}`).join("\n")}`;
+    return `${k} (${KIND[k].name}${KIND[k].line ? `: ${KIND[k].line}` : ""}). Example: "${plainLine(first)}" is ${JSON.stringify({ k, v: first.v })}\n${[...parts].map(([p, all]) => `  ${p}: ${short(k, p, [...all].map(([v, w]) => `${v[0] === "*" ? "" : `"${v}" `}${w}`).join("; "))}`).join("\n")}`;
   }).join("\n") + `\n${PATH_WORDS}`;
 }
 /** How a piece's attacks can look and sound. */
