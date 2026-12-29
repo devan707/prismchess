@@ -57,7 +57,7 @@ test("an answer from the AI is checked before it's a piece", () => {
   expect(checkSpell({ structure: false, lines: [{ k: "rm", v: {} }] })?.lines).toHaveLength(1);
   const s = checkSpell({ name: "Fire Cat", structure: false, lines: [{ k: "own", v: { far: "L" } }, { k: "attack", v: { hit: "line", far: "1-", often: 3, who: "ZZZ" } }, { k: "boost", v: {} }], asks: [{ line: 1, part: "often", values: ["3", "5", "bogus"], pick: "5" }] })!;
   expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
-  expect(s.asks?.map((a) => [a.q, a.pick, a.answers.map((x) => x.say)])).toEqual([["How long does it rest?", 1, ["3 turns", "5 turns"]]]);
+  expect(s.asks?.map((a) => [a.q, a.pick, a.answers.map((x) => x.say)])).toEqual([["When it attacks, how long does it rest?", 1, ["3 turns", "5 turns"]]]);
   expect(problemWith(s.lines, false)).toBeNull();
   expect(vocabulary().length).toBeLessThan(16000);
 });
@@ -87,4 +87,11 @@ test("a piece that names the player's own pieces keeps them when the Wizard chan
   const kept = checkSpell({ structure: false, lines: [{ k: "own", v: {} }, { k: "place", v: { what: "u:mine01" } }] }, was)!;
   expect(kept.lines[1].v.what).toBe("u:mine01");
   expect(JSON.stringify(checkSpell({ structure: false, lines: [{ k: "own", v: {} }, { k: "place", v: { what: "u:other9" } }] }, was)?.lines ?? "")).not.toContain("u:other9");
+});
+
+test("when it does something, said first", () => {
+  const says = (t: string) => readWish(t)!.lines.map((l) => plainLine(l)).slice(1);
+  expect(says("When it takes a piece, it turns into a Pawn")).toEqual(["When it takes a piece, it turns into a Pawn."]);
+  expect(says("When it takes a piece, it turns into a Pawn. At the far end it can turn into any piece.")).toEqual(["When it takes a piece, it turns into a Pawn.", expect.stringContaining("When it reaches the far end, it turns into any of")]);
+  expect(readWish("a wall that only stops enemies")!.lines[0].v.who).toBe("foes");
 });

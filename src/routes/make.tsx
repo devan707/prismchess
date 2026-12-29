@@ -358,7 +358,8 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
               </p>
             </section>
 
-            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4">
+            {/* While he asks something, it doesn't stand in front of the answers. */}
+            <div className={draft.asks?.length ? "lg:sticky lg:bottom-4 lg:z-20" : "sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4"}>
               <Button data-then="play" onClick={play} disabled={!!problem} className="h-14 w-full text-base font-bold [&_svg]:size-5"><Play aria-hidden /> Play it</Button>
             </div>
           </div>

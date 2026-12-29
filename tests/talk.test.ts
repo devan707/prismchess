@@ -31,7 +31,7 @@ test("every idea gets a few questions, and every answer to them works, one after
 test("nothing they said is asked again", () => {
   const spell = checkSpell({ lines: [{ k: "own", v: { far: "L" } }, { k: "magic", v: { does: "freeze", far: "next", often: "3" } }] })!;
   expect(withAsks(spell, "moves like a knight and freezes a piece beside it every 3 turns").asks).toBeUndefined();
-  expect(withAsks(spell, "a snowman that freezes").asks!.map((a) => a.q)).toEqual(["How does it move?", "How far?", "How long does it rest?"]);
+  expect(withAsks(spell, "a snowman that freezes").asks!.map((a) => a.q)).toEqual(["How does it move?", "When it freezes, how far?", "When it freezes, how long does it rest?"]);
 });
 
 test("his own questions are kept when they hold up, and dropped when they don't", () => {
