@@ -166,6 +166,8 @@ const BASE_PIECES: PieceDef[] = [
     ],
   },
   { id: "u:strider", name: "Strider", glyph: "s", options: [exactly("any-orth", 2)] },
+  // A knight's jump, over and over in one line.
+  { id: "u:rider", name: "Rider", glyph: "r", options: [{ kind: "move-or-capture", condition: "none", again: true, steps: [{ direction: { kind: "absolute", dir: "any-orth" }, distance: 2, jumps: true, captures: true }, { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: true, captures: true }] }] },
   {
     id: "u:marcher",
     name: "Marcher",
@@ -268,6 +270,11 @@ function anyAbility(some: PieceId[]): Power {
     if (rnd() < 0.5) p.first = true;
     if (rnd() < 0.5) p.bold = true;
   }
+  if (does !== "fire" && !isTrait(does) && rnd() < 0.4) {
+    if (rnd() < 0.6) p.min = pick([1, 2, 3]);
+    if (rnd() < 0.6) p.max = (p.min ?? 1) + pick([0, 1, 3]);
+  }
+  if (does === "summon" && rnd() < 0.5) p.gifts = true;
   if (does === "swap" && rnd() < 0.3) p.whose = "both";
   if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.3 ? { whose: "both" } : {}) });
   if (["summon", "become", "leave"].includes(does) || rnd() < 0.3) p.pieces = [...named, ...(rnd() < 0.2 ? [SELF] : [])];

@@ -66,6 +66,14 @@ const REACH = [
   o("next", "next to it", "Next to it"), o("near", "up to 3 squares away", "Up to 3 squares"),
   o("anywhere", "anywhere on the board", "Anywhere"), o("line", "in a straight or diagonal line", "In a line"),
 ];
+const EXACT = /^\d+-\d*$/;
+/** How far an ability gets: one of those, or a distance of its own such as "1-2" or "2-". */
+const reachPart = (ask: string, v = ""): PartInfo => ({ ask, range: true, options: [...REACH, ...(EXACT.test(v) ? [o(v, farWords(v), "Set it myself")] : [])] });
+/** A distance that one of the words above already says is that word. */
+const reachWord = (v: string) => {
+  const s = v.replace(new RegExp(`-${MAX_RANGE}$`), "-");
+  return { "1-1": "next", "1-3": "near", "1-": "anywhere" }[s] ?? s;
+};
 const DIRS: [string, string, string, StepDirAbs[], boolean?][] = [
   ["all", "any way", "Any way", ["any-8"]],
   ["orth", "straight", "Straight", ["any-orth"]],
@@ -103,6 +111,8 @@ const another = (c: Context) => (c.name ? `another ${c.name}` : "another one lik
 
 /** "2-3" is from 2 to 3 squares away, "1-" any distance, and "board" anywhere. */
 export const rangeOf = (far: string): [number, number | undefined] => {
+  if (far === "next") return [1, 1];
+  if (far === "near") return [1, 3];
   const [a, b] = far.split("-");
   return [Number(a) || 1, b ? Number(b) : undefined];
 };
@@ -127,6 +137,8 @@ interface KindInfo {
 }
 
 const L_JUMP = /^L/;
+/** Only a piece somebody made has abilities it could keep. */
+const canGift = (v: Line["v"]) => v.from === "new" && v.when !== "hit" && ids(v.what).some((id) => id === SELF || !(id in PIECE_LIBRARY));
 const WHEN = [o("turn", "Instead of moving", "Instead of moving"), o("cap", "When it takes a piece", "When it takes a piece"), o("before", "Before it moves", "Before it moves", true), o("after", "After it moves", "After it moves", true)];
 
 export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
@@ -146,6 +158,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
         o("1", "1 square", "1 square"), o("2", "up to 2 squares", "Up to 2"), o("3", "up to 3 squares", "Up to 3"), o("any", "any distance", "Any distance"),
         o("x2", "exactly 2 squares", "Exactly 2"), o("x3", "exactly 3 squares", "Exactly 3"), o("L", "2 squares and 1 to the side", "2 and 1 to the side"),
         o("4", "up to 4 squares", "Up to 4", true), o("5", "up to 5 squares", "Up to 5", true), o("L3", "3 squares and 1 to the side", "3 and 1 to the side", true),
+        o("LL", "2 squares and 1 to the side, again and again", "2 and 1 to the side, again and again", true),
         o("steps", "a path of its own", "Set every step", true),
       ] },
       dir: { ask: "Which way?", options: dirOpts(true) },
@@ -171,7 +184,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
         o("self", "blows up with everything beside it", "Itself and all around"), o("pick", "one piece", "A piece of your choice"),
       ].filter((x) => !(x.value === "line" && v.far === "board" && v.hit !== "line")) },
       who: { ask: "Which pieces can it take?", pick: { many: true, any: "any piece" } },
-      reach: { ask: "How far?", options: REACH },
+      reach: reachPart("How far?", v.reach),
       dir: { ask: "Which way?", options: dirOpts(simpleShot(v)) },
       far: { ask: "How far?", range: true as const, options: [...FAR.filter(([f]) => !(f === "board" && v.hit === "line")).map(([f, l]) => o(f, farWords(f), l)), ...(FAR.some(([f]) => f === v.far) ? [] : [o(v.far, farWords(v.far), "Set it myself")])] },
       often: { ask: "How long does it rest?", options: oftenFor(v) },
@@ -192,14 +205,15 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   },
   place: {
     name: "Place", line: "Put a piece on the board", first: "what",
-    start: { when: "turn", from: "new", what: "P", far: "next", often: "5" },
-    say: (v) => (v.when === "hit" ? ["when", ", it leaves ", "what", " behind."] : ["when", ", it puts down ", "from", " ", "what", ", ", "far", ", ", "often", "."]),
+    start: { when: "turn", from: "new", what: "P", far: "next", often: "5", with: "no" },
+    say: (v, open) => (v.when === "hit" ? ["when", ", it leaves ", "what", " behind."] : ["when", ", it puts down ", "from", " ", "what", ", ", "far", ", ", "often", ".", ...(canGift(v) && (open || v.with === "yes") ? [" ", "with", "."] : [])]),
     part: (part, v) => ({
       when: { ask: "When?", options: [WHEN[0], WHEN[1], o("hit", "When it's taken", "When it's taken"), WHEN[2], WHEN[3]] },
       from: { ask: "Where does it come from?", options: [o("new", "a new", "A new one"), o("lost", "a lost", "One you lost")] },
       what: { ask: v.from === "lost" || v.when === "hit" ? "Which piece?" : "Which piece? With several, the player picks.", pick: { many: v.when !== "hit", self: "copy of itself", ...(v.from === "lost" ? { any: "piece" } : {}) } },
-      far: { ask: "Where does it go?", options: REACH },
+      far: reachPart("Where does it go?", v.far),
       often: { ask: "How long does it rest?", options: oftenFor(v) },
+      with: { ask: "What about its abilities?", options: [o("no", "What it puts down has no abilities", "It has none"), o("yes", "What it puts down keeps its abilities", "It keeps them")] },
     })[part],
   },
   magic: {
@@ -210,7 +224,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
       when: { ask: "When?", options: WHEN },
       does: { ask: "What does it do?", options: [o("freeze", "freezes", "Freeze an enemy"), o("shield", "shields", "Shield a friend"), o("turn", "turns", "Turn an enemy"), o("port", "teleports", "Teleport")] },
       who: { ask: "Which pieces?", pick: { many: true, any: v.does === "shield" ? "itself or a friend" : "an enemy" } },
-      far: { ask: "How far?", options: REACH },
+      far: reachPart("How far?", v.far),
       often: { ask: "How long does it rest?", options: oftenFor(v) },
     })[part],
   },
@@ -230,7 +244,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
         o("throw", "throws", "Throw"), o("mirror", "makes the same move in a mirror", "Mirror"),
       ] },
       who: { ask: "Who with?", pick: { many: true, any: v.then === "along" || v.then === "mirror" ? "one of your pieces" : "any of your pieces", self: another(c) } },
-      where: { ask: "Where is it?", options: v.then === "swap" ? REACH : [o("line", "in line with it", "In line, nothing between"), o("beside", "beside it", "Beside it")] },
+      where: v.then === "swap" ? reachPart("Where is it?", v.where) : { ask: "Where is it?", options: [o("line", "in line with it", "In line, nothing between"), o("beside", "beside it", "Beside it")] },
       far: { ask: "How far?", options: ["1", "2", "3"].map((n) => o(n, v.then === "throw" ? `up to ${count(+n)} away` : count(+n), v.then === "throw" && n !== "1" ? `Up to ${n}` : n === "1" ? "1 square" : `${n} squares`)) },
       often: { ask: "When?", options: [...(v.then === "castle" ? [o("first", "only if neither has moved", "If neither has moved")] : []), ...OFTEN] },
       safe: { ask: "What about danger?", options: [o("yes", "Danger stops it", "Danger stops it"), o("no", "It can do this in danger", "It's fine in danger")] },
@@ -253,9 +267,9 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   carry: {
     name: "Carry", line: "Swap places with a piece", first: "far", start: { who: "mine", far: "anywhere", often: "1" },
     say: () => ["It swaps places with ", "who", ", ", "far", ", ", "often", "."],
-    part: (part) => ({
+    part: (part, v) => ({
       who: { ask: "Whose pieces?", options: [o("mine", "one of your pieces", "Yours"), o("both", "any piece", "Both sides")] },
-      far: { ask: "How far?", options: REACH },
+      far: reachPart("How far?", v.far),
       often: { ask: "How long does it rest?", options: OFTEN },
     })[part],
   },
@@ -305,9 +319,12 @@ export function tidy(l: Line): Line {
     const info = KIND[l.k].part(p, v, {});
     if (!info) continue;
     if (p === "often" && knownOften(v[p])) continue;
-    if (p === "far" && l.k === "attack" && /^\d+-\d*$/.test(v[p])) {
+    if (info.range && EXACT.test(v[p])) {
       const [min, max] = rangeOf(v[p]);
-      if (min >= 1 && min <= MAX_RANGE && (max === undefined || (max >= min && max <= MAX_RANGE))) continue;
+      const works = +v[p].split("-")[0] >= 1 && min <= MAX_RANGE && (max === undefined || (max >= min && max <= MAX_RANGE));
+      if (works && !(l.k === "attack" && p === "far")) v[p] = reachWord(v[p]);
+      if (works) continue;
+      v[p] = l.k === "attack" && p === "far" ? "1-3" : KIND[l.k].start[p] ?? "near";
     }
     if (info.options && !info.options.some((x) => x.value === v[p])) v[p] = info.options[0].value;
     if (info.pick) {
@@ -370,6 +387,8 @@ const bent = (n: number): MoveStep[] => [step("any-orth", n, { jumps: true }), {
 function optionsFrom(l: Line): MoveOption[] {
   const { v } = l, base = { kind: DOES[v.does], condition: v.when === "first" ? "from-starting-square" as const : "none" as const };
   if (l.k === "path") return [{ ...base, steps: l.steps! }];
+  if (v.far === "steps") return [];
+  if (v.far === "LL") return [{ ...base, steps: bent(2), again: true }];
   if (L_JUMP.test(v.far)) return [{ ...base, steps: bent(v.far === "L3" ? 3 : 2) }];
   const one = (n: number | "unlimited", more?: Partial<MoveStep>) => stepDirs(v.dir).map((d) => ({ ...base, steps: [step(d, n, more)] }));
   if (v.far === "any") return one("unlimited");
@@ -400,6 +419,11 @@ const rest = (v: Line["v"]): Pick<Power, "every" | "times"> => (v.often[0] === "
 const when = (v: Line["v"]): Pick<Power, "when"> => (v.when === "cap" ? { when: "take" } : v.when === "before" || v.when === "after" ? { when: v.when } : {});
 const pieces = (v: string): Pick<Power, "pieces"> => (v ? { pieces: ids(v) } : {});
 const STILL = { reach: "next" as const, every: 1 };
+const reach = (v: string): Pick<Power, "reach" | "min" | "max"> => {
+  if (!EXACT.test(v)) return { reach: v as PowerReach };
+  const [min, max] = rangeOf(v);
+  return { reach: max ? "near" : "anywhere", ...(min > 1 ? { min } : {}), ...(max ? { max } : {}) };
+};
 
 /** The ability a sentence stands for. Nothing for one that's saved another way. */
 export function powerFrom(l: Line): Power | undefined {
@@ -408,7 +432,7 @@ export function powerFrom(l: Line): Power | undefined {
     case "kept": return l.raw;
     case "attack": {
       if (v.hit === "self") return { does: "blast", reach: "next", ...rest(v), ...when(v) };
-      if (v.hit === "pick") return { does: "take", ...pieces(v.who), reach: v.reach as PowerReach, ...rest(v), ...when(v) };
+      if (v.hit === "pick") return { does: "take", ...pieces(v.who), ...reach(v.reach), ...rest(v), ...when(v) };
       if (simpleShot(v)) return undefined;
       const [min, max] = rangeOf(v.far);
       if (v.far === "board") return { does: "fire", reach: "anywhere", ...rest(v), ...when(v), dir: "any", hits: v.hit as Power["hits"] };
@@ -421,15 +445,15 @@ export function powerFrom(l: Line): Power | undefined {
       return { does: v.who === "taken" ? "bite" : "grow", ...STILL, ...pieces(v.into) };
     case "place":
       if (v.when === "hit") return { does: "leave", ...STILL, ...pieces(v.what) };
-      return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), reach: v.far as PowerReach, ...rest(v), ...when(v) };
+      return { does: v.from === "lost" ? "return" : "summon", ...pieces(v.what), ...reach(v.far), ...rest(v), ...when(v), ...(v.with === "yes" && canGift(v) ? { gifts: true as const } : {}) };
     case "magic":
-      return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), reach: v.far as PowerReach, ...rest(v), ...when(v) };
+      return { does: v.does === "port" ? "teleport" : (v.does as Power["does"]), ...(v.does === "port" ? {} : pieces(v.who)), ...reach(v.far), ...rest(v), ...when(v) };
     case "team":
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
-      if (v.then === "swap") return { does: "swap", ...pieces(v.who), reach: v.where as PowerReach, ...rest(v) };
+      if (v.then === "swap") return { does: "swap", ...pieces(v.who), ...reach(v.where), ...rest(v) };
       if (v.then === "throw") return { does: "throw", reach: "next", ...rest(v), ...pieces(v.who), far: +v.far };
       return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who) };
-    case "carry": return { does: "swap", reach: v.far as PowerReach, ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}) };
+    case "carry": return { does: "swap", ...reach(v.far), ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}) };
     case "block": return v.who === "foes" ? { does: "door", ...STILL } : undefined;
     case "boost": return { does: "boost", ...STILL, ...(v.who === "both" ? { whose: "both" as const } : {}), gain: v.gain as Power["gain"] };
     default: return undefined;
@@ -512,22 +536,23 @@ const samePower = (a: Power | undefined, b: Power) => {
 /** The sentence for an ability, or one that only keeps it. */
 export function lineFor(p: Power, structure = false): Line {
   const often = p.times ? `x${p.times}` : String(p.every), who = p.pieces?.join(",") ?? "", at = p.when === "take" ? "cap" : (p.when ?? "turn");
+  const far = (p.min || p.max) && p.reach !== "next" ? `${p.min ?? 1}-${p.max ?? (p.reach === "near" ? 3 : "")}` : p.reach;
   const made: Line | undefined = (() => {
     switch (p.does) {
       case "blast": return line("attack", { when: at, hit: "self", often });
-      case "take": return line("attack", { when: at, hit: "pick", who, reach: p.reach, often });
+      case "take": return line("attack", { when: at, hit: "pick", who, reach: far, often });
       case "fire": return line("attack", { when: at, hit: p.hits!, often, over: p.blocked ? "no" : "yes", dir: p.dir === "any" ? "orth" : p.dir!, far: p.dir === "any" ? "board" : `${p.min ?? 1}-${p.max ?? ""}` });
       case "grow": return line("change", { when: "cap", who: "self", into: who });
       case "bite": return line("change", { when: "cap", who: "taken", into: who });
       case "leave": return line("change", { when: "hit", into: who });
       case "become": return line("change", { when: "turn", into: who, often });
-      case "summon": return line("place", { when: at, from: "new", what: who, far: p.reach, often });
-      case "return": return line("place", { when: at, from: "lost", what: who, far: p.reach, often });
+      case "summon": return line("place", { when: at, from: "new", what: who, far, often, with: p.gifts ? "yes" : "no" });
+      case "return": return line("place", { when: at, from: "lost", what: who, far, often });
       case "freeze":
       case "shield":
-      case "turn": return line("magic", { when: at, does: p.does, who, far: p.reach, often });
-      case "teleport": return line("magic", { when: at, does: "port", far: p.reach, often });
-      case "swap": return structure ? line("carry", { who: p.whose ?? "mine", far: p.reach, often }) : line("team", { then: "swap", who, where: p.reach, often });
+      case "turn": return line("magic", { when: at, does: p.does, who, far, often });
+      case "teleport": return line("magic", { when: at, does: "port", far, often });
+      case "swap": return structure ? line("carry", { who: p.whose ?? "mine", far, often }) : line("team", { then: "swap", who, where: far, often });
       case "throw": return line("team", { then: "throw", who, far: String(p.far), often });
       case "castle": return line("team", { then: "castle", who, far: String(p.far), where: p.beside ? "beside" : "line", often: p.first ? "first" : often, safe: p.bold ? "no" : "yes" });
       case "along":
@@ -542,11 +567,13 @@ export function lineFor(p: Power, structure = false): Line {
 /** The ways a piece moves as sentences. Two that differ only in left and right are one. */
 export function waysFrom(options: MoveOption[]): Line[] {
   const out: Line[] = [];
-  const left = [...options];
+  // One without a distance goes nowhere.
+  const left = options.filter((x) => x.steps.every((s) => s.distance));
   while (left.length) {
     const opt = left.shift()!;
     const v = { does: Object.keys(DOES).find((k) => DOES[k] === opt.kind) ?? "both", when: opt.condition === "none" ? "any" : "first" };
     const s = opt.steps[0];
+    if (opt.again) { out.push(line("own", { ...v, far: "LL" })); continue; }
     if (opt.steps.length > 1) {
       const squares = (steps: MoveStep[]) => flat((compileOption({ ...opt, steps }).spec.leaps ?? []).map((q) => `${q.dr},${q.dc}`).sort());
       const far = squares(opt.steps) === squares(bent(2)) ? "L" : squares(opt.steps) === squares(bent(3)) ? "L3" : null;
