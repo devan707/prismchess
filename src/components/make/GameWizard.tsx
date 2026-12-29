@@ -6,7 +6,7 @@ import { X } from "@/components/icons";
 import { lookFor } from "@/components/looks/look-for";
 import { MoreShards } from "@/components/levels/MoreShards";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
-import { ChestButton, useChest } from "@/components/pieces/maker/Chest";
+import { useChest } from "@/components/pieces/maker/Chest";
 import { askMade, freshGameIdeas, WizardCard, type AskMade, type Said } from "@/components/pieces/maker/Wizard";
 import { ask } from "@/components/ui/ask";
 import { gameIdeaFor, type GameIdea } from "@/game/game-ideas";
@@ -50,7 +50,7 @@ const GAME_ROOM = 60_000;
 const plain = (d: Design) => JSON.stringify(gameAsAnswer(d, ""));
 
 /** Asking him for a game, or for a change to one. The game is null when there's only something to say. */
-export function useGameWizard({ showChest = false }: { /** Where the top bar has no chest. */ showChest?: boolean } = {}) {
+export function useGameWizard() {
   const cast = useServerFn(castGame);
   const { chest, setChest, guest, look } = useChest();
   const [busy, setBusy] = useState(false);
@@ -105,10 +105,7 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
   /** What an ask costs. */
   const price = (free: boolean) => (chest || (guest && free)) && (
     <>
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <span>{chest ? askLine(chest) : free ? "Your first one needs no account." : ""}</span>
-        {showChest && <span className="-my-1 -mr-2"><ChestButton chest={chest} onLook={() => void look()} /></span>}
-      </div>
+      <div className="flex min-h-9 items-center">{chest ? askLine(chest) : free ? "Your first one needs no account." : ""}</div>
       {chest && runsLow(chest) && <MoreShards chest={chest} className="mt-1.5" />}
     </>
   );
@@ -118,7 +115,7 @@ export function useGameWizard({ showChest = false }: { /** Where the top bar has
 /** On Create: a game made by hand from a board to start with, or set up by the Wizard. One of the two is open. */
 export function MakeGame() {
   const navigate = useNavigate();
-  const { wish, busy, guest, price } = useGameWizard({ showChest: true });
+  const { wish, busy, guest, price } = useGameWizard();
   const [ideas, setIdeas] = useState<GameIdea[]>([]);
   const [said, setSaid] = useState<Said | null>(null);
   const [gate, setGate] = useState<string | null>(null);

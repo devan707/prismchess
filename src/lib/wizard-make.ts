@@ -5,7 +5,7 @@ import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
 import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, truthful, saysLittle, readerAsk, theirsOnly, wrongFrom, type Wrong } from "@/game/wish-check";
-import { blasts, checkSpell, type Spell } from "@/game/wish";
+import { blasts, checkSpell, plainChess, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
 export type Ask = (prompt: string) => Promise<unknown>;
@@ -123,7 +123,7 @@ Find what you got wrong, and send the whole game again, put right.`}`;
   // A short wish leaves the game to him. What he says about it has to be so all the same.
   const found: string[] = [], little = saysLittle(both(text, fix));
   const game = look ? await lookedOver(first, {
-    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) }), (w) => (!!tells(g) && alike(tells(g)!, w.wish)) || !little); found.push(...wrong.map((w) => w.wish)); return wrong; },
+    look: async (g) => { const wrong = await seen(look, "game", readerAsk(both(text, fix), gameInWords(g.design), { before: was && !fix ? gameInWords(was.design) : undefined, missing: g.missing, tells: tells(g) }), (w) => !plainChess(w.wish) && ((!!tells(g) && alike(tells(g)!, w.wish)) || !little)); found.push(...wrong.map((w) => w.wish)); return wrong; },
     again: async (wrong) => {
       if (!tries) return null;
       const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);
