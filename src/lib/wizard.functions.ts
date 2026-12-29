@@ -46,7 +46,8 @@ Rules:
 - When it's taken it can leave one piece behind, not two. It can also blow up then: "attack" with "when" "hit".
 - What is safe from the front is "guard". What takes or moves twice in one turn is "again". Checkers take with "jump" "take", a Cannon takes with "jump" "past", a Grasshopper goes with "jump" "hop". To push or throw away an enemy that stands beside it is "team" "throw" with "whose" "foes".
 - To have copies that can make copies too, set "with" to "yes".
-- No sentence can: pull something closer, copy what the opponent just did, move only every other turn, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
+- To pull or drag one closer is "team" "pull".
+- No sentence can: send an enemy to a row or square of its choice, copy what the opponent just did, move only every other turn, be safe from one side or from behind, or take en passant. Make the piece without it, add no other ability in its place, such as a copy left behind, and that part is done by "nothing". The same goes for anything else that no sentence says. Never pretend.
 - A picture has to show the very thing. A snowman isn't a snowball, and a robot on a wheel isn't a wheel. Then give the closest "look" and say in "draw" what they want.
 - What hits from where it stands always has a "shot" that suits it, such as "dagger" for a ninja, or "none" when it punches, bites or stings.
 - They want a new look but don't say which: pick one that suits the piece.

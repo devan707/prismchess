@@ -52,7 +52,7 @@ function towards(dirs: Dir[], fixed = false): string {
 }
 
 export const count = (n: number) => (n === 1 ? "1 square" : `${n} squares`);
-const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side", "half-cw": "half a turn to the right", "half-ccw": "half a turn to the left", "any-half": "half a turn to either side" };
+const TURN: Record<StepDirRel, string> = { same: "further on", "perp-cw": "to its right", "perp-ccw": "to its left", "any-perp": "to either side", "half-cw": "after half a turn to the right", "half-ccw": "after half a turn to the left", "any-half": "after half a turn to either side" };
 
 /** 1, 2, 5 as "1, 2 or 5", and 4, 5, 6 as "4 to 6". */
 const distances = (all: number[]) => {
@@ -98,7 +98,7 @@ function sentence(w: Way, fixed: boolean): string {
     const within = w.far === "unlimited" ? "" : w.exact ? ` and lands exactly ${count(w.far as number)} away` : `, up to ${count(w.far as number)} away`;
     how = w.hop === "take" ? `jumps over an enemy ${to} and takes it, landing right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
       : w.hop === "behind" ? `goes ${to} up to ${whom} and lands right behind it${w.far === "unlimited" || (w.far === 2 && !w.exact) ? "" : within}`
-      : w.hop === "past" ? `goes ${to}, but only past ${whom} on its way${within}`
+      : w.hop === "past" ? `goes ${to} to any square past ${whom} on its way${within}`
       : w.each ? `goes ${w.far === "unlimited" ? "any distance" : `up to ${count(w.far as number)}`} ${to}, over anything in between`
       : w.over ? `hops exactly ${squaresAway(w.jumps!)} ${to}, only when there's a piece to hop over`
       : w.jumps ? `jumps exactly ${squaresAway(w.jumps)} ${to}, over anything in between`
@@ -319,6 +319,8 @@ export function abilityInWords(p: Power): string[] {
       `${p.beside ? "" : "Nothing may stand between them. "}${p.first ? "Neither may have moved before. " : ""}${p.bold ? "It can do that in danger." : "It can't do that in danger, or through it."}`,
     ];
   }
+  if (p.does === "throw" && p.pull)
+    return [`${whenOf(p)} it can pull ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} in line with it, up to ${count(p.far!)} away, right beside it. Nothing may stand between them.`];
   if (p.does === "throw")
     return [`${whenOf(p)} it can throw ${some ?? (p.whose === "foes" ? "an enemy" : p.whose === "both" ? "any piece" : "one of your pieces")} beside it up to ${count(p.far!)} further, over anything. It lands on an empty square.`];
   const { verb, any, after, note } = POWERS[(p as Action).does];
@@ -401,7 +403,7 @@ export function inShort(def: PieceDef): string {
   const said = join(ways).map((w) => {
     const to = w.dirs && towards(w.dirs, !def.facesForward);
     const how = w.bent ? (isKnight(w) ? "jumps in an L" : "jumps in a long L")
-      : !to ? "jumps along a path"
+      : !to ? (w.words?.startsWith("goes") ? "goes along a path" : "jumps along a path")
       : w.hop ? (w.hop === "take" ? `jumps over an enemy ${to} to take it` : `hops over a piece ${to}`)
       : w.jumps ? `${w.over ? "hops" : "jumps"} ${squaresAway(w.jumps)} ${to}`
       : w.far === "unlimited" ? `any distance ${to}`

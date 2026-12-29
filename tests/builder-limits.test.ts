@@ -214,6 +214,11 @@ describe("what the new abilities do", () => {
     const s = play(board(ram, [["u:it", "w", 4, 4], ["R", "b", 5, 4]]), at(4, 4), at(7, 4), 0);
     expect([s.board[5][4], s.board[7][4]?.id]).toEqual([null, "R"]);
   });
+  test("a magnet pulls the first enemy in its line right beside it", () => {
+    const magnet = whole([walk, does("team", ["then", "pull"], ["far", "6"], ["often", "1"])]);
+    const s = play(board(magnet, [["u:it", "w", 2, 4], ["R", "b", 7, 4], ["N", "w", 2, 6]]), at(2, 4), at(3, 4), 0);
+    expect([s.board[7][4], s.board[3][4]?.id, s.board[2][6]?.id]).toEqual([null, "R", "N"]);
+  });
   test("a freeze as long as you set it", () => {
     for (const turns of ["1", "2", "3", "4", "5", "6"]) {
       const ice = whole([walk, does("magic", ["does", "freeze"], ["turns", turns], ["far", "near"])]);

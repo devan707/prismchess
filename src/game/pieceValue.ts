@@ -7,6 +7,7 @@
  * Values are in classical "pawn points" (P=1, N=B=3, R=5, Q=9). The AI
  * search converts to centipawns by multiplying by 100.
  */
+import { compileOption } from "./customMovement";
 import type { Color, GameState, PieceDef, PieceId } from "./types";
 import { abilitiesOf, isAction, isSteady, POWERS, powerPieces, TOOK, type Action, type Power, type PowerAction } from "./powers";
 
@@ -127,7 +128,14 @@ export function estimatePiecePoints(def: PieceDef): number {
       // The whole distance or nothing is one square each way, not all of them.
       const exact = s.exact && !s.jumps && opt.steps.length === 1;
       const distScore = s.distance === "unlimited" ? 4 : exact ? 1 : Math.min(4, s.distance as number);
-      let optScore = dirCount * (s.distance === "unlimited" ? 1.1 : 0.35 * distScore);
+      // Further than any distance is worth no more than that, unless it goes over what's in the way.
+      const over = !!(s.each && s.jumps), most = over ? 1.6 : s.jumps || opt.steps.length > 1 ? 9 : 1.1;
+      let optScore = dirCount * (s.distance === "unlimited" ? (over ? 1.6 : 1.1) : Math.min(most, 0.35 * distScore));
+      if (exact && (s.distance as number) > 3) optScore *= Math.max(0.3, 1.36 - 0.12 * (s.distance as number));
+      if (s.hop && !s.jumps) optScore *= { behind: 0.25, past: 0.45, take: 0.3 }[s.hop];
+      // A path that pieces can block, or one that ends anywhere on a line, is worth the squares it reaches.
+      if (opt.steps.length > 1 && opt.steps.some((x) => !x.jumps || x.each || x.distance === "unlimited" || (x.direction.kind === "relative" && x.direction.rel.includes("half")) || (x.distance as number) > 3))
+        optScore = (compileOption(opt).spec.leaps ?? []).reduce((sum, q) => { const n = Math.max(Math.abs(q.dr), Math.abs(q.dc)); return sum + (n > 7 ? 0 : (0.35 * (q.via ? 0.8 : 1)) / Math.max(1, n - 1)); }, 0);
       if (s.over && s.jumps && opt.steps.length === 1) optScore *= 0.5;
       if (opt.again) optScore *= 1.7;
       if (opt.kind === "capture-only") optScore *= 0.5;

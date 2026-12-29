@@ -57,6 +57,8 @@ export interface Power {
   /** Swap, throw and boost: pieces of both sides, or only the other side's. A boost for the piece itself
    *  and nobody else is "self". */
   whose?: "both" | "foes" | "self";
+  /** Throw: the other way round. The first piece in a line, up to so far away, comes right beside it. */
+  pull?: true;
   /** Freeze and shield: for this many turns. Left out: 2. */
   turns?: number;
   /** Again: the extra move has to take something. */
@@ -279,7 +281,7 @@ export const POWERS: Record<PowerAction, ActionInfo> = {
     verb: "throw",
     any: "any of your pieces",
     ask: "Tap where it lands.",
-    none: "There's nobody beside it to throw right now.",
+    none: "There's nobody it can throw or pull right now.",
     on: "way",
     brings: false,
     starts: { reach: "next", every: 3, pieces: ["P"], far: 3 },

@@ -2308,12 +2308,20 @@ function castlesWith(state: GameState, from: Square, p: Power, i: number): Move[
   return out;
 }
 
-/** Throwing a piece beside it: on in the same direction, over anything in between, onto an empty square. */
+/** Throwing a piece beside it: on in the same direction, over anything in between, onto an empty square.
+ *  Or pulling the first one in a line right beside it. */
 function throwsFrom(state: GameState, from: Square, p: Power, i: number): Move[] {
   const { board, registry } = state;
   const piece = board[from.r][from.c]!, named = powerPieces(registry[piece.id], p);
   const out: Move[] = [];
   for (const d of [...STRAIGHT, ...SLANTED]) {
+    if (p.pull) {
+      let k = 1;
+      while (k <= p.far! && board[from.r + k * d.dr]?.[from.c + k * d.dc] === null) k++;
+      const at = plus(from, d, k), to = plus(from, d), mate = k > 1 && k <= p.far! ? teammate(state, at, piece.color, named, p.whose) : null;
+      if (mate && !stuckAt(state, mate.id, to, mate.color)) out.push({ from, to, piece, captured: null, target: mate, kind: "teamThrow", ability: i, mate: { from: at, to } });
+      continue;
+    }
     const at = plus(from, d), mate = teammate(state, at, piece.color, named, p.whose);
     if (!mate) continue;
     for (let n = 1; n <= (p.far ?? 3); n++) {

@@ -1414,8 +1414,11 @@ export class Position {
         break;
       }
       case K_TTHROW: {
-        const at = from + this.unit(from, to),
-          mate = bd[at];
+        // Pulled, it comes from the first square in that line where something stands.
+        const step = this.unit(from, to);
+        let at = from + step;
+        if (T.powers[mvUse(m)]!.p.pull) while (!bd[at]) at += step;
+        const mate = bd[at];
         this.set(at, 0);
         this.set(to, mate);
         break;
@@ -2463,6 +2466,15 @@ export class Position {
     if (kind === K_TCASTLE) return this.genTeamCastle(s, T, us, power, tag, out, n);
     if (kind === K_TTHROW) {
       for (const [dr, dc] of KING8) {
+        if (power.p.pull) {
+          let k = 1,
+            at = this.shift(s, dr, dc);
+          const q = at;
+          while (at >= 0 && !bd[at] && ++k <= power.p.far!) at = this.shift(s, k * dr, k * dc);
+          if (k > 1 && k <= power.p.far! && at >= 0 && this.joins(at, us, power) && !(this.walks(R.types[typeOf(bd[at])]) && R.farSide(q, bd[at] & 1)))
+            out[n++] = mk(s, q, kind, tag);
+          continue;
+        }
         const at = this.shift(s, dr, dc);
         if (at < 0 || !this.joins(at, us, power)) continue;
         const stuck = this.walks(R.types[typeOf(bd[at])]),

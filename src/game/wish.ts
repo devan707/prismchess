@@ -243,6 +243,7 @@ function abilityIn(said: string): Line | null {
     return line("again", { when: took ? "cap" : "after", next: /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t) ? "take" : "any", often: often ?? (took ? "1" : "5") });
   }
   if (/\bcastl(e|es|ing)\b/.test(t)) return line("team", { then: "castle", who: who || "R" });
+  if (/\b(pulls?|drags?|reels?|magnet\w*|attracts?|lassos?|hooks?)\b/.test(t)) return line("team", { then: "pull", who, far: String(Math.min(8, Math.max(2, squaresIn(t)?.[1] ?? 5))), often: often ?? "3", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
   if (/\b(push(es)?|shoves?|knocks? back|kicks?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 1)), often: often ?? "1", whose: /\b(friends?|own|my|your)\b/.test(t) ? "mine" : /\b(any|every) piece\b/.test(t) ? "both" : "foes" });
   if (/\b(throws?|launch(es)?|flings?|toss(es)?|hurls?|catapults?)\b/.test(t)) return line("team", { then: "throw", who, far: String(Math.min(8, squaresIn(t)?.[1] ?? 3)), often: often ?? "3", ...foes(t) });
   if (/\b(mirrors?|twin|copies every move|same move)\b/.test(t)) return line("team", { then: "mirror", who: who || SELF });
@@ -304,7 +305,7 @@ function nameIn(text: string): string | undefined {
 /** What still changes on a piece that's there: more, less, or one word of it. */
 export interface Was { structure: boolean; lines: Line[]; name?: string }
 
-const CANT = /\b(pulls?|drags?|invisible|hides?|poisons?|heals?|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
+const CANT = /\b(invisible|hides?|poisons?|heals?|random|dice|flood|water|rows? disappear|time|rewind|undo|coins?|health|hp)\b/;
 
 const CALLED = /\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an? )?([a-z' -]{2,40}?)\s*(?:[.,!;]|\band\b|\bthen\b|$)/;
 

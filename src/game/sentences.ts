@@ -315,24 +315,25 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
     })[part],
   },
   team: {
-    name: "Team up", line: "Move with another piece, like castling", first: "then",
+    name: "Team up", line: "Move with another piece, throw it or pull it closer", first: "then",
     start: { then: "castle", who: "R", where: "line", far: "2", often: "first", safe: "yes" },
     say: (v, open) => ({
       castle: ["It moves ", "far", " toward ", "who", " ", "where", ", and ", "then", ", ", "often", ".", ...(open || v.safe === "no" ? [" ", "safe", "."] : [])],
       along: ["When it moves, ", "who", " beside it ", "then", "."],
       swap: ["Instead of moving, it ", "then", " with ", "who", " ", "where", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
       throw: ["Instead of moving, it ", "then", " ", "who", " beside it ", "far", ", ", "often", ".", ...(open || (v.whose ?? "mine") !== "mine" ? [" It works on ", "whose", "."] : [])],
+      pull: ["Instead of moving, it ", "then", " ", "who", " in line with it, ", "far", ", right beside it, ", "often", ".", ...(open || (v.whose ?? "mine") !== "foes" ? [" It works on ", "whose", "."] : [])],
       mirror: ["When it moves, ", "who", " ", "then", "."],
     })[v.then] ?? [],
     part: (part, v, c) => ({
       then: { ask: "What do they do together?", options: [
         o("castle", "the other one lands on its other side", "Castle"), o("along", "comes along", "Come along"), o("swap", "trades places", "Trade places"),
-        o("throw", "throws", "Throw"), o("mirror", "makes the same move in a mirror", "Mirror"),
+        o("throw", "throws", "Throw"), o("pull", "pulls", "Pull"), o("mirror", "makes the same move in a mirror", "Mirror"),
       ] },
       who: { ask: "Who with?", pick: { many: true, any: v.then === "along" || v.then === "mirror" ? "one of your pieces" : v.whose === "foes" ? "any enemy" : v.whose === "both" ? "any piece" : "any of your pieces", self: another(c) } },
       where: v.then === "swap" ? reachPart("Where is it?", v.where) : { ask: "Where is it?", options: [o("line", "in line with it", "In line, nothing between"), o("beside", "beside it", "Beside it")] },
       whose: { ask: "Whose pieces?", options: [o("mine", "your own pieces", "Yours"), o("foes", "the other side's pieces", "The other side's"), o("both", "the pieces of both sides", "Both")] },
-      far: { ask: "How far?", number: [1, MAX_FAR] as [number, number], options: Array.from({ length: MAX_FAR }, (_, i) => String(i + 1)).map((n) => o(n, v.then === "throw" ? `up to ${count(+n)} away` : count(+n), v.then === "throw" && n !== "1" ? `Up to ${n}` : n === "1" ? "1 square" : `${n} squares`)) },
+      far: { ask: v.then === "pull" ? "From how far?" : "How far?", number: [v.then === "pull" ? 2 : 1, MAX_FAR] as [number, number], options: Array.from({ length: MAX_FAR }, (_, i) => String(i + 1)).filter((n) => v.then !== "pull" || n !== "1").map((n) => o(n, v.then === "throw" || v.then === "pull" ? `up to ${count(+n)} away` : count(+n), (v.then === "throw" || v.then === "pull") && n !== "1" ? `Up to ${n}` : n === "1" ? "1 square" : `${n} squares`)) },
       often: { ask: "When?", options: [...(v.then === "castle" ? [o("first", "only if neither has moved", "If neither has moved")] : []), ...OFTEN] },
       safe: { ask: "What about danger?", options: [o("yes", "Danger stops it", "Danger stops it"), o("no", "It can do this in danger", "It's fine in danger")] },
     })[part],
@@ -391,6 +392,7 @@ const TEAM: Record<string, Record<string, string>> = {
   along: { who: "P" },
   swap: { who: "", where: "near", often: "5" },
   throw: { who: "P", far: "3", often: "3" },
+  pull: { who: "", far: "5", often: "3", whose: "foes" },
   mirror: { who: SELF },
 };
 
@@ -585,7 +587,7 @@ export function powerFrom(l: Line): Power | undefined {
     case "team":
       if (v.then === "castle") return { does: "castle", reach: "line", ...(v.often === "first" ? { every: 1 } : rest(v)), ...pieces(v.who), far: +v.far, ...(v.where === "beside" ? { beside: true as const } : {}), ...(v.often === "first" ? { first: true as const } : {}), ...(v.safe === "no" ? { bold: true as const } : {}) };
       if (v.then === "swap") return { does: "swap", ...pieces(v.who), ...reach(v.where), ...rest(v), ...side(v) };
-      if (v.then === "throw") return { does: "throw", reach: "next", ...rest(v), ...pieces(v.who), far: +v.far, ...side(v) };
+      if (v.then === "throw" || v.then === "pull") return { does: "throw", reach: "next", ...rest(v), ...pieces(v.who), far: +v.far, ...(v.then === "pull" ? { pull: true as const } : {}), ...side(v) };
       return { does: v.then as "along" | "mirror", ...STILL, ...pieces(v.who) };
     case "carry": return { does: "swap", ...reach(v.far), ...rest(v), ...(v.who === "both" ? { whose: "both" as const } : {}) };
     case "block": return v.who === "foes" ? { does: "door", ...STILL } : undefined;
@@ -690,7 +692,7 @@ export function lineFor(p: Power, structure = false): Line {
       case "turn": return line("magic", { when: at, does: p.does, who, far, often, ...(p.turns && p.turns !== 2 ? { turns: String(p.turns) } : {}) });
       case "teleport": return line("magic", { when: at, does: "port", far, often });
       case "swap": return structure ? line("carry", { who: p.whose ?? "mine", far, often }) : line("team", { then: "swap", who, where: far, often, ...(p.whose ? { whose: p.whose } : {}) });
-      case "throw": return line("team", { then: "throw", who, far: String(p.far), often, ...(p.whose ? { whose: p.whose } : {}) });
+      case "throw": return line("team", { then: p.pull ? "pull" : "throw", who, far: String(p.far), often, ...(p.whose ? { whose: p.whose } : p.pull ? { whose: "mine" } : {}) });
       case "castle": return line("team", { then: "castle", who, far: String(p.far), where: p.beside ? "beside" : "line", often: p.first ? "first" : often, safe: p.bold ? "no" : "yes" });
       case "along":
       case "mirror": return line("team", { then: p.does, who });

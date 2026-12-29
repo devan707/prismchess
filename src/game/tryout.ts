@@ -85,7 +85,8 @@ export function tryState(def: PieceDef): GameState {
   if (swap) put.push([named(swap, me, "R"), "w", 2, 4]);
   // One of the pieces it works on has to be there.
   const thrown = has("throw");
-  if (thrown?.whose === "foes") put.push([thrown.pieces?.[0] ?? "P", "b", 1, 2]);
+  if (thrown?.pull) put.push([thrown.pieces?.[0] ?? "R", thrown.whose === "foes" ? "b" : "w", 3, 1]);
+  else if (thrown?.whose === "foes") put.push([thrown.pieces?.[0] ?? "P", "b", 1, 2]);
   if (swap?.whose === "foes") put.push([swap.pieces?.[0] ?? "R", "b", 2, 4]);
   // What jumps over pieces gets one of each side beside it.
   if (def.options?.some((o) => o.steps.some((s) => s.hop || s.over))) put.push(["P", "b", 2, 3], ["P", "w", 2, 4], ["P", "b", 2, 2]);
@@ -240,6 +241,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
         return { state, from, marks: powerMarks(powerMovesFrom(state, from, 0)), lit: [] };
       }
       if (then === "swap") return using([...basic, [named(p, me, "R"), side, 2, 4]]);
+      if (then === "pull") return using([...basic, [named(p, me, "R"), side, ME.r, 5]]);
       if (then === "throw") return using([...basic, [named(p, me, "P"), side, ME.r, 4]]);
       const mirror = then === "mirror", from = mirror ? { r: ME.r, c: 1 } : ME;
       const put: Put[] = [[me, "w", from.r, from.c], [named(p, me, mirror ? me : "P"), "w", ME.r, mirror ? 5 : 2], ["R", "b", 6, 3], ["P", "b", 6, 1]];

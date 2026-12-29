@@ -291,6 +291,10 @@ function anyAbility(some: PieceId[]): Power {
   }
   if (does === "summon" && rnd() < 0.5) p.gifts = true;
   if ((does === "swap" || does === "throw") && rnd() < 0.5) p.whose = pick(["both", "foes"]);
+  if (does === "throw" && rnd() < 0.4) {
+    p.pull = true;
+    p.far = pick([2, 3, 5, 8]);
+  }
   if ((does === "freeze" || does === "shield") && rnd() < 0.6) p.turns = pick([1, 3, 5, 6]);
   if (does === "burst") p.hits = pick(["one", "blast"]);
   if (does === "again") {

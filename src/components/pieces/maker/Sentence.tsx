@@ -187,6 +187,7 @@ export function TeamPicture({ line, me }: { line: Line; me: PieceDef }) {
     along: [[B, A, _, _, _], [_, _, B, A, _]],
     swap: [[A, _, _, B, _], [B, _, _, A, _]],
     throw: [[A, B, _, _, _], [A, _, _, _, B]],
+    pull: [[A, _, _, _, B], [A, B, _, _, _]],
     mirror: [[A, _, _, _, B], [_, A, _, B, _]],
   } as Record<string, (PieceDef | null)[][]>)[line.v.then] ?? [[A], [A]];
   const strip = (row: (PieceDef | null)[]) => (
