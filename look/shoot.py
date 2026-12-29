@@ -16,7 +16,7 @@ async def main():
             await g.get_by_role("heading", name="Or pick another look").scroll_into_view_if_needed(); await g.mouse.move(190, 500); await g.mouse.wheel(0, 700); await shot(g, n)
         for light in ("", "&light"):
             t = "light" if light else "dark"
-            for name, port in (("old", 5201), ("new", 5202)):
+            for name, port in (("new", 5202),):
                 try:
                     g = await page(port, "?a" + light); await shot(g, f"{name}-1-{t}")
                     if name == "old": await tap(g, "Have the Wizard draw it"); await shot(g, f"old-2-{t}"); continue
