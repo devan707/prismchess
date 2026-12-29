@@ -245,6 +245,12 @@ describe("carrying", () => {
     expect(all(go(game([car({ all: true })], puts), at(2, 3), at(4, 3)))).toEqual(["wN 1,3", "wP 4,2", "wP 4,4", "wcar 4,3"]);
     expect(all(go(game([car({ all: true, pieces: undefined })], puts), at(2, 3), at(4, 3)))).toEqual(["wN 3,3", "wP 4,2", "wP 4,4", "wcar 4,3"]);
   });
+  test("the move says where each of them went", () => {
+    const s = game([car({ all: true })], [["u:car", "w", 2, 3], ["P", "w", 2, 2], ["P", "w", 2, 4]]), after = go(s, at(2, 3), at(4, 3));
+    const said = moveLine(after, after.history.at(-1)!).said;
+    expect(said.match(/, and the piece from \w\d goes along to \w\d/g)?.length).toBe(2);
+    expect(movesInWords(car(EVERYONE)).join(" ")).toContain("One with no room on its side gets off on the nearest free square beside it.");
+  });
   test("they set off together, so one may land where another stood, and one that stays is in the way", () => {
     const s = game([car({ all: true }, { options: [way("any-orth")] })], [["u:car", "w", 3, 3], ["P", "w", 2, 2], ["P", "w", 3, 2], ["P", "w", 4, 2]]);
     expect(all(go(s, at(3, 3), at(2, 3)))).toEqual(["wP 1,2", "wP 2,2", "wP 3,2", "wcar 2,3"]);
