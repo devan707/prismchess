@@ -98,6 +98,14 @@ export function asksFrom(raw: unknown, lines: Line[], read: (raw: unknown) => Li
   }).slice(0, MOST_ASKS);
 }
 
+/** How it moves now, short enough for a button: "Up to 2, any way". */
+function asNow(ways: Line[]): string {
+  const [l] = ways, label = (part: string) => partOf(l, part)?.options?.find((o) => o.value === l.v[part])?.label;
+  const far = label("far"), dir = label("dir");
+  if (ways.length > 1 || !far || l.v.does !== "both" || l.v.when !== "any") return "Keep it as it is";
+  return l.v.far.startsWith("L") || !dir ? far : `${far}, ${dir.toLowerCase()}`;
+}
+
 /** What's worth asking when he had no questions himself. `said` is what the wish did say. */
 export function openAsks(lines: Line[], said: { moves: boolean; often: boolean; far: boolean }): Ask[] {
   const out: (Ask | null)[] = [];
@@ -107,7 +115,7 @@ export function openAsks(lines: Line[], said: { moves: boolean; often: boolean; 
     const like = (id: string, name: string): Answer => ({ say: `Like a ${name}`, ways: START_WAYS[id].map((x) => ({ ...x })) });
     const all = [like("K", "King"), like("N", "Knight"), like("B", "Bishop"), like("R", "Rook")];
     const mine = all.findIndex((a) => JSON.stringify(a.ways!.map((x) => x.v)) === now);
-    out.push({ q: "How does it move?", pick: Math.max(0, mine), answers: mine < 0 ? [{ say: "Keep it as it is", ways: lines.filter(isWay) }, ...all.slice(0, 3)] : all });
+    out.push({ q: "How does it move?", pick: Math.max(0, mine), answers: mine < 0 ? [{ say: asNow(lines.filter(isWay)), ways: lines.filter(isWay) }, ...all.slice(0, 3)] : all });
   }
   // What happens when it's taken happens on its own square, and once.
   if (l && l.v.when !== "hit") {
