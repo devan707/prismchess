@@ -1228,12 +1228,12 @@ function stuckAt(state: Pick<GameState, "board" | "registry">, id: PieceId, at: 
   return onFarSide(state.board, at, color) && (d?.special === "pawn" || d?.special === "shapeshifter" || turnsInto(d, state.registry).length > 0);
 }
 
-/** Whether nothing ever moved from or to a square. */
 /** Castling that needs both to have stayed, once this piece has moved: it never comes back. */
 export const tooLate = (state: GameState, sq: Square, i: number): boolean => {
   const p = abilitiesOf(state.registry[state.board[sq.r]?.[sq.c]?.id ?? ""])[i];
   return p?.does === "castle" && !!p.first && !untouched(state, sq);
 };
+/** Whether nothing ever moved from or to a square. */
 export const untouched = (state: Pick<GameState, "history">, sq: Square) => !state.history.some((m) => (m.from && same(m.from, sq)) || same(m.to, sq) || m.more?.some((q) => same(q, sq)));
 
 /** The piece that moves along with one that goes `from` one square `to` another, and where it lands.
@@ -2253,11 +2253,12 @@ export function powerMovesFrom(state: GameState, from: Square, only?: number): M
 /** Of what an ability could do, what the rules allow. */
 function allowed(state: GameState, moves: Move[]): Move[] {
   const prism = hasPrism(state);
-  const safe = new Map<number, boolean>();
+  const safe = new Map<string, boolean>();
   return withTraits(state, moves).filter((m) => {
-    // Which piece blocks a line makes no difference, unless a Prism turns it round.
+    // Which piece blocks a line makes no difference, unless a Prism turns it round or it stands there like a wall.
     if (prism || !m.resurrectPieceId || m.kind === "bite") return obeysRules(state, m);
-    const k = m.to.r * state.cols + m.to.c;
+    const comes = state.registry[m.resurrectPieceId], own = comes?.immobile || abilitiesOf(comes).length ? comes!.id : "";
+    const k = `${own}${[m.to, ...(m.more ?? [])].map((q) => `${q.r},${q.c}`).join()}`;
     if (!safe.has(k)) safe.set(k, obeysRules(state, m));
     return safe.get(k)!;
   });
