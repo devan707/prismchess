@@ -14,6 +14,7 @@ import type { GameState } from "../types";
 import { atOnce, POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
 import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
+  HOME,
   K_AGAIN,
   K_BITE,
   K_DASH,
@@ -99,6 +100,8 @@ export interface Thought {
 class Stop extends Error {}
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
+const EVERY_WAY = [0, 1, 2, 3, 4, 5, 6, 7];
+
 export class Brain {
   readonly pos: Position;
   private readonly N: number;
@@ -176,17 +179,23 @@ export class Brain {
     )
       return 0;
     let sum = 0;
-    const h = t.hit[side],
-      cols = R.cols;
-    for (let q = 0; q < N; q++) {
-      const v = h[s * N + q];
-      if (v === 1) sum += 1;
-      else if (v > 1) {
-        const step = t.units[v - 2][0] * cols + t.units[v - 2][1];
-        sum += Math.pow(0.7, (q - s) / step - 1);
+    const cols = R.cols, ways = this.faced(type, side);
+    for (const way of ways) {
+      const h = t.hit[way];
+      for (let q = 0; q < N; q++) {
+        const v = h[s * N + q];
+        if (v === 1) sum += 1;
+        else if (v > 1) {
+          const step = t.units[v - 2][0] * cols + t.units[v - 2][1];
+          sum += Math.pow(0.7, (q - s) / step - 1);
+        }
       }
     }
-    return sum;
+    return sum / ways.length;
+  }
+  /** The ways a piece may face: one, or all of them for one that turns. */
+  private faced(type: number, side: number): number[] {
+    return this.R.types[type].faces ? EVERY_WAY : [HOME[side]];
   }
 
   private setValues(): void {
@@ -205,10 +214,10 @@ export class Brain {
     };
     R.types.forEach((t, i) => {
       if (t.royal || t.immobile || t.def.special) return;
-      const take = mean((s) => t.patterns[0].reduce((x, p) => x + (p.capture && !p.startOnly ? p.hops[s].length * 0.4 : 0), this.reach(i, s)));
+      const take = mean((s) => t.patterns[HOME[0]].reduce((x, p) => x + (p.capture && !p.startOnly ? p.hops[s].length * 0.4 : 0), this.reach(i, s)));
       const go = mean((s) => {
         let x = 0;
-        for (const p of t.patterns[0])
+        for (const p of t.patterns[HOME[0]])
           if (p.move && !p.startOnly) {
             x += p.leaps[s].length;
             for (const ray of p.rays[s]) for (let k = 0; k < ray.length; k++) x += Math.pow(0.7, k);
@@ -332,8 +341,7 @@ export class Brain {
       }
       // How many squares around a king on `k` each piece bears on, ignoring blockers.
       for (const c of [0, 1]) {
-        const g = new Uint8Array(N * N),
-          h = t.hit[c];
+        const g = new Uint8Array(N * N), ways = this.faced(i, c);
         if (!t.royal && !t.immobile && !this.pawnish[i]) {
           for (let s = 0; s < N; s++)
             for (let k = 0; k < N; k++) {
@@ -341,11 +349,12 @@ export class Brain {
               if (t.def.special === "assassin") {
                 for (const a of R.adj8[k]) if (R.assassinHit[s].has(a)) n++;
                 if (R.assassinHit[s].has(k)) n++;
-              } else {
+              } else for (const way of ways) {
+                const h = t.hit[way];
                 if (h[s * N + k]) n++;
                 for (const a of R.adj8[k]) if (h[s * N + a]) n++;
               }
-              g[s * N + k] = n;
+              g[s * N + k] = Math.round(n / ways.length);
             }
         }
         this.ring[((i + 1) << 1) | c] = g;

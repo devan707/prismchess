@@ -134,7 +134,7 @@ export function positionKey(s: GameState): string {
         if (castles || registry[p.id]?.options?.some((o) => o.condition === "from-starting-square")) {
           if (untouched(s, { r, c })) rights.push(`${r},${c}!`);
         }
-        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}`;
+        return `${p.color}${p.id}${p.raisedOnce ? "*" : ""}${p.wait ? `~${p.wait}` : ""}${p.wait2 ? `~2:${p.wait2}` : ""}${p.wait3 ? `~3:${p.wait3}` : ""}${p.frozen ? `_${p.frozen}` : ""}${p.shield ? `^${p.shield}` : ""}${p.face !== undefined ? `>${p.face}` : ""}`;
       })
       .join(","),
   );
@@ -173,7 +173,7 @@ export function onlyBareKings(s: GameState): boolean {
   for (const row of s.board)
     for (const p of row) {
       if (!p || s.registry[p.id]?.special === "prism") continue;
-      if (p.id !== "K" || ++kings[p.color] > 1) return false;
+      if (p.id !== "K" || !s.registry.K?.royal || ++kings[p.color] > 1) return false;
     }
   return kings.w + kings.b === 2 && [s.reserves.w, s.reserves.b].every((r) => Object.values(r ?? {}).every((n) => !n));
 }

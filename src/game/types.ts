@@ -27,6 +27,9 @@ export interface Piece {
   frozen?: number;
   /** How many more of its owner's turns nothing can touch it. Left out while something can. */
   shield?: number;
+  /** The way it faces, for a piece that turns: see WAYS in facing.ts. Left out while it faces the
+   *  other side, as every other piece always does. */
+  face?: number;
 }
 
 /** Persistent record of a piece that died on a specific square. Used by
@@ -116,6 +119,8 @@ export interface PieceDef {
    *  White and Black alike. Pieces saved before version 1.2 don't have this and
    *  keep moving the way they always did, so older games don't change. */
   facesForward?: true;
+  /** How it turns, for one that doesn't always face the other side. See facing.ts. */
+  faces?: import("./facing").Faces;
   /** Something it can do instead of moving, such as take any piece once a game. See powers.ts. */
   power?: import("./powers").Power;
   /** What it can do besides moving, as the piece maker saves it now. See `abilitiesOf` in powers.ts,
@@ -165,6 +170,8 @@ export type MoveKind =
   /** Turns into something by choice, and turns what it takes instead of going there. */
   | "powerBecome" | "bite"
   | "teamCastle" | "teamThrow"
+  /** Turns to face another way (`face`) where it stands. */
+  | "rotate"
   /** Lands behind the enemy it takes, which stood on `epCapture`. */
   | "jumpTake";
 
@@ -215,6 +222,9 @@ export interface Move {
    *  a way that rests, and `rest` is what that ability then waits, as in `Piece.wait`. */
   ability?: number;
   rest?: number;
+  /** The way a piece faces after this move: the one that moved or turned, or the one that changed sides. Left
+   *  out for whatever always faces the other side. */
+  face?: number;
   /** A piece that moves along with this one: a castle, a throw, a piece that comes along. */
   mate?: { from: Square; to: Square };
   /** What a taken piece leaves behind. */
@@ -266,8 +276,8 @@ export interface GameState {
    *  King-step with that same piece (or pass if no legal step exists)
    *  before the turn flips. */
   pendingHand?: Square | null;
-  /** For a player's piece between two steps: which of its abilities may be used now, or -1 when it
-   *  may still move. Left out for a King's Hand. */
+  /** For a player's piece between two steps: which of its abilities may be used now, -1 when it may
+   *  still move, or TURN in moves.ts when it may only turn. Left out for a King's Hand. */
   pendingUse?: number;
   /** Piece ids that appeared on the board OR in either side's starting
    *  reserves when the game began. Pawn promotion is restricted to this
