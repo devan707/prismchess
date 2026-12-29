@@ -1,6 +1,6 @@
 import "../src/styles.css";
 import { createRoot } from "react-dom/client";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PieceCard } from "../src/components/social/PieceCard";
 import { SharedCard } from "../src/components/social/SharedCard";
@@ -22,5 +22,7 @@ const Page = () => (
     </main>
   </QueryClientProvider>
 );
-const root = createRootRoute({ component: Page });
-createRoot(document.getElementById("root")!).render(<RouterProvider router={createRouter({ routeTree: root, history: createMemoryHistory() }) as never} />);
+const root = createRootRoute({ component: Outlet });
+const list = createRoute({ getParentRoute: () => root, path: "/", component: Page });
+const one = createRoute({ getParentRoute: () => root, path: "/pieces/$slug", component: () => <main style={{ height: 2500 }}><h1>Page of {one.useParams().slug}</h1></main> });
+createRoot(document.getElementById("root")!).render(<RouterProvider router={createRouter({ routeTree: root.addChildren([list, one]), scrollRestoration: true }) as never} />);
