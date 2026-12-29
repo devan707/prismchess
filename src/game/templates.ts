@@ -266,6 +266,7 @@ export function ownMovesFrom(slot: Slot): PieceDef {
     ...(def.abilities?.length ? { abilities: def.abilities } : {}),
     ...(def.falls ? { falls: def.falls } : {}),
     ...(def.turnsOnly ? { turnsOnly: def.turnsOnly } : {}),
+    ...(def.inFront ? { inFront: true as const } : {}),
     ...(def.faces ? { faces: def.faces } : {}),
     ...(def.size ? { size: def.size } : {}),
     // A Pawn still turns into something at the far end.

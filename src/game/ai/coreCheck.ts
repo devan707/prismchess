@@ -264,7 +264,7 @@ const TEST_PIECES: PieceDef[] = [
 /** Things that never move, the way a player can make them. */
 const STRUCTURES: PieceDef[] = [
   { id: "u:tower", name: "Tower", glyph: "t", immobile: true, falls: "any", abilities: [{ does: "boost", reach: "next", every: 1, gain: "far" }, { does: "boost", reach: "next", every: 1, gain: "shot", whose: "both" }] },
-  { id: "u:wall", name: "Wall", glyph: "w", immobile: true, abilities: [{ does: "boost", reach: "next", every: 1, gain: "front" }] },
+  { id: "u:wall", name: "Wall", glyph: "w", immobile: true, inFront: true, abilities: [{ does: "boost", reach: "next", every: 1, gain: "front" }] },
   { id: "u:gate", name: "Gate", glyph: "g", immobile: true, falls: "never", abilities: [{ does: "door", reach: "next", every: 1 }] },
   { id: "u:gate2", name: "Gate", glyph: "g", immobile: true, abilities: [{ does: "door", reach: "next", every: 1 }, { does: "leave", reach: "next", every: 1, pieces: ["P"] }] },
   { id: "u:ferry", name: "Ferry", glyph: "f", immobile: true, falls: "any", abilities: [{ does: "swap", reach: "near", every: 2, whose: "both" }] },

@@ -150,6 +150,8 @@ export interface PieceDef {
   canBePromoted?: boolean;
   /** Default reserves (drops) per side when placed in the designer's drop tray. */
   defaultReserve?: number;
+  /** From beside the board it goes only right in front of one of its own side's pieces, as a Barricade does. */
+  inFront?: true;
   /** Tooltip / explanation. */
   description?: string;
   /** AI-generated technical summary of movement and attacks. Set on save/update. */

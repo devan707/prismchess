@@ -210,3 +210,9 @@ test("going through armor, and staying on its side beside a Prism, in a player's
   expect(says("A lancer that moves like a rook and goes through armor")).toEndWith("It goes through armor.");
   expect(says("A monk that can't be turned by a prism")).toEndWith("It can't be turned by a Prism.");
 });
+
+test("a portal for the King as well, and a wall right in front of your own", () => {
+  expect(says("A portal that swaps places with my pieces, even my king")).toContain("Your King can trade places too.");
+  expect(says("A portal that swaps places with my pieces")).not.toContain("King");
+  expect(says("A wall that blocks everyone and goes right in front of my pieces")).toContain("Putting one down is your turn, right in front of one of your pieces.");
+});

@@ -46,7 +46,7 @@ export function vocabulary(): string {
   return kinds.map((k) => {
     const parts = new Map<string, Map<string, string>>();
     const seen = (l: Line, once = "") => {
-      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room"))) {
+      for (const p of new Set(Object.keys(KIND[k].start).concat("reach", "who", "where", "safe", "whose", "turns", "dir", "sides", "many", "room", "kings", "spot"))) {
         const info = partOf(l, p);
         if (!info) continue;
         const all = parts.get(p) ?? new Map<string, string>();
@@ -416,7 +416,8 @@ export function readWish(text: string, was?: Was): Spell | null {
   const structure = STILL.test(t.split(/\b(?:that|which|who|whose)\b/)[0]) && !/\b(moves?|jumps?|slides?|walks?)\b(?! (my|a|your|through|past|over it))/.test(t);
   if (structure) {
     const does = stillIn(t);
-    if (does) return { name, structure: true, lines: whole([does], true), missing };
+    const front = /\b(?:in front of|ahead of) (?:one of )?(?:my|your|a friendly|an own) \b/.test(t);
+    if (does) return { name, structure: true, lines: whole([does, ...(front ? [line("stand", { spot: "front" })] : [])], true), missing };
   }
   // What it's called says how it moves only when nothing else does: a war horse, a bishop with a bow.
   const called = t.match(/^ (?:i want |i'd like |make (?:me )?|give me |create )?(?:an?|the|my) ([a-z' -]{2,40}?) (?=(?:that|which|who|whose|with|can)\b)/);

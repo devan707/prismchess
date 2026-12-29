@@ -434,8 +434,9 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
   },
   stand: {
     name: "Where it starts", line: "", first: "from", start: { from: "beside", n: "2" },
-    say: (v) => (v.from === "beside" ? ["n", " beside the board. Putting one down is your turn."] : ["from", "."]),
-    part: (part) => ({
+    say: (v, open) => (v.from === "beside" ? ["n", " beside the board. Putting one down is your turn", ...(open || v.spot === "front" ? [", ", "spot"] : []), "."] : ["from", "."]),
+    part: (part, v) => ({
+      ...(v.from === "beside" ? { spot: { ask: "Where can it go?", options: [o("any", "on any empty square", "Any empty square"), o("front", "right in front of one of your pieces", "In front of your piece")] } } : {}),
       from: { ask: "Where does it start?", options: [o("beside", "It starts beside the board", "Beside the board"), o("on", "It starts on the board", "On the board")] },
       n: { ask: "How many?", options: [o("1", "One waits", "1"), o("2", "Two wait", "2"), o("3", "Three wait", "3"), o("on", "None wait", "On the board")] },
     })[part],
@@ -448,7 +449,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
 };
 
 /** What a setting stands for in a sentence from before it was there. */
-const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay", kings: "no" }, carry: { kings: "no" }, guard: { strong: "holds" } };
+const BEFORE: Partial<Record<LineKind, Record<string, string>>> = { own: { whose: "any" }, body: { size: "one" }, place: { dir: "orth" }, magic: { turns: "2" }, team: { whose: "mine", many: "one", room: "stay", kings: "no" }, carry: { kings: "no" }, stand: { spot: "any" }, guard: { strong: "holds" } };
 /** What a setting is on. */
 export const settingOf = (l: Line, part: string): string => l.v[part] ?? BEFORE[l.k]?.[part] ?? "";
 
@@ -505,6 +506,7 @@ export function tidy(l: Line): Line {
     if (sides) v.sides = sides; else delete v.sides;
   }
   if (l.k === "stand" && v.n === "on") { v.from = "on"; v.n = "2"; }
+  if (l.k === "stand" && (v.from === "on" || v.spot === "any")) delete v.spot;
   for (const p of Object.keys(v)) {
     const info = KIND[l.k].part(p, v, {});
     if (!info) continue;
@@ -697,7 +699,7 @@ const sizeFrom = (l: Line | undefined): Size | undefined => SIZES.find((s) => s 
 const bodyOf = ({ faces: f, size }: PieceDef): Line[] => (f || size ? [line("body", { size: size ?? "one", how: f?.how ?? "ahead", ...(f?.how === "turn" ? { by: f.by ? String(f.by) : "any", when: f.after ? "after" : "instead" } : {}) })] : []);
 
 /** The parts of a piece that its sentences decide. */
-export type Built = Pick<PieceDef, "options" | "rangedCapture" | "promotes" | "abilities" | "immobile" | "special" | "falls" | "turnsOnly" | "defaultReserve" | "faces" | "size"> & { __rangedSource?: RangedAttack; __lines?: Line[] };
+export type Built = Pick<PieceDef, "options" | "rangedCapture" | "promotes" | "abilities" | "immobile" | "special" | "falls" | "turnsOnly" | "defaultReserve" | "inFront" | "faces" | "size"> & { __rangedSource?: RangedAttack; __lines?: Line[] };
 
 export function build(lines: Line[], structure: boolean): Built {
   const abilities = lines.flatMap((l) => powerFrom(l) ?? []).slice(0, MAX_ABILITIES);
@@ -709,7 +711,7 @@ export function build(lines: Line[], structure: boolean): Built {
       immobile: true, options: [],
       ...(flip ? { special: "prism" as const, ...(flip.v.who === "foes" ? { turnsOnly: "foes" as const } : {}) } : {}),
       ...(falls ? { falls } : {}),
-      ...(stand?.v.from === "beside" ? { defaultReserve: +stand.v.n } : {}),
+      ...(stand?.v.from === "beside" ? { defaultReserve: +stand.v.n, ...(stand.v.spot === "front" ? { inFront: true as const } : {}) } : {}),
       ...kept,
     };
   }
@@ -900,7 +902,7 @@ export function linesOf(def: PieceDef): { structure: boolean; lines: Line[] } {
     const lines = [...flip, ...abilities];
     return { structure, lines: [
       ...(lines.length ? lines : [line("block")]),
-      line("stand", def.defaultReserve ? { n: String(def.defaultReserve) } : { from: "on" }),
+      line("stand", def.defaultReserve ? { n: String(def.defaultReserve), ...(def.inFront ? { spot: "front" } : {}) } : { from: "on" }),
       line("fall", { how: def.falls ?? "side" }),
     ] };
   }
@@ -915,7 +917,7 @@ export function linesOf(def: PieceDef): { structure: boolean; lines: Line[] } {
 const sound = (l: Line) => !!l && (l.k === "kept" ? !!knownPower(l.raw) : l.k === "path" ? Array.isArray(l.steps) : l.k in KIND) && !!l.v && typeof l.v === "object";
 /** Whether two sets of rules are the same, however they were written down. */
 export const sameRules = (a: Partial<PieceDef>, b: Partial<PieceDef>) => {
-  const key = (d: Partial<PieceDef>) => flat([d.options ?? [], d.rangedCapture?.spec.leaps?.map((q) => `${q.dr},${q.dc}`).sort(), d.promotes ?? [], abilitiesOf(d as PieceDef), !!d.immobile, d.special, d.falls, d.turnsOnly, d.defaultReserve, d.faces, d.size]);
+  const key = (d: Partial<PieceDef>) => flat([d.options ?? [], d.rangedCapture?.spec.leaps?.map((q) => `${q.dr},${q.dc}`).sort(), d.promotes ?? [], abilitiesOf(d as PieceDef), !!d.immobile, d.special, d.falls, d.turnsOnly, d.defaultReserve, d.inFront, d.faces, d.size]);
   return key(a) === key(b);
 };
 

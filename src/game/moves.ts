@@ -1488,7 +1488,7 @@ function withTraits(state: GameState, moves: Move[]): Move[] {
       const id = own && m.captured && m.captured.color !== piece.color ? (powerPieces(def, bite)?.[0] ?? m.captured.id) : undefined;
       if (!id || registry[m.captured!.id]?.royal || !canBeBrought(registry[id]) || stuckAt(state, id, m.to, piece.color)) return [m];
       // It stays where it is, so turning at the far side doesn't come into it.
-      const k = `${m.to.r},${m.to.c}`;
+      const k = `${m.to.r},${m.to.c},${m.rest ?? ""}`;
       if (done.has(k)) return [];
       done.add(k);
       const { promotion: _, ...rest } = m;
@@ -1535,16 +1535,16 @@ export function dropMoves(state: GameState, color: Color): Move[] {
     if (!count) continue;
     const def = state.registry[id];
     if (!def || sizeOf(def)) continue;
-    // Barricades may only be dropped directly in front of a friendly piece
-    // (one square forward from that piece's perspective).
-    const barricadeOnly = id === "X";
+    // Barricades, and what a player made that way, go only right in front of a friendly piece
+    // (one square toward the other side, whichever way that piece faces).
+    const inFront = id === "X" || !!def.inFront;
     const dir = pawnDir(color);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (state.board[r][c] !== null) continue;
         // Where hands fill up as you play, a pawn isn't put down where it would be stuck.
         if (state.rules?.keep && stuckAt(state, id, { r, c }, color)) continue;
-        if (barricadeOnly) {
+        if (inFront) {
           const br = r - dir;
           if (br < 0 || br >= rows) continue;
           const behind = state.board[br][c];

@@ -3420,7 +3420,7 @@ export class Position {
       bd = this.bd;
     for (let t = 0; t < res.length; t++) {
       if (res[t] <= 0 || R.types[t].big) continue;
-      const behind = R.types[t].id === "X" ? (us === 0 ? -R.cols : R.cols) : 0;
+      const behind = R.types[t].id === "X" || R.types[t].def.inFront ? (us === 0 ? -R.cols : R.cols) : 0;
       for (let s = 0; s < R.N; s++) {
         if (bd[s] || R.gone[s]) continue;
         // Where hands fill up as you play, a pawn isn't put down where it would be stuck.

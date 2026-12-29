@@ -33,8 +33,9 @@ export function moveFor(state: GameState, from: Square, to: Square, power?: numb
     // One that puts down several at once is any of their squares.
     (m) => [m.to, ...(m.more ?? [])].some((s) => s.r === to.r && s.c === to.c) && m.kind !== "resurrect" && m.kind !== "rotate" && (isPowerMove(m) ? (m.ability ?? 0) === power : power === undefined),
   );
-  // A piece that can both go there and shoot there goes.
-  const can = there.filter((m) => m.kind === there[0].kind);
+  // A piece that can both go there and shoot there goes, and a way that then rests is kept for when no other gets there.
+  const same = there.filter((m) => m.kind === there[0].kind), free = same.filter((m) => m.rest === undefined);
+  const can = free.length ? free : same;
   if (pick) return can.find((m) => madeOf(m) === pick) ?? null;
   const options = can.flatMap((m) => madeOf(m) ?? []);
   // A pawn always asks. Anything else doesn't when there's nothing to choose.

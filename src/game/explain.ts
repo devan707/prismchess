@@ -361,7 +361,7 @@ function structureInWords(def: PieceDef): string[] {
     "It never moves.",
     ...(def.special === "prism" ? [def.turnsOnly === "foes" ? "A piece of the other side that stops beside it changes sides. A King doesn't." : "A piece that stops beside it changes sides, whoever it belongs to. A King doesn't."] : []),
     ...giftsInWords(def),
-    ...(def.defaultReserve ? ["It waits beside the board. Putting it down is your turn, on any empty square."] : []),
+    ...(def.defaultReserve ? [`It waits beside the board. Putting it down is your turn, ${def.inFront ? "right in front of one of your own pieces" : "on any empty square"}.`] : []),
     def.special === "prism" || def.falls === "never" ? "Nothing can take it." : def.falls === "any" ? "It can be taken like any piece." : "It can be taken only from the side or from behind. A Knight can also do it from the front.",
   ];
 }

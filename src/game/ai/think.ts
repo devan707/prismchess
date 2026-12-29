@@ -178,7 +178,7 @@ export class Thinker {
               d.facesForward,
               d.name,
               ...(d.power || d.promotes ? [d.power, d.promotes] : []),
-              ...(d.abilities?.length || d.falls || d.turnsOnly || d.immobile ? [d.abilities, d.falls, d.turnsOnly, d.immobile] : []),
+              ...(d.abilities?.length || d.falls || d.turnsOnly || d.immobile ? [d.abilities, d.falls, d.turnsOnly, d.immobile, d.inFront] : []),
             ]
           : i;
       }),
