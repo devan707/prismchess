@@ -1,5 +1,7 @@
 import { useMemo } from "react";
+import { OnSquare } from "@/components/chess/BigGlyph";
 import { PieceById } from "@/components/chess/PieceGlyph";
+import { partsOf } from "@/game/big";
 import { buildRegistry } from "@/game/pieces";
 import { goneAt, isShaped } from "@/game/squares";
 import type { BoardPicture } from "@/lib/player-page.functions";
@@ -12,7 +14,7 @@ export function BoardThumb({ design }: { design: BoardPicture }) {
     [design.placements],
   );
   const { rows, cols } = design;
-  const gone = goneAt(design);
+  const gone = goneAt(design), parts = useMemo(() => partsOf(design, registry), [design, registry]);
   return (
     <div
       aria-hidden="true"
@@ -24,13 +26,15 @@ export function BoardThumb({ design }: { design: BoardPicture }) {
         const r = rows - 1 - Math.floor(i / cols);
         const c = i % cols;
         if (gone(r, c)) return <div key={i} />;
-        const cell = byCell.get(`${r},${c}`);
+        const cell = byCell.get(`${r},${c}`), part = parts.get(`${r},${c}`);
         return (
           <div
             key={i}
-            className={`relative overflow-hidden ${(r + c) % 2 === 1 ? "bg-board-dark" : "bg-board-light"}`}
+            className={`relative ${part ? "" : "overflow-hidden"} ${(r + c) % 2 === 1 ? "bg-board-dark" : "bg-board-light"}`}
           >
-            {cell ? (
+            {cell && part ? (
+              <span className="absolute inset-0" style={{ fontSize: `${60 / cols}cqw` }}><OnSquare piece={{ id: cell.pieceId, color: cell.color, part }} def={registry[cell.pieceId]} /></span>
+            ) : cell ? (
               <span className="absolute inset-[8%] flex items-center justify-center" style={{ fontSize: `${70 / cols}cqw` }}>
                 <PieceById id={cell.pieceId} color={cell.color} def={registry[cell.pieceId]} className="h-full w-full leading-none" />
               </span>

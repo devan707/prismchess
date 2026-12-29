@@ -36,6 +36,7 @@ import { gameAsAnswer, gameProblem } from "@/game/game-wish";
 import { FIXES } from "@/lib/shards";
 import { giveUpAsk, rightAsk } from "@/lib/wizard.functions";
 import { buildRegistry } from "@/game/pieces";
+import { SIZE_WORDS, sizeOf } from "@/game/big";
 import { mirrorSquare } from "@/game/placing";
 import { markGoals } from "@/game/squares";
 import { STANDARD_ID } from "@/game/standard";
@@ -233,7 +234,10 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     setOpen(null);
   };
   const swap = (s: Slot, to: PieceDef, keepLook?: boolean) => {
-    const next = swapPiece(design, s.id, to);
+    const next = swapPiece(design, s.id, to, base), size = sizeOf(to), stand = (d: Design) => d.placements.filter((p) => p.pieceId !== s.id && p.pieceId !== to.id);
+    if (size && !next.placements.some((p) => p.pieceId === to.id)) return void toast.error(`${to.name} stands on ${SIZE_WORDS[size]}, and there's no room for that here. Pick another piece to swap.`);
+    if (size && stand(next).length < stand(design).length) toast.message(`${to.name} stands on ${SIZE_WORDS[size]}, so what was beside it made room.`);
+    else if (to.size && !size) toast.message("A king always stands on one square.");
     const look = design.art?.looks?.[s.id];
     setDesign(keepLook && look ? { ...next, art: { ...next.art, looks: { ...next.art?.looks, [to.id]: look } } } : next);
     if (!noCastling && lostCastling(next, base)) toast.message("There's no castling in this game now. It needs the normal King and Rook.");

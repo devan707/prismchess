@@ -8,6 +8,7 @@
 import { validateDesign } from "./design";
 import { allLegalMoves, inCheck } from "./moves";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
+import { refit } from "./placing";
 import { gameStatus, initialStateFromDesign, applyMove, startProblem } from "./rules";
 import { BRINGABLE, build, isWay, linesOf, MAX_WAYS, plainLine, type Line } from "./sentences";
 import { stepsSaid } from "./spell-extras";
@@ -269,11 +270,11 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
   const { looks: _l, ...rest } = was?.art ?? {};
   const art = { ...rest, ...(Object.keys(looks).length ? { looks } : {}) };
   const stars = goals.filter((s) => s.r >= 0 && s.r < rows && s.c >= 0 && s.c < cols && !gone.some((x) => x.r === s.r && x.c === s.c));
-  const design = withRules(withSquares<Design>({
+  const design = withRules(refit(withSquares<Design>({
     rows, cols, placements, reserves: { w, b },
     customPieces: [...made.values()].filter((d) => stays(d.id)),
     ...(Object.keys(art).length ? { art } : {}),
-  }, [...gone, ...stars]), rules);
+  }, [...gone, ...stars])), rules);
   const problem = gameProblem(design);
   if (problem) return problem;
   // He may not have noticed that a side has only one.

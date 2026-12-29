@@ -9,6 +9,8 @@ import { juggernautPose } from "./juggernautPose";
 import { ArmorSides, FacingArc, TurnButtons, TurnMark } from "./Facing";
 import { EndTurn, PieceState, PowerSign, PowerSwitch, readyButtons, TurnButton } from "./Power";
 import { GhostMark, MoveMark, PrismMark, ShootMark } from "./MoveMarks";
+import { atEdge, bodyAt, cellsOf, firstOf, inBody } from "@/game/big";
+import { drawnFrom, OnSquare, signedAt } from "./BigGlyph";
 import { juggernautPairs } from "@/game/juggernautPairs";
 import { FILES, findRoyals } from "@/game/board";
 import { facesOf, wayOf, WAYS } from "@/game/facing";
@@ -134,7 +136,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   // The ways the piece in hand can be turned right now, and whether they're on the board to tap.
   const canTurn = useMemo(() => {
     const p = selected && state.board[selected.r]?.[selected.c], ph = state.pendingHand;
-    if (!p || disabled || looking || p.color !== humanColor || p.color !== state.turn || (ph && (ph.r !== selected.r || ph.c !== selected.c))) return [];
+    if (!p || disabled || looking || p.color !== humanColor || p.color !== state.turn || (ph && !inBody(state.board, ph, selected))) return [];
     return rotationsFrom(state, selected).map((m) => m.face!);
   }, [state, selected, disabled, looking, humanColor]);
   const turning = canTurn.length > 0 && (powerOn === TURN || (!!state.pendingHand && state.pendingUse === TURN));
@@ -164,6 +166,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const targetKindBySquare = new Map<string, Marked>(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const walkToo = new Map(selectedTargets.map((t) => [squareKey(t.square), t.walks]));
   const last = state.history[state.history.length - 1];
+  const lastCells = new Set(last?.from && last.cells ? [...last.cells, ...cellsOf(firstOf(last.from, last.piece.part), last.piece.part! >> 2)].map(squareKey) : []);
   const taken = new Set(state.taken?.map((t) => squareKey(t.square)));
 
   // Where a square sits on screen, and how the piece that just moved gets there.
@@ -200,6 +203,20 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     return juggPartnerMap.get(`${selected.r},${selected.c}`) ?? null;
   })();
 
+
+  // ── A piece on two squares or four ──
+  // The square of it that's in hand goes where they tap next, so those squares have the marks. All the
+  // others that it would cover are shaded, and a tap on one of them, such as on an enemy that only its other
+  // half reaches, means the nearest way to get there.
+  const inHand = new Set(selected ? bodyAt(state.board, selected).map(squareKey) : []);
+  const covers = useMemo(() => {
+    const out = new Map<string, Square>();
+    if (!selected || !state.board[selected.r]?.[selected.c]?.part || disabled || looking || powerOn !== null || (usesNow !== null)) return out;
+    const far = (q: Square) => Math.hypot(q.r - selected.r, q.c - selected.c), moves = state.board[selected.r][selected.c]!.color === state.turn ? legalMovesFrom(state, selected).filter((m) => m.cells && m.kind !== "rotate") : [];
+    for (const m of moves.sort((a, b) => far(a.to) - far(b.to))) for (const q of m.cells!) if (!out.has(squareKey(q)) && !inBody(state.board, selected, q)) out.set(squareKey(q), m.to);
+    for (const m of moves) out.set(squareKey(m.to), m.to);
+    return out;
+  }, [state, selected, disabled, looking, powerOn, usesNow]);
 
   // ── Juggernaut multi-cell move preview ─────────────────────────────────
   // When a juggernaut is selected we need to highlight the FULL 2-square
@@ -346,7 +363,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
   const look = (sq: Square) => {
     const p = state.board[sq.r][sq.c];
-    const again = !!selected && ((selected.r === sq.r && selected.c === sq.c) || (selectedPartner?.r === sq.r && selectedPartner.c === sq.c));
+    const again = !!selected && (inHand.has(squareKey(sq)) || (selectedPartner?.r === sq.r && selectedPartner.c === sq.c));
     if (p && !again && (p.color === humanColor || allowEnemyInspect !== false)) {
       setSelected(sq);
       setLooked(p);
@@ -382,9 +399,11 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     }
     if (owesStep) {
       // The turn isn't over, so nothing else can move. Its own square means staying there.
-      const stays = pendingHand.r === sq.r && pendingHand.c === sq.c;
+      const stays = inBody(state.board, pendingHand, sq);
+      // Two squares can be turned round either of them.
+      if (stays && turning && !(selected?.r === sq.r && selected.c === sq.c)) { setSelected(sq); return; }
       const does = usesNow !== null && targetKindBySquare.has(squareKey(sq));
-      if (does ? onMove(pendingHand, squareOf(pendingHand, usesNow!, sq), usesNow!) : (usesNow === null || stays) && onMove(pendingHand, sq)) {
+      if (does ? onMove(pendingHand, squareOf(pendingHand, usesNow!, sq), usesNow!) : (usesNow === null || stays) && onMove(pendingHand, covers.get(squareKey(sq)) ?? (stays ? pendingHand : sq))) {
         setSelected(null);
       } else {
         setSelected({ ...pendingHand });
@@ -407,6 +426,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           if (ok) { setSelected(null); return; }
         }
       }
+      const goes = powerOn === null ? covers.get(squareKey(sq)) : undefined;
+      if (goes && onMove(selected, goes)) { setSelected(null); return; }
       if (selected.r === sq.r && selected.c === sq.c && !(powerOn !== null && targetKindBySquare.has(squareKey(sq)))) {
         setSelected(null);
         return;
@@ -461,9 +482,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           const piece = state.board[r][c];
           const def = piece ? state.registry[piece.id] : undefined;
           // While they pick a move, they see what can't be taken from where.
-          const armor = piece && selected ? armorOf(state, sq) : [];
+          const way = piece ? wayOf(piece, def) : 0, edge = (k: number) => atEdge(state.board, sq, (way + k) % 8);
+          const armor = piece && selected ? armorOf(state, sq).filter((k) => edge(2 * k)) : [];
           const light = (r + c) % 2 === 1;
-          const isSelected = (selected && selected.r === r && selected.c === c) || (selectedPartner && selectedPartner.r === r && selectedPartner.c === c);
+          const isSelected = inHand.has(`${r},${c}`) || (selectedPartner && selectedPartner.r === r && selectedPartner.c === c);
           const juggFoot = juggInfo?.footprint.has(`${r},${c}`) ?? false;
           const juggPath = juggInfo?.tramplePath.has(`${r},${c}`) ?? false;
           const juggTrample = juggInfo?.trampleEnemies.has(`${r},${c}`) ?? false;
@@ -488,12 +510,15 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
           } else if (isEnemyInspect) {
             markerKind = targetKindBySquare.get(`${r},${c}`) ?? null;
           }
+          // An enemy that another square of a big piece would take.
+          const covered = covers.has(`${r},${c}`) && (showHints || isEnemyInspect);
+          if (covered && !markerKind && piece && piece.color !== selectedPieceForInspect?.color) markerKind = "capture";
           // The pending-hand square shows a dedicated "↺ stay" badge below,
           // so suppress the generic move dot the pass move would add
           // on top of the piece itself.
           if (isPendingHandSquare && markerKind === "move") markerKind = null;
 
-          const isLast = last && (last.from && last.from.r === r && last.from.c === c) || (last && last.to.r === r && last.to.c === c);
+          const isLast = last && (last.from && last.from.r === r && last.from.c === c) || (last && last.to.r === r && last.to.c === c) || lastCells.has(`${r},${c}`);
           const isCheck = checkSquares.some((k) => k.r === r && k.c === c);
 
           const showFile = nearest(rowIndices, r, (i) => real(i, c));
@@ -514,7 +539,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               onDragOver={(e) => { if (dragFrom) e.preventDefault(); }}
               onDrop={(e) => {
                 e.preventDefault();
-                if (dragFrom && !disabled) { onMove(dragFrom, sq); setDragFrom(null); setSelected(null); }
+                if (dragFrom && !disabled) { onMove(dragFrom, covers.get(squareKey(sq)) ?? sq); setDragFrom(null); setSelected(null); }
               }}
             >
               {goals.has(`${r},${c}`) && <GoalMark whose={goals.get(`${r},${c}`)!} />}
@@ -539,6 +564,9 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                     background: looking ? undefined : "color-mix(in oklab, var(--color-board-legal) 30%, transparent)",
                     boxShadow: "inset 0 0 0 2px var(--color-board-legal)",
                   }} />
+              )}
+              {covered && !inHand.has(`${r},${c}`) && (
+                <div className="absolute inset-0 pointer-events-none" style={{ background: "color-mix(in oklab, var(--color-board-legal) 24%, transparent)" }} />
               )}
               {isSelected && (
                 <div className="absolute inset-0 pointer-events-none" style={looking ? { boxShadow: "inset 0 0 0 3px var(--color-board-highlight)" } : { background: "var(--color-board-highlight)" }} />
@@ -573,8 +601,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 <span data-label className="absolute top-0.5 left-1 text-[10px] font-semibold opacity-60"
                   style={{ color: light ? "oklch(0.3 0.04 145)" : "oklch(0.92 0.02 85)" }}>{rankLabel}</span>
               )}
-              {markerKind === "move" && <MoveMark kind="move" looking={looking} />}
-              {(markerKind === "attack" || markerKind === "castle") && <MoveMark kind="attack" looking={looking} />}
+              {markerKind === "move" && <MoveMark kind="move" looking={looking} className={inHand.has(`${r},${c}`) ? "z-[14]" : undefined} />}
+              {(markerKind === "attack" || markerKind === "castle") && <MoveMark kind="attack" looking={looking} className={inHand.has(`${r},${c}`) ? "z-[14]" : undefined} />}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
                 <ShootMark
                   hit={markerKind === "rangedCapture"}
@@ -586,10 +614,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
               {markerKind === "capture" && !juggFoot && <MoveMark kind="capture" looking={looking} />}
               {(markerKind === "swap" || markerKind === "power") && <MoveMark kind="swap" />}
               {markerKind === "bring" && <MoveMark kind="bring" />}
-              {armor.length > 0 && <ArmorSides sides={armor} way={wayOf(piece!, def)} turned={turned} />}
-              {piece && facesOf(def) && <FacingArc way={wayOf(piece, def)} turned={turned} inner={armor.includes(0)} />}
+              {armor.length > 0 && <ArmorSides sides={armor} way={way} turned={turned} />}
+              {piece && facesOf(def) && edge(0) && <FacingArc way={way} turned={turned} inner={armor.includes(0)} />}
               {turnBy.has(squareKey(sq)) && <TurnMark way={turnBy.get(squareKey(sq))!} turned={turned} />}
-              {piece && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}
+              {piece && signedAt(piece, turned) && <PowerSign piece={piece} registry={state.registry} gone={(i) => tooLate(state, sq, i)} />}
               {piece && <PieceState piece={piece} />}
               {isDropTarget && (
                 <div className="absolute z-[2] inset-1 rounded-lg pointer-events-none ring-2 ring-dashed"
@@ -622,17 +650,20 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                   // Orphan juggernaut (no partner) — fall through to normal glyph.
                 }
 
-                const motion = fx.motion[squareKey(sq)];
+                // Each square of a big piece can be picked up. All of it is drawn from one of them, and comes
+                // the way the plan has it for any of them.
+                const lead = drawnFrom(piece, turned), moved = piece.part ? bodyAt(state.board, sq).find((q) => fx.motion[squareKey(q)]) ?? sq : sq;
+                const motion = lead ? fx.motion[squareKey(moved)] : undefined;
                 return (
                   <div
                     key={motion ? `anim-${motion.seq}` : undefined}
                     draggable={!disabled && piece.color === state.turn && piece.color === humanColor}
                     onDragStart={() => { setDragFrom(sq); setSelected(sq); }}
                     onDragEnd={() => setDragFrom(null)}
-                    className="relative z-10 flex items-center justify-center w-full h-full"
-                    style={motion && arrive(sq, motion)}
+                    className={`relative ${piece.part && !lead ? "z-[11]" : "z-10"} flex items-center justify-center w-full h-full`}
+                    style={motion && arrive(moved, motion)}
                   >
-                    <PieceGlyph piece={piece} def={def} className="w-[94%] h-[94%]" />
+                    <OnSquare piece={piece} def={def} turned={turned} className="w-[94%] h-[94%]" />
                   </div>
                 );
               })()}

@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { JuggernautGlyph } from "@/components/chess/JuggernautGlyph";
+import { BigGlyph } from "@/components/chess/BigGlyph";
+import { broad, tall } from "@/game/big";
 import type { JuggernautPose } from "@/components/chess/juggernautPose";
 import { PieceGlyph } from "@/components/chess/PieceGlyph";
 import type { Exit } from "@/fx/catalog";
@@ -95,18 +97,19 @@ interface Props {
   place: (s: { r: number; c: number }) => { x: number; y: number };
   registry: GameState["registry"];
   juggernaut: JuggernautPose;
+  turned?: boolean;
 }
 
 /** A captured piece leaving the board. Hidden before and after, like every effect. */
-export function PieceExit({ cue, place, registry, juggernaut }: Props) {
+export function PieceExit({ cue, place, registry, juggernaut, turned }: Props) {
   const { how, piece, ms, delay } = cue;
-  const { x, y } = place(cue.at);
+  const { x, y } = place(cue.at), w = piece.part ? broad(piece.part >> 2) : 1, h = piece.part ? tall(piece.part >> 2) : 1;
   const box: CSSProperties = {
     position: "absolute",
-    left: sq(x - 0.5),
-    top: sq(y - 0.5),
-    width: sq(1),
-    height: sq(1),
+    left: sq(x - w / 2),
+    top: sq(y - h / 2),
+    width: sq(w),
+    height: sq(h),
   };
   const play = (name: string, ease = "linear", time = ms, wait = 0): CSSProperties => ({
     opacity: 0,
@@ -126,7 +129,7 @@ export function PieceExit({ cue, place, registry, juggernaut }: Props) {
 
   const glyph = (
     <div className="flex items-center justify-center" style={FILL}>
-      <PieceGlyph piece={piece} def={registry[piece.id]} className={GLYPH} />
+      {piece.part ? <BigGlyph piece={piece} def={registry[piece.id]} turned={turned} /> : <PieceGlyph piece={piece} def={registry[piece.id]} className={GLYPH} />}
     </div>
   );
   const start = place(cue.from);

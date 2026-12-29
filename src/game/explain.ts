@@ -1,7 +1,7 @@
 /** The rules in plain words, worked out from the pieces themselves. Nobody writes
  *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
 import { compileOption, straightOnly, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
-import { isTrain, sizeOf } from "./big";
+import { isTrain, SIZE_WORDS, sizeOf } from "./big";
 import { facesOf, type Side } from "./facing";
 import { crowned, movesPer } from "./game-rules";
 import { allLegalMoves, isTrebuchet, promotionOptionsFor, takes } from "./moves";
@@ -473,7 +473,7 @@ export const sidesInWords = (sides: readonly Side[]): string => {
 /** How big it is and which way it faces, when that isn't one square and always the other side. */
 export function facingInWords(def: PieceDef): string[] {
   const f = facesOf(def), size = sizeOf(def);
-  const big = size ? [`It stands on ${{ wide: "two squares side by side", long: "two squares in a line", square: "four squares" }[size]}. It takes everything it lands on, and taking any part of it takes all of it.`] : [];
+  const big = size ? [`It stands on ${SIZE_WORDS[size]}. It takes everything it lands on, and taking any part of it takes all of it.`] : [];
   if (isTrain(def)) return [...big, "It goes straight ahead, back or round a corner, like a train. Forward is the way it last moved."];
   if (!f) return big;
   const far = f.by === 2 ? "a quarter of the way round" : f.by === 1 ? "an eighth of the way round" : "any way";

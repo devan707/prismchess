@@ -5,6 +5,7 @@
  */
 import type { SoundName } from "@/audio/sounds";
 import type { GameState, Move, Piece, Square } from "@/game/types";
+import { bodyAt, broad, cellsOf, firstOf, isFirst, tall } from "@/game/big";
 import { matesOf } from "@/game/moves";
 import { isPowerMove } from "@/game/powers";
 import {
@@ -106,6 +107,10 @@ const PACE = 90;
 
 export const squareKey = (s: Square) => `${s.r},${s.c}`;
 const same = (a: Square, b: Square) => a.r === b.r && a.c === b.c;
+/** The middle of some squares, which can lie between two of them. */
+const middle = (all: Square[]): Square => ({ r: (all[0].r + all[all.length - 1].r) / 2, c: (all[0].c + all[all.length - 1].c) / 2 });
+/** Whether a piece that's gone stood on that square. A big one is listed by its middle. */
+const stoodOn = ({ at: q, piece: { part } }: Lost, s: Square) => (part ? Math.abs(s.r - q.r) < tall(part >> 2) / 2 && Math.abs(s.c - q.c) < broad(part >> 2) / 2 : same(q, s));
 const at = (s: GameState, q: Square): Piece | null => s.board[q.r]?.[q.c] ?? null;
 
 /** Null when `next` isn't one move after `prev`: a new game, an undo, a jump in
@@ -133,7 +138,9 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
   let leaving: Exit | undefined;
 
   if (move.kind === "rotate") {
-    plan.motion[squareKey(from)] = { kind: "toss", delay: 0, ms: 260 };
+    // Two squares swing round to where they lie then.
+    const was = middle(bodyAt(prev.board, from)), now = middle(bodyAt(next.board, from));
+    plan.motion[squareKey(from)] = same(was, now) ? { kind: "toss", delay: 0, ms: 260 } : { kind: "slide", from: { r: from.r + was.r - now.r, c: from.c + was.c - now.c }, delay: 0, ms: 260 };
     plan.sounds.push({ name: "move", delay: 120 });
   } else if (move.kind === "powerTake") {
     // A power reaches over anything, so it strikes from above unless the maker gave the piece a shot.
@@ -148,7 +155,7 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     // One shot flies, and everything else it hits goes as it lands.
     const pick = shotFx(def);
     const how = pickOr(FX[pick].exit);
-    const own = lost.filter((l) => same(l.at, to) || (l.also && same(l.also, to)));
+    const own = lost.filter((l) => stoodOn(l, to) || (l.also && same(l.also, to)));
     const lands = attack(plan, pick, from, to, own, how, thud);
     leaving = how;
     for (const l of lost) {
@@ -189,10 +196,10 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     plan.sounds.push({ name: "sparkle", delay: 0 });
   } else if (move.kind === "powerBlast") {
     leaving = pickOr("shatter");
-    const own = lost.filter((l) => same(l.at, from));
+    const own = lost.filter((l) => stoodOn(l, from));
     attack(plan, "explosion", from, from, own, leaving, thud);
     for (const l of lost) {
-      if (same(l.at, from)) continue;
+      if (stoodOn(l, from)) continue;
       plan.cues.push(sprite("explosion", l.at, 90));
       leave(plan, [l], leaving, from, 90 + FX.explosion.hit!.gone);
     }
@@ -224,9 +231,12 @@ export function planMove(prev: GameState, next: GameState, style?: CaptureStyle)
     const { seen = 0, early = 0 } = (chosen && leaving && EXITS[leaving]) || {};
     const wait = lost.length && seen ? Math.max(0, seen + (lands ? 0 : 40) - touch(ms)) : 0;
     const sets = lands + wait;
+    // All of a big piece goes by as much as its middle does.
+    const was = move.cells && middle(cellsOf(firstOf(from, move.piece.part), move.piece.part! >> 2)), now = move.cells && middle(move.cells);
+    const start = was && now ? { r: to.r + was.r - now.r, c: to.c + was.c - now.c } : from;
     plan.motion[squareKey(to)] = FX[pick].leap
-      ? { kind: "leap", from, delay: Math.max(0, lands - 400), ms: 400 }
-      : { kind: "slide", from, delay: sets, ms };
+      ? { kind: "leap", from: start, delay: Math.max(0, lands - 400), ms: 400 }
+      : { kind: "slide", from: start, delay: sets, ms };
     if (!lands) {
       const clear = seen ? wait + touch(ms) - seen + early : touch(ms) - 40;
       leave(plan, lost, leaving, from, clear, true);
@@ -466,8 +476,16 @@ function lostPieces(prev: GameState, next: GameState, move: Move): Lost[] {
       const was = at(prev, sq);
       if (!was) continue;
       const now = at(next, sq);
+      if (was.part) {
+        // All of a big one is one drawing, over the middle of its squares.
+        if (!isFirst(was)) continue;
+        const all = bodyAt(prev.board, sq), still = !move.blown?.some((b) => all.some((q) => same(q, b.square)))
+          && (was.color === mine || (all.every((q) => at(next, q)?.id === was.id && at(next, q)?.part) && !move.cells?.some((c) => all.some((q) => same(q, c)))));
+        if (!still) out.push({ piece: was, at: middle(all) });
+        continue;
+      }
       const hit = move.blown?.some((b) => same(b.square, sq)) || (move.kind !== "powerBlast" && (
-        (!!move.captured && move.kind !== "ep" && same(sq, move.to)) ||
+        (!!move.captured && !move.cells && move.kind !== "ep" && same(sq, move.to)) ||
         (!!move.partnerCaptured && !!move.partnerTo && same(sq, move.partnerTo)) ||
         (was.color !== mine && (!now || (now.id !== was.id && now.color === mine)))));
       if (!hit) continue;

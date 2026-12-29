@@ -1,9 +1,11 @@
 /** Starting points for a player's own game, and changing it one kind of piece at a time. */
 import type { MoveOption, MoveStep, StepDirAbs } from "./customMovement";
+import { cellsOf, partsOf, sizeOf } from "./big";
 import { canCastle } from "./castling";
 import { buildUserPresetPlacements, loadCustomPieces, type UserPreset } from "./design";
 import { BUILTIN_GAMES } from "./library";
 import { buildRegistry, PIECE_LIBRARY } from "./pieces";
+import { refit } from "./placing";
 import { waysToWin } from "./explain";
 import { rulesFor, withRules } from "./game-rules";
 import { STANDARD_ID } from "./standard";
@@ -117,11 +119,12 @@ const ORDER = ["K", "Q", "R", "B", "N", "P"];
 
 /** Every kind of piece in the game, the usual six first. */
 export function slotsOf(design: Design, base: Design): Slot[] {
-  const before = squares(base);
+  const before = squares(base), parts = partsOf(design, buildRegistry(design.customPieces));
   const found = new Map<PieceId, { w: number; b: number; was: Set<PieceId> }>();
   for (const p of design.placements) {
     const s = found.get(p.pieceId) ?? { w: 0, b: 0, was: new Set<PieceId>() };
-    s[p.color]++;
+    // One on several squares is one.
+    if (!((parts.get(at(p.r, p.c)) ?? 0) & 3)) s[p.color]++;
     const old = before.get(at(p.r, p.c));
     if (old && old !== p.pieceId) s.was.add(old);
     found.set(p.pieceId, s);
@@ -137,18 +140,42 @@ export function slotsOf(design: Design, base: Design): Slot[] {
     .map(({ place: _place, ...s }) => s);
 }
 
-/** Every `from` on the board, both sides, becomes `to`. */
-export function swapPiece(design: Design, from: PieceId, to: PieceDef): Design {
-  const custom = !PIECE_LIBRARY[to.id];
-  return {
+/** Every `from` on the board, both sides, becomes `to`. With `base`, what a big piece stood on in the
+ *  template comes back once something smaller stands there. */
+export function swapPiece(design: Design, from: PieceId, to: PieceDef, base?: Design): Design {
+  const custom = !PIECE_LIBRARY[to.id], parts = partsOf(design, buildRegistry(design.customPieces)), before = base ? squares(base) : new Map<string, PieceId>();
+  // Each big piece leaves one square to the new one: where the same piece of the template stood, for all of them.
+  const its = design.placements.filter((p) => p.pieceId === from).sort((a, b) => a.r - b.r || a.c - b.c), first = its.find((p) => parts.has(at(p.r, p.c)));
+  const home = first && before.get(at(first.r, first.c)), stays = new Set<string>();
+  for (const p of its) {
+    const part = parts.get(at(p.r, p.c));
+    if (!part || part & 3) continue;
+    const all = cellsOf(p, part >> 2), q = all.find((x) => before.get(at(x.r, x.c)) === home) ?? p;
+    for (const x of all) if (x !== q) stays.add(at(x.r, x.c));
+  }
+  const back = new Set<PieceId>();
+  const placements = design.placements.flatMap((p) => {
+    if (p.pieceId !== from) return [p];
+    const old = before.get(at(p.r, p.c));
+    if (!stays.has(at(p.r, p.c))) return [{ ...p, pieceId: sizeOf(to) ? NEW : to.id }];
+    if (old) back.add(old);
+    return old ? [{ ...p, pieceId: old }] : [];
+  });
+  const next: Design = {
     ...withRules(design, rulesFor(design.rules, from, [to.id])),
-    placements: design.placements.map((p) => (p.pieceId === from ? { ...p, pieceId: to.id } : p)),
+    placements,
     customPieces: [
       ...design.customPieces.filter((p) => p.id !== from && p.id !== to.id),
+      ...(base?.customPieces ?? []).filter((p) => back.has(p.id) && !design.customPieces.some((x) => x.id === p.id)),
       ...(custom ? [to] : []),
     ],
   };
+  if (!sizeOf(to)) return next;
+  // The new ones grow, and those that were there already stay as they are.
+  const grown = refit({ ...next, customPieces: [...next.customPieces, { ...to, id: NEW }] }, [...next.customPieces, { ...to, id: NEW, size: undefined }]);
+  return { ...grown, placements: grown.placements.map((p) => (p.pieceId === NEW ? { ...p, pieceId: to.id } : p)), customPieces: next.customPieces };
 }
+const NEW = "u:new";
 
 /** The template's own pieces, back on the squares where `id` stands in for them. */
 export function putBack(design: Design, id: PieceId, base: Design): Design {

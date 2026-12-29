@@ -1,6 +1,7 @@
 import { buildDefaultDesign, loadUserPresets } from "@/game/design";
 import type { GameTutorial } from "@/game/tutorials";
 import type { Design, PieceDef } from "@/game/types";
+import { refit } from "@/game/placing";
 import { findTemplate } from "@/game/templates";
 import { saveDraft } from "@/lib/make-draft";
 
@@ -58,7 +59,7 @@ export function unfinishedWork(): SandboxWork | null {
 export function addPieceToWork(def: PieceDef, fresh: boolean) {
   const open = fresh ? unfinishedWork() : loadWork();
   const w: SandboxWork = open ?? { name: "", description: "", design: buildDefaultDesign(8, 8, "classic") };
-  saveWork({ ...w, unsaved: !!open, design: { ...w.design, customPieces: [...w.design.customPieces.filter((p) => p.id !== def.id), def] } });
+  saveWork({ ...w, unsaved: !!open, design: refit({ ...w.design, customPieces: [...w.design.customPieces.filter((p) => p.id !== def.id), def] }, w.design.customPieces) });
   try { sessionStorage.setItem(JUST_MADE, def.id); } catch { /* it's in the list all the same */ }
 }
 const JUST_MADE = "designer:just-made";

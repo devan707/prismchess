@@ -24,9 +24,11 @@ import type { Board, MovementSpec, Offset, Piece, PieceDef, Square } from "./typ
  */
 export type Size = "wide" | "long" | "square";
 export const SIZES: Size[] = ["wide", "long", "square"];
+export const SIZE_WORDS: Record<Size, string> = { wide: "two squares side by side", long: "two squares in a line", square: "four squares" };
 
+/** Nothing for one square, and a king always stands on one. */
 export const sizeOf = (def: PieceDef | undefined): Size | undefined =>
-  def?.size && def.facesForward && !def.special && SIZES.includes(def.size) ? def.size : undefined;
+  def?.size && def.facesForward && !def.special && !def.royal && SIZES.includes(def.size) ? def.size : undefined;
 /** How many squares a piece of this kind covers. */
 export const squaresOf = (def: PieceDef | undefined): number => ({ wide: 2, long: 2, square: 4, "": 1 })[sizeOf(def) ?? ""];
 /** Follows like a train. */
@@ -65,6 +67,11 @@ export function eachOnce<T extends { square: Square; piece: Piece }>(all: T[]): 
 }
 export const inBody = (board: Board, at: Square, sq: Square): boolean => bodyAt(board, at).some((q) => q.r === sq.r && q.c === sq.c);
 
+/** Whether a square of a body is one of those farthest out that way. */
+export function atEdge(board: Board, sq: Square, way: number): boolean {
+  return bodyAt(board, sq).every((q) => aheadBy(way, q.r - sq.r, q.c - sq.c) <= 0);
+}
+
 /** Tells the squares of big pieces apart on a board that is only filled with kinds of pieces, as a game starts.
  *  They stand whole and face the other side there, so from the first row on, the first square that belongs
  *  to nobody yet is the first one of its piece. One that isn't whole is left out. */
@@ -80,6 +87,17 @@ export function joinBodies(board: Board, registry: Record<string, PieceDef>): vo
         else if (!i) board[r][c] = null;
       });
     }
+}
+
+/** Which square of its piece each placement is, by "r,c", for the big ones that stand whole on this design. */
+export function partsOf(d: { rows: number; cols: number; placements?: { r: number; c: number; pieceId: string; color: "w" | "b" }[] }, registry: Record<string, PieceDef>): Map<string, number> {
+  const out = new Map<string, number>(), big = (d.placements ?? []).filter((p) => sizeOf(registry[p.pieceId]) && p.r >= 0 && p.c >= 0 && p.r < d.rows && p.c < d.cols);
+  if (!big.length) return out;
+  const board: Board = Array.from({ length: d.rows }, () => Array(d.cols).fill(null));
+  for (const p of big) board[p.r][p.c] = { id: p.pieceId, color: p.color };
+  joinBodies(board, registry);
+  board.forEach((row, r) => row.forEach((p, c) => { if (p?.part) out.set(`${r},${c}`, p.part); }));
+  return out;
 }
 
 /** The squares beside a body, by their place as the piece sees them: left, right, behind, ahead, then the
