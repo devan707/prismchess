@@ -9,7 +9,7 @@ const q = new URLSearchParams(location.search);
 document.documentElement.className = q.has("light") ? "light" : "dark";
 const names = q.get("n")?.split(",");
 const rows = (names ? names.map((n) => pieces.find((p) => p.name === n)!) : pieces).map((p, i) => ({
-  id: `${i}`, slug: `p${i}`, name: p.name, description: p.description, def: p.def, image_url: p.pic ? `/pics/${p.pic}.png` : null,
+  id: `${i}`, slug: `p${i}`, name: p.name, description: p.description, def: p.def, image_url: p.pic ? `/api/public/piece-img/00000000-0000-0000-0000-000000000000/${p.pic}.png` : null,
   author: { username: "maker", display_name: "A player" }, like_count: 2, comment_count: 1, play_count: 14, rating_count: 0, rating_sum: 0, comments_off: false,
 })) as any[];
 const staff = q.has("staff") ? <button className="h-9 w-9">⋮</button> : undefined;

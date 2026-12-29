@@ -3,9 +3,9 @@
 P=$PWD; OUT=$P/look-test; mkdir -p $OUT /tmp/t; export OUT
 curl -sL https://github.com/devan707/prismchess/archive/refs/heads/look-kit.tar.gz | tar xz -C /tmp/t
 curl -sL https://github.com/devan707/prismchess/archive/210da80d.tar.gz | tar xz -C /tmp/t
-N=/tmp/t/prismchess-look-kit; O=$(ls -d /tmp/t/prismchess-210da80d*); mkdir -p $N/look/public/pics
-while read -r n u; do [ -n "$u" ] && curl -sL "$u" -o $N/look/public/pics/$n.png; done < "${1:-/dev/null}"
-ls -la $N/look/public/pics > $OUT/pics.log
+N=/tmp/t/prismchess-look-kit; O=$(ls -d /tmp/t/prismchess-210da80d*); mkdir -p $N/look/public/api/public/piece-img/00000000-0000-0000-0000-000000000000
+while read -r n u; do [ -n "$u" ] && curl -sL "$u" -o $N/look/public/api/public/piece-img/00000000-0000-0000-0000-000000000000/$n.png; done < "${1:-/dev/null}"
+ls -la $N/look/public/api/public/piece-img/00000000-0000-0000-0000-000000000000 > $OUT/pics.log
 rm -rf $O/look; cp -r $N/look $O/look; for d in $N $O; do ln -sfn $P/node_modules $d/node_modules; done
 cd $N; (node_modules/.bin/tsc --noEmit > $OUT/tsc.log 2>&1; echo "tsc exit $?" >> $OUT/tsc.log) & T=$!
 (cd $O/look && PORT=5201 ../node_modules/.bin/vite --config vite.config.mjs > $OUT/vite-old.log 2>&1) & A=$!

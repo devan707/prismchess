@@ -2,7 +2,7 @@ import asyncio, os
 from urllib.parse import quote
 from playwright.async_api import async_playwright
 OUT = os.environ["OUT"]
-FEW = quote("Catapult,Wheel,Twin Engine,Archer,Unstoppable Pawn,Twisted Ring,Anvil,Dragon")
+FEW = quote("Wheel,Catapult,Twin Engine,Unstoppable Pawn,Dragon,Uragaan,Nosoi,Twisted Ring")
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -20,10 +20,7 @@ async def main():
             await shot(f"{who}-post-dark", port, f"post&n={FEW}", 390)
             await shot(f"{who}-wide-dark", port, "a", 1200, 900, scale=1.5)
         await shot("new-phone-light", 5202, f"light&n={FEW}", 390, full=True)
-        await shot("new-staff-dark", 5202, f"staff&n={FEW}", 390)
-        await shot("new-small-dark", 5202, f"n={FEW}", 320)
         await shot("new-tablet-light", 5202, "light", 700, 1000)
-        await shot("new-staff-wide", 5202, "staff", 1200, 600, scale=1.5)
-        await shot("new-all-dark", 5202, "a", 1200, 900, full=True, scale=1.5)
+        await shot("new-far-dark", 5202, "n="+quote("Trebuchet,Dragon,True Fatalis,Fatalis,sniper,Priest,Shapeshifter,Medusa"), 1200, 700, scale=2)
         await b.close()
 asyncio.run(main())
