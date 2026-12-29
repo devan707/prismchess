@@ -1,7 +1,9 @@
 /** The rules in plain words, worked out from the pieces themselves. Nobody writes
  *  these lines, so they can't be wrong or out of date, and every player's piece has them. */
 import { compileOption, type MoveOption, type StepDirAbs, type StepDirRel } from "./customMovement";
-import { isTrebuchet, promotionOptionsFor } from "./moves";
+import { crowned, movesPer } from "./game-rules";
+import { allLegalMoves, isTrebuchet, promotionOptionsFor, takes } from "./moves";
+import { isShaped } from "./squares";
 import { buildRegistry, nameOfPiece, PIECE_LIBRARY, PIECE_LINES } from "./pieces";
 import { abilitiesOf, goesOn, MAX_RANGE, isAction, isSteady, picksPieces, picksReach, POWERS, REACHES, SELF, TOOK, type Action, type Power } from "./powers";
 import type { Design, GameState, Hop, MovementSpec, Offset, PieceDef, PieceId } from "./types";
@@ -464,17 +466,61 @@ export const startingIds = (d: Design): PieceId[] => [...new Set([
 /** Pawns, Snowmen. */
 const many = (name: string) => (/man$/i.test(name) ? name.replace(/an$/, "en") : `${name}s`);
 
+const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+/** How a game is won, whose move it is and what taking does, where that isn't always the same. */
+export function waysToWin(design: Design, all: Record<PieceId, PieceDef> = buildRegistry(design.customPieces)): string[] {
+  const rules = design.rules ?? {}, registry = crowned(all, design.rules);
+  const name = (id: PieceId) => registry[id]?.name ?? id;
+  const kings = (c: "w" | "b") => design.placements.filter((p) => p.color === c && registry[p.pieceId]?.royal).map((p) => p.pieceId);
+  const w = kings("w"), b = kings("b"), out: string[] = [];
+  const his = (ids: PieceId[]) => (ids.length === 1 ? name(ids[0]) : "king");
+  const same = [...w].sort().join() === [...b].sort().join();
+  const trap = rules.open ? (x: string) => `Take ${x}, and you win. There's no check: nobody warns you.` : (x: string) => `Trap ${x} so it can't get away, and you win. That's checkmate.`;
+  if (rules.lose) out.push("The first side with no pieces left wins. So give yours away.");
+  if (w.length && b.length) {
+    if (!same) out.push(`White's king is the ${list([...new Set(w)].map(name), "or")}. Black's is the ${list([...new Set(b)].map(name), "or")}.`);
+    out.push(trap(`the other side's ${same ? his(w) : "king"}`));
+    if (w.length > 1 || b.length > 1) out.push(rules.open ? "A side with more than one king goes on until the last one is taken." : "A side with more than one king has to keep all of them safe.");
+  } else if (!rules.lose) {
+    if (!w.length && !b.length) out.push("There are no kings. Take everything the other side has, and you win.");
+    else {
+      const [none, has, ids] = w.length ? ["Black", "White", w] : ["White", "Black", b];
+      out.push(trap(`${has}'s ${his(ids)}`), `${none} has no king. ${has} wins by taking all of ${none}'s pieces.`);
+    }
+  }
+  const { goal } = rules;
+  if (goal) {
+    const who = goal.who === "king" ? "your king" : goal.who === "any" ? "any of your pieces" : `your ${name(goal.who)}`;
+    out.push(`You also win when you get ${who} to ${goal.where === "far" ? "the far side of the board" : goal.where === "middle" ? "the middle of the board" : "a marked square"}.`);
+  }
+  if (rules.checks && !rules.open) out.push(`You also win when you give check ${times(rules.checks)}.`);
+  out.push(rules.stuck ? `If you can't move at all, you ${rules.stuck === "wins" ? "win" : "lose"}.` : w.length || b.length ? "If you can't move at all and your king isn't attacked, the game is a draw." : "If you can't move at all, the game is a draw.");
+  if (rules.turns) {
+    const { w: x, b: y, first } = rules.turns, n = (k: number) => (k === 1 ? "1 move" : `${k} moves`);
+    out.push(`${x === y ? `Each side makes ${n(x)} in a turn.` : `White makes ${n(x)} in a turn, and Black makes ${n(y)}.`}${first && first < x ? ` White's very first turn is ${n(first)}.` : ""}${rules.open ? "" : " Giving check ends the turn."}`);
+  }
+  if (rules.mustTake) out.push("If you can take something, you have to.");
+  if (rules.keep) out.push("What you take is yours. Put it down on an empty square later, in place of a move.");
+  if (rules.blast) out.push(`Whatever is taken blows up, with the piece that took it and everything around it.${rules.open ? "" : " Kings are safe from it."}`);
+  return out;
+}
+
+/** What to add to "Your move" in a game like that: moves left in this turn, or having to take. */
+export function moveNote(state: GameState): string {
+  const { rules, left } = state;
+  const turn = rules?.turns && left && movesPer(rules, state.turn) > 1 ? (left === 1 ? ", the last of this turn" : `, ${left} left this turn`) : "";
+  return turn + (rules?.mustTake && !state.pendingHand && allLegalMoves(state).some(takes) ? (turn ? ". You have to take" : ", and you have to take") : "");
+}
+/** What stands beside a player's name in a game that counts checks. */
+export const checksNote = (state: GameState, color: "w" | "b"): string | undefined =>
+  state.rules?.checks && state.checks ? `${state.checks[color]} of ${state.rules.checks} checks` : undefined;
+
 /** The rules of a whole game that a new player would ask about. */
 export function rulesInWords(design: Design): string[] {
   const registry = buildRegistry(design.customPieces);
   const name = (id: PieceId) => registry[id]?.name ?? id;
-  const royal = (c: "w" | "b") => design.placements.find((p) => p.color === c && registry[p.pieceId]?.royal)?.pieceId;
-  const [w, b] = [royal("w"), royal("b")];
-  const out: string[] = [];
-  if (w && w === b) out.push(`Trap the other side's ${name(w)} so it can't get away, and you win. That's checkmate.`);
-  else if (w && b) out.push(`White's king is the ${name(w)}. Black's is the ${name(b)}. Trap the other side's so it can't get away, and you win. That's checkmate.`);
-  out.push("If you can't move at all and your king isn't attacked, the game is a draw.");
-  if (design.squares?.length) out.push("Some squares are cut out of this board. No piece can stand there. A piece that slides stops at the gap, and a piece that jumps goes over it.");
+  const out: string[] = waysToWin(design, registry);
+  if (isShaped(design)) out.push("Some squares are cut out of this board. No piece can stand there. A piece that slides stops at the gap, and a piece that jumps goes over it.");
   const jugg = canCastleJuggernaut(design);
   if (canCastle(design)) out.push("You can castle, as in normal chess.");
   else if (!jugg && design.placements.some((p) => p.pieceId === "K")) out.push("There's no castling in this game.");
@@ -484,7 +530,7 @@ export function rulesInWords(design: Design): string[] {
     .sort((a, b) => +(b === "P") - +(a === "P"));
   if (pawns.length) {
     const into = promotionOptionsFor({ registry, startingPieceIds: startingIds(design) }).map(name);
-    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach ${design.squares?.length ? "the last square ahead of them" : "the far end"} turn into another piece: ${list(into)}.`);
+    if (into.length) out.push(`${list(pawns.map((id) => many(name(id))), "and")} that reach ${isShaped(design) ? "the last square ahead of them" : "the far end"} turn into another piece: ${list(into)}.`);
   }
   for (const id of new Set([...Object.keys(design.reserves?.w ?? {}), ...Object.keys(design.reserves?.b ?? {})])) {
     const [w, b] = [design.reserves.w?.[id] ?? 0, design.reserves.b?.[id] ?? 0];

@@ -365,6 +365,8 @@ function randomDesign(): Design {
   };
   const pool = [
     ...ALL_BUILTIN_IDS.filter((x) => !["K", "G", "L"].includes(x)),
+    // Now and then a side has more than one king.
+    ...(rnd() < 0.2 ? ["K", "K", "G", "K"] : []),
     ...TEST_PIECES.map((p) => p.id),
     ...(built ? [...STRUCTURES, ...STRUCTURES].map((p) => p.id) : []),
   ];

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { PieceById } from "@/components/chess/PieceGlyph";
 import { DesignerBoard } from "@/components/designer/DesignerBoard";
@@ -9,13 +9,15 @@ import { ShareGame } from "@/components/designer/ShareGame";
 import { noteShared } from "@/game/library";
 import { noteAnswer, shareNext } from "@/lib/share-ask";
 import { GONE_LINE, SHARED_COPY_GONE, useKeepGame } from "@/components/designer/useKeepGame";
-import { ChevronDown, Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
+import { Hammer, Play, RotateCcw, Save, Share2 } from "@/components/icons";
 import { BoardBeside } from "@/components/looks/BoardBeside";
 import { CaptureStylePicker } from "@/components/fx/CaptureStylePicker";
 import { exitName } from "@/fx/catalog";
 import { tidyArt } from "@/components/looks/LooksPanel";
 import { BoardPicker, SetPicker } from "@/components/looks/SetPicker";
 import { useGameWizard } from "@/components/make/GameWizard";
+import { Fold } from "@/components/make/Fold";
+import { GameRules } from "@/components/make/GameRules";
 import { PieceSheet } from "@/components/make/PieceSheet";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { Speech, WizardLine } from "@/components/pieces/maker/Wizard";
@@ -24,13 +26,14 @@ import { gamePost } from "@/lib/post";
 import { openShare } from "@/lib/social-store";
 import { ask } from "@/components/ui/ask";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { loadUserPresets, saveCurrentMeta, saveDesign, validateDesign } from "@/game/design";
 import { gameAnswered } from "@/game/game-talk";
 import { gameProblem } from "@/game/game-wish";
 import { buildRegistry } from "@/game/pieces";
+import { mirrorSquare } from "@/game/placing";
+import { markGoals } from "@/game/squares";
 import { STANDARD_ID } from "@/game/standard";
 import {
   describeGame, findTemplate, isOwn, keepOwn, lostCastling, onlyUsedLooks, ownBase, putBack, slotsOf, swapPiece, type Slot, type Template,
@@ -107,6 +110,8 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const latest = useRef(first);
   const [open, setOpen] = useState<PieceId | null>(piece ?? null);
   const [sharing, setSharing] = useState(false);
+  // While it's on, a tap on the board marks a square to get to.
+  const [marking, setMarking] = useState(false);
   const [busy, setBusy] = useState(false);
   const keep = useKeepGame();
 
@@ -311,10 +316,16 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
               design={design}
               registry={registry}
               selectedSquare={null}
+              onMark={marking ? (cells, on) => setDesign(markGoals(design, [...cells, ...cells.map((s) => mirrorSquare(s, design.rows, design.cols))], on)) : undefined}
               onSelectSquare={(sq) => setOpen(design.placements.find((p) => p.r === sq?.r && p.c === sq?.c)?.pieceId ?? null)}
             /></div>
           }
-          note={problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
+          note={marking ? (
+            <div role="status" className="flex items-center justify-between gap-2 text-sm">
+              <span>Tap the squares to get to. Tap one again to take its star off.</span>
+              <Button className="min-h-11" onClick={() => setMarking(false)}>Done</Button>
+            </div>
+          ) : problem ? <p className="text-center text-xs text-destructive">{problem}</p> : undefined}
         >
           <div ref={top} inert={wizard.busy || undefined} className="scroll-mt-[55svh] space-y-6 beside:scroll-mt-20">
             {(draft.said || wizard.busy || draft.wizard) && (
@@ -334,6 +345,11 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
                 {slots.map((s) => <PieceTile key={s.id} slot={s} changed={s.was.length > 0 || !!design.art?.looks?.[s.id]} onClick={() => setOpen(s.id)} />)}
               </div>
               {noCastling && <p className="px-1 text-sm text-muted-foreground">No castling in this one. It needs the normal King and Rook.</p>}
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="title-section">How it's played</h2>
+              <GameRules design={design} onDesign={setDesign} marking={{ on: marking, set: setMarking }} />
             </section>
 
             <Looks art={design.art ?? {}} onArt={setArt} />
@@ -438,18 +454,5 @@ function Looks({ art, onArt }: { art: VariantArt; onArt: (art: VariantArt) => vo
         <CaptureStylePicker value={art.capture} onChange={(capture) => onArt({ ...art, capture })} />
       </Fold>
     </section>
-  );
-}
-
-function Fold({ name, now, children }: { name: string; now?: string; children: ReactNode }) {
-  return (
-    <Collapsible className="rounded-md border">
-      <CollapsibleTrigger className="group flex min-h-12 w-full cursor-pointer items-center gap-2 px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="flex-1 font-semibold">{name}</span>
-        <span className="text-sm text-muted-foreground">{now}</span>
-        <ChevronDown aria-hidden className="h-4 w-4 transition group-data-[state=open]:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="p-3 pt-0">{children}</CollapsibleContent>
-    </Collapsible>
   );
 }

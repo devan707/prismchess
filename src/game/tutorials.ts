@@ -1,3 +1,4 @@
+import { isShaped } from "./squares";
 import type { Design, PieceDef, PieceId } from "./types";
 import { aBoard, pieceLines, rulesInWords, startingIds } from "./explain";
 import { PIECE_LIBRARY, STANDARD_PIECE_IDS } from "./pieces";
@@ -38,7 +39,7 @@ export function buildBaseTutorial(opts: { name: string; description: string; des
     },
     {
       title: "The board",
-      body: `You play on ${aBoard(design.rows, design.cols)}${design.squares?.length ? " with squares cut out. Sliding pieces stop at a gap, and jumping pieces go over it" : ""}. Each side starts with ${Math.floor(design.placements.length / 2)} pieces, and White moves first.${special.length ? "" : " Every piece moves as in normal chess."}`,
+      body: `You play on ${aBoard(design.rows, design.cols)}${isShaped(design) ? " with squares cut out. Sliding pieces stop at a gap, and jumping pieces go over it" : ""}. Each side starts with ${Math.floor(design.placements.length / 2)} pieces, and White moves first.${special.length ? "" : " Every piece moves as in normal chess."}`,
     },
     ...special.map(pieceSlide),
     {

@@ -1,3 +1,5 @@
+import { GoalMark } from "@/components/chess/GoalMark";
+import { goalMarks, goalsFor } from "@/game/game-rules";
 import { useMemo, useState, type CSSProperties } from "react";
 import type { Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
@@ -10,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { PieceInfoView } from "@/components/pieces/PieceInfoView";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { edgeStyle, gapStyle, squareStyle, useLooks, VariantLooks } from "@/looks/context";
-import { goneAt } from "@/game/squares";
+import { goneAt, isShaped, bareBoard } from "@/game/squares";
 
 interface Props {
   design: Design;
@@ -70,7 +72,9 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
   const rows = design.rows;
   const cols = design.cols;
   const gone = goneAt(design);
-  const shaped = !!design.squares?.length;
+  const shaped = isShaped(design);
+  const bare = bareBoard(design);
+  const goals = goalMarks(design.rules?.goal && { w: goalsFor(design, bare, "w"), b: goalsFor(design, bare, "b") }, design.rules);
   const real = (r: number, c: number) => r >= 0 && r < rows && c >= 0 && c < cols && !gone(r, c);
   const juggPairs = juggernautPairs(rows, cols, (r, c) => {
     const cell = byCell.get(`${r},${c}`);
@@ -108,6 +112,7 @@ function Preview({ design, maxBoardPx = 320, large }: Props) {
                   style={{ ...squareStyle(theme, !dark), ...(shaped ? edgeStyle(r, c, real) : null) }}
                   className={`relative flex items-center justify-center ${clickable ? "cursor-pointer hover:ring-2 hover:ring-primary/60 hover:ring-inset transition-shadow" : "cursor-default"} disabled:cursor-default`}
                 >
+                  {goals.has(`${r},${c}`) && <GoalMark whose={goals.get(`${r},${c}`)!} />}
                   {cell && twin && (twin.r < r || twin.c > c) && (
                     <JuggernautGlyph color={cell.color} {...juggernautPose(rows, cols, cell.color)} />
                   )}

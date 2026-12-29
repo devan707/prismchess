@@ -2,7 +2,7 @@
  * Boards that aren't a full rectangle. A design lists only the squares that aren't plain ones, so
  * every board made before this has no list at all and plays as it always did.
  */
-import type { Design, Square, SquareRule } from "./types";
+import type { Color, Design, Square, SquareRule } from "./types";
 import { emptyBoard } from "./board";
 
 /** The most squares a board can have each way. Online games and the computer player go this far too. */
@@ -16,9 +16,21 @@ const at = (r: number, c: number) => `${r},${c}`;
 
 export const goneSquares = (d: Pick<Design, "squares">): Square[] => (d.squares ?? []).filter((s) => s.is === "gone");
 
+/** Whether anything was cut out of the board at all. */
+export const isShaped = (d: Pick<Design, "squares">): boolean => !!d.squares?.some((s) => s.is === "gone");
+/** The squares its maker marked as the ones to get to. */
+export const goalSquares = (d: Pick<Design, "squares">): SquareRule[] => (d.squares ?? []).filter((s) => s.is === "goal");
+
+/** Marks squares as the ones to get to, for one side or both, or takes the mark off. */
+export function markGoals(d: Design, cells: Square[], on: boolean, only?: Color): Design {
+  const hit = (s: Square) => cells.some((x) => x.r === s.r && x.c === s.c);
+  const gone = goneAt(d), rest = (d.squares ?? []).filter((s) => s.is === "gone" || !hit(s));
+  return withSquares(d, on ? [...rest, ...cells.filter((s) => !gone(s.r, s.c)).map(({ r, c }) => ({ r, c, is: "goal" as const, ...(only ? { for: only } : {}) }))] : rest);
+}
+
 /** Answers whether a square was cut out of the board. */
 export function goneAt(d: Pick<Design, "squares">): (r: number, c: number) => boolean {
-  if (!d.squares?.length) return () => false;
+  if (!isShaped(d)) return () => false;
   const gone = new Set(goneSquares(d).map((s) => at(s.r, s.c)));
   return (r, c) => gone.has(at(r, c));
 }
@@ -51,7 +63,7 @@ export function squaresProblem(d: Partial<Design>): string | null {
   const { squares } = d;
   if (squares === undefined || squares === null) return null;
   const fine = Array.isArray(squares) && squares.length < d.rows! * d.cols! && squares.every((s) =>
-    s && s.is === "gone" && Number.isInteger(s.r) && Number.isInteger(s.c) && s.r >= 0 && s.r < d.rows! && s.c >= 0 && s.c < d.cols!);
+    s && (s.is === "gone" || (s.is === "goal" && (s.for === undefined || s.for === "w" || s.for === "b"))) && Number.isInteger(s.r) && Number.isInteger(s.c) && s.r >= 0 && s.r < d.rows! && s.c >= 0 && s.c < d.cols!);
   return fine ? null : "This board's shape can't be read.";
 }
 

@@ -97,7 +97,7 @@ export function useMoveFx(state: GameState, quiet = false, style?: CaptureStyle)
       last = s.delay;
     }
     const st = gameStatus(now.state);
-    if (st.kind === "checkmate" || st.kind === "royal-loss") sfx.play("checkmate", last + 180);
+    if ("winner" in st) sfx.play("checkmate", last + 180);
     else if (st.kind === "playing" && st.check) sfx.play("check", last + 180);
   }, [quiet, now]);
 

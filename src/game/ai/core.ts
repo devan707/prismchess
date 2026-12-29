@@ -1407,7 +1407,7 @@ export class Position {
     if (kind === K_SHADOW || kind === K_TWIN) {
       const from = mvFrom(m), to = mvTo(m), p = this.mirror(from), q = this.mirror(to);
       if (to !== p) give(this.bd[to]);
-      if (q !== from) give(this.bd[q]);
+      if (q !== from && q !== to) give(this.bd[q]);
     } else give(this.victim(m));
   }
   /** Deep in the question whether there's any move at all, nobody asks it again. */

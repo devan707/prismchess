@@ -1,6 +1,6 @@
 import type { Color, Design, PieceDef } from "@/game/types";
 import { buildRegistry } from "@/game/pieces";
-import { goneAt } from "@/game/squares";
+import { goneAt, isShaped } from "@/game/squares";
 import type { Drawing } from "@/looks/resolve";
 import type { SideFinish, VariantArt } from "@/looks/types";
 
@@ -349,7 +349,7 @@ async function drawBoard(p: Pack, cv: Canvas, design: Design, x: number, y: numb
   const ox = x + ((box - bw) >> 1), oy = y + ((box - bh) >> 1);
   const gone = goneAt(design);
   // The pale edge goes around each square, so it follows a board with squares cut out.
-  if (!design.squares?.length) cv.fill(ox - 5, oy - 5, bw + 10, bh + 10, PAPER);
+  if (!isShaped(design)) cv.fill(ox - 5, oy - 5, bw + 10, bh + 10, PAPER);
   else for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (!gone(r, c)) cv.fill(ox + c * cell - 5, oy + (rows - 1 - r) * cell - 5, cell + 10, cell + 10, PAPER);
   const square = await squares(p, kit, design.art, cell);
   // White at the bottom, like the board looks to the player who opens it.

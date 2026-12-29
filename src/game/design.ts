@@ -1,8 +1,9 @@
+import { counts, crowned } from "./game-rules";
 import type { ChessSetup } from "@/lib/chess-setup";
 import type { Design, PieceDef, PieceId, Placement, Reserves } from "./types";
 import { PIECE_LIBRARY } from "./pieces";
 import { onFarSide } from "./board";
-import { bareBoard } from "./squares";
+import { bareBoard, isShaped, goalSquares } from "./squares";
 
 const STORAGE_KEY = "designer:current";
 const CUSTOM_PIECES_KEY = "designer:customPieces";
@@ -406,17 +407,23 @@ export function placeJuggernautPair(
 
 /** Validate a design before play. Returns error string or null. */
 export function validateDesign(d: Design, registry: Record<PieceId, PieceDef>): string | null {
-  const royals = { w: 0, b: 0 };
-  for (const p of d.placements) {
-    if (registry[p.pieceId]?.royal) royals[p.color]++;
+  const pieces = crowned(registry, d.rules), rules = d.rules ?? {};
+  for (const [color, who] of [["w", "White"], ["b", "Black"]] as const) {
+    const its = d.placements.filter((p) => p.color === color);
+    if (its.some((p) => pieces[p.pieceId]?.royal)) continue;
+    if (!rules.royals) return `${who} has no king. Add one, or pick another way to win.`;
+    if (!its.some((p) => counts(pieces[p.pieceId])) && !Object.entries(d.reserves?.[color] ?? {}).some(([id, n]) => n > 0 && counts(pieces[id]))) return `${who} has no pieces to play with.`;
   }
-  if (royals.w !== 1) return "White must have exactly one royal piece (King).";
-  if (royals.b !== 1) return "Black must have exactly one royal piece (King).";
+  if (rules.goal) {
+    if (rules.goal.where === "marked" && !(["w", "b"] as const).some((c) => goalSquares(d).some((s) => !s.for || s.for === c))) return "Mark the squares to get to on the board first.";
+    const { who } = rules.goal;
+    if (who !== "king" && who !== "any" && !d.placements.some((p) => p.pieceId === who) && !(["w", "b"] as const).some((c) => (d.reserves?.[c]?.[who] ?? 0) > 0)) return `There's no ${registry[who]?.name ?? "piece like that"} on the board to get there.`;
+  }
   const bare = bareBoard(d);
   for (const p of d.placements) {
     const def = registry[p.pieceId];
     if (def?.special === "pawn" || def?.special === "shapeshifter") {
-      if (onFarSide(bare, p, p.color)) return d.squares?.length ? "A pawn can't start on the last square ahead of it." : "A pawn cannot start on its promotion line.";
+      if (onFarSide(bare, p, p.color)) return isShaped(d) ? "A pawn can't start on the last square ahead of it." : "A pawn cannot start on its promotion line.";
     }
   }
   const offsets = juggPartnerCandidates(d.rows, d.cols);

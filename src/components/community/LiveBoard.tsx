@@ -1,3 +1,5 @@
+import { moveNote } from "@/game/explain";
+import { wonHow } from "@/game/game-rules";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Board } from "@/components/chess/Board";
 import { PromotionDialog } from "@/components/chess/PromotionDialog";
@@ -47,7 +49,7 @@ function ending(status: GameStatus, me: Color, puzzle?: boolean): string {
   if (!("winner" in status)) return status.kind === "stalemate" ? "Stalemate. It's a draw." : "It's a draw.";
   const won = status.winner === me;
   if (puzzle) return won ? "That's it. You found it." : "Not that one.";
-  return `${status.kind === "checkmate" ? "Checkmate. " : ""}${won ? "You won." : "The computer won."}`;
+  return `${status.kind === "checkmate" ? "Checkmate. " : status.kind === "won" ? `${wonHow(status.how)} ` : ""}${won ? "You won." : "The computer won."}`;
 }
 
 function Playing({ start, design, puzzle, countsAs }: { start: GameState; design: Design; puzzle?: boolean; countsAs?: CountsAs }) {
@@ -110,7 +112,7 @@ function Playing({ start, design, puzzle, countsAs }: { start: GameState; design
     : missed ? "Not that one. Have another go."
     : !mine ? "The computer is thinking."
     : between ?? (puzzle ? `You're ${SIDE[me]}. One move wins.`
-      : moved ? (status.kind === "playing" && status.check ? "You're in check." : "Your move.")
+      : moved ? (status.kind === "playing" && status.check ? "You're in check." : `Your move${moveNote(state)}.`)
       : `You're ${SIDE[me]}. Tap a piece to start.`);
   const hasReserves = Object.values(start.reserves[me]).some((n) => n > 0);
   return (

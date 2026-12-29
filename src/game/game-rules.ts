@@ -7,6 +7,8 @@ import { onFarSide } from "./board";
 
 export const MAX_TURNS = 3;
 export const MAX_CHECKS = 9;
+/** The most of one kind that can wait beside the board. */
+export const MAX_HELD = 16;
 export const otherSide = (c: Color): Color => (c === "w" ? "b" : "w");
 
 /** How many moves a side has in a turn. */
@@ -40,6 +42,36 @@ export function goalsFor(design: Pick<Design, "squares" | "rules">, board: Board
       if (where === "middle" ? mid : onFarSide(board, { r, c }, color)) out.push({ r, c });
     }
   return out;
+}
+
+export type Goal = Color | "both";
+/** Where a star goes on the board. A whole far side needs none: the rules say it. */
+export function goalMarks(goals: { w: Square[]; b: Square[] } | undefined, rules: GameRules | undefined): Map<string, Goal> {
+  const out = new Map<string, Goal>();
+  if (!goals || !rules?.goal || rules.goal.where === "far") return out;
+  for (const c of ["w", "b"] as const) for (const s of goals[c]) out.set(`${s.r},${s.c}`, out.has(`${s.r},${s.c}`) ? "both" : c);
+  return out;
+}
+
+/** Rules of games people know, to start from. */
+export const KNOWN_RULES: { name: string; rules: GameRules }[] = [
+  { name: "King of the Hill", rules: { goal: { who: "king", where: "middle" } } },
+  { name: "Three-check", rules: { checks: 3 } },
+  { name: "Losing chess", rules: { royals: [], lose: true, mustTake: true, stuck: "wins" } },
+  { name: "Crazyhouse", rules: { keep: true } },
+  { name: "Atomic chess", rules: { open: true, blast: true } },
+  { name: "Two moves each", rules: { turns: { w: 2, b: 2, first: 1 } } },
+  { name: "King race", rules: { goal: { who: "king", where: "far" } } },
+];
+
+/** The rules of a design after one kind of piece became another. */
+export function rulesFor(rules: GameRules | undefined, from: PieceId, to: PieceId[]): GameRules | undefined {
+  if (!rules || !to.length) return rules;
+  return {
+    ...rules,
+    ...(rules.royals?.includes(from) ? { royals: [...rules.royals.filter((x) => x !== from), ...to] } : {}),
+    ...(rules.goal?.who === from ? { goal: { ...rules.goal, who: to[0] } } : {}),
+  };
 }
 
 /** What a game's rules add to the position it starts from. */
@@ -87,7 +119,8 @@ export function tidyRules(r: GameRules | undefined): GameRules | undefined {
   if (r.royals) out.royals = [...new Set(r.royals)].sort();
   for (const k of ["open", "lose", "mustTake", "keep", "blast"] as const) if (r[k]) out[k] = true;
   if (r.goal) out.goal = { who: r.goal.who, where: r.goal.where };
-  if (r.checks && r.checks > 0) out.checks = r.checks;
+  // Where a king can be taken there is no check to count.
+  if (r.checks && r.checks > 0 && !r.open) out.checks = r.checks;
   if (r.stuck) out.stuck = r.stuck;
   if (r.turns && (r.turns.w > 1 || r.turns.b > 1)) out.turns = { w: r.turns.w, b: r.turns.b, ...(r.turns.first && r.turns.first < r.turns.w ? { first: r.turns.first } : {}) };
   return Object.keys(out).length ? out : undefined;
@@ -98,6 +131,10 @@ export function withRules(d: Design, rules: GameRules | undefined): Design {
 }
 
 const whole = (n: unknown, from: number, to: number) => Number.isInteger(n) && (n as number) >= from && (n as number) <= to;
+/** How it was won, as the game ends. */
+export const wonHow = (how: RuledEnd | "stuck"): string =>
+  ({ goal: "Got there first.", checks: "That was the last check needed.", "no-pieces": "Everything is taken.", "lost-all": "All pieces are gone, and here that wins.", stuck: "No moves left." })[how];
+
 /** Why rules sent by someone else can't be used, or null. */
 export function rulesProblem(d: Partial<Design>): string | null {
   const r = d.rules as GameRules | undefined | null;

@@ -17,7 +17,7 @@ import { did } from "@/lib/levels";
 import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { startOf } from "@/lib/playable";
 import { drawColor, loadSetup, saveSetup, type ChessSetup } from "@/lib/chess-setup";
-import { linesHere } from "@/game/explain";
+import { checksNote, linesHere, moveNote } from "@/game/explain";
 import { secondStepLine } from "@/game/moves";
 import { loadDesign, loadCurrentMeta, type CurrentGameMeta } from "@/game/design";
 import { END_REASON_LABEL } from "@/game/rules";
@@ -304,8 +304,8 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
 
   const statusLabel =
     endTitle
-    ?? (both ? (secondStepLine(displayedState) ?? `${SIDE[state.turn]} ${check ? "is in check" : "to move"}`)
-    : humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : "Your move"))
+    ?? (both ? (secondStepLine(displayedState) ?? `${SIDE[state.turn]} ${check ? "is in check" : "to move"}${moveNote(displayedState)}`)
+    : humanTurn ? (secondStepLine(displayedState) ?? (check ? "You're in check" : `Your move${moveNote(displayedState)}`))
     : (check ? "The computer is in check" : "The computer's move"));
 
   // What was played, when it's a game everyone has. Its comments open in place of the end box.
@@ -486,7 +486,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
         {hasReserves && !reservesFitBars(state) && (
           <ReservesPanel
             state={displayedState}
-            color={state.turn}
+            color={both ? state.turn : humanColor}
             selectedDrop={selectedDrop}
             onSelectDrop={setSelectedDrop}
             disabled={viewingPast || !humanTurn}
@@ -494,7 +494,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
         )}
         <PlayerStrip
           name={names[far]}
-          note={both ? undefined : levelName(difficulty)}
+          note={checksNote(displayedState, far) ?? (both ? undefined : levelName(difficulty))}
           isTurn={!terminal && state.turn === far}
           running={!!clock?.since && clock.side === far}
           timeLeft={clock ? () => timeLeft(clock, far, Date.now()) : undefined}
@@ -533,6 +533,7 @@ function GameView({ humanColor, both, turnBoard, setTurnBoard, difficulty, clock
 
         <PlayerStrip
           name={names[near]}
+          note={checksNote(displayedState, near)}
           isTurn={!terminal && state.turn === near}
           running={!!clock?.since && clock.side === near}
           timeLeft={clock ? () => timeLeft(clock, near, Date.now()) : undefined}

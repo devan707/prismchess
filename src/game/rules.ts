@@ -280,6 +280,8 @@ export function gameStatus(state: GameState): GameStatus {
  *  from the start. That happens easily on a board with squares cut out. */
 export function startProblem(design: Design): string | null {
   const start = initialStateFromDesign(design);
+  const won = ruledWinner(start);
+  if (won) return won.how === "goal" ? `${won.winner === "w" ? "White" : "Black"} already stands where it has to get to.` : "This game is over before the first move.";
   const moves = allLegalMoves(start);
   if (!moves.length) return inCheck(start, "w") ? "White is in checkmate before the first move." : "White has no move to start with. Give its pieces some room.";
   // One first move that the other side can answer is enough.

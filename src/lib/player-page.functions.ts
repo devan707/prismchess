@@ -8,7 +8,7 @@ import { badgesByPlayer } from "@/lib/badges.functions";
 export type FavoriteKind = "piece" | "game";
 
 /** The parts of a design a picture needs. */
-export type BoardPicture = Pick<Design, "rows" | "cols" | "squares" | "placements" | "customPieces">;
+export type BoardPicture = Pick<Design, "rows" | "cols" | "squares" | "rules" | "placements" | "customPieces">;
 
 export interface PlayerPagePiece {
   id: string;
@@ -109,6 +109,7 @@ function boardPicture(design: BoardPicture): BoardPicture {
     rows: design.rows,
     cols: design.cols,
     ...(design.squares?.length ? { squares: design.squares } : {}),
+    ...(design.rules ? { rules: design.rules } : {}),
     placements: design.placements ?? [],
     customPieces: (design.customPieces ?? []).filter((p) => onBoard.has(p.id)),
   };
