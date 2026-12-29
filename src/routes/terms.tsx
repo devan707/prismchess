@@ -170,7 +170,8 @@ function TermsPage() {
         </p>
         <p>
           You must be 18 or older to give, or have a parent or guardian who said yes. Stripe
-          takes the payment and may show as the seller on your statement.
+          takes the payment and is the seller, through its service Link. Your statement says
+          LINK.COM* PRISM CHESS.
         </p>
         <p>
           A weekly gift is charged on the day you start it and then every 7 days, until you stop
