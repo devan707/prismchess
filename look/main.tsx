@@ -10,7 +10,7 @@ if (location.search.includes("light")) document.documentElement.classList.remove
 /** What another player gets of the game. */
 function Send() {
   const send = useSendPictures();
-  (window as any).sendIt = async () => JSON.stringify((await send(loadDraft("standard")!.design)).art);
+  (window as any).sendIt = async () => JSON.stringify((await send(loadDraft("classic-8")!.design)).art);
   return null;
 }
 const root = createRootRoute({ component: () => <><Outlet /><Send /><Toaster /></> });

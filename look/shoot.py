@@ -13,7 +13,7 @@ async def main():
         async def tap(g, name, wait=900): await g.get_by_role("button", name=re.compile("^" + name)).first.click(timeout=8000); await g.wait_for_timeout(wait)
         js = lambda g, x: g.evaluate(x)
         toast = lambda g: js(g, "[...document.querySelectorAll('[data-sonner-toast]')].map(x => x.innerText).join(' | ')")
-        looks = "JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('make:standard')||'{}').design?.art?.looks ?? {}).map(([k, l]) => [k, { ...l, white: l.white?.length, black: l.black?.length }])))"
+        looks = "JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('make:classic-8')||'{}').design?.art?.looks ?? {}).map(([k, l]) => [k, { ...l, white: l.white?.length, black: l.black?.length }])))"
         wide = lambda g: js(g, "document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('[role=dialog]')].some(d => d.scrollWidth > d.clientWidth)")
         async def draw(g, piece, words):
             await tap(g, f"Change the {piece}"); await tap(g, "Have the Wizard draw it"); await g.get_by_label("What should it look like?").fill(words)
@@ -32,7 +32,7 @@ async def main():
         async def king():
             g = await page(); await draw(g, "King", "an octopus"); await tap(g, "White \\+ Black"); await tap(g, "Draw it", 1800); await tap(g, "Picture 1"); await tap(g, "Draw it in Black", 2200); await shot(g, "k1-editor"); await tap(g, "Use this picture", 1500); await shot(g, "k2-game"); notes.append("king " + await js(g, looks)); notes.append("others get " + await js(g, "sendIt()") + " sent " + await js(g, "JSON.stringify(sent)"))
         async def closed():
-            g = await page(); await js(g, "slow = 4000"); await draw(g, "Knight", "made of blue ice"); await tap(g, "Draw it", 400); await tap(g, "Back"); notes.append("while he draws: " + await g.get_by_role("button", name=re.compile("^Have the Wizard")).inner_text())
+            g = await page("?light"); await js(g, "slow = 4000"); await draw(g, "Knight", "made of blue ice"); await tap(g, "Draw it", 400); await tap(g, "Back"); notes.append("while he draws: " + await g.get_by_role("button", name=re.compile("^Have the Wizard")).inner_text())
             await tap(g, "Have the Wizard draw it"); notes.append(f"opened again while he draws, draw buttons: {await g.get_by_role('button', name=re.compile('^Draw it')).count()}, asks {await js(g, 'asks.length')}"); await shot(g, "n1-drawing"); await tap(g, "Back"); await g.keyboard.press("Escape"); await g.wait_for_timeout(4200)
             await tap(g, "Change the Knight"); notes.append("later: " + await g.get_by_role("button", name=re.compile("^Have the Wizard")).inner_text()); await tap(g, "Have the Wizard draw it"); await shot(g, "n2-drawn"); await tap(g, "Picture 1"); await tap(g, "Use this one"); await tap(g, "Use this picture", 1500); await shot(g, "n3-game")
             notes.append(f"redraw after coming back: {await js(g, 'Object.keys(localStorage).filter(k => k.startsWith(`wizard-redraw`)).join()')}")
@@ -45,7 +45,7 @@ async def main():
             g = await page("?light", c=g.context); await g.wait_for_timeout(1500); notes.append("back with an account: " + str(await g.get_by_label("What should it look like?").input_value())); await shot(g, "g2-back")
         async def narrow():
             for w in (360, 320, 1280):
-                g = await page("" , w); await tap(g, "Change the Queen"); a = await wide(g); await tap(g, "Have the Wizard draw it"); notes.append(f"{w} wider than the screen: {a} {await wide(g)}"); await shot(g, f"w{w}")
+                g = await page("" , w); await tap(g, "Change the Queen"); a = await wide(g); await shot(g, f"m{w}"); await tap(g, "Have the Wizard draw it"); notes.append(f"{w} wider than the screen: {a} {await wide(g)}"); await shot(g, f"w{w}")
         async def before():
             g = await page(); await tap(g, "Change the Rook"); await tap(g, "Pick a new look"); await g.locator("[role=dialog] button").nth(8).click(); await g.wait_for_timeout(700); notes.append("gallery look " + await js(g, looks))
             await tap(g, "Change the Bishop"); await tap(g, "Change how it moves"); await shot(g, "b1-moves")
