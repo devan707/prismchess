@@ -36,7 +36,8 @@ export interface Power {
   when?: "take" | "before" | "after";
   /** Fire: which way, from the side of the piece. "any" is anywhere on the board. */
   dir?: "orth" | "diag" | "all" | FireWay | "any";
-  /** Fire: from this many squares away, up to this many. No `max` is any distance. */
+  /** From this many squares away, up to this many. For a fire, no `max` is any distance. For the
+   *  others they go with the reach: `max` in place of the 3 of "near", and `min` with any of them. */
   min?: number;
   max?: number;
   /** Fire: one enemy, every enemy in the line, or one enemy and those beside it. */
@@ -53,6 +54,8 @@ export interface Power {
   bold?: true;
   /** Swap and boost: pieces of both sides. */
   whose?: "both";
+  /** Summon: what it brings in keeps its own abilities. Without it, nothing that is brought in has any. */
+  gifts?: true;
   /** Boost: shoot one square further, can't be shot, or can't be taken from the front. */
   gain?: "far" | "shot" | "front";
 }
@@ -311,6 +314,12 @@ export const REACHES: Record<PowerReach, ReachInfo> = {
   anywhere: { label: "Anywhere on the board", words: "anywhere on the board", test: () => true },
 };
 
+/** Whether an ability gets as far as a square this many rows and columns away. */
+export function inReach(p: Power, dr: number, dc: number): boolean {
+  const n = far(dr, dc);
+  return n >= (p.min ?? 1) && (p.reach === "near" && p.max ? n <= p.max : REACHES[p.reach].test(dr, dc));
+}
+
 /** How often, as offered in the piece maker. The rules take any number up to MAX_EVERY. */
 export const EVERY_CHOICES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20];
 export const MAX_EVERY = 29;
@@ -336,6 +345,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
   if (!whole(p.every, 0, p.when ? MAX_EVERY - 1 : MAX_EVERY) || (p.times !== undefined && !whole(p.times, 2, 3))) return undefined;
   if (p.pieces !== undefined && !(Array.isArray(p.pieces) && p.pieces.length <= 40 && p.pieces.every((x) => typeof x === "string"))) return undefined;
   if (p.when !== undefined && !(p.when in WHENS)) return undefined;
+  if ((p.min !== undefined && !whole(p.min, 1, MAX_RANGE)) || (p.max !== undefined && !whole(p.max, p.min ?? 1, MAX_RANGE))) return undefined;
   const names = !!p.pieces?.length;
   switch (p.does) {
     case "summon": return p.pieces ? p : undefined;
@@ -345,8 +355,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "castle": return whole(p.far, 1, 3) && !p.when ? p : undefined;
     case "throw": return whole(p.far, 1, 3) && !p.when ? p : undefined;
     case "fire":
-      return ["orth", "diag", "all", "any", ...Object.keys(FIRE_WAYS)].includes(p.dir!) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line")
-        && (p.min === undefined || whole(p.min, 1, MAX_RANGE)) && (p.max === undefined || whole(p.max, p.min ?? 1, MAX_RANGE)) ? p : undefined;
+      return ["orth", "diag", "all", "any", ...Object.keys(FIRE_WAYS)].includes(p.dir!) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
     case "boost": return ["far", "shot", "front"].includes(p.gain!) ? p : undefined;
     default: return p;
   }
