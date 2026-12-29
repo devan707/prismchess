@@ -296,6 +296,8 @@ const sidesSaid = (t: string): string[] => [["F", /\bfront\b|\bahead\b/], ["B", 
 const BREAKS = /\b(?:armou?r|shell|plates?|plating|shields?)\b[^.;]{0,30}\b(?:breaks?|broken|cracks?|cracked|shatters?|falls? off|comes? off|(?:one|1|first) hit)\b|\b(?:takes?|needs?|requires?|survives?|absorbs?|withstands?|endures?|can take)\b[^.;]{0,20}\b(?:two|2|one|1|the first|a second|a first|an? extra) (?:hits?|attacks?|strikes?|blows?)\b|\b(?:has|needs) to be (?:hit|taken|captured|attacked) (?:twice|two times|2 times)\b|\b(?:two|2) lives\b/;
 /** What it can't be taken or shot from. */
 function armorIn(t: string): Line["v"] | undefined {
+  if (/\b(?:through|ignores?|pierces?|penetrates?)\b[^.;]{0,16}\barmou?r\b|\barmou?r[- ]piercing\b/.test(t)) return { gain: "pierce" };
+  if (/\bprisms? (?:can'?t|cannot|never|doesn'?t|won'?t) (?:turn|change|flip|convert)|\b(?:immune to|safe from|unaffected by|ignores?) (?:the |a |an? )?prisms?\b|\b(?:can'?t|cannot|never) be (?:turned|changed|flipped|converted) by (?:the |a |an? )?prisms?\b/.test(t)) return { gain: "prism" };
   if (BREAKS.test(t)) {
     const at = sidesSaid(t);
     return { gain: "front", strong: "once", sides: (at.length ? ["F", "R", "B", "L"].filter((s) => at.includes(s)) : ["F", "R", "B", "L"]).join(",") };
@@ -324,7 +326,7 @@ function abilityIn(said: string): Line | null {
     return /\bturns? into|becomes?\b/.test(t) ? line("change", { when: "hit", into: from[0] ?? "P" }) : line("place", { when: "hit", what: from[0] ?? (WALLS.test(t) ? "X" : "P"), ...ring });
   }
   const armor = armorIn(t);
-  if (armor) return line("guard", { who: !armor.strong && /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", ...armor });
+  if (armor) return line("guard", { who: !armor.strong && armor.gain !== "pierce" && armor.gain !== "prism" && /\b(friends?|pieces beside|around it|next to it)\b/.test(t) ? "mine" : "self", ...armor });
   if (/\b(?:extra (?:turn|move)|(?:moves?|goes?|attacks?|takes?|captures?|jumps?) (?:twice|again|two times|2 times|once more)|(?:another|second) (?:move|turn))\b/.test(t)) {
     const took = when === "cap" || /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t);
     return line("again", { when: took ? "cap" : "after", next: /\b(?:takes?|captures?|attacks?) (?:twice|again|two times|2 times|once more)\b/.test(t) ? "take" : "any", often: often ?? (took ? "1" : "5") });

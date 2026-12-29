@@ -11,7 +11,7 @@ import { compileOption, straightOnly, type MoveOption } from "./customMovement";
 import { isFirst, isTrain, sizeOf } from "./big";
 import { facesOf, turned, type Faces } from "./facing";
 import type { Color, GameState, Offset, PieceDef, PieceId } from "./types";
-import { abilitiesOf, aroundPlaces, everyWay, isAction, isSteady, POWERS, powerPieces, sidesOf, TOOK, type Action, type Power, type PowerAction } from "./powers";
+import { abilitiesOf, aroundPlaces, everyWay, hasSides, isAction, isSteady, POWERS, powerPieces, sidesOf, TOOK, type Action, type Power, type PowerAction } from "./powers";
 
 export const FIXED_PIECE_POINTS: Record<string, number> = {
   P: 1,
@@ -75,7 +75,7 @@ export function facingMatters(def: PieceDef, faces: Faces = facesOf(def) ?? { ho
   // Two squares lie another way once they turn.
   if (sizeOf(def) && sizeOf(def) !== "square") return true;
   const list = abilitiesOf(def), by = faces.by === 2 ? 2 : 1;
-  if (list.some((p) => (p.does === "boost" && p.gain !== "far" && p.whose === "self" && sidesOf(p).length < 4) || (p.dir && !["all", "any", ...(by === 2 ? ["orth", "diag"] : [])].includes(p.dir)))) return true;
+  if (list.some((p) => (p.does === "boost" && hasSides(p.gain) && p.whose === "self" && sidesOf(p).length < 4) || (p.dir && !["all", "any", ...(by === 2 ? ["orth", "diag"] : [])].includes(p.dir)))) return true;
   const same = (all: Offset[]) => { const has = new Set(all.map((q) => `${q.dr},${q.dc}`)); return all.every((q) => { const t = turned(q, by); return has.has(`${t.dr},${t.dc}`); }); };
   const specs = [...everyWay(def).map((o) => [`${o.kind} ${o.condition} ${JSON.stringify({ ...o.steps[0], direction: 0 })}`, compileOption(o).spec] as const), ...(def.rangedCapture ? [["shot", def.rangedCapture.spec] as const] : [])];
   // Ways that do the same thing count together: four that each go straight one way are a Rook's.
@@ -114,6 +114,7 @@ export function traitPoints(def: PieceDef, p: Power): number {
     // What it adds if it never had to rest, for as often as it can.
     case "dash": return Math.max(0.5, (waysWorth(p.options!) * usesOf(p)) / powerUses(1));
     case "boost": {
+      if (p.gain === "pierce" || p.gain === "prism") return 0.4;
       const usual = p.gain === "front" ? 1 : p.gain === "shot" ? 4 : 0;
       return (p.whose === "self" ? 0.7 : 1.5) * (usual ? (1 + sidesOf(p).length) / (1 + usual) : 1) * (p.breaks ? 0.7 : 1);
     }

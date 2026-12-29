@@ -85,5 +85,5 @@ test("a tiny board is just big enough, and a short slide stops short of its edge
   expect(tiny(undefined, { leaps: [{ dr: 0, dc: -6 }] })).toBe(13);
   expect(tiny({ leaps: [{ dr: 15, dc: 0 }] })).toBe(21);
   const { slides } = reachOf({ movement: { slides: [{ dr: 0, dc: 1, max: 3 }] } }, 9);
-  expect(slides).toEqual([{ dr: 0, dc: 1, n: 3, endless: false }]);
+  expect(slides).toEqual([{ dr: 0, dc: 1, n: 3, endless: false, from: [0, 0] }]);
 });

@@ -18,7 +18,7 @@ import { canBeKing, ruledWinner, withRules } from "../game-rules";
 import { ALL_BUILTIN_IDS, PIECE_LIBRARY } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
-import { MAX_EVERY, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
+import { MAX_EVERY, hasSides, POWERS, REACHES, SELF, sidesText, TOOK, TRAITS, dashesOf, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
 import { bodyAt, cellsOf, shapeOf, sizeOf, SIZES } from "../big";
 import { K_DASH, Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
@@ -322,7 +322,8 @@ function anyAbility(some: PieceId[]): Power {
   }
   if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.5 ? { whose: pick(["both", "self"]) } : {}), ...(manyBreak && rnd() < 0.7 ? { gain: "front", whose: "self" } : {}) });
   if (does === "boost" && p.gain === "front" && p.whose === "self" && rnd() < 0.7) p.breaks = true;
-  if (does === "boost" && p.gain !== "far" && rnd() < 0.6) { const sides = sidesText(p.gain!, SIDES.filter(() => rnd() < 0.5), p.breaks); if (sides) p.sides = sides; }
+  if (does === "boost" && p.whose === "self" && !p.breaks && rnd() < 0.4) p.gain = pick(["pierce", "prism"]);
+  if (does === "boost" && hasSides(p.gain) && rnd() < 0.6) { const sides = sidesText(p.gain!, SIDES.filter(() => rnd() < 0.5), p.breaks); if (sides) p.sides = sides; }
   if (["summon", "become", "leave"].includes(does) || rnd() < 0.3) p.pieces = [...named, ...(rnd() < 0.2 ? [SELF] : [])];
   if (does === "grow") p.pieces = rnd() < 0.5 ? [TOOK] : [...named.slice(0, 2), ...(rnd() < 0.3 ? [TOOK] : [])];
   if (does === "bite" && rnd() < 0.7) p.pieces = [rnd() < 0.5 ? SELF : named[0]];

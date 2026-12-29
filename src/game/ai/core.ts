@@ -17,6 +17,8 @@ import { getPiecePoints } from "../pieceValue";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, reaches, canTeam, dashesOf, NEAREST, fireDirs, freshOf, goesOn, FROZEN_FOR, isAction, inReach, isSteady, pieceIdsFrom, powerPieces, POWERS, SHIELDED_FOR, sidesOf,
   TOOK, traitOf, usedOf, worksOn, type Power,
+  hasGain,
+  hasSides,
 } from "../powers";
 import { aheadBy, aroundWay, facesOf, homeWay, sideOf, SIDES, specFacing, turnsTo, wayBy, wayOf, WAYS, type Faces } from "../facing";
 import { canBeHeld, oneFurther, turnsInto } from "../moves";
@@ -600,7 +602,7 @@ export class Rules {
     if (leave?.each) t.leaves = this.ringOf(t, leave);
     const team = list.find((p) => p.does === "along" || p.does === "mirror");
     if (team) t.team = { mirror: team.does === "mirror", all: !!team.all, near: !!team.near, ok: this.teammates(t, team) };
-    t.boosts = list.filter((p) => p.does === "boost" && !p.breaks).map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self", sides: sidesOf(p).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0) }));
+    t.boosts = list.filter((p) => p.does === "boost" && !p.breaks && (hasSides(p.gain) || p.gain === "far")).map((p) => ({ gain: p.gain!, both: p.whose === "both", self: p.whose === "self", sides: sidesOf(p).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0) }));
     t.breaks = t.royal ? 0 : list.filter((p) => p.breaks).flatMap((p) => [...sidesOf(p)]).reduce((x, s) => x | (1 << SIDES.indexOf(s)), 0);
     t.burst = { one: 1, line: 0, blast: 2 }[traitOf(t.def, "burst")?.hits ?? "line"];
     t.door = !!traitOf(t.def, "door");
@@ -820,7 +822,7 @@ export class Rules {
       hand: id === "H" || id === "G" || id === "L",
       isKing: id === "K" && !!def.royal,
       isRook: id === "R",
-      pierces: id === "N" || /trebuchet/i.test(def.name ?? ""),
+      pierces: id === "N" || /trebuchet/i.test(def.name ?? "") || hasGain(def, "pierce"),
       breaksBarricade: !(id === "P" || special === S_PAWN || special === S_ARCHER),
       flips:
         !def.royal &&
@@ -829,7 +831,8 @@ export class Rules {
         special !== S_PORTAL &&
         special !== S_WIZARD &&
         special !== S_NECRO &&
-        !sizeOf(def),
+        !sizeOf(def) &&
+        !hasGain(def, "prism"),
       faces: facesOf(def) ?? null,
       big: sizeOf(def) ?? null,
       squares: squaresOf(def),

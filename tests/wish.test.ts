@@ -205,3 +205,8 @@ test("armor that breaks, in a player's words", () => {
   const got = checkSpell({ name: "Turtle", lines: [{ k: "own", v: { far: "1" } }, { k: "guard", v: { who: "self", gain: "front", strong: "once", sides: "F,R,B,L" } }] });
   expect(got?.lines.map((l) => plainLine(l)).join(" ")).toEndWith(ALL);
 });
+
+test("going through armor, and staying on its side beside a Prism, in a player's words", () => {
+  expect(says("A lancer that moves like a rook and goes through armor")).toEndWith("It goes through armor.");
+  expect(says("A monk that can't be turned by a prism")).toEndWith("It can't be turned by a Prism.");
+});

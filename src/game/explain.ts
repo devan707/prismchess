@@ -316,7 +316,7 @@ export function abilityInWords(p: Power, fixed = false): string[] {
         ...(p.near ? ["One with no room on its side gets off on the nearest free square beside it."] : []),
       ];
       case "mirror": return [`When it moves, ${some === "a copy of itself" ? "another one of its kind" : (some ?? "your piece")} on the mirrored square makes the same move in a mirror, if there's room.`];
-      case "boost": return [`${whose} ${p.gain === "far" ? "shoot 1 square further" : `${p.gain === "shot" ? "can't be shot" : "can't be taken"}${sidesInWords(sidesOf(p))}`}.${p.breaks ? " The first attack from there breaks its armor for good and takes nothing." : ""} That doesn't help a King.`];
+      case "boost": return p.gain === "pierce" ? ["It goes through armor: no front and no armor that breaks stops it."] : p.gain === "prism" ? ["A Prism can't turn it to the other side."] : [`${whose} ${p.gain === "far" ? "shoot 1 square further" : `${p.gain === "shot" ? "can't be shot" : "can't be taken"}${sidesInWords(sidesOf(p))}`}.${p.breaks ? " The first attack from there breaks its armor for good and takes nothing." : ""} That doesn't help a King.`];
       case "burst": return [p.hits === "one" ? "Whatever takes it goes with it. A King is safe from that." : "When it's taken, it blows up with every piece beside it. Kings are safe from that."];
       case "again": return [p.when === "take"
         ? `When it takes a piece, it can ${p.only ? (goesOn(p) ? "take again, as long as it finds something to take" : "take one more") : "move once more"}${goesOn(p) || p.every === 1 && !p.times ? "" : `, ${often(p)}`}.`

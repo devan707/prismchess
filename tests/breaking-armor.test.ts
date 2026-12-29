@@ -141,3 +141,23 @@ test("the computer breaks the armor of what can't get away, and then takes it", 
   const second = think(go(applyMove(s, first), [6, 6], [5, 6]));
   expect(second.captured?.id).toBe("u:Stone");
 });
+
+test("what goes through armor, as a Knight does, takes at once from any side", () => {
+  const pike = piece("u:Pike", { options: [way("any-orth", "unlimited")], abilities: [does({ does: "boost", whose: "self", gain: "pierce" })] });
+  const front = piece("u:Front", { abilities: [does({ does: "boost", whose: "self", gain: "front" })] });
+  const s = game([["u:Pike", "w", [4, 1]], ["u:Tank", "b", [4, 5]], ["R", "w", [1, 3]], ["u:Front", "b", [5, 3]], ["J", "b", [6, 1], [6, 2]]], "w", [pike, front]);
+  expect(kinds(s, [4, 1], [4, 5])).toEqual(["goes"]);
+  // A Juggernaut's front as well, though a Rook is stopped by any of them.
+  expect(kinds(s, [4, 1], [6, 1])).toEqual(["goes"]);
+  expect(kinds(s, [1, 3], [5, 3])).toEqual([]);
+  expect(kinds(go({ ...s }, [4, 1], [4, 3]), [1, 3], [5, 3])).toEqual([]);
+});
+test("a Prism can't turn what's safe from it, on the way past it or beside it", () => {
+  const rook = { options: [way("any-orth", "unlimited")] }, safe = piece("u:Safe", { ...rook, abilities: [does({ does: "boost", whose: "self", gain: "prism" })] }), plain = piece("u:Plain", rook);
+  for (const [id, color] of [["u:Safe", "w"], ["u:Plain", "b"]] as const) {
+    const s = game([["Y", "w", [4, 4]], [id, "w", [3, 0]]], "w", [safe, plain]);
+    // It stops beside the Prism, and goes past it.
+    expect(on(go(s, [3, 0], [3, 3]), 3, 3)?.color).toBe(color);
+    expect(on(go(s, [3, 0], [3, 7]), 3, 7)?.color).toBe(color);
+  }
+});

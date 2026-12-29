@@ -8,6 +8,7 @@ import { compileOption, type MoveOption } from "./customMovement";
 import {
   abilitiesOf, aroundPlaces, canBeBrought, canTeam, dashesOf, NEAREST, freshPiece, FROZEN_FOR, isAction, isPowerMove, isSteady, lostPieces, fireDirs, goesOn, MAX_ABILITIES, POWERS, powerPieces,
   reaches, readyAt, rested, SELF, SHIELDED_FOR, sidesOf, TOOK, traitOf, turnOlder, usedOf, waitAt, withWaitAt, worksOn, type Power,
+  hasGain,
 } from "./powers";
 
 function rowsCols(board: Board): { rows: number; cols: number } {
@@ -1888,7 +1889,7 @@ function prismStops(state: GameState, m: Move, aura: Set<string>, whole = false)
   // Royals, prisms, juggernauts, portals, wizards, and necromancers are
   // flip-exempt, so passing through the aura never cancels their attacks.
   const def = state.registry[m.piece.id];
-  if (!m.from || !def || def.royal || m.piece.part || (def.special && FLIP_EXEMPT.has(def.special))) return false;
+  if (!m.from || !def || m.piece.part || neverTurns(def)) return false;
   if (aura.has(`${m.from.r},${m.from.c}`)) return false;
   // One that jumps over what it takes is stopped only by what comes before that.
   const to = m.kind === "jumpTake" && !whole ? takenAt(m) : m.to;
@@ -1902,6 +1903,7 @@ function prismStops(state: GameState, m: Move, aura: Set<string>, whole = false)
   return false;
 }
 const FLIP_EXEMPT = new Set<string>(["prism", "juggernaut", "portal", "wizard", "necromancer"]);
+const neverTurns = (def: PieceDef): boolean => !!def.royal || (!!def.special && FLIP_EXEMPT.has(def.special)) || hasGain(def, "prism");
 
 export function isSquareAttacked(state: GameState, sq: Square, byColor: Color): boolean {
   const board = state.board;
@@ -2272,12 +2274,8 @@ function flipPieceAt(board: Board, r: number, c: number, registry: Record<PieceI
   if (!p) return false;
   const d = registry[p.id];
   if (!d) return false;
-  if (d.royal) return false;
-  if (d.special === "prism") return false;
-  if (d.special === "juggernaut" || p.part) return false; // pair would desync
-  if (d.special === "portal") return false;
-  if (d.special === "wizard") return false;
-  if (d.special === "necromancer") return false;
+  // One on several squares would come apart.
+  if (p.part || neverTurns(d)) return false;
   const now: Piece = { ...p, color: p.color === "w" ? "b" : "w" };
   board[r][c] = facesOf(d) ? facingTo(now, wayOf(p, d)) : now;
   return true;
@@ -2289,7 +2287,7 @@ const staysPut = (m: Move) => m.kind === "crack" || m.kind === "archerShoot" || 
 /** Whether a piece that goes somewhere passes the light around a Prism and lands outside it. */
 function crossesAura(state: GameState, m: Move): boolean {
   const def = state.registry[m.piece.id];
-  if (!m.from || !hasPrism(state) || !def || def.royal || m.piece.part || (def.special && FLIP_EXEMPT.has(def.special))) return false;
+  if (!m.from || !hasPrism(state) || !def || m.piece.part || neverTurns(def)) return false;
   const aura = prismAuraCells(state.board, state.registry, m.piece.color);
   return !aura.has(`${m.to.r},${m.to.c}`) && prismStops(state, m, aura, true);
 }
@@ -2607,7 +2605,7 @@ function sideAt({ board, registry }: GameState, at: Square, from: Square): numbe
   return p?.part || board[from.r]?.[from.c]?.part ? sideBetween(bodyAt(board, at), way, bodyAt(board, from)) : sideOf(way, from.r - at.r, from.c - at.c);
 }
 /** Knights leap onto their target and treat juggernauts like ordinary capturable pieces. Trebuchets go through armor too. */
-const piercesArmor = (state: GameState, piece: Piece): boolean => piece.id === "N" || isTrebuchet(state.registry[piece.id]);
+const piercesArmor = (state: GameState, piece: Piece): boolean => piece.id === "N" || isTrebuchet(state.registry[piece.id]) || hasGain(state.registry[piece.id], "pierce");
 /** Whether the piece on `to` can't be taken from the side that the attack comes from. */
 function frontStops(state: GameState, to: Square, from: Square, piece: Piece): boolean {
   const t = state.board[to.r]?.[to.c];

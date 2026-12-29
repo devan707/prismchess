@@ -77,8 +77,9 @@ export interface Power {
   only?: "take";
   /** Summon: what it brings in keeps its own abilities. Without it, nothing that is brought in has any. */
   gifts?: true;
-  /** Boost: shoot one square further, can't be shot, or ("front") can't be taken. */
-  gain?: "far" | "shot" | "front";
+  /** Boost: shoot one square further, can't be shot, or ("front") can't be taken. For the piece itself
+   *  also: goes through armor as a Knight does ("pierce"), and a Prism can't turn it ("prism"). */
+  gain?: "far" | "shot" | "front" | "pierce" | "prism";
   /** Boost: from which sides it can't be taken or shot, such as "F,R", in the order of SIDES in facing.ts.
    *  Left out: the front for "front", and every side for "shot". */
   sides?: string;
@@ -398,7 +399,7 @@ export function knownPower(p: Power | undefined): Power | undefined {
     case "again": return (p.when === "take" || p.when === "after") && (p.only === undefined || p.only === "take") ? p : undefined;
     case "fire":
       return (["orth", "diag", "all", "any"].includes(p.dir!) || !!fireDirs(p.dir)) && ["one", "line", "blast"].includes(p.hits!) && !(p.dir === "any" && p.hits === "line") ? p : undefined;
-    case "boost": return ["far", "shot", "front"].includes(p.gain!) && (p.sides === undefined || (p.gain !== "far" && p.sides === sidesText(p.gain!, sidesIn(p.sides), p.breaks))) && (p.breaks === undefined || (p.breaks === true && p.gain === "front" && p.whose === "self")) ? p : undefined;
+    case "boost": return (["far", "shot", "front"].includes(p.gain!) || (["pierce", "prism"].includes(p.gain!) && p.whose === "self")) && (p.sides === undefined || (hasSides(p.gain) && p.sides === sidesText(p.gain!, sidesIn(p.sides), p.breaks))) && (p.breaks === undefined || (p.breaks === true && p.gain === "front" && p.whose === "self")) ? p : undefined;
     default: return p;
   }
 }
@@ -406,11 +407,15 @@ export function knownPower(p: Power | undefined): Power | undefined {
 export const sidesIn = (text: string): Side[] => { const all = text.split(","); return SIDES.filter((s) => all.includes(s)); };
 /** From which sides a boost works. */
 export const sidesOf = (p: Pick<Power, "gain" | "sides">): readonly Side[] => (p.sides ? sidesIn(p.sides) : p.gain === "front" ? ["F"] : SIDES);
+/** Whether a boost is about some sides of a piece. */
+export const hasSides = (gain?: string): boolean => gain === "front" || gain === "shot";
+/** Whether a piece goes through armor, or stays on its side beside a Prism, by an ability of its own. */
+export const hasGain = (def: PieceDef | undefined, gain: "pierce" | "prism"): boolean => abilitiesOf(def).some((p) => p.does === "boost" && p.gain === gain);
 /** Sides as a setting: nothing for the usual ones, or for what can't be. What can't be taken has a side
  *  left where it can, unless its armor breaks. */
 export const sidesText = (gain: string, sides: readonly Side[], breaks?: boolean): string | undefined => {
   const all = sides.join(",");
-  return gain === "far" || !all || all === (gain === "front" ? "F" : SIDES.join(",")) || (gain === "front" && sides.length > 3 && !breaks) ? undefined : all;
+  return !hasSides(gain) || !all || all === (gain === "front" ? "F" : SIDES.join(",")) || (gain === "front" && sides.length > 3 && !breaks) ? undefined : all;
 };
 /** Their places among the eight squares around a piece: left, right, behind, ahead, then the
  *  corners, behind left, behind right, ahead left and ahead right. */

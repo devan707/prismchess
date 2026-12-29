@@ -11,7 +11,7 @@ import { compileOption, type MoveOption, type MoveStep, type RangedAttack, type 
 import type { Faces, Side } from "./facing";
 import { abilityInWords, aPiece, AROUND, count, list, pathInWords, sidesInWords } from "./explain";
 import { ALL_BUILTIN_IDS, nameOfPiece, PIECE_LIBRARY } from "./pieces";
-import { abilitiesOf, canBeBrought, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, NOT_BIG, SELF, sidesIn, sidesOf, sidesText, TOOK, type Power, type PowerReach } from "./powers";
+import { abilitiesOf, canBeBrought, hasSides, knownPower, MAX_ABILITIES, MAX_FAR, MAX_RANGE, MAX_TURNS, NOT_BIG, SELF, sidesIn, sidesOf, sidesText, TOOK, type Power, type PowerReach } from "./powers";
 import type { Hop, Offset, PieceDef, PieceId } from "./types";
 
 export type AbilityKind = "attack" | "change" | "place" | "magic" | "guard" | "again" | "team";
@@ -164,7 +164,7 @@ const squaresOpt = (far: string): Opt => { const n = +far.replace("x", ""); retu
 
 /** From which sides armor helps. Saved pieces from before it could be set have none, which is the usual ones. */
 const armorPart = (v: Line["v"]): PartInfo | undefined => {
-  if (v.gain === "far") return undefined;
+  if (!hasSides(v.gain)) return undefined;
   const now = v.sides ?? "", sides: readonly Side[] = sidesOf({ gain: v.gain as Power["gain"], ...(now ? { sides: now } : {}) }), words = sidesInWords(sides).trim() || "from any side";
   return { ask: "From which sides?", sides: v.gain === "front" && v.strong !== "once" ? 3 : 4, options: [o(now, words, words)] };
 };
@@ -174,7 +174,7 @@ const armorOpts = [o("front", "can't be taken", "Can't be taken"), o("shot", "ca
 /** The sides a line of armor is set to. */
 export const armoredSides = (l: Line): readonly Side[] => sidesOf({ gain: l.v.gain as Power["gain"], ...(l.v.sides ? { sides: l.v.sides } : {}) });
 /** Its sides, said when they aren't every one of them. */
-const armorSay = (v: Line["v"], open: boolean) => (v.gain === "far" || (!open && v.gain === "shot" && !v.sides) ? [] : [" ", "sides"]);
+const armorSay = (v: Line["v"], open: boolean) => (!hasSides(v.gain) || (!open && v.gain === "shot" && !v.sides) ? [] : [" ", "sides"]);
 const armorSides = (v: Line["v"]): Pick<Power, "sides"> => (v.sides ? { sides: v.sides } : {});
 
 const ids = (v: string): PieceId[] => (v ? v.split(",") : []);
@@ -352,7 +352,7 @@ export const KIND: Record<Exclude<LineKind, "path" | "kept">, KindInfo> = {
       strong: canBreak(v) ? { ask: "How strong is it?", options: [o("holds", "never breaks", "Never breaks"), o("once", "breaks after one hit, and that hit takes nothing", "Breaks after one hit")] } : undefined,
       gain: { ask: "What does it do?", options: [
         ...armorOpts,
-        ...(v.who === "self" ? [] : [o("far", "shoot 1 square further", "Shoot 1 further")]),
+        ...(v.who === "self" ? [o("pierce", "goes through armor", "Goes through armor"), o("prism", "can't be turned by a Prism", "A Prism can't turn it")] : [o("far", "shoot 1 square further", "Shoot 1 further")]),
       ] },
       who: { ask: "Who gets it?", options: [o("self", "It", "This piece"), o("mine", "Your pieces beside it", "Your pieces beside it"), o("both", "All pieces beside it", "Everyone beside it")] },
     })[part],
