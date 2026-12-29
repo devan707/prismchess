@@ -45,6 +45,7 @@ function Give() {
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold leading-tight">Help keep it full</h2>
           <p className="mt-1 text-[0.95rem] text-foreground/85">One chest pays for what the AI makes for all players. Gifts pay for the AI and support the developer.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">You never have to pay. Playing and building by hand are always free.</p>
         </div>
       </section>
       {!giving ? <Waiting />

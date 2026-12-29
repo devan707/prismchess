@@ -145,7 +145,7 @@ test("the page with the prices names everything that takes shards", () => {
   expect(askLine({ daily: 0, extra: 0, community: 9 })).toBe("An ask takes 4 shards, and you have none left. Your chest fills up tomorrow.");
   expect(askLine({ daily: 3, extra: 0, community: 0 })).toBe("An ask takes 4 shards, and you have 3 left. The community chest is empty until Monday.");
   expect(fillLine({ filled: 0, daily: 40, size: 100 })).toBeNull();
-  expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 shards", why: "Your chest is full again." });
+  expect(fillLine({ filled: 60, daily: 100, size: 100 })).toEqual({ got: "+60 shards", why: "From the community chest. Yours is full again." });
 });
 
 test("a day of ordinary use fits in a full chest", () => {

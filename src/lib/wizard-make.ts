@@ -61,8 +61,8 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   });
   // What he said about a first try that's gone doesn't count.
   const { told, ...spell } = "told" in kept ? kept : { ...kept, told: say };
-  // Nothing changed, so it costs nothing.
-  return { made: { spell, ...(told ? { say: told } : {}) }, free: nothing(spell) };
+  // Nothing changed, so it costs nothing. Also when he says that it can't be done.
+  return { made: { spell, ...(told ? { say: told } : {}) }, free: nothing({ ...spell, missing: undefined }) };
 }
 
 export interface GameWish { text: string; was?: { design: Design; name: string; about?: string }; past?: Turn[]; fix?: { wish: string } }
@@ -96,5 +96,5 @@ Find what you got wrong, and send the whole game again, put right.`}`;
     },
   }) : first;
   const told = sayFrom(game.answer);
-  return { made: { answer: game.answer, ...(game.missing ? { missing: game.missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && !game.missing && plainGame(game.design) === plainGame(was.design) };
+  return { made: { answer: game.answer, ...(game.missing ? { missing: game.missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && plainGame(game.design) === plainGame(was.design) };
 }
