@@ -55,6 +55,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Play, Save, Sparkles, Wand2, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
+import { MyChest } from "@/components/pieces/maker/Chest";
 import { usePaid } from "@/components/pieces/maker/Paid";
 import { SHARDS } from "@/lib/shards";
 import { suggestGameDescription } from "@/lib/tutorial.functions";
@@ -579,7 +580,7 @@ function Sandbox() {
       back="/create"
       width="full"
       className="pt-0"
-      actions={<Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button>}
+      actions={<><MyChest /><Button onClick={startGame} disabled={!!validationError}><Play /> Play</Button></>}
     >
         <BoardBeside
           rows={design.rows}

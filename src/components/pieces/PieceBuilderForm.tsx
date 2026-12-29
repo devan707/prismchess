@@ -631,7 +631,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
 
   if (!begun && !seed) return (
     <div className="mx-auto max-w-xl space-y-3">
-      {chestButton && way === "wizard" && createPortal(chestButton, bar!)}
+      {chestButton && createPortal(chestButton, bar!)}
       {!onUse && !way ? (
         <>
           <h2 className="font-display text-[1.35rem] font-bold leading-tight">How do you want to make it?</h2>
@@ -689,7 +689,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
   );
   return (
     <div ref={top} className="scroll-mt-40 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-      {bar && !onUse && createPortal(<div className="flex items-center">{(withHim || calling) && chestButton}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
+      {bar && !onUse && createPortal(<div className="flex items-center">{chestButton}<Button type="button" size="sm" variant="ghost" className="h-11 underline underline-offset-4" onClick={() => void onStartOver()}>Start over</Button></div>, bar)}
       <div className="contents" onMouseDownCapture={stop} onClickCapture={stop}>
       {/* The board stays in view while the settings change. */}
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 -mt-4 mb-3 flex gap-3.5 border-b bg-background/85 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:top-20 lg:mx-0 lg:mt-0 lg:block lg:space-y-3 lg:rounded-lg lg:border lg:p-4">

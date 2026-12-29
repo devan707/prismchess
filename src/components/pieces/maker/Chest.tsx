@@ -17,6 +17,9 @@ import { count, inChest, RAID_SHARDS, SHARDS, type Chest } from "@/lib/shards";
 const showing = new Set<(c: Chest | null) => void>();
 const setChest = (c: Chest | null) => showing.forEach((set) => set(c));
 
+/** One look at a time, however many places on the page show it. */
+let looking: Promise<Chest | null | undefined> | null = null;
+
 /** The player's chest, and whether there's no account to have one. Both null while it isn't known. */
 export function useChest() {
   const open = useServerFn(openChest);
@@ -29,9 +32,11 @@ export function useChest() {
       const { data } = await supabase.auth.getSession(), account = !!data.session && !data.session.user.is_anonymous;
       setGuest(!account);
       if (!account) return;
-      const mine = await open({ data: {} });
-      setChest(mine);
-      if (mine) rewardShards(mine);
+      await (looking ??= open({ data: {} }).then((mine) => {
+        setChest(mine);
+        if (mine) rewardShards(mine);
+        return mine;
+      }).finally(() => { looking = null; }));
     } catch { /* the count just isn't shown */ }
   }, [open]);
   useEffect(() => {
@@ -42,6 +47,12 @@ export function useChest() {
     return () => document.removeEventListener("visibilitychange", back);
   }, [look]);
   return { chest, setChest, guest, look };
+}
+
+/** The chest for the top bar of a page where things are made, so they always see what they have. */
+export function MyChest() {
+  const { chest, guest, look } = useChest();
+  return (chest || guest) && <ChestButton chest={chest} onLook={() => void look()} />;
 }
 
 /** How many shards are left, in the page's top bar. A tap opens the chest. */
