@@ -193,7 +193,7 @@ export function checkGame(raw: unknown, was?: Design): GameSpell | string {
     if (!spell) return `The new piece ${name} has no sentences that work.`;
     if (!old && ++fresh > MAX_NEW) return `A game can have ${MAX_NEW} new pieces at most.`;
     const id = ids.get(key)!;
-    const { royal: _r, options: _o, rangedCapture: _c, abilities: _a, power: _p, promotes: _t, immobile: _i, special: _s, falls: _f, turnsOnly: _u, faces: _w, defaultReserve: _d, __rangedSource: _q, ...keep } = (old ?? {}) as Partial<PieceDef> & { __rangedSource?: unknown };
+    const { royal: _r, options: _o, rangedCapture: _c, abilities: _a, power: _p, promotes: _t, immobile: _i, special: _s, falls: _f, turnsOnly: _u, faces: _w, size: _z, defaultReserve: _d, __rangedSource: _q, ...keep } = (old ?? {}) as Partial<PieceDef> & { __rangedSource?: unknown };
     made.set(id, {
       glyph: "♟", emoji: true, facesForward: true, description: "", builtinCustom: false, ...keep, id, name,
       ...build(spell.lines, spell.structure),
