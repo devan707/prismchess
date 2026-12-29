@@ -44,10 +44,11 @@ export const powerReach = (p: Action) =>
     : POWERS[p.does].on === "around" || POWERS[p.does].on === "itself" || POWERS[p.does].on === "way" ? 1
     : POWERS[p.does].brings ? (p.reach === "next" ? 0.9 : 1)
     : p.reach === "near" && p.max ? Math.min(1, 0.225 + 0.125 * p.max) : IN_REACH[p.reach];
+const WAYS: Record<string, number> = { fwd: 0.3, back: 0.2, side: 0.4, fdiag: 0.45, bdiag: 0.35, orth: 0.65, diag: 0.65, all: 0.9, any: 1 };
 /** The same for an attack: the ways it goes, how far, and how much it hits. */
 function fireReach(p: Power): number {
   const far = Math.min(8, p.max ?? 8), from = p.min ?? 1;
-  const ways = { fwd: 0.3, back: 0.2, side: 0.4, fdiag: 0.45, bdiag: 0.35, orth: 0.65, diag: 0.65, all: 0.9, any: 1 }[p.dir ?? "orth"];
+  const ways = WAYS[p.dir ?? "orth"] ?? Math.min(0.9, (p.dir!.split(",").length) * 0.18);
   const line = p.dir === "any" ? 1 : Math.min(1, 0.35 + 0.1 * (far - from + 1));
   return ways * line * (p.hits === "line" ? 1.35 : p.hits === "blast" ? 1.4 : 1);
 }
@@ -90,7 +91,9 @@ export function traitPoints(def: PieceDef, p: Power): number {
     }
     case "bite": return 0.5 * (ids.length ? best(3) : 3);
     case "leave": return 0.8 * best(3);
-    case "boost": return 1.5;
+    case "boost": return p.whose === "self" ? 0.7 : 1.5;
+    case "burst": return p.hits === "one" ? 1 : 1.5;
+    case "again": return (p.only ? 0.35 : 0.9) * usesOf(p);
     case "along":
     case "mirror":
     case "door": return 0.5;

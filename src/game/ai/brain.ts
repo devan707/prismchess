@@ -14,6 +14,7 @@ import type { GameState } from "../types";
 import { POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
 import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
+  K_AGAIN,
   K_BITE,
   K_DROP,
   K_PBECOME,
@@ -29,6 +30,7 @@ import {
   K_DRAGON,
   K_VOLLEY,
   Position,
+  CODE,
   RAISED,
   Rules,
   frozenOf,
@@ -400,12 +402,12 @@ export class Brain {
       const code = bd[P.list[c][i]],
         T = types[typeOf(code)];
       // Out of play for a while, or out of reach.
-      if (frozenOf(code)) sum -= frozenOf(code) * (10 + P.value[code & 1023] * 0.06);
-      if (shieldOf(code)) sum += shieldOf(code) * (4 + P.value[code & 1023] * 0.02);
+      if (frozenOf(code)) sum -= frozenOf(code) * (10 + P.value[code & CODE] * 0.06);
+      if (shieldOf(code)) sum += shieldOf(code) * (4 + P.value[code & CODE] * 0.02);
       if (code & RAISED) continue;
       for (let j = 0; j < T.powers.length; j++) {
         const power = T.powers[j];
-        if (!power || power.kind === K_VOLLEY) continue;
+        if (!power || power.kind === K_VOLLEY || power.kind === K_AGAIN) continue;
         const p = power.p as Action,
           wait = waitIn(code, j),
           left = wait > 28 ? 32 - wait : 0;
@@ -420,7 +422,7 @@ export class Brain {
             l = P.list[side];
           for (let k = 0; k < P.count[side]; k++) {
             const q = bd[l[k]];
-            if (power.ok[typeOf(q)] && P.value[q & 1023] > best) best = P.value[q & 1023];
+            if (power.ok[typeOf(q)] && P.value[q & CODE] > best) best = P.value[q & CODE];
           }
           if (power.kind === K_PTURN) best *= TURNED;
         }
@@ -428,7 +430,7 @@ export class Brain {
           for (const ty of power.types) if (P.lost[c * 64 + ty] > 0) best = Math.max(best, P.value[(ty + 1) << 1]);
         } else if (kindBrings(power.kind)) for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1]);
         else if (power.kind === K_PBECOME) {
-          for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1] - P.value[code & 1023]);
+          for (const ty of power.types) best = Math.max(best, P.value[(ty + 1) << 1] - P.value[code & CODE]);
           sum += best * 0.5;
           continue;
         }
@@ -443,13 +445,13 @@ export class Brain {
   private swing(from: number, us: number): number {
     const P = this.pos;
     let sum = 0;
-    for (const s of P.blast(from)) sum += (P.bd[s] & 1) === us ? -P.value[P.bd[s] & 1023] : P.value[P.bd[s] & 1023];
+    for (const s of P.blast(from)) sum += (P.bd[s] & 1) === us ? -P.value[P.bd[s] & CODE] : P.value[P.bd[s] & CODE];
     return sum;
   }
   /** What a power wins that takes nothing in the usual way. */
   private wins(m: number, kind: number): number {
-    if (kind === K_PTURN) return 2 * this.pos.value[this.pos.bd[mvTo(m)] & 1023];
-    if (kind === K_PBECOME) return this.pos.value[(mvType(m) + 1) << 1] - this.pos.value[this.pos.bd[mvFrom(m)] & 1023];
+    if (kind === K_PTURN) return 2 * this.pos.value[this.pos.bd[mvTo(m)] & CODE];
+    if (kind === K_PBECOME) return this.pos.value[(mvType(m) + 1) << 1] - this.pos.value[this.pos.bd[mvFrom(m)] & CODE];
     return kind === K_PBLAST ? this.swing(mvFrom(m), this.pos.stm) : 0;
   }
 
@@ -481,7 +483,7 @@ export class Brain {
         pairs = 0;
       for (let i = 0; i < n; i++) {
         const s = l[i],
-          code = bd[s] & 1023,
+          code = bd[s] & CODE,
           ty = (code >> 1) - 1;
         if (this.pawnish[ty]) {
           const ahead = this.ahead[c][s],
@@ -492,7 +494,7 @@ export class Brain {
             helped = false;
           for (let k = 0; k < ahead.length; k++) {
             const t = bd[ahead[k]];
-            if (t !== 0 && this.pawnish[((t & 1023) >> 1) - 1]) {
+            if (t !== 0 && this.pawnish[((t & CODE) >> 1) - 1]) {
               if ((t & 1) !== c) {
                 passed = false;
                 break;
@@ -502,11 +504,11 @@ export class Brain {
           }
           for (let k = 0; passed && k < beside.length; k++) {
             const t = bd[beside[k]];
-            if (t !== 0 && (t & 1) !== c && this.pawnish[((t & 1023) >> 1) - 1]) passed = false;
+            if (t !== 0 && (t & 1) !== c && this.pawnish[((t & CODE) >> 1) - 1]) passed = false;
           }
           for (let k = 0; k < near.length; k++) {
             const t = bd[near[k]];
-            if (t !== 0 && (t & 1) === c && this.pawnish[((t & 1023) >> 1) - 1]) {
+            if (t !== 0 && (t & 1) === c && this.pawnish[((t & CODE) >> 1) - 1]) {
               helped = true;
               break;
             }
@@ -548,7 +550,7 @@ export class Brain {
         const adj = R.adj8[k];
         for (let i = 0; i < adj.length; i++) {
           const t = bd[adj[i]];
-          if (t !== 0 && (t & 1) === c) sh += this.pawnish[((t & 1023) >> 1) - 1] ? 1.4 : 0.7;
+          if (t !== 0 && (t & 1) === c) sh += this.pawnish[((t & CODE) >> 1) - 1] ? 1.4 : 0.7;
         }
         mg += sg * Math.min(4, sh) * w.shield;
       }
@@ -697,7 +699,7 @@ export class Brain {
       v = P.victim(m),
       kind = mvKind(m);
     let s = v
-      ? P.value[v & 1023] - (P.bd[mvFrom(m)] ? P.value[P.bd[mvFrom(m)] & 1023] : 0) / 20
+      ? P.value[v & CODE] - (P.bd[mvFrom(m)] ? P.value[P.bd[mvFrom(m)] & CODE] : 0) / 20
       : 0;
     if (kind === K_PROMO || kind === K_BITE || kindBrings(kind)) s += P.value[(mvType(m) + 1) << 1];
     return s + this.wins(m, kind);
@@ -965,7 +967,7 @@ export class Brain {
 
   private histIndex(m: number, us: number): number {
     const kind = mvKind(m);
-    const code = kind === K_DROP ? ((mvType(m) + 1) << 1) | us : this.pos.bd[m & 255] & 1023;
+    const code = kind === K_DROP ? ((mvType(m) + 1) << 1) | us : this.pos.bd[m & 255] & CODE;
     return code * this.N + ((m >> 8) & 255);
   }
 
@@ -992,8 +994,8 @@ export class Brain {
           continue;
         }
         sc[i] = this.losing(m, v, kind)
-          ? P.value[v & 1023] - 200000
-          : (1 << 26) + P.value[v & 1023] * 16 - P.value[P.bd[m & 255] & 1023];
+          ? P.value[v & CODE] - 200000
+          : (1 << 26) + P.value[v & CODE] * 16 - P.value[P.bd[m & 255] & CODE];
       } else if (kind === K_PROMO) sc[i] = (1 << 25) + P.value[(mvType(m) + 1) << 1];
       else if (kind === K_RAISE) sc[i] = (1 << 24) + P.value[P.corpse[(m >> 8) & 255]];
       else if (kindBrings(kind)) sc[i] = (1 << 24) + P.value[(mvType(m) + 1) << 1];
@@ -1011,8 +1013,8 @@ export class Brain {
   private losing(m: number, v: number, kind: number): boolean {
     if (kind === K_SHOOT || kind === K_DRAGON || kind === K_SHAPE || kind === K_PTAKE || kind === K_VOLLEY || kind === K_PFIRE || kind === K_BITE) return false;
     const P = this.pos,
-      a = P.bd[m & 255] & 1023;
-    if (P.value[a] <= P.value[v & 1023] + 30 || this.R.types[typeOf(a)].royal) return false;
+      a = P.bd[m & 255] & CODE;
+    if (P.value[a] <= P.value[v & CODE] + 30 || this.R.types[typeOf(a)].royal) return false;
     return P.attacked((m >> 8) & 255, P.stm ^ 1);
   }
 
@@ -1055,7 +1057,7 @@ export class Brain {
         if (!v && kind !== K_PROMO && kind !== K_RAISE) continue;
         if (v && (v & 1) === us) continue;
         if (ms < 0) continue;
-        let gain = v ? P.value[v & 1023] : 0;
+        let gain = v ? P.value[v & CODE] : 0;
         if (kind === K_PROMO || kind === K_BITE) gain += P.value[(mvType(m) + 1) << 1];
         else if (kind === K_SHAPE) gain += Math.max(0, P.value[(mvType(m) + 1) << 1] - 100);
         else if (kind === K_RAISE) gain += P.value[P.corpse[(m >> 8) & 255]];

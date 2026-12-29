@@ -16,7 +16,7 @@ import { ALL_BUILTIN_IDS } from "../pieces";
 import { MAX_SIDE } from "../squares";
 import type { MoveOption, MoveStep, StepDirAbs } from "../customMovement";
 import { MAX_EVERY, POWERS, REACHES, SELF, TOOK, TRAITS, isPowerMove, isTrait, knownPower, type Power, type PowerAction, type PowerReach } from "../powers";
-import { Position, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
+import { Position, RAISED, Rules, coreKey, coreSupports, moveKeyOf, typeOf, colorOf, waitIn, frozenOf, shieldOf } from "./core";
 
 let seed = Number(process.argv[3] ?? 1) | 0 || 1;
 const rnd = () => {
@@ -266,20 +266,20 @@ const STRUCTURES: PieceDef[] = [
 ];
 /** An ability with every setting picked at random. */
 function anyAbility(some: PieceId[]): Power {
-  const does = pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite"]) as Power["does"];
+  const does = pick([...Object.keys(POWERS), ...Object.keys(TRAITS), "fire", "fire", "castle", "throw", "grow", "bite", "burst", "again", "again"]) as Power["does"];
   const named = some.length ? some : ["P"];
   const every = pick([0, 1, 1, 1, 2, 3, 5]);
   const p: Power = { does, reach: pick(Object.keys(REACHES) as PowerReach[]), every: isTrait(does) ? 1 : every };
   if (!isTrait(does) && rnd() < 0.2) p.times = pick([2, 3]);
   if (does === "fire") {
-    Object.assign(p, { dir: pick(["orth", "diag", "all", "fwd", "any", "back", "side", "fdiag", "bdiag"]), hits: pick(["one", "line", "blast"]) });
+    Object.assign(p, { dir: pick(["orth", "diag", "all", "fwd", "any", "back", "side", "fdiag", "bdiag", "N,E", "SW,W,NE"]), hits: pick(["one", "line", "blast"]) });
     if (rnd() < 0.7) p.min = pick([1, 1, 2, 3]);
     if (rnd() < 0.7) p.max = (p.min ?? 1) + pick([0, 1, 2, 4]);
     if (rnd() < 0.4) p.blocked = true;
     if (rnd() < 0.4) p.when = pick(["before", "after", "take"]);
   } else if (!isTrait(does) && rnd() < 0.3) p.when = pick(["take", "after"]);
   if (does === "castle" || does === "throw") {
-    p.far = pick([1, 2, 3]);
+    p.far = pick([1, 2, 3, 5]);
     delete p.when;
     if (rnd() < 0.5) p.beside = true;
     if (rnd() < 0.5) p.first = true;
@@ -290,8 +290,16 @@ function anyAbility(some: PieceId[]): Power {
     if (rnd() < 0.6) p.max = (p.min ?? 1) + pick([0, 1, 3]);
   }
   if (does === "summon" && rnd() < 0.5) p.gifts = true;
-  if (does === "swap" && rnd() < 0.3) p.whose = "both";
-  if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.3 ? { whose: "both" } : {}) });
+  if ((does === "swap" || does === "throw") && rnd() < 0.5) p.whose = pick(["both", "foes"]);
+  if ((does === "freeze" || does === "shield") && rnd() < 0.6) p.turns = pick([1, 3, 5, 6]);
+  if (does === "burst") p.hits = pick(["one", "blast"]);
+  if (does === "again") {
+    p.when = pick(["take", "take", "after"]);
+    if (rnd() < 0.6) p.only = "take";
+    p.every = pick([1, 1, 0, 2, 3]);
+    if (rnd() < 0.2) p.times = pick([2, 3]);
+  }
+  if (does === "boost") Object.assign(p, { gain: pick(["far", "shot", "front"]), ...(rnd() < 0.5 ? { whose: pick(["both", "self"]) } : {}) });
   if (["summon", "become", "leave"].includes(does) || rnd() < 0.3) p.pieces = [...named, ...(rnd() < 0.2 ? [SELF] : [])];
   if (does === "grow") p.pieces = rnd() < 0.5 ? [TOOK] : [...named.slice(0, 2), ...(rnd() < 0.3 ? [TOOK] : [])];
   if (does === "bite" && rnd() < 0.7) p.pieces = [rnd() < 0.5 ? SELF : named[0]];
@@ -397,7 +405,7 @@ function snapshot(p: Position, R: Rules): string {
   let out = `${p.stm}|${p.ep}|${p.pending}|${p.half}|`;
   for (let s = 0; s < R.N; s++)
     if (p.bd[s])
-      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & 1024 ? "r" : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
+      out += `${s}${R.types[typeOf(p.bd[s])].id}${colorOf(p.bd[s])}${p.bd[s] & RAISED ? "r" : [0, 1, 2].map((i) => waitIn(p.bd[s], i))}${"_".repeat(frozenOf(p.bd[s]))}${"^".repeat(shieldOf(p.bd[s]))},`;
   return out;
 }
 function snapshotState(s: GameState): string {

@@ -125,7 +125,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     [state, selected, selectedPieceForInspect, disabled, looking, state.pendingHand, isEnemyInspect, state.turn, registry],
   );
   // An ability that comes in the same turn as a move: which one it is, while the turn waits for it.
-  const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 ? state.pendingUse! : null;
+  // Going again is a move like any other.
+  const usesNow = state.pendingHand && (state.pendingUse ?? -1) >= 0 && abilitiesOf(state.registry[state.board[state.pendingHand.r]?.[state.pendingHand.c]?.id ?? ""])[state.pendingUse!]?.does !== "again" ? state.pendingUse! : null;
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
     (m.kind === "powerBlast" ? m.blown! : [{ square: m.to }]).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));

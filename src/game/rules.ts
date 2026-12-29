@@ -65,7 +65,7 @@ function takenBy(state: GameState, move: Move, after: GameState["board"]): Taken
         s?.r === r && s.c === c && took?.id === piece.id && took.color === piece.color;
       // Gone, or another piece stands there. A Prism can turn a piece round, which takes nothing.
       const gone = piece.color !== move.piece.color && now?.id !== piece.id;
-      if (gone || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
+      if (gone || move.blown?.some((b) => b.square.r === r && b.square.c === c) || (landed(move.to, move.captured) && !move.epCapture) || landed(move.partnerTo, move.partnerCaptured))
         out.push({ square: { r, c }, piece });
     }),
   );
