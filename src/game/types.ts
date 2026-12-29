@@ -172,6 +172,8 @@ export interface Move {
   dropPieceId?: PieceId;
   /** The piece that a Necromancer or a power puts on the board. */
   resurrectPieceId?: PieceId;
+  /** It comes with its own abilities. Otherwise what is put on the board never has any. */
+  gifted?: true;
   /** Original owner of the corpse being raised (for necroRaise). If it
    *  differs from the necromancer's color the result is an undead piece. */
   resurrectOriginalOwner?: Color;

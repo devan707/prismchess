@@ -43,7 +43,8 @@ function describeSpec(spec: MovementSpec, faces: boolean): string {
     }
     for (const k of at) {
       const [dr, dc] = k.split(",").map(Number);
-      ways.push(way({ dr, dc }, faces).replace(/\d+ /g, ""));
+      const unit = Math.max(Math.abs(dr), Math.abs(dc)) === 1;
+      ways.push(unit ? way({ dr, dc }, faces).replace(/\d+ /g, "") : `in repeated jumps of ${way({ dr, dc }, faces)}`);
     }
     said.push(
       `slides ${max ? `${exact ? "exactly" : "up to"} ${max} squares` : "any distance"} ${list(ways)}, ${spec.slidersJump ? "jumping over pieces" : exact ? "only if nothing is in between" : "stopping at the first piece"}`,

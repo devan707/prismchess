@@ -482,7 +482,7 @@ function Sandbox() {
     const desc = description.trim();
     if (!desc) {
       setTab("save");
-      toast.error("Add a description so other players know what makes this game special. "Write it for me" can help.");
+      toast.error("Add a description so other players know what makes this game special. The Wizard can write it for you.");
       return;
     }
     setSaving(true);
