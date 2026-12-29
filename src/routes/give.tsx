@@ -45,6 +45,7 @@ function Give() {
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold leading-tight">Help keep it full</h2>
           <p className="mt-1 text-[0.95rem] text-foreground/85">One chest pays for what the AI makes for all players. Gifts pay for the AI and support the developer.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">You never have to pay. Playing and building by hand are always free.</p>
         </div>
       </section>
       {!giving ? <Waiting />
@@ -129,7 +130,7 @@ function GiftForm({ giving }: { giving: Giving }) {
         </div>
       )}
       <p className="px-1 text-sm text-muted-foreground">
-        You pay on Stripe's page, tax included. We never see your card. Shards work only in Prism Chess and aren't worth money.{" "}
+        You pay on Stripe's page, tax included, and we never see your card. Your statement says LINK.COM* PRISM CHESS. Shards work only in Prism Chess and aren't worth money.{" "}
         <Link to="/terms" hash="gifts" className="underline underline-offset-2">Refunds and terms</Link>
       </p>
     </form>
