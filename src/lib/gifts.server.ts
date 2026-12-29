@@ -110,7 +110,7 @@ type About = Record<string, string | undefined> | null | undefined;
 interface Session { id: string; mode: string; payment_status: string; payment_intent: string | null; livemode: boolean; metadata: About }
 interface Subscription { id: string; status: string; livemode: boolean; metadata: About; cancel_at_period_end?: boolean; items: { data: { current_period_end?: number }[] } }
 interface Invoice {
-  id: string; status: string; amount_paid: number; billing_reason: string | null; livemode: boolean;
+  id: string; status: string; amount_paid: number; currency: string; billing_reason: string | null; livemode: boolean;
   parent: { subscription_details: { subscription: string; metadata: About } | null } | null;
   payments?: { data: { status: string; payment: { payment_intent?: string } }[] };
 }
@@ -181,7 +181,10 @@ export async function readNotice(event: { type: string; livemode: boolean; data:
   } else if (type === "invoice.paid") {
     const i = await stripe<Invoice>("GET", `invoices/${id}`, { expand: { 0: "payments" } as Fields });
     const from = i.parent?.subscription_details, about = aboutGift(from?.metadata);
-    if (!from || !about || i.status !== "paid" || i.amount_paid <= 0) return;
+    // Only the weeks themselves: a bill for a change in between isn't another gift.
+    if (!from || !about || i.status !== "paid" || !/^subscription_(create|cycle)$/.test(i.billing_reason ?? "")) return;
+    // Abroad they may pay in their own money, so only dollars can be compared.
+    if (i.amount_paid <= 0 || (i.currency === "usd" && i.amount_paid < about.cents)) return;
     const charge = i.payments?.data.find((p) => p.status === "paid")?.payment.payment_intent ?? null;
     const starts = i.billing_reason === "subscription_create";
     const isNew = await db<boolean>("take_gift", { _id: about.gift, _user: about.user, _payment: i.id, _charge: charge, _weekly: from.subscription, _starts: starts, _cents: about.cents, _live: i.livemode, _show: about.name && starts });

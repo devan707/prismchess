@@ -133,7 +133,7 @@ test("what isn't paid, isn't ours or isn't from this mode counts for nothing", a
 });
 
 test("a week that's paid counts, and says when the next one is", async () => {
-  things["invoices/in_1"] = { id: "in_1", status: "paid", amount_paid: 1500, billing_reason: "subscription_create", livemode: false,
+  things["invoices/in_1"] = { id: "in_1", status: "paid", amount_paid: 1500, currency: "usd", billing_reason: "subscription_create", livemode: false,
     parent: { subscription_details: { subscription: "sub_1", metadata: about } }, payments: { data: [{ status: "paid", payment: { payment_intent: "pi_1" } }] } };
   things["subscriptions/sub_1"] = { id: "sub_1", status: "active", livemode: false, metadata: about, items: { data: [{ current_period_end: 1798800000 }] } };
   things["payment_intents/pi_1"] = paidIntent;
@@ -150,8 +150,10 @@ test("a week that's paid counts, and says when the next one is", async () => {
   // A bill for nothing, and one from another product of the same account.
   calls = [];
   things["invoices/in_2"] = { ...(things["invoices/in_1"] as object), amount_paid: 0 };
+  things["invoices/in_4"] = { ...(things["invoices/in_1"] as object), billing_reason: "subscription_update" };
+  things["invoices/in_5"] = { ...(things["invoices/in_1"] as object), amount_paid: 500 };
   things["invoices/in_3"] = { ...(things["invoices/in_1"] as object), parent: null };
-  await notice("invoice.paid", { id: "in_2" }); await notice("invoice.paid", { id: "in_3" });
+  await notice("invoice.paid", { id: "in_2" }); await notice("invoice.paid", { id: "in_3" }); await notice("invoice.paid", { id: "in_4" }); await notice("invoice.paid", { id: "in_5" });
   expect(calls).toEqual([]);
 });
 

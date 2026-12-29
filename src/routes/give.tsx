@@ -130,7 +130,7 @@ function GiftForm({ giving }: { giving: Giving }) {
         </div>
       )}
       <p className="px-1 text-sm text-muted-foreground">
-        You pay on Stripe's page, tax included. We never see your card. Shards work only in Prism Chess and aren't worth money.{" "}
+        You pay on Stripe's page, tax included, and we never see your card. Your statement says LINK.COM* PRISM CHESS. Shards work only in Prism Chess and aren't worth money.{" "}
         <Link to="/terms" hash="gifts" className="underline underline-offset-2">Refunds and terms</Link>
       </p>
     </form>
