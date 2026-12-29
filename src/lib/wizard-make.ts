@@ -4,7 +4,7 @@ import { checkGame, gameAsAnswer, alsoOn, type GameSpell } from "@/game/game-wis
 import type { Line } from "@/game/sentences";
 import { stepsSaid } from "@/game/spell-extras";
 import type { Design } from "@/game/types";
-import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, saysLittle, readerAsk, wrongFrom, type Wrong } from "@/game/wish-check";
+import { againAsk, alike, doubts, fairOnes, gameInWords, judge, judgeAsk, keepOwn, lookedOver, pieceInWords, putBack, reader, STANDS, saysLittle, readerAsk, wrongFrom, type Wrong } from "@/game/wish-check";
 import { blasts, checkSpell, type Spell } from "@/game/wish";
 import { asking, sayFrom, talkSoFar, type PieceThen, type Turn } from "@/game/wizard-talk";
 
@@ -37,6 +37,8 @@ const seen = async (look: Look, what: "piece" | "game", asked: string, fits: (w:
   const wrong = wrongFrom(await look(reader(what), asked)).filter(fits);
   return wrong.length ? fairOnes(await look(judge(what), judgeAsk(asked, wrong)).catch(() => null), wrong) : wrong;
 };
+/** He stays with it: whether they'd say so too. */
+const stays = async (look: Look, what: "piece" | "game", asked: string, wrong: Wrong[]) => fairOnes(await look(judge(what) + STANDS, judgeAsk(asked, wrong)).catch(() => null), wrong);
 /** His second answer without the parts that he only took over from what was found: nobody wished for those. */
 const theirWords = (answer: unknown, wrong: Wrong[]) => {
   const a = answer as { parts?: unknown } | null;
@@ -56,8 +58,12 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
   const answer = await ask(wish), say = sayFrom(answer);
   // An empty answer is a no, unless he said something.
   // When nothing they asked for can be made, the piece stays the way it was.
+  const whole = new Set<unknown>();
   const read = (a: unknown) => {
-    const got = checkSpell(a, was?.lines), s = got && was && !fix ? { ...got, lines: keepOwn(text, got.lines, was.lines) } : got;
+    const got = checkSpell(a, was?.lines);
+    // Everything he sent is in it. What isn't may be the very thing that's missing.
+    if (got && got.lines.length >= ((a as { lines?: unknown[] } | null)?.lines?.length ?? 0)) whole.add(plain(got.lines));
+    const s = got && was && !fix ? { ...got, lines: keepOwn(text, got.lines, was.lines) } : got;
     return s?.missing && was?.lines.length && (a as { parts?: unknown[] }).parts?.length && idle(a) ? { ...s, structure: was.structure, lines: was.lines } : s;
   };
   const first = (answer as { lines?: unknown[] } | null)?.lines?.length ? read(answer) : null;
@@ -77,6 +83,7 @@ Find what you got wrong, and send the whole piece again, put right.`}`;
       const second = theirWords(await ask(againAsk(wish, answer, pieceInWords(first), wrong)), wrong), spell = read(second);
       return spell && { ...spell, told: sayFrom(second) };
     },
+    stands: (s, wrong) => (plain(s.lines) === plain(first.lines) && whole.has(plain(s.lines)) ? stays(look, "piece", readerAsk(both(text, fix), pieceInWords(s), { shows: showsIn(s) }), wrong) : null),
   });
   // What he said about a first try that's gone doesn't count.
   const { told, ...made } = "told" in kept ? kept : { ...kept, told: say };
@@ -114,6 +121,7 @@ Find what you got wrong, and send the whole game again, put right.`}`;
       const second = theirWords(await ask(againAsk(wish, answer, gameInWords(first.design), wrong)), wrong), got = checkGame(second, was?.design);
       return typeof got === "string" ? null : { ...got, answer: second };
     },
+    stands: (g, wrong) => (plainGame(g.design) === plainGame(first.design) && !first.missing ? stays(look, "game", readerAsk(both(text, fix), gameInWords(g.design)), wrong) : null),
   }) : first;
   const told = sayFrom(game.answer);
   return { made: { answer: game.answer, ...(game.missing ? { missing: game.missing } : {}), ...(told ? { say: told } : {}) }, free: !!was && plainGame(game.design) === plainGame(was.design) };

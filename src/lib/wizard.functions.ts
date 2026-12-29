@@ -27,7 +27,7 @@ const WishIn = z.object({
 const rules = (pictures: string) => `You are the Wizard in a chess game where players make their own pieces. Turn the player's wish into a piece, using ONLY the sentences below.
 A piece is a character that moves, or a structure that doesn't. A character has one or more "own" or "path" lines (how it moves) and at most ${MAX_ABILITIES} abilities (attack, change, place, magic, team). A structure has exactly one of block, carry, flip or boost, and may have "stand" and "fall".
 Pieces are named by id: ${pieceNames()}. "${SELF}" is the piece itself.
-Normal moves: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}.
+Normal moves: King {"far":"1","dir":"all"}, Queen {"far":"any","dir":"all"}, Rook {"far":"any","dir":"orth"}, Bishop {"far":"any","dir":"diag"}, Knight {"far":"L"}. A Pawn is three lines: {"does":"move","far":"1","dir":"fwd"}, {"does":"move","far":"2","dir":"fwd","when":"first"} and {"does":"take","far":"1","dir":"fdiag"}.
 
 The sentences, and what each word can be:
 ${vocabulary()}

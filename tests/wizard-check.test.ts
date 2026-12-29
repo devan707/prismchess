@@ -57,7 +57,7 @@ describe("he looks at what he made", () => {
     const wrong = { wrong: [{ wish: "it freezes the piece it took", now: "it freezes one beside it" }] };
     const a = him([{ lines: [KING] }, { lines: [KING] }], [wrong, wrong]);
     expect((await makePiece({ text: "it freezes the piece it took" }, a.ask, a.look))!.made.spell!.missing).toBe("it freezes the piece it took");
-    expect([a.asked.length, a.looked.length]).toEqual([2, 2]);
+    expect([a.asked.length, a.looked.length]).toEqual([2, 1]);
   });
   test("a wrong hunch changes nothing", async () => {
     const a = him([{ lines: [KING] }, { lines: [KING] }]);
@@ -301,5 +301,26 @@ describe("what 100 new wishes found", () => {
     expect(got.lines.map((l) => l.k)).toEqual(["own", "attack", "place", "magic"]);
     expect(got.missing).toContain("a fourth ability");
     expect(got.missing).not.toContain("freezes");
+  });
+  test("when he looks again and stays with it, that's not missing", async () => {
+    const THROW = { k: "team", v: { then: "throw", far: "2", whose: "foes" } };
+    const a = him([{ lines: [KING, THROW] }, { lines: [KING, THROW] }], [{ wrong: [{ wish: "pushes enemies back 2 squares", now: "throws them up to 2 squares" }] }]);
+    expect((await makePiece({ text: "an elephant that pushes enemies back 2 squares" }, a.ask, async (rules, p) => (rules.includes("looked again") ? { fair: [] } : a.look(rules, p))))!.made.spell!.missing).toBeUndefined();
+    expect(a.looked).toHaveLength(1);
+    // A line of his got lost on the way: then it may be just that.
+    const b = him([{ lines: [KING, { k: "fall", v: { how: "never" } }] }, { lines: [KING, { k: "fall", v: { how: "never" } }] }], [{ wrong: [{ wish: "can't be captured", now: "it can" }] }, { wrong: [{ wish: "can't be captured", now: "it can" }] }]);
+    expect((await makePiece({ text: "a ghost that can't be captured" }, b.ask, b.look))!.made.spell!.missing).toBe("can't be captured");
+  });
+  test("through pieces, upon capture, and grenades", () => {
+    const of = (wish: string, ...lines: unknown[]) => doubts(wish, spell(...lines)).map((d) => d.wish);
+    expect(of("a ghost that can walk through pieces", KING)).toHaveLength(1);
+    expect(of("a ghost that can walk through pieces", { k: "own", v: { far: "any", dir: "all", jump: "yes" } })).toEqual([]);
+    const gone = { k: "change", v: { when: "hit", who: "self", into: "P" } }, took = { k: "change", v: { when: "cap", who: "self", into: "P" } };
+    expect(of("They should demote to regular pawns upon capture.", QUEEN, gone)).toHaveLength(1);
+    expect(of("They should demote to regular pawns upon capture.", QUEEN, took)).toEqual([]);
+    expect(of("turns into a pawn when captured", QUEEN, gone)).toEqual([]);
+    expect(of("grenades that blow up everything next to it", KING, { k: "attack", v: { hit: "self" } })).toHaveLength(1);
+    expect(of("grenades that blow up everything next to it", KING, { k: "attack", v: { hit: "blast" } })).toEqual([]);
+    expect(of("a bomb that explodes", KING, { k: "attack", v: { hit: "self" } })).toEqual([]);
   });
 });
