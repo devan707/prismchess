@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Put one inside a square that is `relative`. On squares smaller than a board's, set
  * `--square` to the square's width, and the lines get thinner with it.
  */
-const COLOR = {
+export const MARK_COLOR = {
   /** It can go there, but not take there. */
   move: "var(--color-board-legal)",
   /** It can take there too. */
@@ -30,7 +30,7 @@ export type MoveMarkKind = "move" | "attack" | "capture" | "swap" | "bring";
  *  Dots are thin rings where someone only looks. */
 export function MoveMark({ kind, looking, className }: { kind: MoveMarkKind; looking?: boolean; className?: string }) {
   const dot = kind === "move" || kind === "attack" || kind === "bring";
-  const color = kind === "swap" || kind === "bring" ? COLOR.magic : COLOR[kind];
+  const color = kind === "swap" || kind === "bring" ? MARK_COLOR.magic : MARK_COLOR[kind];
   const edge = (px: number) => `inset 0 0 0 ${line(px)} ${color}`;
   const style: CSSProperties = dot
     ? { width: "max(30%, 6px)", height: "max(30%, 6px)", ...(looking ? { boxShadow: edge(2) } : { background: color }) }
@@ -42,7 +42,7 @@ export function MoveMark({ kind, looking, className }: { kind: MoveMarkKind; loo
  *  enemy stands there to be hit. Where the piece can also walk, the cross makes room for
  *  the dot of that move. The dark edge keeps it clear on every board. */
 export function ShootMark({ hit, walks, className }: { hit?: boolean; walks?: "move" | "attack"; className?: string }) {
-  const ink = hit ? COLOR.capture : COLOR.shoot;
+  const ink = hit ? MARK_COLOR.capture : MARK_COLOR.shoot;
   const lines = walks ? "" : "M12 3v18M3 12h18";
   return (
     <svg aria-hidden viewBox="0 0 24 24" fill="none" className={cn("pointer-events-none", className)}>
@@ -54,7 +54,7 @@ export function ShootMark({ hit, walks, className }: { hit?: boolean; walks?: "m
         <circle cx="12" cy="12" r="9" />
         <path d={lines} />
       </g>
-      <circle cx="12" cy="12" r={walks ? 5.6 : 2.8} fill={walks ? COLOR[walks] : ink} />
+      <circle cx="12" cy="12" r={walks ? 5.6 : 2.8} fill={walks ? MARK_COLOR[walks] : ink} />
     </svg>
   );
 }
