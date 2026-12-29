@@ -1,3 +1,4 @@
+import { isTrain } from "@/game/big";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
@@ -825,7 +826,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
           </section>
         )}
 
-        {!structure && ways.length > 0 && card(atBody, body, def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
+        {!structure && ways.length > 0 && card(atBody, body, isTrain(def) ? "It moves only straight, like a train." : def.faces && !facingMatters(def) ? "All it does so far goes the same every way, so this changes nothing yet." : undefined)}
         {others.map((i) => card(i))}
 
         {!structure && (adding ? (

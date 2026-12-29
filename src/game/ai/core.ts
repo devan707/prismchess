@@ -1469,7 +1469,7 @@ export class Position {
     return q.r * this.R.cols + q.c;
   }
   /** Whether nothing counts this square, because another one of the same piece does. */
-  private counted(s: number): boolean {
+  counted(s: number): boolean {
     return ((this.more[s] >> PART) & 3) > 0;
   }
   /** The first square of the piece there. */
@@ -3017,6 +3017,23 @@ export class Position {
     const V = this.R.types[typeOf(victim)];
     if ((V.special === S_JUGG || V.wall) && this.side(victimSq, from) === 1) return true;
     return this.R.hasBoost && this.boosted(victimSq, "front", this.side(victimSq, from));
+  }
+
+  /** The squares a big piece stands on after its move. */
+  lands(m: number): number[] {
+    return this.cells((m >> 8) & 255, shapeOf(this.R.types[typeOf(this.bd[m & 255])].big!, mvAux(m) & 7));
+  }
+  /** What a big piece takes besides the best of it, in points. */
+  besides(m: number): number {
+    if (((m >> 16) & 63) !== K_BIG) return 0;
+    const from = m & 255, T = this.R.types[typeOf(this.bd[from])];
+    let sum = 0, best = 0;
+    for (const q of this.under(from, (m >> 8) & 255, mvAux(m) & 7, T.big!)) {
+      const v = this.value[this.bd[q] & CODE] * this.R.types[typeOf(this.bd[q])].squares;
+      sum += v;
+      if (v > best) best = v;
+    }
+    return sum - best;
   }
 
   /** What `m` takes, as a piece code (0 if nothing). */

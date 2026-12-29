@@ -9,6 +9,7 @@ import { isChoice, moveFor } from "../src/game/choose";
 import type { MoveOption } from "../src/game/customMovement";
 import { allLegalMoves, legalMovesFrom, powerMovesFrom, rotationsFrom, TURN } from "../src/game/moves";
 import type { Power } from "../src/game/powers";
+import { Thinker, levelFor } from "../src/game/ai/think";
 import { applyMove, initialStateFromDesign } from "../src/game/rules";
 import type { Design, GameState, PieceDef, Square } from "../src/game/types";
 
@@ -172,4 +173,14 @@ test("nobody walks through it, and what it uncovers is seen", () => {
   // It stands between a rook and its own king, so it can't step aside with either half.
   const s = game({ size: "wide" }, [["u:big", "w", [0, 2], [0, 3]], ["R", "b", [0, 6]]]);
   expect(stands(s, 0, 2)).toEqual(["01 02", "03 04"]);
+});
+
+test("the computer opponent takes and saves a big piece for all it's worth", () => {
+  const all = [way("any-8", "unlimited")], level = (s: GameState) => ({ ...levelFor(s, "hard"), ms: 150 });
+  const q = game({ size: "square", options: all }, [["u:big", "b", ...FOUR], ["P", "w", [2, 2]], ["R", "b", [3, 1]]]);
+  expect(at([new Thinker().choose(q, level(q))!.move!.to])).toBe("33");
+  // And it doesn't walk its own into a pawn.
+  const g = game({ size: "wide", options: all }, [["u:big", "w", ...WIDE], ["P", "b", [5, 5]], ["P", "b", [6, 2]], ["P", "b", [6, 5]]]);
+  const m = new Thinker().choose(g, level(g))!.move!, next = applyMove(g, m);
+  expect(allLegalMoves(next).some((x) => [x.captured, ...(x.took ?? []).map((y) => y.piece)].some((p) => p?.id === "u:big"))).toBe(false);
 });

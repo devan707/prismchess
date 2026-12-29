@@ -32,6 +32,7 @@ import {
   ABILITY_KINDS, abilityCount, build, isWay, KIND, line, linesOf, partOf, problemWith, sameRules, setPart, START_WAYS, STRUCTURE_KINDS, type Line,
 } from "../src/game/sentences";
 import type { Design, GameState, Move, PieceDef, PieceId, Square } from "../src/game/types";
+import { Thinker } from "../src/game/ai/think";
 import { refereeMove } from "../src/lib/match-rules";
 
 // ── Pieces, out of sentences ───────────────────────────────────────────────
@@ -163,6 +164,7 @@ const position = ({ registry: _, ...s }: GameState) => JSON.stringify(s);
 
 const seen: Record<string, number> = {}, buf = new Int32Array(1 << 16);
 let both = 0, alone = 0;
+const thinker = new Thinker();
 function play(design: Design, plies: number): void {
   const states = [initialStateFromDesign(design)];
   let s = states[0];
@@ -183,6 +185,11 @@ function play(design: Design, plies: number): void {
       const keys = legal.map((m) => moveKeyOf(m, R));
       const odd = [...keys.filter((k) => !own.has(k)).map((k) => `only the rules: ${k}`), ...[...own.keys()].filter((k) => !keys.includes(k)).map((k) => `only the computer: ${k}`)];
       if (odd.length) throw new Error(`${odd.slice(0, 4).join("\n")}\n${before}`);
+      // Now and then it thinks about a move too, and finds one that's allowed.
+      if (ply % 12 === 3) {
+        const found = thinker.choose(s, { ms: 25, depth: 3, random: 0, wobble: 0, openingSpread: 0 });
+        if (!found || !keys.includes(moveKeyOf(found.move!, R))) throw new Error("the computer finds no move");
+      }
     }
 
     // Eight of them each time, or the boards with a thousand would take all day.

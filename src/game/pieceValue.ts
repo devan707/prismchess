@@ -8,7 +8,7 @@
  * search converts to centipawns by multiplying by 100.
  */
 import { compileOption, straightOnly, type MoveOption } from "./customMovement";
-import { isTrain, sizeOf } from "./big";
+import { isFirst, isTrain, sizeOf } from "./big";
 import { facesOf, turned, type Faces } from "./facing";
 import type { Color, GameState, Offset, PieceDef, PieceId } from "./types";
 import { abilitiesOf, aroundPlaces, everyWay, isAction, isSteady, POWERS, powerPieces, sidesOf, TOOK, type Action, type Power, type PowerAction } from "./powers";
@@ -270,7 +270,7 @@ export function pointsOnBoard(state: GameState, color: Color): number {
   let sum = 0;
   for (const row of state.board)
     for (const p of row)
-      if (p?.color === color && !ROYAL_OR_FIXTURE_IDS.has(p.id))
+      if (p?.color === color && isFirst(p) && !ROYAL_OR_FIXTURE_IDS.has(p.id))
         sum += getPiecePoints(p.id, state.registry[p.id]);
   return sum;
 }

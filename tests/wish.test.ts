@@ -169,3 +169,29 @@ test("a bomb he calls a structure still goes off when it's taken", () => {
   expect(s.structure).toBe(false);
   expect(s.lines.map((l) => l.k)).toEqual(["own", "attack"]);
 });
+
+describe("how big it is", () => {
+  const body = (t: string, was?: Parameters<typeof readWish>[1]) => { const v = readWish(t, was)!.lines.find((l) => l.k === "body")?.v; return v && `${v.size} ${v.how}`; };
+  test("is read from plain words, and never as a way to move", () => {
+    expect(body("a dragon that takes up 2 squares and moves like a queen")).toBe("wide ahead");
+    expect(readWish("a dragon that takes up 2 squares and moves like a queen")!.lines).toHaveLength(2);
+    expect(body("a tank that is 2 by 2 and moves 2 squares")).toBe("square ahead");
+    expect(body("a train that takes up two squares in a line and faces the way it moves")).toBe("long moved");
+    expect(body("a cart 2 squares wide that can rotate a quarter")).toBe("wide turn");
+    expect(body("a mage that moves like a king and freezes enemies in a 2 by 2 radius")).toBeUndefined();
+    expect(body("a runner that moves 2 squares")).toBeUndefined();
+  });
+  test("changes by itself, and how it faces stays", () => {
+    const was = { structure: false, lines: readWish("a cart 2 squares long that can rotate a quarter")!.lines };
+    expect(body("make it take up 4 squares", was)).toBe("square turn");
+    expect(body("make it stand on one square", was)).toBe("one turn");
+    expect(body("it always faces the same way", was)).toBe("long ahead");
+  });
+  test("two side by side that face the way they go stand in a line, and what can't go with it is named", () => {
+    const own = { k: "own", v: { far: "1", dir: "all" } }, s = checkSpell({ lines: [own, { k: "body", v: { size: "wide", how: "moved" } }] })!;
+    expect(s.lines.find((l) => l.k === "body")!.v.size).toBe("long");
+    const t = checkSpell({ lines: [own, { k: "magic", v: { does: "port" } }, { k: "body", v: { size: "square" } }], parts: [] })!;
+    expect(problemWith(t.lines, false)).toBeNull();
+    expect(t.missing).toContain("four squares");
+  });
+});

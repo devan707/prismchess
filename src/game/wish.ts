@@ -112,6 +112,7 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
     if (typeof l?.k !== "string" || !KINDS.has(l.k) || !l.v || typeof l.v !== "object") return [];
     if (l.k === "own" && (l.v as Line["v"]).far === "steps") return [];
     const v = Object.fromEntries(Object.entries(l.v).filter((e): e is [string, string] => typeof e[1] === "string" || typeof e[1] === "number").map(([p, value]) => [p, String(value).slice(0, 400)]));
+    if (l.k === "body") return [fits({ k: "body", v: { ...line("body").v, ...v } })].map((x) => line("body", x.v));
     // An ability that reaches "5" reaches up to 5.
     if (["attack", "place", "magic", "carry"].includes(l.k) && /^\d\d?$/.test(v.far ?? "")) v.far = `1-${v.far}`;
     for (const p of ["who", "into", "what"]) if (v[p] && !["all", "foes", "mine", "both", "self", "taken"].includes(v[p])) {
@@ -147,6 +148,9 @@ export function checkSpell(raw: unknown, was: Line[] = [], also: Map<string, str
   return { name: text(r.name, 40), structure, lines, missing: undone(r.parts, lines) ?? text(r.missing, 300) ?? (lost && (lost.v.when === "hit" ? "leaving more than one kind of piece behind" : plainLine(lost).replace(/\.$/, ""))) ?? (out && `a fourth ability. To make room, this one had to go: ${plainLine(out).replace(/\.$/, "")}`) ?? (nobody ? "working with a piece the Wizard doesn't know" : undefined), ...(look ? { look } : {}), ...(draw ? { draw } : {}), ...(fx ? { fx } : {}), ...(asks.length ? { asks } : {}) };
 }
 
+/** One that faces the way it goes is longer than it's wide, and two squares don't turn by an eighth. */
+const fits = (l: Line): Line => ({ ...l, v: { ...l.v, ...(l.v.size === "wide" && l.v.how === "moved" ? { size: "long" } : {}), ...(l.v.by === "1" && ["wide", "long"].includes(l.v.size) ? { by: "2" } : {}) } });
+
 /** Not too many of anything, and everything a structure needs. */
 function whole(lines: Line[], structure: boolean): Line[] {
   if (structure) {
@@ -156,7 +160,7 @@ function whole(lines: Line[], structure: boolean): Line[] {
   const ways = lines.filter(isWay).filter((l, i, all) => all.findIndex((x) => JSON.stringify([x.k, x.v, x.steps]) === JSON.stringify([l.k, l.v, l.steps])) === i).slice(0, MAX_WAYS);
   // A way that rests takes the room of an ability.
   let room = MAX_ABILITIES;
-  const kept = [...ways, ...lines.filter(isAbility), ...lines.filter((l) => l.k === "body" && l.v.how !== "ahead").slice(0, 1)].filter((l) => (!isAbility(l) && !isResting(l)) || room-- > 0);
+  const kept = [...ways, ...lines.filter(isAbility), ...lines.filter((l) => l.k === "body").map(fits).filter((l) => l.v.how !== "ahead" || l.v.size !== "one").slice(0, 1)].filter((l) => (!isAbility(l) && !isResting(l)) || room-- > 0);
   return kept.some(isWay) ? kept : [...START_WAYS.K, ...kept];
 }
 
@@ -383,11 +387,11 @@ const CALLED = /\b(?:call it|name it|its name is|rename it(?: to)?)\s+(?:the |an
 
 /** A wish in plain words, or null when none of it could be read. */
 export function readWish(text: string, was?: Was): Spell | null {
-  const t = digits(` ${text.toLowerCase().replace(/\s*\n+\s*/g, ". ").replace(/[’]/g, "'").replace(/\s+/g, " ")} `);
+  const [size, t] = sizeIn(digits(` ${text.toLowerCase().replace(/\s*\n+\s*/g, ". ").replace(/[’]/g, "'").replace(/\s+/g, " ")} `));
   const name = was ? t.match(CALLED)?.[1]?.split(" ").map(cap).join(" ") : nameIn(text);
   const missing = CANT.test(t) ? text.trim() : undefined;
   // "Call it Frost Dragon and let it freeze an enemy": the name isn't about a Dragon.
-  if (was) return change(name ? t.replace(CALLED, " ") : t, was, name, missing);
+  if (was) return change(name ? t.replace(CALLED, " ") : t, was, name, missing, size);
 
   // What it is stands before "that": a snail that leaves a wall is a snail.
   const structure = STILL.test(t.split(/\b(?:that|which|who|whose)\b/)[0]) && !/\b(moves?|jumps?|slides?|walks?)\b(?! (my|a|your|through|past|over it))/.test(t);
@@ -400,18 +404,29 @@ export function readWish(text: string, was?: Was): Spell | null {
   const [resting, does] = restingIn(called ? t.slice(called[0].length - 1) : t);
   const said = waysIn(does), ways = said.length ? said : called && !resting.length ? LIKE.filter(([r, id]) => id !== "K" && r.test(called[1])).slice(0, 1).flatMap(([, id]) => START_WAYS[id]) : [];
   const lines = abilitiesIn(does).filter((l) => !(l.k === "attack" && said.some((w) => w.v.does === "take")) && !(l.k === "change" && l.v.who === "taken" && said.some((w) => w.v.does === "take")));
-  const body = bodyIn(t);
+  const body = bodyIn(t, size);
   if (!said.length && !lines.length && !resting.length && !body) return missing ? { name, structure: false, lines: whole([], false), missing } : null;
   return { name, structure: false, lines: whole([...(ways.length ? ways : START_WAYS.K), ...resting, ...lines, ...(body ? [body] : [])], false), missing };
 }
 
-/** Which way it faces, when a wish says something about that. */
-function bodyIn(t: string): Line | undefined {
+const BIG_WORDS = "(?:takes? up|taking up|covers?|covering|stands? on|standing on|fills?|occup(?:y|ies|ying)|sits? on|is|big as|size(?: of| is)?|to be|make it) (?:about |exactly |all of )?";
+const ON_FOUR = new RegExp(`\\b${BIG_WORDS}(?:an? )?(?:4 (?:squares|spaces|tiles)|2 ?(?:x|×|by) ?2)\\b(?: squares| spaces| tiles)?|\\b2 ?(?:x|×|by) ?2 (?:piece|big|in size)\\b`, "g");
+const ON_TWO = new RegExp(`\\b${BIG_WORDS}(?:an? )?(?:2 (?:squares|spaces|tiles)\\b(?! (?:away|from|ahead|to))|(?:1 ?(?:x|×|by) ?2|2 ?(?:x|×|by) ?1)\\b)(?: (?:wide|long|side by side|in a (?:row|line)|squares|spaces|tiles)\\b)*|\\b2 (?:squares|spaces|tiles) (?:wide|long)\\b|\\b2-(?:square|space|tile)s?\\b(?= (?:piece|long|wide))`, "g");
+const ON_ONE = /\b(?:back to|takes? up|stands? on|covers?|make it) (?:only |just )?(?:1|a single|a normal) (?:square|space|tile|size)\b/g;
+/** How big it is, when a wish says so, and the wish without those words: "takes up 2 squares" is no way to move. */
+function sizeIn(t: string): [string | undefined, string] {
+  const all = [ON_FOUR, ON_TWO, ON_ONE], [four, two, one] = all.map((r) => t.match(r));
+  const size = four ? "square" : two ? (/\b(?:in a line|long|behind|train)\b/.test(t) && !/\b(?:side by side|wide|sideways)\b/.test(t) ? "long" : "wide") : one ? "one" : undefined;
+  return [size, size ? all.reduce((s, r) => s.replace(r, " "), t) : t];
+}
+
+/** Its size and which way it faces, when a wish says something about them. What it doesn't say stays as it was. */
+function bodyIn(t: string, size: string | undefined, was?: Line): Line | undefined {
   const moved = /\bfac(?:es|ing) (?:the (?:way|direction)|where|wherever) (?:it|he|she) (?:last |just )?(?:mov|go|went|walk)/.test(t);
   const turns = /\b(?:rotat(?:e|es|ing)|(?:can|to) (?:turn|spin)(?: (?:it|him|her)(?:self)?)?(?: around| left| right| in place| on the spot|(?= (?:instead|after|a quarter|an eighth|90|45)))|turns? (?:in place|on the spot|around on its square))\b/.test(t);
-  if (/\b(?:always faces?|can'?t (?:turn|rotate)|(?:doesn'?t|never|no) (?:turns?|rotat\w*))\b/.test(t) && !moved) return line("body");
-  if (moved) return line("body", { how: "moved" });
-  return turns ? line("body", { how: "turn", by: /\b(?:quarter|90)\b/.test(t) ? "2" : /\b(?:eighth|45)\b/.test(t) ? "1" : "any", when: /\bafter (?:it|he|she)? ?mov/.test(t) ? "after" : "instead" }) : undefined;
+  const how: Record<string, string> | undefined = !moved && /\b(?:always faces?|can'?t (?:turn|rotate)|(?:doesn'?t|never|no) (?:turns?|rotat\w*))\b/.test(t) ? { how: "ahead" } : moved ? { how: "moved" }
+    : turns ? { how: "turn", by: /\b(?:quarter|90)\b/.test(t) ? "2" : /\b(?:eighth|45)\b/.test(t) ? "1" : "any", when: /\bafter (?:it|he|she)? ?mov/.test(t) ? "after" : "instead" } : undefined;
+  return how || size ? line("body", { ...was?.v, ...how, ...(size ? { size } : {}) }) : undefined;
 }
 
 /** Every ability in a wish. "…and" can join two of them, or belong to one. */
@@ -444,7 +459,7 @@ export const withAsks = (s: Spell, text: string): Spell => {
   return asks?.length ? { ...s, asks } : s;
 };
 
-function change(t: string, was: Was, name: string | undefined, missing: string | undefined): Spell | null {
+function change(t: string, was: Was, name: string | undefined, missing: string | undefined, size?: string): Spell | null {
   let lines = was.lines;
   const same = { name: name ?? undefined, structure: was.structure };
   const off = /\b(remove|delete|without|take (away|off)|get rid of|no more|drop|lose|stop|don'?t|doesn'?t|shouldn'?t)\b/.test(t);
@@ -454,7 +469,7 @@ function change(t: string, was: Was, name: string | undefined, missing: string |
     return { ...same, lines: whole([does, ...lines.filter((l) => !isAbility(l))], true), missing };
   }
   const [resting, left] = off ? [[], t] : restingIn(t);
-  const body = bodyIn(t);
+  const body = bodyIn(t, size, lines.find((l) => l.k === "body"));
   if (body) return { ...same, lines: whole([...lines.filter((l) => l.k !== "body"), body], false), missing };
   const found = abilitiesIn(left), ways = waysIn(left);
   if (off) {

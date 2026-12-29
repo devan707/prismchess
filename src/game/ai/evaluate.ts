@@ -1,3 +1,4 @@
+import { eachOnce, isFirst } from "../big";
 import { SIDEWAYS } from "../board";
 import type { Board, Color, GameState, Move, Piece, PieceDef, PieceId, Square } from "../types";
 import { isSquareAttacked, pseudoMovesFrom } from "../moves";
@@ -199,7 +200,7 @@ export function seeMove(state: GameState, m: Move): number {
   if (isPowerMove(m) || m.kind === "volley" || m.kind === "bite") return powerGain(state, m);
   const movingId = m.shapeshiftTo ?? m.promotion ?? m.piece.id;
   const movingVal = valueFor(movingId, state.registry[movingId]);
-  const victimVal = m.captured ? valueFor(m.captured.id, state.registry[m.captured.id]) : 0;
+  const victimVal = (m.captured ? valueFor(m.captured.id, state.registry[m.captured.id]) : 0) + (m.took ?? []).reduce((sum, { piece }) => sum + valueFor(piece.id, state.registry[piece.id]), 0);
   // archerShoot doesn't relocate the archer; the victim is removed but the
   // archer stays put. The shot is free because no friendly piece sits on the
   // target square afterward to be recaptured.
@@ -221,7 +222,7 @@ export function powerGain(state: GameState, m: Move): number {
   if (m.kind === "powerBecome" && m.promotion) return Math.max(0, valueFor(m.promotion, state.registry[m.promotion]) - worth(m.piece));
   const taken = m.captured ? worth(m.captured) : 0;
   if (m.kind === "bite" && m.resurrectPieceId) return taken + valueFor(m.resurrectPieceId, state.registry[m.resurrectPieceId]);
-  return (m.blown ?? []).reduce((sum, { piece }) => sum + (piece.color === m.piece.color ? -1 : 1) * worth(piece), taken);
+  return eachOnce(m.blown ?? []).reduce((sum, { piece }) => sum + (piece.color === m.piece.color ? -1 : 1) * worth(piece), taken);
 }
 
 /**
@@ -515,7 +516,8 @@ export function evaluate(state: GameState, toMove: Color): number {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const p = board[r][c];
-      if (!p) continue;
+      // A big piece counts once.
+      if (!p || !isFirst(p)) continue;
       const def = state.registry[p.id];
       let v = valueFor(p.id, def);
       const centerDist = Math.abs(r - cr) + Math.abs(c - cc);
@@ -797,7 +799,7 @@ function hangingTerm(state: GameState, color: Color): number {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const p = board[r][c];
-      if (!p || p.color !== color) continue;
+      if (!p || p.color !== color || !isFirst(p)) continue;
       const def = state.registry[p.id];
       if (def?.immobile) continue; // Prism / Barricade-style fixtures
       if (def?.special === "juggernaut") continue; // huge & special-cased

@@ -11,11 +11,13 @@
  * The sign of a child's score depends on whether it did.
  */
 import type { GameState } from "../types";
+import { broad, cellsOf, FREE, goBig, OFF, shapeOf } from "../big";
 import { atOnce, POWER_WORTH, powerReach, traitPoints, TURNED, usesOf } from "../pieceValue";
 import { abilitiesOf, isTrait, type Action } from "../powers";
 import {
   HOME,
   K_AGAIN,
+  K_BIG,
   K_BITE,
   K_DASH,
   K_DROP,
@@ -164,12 +166,36 @@ export class Brain {
 
   // ── Setup ──────────────────────────────────────────────────────────────
 
+  /** What a piece is worth. On the board, each square of a big one has its share of that. */
+  private worth(code: number): number {
+    return this.pos.value[code & CODE] * this.R.types[typeOf(code)].squares;
+  }
+  /** Where a big piece with its first square on `s` can go on an empty board, or null where it doesn't fit. */
+  private bigGoes(type: number, s: number, side: number): number[][] | null {
+    const { R } = this, t = R.types[type], { rows, cols } = R, way = HOME[side], shape = shapeOf(t.big!, way), out: number[][] = [];
+    const first = { r: (s / cols) | 0, c: s % cols }, look = (r: number, c: number) => (r < 0 || r >= rows || c < 0 || c >= cols || R.gone[r * cols + c] ? OFF : FREE);
+    if (cellsOf(first, shape).some((q) => look(q.r, q.c) === OFF)) return null;
+    goBig(t.ways[way], t.def, first, shape, way, look, (r, c, to) => out.push([Math.max(Math.abs(r - first.r), Math.abs(c - first.c)), ...cellsOf({ r, c }, shapeOf(t.big!, to)).map((q) => q.r * cols + q.c)]));
+    return out;
+  }
+  /** How well it goes from a square: from the best place for it that covers it. */
+  private bigReach(type: number, s: number, side: number): number {
+    const { cols } = this.R, t = this.R.types[type], w = broad(shapeOf(t.big!, HOME[side]));
+    let most = 0;
+    for (let i = 0; i < t.squares; i++) {
+      const f = s - Math.floor(i / w) * cols - (i % w);
+      if (f < 0 || i % w > s % cols) continue;
+      most = Math.max(most, (this.bigGoes(type, f, side) ?? []).reduce((sum, [far]) => sum + Math.pow(0.7, Math.max(far, 1) - 1), 0));
+    }
+    return most / t.squares;
+  }
   /** Expected number of squares each type hits from `s` with 30% of squares filled. */
   private reach(type: number, s: number, side = 0): number {
     const R = this.R,
       t = R.types[type],
       N = R.N;
     if (t.immobile) return 0;
+    if (t.big) return this.bigReach(type, s, side);
     if (t.def.special === "assassin") return R.assassin[s].length * 0.6;
     if (t.def.special === "portal") return 0;
     if (
@@ -213,7 +239,7 @@ export class Brain {
       return x / n;
     };
     R.types.forEach((t, i) => {
-      if (t.royal || t.immobile || t.def.special) return;
+      if (t.royal || t.immobile || t.def.special || t.big) return;
       const take = mean((s) => t.patterns[HOME[0]].reduce((x, p) => x + (p.capture && !p.startOnly ? p.hops[s].length * 0.4 : 0), this.reach(i, s)));
       const go = mean((s) => {
         let x = 0;
@@ -342,7 +368,12 @@ export class Brain {
       // How many squares around a king on `k` each piece bears on, ignoring blockers.
       for (const c of [0, 1]) {
         const g = new Uint8Array(N * N), ways = this.faced(i, c);
-        if (!t.royal && !t.immobile && !this.pawnish[i]) {
+        if (t.big && !t.immobile) {
+          for (let s = 0; s < N; s++) {
+            const on = new Set((this.bigGoes(i, s, c) ?? []).flatMap(([, ...cells]) => cells));
+            if (on.size) for (let k = 0; k < N; k++) g[s * N + k] = +on.has(k) + R.adj8[k].reduce((n, a) => n + +on.has(a), 0);
+          }
+        } else if (!t.royal && !t.immobile && !this.pawnish[i]) {
           for (let s = 0; s < N; s++)
             for (let k = 0; k < N; k++) {
               let n = 0;
@@ -582,11 +613,12 @@ export class Brain {
           continue;
         }
         if (this.pairable[ty]) pairs++;
-        if (ek >= 0) {
+        if (ek >= 0 && !P.counted(s)) {
           const g = this.ring[code][s * N + ek];
           if (g) {
             attackers++;
-            units += g * (P.value[code] > 700 ? 3 : P.value[code] > 400 ? 2 : 1);
+            const points = this.worth(code);
+            units += g * (points > 700 ? 3 : points > 400 ? 2 : 1);
           }
         }
       }
@@ -659,7 +691,7 @@ export class Brain {
     for (const c of ["w", "b"] as const)
       for (const p of state.captured[c] ?? []) {
         const t = this.R.typeIndex.get(p.id);
-        if (t !== undefined) lost += P.value[(t + 1) << 1];
+        if (t !== undefined) lost += this.worth((t + 1) << 1);
       }
     const full = Math.max(1, P.mat[0] + P.mat[1] + lost);
     if (full !== this.startMat) {
@@ -752,7 +784,7 @@ export class Brain {
       v = P.victim(m),
       kind = mvKind(m);
     let s = v
-      ? P.value[v & CODE] - (P.bd[mvFrom(m)] ? P.value[P.bd[mvFrom(m)] & CODE] : 0) / 20
+      ? this.worth(v) + P.besides(m) - (P.bd[mvFrom(m)] ? this.worth(P.bd[mvFrom(m)]) : 0) / 20
       : 0;
     if (kind === K_PROMO || kind === K_BITE || kindBrings(kind)) s += P.value[(mvType(m) + 1) << 1];
     return s + this.wins(m, kind);
@@ -1053,8 +1085,8 @@ export class Brain {
         }
         const boom = this.R.blast ? this.boom(m, v) : 0;
         sc[i] = this.R.blast ? (boom < 0 ? boom - 200000 : (1 << 26) + boom * 16) : this.losing(m, v, kind)
-          ? P.value[v & CODE] - 200000
-          : (1 << 26) + P.value[v & CODE] * 16 - P.value[P.bd[m & 255] & CODE];
+          ? this.worth(v) - 200000
+          : (1 << 26) + (this.worth(v) + P.besides(m)) * 16 - this.worth(P.bd[m & 255]);
       } else if (kind === K_PROMO) sc[i] = (1 << 25) + P.value[(mvType(m) + 1) << 1];
       else if (kind === K_RAISE) sc[i] = (1 << 24) + P.value[P.corpse[(m >> 8) & 255]];
       else if (kindBrings(kind)) sc[i] = (1 << 24) + P.value[(mvType(m) + 1) << 1];
@@ -1078,8 +1110,9 @@ export class Brain {
     if (kind === K_SHOOT || kind === K_DRAGON || kind === K_SHAPE || kind === K_PTAKE || kind === K_VOLLEY || kind === K_PFIRE || kind === K_BITE) return false;
     const P = this.pos,
       a = P.bd[m & 255] & CODE;
-    if (P.value[a] <= P.value[v & CODE] + 30 || this.R.types[typeOf(a)].royal) return false;
-    return P.attacked((m >> 8) & 255, P.stm ^ 1);
+    if (this.worth(a) <= this.worth(v) + P.besides(m) + 30 || this.R.types[typeOf(a)].royal) return false;
+    // Guarding any square of a big piece guards against it.
+    return kind === K_BIG ? P.lands(m).some((q) => P.attacked(q, P.stm ^ 1)) : P.attacked((m >> 8) & 255, P.stm ^ 1);
   }
 
   /** Only noisy moves, so the score is never taken in the middle of a trade. */
@@ -1128,7 +1161,7 @@ export class Brain {
         if (!v && kind !== K_PROMO && kind !== K_RAISE) continue;
         if (v && (v & 1) === us) continue;
         if (ms < 0) continue;
-        let gain = v ? P.value[v & CODE] * (R.keep ? 2 : 1) : 0;
+        let gain = v ? (this.worth(v) + P.besides(m)) * (R.keep ? 2 : 1) : 0;
         if (R.blast && v) gain = Math.max(gain, this.boom(m, v));
         if (kind === K_PROMO || kind === K_BITE) gain += P.value[(mvType(m) + 1) << 1];
         else if (kind === K_SHAPE) gain += Math.max(0, P.value[(mvType(m) + 1) << 1] - 100);
@@ -1184,12 +1217,12 @@ export class Brain {
   /** Where every piece taken blows up: what goes on the other side, less what goes on this one. */
   private boom(m: number, v: number): number {
     const P = this.pos, { R } = this, us = P.stm, from = mvFrom(m), at = mvTo(m), kind = mvKind(m);
-    let sum = P.value[v & CODE] * ((v & 1) === us ? -1 : 1);
-    if (kind !== K_SHOOT && kind !== K_DRAGON && kind !== K_VOLLEY && kind !== K_BITE && kind < K_PTAKE) sum -= P.value[P.bd[from] & CODE];
+    let sum = this.worth(v) * ((v & 1) === us ? -1 : 1);
+    if (kind !== K_SHOOT && kind !== K_DRAGON && kind !== K_VOLLEY && kind !== K_BITE && kind < K_PTAKE) sum -= this.worth(P.bd[from]);
     for (const s of R.adj8[at]) {
       const t = P.bd[s];
       if (!t || s === from) continue;
-      const T = R.types[typeOf(t)], worth = T.def.special === "pawn" ? 0 : T.royal ? (R.open && P.royals[t & 1].length === 1 ? 20000 : 0) : T.solid ? 0 : P.value[t & CODE];
+      const T = R.types[typeOf(t)], worth = T.def.special === "pawn" ? 0 : T.royal ? (R.open && P.royals[t & 1].length === 1 ? 20000 : 0) : T.solid ? 0 : this.worth(t);
       sum += (t & 1) === us ? -worth : worth;
     }
     return sum;
