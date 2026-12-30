@@ -89,7 +89,7 @@ export function useSendPictures() {
         const res = await upload({ data: form });
         next[id] = { from: "upload", white: res.url, ...(res.black ? { black: res.black } : {}) };
         waiting ||= res.status === "pending";
-        if (res.status === "rejected") toast.message(playerNote("rejected", res.why));
+        if (res.status === "rejected") toast.message(playerNote("rejected", res.why, true));
         try { localStorage.setItem(SENT, JSON.stringify([[name, res.url, ...(res.black ? [res.black] : [])], ...sent()].slice(0, KEEP))); } catch { /* full, or private mode */ }
       } catch (e) {
         const piece = PIECE_LIBRARY[id]?.name ?? design.customPieces.find((p) => p.id === id)?.name ?? "piece";

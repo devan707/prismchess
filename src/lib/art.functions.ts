@@ -5,7 +5,7 @@ import type { Json } from "@/integrations/supabase/types";
 import type { PieceDef } from "@/game/types";
 import { artPathFromUrl, artUrlForPath, isBlackArt } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
-import { playerNote, staffLine, type Answer } from "@/lib/picture-verdict";
+import { playerNote, staffLine, wizardDraws, type Answer } from "@/lib/picture-verdict";
 import { helpNotNow, SHARDS } from "@/lib/shards";
 
 /**
@@ -223,7 +223,7 @@ export const getTurnedDown = createServerFn({ method: "GET" })
     if (!row) return null;
     const { whatFor } = await import("@/lib/picture-review.server");
     const { name } = await whatFor({ kind: row.kind as ArtKind, target_id: row.target_id });
-    return { name, status: row.status as ArtStatus, why: whyHeld(row), mayAsk: mayAskAgain(row), asked: !!row.second_look_at };
+    return { name, status: row.status as ArtStatus, why: whyHeld(row), mayAsk: mayAskAgain(row), asked: !!row.second_look_at, wizard: wizardDraws(row.kind) };
   });
 
 /** The player thinks the check got it wrong. The picture waits for a person, who has the last word. */
@@ -379,7 +379,7 @@ export const reviewArt = createServerFn({ method: "POST" })
         const { name, link } = await whatFor(row);
         await db.from("notifications").insert({
           user_id: row.owner_id, kind: "art_reviewed", title: "Your picture wasn't approved",
-          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found))}`, link,
+          body: `Your picture for ${name}: ${playerNote("rejected", whyHeld(found), wizardDraws(row.kind))}`, link,
         });
       }
     }
