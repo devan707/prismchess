@@ -2776,6 +2776,7 @@ export type Database = {
       move_given_shards: { Args: { _shards: number }; Returns: number }
       my_ai_credits: { Args: { _user: string }; Returns: number }
       my_giving: { Args: { _live: boolean; _user: string }; Returns: Json }
+      my_opponents: { Args: Record<PropertyKey, never>; Returns: string[] }
       note_friend: { Args: { _code: string; _user: string }; Returns: boolean }
       notice_plays: {
         Args: { _kind: string; _link: string; _maker: string; _name: string }

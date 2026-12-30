@@ -128,6 +128,13 @@ Grouped by domain. Column counts are approximate; see latest migrations for the 
   policies and in SECURITY DEFINER functions (`admin_list_users`,
   `log_admin_action`).
 
+- **Guests** (playing by link without an account) also carry the `authenticated` role. A new table's
+  policies must say what they reach: add a restrictive "Accounts only" policy on the `is_anonymous`
+  claim unless guests need it. They read public games, their own games and notices, and the name, level
+  and badges of who they play (`my_opponents()`). The forum's tables and the lobby are closed to them.
+- Likes, `variant_plays` and `ratings` are readable by their owner only. Totals come from the counters
+  and `variant_play_stats`, read on the server.
+
 **Important RLS helpers (all SECURITY DEFINER):**
 - `has_role(uid, role)` — role check.
 - `is_match_participant(match_id, uid)` — gate for `match_*` rows.

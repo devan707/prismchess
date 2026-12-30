@@ -8,6 +8,13 @@
       "when": 1798610276851,
       "tag": "0000_feature_badge",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798613217813,
+      "tag": "0001_guests_and_own_rows",
+      "breakpoints": true
     }
   ]
 }
