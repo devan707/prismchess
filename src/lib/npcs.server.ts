@@ -2,6 +2,7 @@
 // once its time has come. One small step each round, so it never slows the game down.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Design, PieceDef } from "@/game/types";
+import { FORMER } from "@/lib/former";
 import type { Line } from "@/game/sentences";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
@@ -68,7 +69,7 @@ export async function npcRound(): Promise<void> {
 /** Everybody who isn't a player: the staff, and the NPCs themselves. */
 async function notPlayers(): Promise<string[]> {
   const { data } = await db.from("user_roles").select("user_id").in("role", ["admin", "moderator"]);
-  return [...new Set([...(data ?? []).map((r) => r.user_id as string), ...NPCS.map((n) => n.id)])];
+  return [...new Set([...(data ?? []).map((r) => r.user_id as string), ...NPCS.map((n) => n.id), FORMER])];
 }
 const list = (ids: string[]) => `(${ids.join(",")})`;
 

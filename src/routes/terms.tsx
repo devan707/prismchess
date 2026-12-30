@@ -246,7 +246,7 @@ function TermsPage() {
           We may suspend or terminate your account, remove User Content, or restrict
           access to features at any time if we believe you have violated these Terms or if
           we need to protect Prism Chess or its users. You may stop using Prism Chess at
-          any time, and ask us to delete your account. Sections that by their nature should survive
+          any time, and delete your account on your Account page. Sections that by their nature should survive
           termination (such as the license you grant, ownership, disclaimers, limitation
           of liability, and indemnity) will survive.
         </p>

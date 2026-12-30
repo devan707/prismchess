@@ -712,35 +712,14 @@ export const resign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: match, error } = await context.supabase
       .from("matches")
-      .select("host_id, guest_id, host_color, status, design_name")
+      .select("id, host_id, guest_id, host_color, status, design_name")
       .eq("id", data.matchId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!match) throw new Error("Match not found.");
     if (match.status !== "active") throw new Error("Match is not active.");
-    const meColor: Color =
-      context.userId === match.host_id ? (match.host_color as Color)
-      : context.userId === match.guest_id ? (match.host_color === "w" ? "b" : "w")
-      : (() => { throw new Error("Not a player in this match."); })();
-    const winner: Color = meColor === "w" ? "b" : "w";
-    const { data: ended, error: uErr } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("matches").update({
-      status: "finished",
-      result: winner,
-      result_reason: "resign",
-      finished_at: new Date().toISOString(),
-    }).eq("id", data.matchId).eq("status", "active").select("id");
-    if (uErr) throw new Error(uErr.message);
-    if (!ended?.length) return { ok: true }; // it ended another way a moment ago
-    await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("match_events").insert({
-      match_id: data.matchId,
-      kind: "resign",
-      actor_id: context.userId,
-      payload: {},
-    } as never);
-    const { tellPlayer } = await import("./match-notices.server");
-    await tellPlayer(context.userId === match.host_id ? match.guest_id : match.host_id, {
-      kind: "match_over", matchId: data.matchId, title: "You won", body: `Your opponent resigned "${match.design_name}".`,
-    });
+    if (context.userId !== match.host_id && context.userId !== match.guest_id) throw new Error("Not a player in this match.");
+    await (await import("./resign.server")).resignAs(context.userId, match);
     return { ok: true };
   });
 

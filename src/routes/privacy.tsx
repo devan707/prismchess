@@ -211,14 +211,14 @@ function PrivacyPage() {
           <li>You can edit or remove your profile information, including your avatar.</li>
           <li>You can delete published variants, pieces, forum posts, and comments,
               subject to the survival rules in the Terms.</li>
-          <li>You can request account deletion (see below).</li>
+          <li>You can change your email and password, and delete your account, on your <Link to="/account" className="underline">Account page</Link>.</li>
         </ul>
 
         <h2 id="retention" >5. Retention &amp; deletion</h2>
         <p>
           We keep account data for as long as your account is active and as long as we
           reasonably need it for the purposes described above. When you delete your
-          account we delete or de-identify your profile within a reasonable time. Some
+          account we delete your profile, messages, friends and private work right away. Some
           User Content you have published (variants, pieces, forum posts you contributed
           to) may remain on the service in a de-identified form so games and discussions
           others have built on top of it keep working. Backups and security logs may
@@ -249,7 +249,7 @@ function PrivacyPage() {
 
         <h2 id="contact">9. Contact</h2>
         <p>
-          For privacy questions, data requests, or account deletion,{" "}
+          For privacy questions, a copy of your data, or help with deleting your account,{" "}
           <Link to="/help" hash="contact" className="underline">write to us</Link>.
         </p>
 

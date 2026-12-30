@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { FORMER } from "@/lib/former";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -49,5 +50,6 @@ export async function badgesByPlayer(supabase: any, ids: string[]): Promise<Reco
 export async function levelsByPlayer(supabase: any, ids: string[]): Promise<Record<string, number | undefined>> {
   if (!ids.length) return {};
   const { data } = await supabase.from("player_levels").select("user_id, level").in("user_id", ids);
-  return Object.fromEntries(((data ?? []) as { user_id: string; level: number }[]).map((r) => [r.user_id, r.level]));
+  // Someone who left has none, not the first one.
+  return Object.fromEntries([[FORMER, 0], ...((data ?? []) as { user_id: string; level: number }[]).map((r) => [r.user_id, r.level] as const)]);
 }

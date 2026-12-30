@@ -1,4 +1,5 @@
 import { BUILTIN_GAMES, type GameType } from "@/game/library";
+import { isFormer } from "@/lib/former";
 import { STANDARD_ID } from "@/game/standard";
 import { cameDown } from "@/lib/ready-step";
 import type { listMyMatches } from "@/lib/multiplayer.functions";
@@ -78,7 +79,7 @@ export function peopleYouKnow(
     const id = m.i_am === "host" ? m.guest_id : m.host_id;
     const name = nameOf(opponentOf(m));
     // Someone who played by link without an account has no name to show.
-    if (m.status !== "finished" || !id || !name || out.has(id)) continue;
+    if (m.status !== "finished" || !id || !name || out.has(id) || isFormer(id)) continue;
     const opponent = m.i_am === "host" ? m.guest : m.host;
     out.set(id, {
       id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, avatar_url: pals.get(id)?.avatar_url ?? opponent?.avatar_url ?? null, matchId: m.id,

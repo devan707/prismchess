@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/shell/AppShell";
 import { ask } from "@/components/ui/ask";
+import { isFormer } from "@/lib/former";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FramedPicture } from "@/components/levels/FramedPicture";
 import { LevelTag } from "@/components/levels/LevelTag";
@@ -113,6 +114,11 @@ function UserProfilePage() {
   };
 
   const npc = npcById(profile.id);
+  if (isFormer(profile.id)) return (
+    <AppShell title="Former player" back="/friends">
+      <EmptyState art="lost" title="This player left" line="They deleted their account. What they shared can stay, without their name." />
+    </AppShell>
+  );
   if (npc) return <AppShell title={npc.name} back="/friends"><NpcProfile npc={npc} onBlock={blockAction} /></AppShell>;
 
   let friendLabel = "Add friend"; let FriendIcon = UserPlus;

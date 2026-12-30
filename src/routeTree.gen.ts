@@ -32,6 +32,7 @@ import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VariantsRouteImport } from './routes/variants'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedBadgeRouteImport } from './routes/_authenticated/badge'
 import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
 import { Route as AuthenticatedFriendsRouteImport } from './routes/_authenticated/friends'
@@ -192,6 +193,11 @@ const VariantsRoute = VariantsRouteImport.update({
   id: '/variants',
   path: '/variants',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedBadgeRoute = AuthenticatedBadgeRouteImport.update({
   id: '/badge',
@@ -458,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/badge': typeof AuthenticatedBadgeRoute
   '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
@@ -528,6 +535,7 @@ export interface FileRoutesByTo {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/badge': typeof AuthenticatedBadgeRoute
   '/badges': typeof AuthenticatedBadgesRoute
   '/friends': typeof AuthenticatedFriendsRoute
@@ -598,6 +606,7 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
   '/variants': typeof VariantsRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/badge': typeof AuthenticatedBadgeRoute
   '/_authenticated/badges': typeof AuthenticatedBadgesRoute
   '/_authenticated/friends': typeof AuthenticatedFriendsRoute
@@ -670,6 +679,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/account'
     | '/badge'
     | '/badges'
     | '/friends'
@@ -740,6 +750,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/account'
     | '/badge'
     | '/badges'
     | '/friends'
@@ -809,6 +820,7 @@ export interface FileRouteTypes {
     | '/start'
     | '/terms'
     | '/variants'
+    | '/_authenticated/account'
     | '/_authenticated/badge'
     | '/_authenticated/badges'
     | '/_authenticated/friends'
@@ -1064,6 +1076,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/variants'
       preLoaderRoute: typeof VariantsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/badge': {
       id: '/_authenticated/badge'
@@ -1422,6 +1441,7 @@ const AuthenticatedMultiplayerRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedBadgeRoute: typeof AuthenticatedBadgeRoute
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
   AuthenticatedFriendsRoute: typeof AuthenticatedFriendsRoute
@@ -1448,6 +1468,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedBadgeRoute: AuthenticatedBadgeRoute,
   AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
   AuthenticatedFriendsRoute: AuthenticatedFriendsRoute,
