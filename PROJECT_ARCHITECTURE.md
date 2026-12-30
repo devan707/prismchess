@@ -109,8 +109,8 @@ The API key is server-only — never expose it via `VITE_*`.
 See `SETUP.md`. The required public set is `VITE_SUPABASE_URL`,
 `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`. Server-only:
 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
-`LOVABLE_API_KEY`, and optionally `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`
-for web push.
+`LOVABLE_API_KEY`. Notifications are signed with a key made from
+`SUPABASE_SERVICE_ROLE_KEY` (`lib/push-key.server.ts`), so they need no setup.
 
 ## 8. External services
 
