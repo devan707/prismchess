@@ -11,7 +11,7 @@ import type { CaptureStyle } from "@/fx/types";
  */
 
 /** A picture for each side. With no `black`, one picture serves both sides
- *  and the set's token (a light or dark disc) tells the sides apart. */
+ *  and the base it stands on (light or dark, in the set's colors) tells the sides apart. */
 export interface Art {
   white: string;
   black?: string;
@@ -28,13 +28,13 @@ export type PieceLook =
   /** The maker's own picture, with an optional second one for Black. */
   | { from: "upload"; white: string; black?: string; /** The Wizard drew it, so its check is paid for. Only while it's on this device. */ drawn?: true };
 
-/** The token a set puts behind a piece it has no picture for. */
+/** The base a set puts under a piece that has one picture for both sides. */
 export interface SideFinish {
-  /** Edge of the token, and the outline around the picture. */
+  /** Edge of the base, and the outline around the picture. */
   line: string;
-  /** Thin ring inside the edge. */
+  /** Thin ring inside the edge, and the side of the base. */
   rim: string;
-  /** CSS background of the token: light for White, dark for Black. */
+  /** CSS background of the base: light for White, dark for Black. */
   fill: string;
 }
 
