@@ -5,7 +5,7 @@ import type { Design, PieceDef } from "@/game/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
-import { DOES, PASSED_ON, speak, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Think } from "@/lib/npc-voice";
+import { DOES, ON_THE_LIST, PASSED_ON, speak, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Think } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
@@ -35,7 +35,9 @@ export interface NpcRow {
   id: string; npc_id: string; kind: NpcPost; /** Of an update. */ title: string | null; target_id: string; player_id: string | null; draft: string; body: string; liked: boolean; why: string;
   status: "waiting" | "ready" | "posted" | "dropped" | "left"; post_after: string | null; decided_by: string | null; decided_at: string | null; posted_at: string | null; asked_person_at: string | null; created_at: string;
 }
-interface Found { kind: NpcTalk; target: string; player: string; about: () => Promise<About | string> }
+/** The game can't do what they asked for yet. `list` is what's missing, in the Wizard's words. */
+interface ForTheList { list: string }
+interface Found { kind: NpcTalk; target: string; player: string; about: () => Promise<About | string | ForTheList> }
 
 /** Called every few minutes. Posts one that's due, or looks for one thing to answer. */
 export async function npcRound(): Promise<void> {
@@ -173,7 +175,7 @@ async function passOn(npc: Npc, messageId: string, playerId: string, why: string
 }
 
 /** The Wizard tries the wish on their piece first, so nobody is told that something works when it doesn't. */
-async function tryWish(pieceId: string, wish: string): Promise<About | string> {
+async function tryWish(pieceId: string, wish: string): Promise<About | string | ForTheList> {
   const { data: piece } = await db.from("custom_pieces").select("name, def").eq("id", pieceId).maybeSingle();
   if (!piece) return "The piece is gone.";
   const [{ linesOf }, { pieceInWords }, { pieceRules }, { pictures }, { makePiece, sayable }] = await Promise.all([
@@ -185,7 +187,7 @@ async function tryWish(pieceId: string, wish: string): Promise<About | string> {
   const got = await makePiece({ text, was: { ...was, name: piece.name } }, (p) => ask(HE, pieceRules(pictures()), p, 1200), (s, p) => ask(LOOKS, s, p, 2000));
   const made = got?.made.spell;
   if (!made) return `The Wizard had no answer to it.${got?.made.say ? ` He said: ${got.made.say}` : ""}`;
-  if (made.missing) return `The game can't do this yet: ${made.missing}`;
+  if (made.missing) return { list: made.missing };
   const before = pieceInWords(was), now = pieceInWords(made), looks = [made.look && `a new picture, ${made.look}`, made.draw && `a picture to be drawn: ${made.draw}`, ...Object.entries(made.fx ?? {}).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(", ");
   if (before === now && !looks) return "The Wizard changed nothing.";
   return { kind: "request", wrote: text, facts: [`Their piece is called ${JSON.stringify(piece.name)}. Now: ${before}`, `What the Wizard made of their wish: ${now}`, ...(looks ? [`And how it looks or sounds: ${looks}`] : []), ...(got.made.say ? [`He said: ${got.made.say}`] : [])].join("\n") };
@@ -243,6 +245,12 @@ async function write(npc: Npc, { kind, target, player, about }: Found): Promise<
   try {
     const it = await about();
     if (typeof it === "string") { await keep({ why: it }); return; }
+    if ("list" in it) {
+      // On the list of what to build, and the player hears so right away. It's a fixed line, so nobody has to read it first.
+      await db.from("piece_ability_requests").update({ list_state: "asked", list_note: it.list.slice(0, 500) }).eq("id", target);
+      await keep({ draft: ON_THE_LIST, body: ON_THE_LIST, why: `The game can't do this yet: ${it.list}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
     const voice: Think = (s, p) => ask(HE, s, p, 600, 0.9), check: Think = (s, p) => ask(LOOKS, s, p, 2000);
     const said = await speak(npc, it, { ask: voice, check, ...(await memoryOf(npc)) });
     if (said.left || !said.say) {
@@ -354,9 +362,14 @@ async function post(row: NpcRow, npc: Npc): Promise<string | null> {
   }
   const at = new Date().toISOString();
   if (kind === "request") {
-    // Only while nobody else answered.
-    const { data: open } = must(await db.from("piece_ability_requests").update({ status: "answered", admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).eq("status", "pending").is("admin_note", null).select("id"));
-    if (!open?.length) return "Somebody answered it already.";
+    // What was on the list and is built now gets a second answer. Anything else only while nobody answered.
+    const { data: built } = await db.from("piece_ability_requests").select("id").eq("id", id).in("list_state", ["live", "no_fit"]).is("list_told_at", null).maybeSingle();
+    if (built) {
+      must(await db.from("piece_ability_requests").update({ admin_note: body, reviewed_at: at, list_told_at: at }).eq("id", id));
+    } else {
+      const { data: open } = must(await db.from("piece_ability_requests").update({ status: "answered", admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).eq("status", "pending").is("admin_note", null).select("id"));
+      if (!open?.length) return "Somebody answered it already.";
+    }
   } else {
     const { data: ticket } = await db.from("support_messages").select("id, status, support_answers(id)").eq("id", id).maybeSingle();
     if (!ticket || ticket.status !== "open" || ticket.support_answers.length) return "Somebody answered it already.";

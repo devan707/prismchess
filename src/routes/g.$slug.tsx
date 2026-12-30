@@ -110,6 +110,19 @@ function SharedGamePage() {
                   </Link>
                 ) : "a former player"}
               </div>
+              {data.credits.length > 0 && (
+                <div>
+                  With pieces by{" "}
+                  {data.credits.map((c, i) => (
+                    <span key={c.maker.username}>
+                      {i > 0 && (i === data.credits.length - 1 ? " and " : ", ")}
+                      <Link to="/u/$username" params={{ username: c.maker.username }} className="underline font-medium" title={c.pieces.join(", ")}>
+                        {c.maker.display_name ?? c.maker.username}
+                      </Link>
+                    </span>
+                  ))}
+                </div>
+              )}
               {remixedFrom && (
                 <div>
                   Remixed from{" "}

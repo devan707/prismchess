@@ -512,6 +512,9 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
     if (pErr) throw new Error(pErr.message);
     if (!piece) throw new Error("Piece not found.");
     if (piece.author_id !== context.userId) throw new Error("You can only request abilities for your own pieces.");
+    // Each request has the Wizard try it first, and the game pays for that.
+    const { withinLimit } = await import("./rate-limit.server");
+    if (!(await withinLimit(`ability-request:${context.userId}`, 3, 86400))) throw new Error("That's your 3 requests for today. You can send more tomorrow.");
     const { data: row, error } = await context.supabase
       .from("piece_ability_requests")
       .insert({
