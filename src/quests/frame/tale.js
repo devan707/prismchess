@@ -22,17 +22,20 @@ const MOVES = {
   closes: (p, art) => `<img class="st-grows" alt="" src="${art[p.file]}" style="--grows:url('${art[p.grows]}')">`,
 };
 
+/** Whose small face goes beside the words: nobody's when the painting is already a portrait of whoever speaks, and nobody's when nobody speaks. */
+export const faceOf = (pic, who, art) => (who === SCENE || PAINTED[pic]?.shows === who ? undefined : art[`who-${who}`]);
+
 /** Plays the cards one line at a time, a tap for each. Resolves when they're over, and says whether they were skipped.
  *  steer: gets a way to go one line back, which says false on the first line. from: the line to start on, "last" for the last. names: what everybody is called. */
 export function tellTale(root, cards, { art, calm = false, hear = () => {}, steer, from = 0, names = SPEAKERS }) {
   return new Promise((done) => {
     const beats = cards.flatMap((c, i) => c.lines.map((line, k) => ({ card: c, first: k === 0, i, line })));
-    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words" aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div><button class="st-skip">Skip</button></div>`;
-    const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), next = box.querySelector(".st-next");
-    let past = false;
+    root.innerHTML = `<div class="st" role="dialog" aria-modal="true" aria-label="Story"><div class="st-frame"><div class="st-pics"></div><div class="st-words"><img alt="" hidden><div aria-live="polite"></div><button class="st-next" aria-label="Next">${ONWARD}</button></div></div><button class="st-skip">Skip</button></div>`;
+    const box = root.firstChild, pics = box.querySelector(".st-pics"), words = box.querySelector(".st-words"), face = words.querySelector("img"), says = words.querySelector("div"), next = box.querySelector(".st-next");
+    let past = false, pic; for (const b of beats) { pic = b.card.pic ?? pic; b.face = faceOf(pic, b.line[0], art); }
     let at = (from === "last" ? beats.length - 1 : from) - 1, since = 0, timer = 0, over = false, shown = null;
-    const ahead = paintings(cards, art).map((src) => { const p = new Image(); p.src = src; return p; });
-    const end = (skipped = false) => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); ahead.length = 0; done(skipped); };
+    const ahead = [...paintings(cards, art), ...new Set(beats.map((b) => b.face).filter(Boolean))].map((src) => { const p = new Image(); p.src = src; return p; });
+    const end = (skipped = false) => { if (over) return; over = true; clearTimeout(timer); document.removeEventListener("keydown", key, true); removeEventListener("resize", fit); ahead.length = 0; done(skipped); };
     const paint = (name, was) => {
       const p = painted(name), src = art[p.file]; if (shown === name) return; shown = name;
       const old = [...pics.children], slow = was !== past || p.takes, lives = p.moves && !calm; let img = document.createElement("img"); img.alt = ""; img.src = lives && p.under ? art[p.under] : src;
@@ -43,14 +46,21 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
       img.animate([{ transform: FRAMED(from) }, { transform: FRAMED(to) }], { duration: p.takes ?? 14000, easing: p.takes ? "ease-in-out" : "ease-out", fill: "both" });
       if (old.length) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: slow ? 1300 : 550, fill: "both" }).finished.then(() => old.forEach((o) => o.remove()), () => {});
     };
+    /** What stands in the box under the picture. The words start at the same spot with or without a face. */
+    const write = ({ card, face: src, line: [who, say] }) => {
+      const quiet = !say && !card.title; says.innerHTML = ""; face.hidden = !src; if (src && face.getAttribute("src") !== src) face.src = src;
+      words.className = `st-words${quiet ? " st-quiet" : ""}${who === SCENE ? " st-scene" : src || quiet ? "" : " st-alone"}${card.title ? " st-end" : ""}`;
+      const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; says.append(e); };
+      if (card.title) add("h2", card.title); if (names[who]) add("b", names[who]); if (say) add("p", say);
+    };
+    /** As high as the longest line needs, so the picture and the words keep their places from the first line to the last. */
+    const fit = () => { words.style.minHeight = ""; let high = 0; for (const b of beats) { write(b); high = Math.max(high, words.offsetHeight); } words.style.minHeight = `${high}px`; if (beats[at]) write(beats[at]); };
     const step = () => {
       clearTimeout(timer); if (++at >= beats.length) return end(); since = Date.now();
-      const { card, line: [who, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
+      const { card, line: [, say, sound] } = beats[at]; const was = past; past = !!card.past; box.classList.toggle("st-back", past); if (past && !was) hear("memory"); if (card.pic) paint(card.pic, was);
       const quiet = !say, last = at === beats.length - 1;
-      words.innerHTML = ""; words.className = `st-words${who === SCENE ? " st-scene" : ""}${card.title ? " st-end" : ""}`;
-      const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; words.append(e); };
-      if (card.title) add("h2", card.title); if (names[who]) add("b", names[who]); if (say) add("p", say);
-      if (!calm && words.animate && !quiet) words.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
+      write(beats[at]);
+      if (!calm && says.animate && !quiet) says.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: past !== was ? 650 : 0, easing: "ease-out", fill: "backwards" });
       next.setAttribute("aria-label", last ? "Go on" : "Next"); if (sound) hear(sound);
       if (quiet) timer = setTimeout(step, painted(card.pic).takes ? painted(card.pic).takes - 300 : last && card.pic ? 2600 : 1900);
     };
@@ -60,7 +70,7 @@ export function tellTale(root, cards, { art, calm = false, hear = () => {}, stee
     document.addEventListener("keydown", key, true);
     box.onclick = (e) => (e.target.closest(".st-skip") ? end(true) : go());
     steer?.(() => { if (at < 1) return false; at -= 2; step(); return true; });
-    step(); next.focus({ preventScroll: true });
+    fit(); addEventListener("resize", fit); document.fonts?.ready.then(() => { if (!over) fit(); }); step(); next.focus({ preventScroll: true });
   });
 }
 
