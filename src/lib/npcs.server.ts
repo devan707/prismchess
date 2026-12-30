@@ -42,7 +42,7 @@ export interface NpcRow {
   options: string[] | null; picked: string | null;
 }
 /** The game can't do what they asked for yet. `list` is what they want, for whoever builds it. */
-interface ForTheList { list: string; unclear?: boolean }
+interface ForTheList { list: string; unclear?: boolean; /** The staff haven't heard of it yet. */ news?: boolean }
 /** The piece does it all as it is. */
 interface Already { already: string }
 /** It isn't clear what they want, so they get a question first. `want` is how it's understood so far. */
@@ -124,6 +124,9 @@ async function find(npc: Npc, kind: NpcKind): Promise<Found[]> {
       const talk = (r.talk ?? []) as Talk[], found = { kind, target: r.id, player: r.author_id, round: talk.length };
       // Something new from the builder comes with the piece as it was, and what the Wizard said about it.
       const sent = r.kind === "wish" ? wishSent(r.request_text, r.details) : null;
+      // They were asked right there and didn't say, so they aren't asked again.
+      const { unsaid } = sent ?? {};
+      if (unsaid && !talk.length) return [{ ...found, about: async () => ({ list: blankEmails(unsaid), unclear: true, news: true }) }];
       if (sent) return [{ ...found, about: () => tryWish(sent.piece, blankEmails(sent.wish), talk, {
         ...(sent.missing ? { missing: blankEmails(sent.missing) } : {}), ...(sent.offered ? { offered: blankEmails(sent.offered) } : {}),
       }) }];
@@ -295,6 +298,7 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
       // On the list of what to build, and the player hears so right away. It's a fixed line, so nobody has to read it first.
       await db.from("piece_ability_requests").update({ list_state: "asked", list_note: it.list.slice(0, 600), list_unclear: !!it.unclear }).eq("id", target);
       await keep({ draft: ON_THE_LIST, body: ON_THE_LIST, why: `The game can't do this yet: ${it.list}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
+      if (it.news) await (await import("@/lib/notify-admins.server")).notifyAdmins({ kind: "ability_request", title: "New request for a piece, not quite clear", body: it.list, link: "/admin/reports?tab=abilities", about: target });
       return;
     }
     if ("already" in it) {

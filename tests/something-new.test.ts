@@ -33,3 +33,11 @@ test("the Blacksmith reads a request from the box once, with what was offered", 
   const details = { wish: "throws bees", offered: "It hits one enemy.", made: { name: "Bee Keeper", structure: false, lines: [queen] } };
   expect(wishSent("throws bees", details)).toMatchObject({ wish: "throws bees", offered: "It hits one enemy.", piece: { name: "Bee Keeper" } });
 });
+
+test("an idea we asked about, and got no answer to, is known by what we understood", () => {
+  const made = { name: "Bee Keeper", structure: false, lines: [queen] };
+  expect(wishSent("freezes", { wish: "freezes", asking: { q: "For how long?", options: ["One turn", "Three turns"], want: "It freezes an enemy." }, made })).toMatchObject({ unsaid: "It freezes an enemy." });
+  expect(wishSent("freezes", { wish: "freezes", asking: { q: "For how long?" }, made })).toMatchObject({ unsaid: "freezes" });
+  // Answered, or never asked.
+  expect(wishSent("freezes", { wish: "freezes", made })).not.toHaveProperty("unsaid");
+});
