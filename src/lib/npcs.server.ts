@@ -5,7 +5,7 @@ import type { Design, PieceDef } from "@/game/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
-import { clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, readClarity, speak, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
+import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, readClarity, speak, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
@@ -41,9 +41,11 @@ export interface NpcRow {
 }
 /** The game can't do what they asked for yet. `list` is what they want, for whoever builds it. */
 interface ForTheList { list: string; unclear?: boolean }
+/** The piece does it all as it is. */
+interface Already { already: string }
 /** It isn't clear what they want, so they get a question first. `want` is how it's understood so far. */
 interface ToAsk { q: string; options: string[]; want: string }
-interface Found { kind: NpcTalk; target: string; player: string; round?: number; about: () => Promise<About | string | ForTheList | ToAsk> }
+interface Found { kind: NpcTalk; target: string; player: string; round?: number; about: () => Promise<About | string | ForTheList | ToAsk | Already> }
 
 /** Called every few minutes. Posts one that's due, or looks for one thing to answer. */
 export async function npcRound(): Promise<void> {
@@ -194,7 +196,7 @@ async function stopWaiting(npc: Npc): Promise<void> {
 /** The Wizard tries the wish on their piece first, so nobody is told that something works when it doesn't.
  *  What he can't make is looked at once more, next to everything the game can do: is it clear what they
  *  want, or does it take a question? */
-async function tryWish(pieceId: string, wish: string, talk: Talk[] = []): Promise<About | string | ForTheList | ToAsk> {
+async function tryWish(pieceId: string, wish: string, talk: Talk[] = []): Promise<About | string | ForTheList | ToAsk | Already> {
   const { data: piece } = await db.from("custom_pieces").select("name, def").eq("id", pieceId).maybeSingle();
   if (!piece) return "The piece is gone.";
   const [{ linesOf }, { pieceInWords }, { pieceRules }, { pictures }, { makePiece, sayable }] = await Promise.all([
@@ -203,6 +205,9 @@ async function tryWish(pieceId: string, wish: string, talk: Talk[] = []): Promis
   const was = linesOf(piece.def as PieceDef);
   if (!sayable(was.lines)) return "The Wizard can't change this piece.";
   const text = wishWith(wish, talk);
+  // They may only be telling what it does. Then there's nothing to change, to ask or to build.
+  const does = pieceInWords(was);
+  if (alreadyDoes(await ask(LOOKS, ALREADY, alreadyAsk(text, does), 2000).catch(() => null), does)) return { already: alreadyLine(piece.name) };
   const unsure = async (wizard: string): Promise<string | ForTheList | ToAsk> => {
     const { vocabulary } = await import("@/game/wish");
     const got = readClarity(await ask(LOOKS, clarifyRules(vocabulary()), clarifyAsk(wish.slice(0, 800), { talk, piece: `${JSON.stringify(piece.name)}. ${pieceInWords(was)}`, wizard }), 2000), wish, talk.length);
@@ -275,6 +280,12 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
       // On the list of what to build, and the player hears so right away. It's a fixed line, so nobody has to read it first.
       await db.from("piece_ability_requests").update({ list_state: "asked", list_note: it.list.slice(0, 600), list_unclear: !!it.unclear }).eq("id", target);
       await keep({ draft: ON_THE_LIST, body: ON_THE_LIST, why: `The game can't do this yet: ${it.list}`.slice(0, 300), status: "ready", post_after: new Date().toISOString() });
+      return;
+    }
+    if ("already" in it) {
+      const free = (await checkedOf(npc.id)) >= FIRST_CHECKED;
+      await keep({ draft: it.already, body: it.already, why: "The piece already does everything they wrote.", status: free ? "ready" : "waiting", ...(free ? { post_after: await nextTurn() } : {}) });
+      if (!free) await tellStaff(npc);
       return;
     }
     if ("options" in it) {

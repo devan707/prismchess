@@ -195,3 +195,21 @@ test("an unclear request gets one fit question, twice at most", () => {
   expect(clarifyAsk("x", { talk: [...talk, ...talk], piece: "p", wizard: "w" })).toContain("can't ask any more");
   expect(clarifyRules("THE SENTENCES")).toContain("THE SENTENCES");
 });
+
+test("a request that only tells what the piece does is seen as done", () => {
+  const { alreadyDoes, alreadyLine } = require("@/lib/npc-voice") as typeof import("@/lib/npc-voice");
+  const { pieceInWords } = require("@/game/wish-check") as typeof import("@/game/wish-check");
+  // A real one: the player wrote down what they had just made.
+  const piece = pieceInWords({ structure: undefined, lines: [
+    { k: "own", v: { dir: "all", does: "both", far: "2", jump: "no", when: "any" } },
+    { k: "own", v: { dir: "all", does: "take", far: "x4", jump: "yes", when: "any" } },
+    { k: "guard", v: { gain: "pierce", who: "self" } },
+  ] } as never);
+  expect(piece).toContain("armor");
+  const parts = ["up to 2 squares in any direction", "jumps exactly 4 squares in any direction", "goes through armor"].map((does) => ({ asked: "x", does }));
+  expect(alreadyDoes({ parts }, piece)).toBe(true);
+  expect(alreadyDoes({ parts: [...parts, { asked: "looks rusty", does: "" }] }, piece)).toBe(false);
+  expect(alreadyDoes({ parts: [{ asked: "x", does: "up to 3 squares in any direction" }] }, piece)).toBe(false);
+  for (const bad of [null, "yes", {}, { parts: [] }, { parts: [null] }, { already: true }]) expect(alreadyDoes(bad, piece)).toBe(false);
+  expect(alreadyLine("Buzzsaw")).toBe("Good news, your Buzzsaw already does all of that. It's ready to play.");
+});
