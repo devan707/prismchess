@@ -43,7 +43,7 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
   const image = cn("absolute inset-0 h-full w-full object-cover", ours ? "object-[50%_30%]" : position);
   return (
     <span
-      className={cn("@container relative block overflow-hidden", !picture ? "cover-glow" : light ? "bg-black light:bg-[#d9d2ea]" : "cover-under bg-black", className)}
+      className={cn("@container relative block overflow-hidden", !picture ? "cover-glow" : light ? "bg-black light:bg-[#dcdbe0]" : "cover-under bg-black", className)}
       style={picture ? undefined : { "--hue": hueOf(id) } as CSSProperties}
     >
       {picture ? (
@@ -55,7 +55,7 @@ export function GameCover({ name, id, src, as: Name = "h3", lines = 2, corner, c
         <span aria-hidden className="cover-squares absolute inset-0" />
       )}
       {art}
-      {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white light:bg-white/85 light:text-[#3a2670]">{corner}</span>}
+      {corner && <span className="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white light:bg-white/85 light:text-[#20212f]">{corner}</span>}
       <span className="absolute inset-x-0 bottom-0 cover-shade px-[5cqw] pb-[4cqw] pt-[13cqw]">
         <Name
           className="cover-name w-full break-words"
