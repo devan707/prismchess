@@ -28,9 +28,9 @@ function Logo({ tight }: { tight?: boolean }) {
   return (
     <Link to="/" className={cn("flex min-w-0 flex-1 items-center gap-2 sm:gap-3", tight && "max-sm:h-9 max-sm:flex-wrap max-sm:content-start max-sm:overflow-hidden")}>
       <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
-      {/* The title from the loading screen: silver, and amethyst on a light page. */}
+      {/* The title from the loading screen: silver, and pale with a dark line around it on a light page. */}
       <img src={wordmarkUrl} alt="Prism Chess" width={480} height={78} className={cn("h-auto min-w-0 sm:w-48 light:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
-      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={78} className={cn("h-auto min-w-0 sm:w-48 dark:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
+      <img src={wordmarkLightUrl} alt="Prism Chess" width={480} height={82} className={cn("h-auto min-w-0 sm:w-48 dark:hidden", tight ? "w-20 max-sm:my-3" : "w-32")} />
     </Link>
   );
 }
