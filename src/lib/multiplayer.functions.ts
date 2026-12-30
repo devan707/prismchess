@@ -234,14 +234,18 @@ export const getMatch = createServerFn({ method: "GET" })
       .order("created_at", { ascending: true });
 
     const ids = Array.from(new Set([match.host_id, match.guest_id].filter(Boolean) as string[]));
-    const profMap: Record<string, { username: string; display_name: string | null }> = {};
-    if (ids.length) {
-      const { data: profs } = await context.supabase
-        .from("profiles")
-        .select("id, username, display_name")
-        .in("id", ids);
-      for (const p of profs ?? []) profMap[p.id] = { username: p.username, display_name: p.display_name };
-    }
+    const { badgesByPlayer, levelsByPlayer } = await import("@/lib/badges.functions");
+    const { shownBadge } = await import("@/lib/badges");
+    const [{ data: profs }, levels, badges] = await Promise.all([
+      context.supabase.from("profiles").select("id, username, display_name, avatar, avatar_url").in("id", ids),
+      levelsByPlayer(context.supabase, ids),
+      badgesByPlayer(context.supabase, ids),
+    ]);
+    const profMap = Object.fromEntries((profs ?? []).map(({ id, ...p }) => {
+      // Someone playing by link without an account has no level and no badge.
+      const guest = p.username.startsWith("guest_");
+      return [id, { ...p, level: guest ? undefined : levels[id] ?? 1, badge: guest ? null : shownBadge(badges[id]?.badges, badges[id]?.featured)?.id ?? null }];
+    }));
     return {
       match: {
         ...match,

@@ -17,7 +17,7 @@ export const errorText = (e: unknown, fallback = "Something went wrong. Try agai
   e instanceof Error && e.message ? e.message : fallback;
 
 /** What a player's round picture needs. An uploaded picture always goes first. */
-export type Face = Pick<ForumAuthor, "username" | "name" | "avatar"> & { avatar_url?: string | null };
+export type Face = Partial<ForumAuthor> & Pick<ForumAuthor, "username" | "name" | "avatar">;
 
 export function Avatar({ author, className = "h-8 w-8 text-sm", loaded = true }: { author: Face | null; className?: string; loaded?: boolean }) {
   return (

@@ -1819,6 +1819,7 @@ export type Database = {
         Row: {
           badge: string
           earned_at: string
+          featured: boolean
           gift: string | null
           user_id: string
         }
@@ -1826,12 +1827,14 @@ export type Database = {
         Insert: {
           badge: string
           earned_at?: string
+          featured?: boolean
           gift?: string | null
           user_id: string
         }
         Update: {
           badge?: string
           earned_at?: string
+          featured?: boolean
           gift?: string | null
           user_id?: string
         }
@@ -2646,6 +2649,7 @@ export type Database = {
           badge: string
         }[]
       }
+      feature_badge: { Args: { _badge: string }; Returns: string }
       finished_games: {
         Args: { _user: string }
         Returns: {

@@ -41,7 +41,7 @@ import { loadDefaultPrefs } from "@/lib/play-prefs";
 import { useStillPage } from "@/hooks/useStillPage";
 import { AnimationSwitch } from "@/components/fx/AnimationSwitch";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { PlayerStrip } from "@/components/chess/PlayerStrip";
+import { PlayerStrip, type StripPlayer } from "@/components/chess/PlayerStrip";
 import { InviteLinkBox } from "@/components/multiplayer/InviteLinkBox";
 import { noteFinished } from "@/lib/recent-games";
 import { FirstGame } from "@/components/prompts/FirstGame";
@@ -56,7 +56,7 @@ import { hostedGame } from "@/lib/share-ask";
 import { YourMove } from "@/components/prompts/YourMove";
 import { PresentCard } from "@/components/badges/PresentCard";
 import { usePresent } from "@/components/badges/usePresent";
-import { wasPlayed } from "@/lib/badges";
+import { badgeOf, wasPlayed } from "@/lib/badges";
 import { useReminder } from "@/components/prompts/useReminder";
 import { GuestAccountCard } from "@/components/multiplayer/GuestAccountCard";
 import { isGuestUser } from "@/lib/guest";
@@ -141,6 +141,10 @@ function MatchPage() {
 /** Someone playing by link without an account is named guest_ and some letters. */
 const hasAccount = (who: { username: string } | null) => !!who && !who.username.startsWith("guest_");
 
+type Seated = NonNullable<Awaited<ReturnType<typeof getMatch>>["match"]["host"]>;
+const cardOf = (who: Seated | null): StripPlayer | undefined =>
+  who ? { face: { ...who, name: who.display_name ?? who.username }, level: who.level, badge: badgeOf(who.badge) } : undefined;
+
 function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstrap: Awaited<ReturnType<typeof getMatch>>; onFriendJoined: () => void }) {
   const { user } = Route.useRouteContext();
   const initialMatch: MatchSnapshot = {
@@ -176,6 +180,8 @@ function Game({ matchId, bootstrap, onFriendJoined }: { matchId: string; bootstr
       initialEvents={initialEvents}
       hostName={bootstrap.match.host?.display_name ?? bootstrap.match.host?.username ?? "Host"}
       guestName={bootstrap.match.guest?.display_name ?? bootstrap.match.guest?.username ?? null}
+      hostCard={cardOf(bootstrap.match.host)}
+      guestCard={cardOf(bootstrap.match.guest)}
       guestShown={bootstrap.match.guest_id}
       playingAsGuest={isGuestUser(user)}
       opponentHasAccount={hasAccount(bootstrap.match.host_id === bootstrap.meId ? bootstrap.match.guest : bootstrap.match.host)}
@@ -193,7 +199,9 @@ interface AGV {
   initialEvents: MatchEvent[];
   hostName: string;
   guestName: string | null;
-  /** Whose name `guestName` is. Someone else may have the seat by now. */
+  hostCard?: StripPlayer;
+  guestCard?: StripPlayer;
+  /** Whose name `guestName` is, and whose picture `guestCard`. Someone else may have the seat by now. */
   guestShown: string | null;
   playingAsGuest: boolean;
   opponentHasAccount: boolean;
@@ -211,7 +219,7 @@ function StartsIn({ seconds }: { seconds: number }) {
   );
 }
 
-function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: knownGuest, guestShown, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
+function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEvents, hostName, guestName: knownGuest, hostCard, guestCard: knownCard, guestShown, playingAsGuest, opponentHasAccount, onFriendJoined }: AGV) {
   const navigate = useNavigate();
   const game = useMultiplayerGame({ matchId, meId, initialMatch, initialMoves, initialEvents });
   const resignFn = useServerFn(resign);
@@ -266,12 +274,16 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
     claimFn({ data: { matchId } }).then(catchUp).catch(() => setTimeoutClaimed(false));
   }, [oppRemaining, match.status, match.turn, opponentColor, amPlayer, claimFn, matchId, timeoutClaimed, match.time_control, catchUp]);
 
-  const guestName = match.guest_id && match.guest_id === guestShown ? knownGuest : null;
+  const sameGuest = !!match.guest_id && match.guest_id === guestShown;
+  const guestName = sameGuest ? knownGuest : null;
+  const guestCard = sameGuest ? knownCard : undefined;
   const playerWhiteName = match.host_color === "w" ? hostName : (guestName ?? "Waiting…");
   const playerBlackName = match.host_color === "b" ? hostName : (guestName ?? "Waiting…");
 
   const topName = myColor === "w" ? playerBlackName : playerWhiteName;
   const bottomName = myColor === "w" ? playerWhiteName : playerBlackName;
+  const bottomCard = match.host_color === myColor ? hostCard : guestCard;
+  const topCard = match.host_color === myColor ? guestCard : hostCard;
   const topIsTurn = match.turn === (myColor === "w" ? "b" : "w") && match.status === "active";
   const bottomIsTurn = match.turn === myColor && match.status === "active";
 
@@ -610,6 +622,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         )}
         <PlayerStrip
           name={topName}
+          player={topCard}
           note={checksNote(timeline.shown, opponentColor)}
           isTurn={topIsTurn}
           running={topIsTurn}
@@ -624,6 +637,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
         {match.status === "ready_check" && amPlayer && (
           <ReadyBox
             opponent={opponentName}
+            player={match.host_id === meId ? guestCard : hostCard}
             ready={myReady}
             left={left}
             canChat={canChat}
@@ -688,6 +702,7 @@ function ActiveGameView({ matchId, meId, initialMatch, initialMoves, initialEven
 
         <PlayerStrip
           name={bottomName}
+          player={bottomCard}
           note={checksNote(timeline.shown, myColor)}
           isTurn={bottomIsTurn}
           running={bottomIsTurn}
