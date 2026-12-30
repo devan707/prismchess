@@ -49,8 +49,6 @@ project. If you're forking, replace these.
 
 | Variable              | Purpose                                            |
 |-----------------------|----------------------------------------------------|
-| `VAPID_PUBLIC_KEY`    | Web push (browser, set as `VITE_VAPID_PUBLIC_KEY`) |
-| `VAPID_PRIVATE_KEY`   | Web push signing, server-side                      |
 | `RESEND_API_KEY`      | Sends email. Without it, support messages are still saved and ring the admin bell |
 | `EMAIL_FROM`          | Sender, e.g. `Prism Chess <hello@example.com>`, on a domain verified in Resend |
 | `SUPPORT_INBOX`       | Where support messages, piece requests and reports are emailed |

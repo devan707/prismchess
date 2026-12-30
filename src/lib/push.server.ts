@@ -1,16 +1,13 @@
 // Server-only push helpers. Never import from client code.
 import webpush from "web-push";
 import { afterAnswer } from "./after-answer.server";
-import { VAPID_PUBLIC_KEY, VAPID_SUBJECT } from "./vapid";
+import { pushKeys } from "./push-key.server";
 
 let configured = false;
 function configure() {
   if (configured) return;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  if (!privateKey) {
-    throw new Error("VAPID_PRIVATE_KEY is not configured");
-  }
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, privateKey);
+  const { publicKey, privateKey } = pushKeys();
+  webpush.setVapidDetails("mailto:hello@prismchess.app", publicKey, privateKey);
   configured = true;
 }
 
@@ -69,7 +66,8 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
         sent.push(s.id);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
+        // 403: it signed up with a key we no longer use. It signs up again on its next visit.
+        if (status === 403 || status === 404 || status === 410) {
           stale.push(s.id);
         } else {
           console.warn("[push] send failed:", status, (err as Error).message);
