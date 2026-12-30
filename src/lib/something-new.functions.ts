@@ -5,7 +5,7 @@ import type { Line } from "@/game/sentences";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SHARDS, type Chest } from "@/lib/shards";
 import type { Talk } from "@/lib/npc-voice";
-import { NEW_A_DAY, onlyLooks, sameLines, whatsNew, type Asking, type NewAnswer, type Offer } from "@/lib/something-new";
+import { NEW_A_DAY, onlyLooks, sameLines, theVeryThing, whatsNew, type Asking, type NewAnswer, type Offer } from "@/lib/something-new";
 import { makePiece, sayable, type PieceMade, type PieceNow } from "@/lib/wizard-make";
 
 const LineIn = z.object({ k: z.string().max(12), v: z.record(z.string().max(12), z.string().max(400)) }).passthrough();
@@ -67,7 +67,7 @@ async function lookAt(id: string, row: Row, { said, offer, offered, mayAsk }: { 
     if (offer && sameLines(spell.lines, offer.lines as unknown as Line[])) return await keep(false, spell.missing);
     const changes = whatsNew(spell, was.lines, was.fx).length > 0 || onlyLooks(spell, was.lines, was.fx);
     if (spell.missing) {
-      if (!changes) return await askOr(`The game can't do this yet: ${spell.missing}`, true, spell.missing);
+      if (!changes || theVeryThing(spell.missing, text, said?.a)) return await askOr(`The game can't do this yet: ${spell.missing}`, true, spell.missing);
       await keep(true, spell.missing);
       return { is: "can", spell, missing: spell.missing };
     }
