@@ -1,12 +1,13 @@
-import { useId, useMemo, type CSSProperties } from "react";
+import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { compileOption, type MoveOption } from "@/game/customMovement";
 import type { MovementSpec, PieceDef } from "@/game/types";
-import { FirstMoveMark, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
+import { FirstMoveMark, HurdleMark, HurdleShape, KeyMark, MARK_COLOR, MARK_KEY, MoveMark, PowerMark, powerLight, PrismMark, RestMark, ShootMark } from "@/components/chess/MoveMarks";
+import { Expand } from "@/components/icons";
 import { squareStyle, useLooks } from "@/looks/context";
 import { cn } from "@/lib/utils";
 import { often } from "@/game/explain";
 import { dashesOf } from "@/game/powers";
-import { footprint, reachOf, sizeFor, type Slide } from "./reach";
+import { footprint, powerRoom, powersOn, reachOf, sizeFor, turnedOver, type Hurdle, type PowerKey, type Slide } from "./reach";
 
 interface Props {
   /** Preferred: pass the full def so legacy built-ins (movement/capture
@@ -21,8 +22,6 @@ interface Props {
   width?: number;
 }
 
-/** Mini board that highlights every square the compiled piece can reach
- *  from a center cell. */
 const KING_OFFSETS = [
   { dr: -1, dc: -1 }, { dr: -1, dc: 0 }, { dr: -1, dc: 1 },
   { dr: 0, dc: -1 },                      { dr: 0, dc: 1 },
@@ -136,6 +135,11 @@ const LARGEST = 21;
 /** On a tiny board more squares than this are only a blur, so what goes farther runs off its edge. */
 const TINY = 13;
 const NO_OPTIONS: MoveOption[] = [];
+/** What the pawn in the picture means, for the key. */
+const JUMPS: Record<Hurdle, string> = { any: "Only over a piece", foes: "Only over an enemy", mine: "Only over your own piece", take: "Takes what it jumps" };
+
+const anything = (x: { map: Map<string, unknown>; shots: Set<string>; slow: Set<string>; area: Map<string, number>; aura: Set<string> }) =>
+  x.map.size + x.shots.size + x.slow.size + x.area.size + x.aura.size > 0;
 
 /** What a piece can reach on an empty board just big enough to show it. */
 function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" | "width"> & { least: number; tiny?: boolean }) {
@@ -155,12 +159,17 @@ function useReach({ def, options, rangedSpec, least, tiny }: Omit<Props, "size" 
   return useMemo(() => {
     const body = footprint(def);
     const at = (most: number) => {
-      const size = sizeFor([...[...effOptions, ...resting].map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged], least, most, tiny);
-      return { size, center: Math.floor(size / 2), body, ...reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size, def) };
+      const size = sizeFor([...[...effOptions, ...resting].map((o) => compileOption(o).spec), legacyMovement, legacyCapture, effRanged, powerRoom(options ? undefined : def)], least, most, tiny);
+      const moves = reachOf({ options: effOptions, resting, movement: legacyMovement, capture: legacyCapture, ranged: effRanged }, size, def);
+      // A piece from before 1.2 goes the same way on the board for both sides. White looks at it from the other end.
+      const seen = def && !options && !def.facesForward && !def.special ? turnedOver(moves, size) : moves;
+      const powers = powersOn(options ? undefined : def, size);
+      const shots = new Set([...seen.shots, ...powers.shots]);
+      return { size, center: Math.floor(size / 2), body, ...seen, ...powers, shots, slow: new Set([...powers.slow].filter((k) => !shots.has(k))) };
     };
     const small = tiny ? at(TINY) : undefined;
-    return small && small.map.size + small.shots.size > 0 ? small : at(LARGEST);
-  }, [def, effOptions, resting, legacyMovement, legacyCapture, effRanged, least, tiny]);
+    return small && anything(small) ? small : at(LARGEST);
+  }, [def, options, effOptions, resting, legacyMovement, legacyCapture, effRanged, least, tiny]);
 }
 
 /** The lines a piece slides along: off the edge where it goes on past the picture, else to the middle
@@ -179,17 +188,18 @@ function SlideLines({ slides, center, bold = 1 }: { slides: Slide[]; center: num
 }
 
 /** How a piece moves, the size of a thumbnail: the same marks and colors as the big picture, without
- *  words, and a button to see more. Nothing for a piece that never moves, or can't be drawn. */
+ *  words, and a button to see more. Nothing for a piece that can't be drawn, or never moves and does nothing to the squares round it. */
 export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; className?: string; label: string; onOpen: (button: HTMLElement) => void }) {
-  const { size, center, body, map, shots, slides, conditional, rests, error } = useReach({ def, least: 7, tiny: true });
+  const reach = useReach({ def, least: 7, tiny: true });
+  const { size, center, body, map, shots, slow, area, aura, keys, hurdles, slides, conditional, rests, error } = reach;
   const { board: theme } = useLooks();
   const id = useId();
-  if (error || map.size + shots.size === 0) return null;
+  if (error || !anything(reach)) return null;
   const places = (keys: Iterable<string>) => [...keys].map((key) => { const [r, c] = key.split(",").map(Number); return { key, cx: c + 0.5, cy: r + 0.5 }; });
   return (
     <button type="button" aria-label={label} aria-haspopup="dialog" onClick={(e) => onOpen(e.currentTarget)}
-      className={cn("cursor-zoom-in overflow-hidden rounded-md transition hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95", className)}>
-      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="block h-full w-full">
+      className={cn("relative cursor-zoom-in rounded-md transition hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95", className)}>
+      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="block h-full w-full rounded-md">
         <defs>
           <pattern id={id} width="2" height="2" patternUnits="userSpaceOnUse">
             {[[0, 0], [1, 1], [0, 1], [1, 0]].map(([x, y]) => {
@@ -204,34 +214,55 @@ export function TinyReach({ def, className, label, onOpen }: { def: PieceDef; cl
           </pattern>
         </defs>
         <rect width={size} height={size} fill={`url(#${id})`} />
+        {places(area.keys()).map(({ key, cx, cy }) => <rect key={key} x={cx - 0.5} y={cy - 0.5} width="1" height="1" fill={MARK_COLOR.magic} opacity={powerLight(area.get(key)!)} />)}
+        {places(aura).map(({ key, cx, cy }) => <foreignObject key={key} x={cx - 0.5} y={cy - 0.5} width="1" height="1"><PrismMark className="h-full w-full" /></foreignObject>)}
         <SlideLines slides={slides} center={center} bold={1.6} />
+        {/* Under the dots, for a square where a piece can stand and that it can also go to. */}
+        {places(hurdles.keys()).map(({ key, cx, cy }) => (
+          <svg key={key} x={cx - 0.5} y={cy - 0.5} width="1" height="1" viewBox="0 0 24 24"><HurdleShape take={hurdles.get(key) === "take"} /></svg>
+        ))}
         {places(map.keys()).map(({ key, ...at }) => {
           const kind = map.get(key)!, color = MARK_COLOR[kind];
           return kind === "capture"
             ? <circle key={key} {...at} r={0.3} fill="none" stroke={color} strokeWidth={0.18} />
-            : <circle key={key} {...at} r={0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
+            : <circle key={key} {...at} r={hurdles.has(key) ? 0.18 : 0.3} fill={color} opacity={conditional.has(key) ? 0.5 : 1} />;
         })}
         {places(rests).map(({ key, ...at }) => <circle key={key} {...at} r={0.43} fill="none" stroke="var(--color-board-magic)" strokeWidth={0.1} />)}
-        {places(shots).map(({ key, ...at }) => (
+        {places([...shots, ...slow]).map(({ key, ...at }) => (
           <g key={key} fill="none">
             <circle {...at} r={0.36} stroke="rgb(20 12 24 / 0.55)" strokeWidth={0.24} />
-            <circle {...at} r={0.36} stroke={MARK_COLOR.shoot} strokeWidth={0.15} />
+            <circle {...at} r={0.36} stroke={shots.has(key) ? MARK_COLOR.shoot : MARK_COLOR.magic} strokeWidth={0.15} />
           </g>
         ))}
         {/* A big one is one shape over all its squares. */}
-        <rect x={center + Math.min(...body.map(([, c]) => c)) + 0.14} y={center + 0.14} rx={0.36} fill="#1c1917" stroke="white" strokeWidth={0.12}
+        <rect x={center + Math.min(...body.map(([, c]) => c)) + 0.14} y={center + 0.14} rx={0.36} fill="#1c1917" stroke={hidden(keys) ? MARK_COLOR.magic : "white"} strokeWidth={hidden(keys) ? 0.2 : 0.12}
           width={new Set(body.map(([, c]) => c)).size - 0.28} height={new Set(body.map(([r]) => r)).size - 0.28} />
       </svg>
+      {/* Says that a tap makes it bigger. It hangs off the corner, so the mark on the last square still shows. */}
+      <span aria-hidden className="absolute -bottom-2.5 -right-2.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm">
+        <Expand className="h-2.5 w-2.5" strokeWidth={2.5} />
+      </span>
     </button>
   );
 }
 
+/** Whether it has a power that no square of the picture can show. Then the piece itself is ringed in purple. */
+const hidden = (keys: PowerKey[]) => keys.some((k) => k.mark === "power");
+const CENTER = "absolute inset-0 z-[2] m-auto h-2 w-2 max-w-[80%] rounded-full bg-stone-900";
+const ringed = { boxShadow: `0 0 0 2px ${MARK_COLOR.magic}` };
+const POWER_KEY: Record<PowerKey["mark"], ReactNode> = {
+  shot: <ShootMark rests className="absolute inset-[8%] h-[84%] w-[84%]" />,
+  area: <PowerMark />,
+  power: <span className={CENTER} style={ringed} />,
+  prism: <PrismMark />,
+};
+
 export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, width = 220 }: Props) {
-  const { size, center, body, map, shots, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
+  const { size, center, body, map, shots, slow, area, aura, keys, hurdles, landings, slides, conditional, rests, error } = useReach({ def, options, rangedSpec, least });
   // The key says how often it can go the ways that rest.
   const rest = new Set((options ? [] : dashesOf(def)).map(({ p }) => often(p)));
   const { board: theme } = useLooks();
-  const used = new Set<string>([...map.values(), ...(shots.size ? ["shoot"] : [])]);
+  const used = new Set<string>([...[...map].flatMap(([key, kind]) => (landings.has(key) ? [] : [kind])), ...(shots.size ? ["shoot"] : [])]);
 
   return (
     <div className="space-y-1">
@@ -249,18 +280,21 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, w
           const isCenter = body.some(([dr, dc]) => r === center + dr && c === center + dc);
           const key = `${r},${c}`;
           const kind = map.get(key);
-          const shot = shots.has(key);
+          const shot = shots.has(key) || slow.has(key), hurdle = hurdles.get(key);
           return (
             <div
               key={i}
               className="relative flex items-center justify-center aspect-square"
               style={squareStyle(theme, (r + c) % 2 === 0)}
             >
+              {area.has(key) && <PowerMark powers={area.get(key)} />}
+              {aura.has(key) && <PrismMark />}
               {isCenter ? (
-                <span className="absolute inset-0 z-[2] m-auto h-2 w-2 max-w-[80%] rounded-full bg-stone-900 ring-1 ring-white" />
+                <span className={cn(CENTER, !hidden(keys) && "ring-1 ring-white")} style={hidden(keys) ? ringed : undefined} />
               ) : (
                 <>
-                  {shot && <ShootMark walks={kind === "capture" ? undefined : kind} className="absolute inset-0 z-[2] m-auto h-[70%] w-[70%]" />}
+                  {hurdle && <HurdleMark take={hurdle === "take"} />}
+                  {shot && <ShootMark rests={!shots.has(key)} walks={kind === "capture" ? undefined : kind} className="absolute inset-0 z-[2] m-auto h-[70%] w-[70%]" />}
                   {kind && (!shot || kind === "capture") && <MoveMark kind={kind} />}
                   {kind && conditional.has(key) && <FirstMoveMark />}
                   {rests.has(key) && <RestMark />}
@@ -285,12 +319,18 @@ export function PieceReachPreview({ def, options, rangedSpec, size: least = 9, w
           {slides.length > 0 && (
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><span className="absolute inset-x-0 top-1/2 block h-[3px] -translate-y-1/2 border-y border-black/50 bg-white" /></KeyMark>Slides</li>
           )}
+          {[...new Set(hurdles.values())].map((kind) => (
+            <li key={kind} className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><HurdleMark take={kind === "take"} /></KeyMark>{JUMPS[kind]}</li>
+          ))}
           {conditional.size > 0 && (
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><FirstMoveMark /></KeyMark>First move only</li>
           )}
           {rests.size > 0 && (
             <li className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}><RestMark /></KeyMark>{rest.size > 1 ? "Has to rest after" : [...rest][0].replace(/^./, (c) => c.toUpperCase())}</li>
           )}
+          {keys.map(({ mark, words }) => (
+            <li key={words} className="inline-flex items-center gap-1.5"><KeyMark square={squareStyle(theme, true)}>{POWER_KEY[mark]}</KeyMark>{words}</li>
+          ))}
         </ul>
       )}
     </div>
