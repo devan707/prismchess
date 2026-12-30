@@ -71,6 +71,7 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
         title: data.topic === FEEDBACK.value ? "Feedback" : `Support: ${label}`,
         body: data.message,
         link: "/admin/reports?tab=support",
+        about: row.id,
         email: {
           details: [`From: ${from}`],
           replyTo: replyEmail ?? undefined,

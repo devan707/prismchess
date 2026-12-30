@@ -533,6 +533,7 @@ export const requestPieceAbility = createServerFn({ method: "POST" })
         title: `New request for "${piece.name}"`,
         body: data.requestText,
         link: "/admin/reports?tab=abilities",
+        about: row.id,
       });
     } catch (e) {
       console.warn("[ability-request] admin notice failed:", (e as Error).message);

@@ -83,7 +83,9 @@ function ReportsPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
 
-  const waiting = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
+  const open = abilities.filter((r) => r.status === "pending").sort(firstToAnswer);
+  // One with a reply waits for the player, not for the staff.
+  const waiting = open.filter((r) => !r.admin_note), replied = open.filter((r) => r.admin_note);
   const done = abilities.filter((r) => r.status !== "pending");
   const requestRow = (r: AbilityReq) => (
     <AbilityRow
@@ -174,6 +176,12 @@ function ReportsPage() {
         <>
           {!loading && waiting.length === 0 ? <EmptyState title={done.length ? "No requests waiting" : "No requests"} /> : null}
           <ul className="space-y-2">{waiting.map(requestRow)}</ul>
+          {replied.length > 0 && (
+            <section aria-labelledby="replied" className="space-y-2 pt-3">
+              <h2 id="replied" className="text-sm font-semibold">Replied, waiting for the player ({replied.length})</h2>
+              <ul className="space-y-2">{replied.map(requestRow)}</ul>
+            </section>
+          )}
           {done.length > 0 && (
             <details>
               <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Answered and closed ({done.length})</summary>
@@ -197,7 +205,7 @@ function AbilityRow({ row, onResolve }: { row: AbilityReq; onResolve: (status: "
             row.status === "pending" ? "bg-primary/15 text-foreground"
             : row.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
             : "bg-muted text-muted-foreground"
-          }`}>{row.status}</span>
+          }`}>{row.status === "pending" && row.admin_note ? "Replied" : row.status}</span>
           <span className="font-medium">{r.piece?.name ?? (row.piece_id ? "Private piece" : row.kind === "bug" ? "Bug with a piece" : row.kind === "wish" ? "The Wizard couldn't make it" : "Skin request")}</span>{" "}
           {r.piece?.slug && (
             <Link to="/pieces/$slug" params={{ slug: r.piece.slug }} className="text-xs underline text-muted-foreground">

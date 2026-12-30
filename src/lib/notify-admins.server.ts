@@ -8,6 +8,9 @@ export interface AdminNotice {
   body: string;
   /** Relative path inside the app. */
   link: string;
+  /** The id of what it's about: a request, a support message or a report. The database marks the notice
+   *  as read once that is answered or closed. */
+  about?: string;
   /** Extra lines and the reply address for the email copy. */
   email?: { details?: string[]; replyTo?: string; noReplyHint?: string };
 }
@@ -71,6 +74,7 @@ async function notifyInApp(notice: AdminNotice): Promise<void> {
       title: notice.title,
       body: notice.body,
       link: notice.link,
+      ...(notice.about ? { metadata: { about: notice.about } } : {}),
     })),
   );
   if (insertError) throw new Error(insertError.message);
