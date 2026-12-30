@@ -14,9 +14,10 @@ go() { # name folder port
   for i in $(seq 60); do curl -s -o /dev/null -m 20 http://127.0.0.1:$3/ && break; sleep 2; done
   timeout ${4} python3 $K/shoot.py $1 $3; tail -3 /tmp/u/$1.server.log | cut -c1-300; kill -- -$S 2>/dev/null; cd $P; sleep 2
 }
-go before main 8191 900; go after light-calm 8192 1500
+go before main 8191 400; go after light-calm 8192 400
 python3 $K/sheets.py
 cd /tmp/u/light-calm; for f in $(cd /tmp/u/real && find . -type f); do cp /tmp/u/real/$f $f; done; node_modules/.bin/tsc --noEmit > $OUT/tsc.log 2>&1; echo "tsc exit $?" | tee -a $OUT/tsc.log
+timeout 600 node_modules/.bin/vite build > $OUT/build.log 2>&1; echo "build exit $?"; tail -c 1500 $OUT/build.log > $OUT/b && mv $OUT/b $OUT/build.log
 F=($(ls tests/*.test.ts* | sort)); n=${#F[@]}
 for i in 0 1 2; do timeout 600 bun test --timeout 60000 ${F[@]:$((i*n/3)):$(((i+1)*n/3-i*n/3))} > /tmp/u/test$i.log 2>&1 & W[$i]=$!; done; wait ${W[@]}
 for i in 0 1 2; do grep -E "^\(fail\)|^ *[0-9]+ (pass|fail)|^error" /tmp/u/test$i.log; done | tee $OUT/tests.log
