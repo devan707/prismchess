@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import type { NpcKind } from "@/lib/npc-voice";
+import type { NpcPost } from "@/lib/npc-voice";
 import { FIRST_CHECKED, npcOf, type NpcKey } from "@/lib/npcs";
 import { decideNpc, holdNpc, putBackGateHold, readNpcDesk, switchNpc, type GateLine, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
 import { markLinkRead } from "@/lib/notifications.functions";
@@ -20,7 +20,8 @@ export const Route = createFileRoute("/_authenticated/admin/npcs")({
   component: NpcsPage,
 });
 
-const WHERE: Record<NpcKind, string> = {
+const WHERE: Record<NpcPost, string> = {
+  update: "A new topic in Updates",
   topic: "In the forum", reply: "In the forum, to an answer", game: "Under a game", comment: "Under a game, to an answer", request: "To a request", support: "To a support message",
 };
 const problem = (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "That didn't work. Try again.");

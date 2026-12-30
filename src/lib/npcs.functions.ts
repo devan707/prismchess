@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pageOf } from "@/lib/post";
-import { isPrivate, wrongWith, type NpcKind } from "@/lib/npc-voice";
+import { isPrivate, wrongInUpdate, wrongWith, type NpcKind, type NpcPost } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -15,7 +15,7 @@ async function onlyAdmins(ctx: Ctx) {
 export interface NpcLine {
   id: string;
   npc: NpcKey;
-  kind: NpcKind;
+  kind: NpcPost;
   status: NpcRow["status"];
   body: string;
   draft: string;
@@ -132,6 +132,7 @@ async function whatTheyAnswer(rows: NpcRow[]): Promise<Map<string, NpcLine["abou
     support: (id) => { const m = support.find((x) => x.id === id); return m ? { title: null, text: m.message, link: "/admin/reports?tab=support" } : null; },
   };
   return new Map(rows.map((r) => {
+    if (r.kind === "update") return [r.id, { title: r.title, text: "", link: null, by: null }];
     const it = say[r.kind](r.target_id), who = people?.find((p) => p.id === r.player_id);
     return [r.id, it && { ...it, text: it.text.slice(0, 600), by: who ? (who.display_name ?? who.username) : null }];
   }));
@@ -156,9 +157,9 @@ export const decideNpc = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await onlyAdmins(context);
     const { npcDb: db, nextTurn } = await import("@/lib/npcs.server");
-    const { data: row } = await db.from("npc_replies").select("kind").eq("id", data.id).maybeSingle();
+    const { data: row } = await db.from("npc_replies").select("kind, title").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("That one is gone.");
-    const wrong = data.post && wrongWith(data.body, row.kind, [], true);
+    const wrong = data.post && (row.kind === "update" ? wrongInUpdate(row.title ?? "", data.body) : wrongWith(data.body, row.kind, [], true));
     if (wrong) throw new Error(wrong);
     const { data: done, error } = await db.from("npc_replies").update({
       ...(data.post ? { status: "ready", body: data.body, post_after: await nextTurn() } : { status: "dropped" }),
@@ -194,7 +195,7 @@ export const readNpcAnswer = createServerFn({ method: "GET" })
     const { npcDb: db } = await import("@/lib/npcs.server");
     const { data: row } = await db.from("npc_replies").select("*").eq("id", data.id).eq("player_id", context.userId).eq("status", "posted").maybeSingle();
     const r = row as NpcRow | null;
-    if (!r || !isPrivate(r.kind)) return null;
+    if (!r || r.kind === "update" || !isPrivate(r.kind)) return null;
     const request = r.kind === "request";
     const { data: asked } = await db.from(request ? "piece_ability_requests" : "support_messages").select(request ? "text:request_text" : "text:message").eq("id", r.target_id).maybeSingle();
     return { npc: npcById(r.npc_id)!.key, asked: (asked as unknown as { text: string } | null)?.text ?? "", body: r.body, at: r.posted_at!, person: !!r.asked_person_at };

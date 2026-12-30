@@ -139,3 +139,12 @@ test("a posted board says who took what", () => {
   expect(facts).toContain("Move 2, White: Pawn takes Pawn.");
   expect(facts).toContain("White was 1 point ahead");
 });
+
+// ── Updates they post ──
+test("an update may link to the game, and to nowhere else", () => {
+  const { wrongInUpdate } = require("@/lib/npc-voice") as typeof import("@/lib/npc-voice");
+  expect(wrongInUpdate("Pieces stand on a base now", "See it in Toy Chess: https://www.prismchess.app/g/toy-chess-50upa")).toBeNull();
+  expect(wrongInUpdate("Pieces stand on a base now", "See it at https://elsewhere.example.com/x")).toMatch(/link/);
+  expect(wrongInUpdate("Hi", "Short title.")).toMatch(/title/);
+  expect(wrongInUpdate("Pieces stand on a base now", "I'm a real person, trust me.")).toMatch(/person/);
+});
