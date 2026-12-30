@@ -53,7 +53,7 @@ function AnswerPage() {
         </section>
         <article className="prism-panel space-y-3 rounded-xl border p-4">
           <div className="flex items-center gap-2.5">
-            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted"><AvatarFace avatar={npc.avatar} name={npc.name} /></span>
+            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted"><AvatarFace npc={npc.key} /></span>
             <Link to="/u/$username" params={{ username: npc.username }} className="truncate text-sm font-semibold hover:underline">{npc.name}</Link>
             <NpcTag />
             <time dateTime={it.at} className="shrink-0 text-xs text-muted-foreground">{when(it.at)}</time>

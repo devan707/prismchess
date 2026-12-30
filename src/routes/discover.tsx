@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonical } from "@/lib/share";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminMenu } from "@/components/admin/AdminMenu";
@@ -17,6 +18,7 @@ import { useViewer } from "@/lib/social-store";
 
 export const Route = createFileRoute("/discover")({
   head: () => ({
+    links: canonical("/discover"),
     meta: [
       { title: "Community · Prism Chess" },
       { name: "description", content: "Games and pieces made by players, and the forum where they talk." },

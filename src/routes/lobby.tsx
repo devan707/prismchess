@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
+import { canonical } from "@/lib/share";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import soonStill from "@/assets/teaser/3d-tall.webp";
 import { GameCover } from "@/components/GameCover";
@@ -26,6 +27,7 @@ import { listDiscoveryGames } from "@/lib/social.functions";
 
 export const Route = createFileRoute("/lobby")({
   head: () => ({
+    links: canonical("/lobby"),
     meta: [
       { title: "Play · Prism Chess" },
       { name: "description", content: "Pick a game: classic chess, Menagerie, Mini Chess or one that players made. Then play the computer, a friend or someone online." },

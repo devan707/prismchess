@@ -21,7 +21,7 @@ import { CommentsSection } from "@/components/social/CommentsSection";
 import { countsOf, SocialRow } from "@/components/social/SocialRow";
 import { piecePost } from "@/lib/post";
 import { getAccountUser } from "@/lib/guest";
-import { shareImagePath, shareMeta } from "@/lib/share";
+import { shareImagePath, canonical, shareMeta } from "@/lib/share";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
@@ -46,6 +46,7 @@ export const Route = createFileRoute("/pieces/$slug")({
     if (!p) return { meta: [{ title: "Custom piece · Prism Chess" }] };
     const by = p.author ? ` by @${p.author.username}` : "";
     return {
+      links: canonical(`/pieces/${p.slug}`),
       meta: shareMeta({
         title: `${p.name}, a chess piece${by} | Prism Chess`,
         description: p.description || `A chess piece made${by || " by a player"}. Drop it into your own games on Prism Chess.`,

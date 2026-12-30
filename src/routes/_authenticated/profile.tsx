@@ -47,6 +47,7 @@ function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [playEmails, setPlayEmails] = useState(false);
+  const [turnEmails, setTurnEmails] = useState(false);
   const [answerEmails, setAnswerEmails] = useState(true);
   const [savedUsername, setSavedUsername] = useState<string | null>(null);
   const [showStats, setShowStatsState] = useState(true);
@@ -63,6 +64,7 @@ function ProfilePage() {
         setAvatarUrl(p.avatar_url ?? null);
         setEmailUpdates(!!p.marketing_opt_in || !!p.community_updates_opt_in);
         setPlayEmails(!!p.play_email_opt_in);
+        setTurnEmails(!!(p as { turn_email_opt_in?: boolean }).turn_email_opt_in);
         setAnswerEmails(p.answer_email_opt_in !== false);
         setShowStatsState(p.show_stats !== false);
         setSavedUsername(p.username ?? null);
@@ -120,6 +122,16 @@ function ProfilePage() {
       await saveShowStats({ data: { show: value } });
     } catch (err) {
       setShowStatsState(!value);
+      toast.error(err instanceof Error ? err.message : "Couldn't save");
+    }
+  };
+
+  const toggleTurnEmails = async (value: boolean) => {
+    setTurnEmails(value);
+    try {
+      await updatePrefsFn({ data: { turn_email_opt_in: value } });
+    } catch (err) {
+      setTurnEmails(!value);
       toast.error(err instanceof Error ? err.message : "Couldn't save");
     }
   };
@@ -262,6 +274,15 @@ function ProfilePage() {
                 <span className="font-medium">Email me about Prism Chess</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   New pieces, games and features.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 p-3 text-sm">
+              <Checkbox checked={turnEmails} onCheckedChange={(v) => toggleTurnEmails(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Email me when it&rsquo;s my move</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  In games with 3 days a move, and when someone challenges you.
                 </span>
               </span>
             </label>

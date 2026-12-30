@@ -90,8 +90,7 @@ function NpcsPage() {
 }
 
 function Face({ npc, small }: { npc: NpcKey; small?: boolean }) {
-  const n = npcOf(npc);
-  return <span aria-hidden className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted ${small ? "h-8 w-8" : "h-11 w-11"}`}><AvatarFace avatar={n.avatar} name={n.name} /></span>;
+  return <span aria-hidden className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted ${small ? "h-8 w-8" : "h-11 w-11"}`}><AvatarFace npc={npc} /></span>;
 }
 
 function Who({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => Promise<unknown> }) {

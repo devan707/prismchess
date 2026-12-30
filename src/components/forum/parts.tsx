@@ -11,20 +11,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { when } from "@/lib/when";
 import { updateLabel } from "@/lib/updates";
 import type { ForumAuthor } from "@/lib/forum.functions";
+import { npcBehind } from "@/lib/npcs";
 import { HouseRulesLink } from "@/components/HouseRulesLink";
 
 export const errorText = (e: unknown, fallback = "Something went wrong. Try again.") =>
   e instanceof Error && e.message ? e.message : fallback;
 
-/** What a player's round picture needs. An uploaded picture always goes first. */
+/** What a round picture needs. An NPC shows their portrait. For a player an uploaded picture always goes first. */
 export type Face = Partial<ForumAuthor> & Pick<ForumAuthor, "username" | "name" | "avatar">;
 
 export function Avatar({ author, className = "h-8 w-8 text-sm", loaded = true }: { author: Face | null; className?: string; loaded?: boolean }) {
+  const npc = npcBehind(author);
   return (
     <LitFace name={author?.username} className={className}>
-      {loaded && (author?.avatar_url
+      {loaded && (author?.avatar_url && !npc
         ? <img src={author.avatar_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        : <AvatarFace avatar={author?.avatar} name={author?.name} />)}
+        : <AvatarFace avatar={author?.avatar} name={author?.name} npc={npc?.key} />)}
     </LitFace>
   );
 }

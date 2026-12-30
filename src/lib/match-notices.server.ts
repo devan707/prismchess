@@ -4,6 +4,7 @@ import type { PushPayload } from "./push.server";
 
 export type MatchNotice =
   | "match_joined"
+  | "match_challenge"
   | "match_ready"
   | "match_started"
   | "match_reopened"

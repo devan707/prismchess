@@ -24,7 +24,7 @@ export function NpcProfile({ npc, onBlock }: { npc: Npc; onBlock: () => void }) 
   return (
     <div className="space-y-6 px-1 py-2">
       <div className="flex items-center gap-4">
-        <span aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-2xl"><AvatarFace avatar={npc.avatar} name={npc.name} /></span>
+        <span aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-2xl"><AvatarFace npc={npc.key} /></span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2"><p className="truncate font-semibold">@{npc.username}</p><NpcTag className="h-6 px-1.5 text-xs" /></div>
           <p className="mt-0.5 text-sm text-muted-foreground">{npc.job}</p>

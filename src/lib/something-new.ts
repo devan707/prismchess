@@ -32,6 +32,13 @@ export const sameLines = (a: Line[], b: Line[]) => a.length === b.length && all(
 /** Only its picture changes, and that has a place and a price of its own. */
 export const onlyLooks = (spell: Spell, lines: Line[], fx: unknown) => !!(spell.draw || spell.look) && sameLines(spell.lines, lines) && !newSounds(spell, fx);
 
+/** What can't be done is the very thing they want: the whole idea, or their answer to our question. Then
+ *  what's left is something else that they never asked for, and no part of it. */
+export function theVeryThing(missing: string, idea: string, answer?: string): boolean {
+  const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), it = ` ${plain(missing)} `;
+  return [idea, answer ?? ""].some((t) => plain(t).length > 1 && it.includes(` ${plain(t)} `));
+}
+
 const newSounds = (spell: Spell, fx: unknown) => {
   const now = (fx ?? {}) as Record<string, unknown>;
   return Object.entries(spell.fx ?? {}).some(([k, v]) => now[k] !== v);

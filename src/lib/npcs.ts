@@ -9,10 +9,8 @@ export interface Npc {
   id: string;
   username: string;
   name: string;
-  /** One of the game's own pieces. */
+  /** The piece saved on their profile. Their portrait (looks/npc-portraits.ts) shows instead of it. */
   avatar: string;
-  /** The color behind it, when it isn't everybody's. */
-  tint?: string;
   /** What they're here for, on their page. */
   job: string;
   /** What they like, in their own words. */
@@ -28,7 +26,7 @@ export const NPCS: readonly Npc[] = [
   },
   {
     key: "jester", id: "61ed0d58-2e88-4cb7-a80e-73af4ce32f6f", username: "purple_jester", name: "Purple Jester",
-    avatar: "piece:b:medieval-and-war/jester", tint: "#6d3fb0",
+    avatar: "piece:b:medieval-and-war/jester",
     job: "Plays new games, and talks about them in the forum.",
     taste: "I like games where a pawn can ruin your day.",
   },
@@ -59,4 +57,11 @@ const byUsername = new Map(NPCS.map((n) => [n.username, n]));
 export const npcById = (id: string | null | undefined): Npc | null => (id && byId.get(id)) || null;
 export const npcByUsername = (name: string | null | undefined): Npc | null => (name && byUsername.get(name)) || null;
 export const isNpc = (id: string | null | undefined): boolean => !!npcById(id);
+/** The NPC behind a name on a page. Their account decides, never a picture or a name a player can pick. A
+ *  visitor gets no account, only `npc`, which the server sets for the real ones. */
+export function npcBehind(who: { id?: string | null; username?: string | null; name?: string | null; npc?: boolean } | null | undefined): Npc | null {
+  if (who?.id) return npcById(who.id);
+  if (who?.username) return npcByUsername(who.username);
+  return (who?.npc && NPCS.find((n) => n.name === who.name)) || null;
+}
 export const npcOf = (key: NpcKey): Npc => NPCS.find((n) => n.key === key)!;

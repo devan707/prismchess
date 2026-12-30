@@ -1992,6 +1992,7 @@ export type Database = {
           suspended_until: string | null
           tos_accepted_at: string | null
           tos_version: string | null
+          turn_email_opt_in: boolean
           updated_at: string
           username: string
           welcomed_at: string | null
@@ -2019,6 +2020,7 @@ export type Database = {
           suspended_until?: string | null
           tos_accepted_at?: string | null
           tos_version?: string | null
+          turn_email_opt_in?: boolean
           updated_at?: string
           username: string
           welcomed_at?: string | null
@@ -2045,6 +2047,7 @@ export type Database = {
           suspended_until?: string | null
           tos_accepted_at?: string | null
           tos_version?: string | null
+          turn_email_opt_in?: boolean
           updated_at?: string
           username?: string
           welcomed_at?: string | null
@@ -2514,6 +2517,36 @@ export type Database = {
         }
         Relationships: []
       }
+      weekly_games: {
+        Row: {
+          created_at: string
+          game_id: string
+          picked_by: string | null
+          week: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_id: string
+          picked_by?: string | null
+          week: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          picked_by?: string | null
+          week?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_games_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "published_games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       weekly_gifts: {
         Row: {
           cents: number
@@ -2718,6 +2751,7 @@ export type Database = {
           suspended_until: string | null
           tos_accepted_at: string | null
           tos_version: string | null
+          turn_email_opt_in: boolean
           updated_at: string
           username: string
           welcomed_at: string | null
