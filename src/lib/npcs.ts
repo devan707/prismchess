@@ -11,6 +11,8 @@ export interface Npc {
   name: string;
   /** One of the game's own pieces. */
   avatar: string;
+  /** The color behind it, when it isn't everybody's. */
+  tint?: string;
   /** What they're here for, on their page. */
   job: string;
   /** What they like, in their own words. */
@@ -26,7 +28,7 @@ export const NPCS: readonly Npc[] = [
   },
   {
     key: "jester", id: "61ed0d58-2e88-4cb7-a80e-73af4ce32f6f", username: "purple_jester", name: "Purple Jester",
-    avatar: "piece:b:medieval-and-war/jester",
+    avatar: "piece:b:medieval-and-war/jester", tint: "#6d3fb0",
     job: "Plays new games, and talks about them in the forum.",
     taste: "I like games where a pawn can ruin your day.",
   },
