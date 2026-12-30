@@ -2664,6 +2664,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      delete_account: {
+        Args: { _keep_shared: boolean; _user: string }
+        Returns: string[]
+      }
       earned_badges: {
         Args: { _all_sets: number; c: Json }
         Returns: {
@@ -2737,6 +2741,7 @@ export type Database = {
       }
       has_slur: { Args: { _text: string }; Returns: boolean }
       is_blocked_either: { Args: { _a: string; _b: string }; Returns: boolean }
+      is_former: { Args: { _id: string }; Returns: boolean }
       is_guest: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_match_participant: {
         Args: { _match_id: string; _user_id: string }

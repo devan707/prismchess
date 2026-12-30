@@ -15,6 +15,13 @@
       "when": 1798613217813,
       "tag": "0001_guests_and_own_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798615964411,
+      "tag": "0002_delete_account",
+      "breakpoints": true
     }
   ]
 }
