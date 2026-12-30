@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Send } from "@/components/icons";
 import { getDmThread, sendDm, markDmRead } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { MessageText } from "@/components/social/MessageText";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { toast } from "sonner";
 
@@ -96,7 +97,7 @@ function ThreadPage() {
           return (
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-                {m.body}
+                <MessageText body={m.body} />
               </div>
             </div>
           );
