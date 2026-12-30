@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { buildDiagram, type Marker } from "../src/components/chess/diagrams";
-import { reachOf, sizeFor } from "../src/components/pieces/reach";
+import { powersOn, reachOf, sizeFor, turnedOver } from "../src/components/pieces/reach";
 import type { MoveOption, StepDirAbs } from "../src/game/customMovement";
-import { moveTargetsFrom } from "../src/game/moves";
+import { moveTargetsFrom, powerMovesFrom, pseudoMovesFrom } from "../src/game/moves";
 import { PIECE_LIBRARY } from "../src/game/pieces";
+import type { Power } from "../src/game/powers";
 import { initialStateFromDesign } from "../src/game/rules";
 import type { GameState, MoveTarget, PieceDef } from "../src/game/types";
 
@@ -86,4 +87,85 @@ test("a tiny board is just big enough, and a short slide stops short of its edge
   expect(tiny({ leaps: [{ dr: 15, dc: 0 }] })).toBe(21);
   const { slides } = reachOf({ movement: { slides: [{ dr: 0, dc: 1, max: 3 }] } }, 9);
   expect(slides).toEqual([{ dr: 0, dc: 1, n: 3, endless: false }]);
+});
+
+/** A piece in the middle of the board, with an enemy knight on every other square or nothing at all, seen as on its card: up is ahead. */
+function among(def: PieceDef, others: (up: number, right: number) => "w" | "b" | null) {
+  const placements = [{ color: "w" as const, pieceId: def.id, r: MID, c: MID }, ...Array.from({ length: N * N }, (_, i) => ({ r: Math.floor(i / N), c: i % N })).flatMap(({ r, c }) => {
+    const color = r === MID && c === MID ? null : others(r - MID, c - MID);
+    return color ? [{ color, pieceId: "N", r, c }] : [];
+  })];
+  const s = initialStateFromDesign({ rows: N, cols: N, reserves: { w: {}, b: {} }, customPieces: [def], placements }) as GameState;
+  const { wait: _a, wait2: _b, wait3: _c, ...me } = s.board[MID][MID]!;
+  s.board[MID][MID] = me;
+  return s;
+}
+const from = { r: MID, c: MID };
+const onCard = (sq: { r: number; c: number }) => `${2 * MID - sq.r},${sq.c}`;
+const same = (a: Iterable<string>, b: Iterable<string>) => expect([...new Set(a)].sort()).toEqual([...new Set(b)].sort());
+const made = (abilities: Power[], more: Partial<PieceDef> = {}) => ({ id: "custom:able", name: "Able", glyph: "?", movement: {}, facesForward: true, options: [], abilities, ...more }) as unknown as PieceDef;
+
+test("an attack from where it stands is drawn on the squares it hits, whether it rests or not", () => {
+  for (const dir of ["orth", "diag", "all", "fwd", "back", "side", "fdiag", "bdiag", "N,E", "SW"])
+    for (const [min, max] of [[1, undefined], [1, 3], [2, 4]] as const)
+      for (const hits of ["one", "line"] as const) {
+        const ready = made([{ does: "fire", reach: "line", every: 1, dir, min, max, hits }]), rests = made([{ does: "fire", reach: "line", every: 3, dir, min, max, hits }]);
+        const card = powersOn(ready, N);
+        same(card.shots, moveTargetsFrom(among(ready, () => null), from, false).map((t) => onCard(t.square)));
+        expect(card.slow.size + card.keys.length).toBe(0);
+        const slow = powersOn(rests, N);
+        same(slow.slow, powerMovesFrom(among(rests, () => "b"), from).map((m) => onCard(m.to)));
+        expect(slow.keys).toEqual([{ mark: "shot", words: "Shoots, every 3 turns" }]);
+      }
+});
+
+test("a power is drawn on the squares it works on", () => {
+  const reaches: Partial<Power>[] = [{ reach: "next" }, { reach: "near" }, { reach: "near", min: 2, max: 4 }, { reach: "line" }, { reach: "line", min: 2 }];
+  for (const reach of reaches)
+    for (const [does, who] of [["freeze", "b"], ["take", "b"], ["turn", "b"], ["swap", "w"], ["shield", "w"], ["teleport", null], ["summon", null]] as const) {
+      const def = made([{ does, every: 5, ...reach, ...(does === "summon" ? { pieces: ["N"] } : {}) } as Power]);
+      const uses = powerMovesFrom(among(def, () => who), from).map((m) => onCard(m.to)).filter((k) => k !== `${MID},${MID}`);
+      expect(uses.length).toBeGreaterThan(0);
+      const card = powersOn(def, N);
+      same(card.area.keys(), uses);
+      expect(card.keys.map((k) => k.mark)).toEqual(["area"]);
+    }
+  for (const dir of ["orth", "diag", "side", "fwd"]) {
+    const def = made([{ does: "summon", reach: "next", every: 5, pieces: ["N"], each: true, dir }]);
+    same(powersOn(def, N).area.keys(), powerMovesFrom(among(def, () => null), from).flatMap((m) => [m.to, ...(m.more ?? [])]).map(onCard));
+  }
+  const words = (p: Partial<Power>) => powersOn(made([{ reach: "anywhere", every: 0, ...p } as Power]), N);
+  expect(words({ does: "take" }).keys).toEqual([{ mark: "power", words: "Takes a piece anywhere, once a game" }]);
+  expect(words({ does: "take" }).area.size).toBe(0);
+  expect(words({ does: "fire", dir: "diag", hits: "line", every: 1, when: "take" }).keys).toEqual([{ mark: "power", words: "Attacks when it takes" }]);
+});
+
+test("a jump that needs a piece shows where one stands, and where it then lands", () => {
+  const way = (step: Partial<MoveOption["steps"][number]>, kind: MoveOption["kind"] = "move-or-capture"): MoveOption =>
+    ({ kind, condition: "none", steps: [{ direction: { kind: "absolute", dir: "any-8" }, distance: 2, jumps: false, captures: true, ...step }] });
+  const ways: [MoveOption, string][] = [
+    [way({ hop: "take" }, "capture-only"), "take"], [way({ hop: "take", distance: "unlimited" }), "take"], [way({ hop: "behind", distance: "unlimited" }), "any"],
+    [way({ hop: "behind", whose: "mine" }), "mine"], [way({ hop: "past", distance: "unlimited", whose: "foes" }), "foes"], [way({ hop: "past", distance: 4 }), "any"],
+    [way({ hop: "past", distance: 4, exact: true }), "any"], [way({ over: true, jumps: true }), "any"], [way({ over: true, jumps: true, distance: 3 }), "any"],
+  ];
+  for (const [option, kind] of ways) {
+    const def = made([], { options: [option] });
+    const { map, hurdles, landings } = reachOf({ options: [option] }, N);
+    expect([...new Set(hurdles.values())] as string[]).toEqual([kind]);
+    expect(hurdles.size).toBe(8);
+    expect(pseudoMovesFrom(among(def, () => null), from)).toEqual([]);
+    const board = among(def, (up, right) => (hurdles.has(`${MID - up},${MID + right}`) ? (kind === "mine" ? "w" : "b") : null));
+    same(map.keys(), pseudoMovesFrom(board, from).map((m) => onCard(m.to)));
+    same(landings, kind === "take" ? map.keys() : []);
+  }
+  // Where it can go anyway, nothing says that it needs a piece.
+  expect(reachOf({ options: [way({ hop: "behind" }), way({ distance: "unlimited" })] }, N).hurdles.size).toBe(0);
+});
+
+test("a piece from before 1.2 is drawn the way White sees it", () => {
+  const option: MoveOption = { kind: "move-or-capture", condition: "none", steps: [{ direction: { kind: "absolute", dir: "N" }, distance: 2, jumps: false, captures: true }] };
+  const def = made([], { options: [option], facesForward: undefined });
+  const card = turnedOver(reachOf({ options: [option] }, N), N);
+  same(card.map.keys(), pseudoMovesFrom(among(def, () => null), from).map((m) => onCard(m.to)));
+  expect(card.slides).toEqual([{ dr: 1, dc: 0, n: 2, endless: false }]);
 });

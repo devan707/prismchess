@@ -33,7 +33,7 @@ export function SharedCard({ card: { post, line, by, cover, piece } }: { card: S
         {by ? <MakerLink maker={by} className="-my-1.5" /> : <p className="line-clamp-2 text-xs text-muted-foreground">{line}</p>}
       </div>
       {piece
-        ? <div className="flex shrink-0 items-center"><MovesPeek def={def} post={post} className="h-16 w-16" /><Link {...page} aria-label={`See ${post.name}`} className="-mr-2 flex h-16 w-11 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronRight className="h-4 w-4" aria-hidden /></Link></div>
+        ? <div className="flex shrink-0 items-center py-2.5"><MovesPeek def={def} post={post} className="h-16 w-16" /><Link {...page} aria-label={`See ${post.name}`} className="-mr-2 flex h-16 w-11 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronRight className="h-4 w-4" aria-hidden /></Link></div>
         : <Button asChild variant="secondary" className="shrink-0"><Link {...startOf(`${post.kind === "game" ? "published" : "builtin"}:${post.slug}`)} aria-label={`Play ${post.name}`}><Play /> Play</Link></Button>}
     </div>
   );

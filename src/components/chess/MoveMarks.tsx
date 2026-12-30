@@ -39,10 +39,10 @@ export function MoveMark({ kind, looking, className }: { kind: MoveMarkKind; loo
 }
 
 /** The target of a shot: a ring with a cross in it, in a color of its own. Red when an
- *  enemy stands there to be hit. Where the piece can also walk, the cross makes room for
+ *  enemy stands there to be hit, and purple for a shot that has to rest. Where the piece can also walk, the cross makes room for
  *  the dot of that move. The dark edge keeps it clear on every board. */
-export function ShootMark({ hit, walks, className }: { hit?: boolean; walks?: "move" | "attack"; className?: string }) {
-  const ink = hit ? MARK_COLOR.capture : MARK_COLOR.shoot;
+export function ShootMark({ hit, rests, walks, className }: { hit?: boolean; rests?: boolean; walks?: "move" | "attack"; className?: string }) {
+  const ink = hit ? MARK_COLOR.capture : rests ? MARK_COLOR.magic : MARK_COLOR.shoot;
   const lines = walks ? "" : "M12 3v18M3 12h18";
   return (
     <svg aria-hidden viewBox="0 0 24 24" fill="none" className={cn("pointer-events-none", className)}>
@@ -123,6 +123,22 @@ export function RestMark() {
       <circle cx="12" cy="12" r="8.6" stroke="var(--color-board-magic)" strokeWidth="2.2" />
     </svg>
   );
+}
+
+/** The light on a square that a power works on. For cards only, where nothing stands on the board. */
+export function PowerMark({ powers = 1 }: { powers?: number }) {
+  return <span aria-hidden className="pointer-events-none absolute inset-0 block" style={{ background: MARK_COLOR.magic, opacity: powerLight(powers) }} />;
+}
+export const powerLight = (powers: number) => (powers > 1 ? 0.5 : 0.32);
+
+/** A pawn in a square 24 wide, for a piece that another one jumps over. */
+const PAWN = "M12 3.5a4 4 0 0 1 2.3 7.3c.4 3 1.4 5 3.2 6.7v3h-11v-3c1.8-1.7 2.8-3.7 3.2-6.7A4 4 0 0 1 12 3.5Z";
+export const HurdleShape = ({ take }: { take?: boolean }) => (
+  <path d={PAWN} fill={take ? "oklch(0.65 0.24 25)" : "#d6d3d1"} stroke="rgb(20 12 24 / 0.85)" strokeWidth="1.8" strokeLinejoin="round" />
+);
+/** A piece has to stand here for the jump. Red when the jump takes it. For cards only. */
+export function HurdleMark({ take, className }: { take?: boolean; className?: string }) {
+  return <svg aria-hidden viewBox="0 0 24 24" className={cn("pointer-events-none absolute inset-0 z-[2] m-auto h-[78%] w-[78%]", className)}><HurdleShape take={take} /></svg>;
 }
 
 /** A mark in a key, the size of a letter. On a square of the board, its color looks as it does there. */
