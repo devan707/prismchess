@@ -145,6 +145,15 @@ export function wrongWith(say: string, kind: NpcKind, past: string[] = [], hard 
   return null;
 }
 
+/** A small update one of them posts in the forum's Updates section. Somebody on the staff wrote it or
+ *  read it first, so it's only held to what could hurt somebody. It may link to pages of the game. */
+export type NpcPost = NpcKind | "update";
+const OWN_LINK = /https:\/\/(?:www\.)?prismchess\.app\/[\w\-./?=&%#]*/g;
+export function wrongInUpdate(title: string, body: string): string | null {
+  if (title.trim().length < 3 || title.length > 120) return "The title is too short or too long.";
+  return wrongWith(`${title} ${body}`.replace(OWN_LINK, " "), "topic", [], true);
+}
+
 /** The second look: whether every claim in it is true, and whether it's worth saying at all. */
 export const CHECKER = `An automated character in a chess game wants to answer a player. You get what the player wrote, what's true, and what the character would say. Be strict. Say no when:
 - it claims something that isn't in what's true or in what the player wrote, or gets it wrong. A joke about what's true is fine.

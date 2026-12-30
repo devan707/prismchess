@@ -40,6 +40,14 @@ export const NPCS: readonly Npc[] = [
   },
 ];
 
+/** Small updates go out in the forum's Updates section under the name of whoever looks after that part
+ *  of the game. Big releases and anything about money or accounts stay under the staff's own name. */
+export const UPDATES_BY: Record<NpcKey, string> = {
+  blacksmith: "Pieces, abilities, the piece maker and the Wizard's drawings. Also whatever fits neither of the others.",
+  gatekeeper: "Sharing rules, and what gets checked.",
+  jester: "The forum, the feed and quests.",
+};
+
 /** What every one of them says about themselves. It has to stay true. */
 export const ABOUT_NPCS = "I'm an NPC, an automated character who works here. I have my own taste, so I don't like everything. If I liked your game, I played it first.";
 

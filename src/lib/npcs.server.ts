@@ -5,7 +5,7 @@ import type { Design, PieceDef } from "@/game/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
-import { DOES, speak, wrongWith, type About, type Lesson, type NpcKind, type Think } from "@/lib/npc-voice";
+import { DOES, speak, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type Think } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
@@ -32,7 +32,7 @@ const ASKS_A_DAY = 80;
 const APART: [number, number] = [25, 80];
 
 export interface NpcRow {
-  id: string; npc_id: string; kind: NpcKind; target_id: string; player_id: string | null; draft: string; body: string; liked: boolean; why: string;
+  id: string; npc_id: string; kind: NpcPost; /** Of an update. */ title: string | null; target_id: string; player_id: string | null; draft: string; body: string; liked: boolean; why: string;
   status: "waiting" | "ready" | "posted" | "dropped" | "left"; post_after: string | null; decided_by: string | null; decided_at: string | null; posted_at: string | null; asked_person_at: string | null; created_at: string;
 }
 interface Found { kind: NpcKind; target: string; player: string; about: () => Promise<About | string> }
@@ -137,7 +137,7 @@ async function ask(model: string, system: string, prompt: string, words: number,
 /** What this one said lately, and what the staff made of it. */
 async function memoryOf(npc: Npc): Promise<{ past: string[]; lessons: Lesson[] }> {
   const { data } = await db.from("npc_replies").select("draft, body, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
-    .neq("draft", "").order("created_at", { ascending: false }).limit(60);
+    .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false }).limit(60);
   const rows = (data ?? []) as Pick<NpcRow, "draft" | "body" | "status" | "decided_by">[];
   return {
     past: rows.filter((r) => r.status !== "dropped").slice(0, 12).map((r) => r.body),
@@ -147,7 +147,7 @@ async function memoryOf(npc: Npc): Promise<{ past: string[]; lessons: Lesson[] }
 
 /** How many the staff let through. */
 export async function checkedOf(npcId: string): Promise<number> {
-  const { count } = await db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npcId).not("decided_by", "is", null).in("status", ["ready", "posted"]);
+  const { count } = await db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npcId).not("decided_by", "is", null).neq("kind", "update").in("status", ["ready", "posted"]);
   return count ?? 0;
 }
 
@@ -215,6 +215,16 @@ async function tellStaff(npc: Npc): Promise<void> {
   if (tell.length) await db.from("notifications").insert(tell.map((user_id) => ({ user_id, kind: "npc_waiting", title: `${npc.name} wants to say something`, body: "Have a look before it goes out.", link })));
 }
 
+/** A small update for one of them to post in Updates. It always waits for the staff, on /admin/npcs,
+ *  and doesn't count toward the first answers they check. */
+export async function queueUpdate(npc: Npc, title: string, body: string): Promise<string> {
+  const wrong = wrongInUpdate(title, body);
+  if (wrong) throw new Error(wrong);
+  const { data } = must(await db.from("npc_replies").insert({ npc_id: npc.id, kind: "update", target_id: crypto.randomUUID(), title: title.trim(), draft: body, body, status: "waiting", why: "An update the staff asked for." }).select("id").single());
+  await tellStaff(npc);
+  return data!.id as string;
+}
+
 // ── Posting ───────────────────────────────────────────────────────────────
 
 /** Posts the one that's been due the longest. True when there was one. */
@@ -225,7 +235,7 @@ async function postDue(working: Npc[]): Promise<boolean> {
   // Whoever changes the line is the one who posts it.
   const { data: mine } = await db.from("npc_replies").update({ status: "posted", posted_at: new Date().toISOString() }).eq("id", row.id).eq("status", "ready").select("id");
   if (!mine?.length) return true;
-  const bad = wrongWith(row.body, row.kind, [], true);
+  const bad = row.kind === "update" ? wrongInUpdate(row.title ?? "", row.body) : wrongWith(row.body, row.kind, [], true);
   const gone = bad ?? (await post(row, npcById(row.npc_id)!).catch((e) => `It didn't go out: ${(e as Error).message}`));
   if (gone) await db.from("npc_replies").update({ status: "left", posted_at: null, why: gone }).eq("id", row.id);
   return true;
@@ -236,6 +246,11 @@ const must = <T extends { error: { message: string } | null }>(r: T): T => { if 
 /** Null once it's out, or why there's no point any more. */
 async function post(row: NpcRow, npc: Npc): Promise<string | null> {
   const { kind, target_id: id, body } = row;
+  if (kind === "update") {
+    // A new topic in the forum's Updates section, under its own name.
+    must(await db.from("forum_topics").insert({ title: row.title, body, author_id: npc.id, category: "updates", update_kind: "update" }));
+    return null;
+  }
   if (row.player_id) {
     const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", row.player_id).eq("blocked_id", npc.id).limit(1);
     if (block?.length) return "They blocked it.";
