@@ -1,6 +1,6 @@
 # Test copies only: makes the giving pages show as if giving were open, so they can be photographed. No money, no payment page.
 import sys,os,shutil
-R=sys.argv[1]; real="/tmp/u/real" if R.endswith("light-calm") else None
+R=sys.argv[1]; real="/tmp/u/real" if R.endswith("light-name") else None
 def swap(f,a,b):
     p=f"{R}/{f}"; s=open(p).read(); print("fake",f,s.count(a))
     if real: os.makedirs(os.path.dirname(f"{real}/{f}"),exist_ok=True); shutil.copy(p,f"{real}/{f}")
