@@ -91,18 +91,27 @@ transposition table, custom evaluation, an opening "playbook", and a
 root-level **safety gate** that vetoes obvious blunders. Full writeup in
 [`AI_ENGINE_NOTES.md`](./AI_ENGINE_NOTES.md).
 
-## 6. LLM-powered helpers (Lovable AI Gateway)
+## 6. LLM-powered helpers
 
-Separate from the game engine. Used server-side via
-`@ai-sdk/openai-compatible` pointed at `https://ai.gateway.lovable.dev/v1`
-with the `LOVABLE_API_KEY` header. See `src/lib/ai-gateway.server.ts` and
-`src/lib/api/analyze-game.functions.ts`.
+Separate from the game engine, and server-side only. Everything goes through
+`src/lib/ai-gateway.server.ts`: `askAi(job, ...)` for text and `pictureAi(key)`
+for drawings. No other file knows an AI address or a model's name
+(`tests/ai-ways.test.ts` checks that; `ai-trial.ts` is the one exception).
 
-Today it powers:
-- Custom-piece "movement summary" generation
-- Post-game analysis text
+The setting `AI_THROUGH` says where it goes:
 
-The API key is server-only — never expose it via `VITE_*`.
+| `AI_THROUGH` | Key                  | Models |
+|--------------|----------------------|--------|
+| not set      | `LOVABLE_API_KEY`    | Lovable's gateway, as always |
+| `vercel`     | `AI_GATEWAY_API_KEY` | the same models |
+| `openai`     | `OPENAI_API_KEY`     | OpenAI's own, one picked for each job |
+
+Without its key a setting does nothing. To switch back, take the setting out.
+
+It powers the Wizard and his check, drawings, the picture check, post-game
+analysis, game guides, and small texts (names, emoji, news, move summaries).
+
+The keys are server-only: never expose them via `VITE_*`.
 
 ## 7. Environment variables
 
@@ -120,7 +129,7 @@ for web push.
 | Supabase Auth          | Email + Google sign-in                              | `auth-middleware`, `__root.tsx` |
 | Supabase Storage       | Piece images, avatars                               | `piece-builder.functions.ts`, `AvatarUploader.tsx` |
 | Supabase Realtime      | Multiplayer move sync, match chat                   | `useMultiplayerGame.ts`, `MatchChatPanel.tsx` |
-| Lovable AI Gateway     | LLM helpers (piece summaries, game analysis)        | `lib/ai-gateway.server.ts` |
+| AI (see section 6)     | Wizard, drawings, picture check, coach, guides      | `lib/ai-gateway.server.ts` |
 | Web Push (VAPID)       | Challenge / DM notifications                        | `lib/push.server.ts`, `push-sw.js` |
 | Cloudflare Workers     | Server runtime (via TanStack Start adapter)         | implicit |
 
