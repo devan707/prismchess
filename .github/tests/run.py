@@ -21,6 +21,10 @@ def gh(*a):
         time.sleep(wait)
 
 
+def whole(name):  # GitHub only finds a commit by its whole number
+    return json.loads(gh(f"repos/devan707/prismchess/commits/{name}"))["sha"] if re.fullmatch(r"[0-9a-f]{7,39}", name) else name
+
+
 def runs(): return json.loads(gh(f"{REPO}/workflows/tests.yml/runs?event=workflow_dispatch&per_page=20"))["workflow_runs"]
 
 
@@ -33,12 +37,12 @@ o = p.parse_args()
 if not o.get and not o.branch: p.error("which branch?")
 run = o.get
 if not run:
+    o.branch, o.compare = whole(o.branch), whole(o.compare)
     before = {r["id"] for r in runs()}
     ask = {"branch": o.branch, "checks": str(not o.only_pictures).lower(), "pictures": o.pictures, "compare": o.compare, "database": str(o.database).lower()}
     gh("-X", "POST", f"{REPO}/workflows/tests.yml/dispatches", "-f", f"ref={o.kit}", *[x for k, v in ask.items() for x in ("-f", f"inputs[{k}]={v}")])
-    title = f"{o.branch}"
     for _ in range(20):
-        time.sleep(3); new = [r for r in runs() if r["id"] not in before and r["display_title"].startswith(title)]
+        time.sleep(3); new = [r for r in runs() if r["id"] not in before and r["display_title"].startswith(o.branch)]
         if new: run = min(r["id"] for r in new); break
     else: sys.exit("The run didn't show up. Look at github.com/devan707/prismchess/actions")
     print("run", run, flush=True)
