@@ -60,6 +60,7 @@ export interface Person {
   avatar: string | null;
   /** The picture they uploaded. */
   avatar_url?: string | null;
+  username: string | null;
   friend: boolean;
   line: string;
   /** Their last finished game with you, to offer it again. */
@@ -80,12 +81,13 @@ export function peopleYouKnow(
     if (m.status !== "finished" || !id || !name || out.has(id)) continue;
     const opponent = m.i_am === "host" ? m.guest : m.host;
     out.set(id, {
-      id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, avatar_url: pals.get(id)?.avatar_url ?? null, matchId: m.id,
+      id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, avatar_url: pals.get(id)?.avatar_url ?? opponent?.avatar_url ?? null, matchId: m.id,
+      username: pals.get(id)?.username ?? opponent?.username ?? null,
       line: m.result === "draw" ? "Your last game was a draw" : m.result === myColor(m) ? "You won your last game" : "They won your last game",
     });
   }
   for (const p of pals.values()) {
-    if (!out.has(p.id)) out.set(p.id, { id: p.id, name: nameOf(p) ?? p.username, avatar: p.avatar, avatar_url: p.avatar_url ?? null, friend: true, line: "Friend", matchId: null });
+    if (!out.has(p.id)) out.set(p.id, { id: p.id, name: nameOf(p) ?? p.username, avatar: p.avatar, avatar_url: p.avatar_url ?? null, username: p.username, friend: true, line: "Friend", matchId: null });
   }
   return [...out.values()];
 }
