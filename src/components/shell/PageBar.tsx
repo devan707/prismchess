@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "@/components/icons";
 
-/** Cut at the sides, so the light around a picture at the edge doesn't make the page wider. */
-export const BAR = "[overflow-x:clip] sticky top-0 z-30 border-b border-foreground/10 bg-background/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl";
+export const BAR = "sticky top-0 z-30 border-b border-foreground/10 bg-background/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl";
 
 const arrow = "inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground/80 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
