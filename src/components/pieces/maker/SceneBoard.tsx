@@ -22,7 +22,10 @@ export function SceneBoard({ def, lines, open }: { def: PieceDef; lines: Line[];
   const lit = new Set(scene?.lit.map(at));
   // How it's turned, while that's what they're setting.
   const spun = open !== null && (lines[open]?.k ?? "body") === "body" && def.faces?.how === "turn" && scene?.from
-    ? new Map(turnsTo(def.faces, 0, !!sizeOf(def) && sizeOf(def) !== "square").map((way) => [`${scene.from!.r + WAYS[way].dr},${scene.from!.c + WAYS[way].dc}`, way])) : undefined;
+    ? new Map(turnsTo(def.faces, 0, !!sizeOf(def) && sizeOf(def) !== "square").map((way) => {
+      const { r, c } = scene.from!, { dr, dc } = WAYS[way], k = inBody(scene.state.board, { r, c }, { r: r + dr, c: c + dc }) ? 2 : 1;
+      return [`${r + k * dr},${c + k * dc}`, way];
+    })) : undefined;
   const prism = scene?.state.board.flatMap((row, r) => row.flatMap((p, c) => (p && scene.state.registry[p.id]?.special === "prism" ? [{ r, c }] : []))) ?? [];
   return (
     <div

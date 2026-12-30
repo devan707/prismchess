@@ -32,6 +32,9 @@ test("nothing they said is asked again", () => {
   const spell = checkSpell({ lines: [{ k: "own", v: { far: "L" } }, { k: "magic", v: { does: "freeze", far: "next", often: "3" } }] })!;
   expect(withAsks(spell, "moves like a knight and freezes a piece beside it every 3 turns").asks).toBeUndefined();
   expect(withAsks(spell, "a snowman that freezes").asks!.map((a) => a.q)).toEqual(["How does it move?", "When it freezes, how far?", "When it freezes, how long does it rest?"]);
+  const tank = checkSpell({ lines: [{ k: "own", v: { far: "3", dir: "fwd" } }] })!;
+  for (const wish of ["a big siege tank that takes up two squares in a line, drives up to 3 squares the way it faces, I can turn it a quarter turn instead of moving, armored in front but the armor breaks after one hit", "a snail that goes 1 square ahead", "a dragon that flies any distance"])
+    expect(withAsks(tank, wish).asks?.map((a) => a.q) ?? []).not.toContain("How does it move?");
 });
 
 test("his own questions are kept when they hold up, and dropped when they don't", () => {

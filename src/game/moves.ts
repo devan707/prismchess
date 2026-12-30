@@ -3018,6 +3018,37 @@ export function moveTargetsFrom(state: GameState, from: Square, legal = true): M
   return [...targets.values()];
 }
 
+/** The square to mark, and to tap, for a move of a big piece: where its foremost square lands, so it's never
+ *  under the piece itself. Straight ahead or to the side, it's in line with the square that's in hand. */
+export function markFor(state: GameState, from: Square, to: Square): Square {
+  const piece = state.board[from.r]?.[from.c];
+  // The end of a train that goes first is what `to` already says.
+  if (!piece?.part || isTrain(state.registry[piece.id])) return to;
+  const body = bodyAt(state.board, from), first = body[0], last = body[body.length - 1];
+  const out = (d: number, at: number, low: number, high: number) => (d > 0 ? high - at : d < 0 ? low - at : 0);
+  return { r: to.r + out(to.r - from.r, from.r, first.r, last.r), c: to.c + out(to.c - from.c, from.c, first.c, last.c) };
+}
+
+/** What to mark for the piece on a square: its targets, and for a big one the moves where `markFor` has them.
+ *  `of` gives the targets of one square. */
+export function marksFrom(state: GameState, from: Square, of: (sq: Square) => MoveTarget[] = (sq) => moveTargetsFrom(state, sq)): MoveTarget[] {
+  const piece = state.board[from.r]?.[from.c], own = of(from);
+  if (!piece?.part || isTrain(state.registry[piece.id])) return own;
+  const isShot = (t: MoveTarget) => t.kind === "ranged" || t.kind === "rangedCapture", out = new Map<string, MoveTarget>();
+  const key = (sq: Square) => `${sq.r},${sq.c}`;
+  for (const t of own) if (isShot(t)) out.set(key(t.square), { square: t.square, kind: t.kind });
+  for (const q of bodyAt(state.board, from))
+    for (const t of of(q)) {
+      // Only what this square is the foremost one for, or in line with the one in hand.
+      if (!same(markFor(state, q, t.square), t.square) || (t.square.r === q.r && q.r !== from.r) || (t.square.c === q.c && q.c !== from.c)) continue;
+      const shot = out.get(key(t.square));
+      if (shot) { if (t.walks) shot.walks = t.walks; continue; }
+      // What it takes there can stand under another of its squares, and has a ring of its own.
+      if (!isShot(t)) out.set(key(t.square), t.kind === "capture" && !state.board[t.square.r]?.[t.square.c] ? { ...t, kind: "attack" } : t);
+    }
+  return [...out.values()];
+}
+
 export function allLegalMoves(state: GameState): Move[] {
   const out: Move[] = [];
   // A pair can be turned round either of its halves.

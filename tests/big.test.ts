@@ -7,7 +7,7 @@ import { expect, test } from "bun:test";
 import { moveLine } from "../src/components/chess/moveText";
 import { isChoice, moveFor } from "../src/game/choose";
 import type { MoveOption } from "../src/game/customMovement";
-import { allLegalMoves, legalMovesFrom, powerMovesFrom, rotationsFrom, TURN } from "../src/game/moves";
+import { allLegalMoves, legalMovesFrom, markFor, marksFrom, powerMovesFrom, rotationsFrom, TURN } from "../src/game/moves";
 import type { Power } from "../src/game/powers";
 import { reachOf } from "../src/components/pieces/reach";
 import { Thinker, levelFor } from "../src/game/ai/think";
@@ -191,4 +191,46 @@ test("its picture shows all that it can cover next, around everything it stands 
   expect([near(undefined), near("wide"), near("long"), near("square")]).toEqual([8, 10, 10, 12]);
   // One that faces the way it goes has no diagonals.
   expect(near("long", { faces: { how: "moved" } })).toBe(6);
+});
+
+test("the marks of a big piece are in front of it, never under it", () => {
+  const marks = (s: GameState, r: number, c: number, kind?: string) => at(marksFrom(s, { r, c }).filter((t) => !kind || t.kind === kind).map((t) => t.square));
+  const def: Partial<PieceDef> = { size: "long", options: [way("any-orth", 3)] };
+  const long = game(def, [["u:big", "w", ...LONG]]);
+  // Up and down the same from both of its squares, and to the side in the row of the one that's tapped.
+  expect(marks(long, 3, 3)).toBe("03 13 23 30 31 32 34 35 36 53 63 73");
+  expect(marks(long, 4, 3)).toBe("03 13 23 40 41 42 44 45 46 53 63 73");
+  // A Pawn in front of the half that isn't tapped can be taken, and the ring is on it.
+  const foe = game({ ...def, options: [way("any-orth", 1)] }, [["u:big", "w", ...LONG], ["P", "b", [5, 3]]]);
+  expect(marks(foe, 3, 3, "capture")).toBe("53");
+  // One beside the other half has its own ring on the board, and the empty square a dot.
+  const beside = game({ ...def, options: [way("any-orth", 1)] }, [["u:big", "w", ...LONG], ["P", "b", [4, 4]]]);
+  expect(marks(beside, 3, 3, "capture")).toBe("");
+  expect(marksFrom(beside, { r: 3, c: 3 }).find((t) => t.square.r === 3 && t.square.c === 4)?.kind).toBe("attack");
+  const four = game({ size: "square", options: [way("any-diag", 2)] }, [["u:big", "w", ...FOUR]]);
+  for (const [r, c] of FOUR) expect(marks(four, r, c)).toBe("11 16 22 25 52 55 61 66");
+});
+
+test("each move of a big piece has a mark of its own, on a square that it comes onto", () => {
+  let moves = 0;
+  const shapes: [NonNullable<PieceDef["size"]>, [number, number][]][] = [["wide", WIDE], ["long", LONG], ["square", FOUR]];
+  const ways = [[way("any-orth", "unlimited")], [way("any-8", 2)], [{ ...way("N"), steps: [{ direction: { kind: "absolute", dir: "any-orth" }, distance: 2, jumps: false, captures: true }, { direction: { kind: "relative", rel: "any-perp" }, distance: 1, jumps: false, captures: true }] } as MoveOption]];
+  for (const [size, body] of shapes)
+    for (const options of ways)
+      for (const extra of [[], [["P", "b", [5, 3]], ["N", "b", [2, 4]], ["P", "w", [4, 5]], ["R", "b", [3, 1]]]] as Parameters<typeof game>[1][]) {
+        const s = game({ size, options }, [["u:big", "w", ...body], ...extra]);
+        for (const [r, c] of body) {
+          const from = { r, c }, all = legalMovesFrom(s, from).filter((m) => m.cells), marked = all.map((m) => markFor(s, from, m.to));
+          moves += all.length;
+          expect(new Set(marked.map((q) => `${q.r},${q.c}`)).size).toBe(all.length);
+          all.forEach((m, i) => {
+            expect(body.some(([a, b]) => a === marked[i].r && b === marked[i].c)).toBe(false);
+            expect(m.cells!.some((q) => q.r === marked[i].r && q.c === marked[i].c)).toBe(true);
+          });
+          const shown = marksFrom(s, from).filter((t) => t.kind !== "ranged").map((t) => t.square);
+          expect(at(shown)).toBe(at(marked));
+          for (const t of marksFrom(s, from)) if (t.kind === "capture") expect(s.board[t.square.r][t.square.c]?.color).toBe("b");
+        }
+      }
+  expect(moves).toBeGreaterThan(200);
 });
