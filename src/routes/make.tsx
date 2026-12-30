@@ -19,6 +19,7 @@ import { useGameWizard } from "@/components/make/GameWizard";
 import { Fold } from "@/components/make/Fold";
 import { GameRules } from "@/components/make/GameRules";
 import { PieceSheet } from "@/components/make/PieceSheet";
+import { useLookDrawings } from "@/components/make/useLookDrawings";
 import { AccountSheet } from "@/components/pieces/maker/AccountSheet";
 import { MyChest } from "@/components/pieces/maker/Chest";
 import { ToMaker, type ForMaker } from "@/components/pieces/maker/ToMaker";
@@ -115,6 +116,9 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
   const latest = useRef(first);
   const [open, setOpen] = useState<PieceId | null>(piece ?? null);
   const [sharing, setSharing] = useState(false);
+  const drawings = useLookDrawings(template.id);
+  /** What a visitor asked him to draw for a piece, once they have an account. */
+  const [drawn, setDrawn] = useState<{ id: PieceId; text: string } | null>(null);
   // While it's on, a tap on the board marks a square to get to.
   const [marking, setMarking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -207,6 +211,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     else if (what === "wrong") void wrong({ id: more[0], wish: more.slice(1).join(":"), left: FIXES.each });
     else if (what === "say") answer(Number(rest) || 0);
     else if (what === "piece") setOpen(rest);
+    else if (what === "draw") { const id = decodeURIComponent(more[0]); setDrawn({ id, text: more.slice(1).join(":") }); setOpen(id); }
     else if (what === "play" && !problem) play();
     else if (what === "save") void save();
     else if (what === "share") setSharing(true);
@@ -232,6 +237,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
     const { [id]: _old, ...looks } = design.art?.looks ?? {};
     setArt({ ...design.art, looks: look ? { ...looks, [id]: look } : looks });
     setOpen(null);
+    setDrawn(null);
   };
   const swap = (s: Slot, to: PieceDef, keepLook?: boolean) => {
     const next = swapPiece(design, s.id, to, base), size = sizeOf(to), stand = (d: Design) => d.placements.filter((p) => p.pieceId !== s.id && p.pieceId !== to.id);
@@ -399,7 +405,7 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
         </div>
         {gate !== null && (
           <AccountSheet
-            name={name}
+            name={draft.name.trim()}
             what="game"
             onClose={() => setGate(null)}
             onGo={(how) => { rememberThen(gate, `game:${template.id}`); void navigate(how === "new" ? signUpTo() : signInTo()); }}
@@ -409,11 +415,14 @@ function Make({ template, draft: first, piece, step }: { template: Template; dra
         {slot && (
           <PieceSheet
             key={slot.id}
-            first={slot.id === piece ? step : undefined}
+            first={slot.id === drawn?.id ? "draw" : slot.id === piece ? step : undefined}
+            drawings={drawings}
+            asked={slot.id === drawn?.id ? drawn.text : undefined}
+            onAccount={(text) => setGate(`draw:${encodeURIComponent(slot.id)}:${text}`)}
             design={design}
             slot={slot}
             noCastling={noCastling && (slot.def.royal === true || slot.was.some((d) => d.id === "R" || d.id === "K"))}
-            onClose={() => setOpen(null)}
+            onClose={() => { setOpen(null); setDrawn(null); }}
             onLook={(look) => setLook(slot.id, look)}
             onSwap={(to, keepLook) => swap(slot, to, keepLook)}
             onPutBack={() => setDesign(putBack(design, slot.id, base))}

@@ -26,25 +26,30 @@ async function toCanvas(src: string): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-/** The picture as text, small enough to keep on the device. */
-export async function pictureLook(blob: Blob): Promise<PieceLook> {
+async function asText(blob: Blob): Promise<string> {
   const url = URL.createObjectURL(blob);
   try {
     // A browser that can't write WebP gives back a PNG, which works too.
-    return { from: "upload", white: (await toCanvas(url)).toDataURL("image/webp", 0.85) };
+    return (await toCanvas(url)).toDataURL("image/webp", 0.85);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
+/** The picture as text, small enough to keep on the device, and the one for Black when it has its own. */
+export async function pictureLook({ blob, black }: { blob: Blob; black?: Blob }, drawn?: boolean): Promise<PieceLook> {
+  return { from: "upload", white: await asText(blob), ...(black ? { black: await asText(black) } : {}), ...(drawn ? { drawn } : {}) };
+}
 
-const isHere = (look: PieceLook) => look.from === "upload" && look.white.startsWith("data:");
+type Own = Extract<PieceLook, { from: "upload" }>;
+const isHere = (look: PieceLook): look is Own => look.from === "upload" && look.white.startsWith("data:");
+const png = (picture: string) => new Promise<Blob>((done, fail) => void toCanvas(picture).then((c) => c.toBlob((b) => (b ? done(b) : fail(new Error("We couldn't read that picture."))), "image/png"), fail));
 
 async function hash(text: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
-/** Pictures already sent, so inviting twice doesn't upload twice. */
-function sent(): [string, string][] {
+/** Pictures already sent, so inviting twice doesn't upload twice: what it was, where it is now, and the one for Black. */
+function sent(): [string, string, string?][] {
   try {
     const list = JSON.parse(localStorage.getItem(SENT) ?? "[]");
     return Array.isArray(list) ? list : [];
@@ -59,7 +64,7 @@ export function useSendPictures() {
   const upload = useServerFn(uploadArt);
   return async (design: Design): Promise<Design> => {
     const looks = Object.entries(design.art?.looks ?? {});
-    const mine = looks.filter(([, l]) => isHere(l));
+    const mine = looks.flatMap(([id, l]) => (isHere(l) ? [[id, l] as const] : []));
     if (!mine.length) return design;
     const next = Object.fromEntries(looks.filter(([, l]) => !isHere(l)));
     const done = (): Design => ({ ...design, art: { ...design.art, looks: next } });
@@ -71,22 +76,21 @@ export function useSendPictures() {
     }
     let waiting = false;
     for (const [id, look] of mine) {
-      const white = (look as { white: string }).white;
-      const name = `${user.id}:${await hash(white)}`;
-      const before = sent().find(([k]) => k === name)?.[1];
-      if (before) { next[id] = { from: "upload", white: before }; continue; }
+      const name = `${user.id}:${await hash(look.white + (look.black ?? ""))}`;
+      const before = sent().find(([k]) => k === name);
+      if (before) { next[id] = { from: "upload", white: before[1], ...(before[2] ? { black: before[2] } : {}) }; continue; }
       try {
-        const blob = await new Promise<Blob | null>((done, fail) => void toCanvas(white).then((c) => c.toBlob(done, "image/png"), fail));
-        if (!blob) throw new Error("We couldn't read that picture.");
         const form = new FormData();
         form.set("kind", "look");
         form.set("own", "yes"); // ticked in the editor
-        form.set("file", blob, "look.png");
+        form.set("file", await png(look.white), "look.png");
+        if (look.black) form.set("black", await png(look.black), "look-black.png");
+        if (look.drawn) form.set("drawn", "1");
         const res = await upload({ data: form });
-        next[id] = { from: "upload", white: res.url };
+        next[id] = { from: "upload", white: res.url, ...(res.black ? { black: res.black } : {}) };
         waiting ||= res.status === "pending";
         if (res.status === "rejected") toast.message(playerNote("rejected", res.why));
-        try { localStorage.setItem(SENT, JSON.stringify([[name, res.url], ...sent()].slice(0, KEEP))); } catch { /* full, or private mode */ }
+        try { localStorage.setItem(SENT, JSON.stringify([[name, res.url, ...(res.black ? [res.black] : [])], ...sent()].slice(0, KEEP))); } catch { /* full, or private mode */ }
       } catch (e) {
         const piece = PIECE_LIBRARY[id]?.name ?? design.customPieces.find((p) => p.id === id)?.name ?? "piece";
         toast.error(`Your picture for the ${piece} didn't go along. ${e instanceof Error ? e.message : ""}`.trim());
