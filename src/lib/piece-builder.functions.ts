@@ -6,7 +6,7 @@ import { cleanPieceArt } from "@/lib/art-url";
 import { movesInWords } from "@/game/explain";
 import { refit } from "@/game/placing";
 import type { Design, PieceDef } from "@/game/types";
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { aiKey, askAi } from "@/lib/ai-gateway.server";
 import { claimAiCall } from "@/lib/ai-budget.server";
 import { SHARDS } from "@/lib/shards";
 
@@ -35,14 +35,13 @@ export const suggestPieceEmoji = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => EmojiInput.parse(i))
   .handler(async ({ data }) => {
     const { paidHelp } = await import("@/lib/paid-help.server");
-    return paidHelp(SHARDS.small, async (key) => {
+    return paidHelp(SHARDS.small, async () => {
       const { text } = await generateText({
-        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
+        ...askAi("small", { words: 20 }),
         system:
           "You pick ONE single Unicode emoji that best represents a custom chess piece. " +
           "Reply with ONLY that emoji character — no words, no punctuation, no quotes, no spaces.",
         prompt: `Piece name: ${data.name}\nDescription: ${data.description || "(none)"}\n\nReply with one emoji.`,
-        maxOutputTokens: 20,
       });
       // Up to 8 units, because one emoji can be made of several.
       const emoji = text.trim().split(/\s+/)[0]?.slice(0, 8) ?? "";
@@ -63,13 +62,11 @@ async function generateMovementSummaryFromDef(opts: {
     const exact = movesInWords(opts.def as PieceDef);
     if (exact) return exact.join(" ");
   } catch { /* A shape we don't know. The writer can still read it. */ }
-  const key = process.env.LOVABLE_API_KEY;
   // The summary is an extra: past the day's share, the piece saves without one.
-  if (!key || !(await claimAiCall(opts.userId))) return null;
+  if (!aiKey() || !(await claimAiCall(opts.userId))) return null;
   try {
-    const gateway = createLovableAiGatewayProvider(key);
     const { text } = await generateText({
-      model: gateway("google/gemini-3-flash-preview"),
+      ...askAi("moves", { words: 400 }),
       system:
         "Given a custom chess piece definition (JSON), say in plain words how the piece moves and captures, " +
         "for someone who only knows normal chess. Say forward, back, sideways and diagonally, never compass points. " +
@@ -81,7 +78,6 @@ async function generateMovementSummaryFromDef(opts: {
       prompt:
         `Piece name: ${opts.name}\n` +
         `Definition JSON:\n${JSON.stringify(opts.def, null, 2)}`,
-      maxOutputTokens: 400,
     });
     const cleaned = text.trim().replace(/^["']+|["']+$/g, "").slice(0, 1200);
     return cleaned || null;

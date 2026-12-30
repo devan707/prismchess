@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { askAi } from "@/lib/ai-gateway.server";
 import { SHARDS } from "@/lib/shards";
 
 const SlideSchema = z.object({
@@ -76,13 +76,12 @@ export const suggestGameDescription = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => DescriptionInput.parse(input))
   .handler(async ({ data }) => {
     const { paidHelp } = await import("@/lib/paid-help.server");
-    return paidHelp(SHARDS.small, async (key) => {
+    return paidHelp(SHARDS.small, async () => {
       const { text } = await generateText({
-        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
+        ...askAi("small", { words: 200 }),
         system:
           "You write short, punchy descriptions for chess variants (1–2 sentences, ≤220 chars). No markdown, no quotes around the result.",
         prompt: `Game name: ${data.name}\nBoard: ${data.rows}×${data.cols}\nPieces: ${data.pieceLegend}\n\nWrite a friendly description that hints at the variant's flavor without listing every rule.`,
-        maxOutputTokens: 200,
       });
       const description = text.trim().replace(/^["'`]+|["'`]+$/g, "").slice(0, 240);
       return description ? { description } : "Couldn't write one right now.";
@@ -132,12 +131,11 @@ Write the tutorial JSON now.`;
 
     const { paidHelp } = await import("@/lib/paid-help.server");
     // The first one comes with sharing a game. Another one is what they ask for.
-    return paidHelp(data.first ? 0 : SHARDS.guide, async (key) => {
+    return paidHelp(data.first ? 0 : SHARDS.guide, async () => {
       const { text } = await generateText({
-        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
+        ...askAi("guide", { words: 2200 }),
         system,
         prompt,
-        maxOutputTokens: 2200,
       });
       const validated = TutorialSchema.safeParse(extractJson(text));
       return validated.success ? { slides: validated.data.slides } : "Couldn't write the guide right now. Try again.";

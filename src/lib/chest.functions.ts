@@ -57,8 +57,9 @@ type Draw = (key: string) => Promise<string | null>[];
 /** Has it drawn, unless everybody's limit is reached. */
 async function drawAll(draw: Draw): Promise<{ pictures: string[]; asked: number; resting: boolean }> {
   const { takeMakerAi } = await import("@/lib/maker-ai.server");
+  const { aiKey } = await import("@/lib/ai-gateway.server");
   try {
-    const key = process.env.LOVABLE_API_KEY;
+    const key = aiKey();
     const may = key ? await takeMakerAi("drawing") : "unknown";
     if (!key || may !== "ok") return { pictures: [], asked: 0, resting: may === "day" };
     const all = await Promise.allSettled(draw(key));
@@ -115,16 +116,14 @@ export const beforeDrawing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ text: z.string().trim().min(2).max(200), piece: PieceIn }).parse(i))
   .handler(async ({ data: { text, piece }, context }): Promise<DrawAsk | null> => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key || context.claims.is_anonymous) return null;
+    const { aiKey, askAi } = await import("@/lib/ai-gateway.server");
+    if (!aiKey() || context.claims.is_anonymous) return null;
     try {
       const { withinLimit } = await import("@/lib/rate-limit.server");
       if (!(await withinLimit(`maker:drawask:${context.userId}`, ASKS_A_DAY, 86_400))) return null;
-      const [{ generateText }, { createLovableAiGatewayProvider }, { ASK_FIRST, askedFirst, askFirstAbout }] = await Promise.all([import("ai"), import("@/lib/ai-gateway.server"), import("@/lib/drawing.server")]);
+      const [{ generateText }, { ASK_FIRST, askedFirst, askFirstAbout }] = await Promise.all([import("ai"), import("@/lib/drawing.server")]);
       const { text: answer } = await generateText({
-        model: createLovableAiGatewayProvider(key)("openai/gpt-6-luna"),
-        system: ASK_FIRST, prompt: askFirstAbout(text, piece), maxOutputTokens: 1_000,
-        providerOptions: { lovable: { reasoningEffort: "low" } },
+        ...askAi("question", { words: 1_000 }), system: ASK_FIRST, prompt: askFirstAbout(text, piece),
         maxRetries: 0, abortSignal: AbortSignal.timeout(6_000),
       });
       return askedFirst(answer);

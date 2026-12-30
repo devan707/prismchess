@@ -44,6 +44,8 @@ project. If you're forking, replace these.
 | `SUPABASE_SERVICE_ROLE_KEY`    | Admin/maintenance ops (`supabaseAdmin`). **Never** expose to browser. |
 | `SUPABASE_PROJECT_ID`          | Server-side project ref.                         |
 | `LOVABLE_API_KEY`              | Lovable AI Gateway key for LLM helpers.          |
+| `AI_THROUGH`                   | Optional: `openai` or `vercel`, see `src/lib/ai-gateway.server.ts`. |
+| `OPENAI_API_KEY` / `AI_GATEWAY_API_KEY` | The key for it. Without it, AI stays with Lovable. |
 
 ### Optional
 

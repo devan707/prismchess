@@ -6,16 +6,14 @@ const WAIT_MS = 15_000;
 type Type = "image/png" | "image/jpeg";
 type Ask = (key: string, question: string, bytes: Uint8Array, type: Type) => Promise<{ text: string; finishReason: string }>;
 
-const askModel: Ask = async (key, question, bytes, type) => {
+const askModel: Ask = async (_key, question, bytes, type) => {
   const { generateText } = await import("ai");
-  const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
+  const { askAi } = await import("./ai-gateway.server");
   return generateText({
-    model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
+    // It thinks before it answers, and that counts too. With too little room a hard picture gets no answer.
+    ...askAi("picture", { words: 2500, temperature: 0 }),
     system: RULES,
     messages: [{ role: "user", content: [{ type: "text", text: question }, { type: "image", image: bytes, mediaType: type }] }],
-    temperature: 0,
-    // It thinks before it answers, and that counts too. With too little room a hard picture gets no answer.
-    maxOutputTokens: 2500,
     maxRetries: 1,
     abortSignal: AbortSignal.timeout(WAIT_MS),
   });
@@ -31,7 +29,8 @@ export async function checkPicture(bytes: Uint8Array, type: Type, ask: Ask = ask
 }
 
 async function look(question: string, bytes: Uint8Array, type: Type, ask: Ask): Promise<Verdict> {
-  const key = process.env.LOVABLE_API_KEY;
+  const { aiKey } = await import("./ai-gateway.server");
+  const key = aiKey();
   if (!key) return failed("the check isn't set up here");
   try {
     // All players together, in a day, and each look counts. Its own count, apart from the AI helpers.

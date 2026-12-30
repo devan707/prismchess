@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { askAi } from "@/lib/ai-gateway.server";
 import { SHARDS } from "@/lib/shards";
 import { FILES } from "@/game/board";
 import { keepToFacts } from "@/game/ai/coach-facts";
@@ -112,15 +112,14 @@ export const analyzeGame = createServerFn({ method: "POST" })
     ].join("\n\n");
 
     const { paidHelp } = await import("@/lib/paid-help.server");
-    return paidHelp(SHARDS.coach, async (key) => {
+    return paidHelp(SHARDS.coach, async () => {
       const { text } = await generateText({
-        model: createLovableAiGatewayProvider(key)("google/gemini-3-flash-preview"),
+        ...askAi("coach", { words: 1500 }),
         system: `${SYSTEM_PROMPT}\n\nThe facts:\n\n${facts}`,
         messages: [
           ...data.priorTurns,
           { role: "user" as const, content: data.userMessage ?? "Talk me through how this game went." },
         ],
-        maxOutputTokens: 1500,
       });
       // What the player wrote counts as known, so the coach can repeat it back.
       const asked = data.priorTurns.filter((t) => t.role === "user").map((t) => t.content);

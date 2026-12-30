@@ -1,10 +1,10 @@
 // Server-only. How the Wizard draws a piece: what he's told, and one picture at a time.
+import { pictureAi } from "@/lib/ai-gateway.server";
 import { drawnAs, FIRST_LOOK, sealOf, withMarks, type CoverStyle, type DrawAsk, type DrawingLook, type StyleId } from "@/lib/drawing-looks";
 
 const WAIT_MS = 60_000;
-const MODEL = "openai/gpt-image-2.5-flare";
 /** One picture, see-through around the figure. Its price goes by the quality: low is what SHARDS.drawing pays for, and on a board nobody can tell it from medium, which costs twice as much. */
-const PICTURE = { model: MODEL, size: "1024x1024", quality: "low", background: "transparent", output_format: "webp", n: 1 } as const;
+const PICTURE = { size: "1024x1024", quality: "low", background: "transparent", output_format: "webp", n: 1 } as const;
 
 /** Each one was tried on real pieces first. It has to look like itself on one square of a phone. */
 const STYLE: Record<StyleId, string> = {
@@ -122,18 +122,20 @@ export function drawnPicture(answer: unknown): string | null {
   return type && `data:image/${type};base64,${b64}`;
 }
 
-async function ask(key: string, what: "generations" | "edits", body: string | FormData): Promise<string | null> {
-  const res = await fetch(`https://ai.gateway.lovable.dev/v1/images/${what}`, {
+async function ask(key: string, what: "generations" | "edits", body: Record<string, unknown> | FormData): Promise<string | null> {
+  const { url, headers, model } = pictureAi(key), form = body instanceof FormData;
+  if (form) body.set("model", model);
+  const res = await fetch(`${url}/${what}`, {
     method: "POST",
-    headers: { ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}), "Lovable-API-Key": key, Authorization: `Bearer ${key}` },
-    body,
+    headers: { ...(form ? {} : { "Content-Type": "application/json" }), ...headers },
+    body: form ? body : JSON.stringify({ model, ...body }),
     signal: AbortSignal.timeout(WAIT_MS),
   });
   if (!res.ok) throw new Error(`draw ${res.status}`);
   return drawnPicture(await res.json());
 }
 
-export const drawOne = (key: string, text: string, take: number, look?: DrawingLook, piece?: DrawnFor, wrong?: string) => ask(key, "generations", JSON.stringify(drawingAsk(text, take, look, piece, wrong)));
+export const drawOne = (key: string, text: string, take: number, look?: DrawingLook, piece?: DrawnFor, wrong?: string) => ask(key, "generations", drawingAsk(text, take, look, piece, wrong));
 
 /** He gets pictures to look at along with the words. */
 function askWith(key: string, how: Record<string, unknown>, pictures: File[]) {
@@ -161,7 +163,7 @@ export async function drawChanged(key: string, url: string, words: string, wrong
 export function drawCoverOf(key: string, game: CoverGame, words: string, style?: CoverStyle, wrong?: string): Promise<string | null> {
   const files = game.pieces.flatMap((p, i) => (p.png ? [new File([p.png as BlobPart], `piece-${i + 1}.png`, { type: "image/png" })] : []));
   const how = { ...COVER, prompt: coverAsk(game, words, style, wrong) };
-  return files.length ? askWith(key, how, files) : ask(key, "generations", JSON.stringify(how));
+  return files.length ? askWith(key, how, files) : ask(key, "generations", how);
 }
 
 // ─── Our seal on what he drew ──────────────────────────────────────────────

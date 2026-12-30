@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { aiKey, askAi } from "@/lib/ai-gateway.server";
 
 /**
  * Featured-content promotion flow:
@@ -144,8 +144,7 @@ export const draftPromotionAnnouncement = createServerFn({ method: "POST" })
     const target = await loadTarget(context, data.targetType, data.targetId);
     const author = await fetchAuthorUsername(context, target.author_id);
 
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) {
+    if (!aiKey()) {
       // Fallback: simple template so the dialog still works without AI.
       return {
         title:
@@ -159,7 +158,6 @@ export const draftPromotionAnnouncement = createServerFn({ method: "POST" })
     }
 
     try {
-      const gateway = createLovableAiGatewayProvider(key);
       const subjectLabel = data.targetType === "piece" ? "custom piece" : "custom variant";
       const detailLines: string[] = [
         `Name: ${target.name}`,
@@ -172,7 +170,7 @@ export const draftPromotionAnnouncement = createServerFn({ method: "POST" })
       const link = target.kind === "piece" ? `/pieces/${target.slug}` : `/g/${target.slug}`;
 
       const { text } = await generateText({
-        model: gateway("google/gemini-3-flash-preview"),
+        ...askAi("news", { words: 600 }),
         system:
           "You are the community manager for Prism Chess, an experimental chess-variant platform. " +
           "Write a SHORT forum announcement celebrating that a community member's " +
@@ -186,7 +184,6 @@ export const draftPromotionAnnouncement = createServerFn({ method: "POST" })
         prompt:
           detailLines.join("\n") +
           `\n\nLink to share inside the body: ${link}`,
-        maxOutputTokens: 600,
       });
 
       const cleaned = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
