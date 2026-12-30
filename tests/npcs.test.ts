@@ -173,3 +173,22 @@ test("they know what the game is, and keep quiet about what's under the hood", (
   expect(UNDER_THE_HOOD).toContain("no promises");
   expect(ON_THE_LIST).toBe("The game can't do that yet. It's on the list. I'll write to you when it's built.");
 });
+
+// ── Making sure what a player wants ──
+test("an unclear request gets one fit question, twice at most", () => {
+  const { readClarity, clarifyAsk, clarifyRules, wishWith } = require("@/lib/npc-voice") as typeof import("@/lib/npc-voice");
+  const good = { do: "ask", q: "What should it do underground?", options: ["It can't be taken, and can't move", "It can't be taken, but still moves"], want: "It hides underground." };
+  expect(readClarity(good, "go underground", 0)).toMatchObject({ do: "ask", options: good.options });
+  expect(readClarity(good, "go underground", 1).do).toBe("ask");
+  // Two were asked already, or it isn't fit to send: on the list, marked unclear.
+  expect(readClarity(good, "go underground", 2)).toMatchObject({ do: "list", unclear: true, want: "It hides underground." });
+  for (const bad of [{ ...good, options: ["Only one"] }, { ...good, q: "Tell me more." }, { ...good, q: "See www.example.com?" }, { ...good, options: ["ok", "write to a@b.co"] }, null, "nonsense"])
+    expect(readClarity(bad, "go underground", 0)).toMatchObject({ do: "list", unclear: true });
+  expect(readClarity({ do: "list", want: "Hides for 3 turns.", near: "guard" }, "x", 0)).toEqual({ do: "list", want: "Hides for 3 turns.", near: "guard", unclear: false });
+  expect(readClarity({ do: "person", why: "A bug." }, "x", 0)).toEqual({ do: "person", why: "A bug." });
+  const talk = [{ q: "How long?", a: "3 turns" }];
+  expect(wishWith("go under\nground", talk)).toBe('go under. ground. Asked "How long?" they said: 3 turns');
+  expect(clarifyAsk("x", { talk, piece: "p", wizard: "w" })).toContain("How long? They said");
+  expect(clarifyAsk("x", { talk: [...talk, ...talk], piece: "p", wizard: "w" })).toContain("can't ask any more");
+  expect(clarifyRules("THE SENTENCES")).toContain("THE SENTENCES");
+});

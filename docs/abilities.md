@@ -19,6 +19,13 @@ No ability is built for one player alone. It would still be game code that the c
 to understand, and a shared game shows it to everybody anyway. The player who asked is named in the
 Blacksmith's update when it's built.
 
+## Before building one
+
+Read `list_note` and `talk` on the request: what they want, what they were asked and what they said. Then
+check it against the code as it is now (`vocabulary()` in `src/game/wish.ts`, `sentences.ts`, `powers.ts`).
+It may have been built since, or something close may only need a setting. When `list_unclear` is true,
+nobody knows for sure what they meant: ask the player before building it.
+
 ## The list
 
 What the game can't do yet is on a private list: `piece_ability_requests.list_state` is `asked`,

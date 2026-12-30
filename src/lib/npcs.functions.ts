@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pageOf } from "@/lib/post";
-import { isPrivate, wrongInUpdate, wrongWith, type NpcKind, type NpcPost } from "@/lib/npc-voice";
+import { isPrivate, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -25,6 +25,9 @@ export interface NpcLine {
   /** When it goes out, or went out. */
   out: string | null;
   asked: boolean;
+  /** For a question: the answers the player can tap, and what they said. */
+  options: string[] | null;
+  picked: string | null;
   /** What it answers, and where that is. */
   about: { by: string | null; title: string | null; text: string; link: string | null } | null;
 }
@@ -40,7 +43,7 @@ export interface NpcDesk {
 }
 /** One thing on the list of what to build. asked: nobody started. building: being built. live: built, and
  *  the player was or will be told. no_fit: it doesn't fit how pieces work here. */
-export interface ListLine { id: string; state: "asked" | "building" | "live" | "no_fit"; asked: string; missing: string; piece: string | null; by: string | null; at: string }
+export interface ListLine { id: string; state: "asked" | "building" | "live" | "no_fit"; asked: string; missing: string; unclear: boolean; talk: Talk[]; piece: string | null; by: string | null; at: string }
 /** Something the Gatekeeper hid until it's fixed, or a note it sent about a game that stays shared. */
 export interface GateLine { id: string; held: boolean; what: "piece" | "game"; name: string; by: string | null; says: string; fix: string; at: string; link: string | null }
 
@@ -61,7 +64,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
       id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: r.why, at: r.created_at,
-      out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, about: about.get(r.id) ?? null,
+      out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
       npcs: NPCS.map((n, i) => ({ key: n.key, on: !!on?.find((o) => o.id === n.id)?.on_duty, checked: Math.min(checked[i], FIRST_CHECKED) })),
@@ -74,15 +77,15 @@ export const readNpcDesk = createServerFn({ method: "GET" })
 
 async function buildList(): Promise<ListLine[]> {
   const { npcDb: db } = await import("@/lib/npcs.server");
-  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null)
+  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, list_unclear, talk, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null)
     .order("created_at", { ascending: false }).limit(100);
-  const rows = (data ?? []) as unknown as { id: string; list_state: ListLine["state"]; list_note: string | null; request_text: string; created_at: string; author_id: string; piece: { name: string } | null }[];
+  const rows = (data ?? []) as unknown as { id: string; list_state: ListLine["state"]; list_note: string | null; list_unclear: boolean; talk: Talk[] | null; request_text: string; created_at: string; author_id: string; piece: { name: string } | null }[];
   if (!rows.length) return [];
   const { data: people } = await db.from("profiles").select("id, username, display_name").in("id", [...new Set(rows.map((r) => r.author_id))]);
   const order = { building: 0, asked: 1, live: 2, no_fit: 3 };
   return rows.map((r) => {
     const who = people?.find((p) => p.id === r.author_id);
-    return { id: r.id, state: r.list_state, asked: r.request_text.slice(0, 400), missing: r.list_note ?? "", piece: r.piece?.name ?? null, by: who ? (who.display_name ?? who.username) : null, at: r.created_at };
+    return { id: r.id, state: r.list_state, asked: r.request_text.slice(0, 400), missing: r.list_note ?? "", unclear: r.list_unclear, talk: r.talk ?? [], piece: r.piece?.name ?? null, by: who ? (who.display_name ?? who.username) : null, at: r.created_at };
   }).sort((a, b) => order[a.state] - order[b.state]);
 }
 
@@ -209,7 +212,11 @@ export const holdNpc = createServerFn({ method: "POST" })
 
 // ── What a player sees ────────────────────────────────────────────────────
 
-export interface NpcAnswer { npc: NpcKey; asked: string; body: string; at: string; person: boolean }
+export interface NpcAnswer {
+  npc: NpcKey; asked: string; body: string; at: string; person: boolean;
+  /** It's a question: the answers to tap, and what they said if they did. */
+  options: string[] | null; picked: string | null;
+}
 
 /** An NPC's answer to this player's own request or support message. */
 export const readNpcAnswer = createServerFn({ method: "GET" })
@@ -223,8 +230,14 @@ export const readNpcAnswer = createServerFn({ method: "GET" })
     if (!r || r.kind === "update" || !isPrivate(r.kind)) return null;
     const request = r.kind === "request";
     const { data: asked } = await db.from(request ? "piece_ability_requests" : "support_messages").select(request ? "text:request_text" : "text:message").eq("id", r.target_id).maybeSingle();
-    return { npc: npcById(r.npc_id)!.key, asked: (asked as unknown as { text: string } | null)?.text ?? "", body: r.body, at: r.posted_at!, person: !!r.asked_person_at };
+    return { npc: npcById(r.npc_id)!.key, asked: (asked as unknown as { text: string } | null)?.text ?? "", body: r.body, at: r.posted_at!, person: !!r.asked_person_at, options: r.options, picked: r.picked };
   });
+
+/** The player's answer to a question about their request. It doesn't count as a new request. */
+export const answerNpcQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), answer: z.string().trim().min(1).max(200) }).parse(i))
+  .handler(async ({ data, context }) => ({ ok: await (await import("@/lib/npcs.server")).answerQuestion(data.id, context.userId, data.answer) }));
 
 export const askPerson = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

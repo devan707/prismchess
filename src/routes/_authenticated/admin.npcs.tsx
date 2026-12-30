@@ -67,9 +67,10 @@ function NpcsPage() {
           {desk.list.length
             ? <ul className="space-y-2">{desk.list.map((l) => (
                 <li key={l.id} className="prism-panel space-y-1 rounded-xl border p-3 text-sm">
-                  <p className="text-xs text-muted-foreground">{LIST_STATE[l.state]}{l.piece && `, for ${l.piece}`}{l.by && `, by ${l.by}`}, {when(l.at)}</p>
+                  <p className="text-xs text-muted-foreground">{LIST_STATE[l.state]}{l.unclear && ", unclear"}{l.piece && `, for ${l.piece}`}{l.by && `, by ${l.by}`}, {when(l.at)}</p>
                   <p className="[overflow-wrap:anywhere]">{l.asked}</p>
-                  {l.missing && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Missing: {l.missing}</p>}
+                  {l.talk.map((t, i) => <p key={i} className="text-xs [overflow-wrap:anywhere]"><span className="text-muted-foreground">{t.q}</span> {t.a}</p>)}
+                  {l.missing && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">What they want: {l.missing}</p>}
                 </li>
               ))}</ul>
             : <p className="text-sm text-muted-foreground">Nothing on the list.</p>}
@@ -148,6 +149,14 @@ function About({ line }: { line: NpcLine }) {
   );
 }
 
+/** The answers a player can tap under a question, and the one they gave. */
+const Answers = ({ line }: { line: NpcLine }) => (
+  <div className="text-xs text-muted-foreground">
+    <p>Answers to tap: {[...(line.options ?? []), "Something else"].join(" / ")}</p>
+    {line.picked && <p className="mt-1 text-foreground">They said: {line.picked}</p>}
+  </div>
+);
+
 const Liked = () => <p className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"><Heart className="h-3.5 w-3.5 fill-current text-heart" aria-hidden /> Played it and liked it</p>;
 
 function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown> }) {
@@ -168,6 +177,7 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
       <About line={line} />
       <div className="flex items-center gap-2"><Face npc={line.npc} small /><span className="text-sm font-semibold">{n.name}</span><NpcTag /></div>
       <Textarea aria-label={`What ${n.name} says`} rows={Math.max(3, Math.ceil(line.body.length / 32) + 1)} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+      {line.options && <Answers line={line} />}
       {line.liked && <Liked />}
       {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
       <div className="flex gap-2">
@@ -196,6 +206,7 @@ function Before({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown
       </summary>
       <div className="space-y-2 pb-3">
         <About line={line} />
+        {line.options && <Answers line={line} />}
         {line.liked && <Liked />}
         {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
         {line.status === "ready" && <Button variant="outline" onClick={hold}>Hold it back</Button>}
