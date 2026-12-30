@@ -60,7 +60,8 @@ import { clipStart, statesOf } from "@/game/moments";
 import { momentTitle } from "@/lib/moment-words";
 import { ShareMineLine } from "@/components/designer/ShareAsk";
 import { mineOf } from "@/lib/share-ask";
-import { postOfGame } from "@/lib/post";
+import { pageOf, postOfGame } from "@/lib/post";
+import { ChallengeButton, useMaker } from "@/components/multiplayer/ChallengeButton";
 import { useSocial, useViewer } from "@/lib/social-store";
 import { closeReminder, myProgress, reminderFits, type Progress } from "@/lib/get-started";
 import { recordSoloGame } from "@/lib/history.functions";
@@ -316,6 +317,8 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
 
   // What was played, when it's a game everyone has. Its comments open in place of the end box.
   const [played] = useState(() => postOfGame(loadCurrentMeta()));
+  // A person to play it with next: whoever made it, or anyone.
+  const maker = useMaker(terminal && played?.kind === "game" ? { kind: "game", id: played.id } : null);
   const { sheet, sharing, mine: sharingMine, join } = useSocial();
   // The game itself comes first at the end. What else there is to ask waits for it.
   const [aboutGame, setAboutGame] = useState(false);
@@ -597,6 +600,9 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">
                 <Button className="col-span-2" variant={present && !present.kept ? "outline" : "default"} autoFocus onClick={handleNewGame}><RefreshCw /> New game</Button>
+                {played && !standard && !both && maker !== undefined && (
+                  <ChallengeButton className="col-span-2 min-w-0" variant="secondary" game={{ kind: played.kind === "builtin" ? "builtin" : "game", id: played.id }} maker={maker} from={pageOf(played)} />
+                )}
                 {canReview && (
                   <Button className={standard && !both ? "" : "col-span-2"} onClick={() => setReviewOpen(true)} variant="secondary">
                     <Brain /> {standard ? "Review" : "Review the game"}

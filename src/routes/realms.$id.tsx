@@ -3,7 +3,7 @@ import { RealmMap } from "@/components/realm/RealmMap";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { shareMeta } from "@/lib/share";
+import { canonical, shareMeta } from "@/lib/share";
 import { realmOf } from "@/quests/realms";
 
 export const Route = createFileRoute("/realms/$id")({
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/realms/$id")({
     const r = realmOf(params.id);
     if (!r) return { meta: [{ title: "Chess Quests | Prism Chess" }] };
     return {
+      links: canonical(`/realms/${r.id}`),
       meta: shareMeta({
         title: `${r.name}, a realm of chess quests | Prism Chess`,
         description: `${r.line} Chess Quests, for one player.`,

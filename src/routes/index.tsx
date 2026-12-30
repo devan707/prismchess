@@ -17,6 +17,7 @@ import { YourGames } from "@/components/home/YourGames";
 import { Play } from "@/components/icons";
 import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
 import { menuPicture } from "@/components/menuPicture";
+import { ChallengeButton } from "@/components/multiplayer/ChallengeButton";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
 import { AppShell } from "@/components/shell/AppShell";
 import { ComingSoon3D } from "@/components/shell/ComingSoon3D";
@@ -122,7 +123,11 @@ function Home() {
   const newHere = known && matches.length + here.recent.length + here.saved.length + (mine?.pieces.length ?? 0) + (mine?.games.length ?? 0) === 0;
 
   // A shared game we just featured gets the big card, near the top, while it's new.
-  const special = freshlyFeatured(discovery?.featured ?? []);
+  // The game everybody plays this week comes before it. When they're the same, once is enough.
+  const week = discovery?.week ?? null;
+  const fresh = freshlyFeatured(discovery?.featured ?? []);
+  const special = fresh?.id === week?.id ? null : fresh;
+  const weekly = week && <FeaturedShared game={week} week />;
   const spotlight = special && <FeaturedShared game={special} />;
   const signature = <SignatureGames shared={(discovery?.featured ?? []).filter((g) => g !== special)} />;
   // Near the top on purpose: sharing a game puts it where everyone lands.
@@ -149,8 +154,9 @@ function Home() {
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
           {/* Get started has the same lessons in it. */}
           {newHere && !stepsShown && <FirstPieceCard />}
-          {spotlight}
+          {weekly}
           {players}
+          {spotlight}
           {chest}
           <Latest />
           {/* One of these at a time. src/lib/prompt-turn.ts has the order. */}
@@ -175,8 +181,9 @@ function Home() {
             <div className="empty:hidden"><FirstPieceCard /></div>
             <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
           </div>
-          {spotlight}
+          {weekly}
           {players}
+          {spotlight}
           {chest}
           <WhatsNewCard />
           {!special && <Featured title="Featured game" game={next.game} />}
@@ -227,19 +234,26 @@ function Featured({ title, game }: { title: string; game: GameType }) {
   );
 }
 
-/** The same card for a game that lives among the shared ones, such as a holiday special. */
-function FeaturedShared({ game: g }: { game: Discovery["featured"][number] }) {
+/** The same card for a game that lives among the shared ones, such as a holiday special or the one
+ *  everybody plays this `week`. */
+function FeaturedShared({ game: g, week = false }: { game: Discovery["featured"][number]; week?: boolean }) {
+  const by = g.author?.display_name ?? g.author?.username;
   return (
-    <Section title="Featured game">
+    <Section title={week ? "Game of the week" : "Featured game"}>
       <Card className={FEATURED}>
         <div className="gap-4 sm:flex sm:items-center lg:contents">
           <GameCover name={g.name} id={`pub:${g.id}`} src={g.cover_url} className="mb-3 aspect-[3/2] w-full rounded-md sm:mb-0 sm:w-80 lg:row-span-3 lg:w-full" />
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground lg:self-end lg:text-base">{g.description}</p>
+          <div className="min-w-0 flex-1 text-sm lg:self-end lg:text-base">
+            {week && by && <p className="font-semibold">{g.name}, by {by}</p>}
+            <p className="line-clamp-4 text-muted-foreground">{g.description}</p>
+          </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:flex lg:mt-4">
           <Button asChild variant="secondary" className="col-span-2 sm:flex-1"><Link {...startOf(`published:${g.slug}`)}><Play /> Play</Link></Button>
           <Button asChild variant="outline"><Link to="/g/$slug" params={{ slug: g.slug }}>View</Link></Button>
-          <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />
+          {week
+            ? <ChallengeButton game={{ kind: "game", id: g.id }} from={`/g/${g.slug}`} variant="outline" />
+            : <InviteButton name={g.name} design={() => publishedDesign(g.slug)} size="default" />}
         </div>
         <SocialRow post={gamePost(g)} given={countsOf(g)} off={g.comments_off} image={g.cover_url ?? undefined} className="-mx-2 -mb-3 mt-1 lg:self-start" />
       </Card>

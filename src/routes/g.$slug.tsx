@@ -8,8 +8,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Play, Pencil, Wand2 } from "@/components/icons";
+import { ChallengeButton } from "@/components/multiplayer/ChallengeButton";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
-import { shareImagePath, shareMeta } from "@/lib/share";
+import { shareImagePath, canonical, shareMeta } from "@/lib/share";
 import { getAccountUser } from "@/lib/guest";
 import { getPublishedGame } from "@/lib/social.functions";
 import { CommentsSection } from "@/components/social/CommentsSection";
@@ -19,7 +20,7 @@ import { AskedHim } from "@/components/pieces/maker/AskedHim";
 import { CoverEditor } from "@/components/art/CoverEditor";
 import { ReportDialog } from "@/components/social/ReportDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
-import { adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
+import { adminGameOfTheWeek, adminSetPublishedGameFlags, adminDeletePublishedGame } from "@/lib/admin.functions";
 import { AdminMenu, type AdminAction } from "@/components/admin/AdminMenu";
 import { PromoteAnnouncementDialog, type PromotionTarget } from "@/components/admin/PromoteAnnouncementDialog";
 import { startOf } from "@/lib/playable";
@@ -36,8 +37,9 @@ export const Route = createFileRoute("/g/$slug")({
     if (!g || g.is_hidden) return { meta: [{ title: "Shared game | Prism Chess" }] };
     const by = loaderData.author ? ` by ${loaderData.author.display_name ?? loaderData.author.username}` : "";
     return {
+      links: canonical(`/g/${g.slug}`),
       meta: shareMeta({
-        title: `${g.name}${by} | Prism Chess`,
+        title: `${g.name}, a chess variant${by} | Prism Chess`,
         description: g.description || `A chess variant${by}. Play it free in your browser.`,
         path: `/g/${g.slug}`,
         image: g.cover_url ?? shareImagePath("g", g.slug),
@@ -55,6 +57,7 @@ function SharedGamePage() {
   const fetchGame = useServerFn(getPublishedGame);
   const { isModOrAdmin } = useIsAdmin();
   const adminFlags = useServerFn(adminSetPublishedGameFlags);
+  const adminWeek = useServerFn(adminGameOfTheWeek);
   const adminDelGame = useServerFn(adminDeletePublishedGame);
 
   type GameRes = Awaited<ReturnType<typeof getPublishedGame>>;
@@ -155,10 +158,11 @@ function SharedGamePage() {
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild className="flex-1"><Link {...startOf(`published:${game.slug}`)}><Play /> Play</Link></Button>
-            <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="flex-1" />
-            <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="flex-1" />
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button asChild className={author && meId !== game.author_id ? "" : "col-span-2"}><Link {...startOf(`published:${game.slug}`)}><Play /> Play</Link></Button>
+            {author && meId !== game.author_id && <ChallengeButton game={{ kind: "game", id: game.id }} maker={{ name: author.display_name ?? author.username }} from={`/g/${game.slug}`} variant="secondary" className="min-w-0 px-2" />}
+            <InviteButton name={game.name} design={game.design as unknown as Design} size="default" className="min-w-0 px-2" />
+            <InviteButton name={game.name} design={game.design as unknown as Design} lobby size="default" className="min-w-0 px-2" />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {(meId === game.author_id || isModOrAdmin) ? (
@@ -183,6 +187,10 @@ function SharedGamePage() {
                       setData(fresh);
                     },
                   },
+                  ...(isHidden ? [] : [{
+                    label: "Make it game of the week",
+                    onClick: async () => { await adminWeek({ data: { gameId: game.id } }); toast.success("It's on Home until Monday"); },
+                  }]),
                   {
                     label: isHidden ? "Unarchive" : "Archive (hide)",
                     confirm: isHidden ? undefined : "Archive this variant? It will be hidden from discovery and play.",

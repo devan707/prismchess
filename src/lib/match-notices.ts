@@ -9,6 +9,7 @@ export const gameOnPage = (path: string) => /^\/multiplayer\/([0-9a-f-]{36})\/?$
 /** What is heard with a notice. The rest come quietly. */
 export const SOUND_OF: Record<string, SoundName | undefined> = {
   match_joined: "joined",
+  match_challenge: "joined",
   match_ready: "ready",
   match_started: "ready",
 };

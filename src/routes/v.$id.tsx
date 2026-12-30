@@ -12,15 +12,16 @@ import { CommentsSection } from "@/components/social/CommentsSection";
 import { SocialRow } from "@/components/social/SocialRow";
 import { builtinPost } from "@/lib/post";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
-import { shareImagePath, shareMeta } from "@/lib/share";
+import { shareImagePath, canonical, shareMeta } from "@/lib/share";
 
 export const Route = createFileRoute("/v/$id")({
   head: ({ params }) => {
     const g = BUILTIN_GAMES.find((x) => x.id === params.id);
     if (!g) return { meta: [{ title: "Variant | Prism Chess" }] };
     return {
+      links: canonical(`/v/${g.id}`),
       meta: shareMeta({
-        title: `${g.name} | Prism Chess`,
+        title: `${g.name}, a chess variant to play free | Prism Chess`,
         description: g.description,
         path: `/v/${g.id}`,
         image: shareImagePath("v", g.id),

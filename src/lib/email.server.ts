@@ -95,8 +95,8 @@ export const stopLine = (action: EmailLinkAction, playerId: string): string =>
 // A link in an email carries who it is for and what it does, signed so nobody
 // can make one for someone else.
 
-export type EmailLinkAction = "confirm" | "stop-list" | "stop-plays" | "stop-messages" | "stop-answers";
-const ACTIONS: readonly string[] = ["confirm", "stop-list", "stop-plays", "stop-messages", "stop-answers"] satisfies EmailLinkAction[];
+export type EmailLinkAction = "confirm" | "stop-list" | "stop-plays" | "stop-messages" | "stop-answers" | "stop-turns";
+const ACTIONS: readonly string[] = ["confirm", "stop-list", "stop-plays", "stop-messages", "stop-answers", "stop-turns"] satisfies EmailLinkAction[];
 
 function sign(payload: string): string {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -122,6 +122,7 @@ const STOPS = {
   "stop-plays": { play_email_opt_in: false },
   "stop-messages": { message_email_opt_in: false },
   "stop-answers": { answer_email_opt_in: false },
+  "stop-turns": { turn_email_opt_in: false },
 };
 
 /** Does what a link in an email says. Returns the action, or null for a bad link. */

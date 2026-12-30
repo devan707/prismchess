@@ -6,13 +6,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useQuestProgress } from "@/quests/progress";
 import { questOf, type Quest } from "@/quests/quests";
 import { closedBy } from "@/quests/realms";
-import { shareMeta } from "@/lib/share";
+import { canonical, shareMeta } from "@/lib/share";
 
 export const Route = createFileRoute("/quests/$id")({
   head: ({ params }) => {
     const q = questOf(params.id);
     if (!q) return { meta: [{ title: "Chess Quests | Prism Chess" }] };
     return {
+      links: canonical(`/quests/${q.id}`),
       meta: shareMeta({
         title: `${q.name}, a chess quest | Prism Chess`,
         description: `${q.line} Chess Quests, for one player.`,
