@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { NpcKind } from "@/lib/npc-voice";
 import { FIRST_CHECKED, npcOf, type NpcKey } from "@/lib/npcs";
-import { decideNpc, holdNpc, readNpcDesk, switchNpc, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
+import { decideNpc, holdNpc, putBackGateHold, readNpcDesk, switchNpc, type GateLine, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
 import { markLinkRead } from "@/lib/notifications.functions";
 import { when } from "@/lib/when";
 
@@ -46,6 +46,18 @@ function NpcsPage() {
             ? <ul className="space-y-3">{desk.waiting.map((l) => <li key={l.id}><Waiting line={l} onDone={load} /></li>)}</ul>
             : <EmptyState art="games" title="Nothing to check" line={desk.npcs.some((n) => n.on) ? "You get a notice when one of them wants to say something." : "They're all off duty."} />}
         </section>
+        <section aria-labelledby="gate">
+          <h2 id="gate" className="title-section mb-3">Hidden by the Gatekeeper</h2>
+          {desk.gate.some((g) => g.held)
+            ? <ul className="space-y-2">{desk.gate.filter((g) => g.held).map((g) => <li key={g.id}><Held line={g} onDone={load} /></li>)}</ul>
+            : <p className="text-sm text-muted-foreground">Nothing is hidden. A piece or game with a fault is hidden until its maker fixes it, and shows again by itself.</p>}
+          {desk.gate.some((g) => !g.held) && (
+            <>
+              <h3 className="mb-2 mt-5 text-sm font-semibold">Its last notes to makers</h3>
+              <ul className="space-y-2">{desk.gate.filter((g) => !g.held).map((g) => <li key={g.id}><Held line={g} onDone={load} /></li>)}</ul>
+            </>
+          )}
+        </section>
         {desk.rest.length > 0 && (
           <section aria-labelledby="before">
             <h2 id="before" className="title-section mb-3">Before</h2>
@@ -77,10 +89,32 @@ function Who({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => 
       <label htmlFor={id} className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{n.name}</span>
         <span className="block text-xs text-muted-foreground">{n.job}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{who.checked < FIRST_CHECKED ? `${who.checked} of the first ${FIRST_CHECKED} okayed` : "Posts without asking you"}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{who.key === "gatekeeper" ? "Goes by fixed rules, so nothing waits for you" : who.checked < FIRST_CHECKED ? `${who.checked} of the first ${FIRST_CHECKED} okayed` : "Posts without asking you"}</span>
       </label>
       <Switch id={id} checked={who.on} disabled={busy} onCheckedChange={(v) => void flip(v)} aria-label={`${n.name} is on duty`} />
     </li>
+  );
+}
+
+/** Something the Gatekeeper hides, with its reason, or a note it sent. The staff can overrule a hold. */
+function Held({ line, onDone }: { line: GateLine; onDone: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const back = async () => {
+    setBusy(true);
+    await putBackGateHold({ data: { id: line.id } }).then(() => toast.success("It shows again, and the Gatekeeper leaves it alone")).catch(problem);
+    await onDone();
+    setBusy(false);
+  };
+  return (
+    <article className="prism-panel space-y-1.5 rounded-xl border p-3 text-sm">
+      <p className="text-xs text-muted-foreground">{line.what === "piece" ? "Piece" : "Game"}{line.by && `, by ${line.by}`}, {when(line.at)}</p>
+      <p className="font-medium [overflow-wrap:anywhere]">{line.name}</p>
+      <p className="[overflow-wrap:anywhere]">{line.says} <span className="text-muted-foreground">{line.fix}</span></p>
+      <div className="flex flex-wrap items-center gap-x-4">
+        {line.link && <a href={line.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2">Open it</a>}
+        {line.held && <Button variant="outline" disabled={busy} onClick={back}>Put it back</Button>}
+      </div>
+    </article>
   );
 }
 

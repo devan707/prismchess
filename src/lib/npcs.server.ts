@@ -24,7 +24,8 @@ const LET_OTHERS_FIRST = 10 * MINUTE;
 /** One that waits for the staff doesn't write on and on. */
 const MOST_WAITING = 5;
 /** What one of them says in a day. */
-const A_DAY: Record<Npc["key"], number> = { jester: 4, blacksmith: 8, gatekeeper: 8 };
+// The Blacksmith has two jobs. The Gatekeeper writes nothing here.
+const A_DAY: Record<Npc["key"], number> = { jester: 4, blacksmith: 12, gatekeeper: 0 };
 /** What all of them may ask the AI in a day. */
 const ASKS_A_DAY = 80;
 /** Two of their posts are never closer together than this, in minutes. */

@@ -33,7 +33,11 @@ export interface NpcDesk {
   waiting: NpcLine[];
   /** What's on its way or out, thrown away or left alone, newest first. */
   rest: NpcLine[];
+  /** What the Gatekeeper hides now, and its last private notes to makers. */
+  gate: GateLine[];
 }
+/** Something the Gatekeeper hid until it's fixed, or a note it sent about a game that stays shared. */
+export interface GateLine { id: string; held: boolean; what: "piece" | "game"; name: string; by: string | null; says: string; fix: string; at: string; link: string | null }
 
 export const readNpcDesk = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -48,6 +52,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     ]);
     const rows = [...(waiting.data ?? []), ...(rest.data ?? [])] as NpcRow[];
     const about = await whatTheyAnswer(rows);
+    const gate = await gateLines();
     const line = (r: NpcRow): NpcLine => ({
       id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: r.why, at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, about: about.get(r.id) ?? null,
@@ -56,7 +61,52 @@ export const readNpcDesk = createServerFn({ method: "GET" })
       npcs: NPCS.map((n, i) => ({ key: n.key, on: !!on?.find((o) => o.id === n.id)?.on_duty, checked: Math.min(checked[i], FIRST_CHECKED) })),
       waiting: rows.filter((r) => r.status === "waiting").map(line),
       rest: rows.filter((r) => r.status !== "waiting").map(line),
+      gate,
     };
+  });
+
+async function gateLines(): Promise<GateLine[]> {
+  const { gateDb: db } = await import("@/lib/gatekeeper.server");
+  const [{ data: held }, { data: notes }] = await Promise.all([
+    db.from("gate_holds").select("*").eq("status", "held").order("held_at", { ascending: false }).limit(100),
+    db.from("gate_holds").select("*").eq("status", "note").eq("code", "one-sided").order("held_at", { ascending: false }).limit(10),
+  ]);
+  const rows = [...(held ?? []), ...(notes ?? [])] as import("@/lib/gatekeeper.server").GateHold[];
+  if (!rows.length) return [];
+  const ids = (k: "piece" | "game") => rows.filter((r) => r.kind === k).map((r) => r.target_id);
+  const [{ data: pieces }, { data: games }, { data: people }] = await Promise.all([
+    db.from("custom_pieces").select("id, name, slug").in("id", ids("piece")),
+    db.from("published_games").select("id, name, slug").in("id", ids("game")),
+    db.from("profiles").select("id, username, display_name").in("id", [...new Set(rows.flatMap((r) => (r.maker_id ? [r.maker_id] : [])))]),
+  ]);
+  return rows.map((r) => {
+    const it = (r.kind === "piece" ? pieces : games)?.find((x) => x.id === r.target_id), who = people?.find((p) => p.id === r.maker_id);
+    return {
+      id: r.id, held: r.status === "held", what: r.kind, name: it?.name ?? "Deleted", by: who ? (who.display_name ?? who.username) : null,
+      says: r.says, fix: r.fix, at: r.held_at, link: it ? pageOf({ kind: r.kind, slug: it.slug }) : null,
+    };
+  });
+}
+
+/** The staff say it's fine as it is. It shows again, and the Gatekeeper leaves it alone from now on. */
+export const putBackGateHold = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    await (await import("@/lib/gatekeeper.server")).putBackByStaff(data.id, context.userId);
+    await context.supabase.rpc("log_admin_action", { _action: "gate.put_back", _target_type: "gate_hold", _target_id: data.id, _details: {} as never });
+    return { ok: true };
+  });
+
+/** A maker asks the Gatekeeper to look again at something of theirs that it hides. */
+export const gateCheckAgain = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ kind: z.enum(["piece", "game"]), id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { withinLimit } = await import("@/lib/rate-limit.server");
+    if (!(await withinLimit(`gate-check:${context.userId}`, 30, 3600))) throw new Error("That's a lot of checks. Try again in a while.");
+    return (await import("@/lib/gatekeeper.server")).checkAgain(data.kind, data.id, context.userId);
   });
 
 async function whatTheyAnswer(rows: NpcRow[]): Promise<Map<string, NpcLine["about"]>> {

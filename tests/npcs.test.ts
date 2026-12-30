@@ -39,7 +39,7 @@ test("their page says that they're automated", () => {
 
 test("every kind of post has one of them, and no other", () => {
   for (const k of NPC_KINDS) expect(NPCS.filter((n) => DOES[n.key].includes(k))).toHaveLength(1);
-  expect(npcFor("support").key).toBe("gatekeeper");
+  expect(npcFor("support").key).toBe("blacksmith");
 });
 
 // ── What gets through ──
@@ -98,7 +98,7 @@ test("what the second look turns down never goes out", async () => {
   expect(got).toMatchObject({ say: "", like: false, left: "Black won." });
 });
 test("it can leave it to a person", async () => {
-  const got = await speak(npcOf("gatekeeper"), { kind: "support", wrote: "I want my money back" }, { ask: async () => ({ say: "Sure.", hand: true, why: "It's about money." }), check: yes });
+  const got = await speak(npcOf("blacksmith"), { kind: "support", wrote: "I want my money back" }, { ask: async () => ({ say: "Sure.", hand: true, why: "It's about money." }), check: yes });
   expect(got).toMatchObject({ say: "", left: "It's about money." });
 });
 test("they learn from what the staff changed", () => {
@@ -106,8 +106,8 @@ test("they learn from what the staff changed", () => {
   expect(rules).toContain('You wrote "A". It became "B".');
   expect(rules).toContain('You wrote "C". It was thrown away.');
 });
-test("the Gatekeeper knows the prices as they are", () => {
-  expect(rulesFor(npcOf("gatekeeper"), "support")).toContain("fills back up every day");
+test("the Blacksmith knows the prices as they are", () => {
+  expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up every day");
 });
 
 // ── What's true ──

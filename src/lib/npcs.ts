@@ -1,4 +1,4 @@
-/** The game's own characters. They answer players, and everybody can see that they're automated: the
+/** The game's own characters. They answer players and check what gets shared, and everybody can see that they're automated: the
  *  NPC mark stands beside their name, and their page says the rest. Their accounts are made in the
  *  database, in 20261231010000_npcs.sql, and nobody can sign in to them. A test keeps the two alike. */
 
@@ -23,7 +23,7 @@ export const NPCS: readonly Npc[] = [
   {
     key: "blacksmith", id: "c0e4ab55-5fd1-485f-9791-ca56d4c2b175", username: "blacksmith", name: "Blacksmith",
     avatar: "piece:b:medieval-and-war/blacksmith-anvil",
-    job: "Answers requests for new pieces, and shows how to build them.",
+    job: "Answers requests for new pieces and questions about how things work.",
     taste: "I like a piece with one good trick and one weak spot.",
   },
   {
@@ -35,8 +35,8 @@ export const NPCS: readonly Npc[] = [
   {
     key: "gatekeeper", id: "24d0a648-92cf-473f-96c8-36ee5b5b3d95", username: "gatekeeper", name: "Gatekeeper",
     avatar: "piece:b:medieval-and-war/gatehouse",
-    job: "Answers questions about how things work here.",
-    taste: "I like a rule you only have to read once.",
+    job: "Checks what gets shared, and says what to fix when something can't go through.",
+    taste: "I like a piece that does one thing no other piece does.",
   },
 ];
 

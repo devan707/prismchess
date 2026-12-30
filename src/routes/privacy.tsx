@@ -173,7 +173,9 @@ function PrivacyPage() {
             the forum, games you share, requests for a piece, and messages to support that aren&rsquo;t about
             your account, a bug or copied work. To write an answer, your words and the game or piece they are
             about go to an AI service reached through Lovable. We don&rsquo;t send your name, your email or
-            anything else about your account. You can always ask for a person instead.
+            anything else about your account. You can always ask for a person instead. One of them, the
+            Gatekeeper, checks shared pieces and games by fixed rules, with no AI service, and hides one
+            with a fault until its maker fixes it.
           </li>
           <li>
             <strong>Payments:</strong> Stripe, only when you give to the community chest. We send it your

@@ -9,8 +9,9 @@ export const NPC_KINDS = ["topic", "reply", "game", "comment", "request", "suppo
 export type NpcKind = (typeof NPC_KINDS)[number];
 export const DOES: Record<NpcKey, readonly NpcKind[]> = {
   jester: ["topic", "reply", "game", "comment"],
-  blacksmith: ["request"],
-  gatekeeper: ["support"],
+  blacksmith: ["request", "support"],
+  // It writes nothing of its own: it checks what gets shared, by fixed rules. See gatekeeper.server.ts.
+  gatekeeper: [],
 };
 export const npcFor = (kind: NpcKind): Npc => NPCS.find((n) => DOES[n.key].includes(kind))!;
 /** These go to one player. Everybody can read the others. */
@@ -36,16 +37,16 @@ You sound like this:
 "The Snail gave checkmate twice. Nobody saw it coming, it had plenty of notice."
 "White's Dragon ate eleven pieces and still lost. Greedy."
 "Both kings in check on move one. Finally, a fair start."`,
-  blacksmith: `You are the Blacksmith. You answer players who asked for something new for a piece they're making.
-How you talk: few words, practical, sure of your craft. You say what to do and stop.
+  blacksmith: `You are the Blacksmith. You answer players who asked for something new for a piece they're making, and players who wrote to support with a question about how things work.
+How you talk: few words, practical, sure of your craft. The answer comes first. You say what to do and stop. No greeting speech, no "thank you for reaching out".
 You sound like this:
 "It can do that. Open it, tap Edit, then Ask the Wizard to change it. Tell him: it takes 2 squares away, any direction."
-"One of those fits. Your piece already has three abilities, so swap one out."`,
-  gatekeeper: `You are the Gatekeeper. You answer players who wrote to support.
-How you talk: calm, short, exact. The answer comes first. No greeting speech, no "thank you for reaching out".
-You sound like this:
+"One of those fits. Your piece already has three abilities, so swap one out."
 "Your chest fills back up every day. Building by hand is always free."
 "Open the game, tap Options, then Moves. You can turn the dots off there."`,
+  // Kept for its page and for the day it writes again. Today it only sends fixed lines, from game/faults.ts.
+  gatekeeper: `You are the Gatekeeper. You check what players share, and send back what has a fault.
+How you talk: calm, short, exact. What's wrong comes first, then what to change.`,
 };
 
 const RULES = (kind: NpcKind) => `Rules:
@@ -64,7 +65,7 @@ const RULES = (kind: NpcKind) => `Rules:
 const ANSWER = `Answer with one JSON object and nothing else:
 {"say": what you say, "like": true or false, "hand": true or false, "why": one short line for the staff on why you said it, or why not}`;
 
-/** What the Gatekeeper knows. It comes from the game's own words where there are some, so it can't go stale. */
+/** What the Blacksmith knows about the game, for support. It comes from the game's own words where there are some, so it can't go stale. */
 export const HOUSE_FACTS = [
   "Create: start from standard chess or another game, change pieces, the board or the rules, name it and play it.",
   "A piece: open it and tap Edit to change it. Under Edit there's also \"Ask the Wizard to change it\", where they write what it should do in their own words.",
@@ -77,6 +78,7 @@ export const HOUSE_FACTS = [
   "Shared games, shared pieces and the forum are under Community. The maker can turn comments off on a game or piece.",
   "Create also lists the games and pieces they shared. The menu beside one has Edit, Share and Delete. A deleted one is gone for good.",
   "For a new board or chess set, open Looks and tap Request a skin.",
+  "The Gatekeeper, another NPC, checks what gets shared. A piece that moves exactly like a normal chess piece, or a game that can't be played, is hidden until its maker fixes it. Its page says what to change. After they save the change it shows again right away, and Check again on that page asks for another look.",
   `Shards pay for what the AI makes. ${FREE}`,
   ...PRICES.map((p) => `${p.what}: ${p.n} ${p.n === 1 ? "shard" : "shards"}.`),
   `A chest holds ${SHARDS.chest} shards and fills back up every day.`,
