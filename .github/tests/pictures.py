@@ -29,6 +29,10 @@ async def build(g): await tap(g, "Build it yourself", exact=False); await tap(g,
 async def tryit(g): await build(g); await tap(g, "Try it", exact=False, ms=2500)
 async def ability(g): await build(g); await tap(g, "Add an ability", exact=False)
 async def look(g): await build(g); await tap(g, "Pick a look")
+async def pieceoff(g): await tap(g, "Pick a look", exact=False, ms=2500); await g.get_by_role("button", name="My picture", exact=True).first.click(); await g.get_by_text("Have the Wizard draw one").first.scroll_into_view_if_needed(timeout=12000); await g.wait_for_timeout(700)
+async def pieceon(g): await pieceoff(g); await tap(g, "Have the Wizard draw one", ms=1200)
+async def coveroff(g): await g.locator("#cover").scroll_into_view_if_needed(timeout=12000); await g.wait_for_timeout(1500); await g.get_by_text("Have the Wizard draw one").first.scroll_into_view_if_needed(timeout=12000)
+async def coveron(g): await coveroff(g); await tap(g, "Have the Wizard draw one", ms=2500)
 async def wizard(g): await tap(g, "Ask the Wizard", exact=False)
 async def chest(g): await g.locator("button[aria-label*='chest']").first.click(timeout=12000); await g.wait_for_timeout(1800)
 
@@ -46,6 +50,7 @@ PAGES = {
     "home-in": ("/", 1, None), "play-in": ("/lobby", 1, None), "create-in": ("/create", 1, None), "more-in": ("/more", 1, None), "online": ("/multiplayer", 1, None),
     "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
+    "pieceoff": ("/pieces/test-hawk/edit", 1, pieceoff), "pieceon": ("/pieces/test-hawk/edit", 1, pieceon), "coveroff": ("/g/test-game", 1, coveroff), "coveron": ("/g/test-game", 1, coveron),
     "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
