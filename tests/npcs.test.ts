@@ -213,3 +213,19 @@ test("a request that only tells what the piece does is seen as done", () => {
   for (const bad of [null, "yes", {}, { parts: [] }, { parts: [null] }, { already: true }]) expect(alreadyDoes(bad, piece)).toBe(false);
   expect(alreadyLine("Buzzsaw")).toBe("Good news, your Buzzsaw already does all of that. It's ready to play.");
 });
+
+test("a wish the Wizard couldn't make reaches the Blacksmith as it was", () => {
+  const { wishSent } = require("@/lib/wish-sent") as typeof import("@/lib/wish-sent");
+  const { forMaker } = require("@/components/pieces/maker/Wizard") as typeof import("@/components/pieces/maker/Wizard");
+  const lines = [{ k: "own", v: { dir: "all", does: "both", far: "2", jump: "no", when: "any" } }];
+  const it = forMaker({ title: "The game can't do that yet", you: "it sings when it wins", missing: "singing" }, "a queen that goes 2 squares", { name: "Diva", structure: false, lines });
+  expect(it.about).toContain("it sings when it wins");
+  const sent = wishSent(`Loud please\n${it.about}`, it.details)!;
+  expect(sent).toMatchObject({ wish: "it sings when it wins. Loud please", missing: "singing", piece: { name: "Diva", structure: false } });
+  expect(sent.piece.lines[0]).toMatchObject({ k: "own", v: { far: "2", dir: "all" } });
+  // He couldn't read it: the same words, so he tries it again.
+  expect(wishSent("", { wish: "abc", missing: "abc", made: { lines } })?.missing).toBeUndefined();
+  // A game, or something made up.
+  for (const bad of [null, "x", {}, { wish: "x" }, { wish: "x", made: { rows: [] } }, { made: { lines } }]) expect(wishSent("x", bad)).toBeNull();
+  expect(() => wishSent("x", { wish: "x", made: { lines: [null, 3, { k: "own", v: null }, { k: "attack", v: { who: 5 } }] } })).not.toThrow();
+});

@@ -63,7 +63,7 @@ export function skipLessons(f: FirstPiece) {
   if (!changed || loadPieceDraft("new")) return;
   savePieceDraft("new", {
     name: pieceName(f), description: "", look: f.look, emoji: "", iconMode: "library", structure: false, lines: waysFrom(f.options), needs: [],
-    overrideEnabled: false, overridePts: 3, abilityRequest: "", from: "N",
+    overrideEnabled: false, overridePts: 3, from: "N",
   });
 }
 

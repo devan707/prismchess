@@ -36,7 +36,7 @@ test("a new piece already in the builder is never replaced", () => {
 
 test("a piece left unsaved in the older builder still opens, with everything it had", () => {
   const older = {
-    name: "Old", description: "", emoji: "", iconMode: "library", options: NORMAL_MOVES.N, overrideEnabled: false, overridePts: 3, abilityRequest: "", start: "N",
+    name: "Old", description: "", emoji: "", iconMode: "library", options: NORMAL_MOVES.N, overrideEnabled: false, overridePts: 3, start: "N",
     ranged: { enabled: true, timing: "replace", options: [{ direction: "any-diag", minDistance: 2, maxDistance: 3 }] },
     power: { does: "freeze", reach: "near", every: 5 }, promotes: ["Q", "R"],
   };
