@@ -4,7 +4,7 @@
  */
 import { broad, cellsOf, shapeOf, sizeOf, tall } from "./big";
 import { compileOption } from "./customMovement";
-import { legalMovesFrom, moveTargetsFrom, powerMovesFrom } from "./moves";
+import { legalMovesFrom, marksFrom, moveTargetsFrom, powerMovesFrom } from "./moves";
 import { abilitiesOf, everyWay, isAction, isSteady, MAX_RANGE, reaches, SELF, TOOK, turnOlder, type Power } from "./powers";
 import { applyMove, initialStateFromDesign } from "./rules";
 import { build, isAbility, isWay, powerFrom, type Line } from "./sentences";
@@ -148,7 +148,7 @@ export function sceneFor(def: PieceDef, lines: Line[], open: number | null): Sce
   const taken = new Set(scene.marks.map((m) => at(m.square)));
   const goes = movesOnly(def);
   const state = { ...scene.state, registry: { ...scene.state.registry, [def.id]: goes } };
-  return { ...scene, marks: [...scene.marks, ...moveTargetsFrom(state, scene.from).filter((t) => !taken.has(at(t.square)))] };
+  return { ...scene, marks: [...scene.marks, ...marksFrom(state, scene.from).filter((t) => !taken.has(at(t.square)))] };
 }
 
 function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
@@ -158,12 +158,12 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
   const basic: Put[] = [[me, "w", ME.r, ME.c], ["P", "b", 3, 3], ["R", "b", 5, 3], ["P", "b", 2, 1], ["N", "b", 4, 6]];
   const moving = (put: Put[] = basic, from = ME): Scene => {
     const state = start(def, put);
-    return { state, from, marks: moveTargetsFrom(state, from), lit: [] };
+    return { state, from, marks: marksFrom(state, from), lit: [] };
   };
   if (!l || isWay(l) || l.k === "body" || l.k === "stand" || l.k === "fall") {
     // Only the moves: a way to move that's open is shown by itself.
     const only = movesOnly(l && isWay(l) ? { ...def, abilities: undefined, ...build([l], false) } : def);
-    const from = startOf(only), show = (put: Put[]): Scene => { const state = start(only, put); return { state, from, marks: moveTargetsFrom(state, from), lit: [] }; };
+    const from = startOf(only), show = (put: Put[]): Scene => { const state = start(only, put); return { state, from, marks: marksFrom(state, from), lit: [] }; };
     const scene = show(near(from, ME) ? basic : [[me, "w", from.r, from.c], ...show([[me, "w", from.r, from.c]]).marks.slice(0, 1).map((m): Put => ["P", "b", m.square.r, m.square.c])]), hop = everyWay(only).flatMap((o) => o.steps).find((s) => s.hop || s.over);
     if (!hop && scene.marks.length) return scene;
     // It needs something to jump over, so there's a piece in its way. Whose and where shows the most is the one.
@@ -197,7 +197,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
       }
       if (!p || isSteady({ ...p, when: undefined })) {
         const state = start({ ...now, options: [] }, basic);
-        return { state, from: ME, marks: moveTargetsFrom(state, ME), lit: [] };
+        return { state, from: ME, marks: marksFrom(state, ME), lit: [] };
       }
       if (p.does === "blast") return using(foe(["R", "b", 2, 4]).concat([["P", "b", 2, 2], ["N", "w", 0, 4]]));
       const who = named(p, me, "P");
@@ -237,7 +237,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
       const put: Put[] = who === "self" ? [[me, "w", 2, 3], [foe, "b", r, 3]] : [[me, "w", 2, 2], [far ? "A" : "R", "w", 2, 3], ...(far ? [] : [[foe, "b", r, 3]] as Put[]), ["P", "b", 6, 5]];
       const from = far ? { r: 2, c: 3 } : { r, c: 3 };
       const state = start(alone, put);
-      return { state, from, marks: moveTargetsFrom(state, from, far), lit: [] };
+      return { state, from, marks: marksFrom(state, from, (q) => moveTargetsFrom(state, q, far)), lit: [] };
     }
     case "again": {
       // The second step, right after the first.
@@ -247,7 +247,7 @@ function oneSentence(def: PieceDef, lines: Line[], open: number | null): Scene {
         const before = start(now, put);
         for (const m of legalMovesFrom(before, ME).filter(want)) {
           const state = applyMove(before, m), at = state.pendingHand;
-          const marks = at ? moveTargetsFrom(state, at).filter((t) => !near(t.square, at)) : [];
+          const marks = at ? marksFrom(state, at).filter((t) => !near(t.square, at)) : [];
           if (marks.length) return { state, from: at!, marks, lit: [ME] };
         }
         return null;
@@ -282,7 +282,7 @@ function structureScene(def: PieceDef, l: Line | undefined): Scene {
   const me = def.id, mid: Put = [me, "w", 3, 3];
   const show = (put: Put[], from?: Square, power?: boolean): Scene => {
     const state = start(def, [mid, ...put]);
-    return { state, from, marks: !from ? [] : power ? powerMarks(powerMovesFrom(state, from, 0)) : moveTargetsFrom(state, from, state.board[from.r][from.c]?.color === "w"), lit: [] };
+    return { state, from, marks: !from ? [] : power ? powerMarks(powerMovesFrom(state, from, 0)) : marksFrom(state, from, (q) => moveTargetsFrom(state, q, state.board[from.r][from.c]?.color === "w")), lit: [] };
   };
   switch (l?.k) {
     case "boost": return show([["A", "w", 2, 2], ["N", "b", 6, 6], ["R", "b", 5, 2], ["P", "b", 4, 0]], { r: 2, c: 2 });
