@@ -117,6 +117,8 @@ test("it plays a game before it says something about it", () => {
   expect(p.white + p.black + p.draws).toBe(2);
   expect(p.turns).toBeGreaterThan(5);
   expect(playedInWords(p)).toContain("Played 2 times.");
+  expect(playedInWords({ games: 1, white: 0, black: 1, draws: 0, turns: 30, idle: [], taker: { name: "Dragon", side: "w", n: 11 }, mater: { name: "Snail", side: "b", n: 1 }, quick: { turns: 14, winner: "b" }, catch: { by: "Pawn", what: "Queen" } }))
+    .toBe("Played once. White won 0, Black won 1, draws 0. A game took about 30 turns for each side. The fastest win took 14, for Black. White's Dragon took the most: 11 pieces in all. Black's Snail gave the checkmate once. The biggest surprise: a Pawn took a Queen.");
   expect(gameFacts("Chess", "", { ...standardDesign(), placements: [] }, { games: 1 })).toBeNull();
 });
 test("it stops when the time is up, but plays one to the end", () => {

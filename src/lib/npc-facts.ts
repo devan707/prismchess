@@ -9,7 +9,8 @@ import type { BoardPost } from "@/lib/board-post";
 
 const SIDE: Record<Color, string> = { w: "White", b: "Black" };
 /** Long rules of a big game would bury the rest. */
-const MOST = 2500;
+const MOST = 4000;
+const cut = (t: string) => (t.length <= MOST ? t : t.slice(0, t.lastIndexOf("\n", MOST)));
 
 /** In points, how far ahead White is. */
 function ahead(s: GameState): number {
@@ -29,7 +30,9 @@ export function boardFacts({ meta, design, moves }: Pick<BoardPost, "meta" | "de
     return m.resurrectPieceId ? " puts a new piece on the board" : m.kind?.startsWith("power") ? " uses its ability" : " moves";
   };
   const from = Math.max(meta.clip?.from ?? 0, moves.length - 5);
-  const said = moves.slice(from).map((m, i) => `Move ${Math.floor((from + i) / 2) + 1}, ${SIDE[m.piece.color]}: ${name(m.piece)}${did(m)}${m.promotion ? " and gets promoted" : ""}.`);
+  // A side can move twice in a turn here, so a turn is over when the other side moves.
+  const turn = (n: number) => moves.slice(0, n + 1).filter((m, i) => m.piece.color === "w" && moves[i - 1]?.piece.color !== "w").length;
+  const said = moves.slice(from).map((m, i) => `Move ${turn(from + i) || 1}, ${SIDE[m.piece.color]}: ${name(m.piece)}${did(m)}${m.promotion ? " and gets promoted" : ""}.`);
   const st = gameStatus(last), lead = ahead(last);
   return [
     `The game: ${meta.own ? "one they made themselves" : meta.name}, ${meta.rows} by ${meta.cols} squares.`,
@@ -44,5 +47,5 @@ export function boardFacts({ meta, design, moves }: Pick<BoardPost, "meta" | "de
 /** A shared game: what it is, and how it went when the computer played it. Null when it can't. */
 export function gameFacts(name: string, about: string, design: Design, how: Parameters<typeof playItself>[1] = {}): string | null {
   const played = playItself(design, how);
-  return played && [`The game: ${name}.`, ...(about ? [`Its maker says: ${JSON.stringify(about.slice(0, 400))}`] : []), gameInWords(design).slice(0, MOST), `How it went when you played it against yourself: ${playedInWords(played)}`].join("\n");
+  return played && [`The game: ${name}.`, ...(about ? [`Its maker says: ${JSON.stringify(about.slice(0, 400))}`] : []), cut(gameInWords(design)), `How it went when you played it against yourself: ${playedInWords(played)}`].join("\n");
 }
