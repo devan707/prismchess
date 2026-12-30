@@ -908,3 +908,19 @@ test("a raid with only the Wizard left and the chest on the other color is lost"
 test("The Escape, The Gate and Dungeon Raid have one hint each", () => {
   for (const id of ["the-escape", "the-gate", "dungeon-raid"]) expect((DUNGEONS.find((d) => d.id === id) as { hint?: string }).hint).toBeTruthy();
 });
+
+test("she's the Princess wherever the story is told, and stays the Archer in Dungeon Raid without it", () => {
+  const game = readFileSync("src/quests/frame/game.js", "utf8"), words = readFileSync("src/quests/frame/words.js", "utf8"), bare = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const id of ["the-escape", "the-road", "the-gate"]) {
+    const q = DUNGEONS.find((d) => d.id === id) as any;
+    expect(q.words.arc.name).toBe("Princess");
+    expect(`${JSON.stringify(q)} ${QUESTS.find((x) => x.id === id)!.line}`).not.toMatch(/archer/i);
+  }
+  expect(bare(game)).not.toMatch(/archer/i);
+  const raid = DUNGEONS.find((d) => d.id === "dungeon-raid") as any;
+  expect(raid.told.words.arc.name).toBe("Princess");
+  expect(JSON.stringify(raid.told)).not.toMatch(/archer/i);
+  expect(game).toContain("Object.assign(WORDS, QUEST.words, HOST.tale && QUEST.told?.words)");
+  expect(raid.words?.arc).toBeUndefined();
+  expect(words).toContain('arc: { name: "Archer"');
+});

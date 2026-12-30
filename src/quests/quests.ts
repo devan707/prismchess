@@ -33,7 +33,7 @@ export const QUESTS: Quest[] = [
   {
     id: "the-escape",
     name: "The Escape",
-    line: "You wake up in a cell. Get your sword, free the Archer and get out.",
+    line: "You wake up in a cell. Get your sword, free the Princess and get out.",
     cover: escapeCover,
     prize: "key",
     share: "/covers/the-escape.jpg",
