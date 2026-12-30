@@ -73,7 +73,10 @@ const LOOKS: Record<string, Look> = { Settings: settings, Email: email, Notifica
 async function fromTheLog(): Promise<string[]> {
   const { data, error } = await db.from("rate_limits").select("key, hits").like("key", `${PROBLEM}%`).order("hits", { ascending: false }).limit(200);
   if (error) throw new Error(error.message);
-  if (data.length) await db.from("rate_limits").delete().in("key", data.map((r) => r.key));
+  if (data.length) {
+    const { error: kept } = await db.from("rate_limits").delete().like("key", `${PROBLEM}%`);
+    if (kept) throw new Error(kept.message);
+  }
   return data.map((r) => ({ name: r.key.slice(PROBLEM.length), times: r.hits })).filter(worthTelling).slice(0, 15).map(problemLine);
 }
 

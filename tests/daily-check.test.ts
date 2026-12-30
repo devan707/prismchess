@@ -16,6 +16,7 @@ test("the same problem keeps one name, and says nothing about who had it", () =>
   expect(a).not.toContain("ann");
   expect(problemName([new Error("x is not a function")])).toBe("x is not a function");
   expect(problemName(["Some library says hello"])).toBeNull();
+  expect(problemName(["[answer] email failed:", 'Email API error: 403 {"type":"recipient_suppressed"}'])).toBeNull();
 });
 
 test("a slow AI now and then is no news, a failed payment is", () => {

@@ -10,6 +10,8 @@ export function problemName(args: unknown[]): string | null {
   const said = args.map((a) => (a instanceof Error ? a.message : typeof a === "string" || typeof a === "number" ? String(a) : "")).filter(Boolean).join(" ");
   // Its attachments step has a fallback of its own, so this one is no problem.
   if (said.startsWith("[email-js] upload skipped")) return null;
+  // They stopped our emails themselves, or their address doesn't exist. Everybody else still gets theirs.
+  if (said.includes("recipient_suppressed")) return null;
   const ours = /^\[[\w-]+\]/.test(said) || args[0] instanceof Error;
   if (!ours) return null;
   return said.replace(/\s+/g, " ").replace(/\S+@\S+/g, "…").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "…").replace(/\d+/g, (n) => (/^[45]\d\d$/.test(n) ? n : "…")).slice(0, 180);
