@@ -511,20 +511,24 @@ async function slide(el, from, to, ms) {
 }
 const man = s => $("men").querySelector(`[data-p="${s}"]`);
 function drop(s) { const e = man(s); if (e) { e.removeAttribute("data-p"); if (!calm && e.animate) e.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .6 }], { duration: 240, fill: "forwards" }); else e.remove(); } }
+/** What it sounds like when somebody falls: a skeleton falls apart, everybody else is hit. */
+function fell(p, how = "sword-hit") { const dead = D.kindOf(p) === D.SKE; hear(dead ? "bones-fall" : how, dead || how === "sword-hit" ? .4 : .36, vary()); }
+/** A little higher or lower each time, because The Gate has dozens of these. */
+let nth = 0; const vary = () => [1, .92, 1.07, .96, 1.12][nth++ % 5];
 /** Shows a move on the board, starting from the square `from` (the Warrior may have taken a step already). */
 async function show(m, from, slow) {
   if (m.kind === D.WAIT) return; const p = G.b[m.from], ms = slow ? 260 : 190, el = man(from); el?.classList.add("up");
   if (m.kind === D.SHOOT) {
-    const fire = p === D.DRA, hot = HUNT && p === D.ARC && D.warm(G, m.from) && ["brush", "grass", "planks"].includes(dryAt(G, m.to)); if (hot) hear("fire-breath", .3); hear(fire ? "fire-breath" : "launch-arrow"); const f = document.createElement("div"); f.className = fire ? "ball" : "fly"; if (!fire) f.innerHTML = `<svg viewBox="0 0 24 24" style="rotate:${m.dir * 45}deg"><path d="M12 22V3M8 7l4-5 4 5M9 22l3-3 3 3" stroke-width="2.4"/></svg>`; if (HUNT && p === D.ARC && D.warm(G, m.from)) f.classList.add("hot"); Object.assign(f.style, at(m.from)); $("men").append(f);
-    if (hot) look(m.to); await slide(f, m.from, m.to, 300); f.remove(); if (m.spares) return; if (hot) { if (G.b[m.to]) { drop(m.to); hear("capture"); } $("men").querySelector(`[data-dry="${m.to}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(m.to, "blaze"))); hear("fire-breath", .5); return wait(360); } drop(m.to); hear(fire ? "hit-fire" : "capture"); return wait(200);
+    const fire = p === D.DRA, hot = HUNT && p === D.ARC && D.warm(G, m.from) && ["brush", "grass", "planks"].includes(dryAt(G, m.to)); if (hot) hear("torch-lit", .25); hear(fire ? "fire-breath" : "launch-arrow"); const f = document.createElement("div"); f.className = fire ? "ball" : "fly"; if (!fire) f.innerHTML = `<svg viewBox="0 0 24 24" style="rotate:${m.dir * 45}deg"><path d="M12 22V3M8 7l4-5 4 5M9 22l3-3 3 3" stroke-width="2.4"/></svg>`; if (HUNT && p === D.ARC && D.warm(G, m.from)) f.classList.add("hot"); Object.assign(f.style, at(m.from)); $("men").append(f);
+    if (hot) look(m.to); await slide(f, m.from, m.to, 300); f.remove(); if (m.spares) return; if (hot) { if (G.b[m.to]) { drop(m.to); fell(G.b[m.to], "arrow-hit"); } $("men").querySelector(`[data-dry="${m.to}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(m.to, "blaze"))); hear("fire", .42); return wait(360); } drop(m.to); if (fire) hear("hit-fire"); else fell(G.b[m.to], "arrow-hit"); return wait(200);
   }
-  if (m.kind === D.BURST) return burstShow(m.from); if (m.kind === D.PASS && !G.b[m.to]) { look(m.to); $("men").querySelector(`[data-dry="${m.to}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(m.to, "blaze"))); hear("fire-breath", .45); return wait(420); }
-  if (m.kind === D.PASS) { el?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("fire-breath", .25); return wait(160); } if (m.kind === D.LIFT) { hear("raise"); return wait(380); } if (m.kind === D.PLANT) { hear("fire-breath", .25); return wait(160); }
+  if (m.kind === D.BURST) return burstShow(m.from); if (m.kind === D.PASS && !G.b[m.to]) { look(m.to); $("men").querySelector(`[data-dry="${m.to}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(m.to, "blaze"))); hear("fire", .42); return wait(420); }
+  if (m.kind === D.PASS) { el?.querySelectorAll(".flame,.burns").forEach(x => x.remove()); hear("torch-lit", .3); return wait(160); } if (m.kind === D.LIFT) { hear("bones-rise", .5); return wait(380); } if (m.kind === D.PLANT) { hear("torch-lit", .3); return wait(160); }
   if (from === m.to) return; // the Warrior stays after one step
   const road = D.kindOf(p) === D.ASS ? D.road(G, D.enc(m.from, m.to, m.mid, m.kind, m.dir)) : m.mid >= 0 && from === m.from ? [from, m.mid, m.to] : [from, m.to];
   for (let i = 1; i < road.length; i++) {
     await slide(el, road[i - 1], road[i], ms); if (road.length > 3) await wait(70); // one step at a time, so you can see it goes around
-    const last = i === road.length - 1, t = road[i]; if (t !== m.from && t !== from && G.b[t] && (last || D.kindOf(p) !== D.ASS)) { drop(t); hear("capture"); if (!last) await wait(120); } else if (last) hear("move");
+    const last = i === road.length - 1, t = road[i]; if (t !== m.from && t !== from && G.b[t] && (last || D.kindOf(p) !== D.ASS)) { drop(t); fell(G.b[t]); if (!last) await wait(120); } else if (last) hear("move");
   }
 }
 /** What to say about a move, before it's played. */
@@ -545,6 +549,7 @@ async function commit(n) {
   sel = -1; passing = false; const was = step; step = null; for (const u of $("floor").querySelectorAll("u,.sel,.risk")) u.remove();
   if (m.kind === D.BURST || D.kindles(G, n) || parted() && m.kind === D.SHOOT) $("say").textContent = line;
   const lamps = [0, 1, 2, 3].map(p => D.lamp(G, p)), before = stage(), hadGot = G.got, moods = PATROL ? D.GUARDS.map((_, i) => lost(G, i) ? 9 : mood(G, i)) : [], pack = HUNT && slow ? D.hunt(D.clone(G), []) : null, dead = RISE && slow ? D.march(D.clone(G), []) : null, told = pack ? pack.find(x => x[0] === "guards")?.[1] ?? [] : PATROL && slow ? D.rounds(D.clone(G), []) : null, walked = m.kind === D.MOVE && D.kindOf(G.b[m.from]) === D.ASS ? D.road(G, n) : null; await (dead ? marched(dead) : pack ? chase(pack) : told ? patrol(told) : show(m, from, slow)); if (mine !== run) return; /* the level was started again meanwhile */ D.play(G, n); past.push(n); if (past.length === 1 && !used) send({ begun: true }); trail = m.kind === D.WAIT ? [] : m.kind === D.SHOOT || m.kind === D.BURST || m.kind === D.PASS ? [[m.from, "was"]] : [[m.from, "was"], [m.to, "was"]]; path = walked?.length > 2 ? walked : null; if (path) for (const s of path.slice(1, -1)) trail.push([s, "was"]); else if (m.mid >= 0) trail.push([m.mid, "was"]);
+  if (PATROL && !HUNT && moods.some((was, i) => (was === D.ROUND || was === D.BACK) && after(i))) hear("spotted", .5);
   for (const s of new Set(hits)) { trail = trail.filter(t => t[0] !== s); trail.push([s, "hit"]); }
   if (told) for (const t of told) if (t[3] === 1 || t[3] === 2) trail.push([t[2], "hit"]);
   if (pack) { trail = []; for (const x of pack) if (x[3] === "took") trail.push([x[2], "hit"]); }
@@ -552,11 +557,11 @@ async function commit(n) {
   const c = D.carrier(G); if (c >= 0 && c !== mineBefore && mineBefore !== m.from) hear("sparkle");
   const ready = back !== undefined && D.powerOf(G.b[back]) && !G.rest[G.b[back]] ? `Your ${nameOf(G.b[back])}'s staff is ready again` : ""; if (ready) hear("sparkle", .3);
   news = line || ready || (pack ? barks(pack) : "") || (dead ? groans(dead) : "") || (PATROL && !(HUNT && (done() || pack?.some(x => x[0] === "light"))) ? heard(moods, told, hits.length > 0 && m.kind === D.MOVE || D.THINGS.some((t, j) => t.loud && D.has(G, j) && !(hadGot >> j & 1))) : "") || idle(); keep(); const now = stage();
-  if (HUNT && !pack && m.kind === D.MOVE && D.TORCHES.includes(m.to) && D.lamp(G, G.b[m.to]) > (FLOOR().hunt.fuel ?? 0) && lamps[G.b[m.to]] < D.lamp(G, G.b[m.to])) { hear("fire-breath", .35); hear("sparkle", .35); }
+  if (HUNT && !pack && m.kind === D.MOVE && D.TORCHES.includes(m.to) && D.lamp(G, G.b[m.to]) > (FLOOR().hunt.fuel ?? 0) && lamps[G.b[m.to]] < D.lamp(G, G.b[m.to])) hear("torch-lit", .42);
   if (HUNT && !pack && m.kind === D.MOVE && D.TORCHES.includes(m.to) && D.doused(G, G.b[m.to])) toast(SAY.dead);
   if (ESCAPE) { // something was picked up, or somebody is free
     const i = D.THINGS.findIndex((_, j) => D.has(G, j) && !(hadGot >> j & 1)), t = D.THINGS[i];
-    if (t?.frees) { hear("sparkle"); toast(D.THINGS.every((_, i) => D.has(G, i)) ? SAY.freedLast : SAY.freed); wants("freed"); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); lastCard = past.length; await armedScene(QUEST); } else if (t) { hear("sparkle"); if (t.is === "shield") wants("found"); if (!due.includes("found")) toast(t.got ? t.got : t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
+    if (t?.frees) { hear("sparkle"); toast(D.THINGS.every((_, i) => D.has(G, i)) ? SAY.freedLast : SAY.freed); wants("freed"); } else if (t?.arms && QUEST.faces) { draw(); await wait(200); lastCard = past.length; await armedScene(QUEST); } else if (t) { if (["shield", "sword", "bow", "bar"].includes(t.is)) hear("gear", .42); else hear("sparkle"); if (t.is === "shield") wants("found"); if (!due.includes("found")) toast(t.got ? t.got : t.arms ? "You have your sword. Now you can attack" : t.is === "key" ? "You have the key to the Archer's cell" : t.is === "bar" ? "Now you can pry your door open" : "Your door is open, and a guard heard it"); }
   }
   if (!PATROL && now === 2 && before === 1 || !PATROL && now === 3 && before < 3) { // a new stage of the story
     draw(); const guest = [...$("men").children].find(e => G.b[e.dataset.p] === D.DRA); if (now === 3 && guest) guest.style.visibility = "hidden";
@@ -564,7 +569,7 @@ async function commit(n) {
   }
   const lit = pack?.find(x => x[0] === "light"); if (lit) await lightCame(lit);
   if (lit && parted()) { due = []; await hold(500); if (mine !== run) return; glide(0); await wait(500); await mend(); await hold(1500); if (mine !== run) return; await story("late", true); if (mine !== run) return; } // his bridge, and then he speaks. That was the level
-  if (pack?.some(x => x[0] === "men")) { draw(); look(D.men(G)[2]?.s ?? D.men(G)[0].s); hear("raise", .4); toast("Skeletons! They're coming down the path"); await wait(2100); if (mine !== run) return; seenAt = ""; }
+  if (pack?.some(x => x[0] === "men")) { draw(); look(D.men(G)[2]?.s ?? D.men(G)[0].s); hear("bones-rise", .4); toast("Skeletons! They're coming down the path"); await wait(2100); if (mine !== run) return; seenAt = ""; }
   if (dead?.some(x => x[0] === "up" && !x[2])) wants("risen");
   if (HUNT && pack && TALE?.shield && !heardOf.has("shield") && breath() && !due.length && mended(G) && !D.over(G) && D.keeper(G) && (D.keep(G) !== D.KEEP || D.cells.some(s => G.b[s] === D.WAR && far(s, D.KEEP) <= 3))) { draw(); look(D.keep(G)); ping(D.keep(G)); await wait(900); wants("shield"); }
   else if (HUNT && pack?.some(x => x[0] === "march" && x[1] === D.KEEP) && !D.over(G)) { draw(); look(D.keep(G)); ping(D.keep(G)); toast("The jailer is coming for you"); await wait(1100); } // on later plays, without the card
@@ -585,11 +590,11 @@ async function commit(n) {
 async function marched(told) {
   for (const [kind, a, b, who] of told) {
     if (kind === "step") { hear("move", .35); await slide(man(a), a, b, 250); const e = man(a); if (e) e.dataset.p = b; }
-    if (kind === "take") { look(b); const e = man(a); e?.classList.add("up"); await slide(e, a, b, 260); drop(b); if (e) e.dataset.p = b; hear("capture"); await wait(D.pulled(G, who) ? 260 : 500); }
+    if (kind === "take") { look(b); const e = man(a); e?.classList.add("up"); await slide(e, a, b, 260); drop(b); if (e) e.dataset.p = b; fell(G.b[b]); await wait(D.pulled(G, who) ? 260 : 500); }
     if (kind === "up") {
-      const old = [...$("men").querySelectorAll(".bones")].find(e => e.style.left === at(a).left && e.style.top === at(a).top), e = document.createElement("div"); e.className = "foe rises"; e.dataset.p = a; e.innerHTML = img(TURNED[b] || "ske"); Object.assign(e.style, at(a)); old?.classList.add("gone"); $("men").append(e); hear("raise", b ? .7 : .4); await wait(b ? 700 : 420);
+      const old = [...$("men").querySelectorAll(".bones")].find(e => e.style.left === at(a).left && e.style.top === at(a).top), e = document.createElement("div"); e.className = "foe rises"; e.dataset.p = a; e.innerHTML = img(TURNED[b] || "ske"); Object.assign(e.style, at(a)); old?.classList.add("gone"); $("men").append(e); hear("bones-rise", b ? .55 : .3, vary()); await wait(b ? 700 : 420);
     }
-    if (kind === "pull") { hang($("floor").querySelectorAll(".chain")[who], b); $("board").style.setProperty("--open", $("floor").querySelectorAll(".chain.on").length / 3); man(a)?.classList.add("freed"); hear("explosion", .22); hear("sparkle", .4); if (!calm) $("app").classList.add("creaks"); await wait(620); $("app").classList.remove("creaks"); }
+    if (kind === "pull") { hang($("floor").querySelectorAll(".chain")[who], b); $("board").style.setProperty("--open", $("floor").querySelectorAll(".chain.on").length / 3); man(a)?.classList.add("freed"); hear("chain", .5); if (!calm) $("app").classList.add("creaks"); await wait(620); $("app").classList.remove("creaks"); }
   }
 }
 /** What the soldiers just did, in one line. Danger comes first, and idle says that. */
@@ -605,7 +610,7 @@ async function patrol(told) {
   for (const [i, from, to, kind] of told) if (!els.has(i)) els.set(i, kind === 3 ? newcomer(i, from) : man(from));
   await Promise.all([...els].map(async ([i, el]) => { for (const [j, from, to, kind] of told) if (j === i) {
     if (kind === 0 || kind === 3) { steps = true; const l = el?.querySelector(".lamp"), d = D.near[from].indexOf(to); if (l && d >= 0 && !(d & 1) && !D.GUARDS[i].beam) l.style.cssText = lampStyle(d); await slide(el, from, to, 230); continue; }
-    if (kind === 2) await show({ kind: D.SHOOT, from, to, dir: D.near[from].findIndex((_, d) => { for (let t = D.near[from][d]; t >= 0; t = D.near[t][d]) if (t === to) return true; return false; }) }, from); else { el?.classList.add("up"); await slide(el, from, to, 230); drop(to); hear("capture"); }
+    if (kind === 2) await show({ kind: D.SHOOT, from, to, dir: D.near[from].findIndex((_, d) => { for (let t = D.near[from][d]; t >= 0; t = D.near[t][d]) if (t === to) return true; return false; }) }, from); else { el?.classList.add("up"); await slide(el, from, to, 230); drop(to); fell(G.b[to]); }
   } }));
   if (steps) hear("move", .3);
 }
@@ -624,7 +629,7 @@ async function chase(told) {
     if (kind === "wind") { $("up").hidden = $("down").hidden = true; $("say").textContent = "The wind blew out every torch"; hear("torch-out", .8); $("men").querySelectorAll("[data-thing=torch] .fire,[data-thing=torch] .fire+path").forEach(x => x.remove()); }
     if (kind === "cold") { $("men").querySelector(".torch.mine")?.remove(); hear("torch-out", .4); continue; }
     if (kind === "wind" || kind === "out" && falls) { music(0); const n = $("men").querySelector(".nightfall"); n?.classList.add("black"); n?.querySelector(".dusk")?.removeAttribute("mask"); await wait(kind === "wind" ? 1100 : 500); continue; }
-    if (kind === "spread") { for (const [list, is] of [[from, "blaze"], [to, ""]]) for (const s of list) $("men").querySelector(`[data-dry="${s}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(s, is || burnt(s)))); if (from.length) { hear("fire-breath", .3); await wait(320); } continue; }
+    if (kind === "spread") { for (const [list, is] of [[from, "blaze"], [to, ""]]) for (const s of list) $("men").querySelector(`[data-dry="${s}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(s, is || burnt(s)))); if (from.length) { hear("fire", .3); await wait(320); } continue; }
     if (kind === "cool") { for (const s of from) $("men").querySelector(`[data-dry="${s}"]`)?.replaceWith(document.createRange().createContextualFragment(dryLand(s, "ash"))); continue; } if (kind === "part" || kind === "face") continue;
     if (kind === "ring") { await quiet(); music(0); $("men").querySelector(".nightfall")?.classList.add("black"); await wait(500); continue; }
     if (kind === "men") { const e = document.createElement("div"); e.className = "foe comes"; e.dataset.p = from; e.innerHTML = img("ske") + shieldArc(4, "#c3cbe6"); Object.assign(e.style, at(from)); $("men").append(e); continue; }
@@ -642,7 +647,7 @@ async function chase(told) {
     if (kind === "light") return; if (kind === "turn") { hear("move", .4); continue; }
     if (kind === "bolt") await show({ kind: D.SHOOT, from, to, dir: 4, spares: true }, from);
     else { look(to); if (kind === "leap") dog("hound-snarl", .65); const el = man(from); if (el?.animate && !calm) { const x = (to % WIDE - from % WIDE) * 78, y = ((to / WIDE | 0) - (from / WIDE | 0)) * 78; el.classList.add("up"); if (what === "saved") { await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x * .55}% ${y * .55 - 34}%`, scale: 1.25 }], { duration: 300, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}); return; } await el.animate([{ translate: "0 0", scale: 1 }, { translate: `${x / 2}% ${y / 2 - 30}%`, scale: 1.2 }, { translate: `${x}% ${y}%`, scale: 1 }], { duration: 260, easing: "ease-in" }).finished.catch(() => {}); el.animate([{ translate: `${x}% ${y}%` }, { translate: "0 0" }], { duration: 220, easing: "ease-out" }); } }
-    if (what === "blocked") { hear("move", .9); hear("capture", .3); ping(to); await wait(260); } else { hear("capture"); drop(to); }
+    if (what === "blocked") { hear("shield-block", .45); ping(to); await wait(260); } else { if (kind === "leap") hear("hound-bite", .45); else fell(G.b[to], kind === "bolt" ? "arrow-hit" : "sword-hit"); drop(to); }
   }
   await quiet();
 }
@@ -745,7 +750,7 @@ function tap(s) {
 async function firstStep(go, next, mid) {
   const m = D.dec(go), hit = !!G.b[mid], after = D.play(D.clone(G), go); busy = true; if (PATROL) D.GUARDS.forEach((_, i) => { if (after.men[i * 6] >= 0) after.men.set(G.men.subarray(i * 6, i * 6 + 6), i * 6); }); // halfway, the guards haven't seen anything yet
   for (const u of $("floor").querySelectorAll("u")) u.remove();
-  await slide(man(sel), sel, mid, 170); if (hit) { drop(mid); hear("capture"); } else hear("move"); busy = false; step = { mid, next, stay: go, after, hit }; draw();
+  await slide(man(sel), sel, mid, 170); if (hit) { drop(mid); fell(G.b[mid]); } else hear("move"); busy = false; step = { mid, next, stay: go, after, hit }; draw();
 }
 let toasting; function toast(t) { let e = $("toast"); if (!e) { e = document.createElement("div"); e.id = "toast"; e.setAttribute("role", "status"); document.body.append(e); } e.textContent = t; e.classList.add("on"); clearTimeout(toasting); toasting = setTimeout(() => e.classList.remove("on"), Math.max(2200, t.length * 55)); }
 $("back").onclick = takeBack;

@@ -41,6 +41,15 @@ into the game. Please keep it that way:
   https://github.com/lichess-org/chess-openings
 - **To refresh it:** `bun scripts/opening-book.ts <folder with a.tsv to e.tsv>`.
 
+## Sound recordings from Kenney and OpenGameArt (CC0, public domain)
+
+- **What:** `sword-hit`, `arrow-hit`, `shield-block`, `hound-bite`, `bones-rise`, `bones-fall`,
+  `chain`, `gear`, `torch-lit`, `fire` and `spotted` in `src/quests/frame/sfx` are mixed from
+  recordings in Kenney's RPG Audio and Impact Sounds, sounds marked CC0 on OpenGameArt, and a
+  drum from the Versilian Community Sample Library.
+- **License:** CC0, so nothing is asked in return. Sources: https://kenney.nl/assets,
+  https://opengameart.org and https://github.com/sgossner/VCSL
+
 ## Instrument recordings from Versilian Studios (CC0, public domain)
 
 - **What:** the music of the signature games, in `src/assets/music/signature`, and of
