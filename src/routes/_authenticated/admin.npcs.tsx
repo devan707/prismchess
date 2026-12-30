@@ -77,7 +77,7 @@ function Who({ who, onChange }: { who: NpcDesk["npcs"][number]; onChange: () => 
       <label htmlFor={id} className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{n.name}</span>
         <span className="block text-xs text-muted-foreground">{n.job}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{who.checked < FIRST_CHECKED ? `You let ${who.checked} of the first ${FIRST_CHECKED} through` : "Posts without asking you"}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{who.checked < FIRST_CHECKED ? `${who.checked} of the first ${FIRST_CHECKED} okayed` : "Posts without asking you"}</span>
       </label>
       <Switch id={id} checked={who.on} disabled={busy} onCheckedChange={(v) => void flip(v)} aria-label={`${n.name} is on duty`} />
     </li>
@@ -117,7 +117,7 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
     <article className="prism-panel space-y-3 rounded-xl border p-3">
       <About line={line} />
       <div className="flex items-center gap-2"><Face npc={line.npc} small /><span className="text-sm font-semibold">{n.name}</span><NpcTag /></div>
-      <Textarea aria-label={`What ${n.name} says`} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+      <Textarea aria-label={`What ${n.name} says`} rows={Math.max(3, Math.ceil(line.body.length / 32) + 1)} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
       {line.liked && <Liked />}
       {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
       <div className="flex gap-2">
