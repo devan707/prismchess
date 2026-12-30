@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { playItself, playedInWords } from "../src/game/ai/self-play";
 import { standardDesign } from "../src/game/standard";
 import { boardFacts, gameFacts } from "../src/lib/npc-facts";
-import { DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
+import { againFor, staffNote, withNote, DOES, NPC_KINDS, npcFor, readCheck, readSaid, rulesFor, speak, wrongWith, type About } from "../src/lib/npc-voice";
 import { ABOUT_NPCS, isNpc, NPCS, npcByUsername, npcOf } from "../src/lib/npcs";
 import { isReservedUsername } from "../src/lib/legal";
 
@@ -105,6 +105,16 @@ test("they learn from what the staff changed", () => {
   const rules = rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "B" }, { wrote: "C", became: null }]);
   expect(rules).toContain('You wrote "A". It became "B".');
   expect(rules).toContain('You wrote "C". It was thrown away.');
+});
+test("what the staff say about one is kept, and goes for all that come after", () => {
+  const why = withNote(withNote("The odd part was the Pawn.", "Too long"), "Don't explain\n the joke");
+  expect(staffNote("The odd part was the Pawn.")).toBeNull();
+  expect(staffNote(why)).toBe("Too long / Don't explain the joke");
+  expect(withNote("", "x".repeat(900)).length).toBe(600);
+  const rules = rulesFor(npcOf("jester"), "game", [{ wrote: "A", became: "A", note: "Funnier" }, { wrote: "C", became: null, note: "Too mean" }]);
+  expect(rules).toContain('You wrote "A". It went out. They said: "Funnier"');
+  expect(rules).toContain('It was thrown away. They said: "Too mean"');
+  expect(againFor("A", "Shorter")).toContain('says: "Shorter"');
 });
 test("the Blacksmith knows the prices as they are", () => {
   expect(rulesFor(npcOf("blacksmith"), "support")).toContain("fills back up every day");

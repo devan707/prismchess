@@ -7,7 +7,7 @@ import type { Line } from "@/game/sentences";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
 import type { BoardPost } from "@/lib/board-post";
-import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, readClarity, speak, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
+import { ALREADY, alreadyAsk, alreadyDoes, alreadyLine, clarifyAsk, clarifyRules, DOES, ON_THE_LIST, PASSED_ON, againFor, promptFor, readClarity, readSaid, rulesFor, speak, staffNote, withNote, wishWith, wrongInUpdate, wrongWith, type About, type Lesson, type NpcKind, type NpcPost, type NpcTalk, type Talk, type Think } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
 import { withinLimit } from "@/lib/rate-limit.server";
 import { blankEmails } from "@/lib/support-words";
@@ -142,7 +142,7 @@ async function find(npc: Npc, kind: NpcKind): Promise<Found[]> {
   // Only what a player with an account asked. Bugs, accounts and copied work go to a person.
   const { data } = await db.from("support_messages").select("id, user_id, message, support_answers(id)").eq("status", "open").in("topic", ["idea", "other", "feedback"])
     .not("user_id", "is", null).not("user_id", "in", others).is("reply_key_hash", null).gte("created_at", since).lte("created_at", until).order("created_at").limit(30);
-  return (data ?? []).filter((m) => !m.support_answers.length).map((m) => ({ kind, target: m.id, player: m.user_id, about: async () => ({ kind, wrote: text(m.message) }) }));
+  return (data ?? []).filter((m) => !m.support_answers.length).map((m) => ({ kind, target: m.id, player: m.user_id, about: async () => ({ kind, wrote: text(m.message), facts: await (await import("@/lib/support-about.server")).aboutInWords(m.id) }) }));
 }
 
 // ── Private messages ──────────────────────────────────────────────────────
@@ -249,12 +249,16 @@ async function ask(model: string, system: string, prompt: string, words: number,
 
 /** What this one said lately, and what the staff made of it. */
 async function memoryOf(npc: Npc): Promise<{ past: string[]; lessons: Lesson[] }> {
-  const { data } = await db.from("npc_replies").select("draft, body, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
-    .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false }).limit(60);
-  const rows = (data ?? []) as Pick<NpcRow, "draft" | "body" | "status" | "decided_by">[];
+  const said = () => db.from("npc_replies").select("id, draft, body, why, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
+    .neq("draft", "").neq("kind", "update").order("created_at", { ascending: false });
+  // What the staff said about one stays, however long ago it was.
+  const [{ data }, { data: told }] = await Promise.all([said().limit(60), said().like("why", "Staff: %").limit(20)]);
+  type Row = Pick<NpcRow, "id" | "draft" | "body" | "why" | "status" | "decided_by">;
+  const rows = (data ?? []) as Row[], noted = (told ?? []) as Row[];
+  const changed = rows.filter((r) => r.decided_by && (r.status === "dropped" || r.body !== r.draft) && !noted.some((n) => n.id === r.id)).slice(0, 10);
   return {
     past: rows.filter((r) => r.status !== "dropped").slice(0, 12).map((r) => r.body),
-    lessons: rows.filter((r) => r.decided_by && (r.status === "dropped" || r.body !== r.draft)).slice(0, 10).map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body })),
+    lessons: [...noted, ...changed].map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body, note: staffNote(r.why) ?? undefined })),
   };
 }
 
@@ -332,6 +336,31 @@ async function write(npc: Npc, { kind, target, player, round = 0, about }: Found
     await db.from("npc_replies").delete().eq("id", row.id);
     throw e;
   }
+}
+
+/** The staff said what's wrong with one that waits, so it's written again. They read it before it goes out,
+ *  so nothing checks it here but what could hurt somebody. */
+export async function sayAgain(id: string, note: string): Promise<string> {
+  const { data } = await db.from("npc_replies").select("*").eq("id", id).eq("status", "waiting").maybeSingle();
+  const row = data as NpcRow | null, npc = row && npcById(row.npc_id);
+  if (!row || !npc) throw new Error("That one isn't waiting anymore.");
+  if (row.kind === "update" || row.options) throw new Error("This one can't be written again. Change the words yourself.");
+  const kind = row.kind as NpcTalk;
+  // What it's about, read again where that's quick. The Wizard doesn't try a wish twice.
+  let about: About = { kind, wrote: "", facts: "What you wrote before was checked, so its facts are right. Use only those." };
+  if (kind !== "request" && kind !== "message") {
+    const it = await find(npc, kind).then((all) => all.find((f) => f.target === row.target_id)?.about()).catch(() => null);
+    if (it && typeof it === "object" && "wrote" in it) about = it;
+  }
+  const { past, lessons } = await memoryOf(npc);
+  const asked = [promptFor(about, past.filter((p) => p !== row.body)), againFor(row.body, note)].join("\n\n");
+  for (let turn = 0; turn < 2; turn++) {
+    const say = readSaid(await ask(HE, rulesFor(npc, kind, lessons), asked, 600, 0.9))?.say;
+    if (!say || say === row.body || wrongWith(say, kind, [], true)) continue;
+    must(await db.from("npc_replies").update({ body: say, why: withNote(row.why, note) }).eq("id", id).eq("status", "waiting"));
+    return say;
+  }
+  throw new Error(`${npc.name} has nothing better. Write it yourself, or throw it away.`);
 }
 
 /** When the next one goes out: a while from now, and well after the last one. Nobody types two answers at once. */

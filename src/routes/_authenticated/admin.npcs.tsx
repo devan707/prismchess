@@ -7,11 +7,13 @@ import { AppShell } from "@/components/shell/AppShell";
 import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { NpcPost } from "@/lib/npc-voice";
 import { FIRST_CHECKED, npcOf, type NpcKey } from "@/lib/npcs";
-import { decideNpc, holdNpc, putBackGateHold, readNpcDesk, switchNpc, type GateLine, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
+import { decideNpc, holdNpc, noteNpc, putBackGateHold, readNpcDesk, retryNpc, switchNpc, type GateLine, type NpcDesk, type NpcLine } from "@/lib/npcs.functions";
 import { markLinkRead } from "@/lib/notifications.functions";
 import { when } from "@/lib/when";
 
@@ -46,7 +48,7 @@ function NpcsPage() {
         <section aria-labelledby="waiting">
           <h2 id="waiting" className="title-section mb-3">Waiting for you</h2>
           {desk.waiting.length
-            ? <ul className="space-y-3">{desk.waiting.map((l) => <li key={l.id}><Waiting line={l} onDone={load} /></li>)}</ul>
+            ? <ul className="space-y-3">{desk.waiting.map((l) => <li key={`${l.id}:${l.body}`}><Waiting line={l} onDone={load} /></li>)}</ul>
             : <EmptyState art="games" title="Nothing to check" line={desk.npcs.some((n) => n.on) ? "You get a notice when one of them wants to say something." : "They're all off duty."} />}
         </section>
         <section aria-labelledby="gate">
@@ -160,17 +162,29 @@ const Liked = () => <p className="inline-flex items-center gap-1 text-xs font-me
 
 function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown> }) {
   const [text, setText] = useState(line.body);
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const n = npcOf(line.npc);
+  const n = npcOf(line.npc), noteId = `note-${line.id}`;
+  const again = async () => {
+    setBusy(true);
+    try {
+      await retryNpc({ data: { id: line.id, note } });
+      toast.success("Here's another try");
+      await onDone();
+    } catch (e) { problem(e); }
+    setBusy(false);
+  };
   const decide = async (post: boolean) => {
     setBusy(true);
     try {
-      const { out } = await decideNpc({ data: { id: line.id, body: text, post } });
+      const { out } = await decideNpc({ data: { id: line.id, body: text, post, note: note.trim() || undefined } });
       toast.success(out ? `It goes out around ${clock(out)}` : "Thrown away");
       await onDone();
     } catch (e) { problem(e); }
     setBusy(false);
   };
+  // A fixed question or an update isn't written by the AI, so it has no second try.
+  const rewrites = !line.options && line.kind !== "update";
   return (
     <article className="prism-panel space-y-3 rounded-xl border p-3">
       <About line={line} />
@@ -179,11 +193,43 @@ function Waiting({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknow
       {line.options && <Answers line={line} />}
       {line.liked && <Liked />}
       {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
+      {line.note && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">You said: {line.note}</p>}
+      <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (rewrites && note.trim().length > 1) void again(); }}>
+        <Label htmlFor={noteId}>Tell the {n.name.split(" ").at(-1)} what to do differently</Label>
+        <div className="flex gap-2">
+          <Input id={noteId} className="h-11 min-w-0 flex-1" maxLength={300} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} placeholder="Shorter. Less mean." />
+          {rewrites && <Button type="submit" variant="outline" className="h-11" disabled={busy || note.trim().length < 2}>{busy ? "Writing…" : "Try again"}</Button>}
+        </div>
+        <p className="text-xs text-muted-foreground">It counts for everything written after this too.</p>
+      </form>
       <div className="flex gap-2">
         <Button disabled={busy || !text.trim()} onClick={() => decide(true)}>{text.trim() === line.body ? "Post it" : "Post your version"}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => decide(false)}>Throw it away</Button>
       </div>
     </article>
+  );
+}
+
+/** For one that's decided already: what to do differently from now on. */
+function Remember({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown> }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await noteNpc({ data: { id: line.id, note } });
+      toast.success(`${npcOf(line.npc).name} will remember that`);
+      setNote("");
+      await onDone();
+    } catch (err) { problem(err); }
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={save} className="flex gap-2">
+      <Input aria-label="What to do differently next time" className="h-11 min-w-0 flex-1" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Next time, do this differently" />
+      <Button type="submit" variant="outline" className="h-11" disabled={busy || note.trim().length < 2}>Save</Button>
+    </form>
   );
 }
 
@@ -208,6 +254,8 @@ function Before({ line, onDone }: { line: NpcLine; onDone: () => Promise<unknown
         {line.options && <Answers line={line} />}
         {line.liked && <Liked />}
         {line.why && <p className="text-xs text-muted-foreground">Why: {line.why}</p>}
+        {line.note && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">You said: {line.note}</p>}
+        {line.body && line.kind !== "update" && <Remember line={line} onDone={onDone} />}
         {line.status === "ready" && <Button variant="outline" onClick={hold}>Hold it back</Button>}
       </div>
     </details>

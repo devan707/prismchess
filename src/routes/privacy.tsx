@@ -101,8 +101,8 @@ function PrivacyPage() {
             shows in the community feed only if you tick that.
           </li>
           <li>
-            <strong>Support messages:</strong> what you write in the support form, and the
-            email address you give if you want a reply. If you write without an account, your
+            <strong>Support messages:</strong> what you write in the support form, a copy of
+            the game or piece you pick there, and the email address you give if you want a reply. If you write without an account, your
             device keeps a random key, so only that device can show you the answer.
           </li>
           <li>

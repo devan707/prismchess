@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { Body, Title } from "@/lib/forum.functions";
+import { MOST_DESIGN, aboutLines, type SupportAbout } from "@/lib/support-about";
 import { blankEmails, canGoPublic } from "@/lib/support-words";
 
 export const SUPPORT_TOPICS = [
@@ -23,6 +24,14 @@ const SupportInput = z.object({
   website: z.string().max(200).optional(),
   /** Someone without an account can be shown the answer on their device, if it can keep a key. */
   keep: z.boolean().optional(),
+  /** The game and the piece it's about. */
+  tags: z.object({
+    game: z.object({
+      id: z.string().max(120).regex(/^\w+:/), name: z.string().trim().max(120),
+      design: z.record(z.string(), z.unknown()).refine((d) => JSON.stringify(d).length <= MOST_DESIGN).optional().catch(undefined),
+    }).optional(),
+    piece: z.string().uuid().optional(),
+  }).optional(),
   /** How long the form was open. Bots send at once. */
   openMs: z.number().int().nonnegative(),
 });
@@ -57,7 +66,17 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
     }).select("id").single();
     if (error) throw new Error("Couldn't send that. Please try again.");
 
-    // The message is saved. A failed notice must never look like a lost message.
+    // The message is saved. Nothing after this may look like a lost message.
+    let about: SupportAbout | null = null;
+    if (data.tags) {
+      try {
+        const { findAbout, keepAbout } = await import("./support-about.server");
+        about = await findAbout(data.tags, userId);
+        if (about) await keepAbout(row.id, about);
+      } catch (e) {
+        console.warn("[support] the game or piece wasn't kept:", (e as Error).message);
+      }
+    }
     try {
       const { notifyAdmins } = await import("./notify-admins.server");
       const label = topicLabel(data.topic);
@@ -73,7 +92,7 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
         link: "/admin/reports?tab=support",
         about: row.id,
         email: {
-          details: [`From: ${from}`],
+          details: [`From: ${from}`, ...(about ? aboutLines(about, "https://prismchess.app") : [])],
           replyTo: replyEmail ?? undefined,
           noReplyHint: key || userId
             ? "They left no email. You can answer them in the game."
@@ -200,11 +219,26 @@ export const adminListSupportMessages = createServerFn({ method: "GET" })
       ? await context.supabase.from("profiles").select("id, username").in("id", ids)
       : { data: [] };
     const names = new Map((profs ?? []).map((p) => [p.id, p.username]));
+    // Only for who can see the messages at all.
+    const tagged = data?.length ? await (await import("./support-about.server")).withAbout().catch(() => new Set<string>()) : new Set<string>();
     return (data ?? []).map(({ reply_key_hash, ...r }) => ({
       ...r,
       username: r.user_id ? (names.get(r.user_id) ?? null) : null,
       reach: reachOf({ ...r, reply_key_hash }),
+      /** A game or a piece came with it. */
+      tagged: tagged.has(r.id),
     }));
+  });
+
+/** The game and piece that came with a message. */
+export const adminReadSupportAbout = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    // The database shows these rows to admins only.
+    const { data: row } = await context.supabase.from("support_messages").select("id").eq("id", data.id).maybeSingle();
+    if (!row) throw new Error("Not allowed.");
+    return (await (await import("./support-about.server")).readAbout(data.id)) as never as SupportAbout | null;
   });
 
 /** Staff answer someone who wrote. An account gets a message and a bell notice, like the

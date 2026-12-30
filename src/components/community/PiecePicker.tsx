@@ -13,8 +13,8 @@ import { piecePost } from "@/lib/post";
 
 type Mine = Awaited<ReturnType<typeof listMyPieces>>[number];
 
-/** One of their own pieces that everyone can open. */
-export function PiecePicker({ onPick, onClose }: { onPick: (card: SharedCard) => void; onClose: () => void }) {
+/** One of their own pieces that everyone can open. `all`: also the ones only they can see. */
+export function PiecePicker({ all, onPick, onClose }: { all?: boolean; onPick: (card: SharedCard) => void; onClose: () => void }) {
   useBackCloses(true, onClose);
   const list = useServerFn(listMyPieces);
   const [pieces, setPieces] = useState<Mine[] | "failed" | null>(null);
@@ -23,13 +23,13 @@ export function PiecePicker({ onPick, onClose }: { onPick: (card: SharedCard) =>
     list().then((p) => { if (alive) setPieces(p); }).catch(() => { if (alive) setPieces("failed"); });
     return () => { alive = false; };
   }, [list]);
-  const shared = Array.isArray(pieces) ? pieces.filter((p) => p.visibility === "public") : [];
+  const shared = Array.isArray(pieces) ? pieces.filter((p) => all || p.visibility === "public") : [];
   return (
-    <FullScreen title="Pick a piece" line="Pieces you made and shared with everyone." onClose={onClose} narrow>
+    <FullScreen title="Pick a piece" line={all ? "All the pieces you made." : "Pieces you made and shared with everyone."} onClose={onClose} narrow>
       {pieces === null ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
         : pieces === "failed" ? <EmptyState art="offline" title="Couldn't load your pieces" line="Check your connection, then try again." />
         : shared.length === 0 ? (
-          <EmptyState art="nothing" title={pieces.length ? "None of your pieces is shared yet" : "No pieces yet"} line={pieces.length ? "Share one with everyone, then it can go in a post." : "Make one and share it, then it can go in a post."}>
+          <EmptyState art="nothing" title={pieces.length ? "None of your pieces is shared yet" : "No pieces yet"} line={all ? "The ones you make show here." : pieces.length ? "Share one with everyone, then it can go in a post." : "Make one and share it, then it can go in a post."}>
             <Button asChild variant="outline"><Link to="/create">Go to Create</Link></Button>
           </EmptyState>
         ) : (

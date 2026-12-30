@@ -15,7 +15,7 @@ import { NewGames } from "@/components/home/NewGames";
 import { Row, Section } from "@/components/home/Section";
 import { YourGames } from "@/components/home/YourGames";
 import { Play } from "@/components/icons";
-import { FirstPieceCard } from "@/components/learn/FirstPieceCard";
+import { WizardCard } from "@/components/home/WizardCard";
 import { menuPicture } from "@/components/menuPicture";
 import { ChallengeButton } from "@/components/multiplayer/ChallengeButton";
 import { InviteButton } from "@/components/multiplayer/InviteButton";
@@ -152,8 +152,8 @@ function Home() {
             // Holds the place, so nothing jumps under a thumb when the games arrive.
             ? <div role="status" aria-label="Loading your games" className="prism-panel h-28 animate-pulse rounded-xl border motion-reduce:animate-none" />
             : <YourGames matches={matches} recent={here.recent} signedIn={account === "player"} />}
-          {/* Get started has the same lessons in it. */}
-          {newHere && !stepsShown && <FirstPieceCard />}
+          {/* Get started has making a piece in it already. */}
+          {newHere && !stepsShown && <WizardCard />}
           {weekly}
           {players}
           {spotlight}
@@ -178,7 +178,7 @@ function Home() {
             </div>
             <PlayButton />
             <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-center"><HeroClip /></div>
-            <div className="empty:hidden"><FirstPieceCard /></div>
+            <div className="empty:hidden"><WizardCard /></div>
             <div className="lg:col-span-2 lg:row-start-4"><Doors /></div>
           </div>
           {weekly}

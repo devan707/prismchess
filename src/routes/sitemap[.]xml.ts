@@ -4,7 +4,7 @@ import { STANDARD_ID } from "@/game/standard";
 import { SITE_ORIGIN } from "@/lib/share";
 import { sitemap } from "@/lib/sitemap";
 
-const PAGES = ["/", "/chess", "/lobby", "/create", "/pieces/new", "/make", "/learn", "/discover", "/pieces", "/variants", "/forum", "/help", "/about"];
+const PAGES = ["/", "/chess", "/lobby", "/create", "/pieces/new", "/make", "/discover", "/pieces", "/variants", "/forum", "/help", "/about"];
 
 /** Every page a visitor can open, for search engines: ours, and what players shared with everyone. */
 export const Route = createFileRoute("/sitemap.xml")({
