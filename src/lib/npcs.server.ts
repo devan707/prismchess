@@ -170,7 +170,7 @@ async function passOn(npc: Npc, messageId: string, playerId: string, why: string
   const { bellAboutMessage } = await import("@/lib/player-message.server");
   await bellAboutMessage(playerId, m.thread_id as string, npc.name).catch((e) => console.warn("[npcs] bell:", (e as Error).message));
   const { notifyAdmins } = await import("@/lib/notify-admins.server");
-  await notifyAdmins({ kind: "npc_person", title: `${npc.name} passed a private message on to you`, body: String(m.body).slice(0, 300), link: "/admin/reports?tab=support" })
+  await notifyAdmins({ kind: "npc_person", title: `${npc.name} passed a private message on to you`, body: String(m.body).slice(0, 300), link: "/admin/reports?tab=support", about: ticket!.id as string })
     .catch((e) => console.warn("[npcs] notice:", (e as Error).message));
 }
 
@@ -393,7 +393,7 @@ export async function askForPerson(rowId: string, playerId: string): Promise<boo
   await db.from(request ? "piece_ability_requests" : "support_messages").update(request ? { status: "pending", admin_note: null } : { status: "open" }).eq("id", row.target_id);
   const { notifyAdmins } = await import("@/lib/notify-admins.server");
   await notifyAdmins({
-    kind: "npc_person", title: "A player wants a person to answer", body: `${npcById(row.npc_id)?.name} said: ${row.body}`, link: `/admin/reports?tab=${request ? "abilities" : "support"}`,
+    kind: "npc_person", title: "A player wants a person to answer", body: `${npcById(row.npc_id)?.name} said: ${row.body}`, link: `/admin/reports?tab=${request ? "abilities" : "support"}`, about: row.target_id,
   }).catch((e) => console.warn("[npcs] notice:", (e as Error).message));
   return true;
 }

@@ -756,9 +756,11 @@ export const submitReport = createServerFn({ method: "POST" })
       const { data: line } = await context.supabase.from("match_chat_messages").select("body").eq("id", data.targetId).maybeSingle();
       if (line) reason = `${reason.slice(0, 280)}\nThe message: "${line.body.slice(0, 190)}"`;
     }
+    // Its id is made here, since a player can't read reports back.
+    const reportId = crypto.randomUUID();
     const { error } = await context.supabase
       .from("reports")
-      .insert({ reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason });
+      .insert({ id: reportId, reporter_id: context.userId, target_type: data.targetType, target_id: data.targetId, reason });
     // Once is enough. A second one from the same player changes nothing.
     if (error?.code === "23505") return { ok: true };
     if (error) throw new Error(error.message);
@@ -773,6 +775,7 @@ export const submitReport = createServerFn({ method: "POST" })
         title: `New report about a ${data.targetType.replace("_", " ")}`,
         body: reason,
         link: "/admin/reports",
+        about: reportId,
       });
     } catch (e) {
       console.warn("[report] admin notice failed:", (e as Error).message);
