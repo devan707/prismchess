@@ -241,7 +241,7 @@ export function useSomethingNew({ piece, guest, setChest, onGate, onAdd, onLook 
   return {
     send, open, afterSave, setText,
     box: (
-      <div id="something-new" className="scroll-mb-28 space-y-2 lg:scroll-mb-8">
+      <div id="something-new" className="scroll-mb-28 space-y-2 lg:scroll-mb-24">
         {state.at === "box" ? <Label htmlFor="piece-wish">Ask for something new</Label> : <p className="text-sm font-medium">Ask for something new</p>}
         {inside}
       </div>

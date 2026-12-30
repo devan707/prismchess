@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Line } from "@/game/sentences";
 import type { Spell } from "@/game/wish";
-import { onlyLooks, sameLines, whatsNew } from "@/lib/something-new";
+import { onlyLooks, sameLines, theVeryThing, whatsNew } from "@/lib/something-new";
 import { wishSent } from "@/lib/wish-sent";
 
 const queen: Line = { k: "own", v: { does: "both", far: "2", dir: "all", jump: "no", when: "any" } } as Line;
@@ -40,4 +40,12 @@ test("an idea we asked about, and got no answer to, is known by what we understo
   expect(wishSent("freezes", { wish: "freezes", asking: { q: "For how long?" }, made })).toMatchObject({ unsaid: "freezes" });
   // Answered, or never asked.
   expect(wishSent("freezes", { wish: "freezes", made })).not.toHaveProperty("unsaid");
+});
+
+test("when the very thing can't be done, nothing else is offered as a part of it", () => {
+  expect(theVeryThing("Take it", "it goes invisible", "Take it")).toBe(true);
+  expect(theVeryThing("It goes invisible.", "it goes invisible")).toBe(true);
+  // A real part: the rest of it can be made.
+  expect(theVeryThing("dance", "explode and dance")).toBe(false);
+  expect(theVeryThing("vanishing", "it vanishes and hits everybody", "For one turn")).toBe(false);
 });
