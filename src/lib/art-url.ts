@@ -26,7 +26,7 @@ export function artUrlForPath(path: string): string {
 
 /** The picture of a piece for Black, when it has one of its own. Its name says so, for whoever stands in for it. */
 export const BLACK_ART = "piece-black";
-export const isBlackArt = (path: string) => path.includes(`/${BLACK_ART}-`);
+export const isBlackArt = (path: string) => /\/(piece|look)-black-/.test(path);
 
 /** A look that points at a picture that isn't ours. */
 const strayLook = (look: PieceLook | undefined): boolean =>

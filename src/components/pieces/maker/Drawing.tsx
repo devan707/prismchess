@@ -83,11 +83,13 @@ function Looks({ look, onChange }: { look: DrawingLook; onChange: (look: Drawing
 }
 
 /** The first thing on "Pick a look": say what it looks like, get two pictures, and take one into the editor. */
-export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
+export function Drawing({ words, about, fresh, made, onMade, piece, busy, onBusy, chest, onChest, onDone, onAccount }: {
   /** What the player asked the Wizard to draw, or nothing yet. */
   words: string;
   /** The piece itself. He has to know what "it" is. */
   about: { name: string; wish?: string };
+  /** It has a look already and gets another one, so they say what. */
+  fresh?: boolean;
   /** The pictures he made last. The page keeps them, so closing this doesn't lose what was paid for. */
   made: string[];
   onMade: (pictures: string[]) => void;
@@ -103,7 +105,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
   onAccount: (text: string) => void;
 }) {
   const draw = useServerFn(drawPiece), black = useServerFn(drawBlack), before = useServerFn(beforeDrawing), change = useServerFn(changeDrawing);
-  const [text, setText] = useState(words || about.name.trim());
+  const [text, setText] = useState(words || (fresh ? "" : about.name.trim()));
   const [look, setLook] = useState<DrawingLook>(FIRST_LOOK);
   /** The one they tapped. With a Black one it goes by that, because a White one can have two of those. */
   const [mine, setMine] = useState<string | null>(null);
@@ -189,7 +191,7 @@ export function Drawing({ words, about, made, onMade, piece, busy, onBusy, chest
         <img src={choices.length ? faceUrl : cardUrl} alt="The Wizard" className={choices.length ? "h-11 w-11 shrink-0 rounded-full bg-piece-tile object-contain p-0.5" : "h-[4.5rem] w-[4.5rem] shrink-0 rounded-lg"} />
         <div>
           <h2 className="font-display text-xl font-bold leading-tight">{busy ? "He's drawing" : choices.length ? (choices.length > 1 ? "Which one do you like?" : "Do you like it?") : "The Wizard draws it"}</h2>
-          <p className="mt-0.5 text-[0.95rem] leading-snug text-muted-foreground">{busy ? "Give him a moment." : choices.length ? "Tap a picture." : look.colors === "sides" ? `You get two in White. Black to match takes ${SHARDS.drawing} more.` : `You get two pictures of your ${called || "piece"}.`}</p>
+          <p className="mt-0.5 text-[0.95rem] leading-snug text-muted-foreground">{busy ? "Give him a moment." : choices.length ? "Tap a picture." : look.colors === "sides" ? `You get two in White. Black to match takes ${SHARDS.drawing} more.` : fresh ? "Say what it should be. You get two pictures." : `You get two pictures of your ${called || "piece"}.`}</p>
         </div>
       </div>
       {busy && (

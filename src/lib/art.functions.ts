@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { PieceDef } from "@/game/types";
-import { artPathFromUrl, artUrlForPath, BLACK_ART, isBlackArt } from "@/lib/art-url";
+import { artPathFromUrl, artUrlForPath, isBlackArt } from "@/lib/art-url";
 import { POST_PICTURE_SIZE } from "@/lib/post-media";
 import { playerNote, staffLine, type Answer } from "@/lib/picture-verdict";
 import { helpNotNow, SHARDS } from "@/lib/shards";
@@ -77,7 +77,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     const file = input.get("file");
     if (!(file instanceof File)) throw new Error("No picture was sent.");
     // The same piece for Black, when it has a picture of its own.
-    const black = meta.kind === "piece" ? input.get("black") : null;
+    const black = meta.kind === "piece" || meta.kind === "look" ? input.get("black") : null;
     // The price of a drawing holds its check already.
     return { ...meta, files: [file, ...(black instanceof File ? [black] : [])], drawn: input.get("drawn") === "1" };
   })
@@ -146,7 +146,7 @@ export const uploadArt = createServerFn({ method: "POST" })
     const { checkAndSettle, checkIsDue, showCover } = await import("@/lib/picture-review.server");
     const rows: { id: string; path: string; bytes: Uint8Array }[] = [];
     for (const [side, img] of imgs.entries()) {
-      const path = `${userId}/${side ? BLACK_ART : data.kind}-${crypto.randomUUID()}.${img.ext}`;
+      const path = `${userId}/${side ? `${data.kind}-black` : data.kind}-${crypto.randomUUID()}.${img.ext}`;
       const { error: upErr } = await db.storage.from(ART_BUCKET).upload(path, img.bytes, { contentType: img.type, upsert: false });
       const { data: row, error } = upErr ? { data: null, error: upErr } : await (await artTable()).insert({
         owner_id: userId, kind: data.kind, target_id: targetId, path, status: mod ? "approved" : "pending", bytes: img.bytes.length,
@@ -314,7 +314,7 @@ export const listArtForReview = createServerFn({ method: "GET" })
       const owner = who ? who.display_name ?? who.username : "a deleted player";
       return {
         id: r.id, kind: r.kind, status: r.status, created_at: r.created_at, url: artUrlForPath(r.path), owner,
-        name: r.kind === "piece" ? `${piece?.name ?? "A deleted piece"}${isBlackArt(r.path) ? " (Black)" : ""}` : r.kind === "cover" ? game?.name ?? "A deleted game" : r.kind === "look" ? "A piece in one of their games" : r.kind === "post" ? topic?.title ?? "A post that isn't there" : owner,
+        name: r.kind === "piece" ? `${piece?.name ?? "A deleted piece"}${isBlackArt(r.path) ? " (Black)" : ""}` : r.kind === "cover" ? game?.name ?? "A deleted game" : r.kind === "look" ? `A piece in one of their games${isBlackArt(r.path) ? " (Black)" : ""}` : r.kind === "post" ? topic?.title ?? "A post that isn't there" : owner,
         link: r.kind === "piece" ? (piece?.visibility === "public" ? `/pieces/${piece.slug}` : null) : r.kind === "cover" && game ? `/g/${game.slug}` : topic ? `/forum/${topic.id}` : null,
         reports: (reports.data ?? []).filter((x) => x.target_type === r.kind && x.target_id === r.target_id).map((x) => x.reason),
         check: staffLine({ answer: r.verdict as Answer | null, kind: r.verdict_kind, reason: r.verdict_reason, again: !!r.next_check_at }),
