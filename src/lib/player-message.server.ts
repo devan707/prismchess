@@ -49,7 +49,7 @@ async function emailChoices(playerId: string) {
 /** Emails an answer from staff, word for word. The player has it in the game
  *  either way, so this never throws. `leftAddress` is one they gave for the answer. */
 export async function emailAnswer(
-  answer: { subject: string; body: string; threadId?: string | null },
+  answer: { subject: string; body: string; threadId?: string | null; /** Where to answer it, when that isn't a conversation. */ path?: string },
   playerId: string | null,
   leftAddress?: string | null,
 ): Promise<Emailed> {
@@ -63,7 +63,7 @@ export async function emailAnswer(
       to,
       subject: answer.subject,
       text: answer.body +
-        `\n\nYou can write back here: ${APP_URL}${answer.threadId ? `/messages/${answer.threadId}` : "/help"}` +
+        `\n\nYou can write back here: ${APP_URL}${answer.path ?? (answer.threadId ? `/messages/${answer.threadId}` : "/help")}` +
         (playerId && !leftAddress ? stopLine("stop-answers", playerId) : ""),
     });
     return "sent";

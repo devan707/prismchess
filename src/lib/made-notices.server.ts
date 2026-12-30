@@ -1,6 +1,7 @@
 // Server-only. Bell notices for what players do with each other's games and pieces.
 // None of these may fail the comment, like or game they are about.
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import { npcById } from "@/lib/npcs";
 import { pageOf, type Post } from "@/lib/post";
 import { WHY, type Why } from "@/lib/rating";
 import { whoToTell } from "@/lib/who-to-tell";
@@ -8,6 +9,8 @@ import { whoToTell } from "@/lib/who-to-tell";
 const DAY = 86_400_000;
 
 async function nameOf(userId: string): Promise<string> {
+  const npc = npcById(userId);
+  if (npc) return `${npc.name} (NPC)`;
   const { data } = await db.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
   return data?.display_name || data?.username || "A player";
 }

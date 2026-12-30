@@ -1,0 +1,296 @@
+// Server-only. What the NPCs do on their own: look for something new, write an answer, and post it
+// once its time has come. One small step each round, so it never slows the game down.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Design, PieceDef } from "@/game/types";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { askAi, HE, LOOKS } from "@/lib/ask-ai.server";
+import type { BoardPost } from "@/lib/board-post";
+import { DOES, speak, wrongWith, type About, type Lesson, type NpcKind, type Think } from "@/lib/npc-voice";
+import { FIRST_CHECKED, NPCS, npcById, type Npc } from "@/lib/npcs";
+import { withinLimit } from "@/lib/rate-limit.server";
+import { blankEmails } from "@/lib/support-words";
+
+// The generated types don't know these two tables.
+const db = supabaseAdmin as unknown as SupabaseClient;
+
+const MINUTE = 60_000, DAY = 86_400_000;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const between = (a: number, b: number) => (a + Math.random() * (b - a)) * MINUTE;
+
+/** Anything older is left alone, so switching one on doesn't answer last month's posts. */
+const NEWS = 3 * DAY;
+/** Players and staff go first. */
+const LET_OTHERS_FIRST = 10 * MINUTE;
+/** One that waits for the staff doesn't write on and on. */
+const MOST_WAITING = 5;
+/** What one of them says in a day. */
+const A_DAY: Record<Npc["key"], number> = { jester: 4, blacksmith: 8, gatekeeper: 8 };
+/** What all of them may ask the AI in a day. */
+const ASKS_A_DAY = 80;
+/** Two of their posts are never closer together than this, in minutes. */
+const APART: [number, number] = [25, 80];
+
+export interface NpcRow {
+  id: string; npc_id: string; kind: NpcKind; target_id: string; player_id: string | null; draft: string; body: string; liked: boolean; why: string;
+  status: "waiting" | "ready" | "posted" | "dropped" | "left"; post_after: string | null; decided_by: string | null; decided_at: string | null; posted_at: string | null; asked_person_at: string | null; created_at: string;
+}
+interface Found { kind: NpcKind; target: string; player: string; about: () => Promise<About | string> }
+
+/** Called every few minutes. Posts one that's due, or looks for one thing to answer. */
+export async function npcRound(): Promise<void> {
+  const { data: on } = await db.from("npcs").select("id").eq("on_duty", true);
+  const working = NPCS.filter((n) => on?.some((o) => o.id === n.id));
+  if (!working.length) return;
+  if (await postDue(working)) return;
+  if (!process.env.LOVABLE_API_KEY || !(await withinLimit("npc:look", 1, 10 * 60))) return;
+  // Another one goes first each time.
+  const first = Math.floor(Date.now() / (10 * MINUTE)) % working.length;
+  for (const npc of [...working.slice(first), ...working.slice(0, first)]) if (await lookAround(npc)) return;
+}
+
+// ── Looking ───────────────────────────────────────────────────────────────
+
+/** Everybody who isn't a player: the staff, and the NPCs themselves. */
+async function notPlayers(): Promise<string[]> {
+  const { data } = await db.from("user_roles").select("user_id").in("role", ["admin", "moderator"]);
+  return [...new Set([...(data ?? []).map((r) => r.user_id as string), ...NPCS.map((n) => n.id)])];
+}
+const list = (ids: string[]) => `(${ids.join(",")})`;
+
+async function find(npc: Npc, kind: NpcKind): Promise<Found[]> {
+  const others = list(await notPlayers()), since = ago(NEWS), until = ago(LET_OTHERS_FIRST);
+  const text = (...parts: (string | null | undefined)[]) => blankEmails(parts.filter(Boolean).join("\n")).slice(0, 3000);
+  if (kind === "topic") {
+    const { data } = await db.from("forum_topics").select("id, author_id, title, body, shared_position, shared_design_name").is("category", null).eq("is_hidden", false)
+      .not("author_id", "in", others).gte("created_at", since).lte("created_at", until).lt("reply_count", 4).order("created_at").limit(30);
+    return (data ?? []).map((t) => ({
+      kind, target: t.id, player: t.author_id, about: async () => {
+        const { data: said } = await db.from("forum_replies").select("body, author_id").eq("topic_id", t.id).eq("is_hidden", false).order("created_at").limit(6);
+        // A person who works here was faster.
+        if (said?.some((r) => others.includes(r.author_id))) return "Somebody from the staff answered it.";
+        const board = t.shared_position as BoardPost | null;
+        const facts = board?.moves?.length ? (await import("@/lib/npc-facts")).boardFacts(board) : t.shared_design_name ? `The game that goes with it: ${t.shared_design_name}.` : undefined;
+        return { kind, wrote: text(t.title, t.body), facts, before: said?.map((r) => blankEmails(r.body).slice(0, 300)) };
+      },
+    }));
+  }
+  if (kind === "reply" || kind === "comment") {
+    const forum = kind === "reply";
+    // What this one said, and who answered it.
+    const { data: mine } = await db.from(forum ? "forum_replies" : "game_comments").select("id, body").eq("author_id", npc.id).gte("created_at", since).limit(50);
+    if (!mine?.length) return [];
+    const ids = mine.map((m) => m.id as string);
+    const q = forum ? db.from("forum_replies").select("id, author_id, body, under").overlaps("under", ids) : db.from("game_comments").select("id, author_id, body, reply_to").in("reply_to", ids);
+    const { data } = await q.eq("is_hidden", false).not("author_id", "in", others).lte("created_at", until).order("created_at").limit(30);
+    return ((data ?? []) as unknown as { id: string; author_id: string; body: string; under?: string[]; reply_to?: string }[]).flatMap((r) => {
+      const answered = mine.find((m) => m.id === (forum ? r.under?.[r.under.length - 1] : r.reply_to));
+      return answered ? [{ kind, target: r.id, player: r.author_id, about: async () => ({ kind, wrote: text(r.body), before: [`You: ${answered.body}`] }) }] : [];
+    });
+  }
+  if (kind === "game") {
+    const { data } = await db.from("published_games").select("id, author_id, name, description, design").eq("is_hidden", false).eq("comments_off", false)
+      .not("author_id", "in", others).gte("created_at", since).lte("created_at", until).order("created_at").limit(10);
+    return (data ?? []).map((g) => ({
+      kind, target: g.id, player: g.author_id, about: async () => {
+        const facts = (await import("@/lib/npc-facts")).gameFacts(g.name, blankEmails(g.description ?? ""), g.design as Design);
+        return facts ? { kind, wrote: text(g.name, g.description), facts } : "The computer can't play this one yet.";
+      },
+    }));
+  }
+  if (kind === "request") {
+    const { data } = await db.from("piece_ability_requests").select("id, author_id, request_text, piece_id, kind").eq("status", "pending").is("admin_note", null)
+      .not("piece_id", "is", null).not("author_id", "in", others).gte("created_at", since).lte("created_at", until).order("created_at").limit(30);
+    // What didn't work is a bug, and those are for a person.
+    return (data ?? []).filter((r) => r.kind !== "bug").map((r) => ({ kind, target: r.id, player: r.author_id, about: () => tryWish(r.piece_id, blankEmails(r.request_text)) }));
+  }
+  // Only what a player with an account asked. Bugs, accounts and copied work go to a person.
+  const { data } = await db.from("support_messages").select("id, user_id, message, support_answers(id)").eq("status", "open").in("topic", ["idea", "other", "feedback"])
+    .not("user_id", "is", null).not("user_id", "in", others).is("reply_key_hash", null).gte("created_at", since).lte("created_at", until).order("created_at").limit(30);
+  return (data ?? []).filter((m) => !m.support_answers.length).map((m) => ({ kind, target: m.id, player: m.user_id, about: async () => ({ kind, wrote: text(m.message) }) }));
+}
+
+/** The Wizard tries the wish on their piece first, so nobody is told that something works when it doesn't. */
+async function tryWish(pieceId: string, wish: string): Promise<About | string> {
+  const { data: piece } = await db.from("custom_pieces").select("name, def").eq("id", pieceId).maybeSingle();
+  if (!piece) return "The piece is gone.";
+  const [{ linesOf }, { pieceInWords }, { pieceRules }, { pictures }, { makePiece, sayable }] = await Promise.all([
+    import("@/game/sentences"), import("@/game/wish-check"), import("@/lib/wizard-rules"), import("@/lib/pictures.server"), import("@/lib/wizard-make"),
+  ]);
+  const was = linesOf(piece.def as PieceDef);
+  if (!sayable(was.lines)) return "The Wizard can't change this piece.";
+  const text = wish.replace(/\s*\n\s*/g, ". ").slice(0, 400);
+  const got = await makePiece({ text, was: { ...was, name: piece.name } }, (p) => ask(HE, pieceRules(pictures()), p, 1200), (s, p) => ask(LOOKS, s, p, 2000));
+  const made = got?.made.spell;
+  if (!made) return `The Wizard had no answer to it.${got?.made.say ? ` He said: ${got.made.say}` : ""}`;
+  if (made.missing) return `The game can't do this yet: ${made.missing}`;
+  const before = pieceInWords(was), now = pieceInWords(made), looks = [made.look && `a new picture, ${made.look}`, made.draw && `a picture to be drawn: ${made.draw}`, ...Object.entries(made.fx ?? {}).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(", ");
+  if (before === now && !looks) return "The Wizard changed nothing.";
+  return { kind: "request", wrote: text, facts: [`Their piece is called ${JSON.stringify(piece.name)}. Now: ${before}`, `What the Wizard made of their wish: ${now}`, ...(looks ? [`And how it looks or sounds: ${looks}`] : []), ...(got.made.say ? [`He said: ${got.made.say}`] : [])].join("\n") };
+}
+
+async function ask(model: string, system: string, prompt: string, words: number, temperature?: number) {
+  if (!(await withinLimit("npc:ask", ASKS_A_DAY, 86_400))) throw new Error("The NPCs asked enough for today.");
+  return askAi(model, system, prompt, words, AbortSignal.timeout(25_000), temperature);
+}
+
+/** What this one said lately, and what the staff made of it. */
+async function memoryOf(npc: Npc): Promise<{ past: string[]; lessons: Lesson[] }> {
+  const { data } = await db.from("npc_replies").select("draft, body, status, decided_by").eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted", "dropped"])
+    .neq("draft", "").order("created_at", { ascending: false }).limit(60);
+  const rows = (data ?? []) as Pick<NpcRow, "draft" | "body" | "status" | "decided_by">[];
+  return {
+    past: rows.filter((r) => r.status !== "dropped").slice(0, 12).map((r) => r.body),
+    lessons: rows.filter((r) => r.decided_by && (r.status === "dropped" || r.body !== r.draft)).slice(0, 10).map((r) => ({ wrote: r.draft, became: r.status === "dropped" ? null : r.body })),
+  };
+}
+
+/** How many the staff let through. */
+export async function checkedOf(npcId: string): Promise<number> {
+  const { count } = await db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npcId).not("decided_by", "is", null).in("status", ["ready", "posted"]);
+  return count ?? 0;
+}
+
+/** Finds one thing this NPC hasn't seen, and writes what it has to say. False when there's nothing. */
+export async function lookAround(npc: Npc): Promise<boolean> {
+  const [{ count: waiting }, { count: today }] = await Promise.all([
+    db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npc.id).eq("status", "waiting"),
+    db.from("npc_replies").select("id", { count: "exact", head: true }).eq("npc_id", npc.id).in("status", ["waiting", "ready", "posted"]).gte("created_at", ago(DAY)),
+  ]);
+  if ((waiting ?? 0) >= MOST_WAITING || (today ?? 0) >= A_DAY[npc.key]) return false;
+  for (const kind of DOES[npc.key]) {
+    const found = await find(npc, kind);
+    if (!found.length) continue;
+    const [{ data: seen }, { data: blocks }] = await Promise.all([
+      db.from("npc_replies").select("target_id").eq("kind", kind).in("target_id", found.map((f) => f.target)),
+      db.from("blocks").select("blocker_id").eq("blocked_id", npc.id).in("blocker_id", found.map((f) => f.player)),
+    ]);
+    const next = found.find((f) => !seen?.some((s) => s.target_id === f.target) && !blocks?.some((b) => b.blocker_id === f.player));
+    if (!next) continue;
+    await write(npc, next);
+    return true;
+  }
+  return false;
+}
+
+async function write(npc: Npc, { kind, target, player, about }: Found): Promise<void> {
+  // The line goes in first, so two rounds at once can't both answer.
+  const { data: row, error } = await db.from("npc_replies").insert({ npc_id: npc.id, kind, target_id: target, player_id: player, status: "left", why: "Still thinking." }).select("id").single();
+  if (error) return;
+  const keep = (change: Partial<NpcRow>) => db.from("npc_replies").update(change).eq("id", row.id);
+  try {
+    const it = await about();
+    if (typeof it === "string") { await keep({ why: it }); return; }
+    const voice: Think = (s, p) => ask(HE, s, p, 600, 0.9), check: Think = (s, p) => ask(LOOKS, s, p, 2000);
+    const said = await speak(npc, it, { ask: voice, check, ...(await memoryOf(npc)) });
+    if (said.left || !said.say) { await keep({ why: said.left ?? "Nothing worth saying." }); return; }
+    const free = (await checkedOf(npc.id)) >= FIRST_CHECKED;
+    await keep({ draft: said.say, body: said.say, liked: said.like, why: said.why, status: free ? "ready" : "waiting", ...(free ? { post_after: await nextTurn() } : {}) });
+    if (!free) await tellStaff(npc);
+  } catch (e) {
+    // It didn't get to say anything, so it may look again.
+    await db.from("npc_replies").delete().eq("id", row.id);
+    throw e;
+  }
+}
+
+/** When the next one goes out: a while from now, and well after the last one. Nobody types two answers at once. */
+export async function nextTurn(): Promise<string> {
+  const [{ data: ready }, { data: posted }] = await Promise.all([
+    db.from("npc_replies").select("post_after").eq("status", "ready").order("post_after", { ascending: false }).limit(1),
+    db.from("npc_replies").select("posted_at").eq("status", "posted").order("posted_at", { ascending: false }).limit(1),
+  ]);
+  const last = Math.max(Date.parse(ready?.[0]?.post_after ?? "") || 0, Date.parse(posted?.[0]?.posted_at ?? "") || 0);
+  return new Date(Math.max(Date.now() + between(3, 30), last + between(...APART))).toISOString();
+}
+
+/** One bell notice for the admins until they've looked. */
+async function tellStaff(npc: Npc): Promise<void> {
+  const link = "/admin/npcs";
+  const { data: admins } = await db.from("user_roles").select("user_id").eq("role", "admin");
+  const ids = [...new Set((admins ?? []).map((a) => a.user_id as string))];
+  if (!ids.length) return;
+  const { data: waiting } = await db.from("notifications").select("user_id").eq("kind", "npc_waiting").is("read_at", null).in("user_id", ids);
+  const tell = ids.filter((id) => !waiting?.some((w) => w.user_id === id));
+  if (tell.length) await db.from("notifications").insert(tell.map((user_id) => ({ user_id, kind: "npc_waiting", title: `${npc.name} wants to say something`, body: "Have a look before it goes out.", link })));
+}
+
+// ── Posting ───────────────────────────────────────────────────────────────
+
+/** Posts the one that's been due the longest. True when there was one. */
+async function postDue(working: Npc[]): Promise<boolean> {
+  const { data } = await db.from("npc_replies").select("*").eq("status", "ready").in("npc_id", working.map((n) => n.id)).lte("post_after", new Date().toISOString()).order("post_after").limit(1);
+  const row = data?.[0] as NpcRow | undefined;
+  if (!row) return false;
+  // Whoever changes the line is the one who posts it.
+  const { data: mine } = await db.from("npc_replies").update({ status: "posted", posted_at: new Date().toISOString() }).eq("id", row.id).eq("status", "ready").select("id");
+  if (!mine?.length) return true;
+  const bad = wrongWith(row.body, row.kind, [], true);
+  const gone = bad ?? (await post(row, npcById(row.npc_id)!).catch((e) => `It didn't go out: ${(e as Error).message}`));
+  if (gone) await db.from("npc_replies").update({ status: "left", posted_at: null, why: gone }).eq("id", row.id);
+  return true;
+}
+
+const must = <T extends { error: { message: string } | null }>(r: T): T => { if (r.error) throw new Error(r.error.message); return r; };
+
+/** Null once it's out, or why there's no point any more. */
+async function post(row: NpcRow, npc: Npc): Promise<string | null> {
+  const { kind, target_id: id, body } = row;
+  if (row.player_id) {
+    const { data: block } = await db.from("blocks").select("blocker_id").eq("blocker_id", row.player_id).eq("blocked_id", npc.id).limit(1);
+    if (block?.length) return "They blocked it.";
+  }
+  if (kind === "topic" || kind === "reply") {
+    const { data: above } = kind === "reply" ? await db.from("forum_replies").select("id, topic_id, is_hidden").eq("id", id).maybeSingle() : { data: null };
+    const topicId = kind === "topic" ? id : above?.is_hidden ? null : above?.topic_id;
+    const { data: topic } = topicId ? await db.from("forum_topics").select("id, is_hidden").eq("id", topicId).maybeSingle() : { data: null };
+    if (!topic || topic.is_hidden) return "The post is gone.";
+    must(await db.from("forum_replies").insert({ topic_id: topicId, author_id: npc.id, body, ...(above ? { under: [above.id] } : {}) }));
+    const { notifyTopic } = await import("@/lib/forum-notices.server");
+    await notifyTopic(topicId, npc.id, above?.id).catch((e) => console.warn("[npcs] notice:", (e as Error).message));
+    return null;
+  }
+  if (kind === "game" || kind === "comment") {
+    const { data: above } = kind === "comment" ? await db.from("game_comments").select("id, game_id, parent_id, is_hidden").eq("id", id).maybeSingle() : { data: null };
+    const gameId = kind === "game" ? id : above?.is_hidden ? null : above?.game_id;
+    const { data: game } = gameId ? await db.from("published_games").select("id, is_hidden, comments_off").eq("id", gameId).maybeSingle() : { data: null };
+    if (!game || game.is_hidden || game.comments_off) return "The game is gone, or its comments are off.";
+    const place = above ? { parent_id: above.parent_id ?? above.id, reply_to: above.id } : { parent_id: null, reply_to: null };
+    must(await db.from("game_comments").insert({ game_id: gameId, author_id: npc.id, body, liked_it: row.liked, ...place }));
+    const { noticeComment } = await import("@/lib/made-notices.server");
+    await noticeComment({ kind: "game", id: gameId }, npc.id, place).catch((e) => console.warn("[npcs] notice:", (e as Error).message));
+    return null;
+  }
+  const at = new Date().toISOString();
+  if (kind === "request") {
+    // Only while nobody else answered.
+    const { data: open } = must(await db.from("piece_ability_requests").update({ status: "answered", admin_note: body, reviewed_by: npc.id, reviewed_at: at }).eq("id", id).eq("status", "pending").is("admin_note", null).select("id"));
+    if (!open?.length) return "Somebody answered it already.";
+  } else {
+    const { data: ticket } = await db.from("support_messages").select("id, status, support_answers(id)").eq("id", id).maybeSingle();
+    if (!ticket || ticket.status !== "open" || ticket.support_answers.length) return "Somebody answered it already.";
+    must(await db.from("support_answers").insert({ message_id: id, body, via: "account", sent_by: npc.id }));
+    await db.from("support_messages").update({ status: "closed" }).eq("id", id);
+  }
+  const title = `${npc.name} (NPC) answered you`, path = `/answers/${row.id}`;
+  must(await db.from("notifications").insert({ user_id: row.player_id, kind: kind === "request" ? "ability_reply" : "support_reply", title, body, link: path }));
+  const { emailAnswer } = await import("@/lib/player-message.server");
+  await emailAnswer({ subject: title, body: `${body}\n\n${npc.name} is an NPC, an automated character who works at Prism Chess. If you'd rather hear from a person, you can say so on the page below.`, path }, row.player_id);
+  return null;
+}
+
+/** They'd rather have a person. It's open again, and the staff hear about it. */
+export async function askForPerson(rowId: string, playerId: string): Promise<boolean> {
+  const { data } = await db.from("npc_replies").update({ asked_person_at: new Date().toISOString() }).eq("id", rowId).eq("player_id", playerId).eq("status", "posted")
+    .in("kind", ["request", "support"]).is("asked_person_at", null).select("id, kind, target_id, npc_id, body");
+  const row = data?.[0] as Pick<NpcRow, "kind" | "target_id" | "npc_id" | "body"> | undefined;
+  if (!row) return false;
+  const request = row.kind === "request";
+  await db.from(request ? "piece_ability_requests" : "support_messages").update(request ? { status: "pending", admin_note: null } : { status: "open" }).eq("id", row.target_id);
+  const { notifyAdmins } = await import("@/lib/notify-admins.server");
+  await notifyAdmins({
+    kind: "npc_person", title: "A player wants a person to answer", body: `${npcById(row.npc_id)?.name} said: ${row.body}`, link: `/admin/reports?tab=${request ? "abilities" : "support"}`,
+  }).catch((e) => console.warn("[npcs] notice:", (e as Error).message));
+  return true;
+}
+
+export { db as npcDb };

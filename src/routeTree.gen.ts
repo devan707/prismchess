@@ -54,9 +54,11 @@ import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_a
 import { Route as AuthenticatedAdminArtRouteImport } from './routes/_authenticated/admin.art'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
 import { Route as AuthenticatedAdminContentRouteImport } from './routes/_authenticated/admin.content'
+import { Route as AuthenticatedAdminNpcsRouteImport } from './routes/_authenticated/admin.npcs'
 import { Route as AuthenticatedAdminReportsRouteImport } from './routes/_authenticated/admin.reports'
 import { Route as AuthenticatedAdminStatsRouteImport } from './routes/_authenticated/admin.stats'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedAnswersIdRouteImport } from './routes/_authenticated/answers.$id'
 import { Route as AuthenticatedForumNewRouteImport } from './routes/_authenticated/forum.new'
 import { Route as AuthenticatedForumSuggestRouteImport } from './routes/_authenticated/forum.suggest'
 import { Route as AuthenticatedHistoryIdRouteImport } from './routes/_authenticated/history_.$id'
@@ -304,6 +306,11 @@ const AuthenticatedAdminContentRoute =
     path: '/admin/content',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminNpcsRoute = AuthenticatedAdminNpcsRouteImport.update({
+  id: '/admin/npcs',
+  path: '/admin/npcs',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminReportsRoute =
   AuthenticatedAdminReportsRouteImport.update({
     id: '/admin/reports',
@@ -318,6 +325,11 @@ const AuthenticatedAdminStatsRoute = AuthenticatedAdminStatsRouteImport.update({
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAnswersIdRoute = AuthenticatedAnswersIdRouteImport.update({
+  id: '/answers/$id',
+  path: '/answers/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedForumNewRoute = AuthenticatedForumNewRouteImport.update({
@@ -468,9 +480,11 @@ export interface FileRoutesByFullPath {
   '/admin/art': typeof AuthenticatedAdminArtRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/content': typeof AuthenticatedAdminContentRoute
+  '/admin/npcs': typeof AuthenticatedAdminNpcsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/answers/$id': typeof AuthenticatedAnswersIdRoute
   '/forum/new': typeof AuthenticatedForumNewRoute
   '/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
@@ -534,9 +548,11 @@ export interface FileRoutesByTo {
   '/admin/art': typeof AuthenticatedAdminArtRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/content': typeof AuthenticatedAdminContentRoute
+  '/admin/npcs': typeof AuthenticatedAdminNpcsRoute
   '/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/answers/$id': typeof AuthenticatedAnswersIdRoute
   '/forum/new': typeof AuthenticatedForumNewRoute
   '/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/history/$id': typeof AuthenticatedHistoryIdRoute
@@ -604,9 +620,11 @@ export interface FileRoutesById {
   '/_authenticated/admin/art': typeof AuthenticatedAdminArtRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/content': typeof AuthenticatedAdminContentRoute
+  '/_authenticated/admin/npcs': typeof AuthenticatedAdminNpcsRoute
   '/_authenticated/admin/reports': typeof AuthenticatedAdminReportsRoute
   '/_authenticated/admin/stats': typeof AuthenticatedAdminStatsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/answers/$id': typeof AuthenticatedAnswersIdRoute
   '/_authenticated/forum/new': typeof AuthenticatedForumNewRoute
   '/_authenticated/forum/suggest': typeof AuthenticatedForumSuggestRoute
   '/_authenticated/history_/$id': typeof AuthenticatedHistoryIdRoute
@@ -674,9 +692,11 @@ export interface FileRouteTypes {
     | '/admin/art'
     | '/admin/audit'
     | '/admin/content'
+    | '/admin/npcs'
     | '/admin/reports'
     | '/admin/stats'
     | '/admin/users'
+    | '/answers/$id'
     | '/forum/new'
     | '/forum/suggest'
     | '/history/$id'
@@ -740,9 +760,11 @@ export interface FileRouteTypes {
     | '/admin/art'
     | '/admin/audit'
     | '/admin/content'
+    | '/admin/npcs'
     | '/admin/reports'
     | '/admin/stats'
     | '/admin/users'
+    | '/answers/$id'
     | '/forum/new'
     | '/forum/suggest'
     | '/history/$id'
@@ -809,9 +831,11 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/art'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/content'
+    | '/_authenticated/admin/npcs'
     | '/_authenticated/admin/reports'
     | '/_authenticated/admin/stats'
     | '/_authenticated/admin/users'
+    | '/_authenticated/answers/$id'
     | '/_authenticated/forum/new'
     | '/_authenticated/forum/suggest'
     | '/_authenticated/history_/$id'
@@ -1195,6 +1219,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminContentRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/npcs': {
+      id: '/_authenticated/admin/npcs'
+      path: '/admin/npcs'
+      fullPath: '/admin/npcs'
+      preLoaderRoute: typeof AuthenticatedAdminNpcsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/reports': {
       id: '/_authenticated/admin/reports'
       path: '/admin/reports'
@@ -1214,6 +1245,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/users'
       fullPath: '/admin/users'
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/answers/$id': {
+      id: '/_authenticated/answers/$id'
+      path: '/answers/$id'
+      fullPath: '/answers/$id'
+      preLoaderRoute: typeof AuthenticatedAnswersIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/forum/new': {
@@ -1397,9 +1435,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminArtRoute: typeof AuthenticatedAdminArtRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminContentRoute: typeof AuthenticatedAdminContentRoute
+  AuthenticatedAdminNpcsRoute: typeof AuthenticatedAdminNpcsRoute
   AuthenticatedAdminReportsRoute: typeof AuthenticatedAdminReportsRoute
   AuthenticatedAdminStatsRoute: typeof AuthenticatedAdminStatsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAnswersIdRoute: typeof AuthenticatedAnswersIdRoute
   AuthenticatedForumNewRoute: typeof AuthenticatedForumNewRoute
   AuthenticatedForumSuggestRoute: typeof AuthenticatedForumSuggestRoute
   AuthenticatedHistoryIdRoute: typeof AuthenticatedHistoryIdRoute
@@ -1421,9 +1461,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminArtRoute: AuthenticatedAdminArtRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminContentRoute: AuthenticatedAdminContentRoute,
+  AuthenticatedAdminNpcsRoute: AuthenticatedAdminNpcsRoute,
   AuthenticatedAdminReportsRoute: AuthenticatedAdminReportsRoute,
   AuthenticatedAdminStatsRoute: AuthenticatedAdminStatsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedAnswersIdRoute: AuthenticatedAnswersIdRoute,
   AuthenticatedForumNewRoute: AuthenticatedForumNewRoute,
   AuthenticatedForumSuggestRoute: AuthenticatedForumSuggestRoute,
   AuthenticatedHistoryIdRoute: AuthenticatedHistoryIdRoute,

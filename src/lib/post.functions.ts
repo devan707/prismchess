@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { isNpc } from "@/lib/npcs";
 import type { Counts, Post } from "@/lib/post";
 import type { PublicProfile } from "@/lib/public-profiles.server";
 import { canRate, NOTE_LENGTH, WHY, type Score, type Why } from "@/lib/rating";
@@ -280,6 +281,10 @@ export interface Comment {
   author: PublicProfile | null;
   badges?: string[];
   level?: number;
+  /** One of the game's own characters. */
+  npc?: boolean;
+  /** It played this game, and liked it. */
+  liked_it?: boolean;
 }
 export interface CommentsPage {
   post: Post;
@@ -292,7 +297,7 @@ export interface CommentsPage {
   comments: Comment[];
 }
 
-const COMMENT = "id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count";
+const COMMENT = "id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count, liked_it" as "id, parent_id, reply_to, author_id, body, created_at, is_hidden, like_count";
 /** The most comments one page of them holds, newest first. */
 const MOST = 500;
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
@@ -351,7 +356,8 @@ export const readComments = createServerFn({ method: "POST" })
         maker: !!row.author_id && author_id === row.author_id,
         author: authors.get(author_id) ?? null,
         badges: badges[author_id],
-        level: me && authors.has(author_id) ? levels[author_id] ?? 1 : undefined,
+        level: me && authors.has(author_id) && !isNpc(author_id) ? levels[author_id] ?? 1 : undefined,
+        npc: isNpc(author_id),
       })),
     };
   });
