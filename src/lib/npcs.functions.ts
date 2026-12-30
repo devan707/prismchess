@@ -122,6 +122,8 @@ async function whatTheyAnswer(rows: NpcRow[]): Promise<Map<string, NpcLine["abou
     read("support", "support_messages", "id, message"),
     db.from("profiles").select("id, username, display_name").in("id", [...new Set(rows.flatMap((r) => (r.player_id ? [r.player_id] : [])))]),
   ]);
+  const sent = rows.filter((r) => r.kind === "message").map((r) => r.target_id);
+  const messages = sent.length ? (((await db.from("dm_messages").select("id, body").in("id", sent)).data ?? []) as { id: string; body: string }[]) : [];
   const page = (g: { slug: string } | null) => (g ? pageOf({ kind: "game", slug: g.slug }) : null);
   const say: Record<NpcKind, (id: string) => { title: string | null; text: string; link: string | null } | null> = {
     topic: (id) => { const t = topics.find((x) => x.id === id); return t ? { title: t.title, text: t.body, link: `/forum/${id}` } : null; },
@@ -133,6 +135,7 @@ async function whatTheyAnswer(rows: NpcRow[]): Promise<Map<string, NpcLine["abou
   };
   return new Map(rows.map((r) => {
     if (r.kind === "update") return [r.id, { title: r.title, text: "", link: null, by: null }];
+    if (r.kind === "message") { const m = messages.find((x) => x.id === r.target_id), w = people?.find((p) => p.id === r.player_id); return [r.id, m ? { title: null, text: String(m.body).slice(0, 600), link: null, by: w ? (w.display_name ?? w.username) : null } : null]; }
     const it = say[r.kind](r.target_id), who = people?.find((p) => p.id === r.player_id);
     return [r.id, it && { ...it, text: it.text.slice(0, 600), by: who ? (who.display_name ?? who.username) : null }];
   }));
@@ -162,7 +165,8 @@ export const decideNpc = createServerFn({ method: "POST" })
     const wrong = data.post && (row.kind === "update" ? wrongInUpdate(row.title ?? "", data.body) : wrongWith(data.body, row.kind, [], true));
     if (wrong) throw new Error(wrong);
     const { data: done, error } = await db.from("npc_replies").update({
-      ...(data.post ? { status: "ready", body: data.body, post_after: await nextTurn() } : { status: "dropped" }),
+      // An answer in a conversation goes out at once. The others take turns.
+      ...(data.post ? { status: "ready", body: data.body, post_after: row.kind === "message" ? new Date().toISOString() : await nextTurn() } : { status: "dropped" }),
       decided_by: context.userId, decided_at: new Date().toISOString(),
     }).eq("id", data.id).eq("status", "waiting").select("post_after");
     if (error) throw new Error("Couldn't save that. Try again.");

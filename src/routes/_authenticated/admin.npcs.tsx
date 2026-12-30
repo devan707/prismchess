@@ -22,6 +22,7 @@ export const Route = createFileRoute("/_authenticated/admin/npcs")({
 
 const WHERE: Record<NpcPost, string> = {
   update: "A new topic in Updates",
+  message: "To a private message",
   topic: "In the forum", reply: "In the forum, to an answer", game: "Under a game", comment: "Under a game, to an answer", request: "To a request", support: "To a support message",
 };
 const problem = (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "That didn't work. Try again.");

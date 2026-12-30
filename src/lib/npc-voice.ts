@@ -15,9 +15,13 @@ export const DOES: Record<NpcKey, readonly NpcKind[]> = {
 };
 export const npcFor = (kind: NpcKind): Npc => NPCS.find((n) => DOES[n.key].includes(kind))!;
 /** These go to one player. Everybody can read the others. */
-export const isPrivate = (kind: NpcKind) => kind === "request" || kind === "support";
+/** What they write an answer to: one of those, or a private message a player sent to one of them. */
+export type NpcTalk = NpcKind | "message";
+export const isPrivate = (kind: NpcTalk) => kind === "request" || kind === "support" || kind === "message";
+/** What a player reads when their message is one for a person: money, an account, a bug. No AI writes it. */
+export const PASSED_ON = "That one is for Devan. I've passed it on.";
 /** The most letters one of them says at once. */
-export const mostWords = (kind: NpcKind) => (isPrivate(kind) ? 420 : 160);
+export const mostWords = (kind: NpcTalk) => (isPrivate(kind) ? 420 : 160);
 
 export interface Said {
   say: string;
@@ -49,7 +53,7 @@ You sound like this:
 How you talk: calm, short, exact. What's wrong comes first, then what to change.`,
 };
 
-const RULES = (kind: NpcKind) => `Rules:
+const RULES = (kind: NpcTalk) => `Rules:
 - ${isPrivate(kind) ? "One to four short sentences" : "One or two short sentences"}, at most ${mostWords(kind)} letters. Shorter is better.
 - Say one thing that is only true of this post. If the same line would fit any other post, don't say it.
 - Add something they didn't write. Never just tell them their own post again.
@@ -88,10 +92,11 @@ export const HOUSE_FACTS = [
 /** What the staff did with earlier ones, so the next ones come out right. */
 export interface Lesson { wrote: string; became: string | null }
 
-export function rulesFor(npc: Npc, kind: NpcKind, lessons: Lesson[] = []): string {
+export function rulesFor(npc: Npc, kind: NpcTalk, lessons: Lesson[] = []): string {
   return [
     `${WHO[npc.key]}\nYou're an NPC in Prism Chess, a game where players make their own chess pieces and games.`,
-    ...(kind === "support" ? [`What you know about the game. If the answer isn't in here, hand it over:\n${HOUSE_FACTS.map((f) => `- ${f}`).join("\n")}`] : []),
+    ...(kind === "support" || kind === "message" ? [`What you know about the game. If the answer isn't in here, hand it over:\n${HOUSE_FACTS.map((f) => `- ${f}`).join("\n")}`] : []),
+    ...(kind === "message" ? [`A player wrote to you in private, from your page. Answer what they asked, in your own voice. They get ${5} messages to the NPCs a day, so make the answer count. When all they do is say thanks or goodbye, answer with a few words. Hand it over when it's about money, an account, a bug, a report or another player, when they're upset, or when you'd have to guess. A person reads those.`] : []),
     ...(kind === "request" ? [`The Wizard already tried their wish on their own piece, and you're told what came of it. Tell them how to get it: open the piece, tap Edit, then "Ask the Wizard to change it", and tell him one clear sentence that you write for them. If he added a limit they didn't ask for, such as every 3 turns, say so in a few words, and that they can ask him for another one. An ask takes ${SHARDS.ask} shards. If it didn't come out as they wished, hand it over.`] : []),
     ...(kind === "game" ? [`You played it before you say anything, and you're told how that went. "like" is true only when it's a game you'd go back to. Most games aren't. You can say what bothered you, about the game and never about its maker. If you have nothing worth saying about it, hand it over.`] : [`"like" is always false here.`]),
     RULES(kind),
@@ -101,7 +106,7 @@ export function rulesFor(npc: Npc, kind: NpcKind, lessons: Lesson[] = []): strin
 }
 
 export interface About {
-  kind: NpcKind;
+  kind: NpcTalk;
   /** What the player wrote. */
   wrote: string;
   /** What's true about it, from the game itself. */
@@ -128,7 +133,7 @@ const letters = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, "").repla
 
 /** What's wrong with it, in words for the staff, or null. `past` is what this one said before. The staff's
  *  own words are only held to `hard`: what could hurt somebody. */
-export function wrongWith(say: string, kind: NpcKind, past: string[] = [], hard = false): string | null {
+export function wrongWith(say: string, kind: NpcTalk, past: string[] = [], hard = false): string | null {
   if (!say.trim()) return "It's empty.";
   if (/https?:|www\.|\b[\w-]+\.(?:com|net|org|app|io|gg)\b/i.test(say)) return "It has a link.";
   if (/@|\d[\d\s().-]{7,}\d/.test(say)) return "It has an address or a number to call.";
@@ -147,7 +152,7 @@ export function wrongWith(say: string, kind: NpcKind, past: string[] = [], hard 
 
 /** A small update one of them posts in the forum's Updates section. Somebody on the staff wrote it or
  *  read it first, so it's only held to what could hurt somebody. It may link to pages of the game. */
-export type NpcPost = NpcKind | "update";
+export type NpcPost = NpcTalk | "update";
 const OWN_LINK = /https:\/\/(?:www\.)?prismchess\.app\/[\w\-./?=&%#]*/g;
 export function wrongInUpdate(title: string, body: string): string | null {
   if (title.trim().length < 3 || title.length > 120) return "The title is too short or too long.";

@@ -170,7 +170,7 @@ function PrivacyPage() {
           </li>
           <li>
             <strong>NPCs:</strong> our own automated characters, marked NPC, can answer what you post in
-            the forum, games you share, requests for a piece, and messages to support that aren&rsquo;t about
+            the forum, games you share, requests for a piece, private messages you send to one of them, and messages to support that aren&rsquo;t about
             your account, a bug or copied work. To write an answer, your words and the game or piece they are
             about go to an AI service reached through Lovable. We don&rsquo;t send your name, your email or
             anything else about your account. You can always ask for a person instead. One of them, the

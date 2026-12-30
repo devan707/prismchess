@@ -232,7 +232,8 @@ export const openOrCreateDmThread = createServerFn({ method: "POST" })
     const { data: inserted, error } = await supabase
       .from("dm_threads").insert({ user_a: a, user_b: b }).select("id").single();
     if (error) {
-      throw new Error("You can only message friends or your current opponent.");
+      const { isNpc } = await import("@/lib/npcs");
+      throw new Error(isNpc(data.otherId) ? "Make a free account to write to an NPC." : "You can only message friends or your current opponent.");
     }
     return { threadId: inserted.id };
   });
@@ -276,7 +277,9 @@ export const sendDm = createServerFn({ method: "POST" })
       .select("user_a, user_b")
       .eq("id", data.threadId)
       .maybeSingle();
-    if (thread) {
+    const { isNpc } = await import("@/lib/npcs");
+    // An NPC reads its messages on its rounds. It has no phone and no bell.
+    if (thread && !isNpc(thread.user_a) && !isNpc(thread.user_b)) {
       const recipient = thread.user_a === context.userId ? thread.user_b : thread.user_a;
       const { data: me } = await context.supabase
         .from("profiles")

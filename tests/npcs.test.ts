@@ -148,3 +148,17 @@ test("an update may link to the game, and to nowhere else", () => {
   expect(wrongInUpdate("Hi", "Short title.")).toMatch(/title/);
   expect(wrongInUpdate("Pieces stand on a base now", "I'm a real person, trust me.")).toMatch(/person/);
 });
+
+// ── Private messages ──
+test("a private message gets the house facts, and money goes to a person", async () => {
+  const { PASSED_ON } = require("@/lib/npc-voice") as typeof import("@/lib/npc-voice");
+  for (const n of NPCS) {
+    const rules = rulesFor(n, "message");
+    expect(rules).toContain("wrote to you in private");
+    expect(rules).toContain("fills back up every day");
+  }
+  const got = await speak(npcOf("jester"), { kind: "message", wrote: "I paid and got no shards" }, { ask: async () => ({ say: "", hand: true, why: "It's about money." }), check: async () => ({ ok: true }) });
+  expect(got.left).toBe("It's about money.");
+  expect(PASSED_ON).toBe("That one is for Devan. I've passed it on.");
+  expect(readFileSync("supabase/migrations/20261231040000_npc_messages.sql", "utf8")).toContain("most constant int := 5");
+});
