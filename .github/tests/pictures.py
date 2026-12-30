@@ -46,6 +46,8 @@ PAGES = {
     "home-in": ("/", 1, None), "play-in": ("/lobby", 1, None), "create-in": ("/create", 1, None), "more-in": ("/more", 1, None), "online": ("/multiplayer", 1, None),
     "points": ("/points", 1, None), "badges": ("/badges", 1, None), "profile": ("/profile", 1, None), "friends": ("/friends", 1, None),
     "history": ("/history", 1, None), "messages": ("/messages", 1, None), "liked": ("/liked", 1, None), "newtopic": ("/forum/new", 1, None),
+    "npc-topic": ("/forum/00000000-0000-4000-8000-000000000002", 1, None), "npc-visitor": ("/forum/00000000-0000-4000-8000-000000000002", 0, None), "npc-game": ("/g/snail-chess", 1, None), "npc-page": ("/u/purple_jester", 1, None),
+    "npc-smith": ("/u/blacksmith", 1, None), "npc-gate": ("/u/gatekeeper", 1, None), "npc-desk": ("/admin/npcs", 1, None), "npc-answer": ("/answers/00000000-0000-4000-8000-000000000009", 1, None),
     "maker-in": ("/pieces/new", 1, None), "chest-in": ("/pieces/new", 1, chest),
 }
 SOME = ["home", "play", "create", "pieces", "start", "playing", "maker"]
