@@ -44,9 +44,9 @@ const dark=new Set();for(const e of document.querySelectorAll('body *')){if(e.cl
 return {low:out,dark:[...dark]}}"""
 KEEP=("home","create","create-in","play","community","pieces","points","profile","more","s-playing","s-moved","s-chest","s-chest-out","s-maker")
 for n in list(P):
-    if n not in ("home","create"): P.pop(n)
+    if n not in ("home","create","create-in"): P.pop(n)
 async def peek(g): await g.locator("button[aria-label^='See how']").first.click(timeout=12000); await g.wait_for_timeout(1800)
-P["s-peek"]=("/pieces",0,1,peek); P["pieces"]=("/pieces",0,1,None); P["give"]=("/give",0,1,None); P["give-in"]=("/give",1,1,None); P["thanks"]=("/give?thanks=11111111-2222-3333-4444-555555555555",1,1,None)
+
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); sem=asyncio.Semaphore(3)
@@ -89,5 +89,9 @@ async def main():
             if WHEN=="after" or n in("home","home-in","play","community","games","create","christmas","start","s-playing","points","profile"): jobs+=[(n,"light",390,844)]
             if wide and(WHEN=="after" or n in("home","play")): jobs+=[(n,"light",1280,850)]
             if n in("home","play","maker"): jobs+=[(n,"dark",1280,850)]
-        await asyncio.gather(*[one(*j) for j in jobs]); await b.close()
+        await asyncio.gather(*[one(*j) for j in jobs])
+        for n,w,h,k in(("home",390,844,3),("create-in",390,500,3),("home",1280,800,2)):   # what the screen shows first, sharp
+            c=await b.new_context(viewport={"width":w,"height":h},reduced_motion="reduce",device_scale_factor=k); js="localStorage.setItem('play:theme','light');"+(f"localStorage.setItem({json.dumps(S['key'])},{json.dumps(json.dumps(S['session']))});" if P[n][1] and S else "")
+            await c.add_init_script("try{if(location.hostname==='127.0.0.1'){"+js+"}}catch(e){}"); g=await c.new_page(); await g.goto(BASE+P[n][0],wait_until="domcontentloaded"); await ready(g); await g.wait_for_timeout(2500); await g.screenshot(path=f"{D}/hd-{n}-{w}.png"); await c.close()
+        await b.close()
 asyncio.run(main())

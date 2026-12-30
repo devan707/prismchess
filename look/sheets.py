@@ -33,3 +33,6 @@ for f in sorted(glob.glob(A+"*-dark-*.png")):
         x,y=op(f,cap=1700),op(g,cap=1700); h=min(x.height,y.height); d=ImageChops.difference(x.crop((0,0,x.width,h)),y.crop((0,0,x.width,h))).convert("L").point(lambda v:255*(v>12))
         if x.size!=y.size or d.histogram()[255]>200: bad+=[g,f]
 for k in range(0,min(len(bad),24),6): sheet(bad[k:k+6],f"darkdiff-{k//6}",390 if True else 0)
+
+for t,D in(("old",B),("new",A)):
+    for f in sorted(glob.glob(D+"hd-*.png")): save(Image.open(f),os.path.basename(f)[:-4]+"-"+t,90)
