@@ -241,7 +241,7 @@ export const DUNGEONS = [
       heading: "Your quest",
       mission: ["You woke up in a cell, without your sword or your shield.", "It's dark down here, and the guards carry lanterns. Stay out of their light.", "Pry your door open with the loose bar, get your sword, free the Princess, and get both of you out of the gate."],
       armed: ["You have your sword", "Now you can attack. Come at the guards from the side."],
-      freed: "The Princess is free. Her arrows make no noise",
+      freed: "The Princess is free. Her arrows are silent",
       freedLast: "The Princess is free. Now get out together",
       won: "The castle is behind you.",
       late: "The gate is locked for the night.",
