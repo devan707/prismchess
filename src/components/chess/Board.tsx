@@ -15,8 +15,8 @@ import { juggernautPairs } from "@/game/juggernautPairs";
 import { FILES, findRoyals } from "@/game/board";
 import { facesOf, wayOf, WAYS } from "@/game/facing";
 import { lookAt } from "@/game/look";
-import { armorOf, crackedOf, inCheck, legalMovesFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
-import { abilitiesOf, bringsFrom, canBeBrought, isAction, powerPieces, POWERS, raises, type Action } from "@/game/powers";
+import { armorOf, crackedOf, inCheck, legalMovesFrom, markFor, marksFrom, mayStay, moveTargetsFrom, powerMovesFrom, prismForbids, rotationsFrom, tooLate, TURN } from "@/game/moves";
+import { abilitiesOf, bringsFrom, canBeBrought, isAction, isPowerMove, powerPieces, POWERS, raises, type Action } from "@/game/powers";
 import { edgeStyle, gapStyle, squareStyle, useLooks } from "@/looks/context";
 import { FxLayer } from "@/components/fx/FxLayer";
 import { squareKey, type Motion } from "@/fx/plan";
@@ -140,8 +140,10 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     return rotationsFrom(state, selected).map((m) => m.face!);
   }, [state, selected, disabled, looking, humanColor]);
   const turning = canTurn.length > 0 && (powerOn === TURN || (!!state.pendingHand && state.pendingUse === TURN));
-  const besideIt = (way: number): Square => ({ r: selected!.r + WAYS[way].dr, c: selected!.c + WAYS[way].dc });
-  const turnBy = new Map(turning ? canTurn.map((way) => [squareKey(besideIt(way)), way]) : []);
+  const besideIt = (way: number, k = 1): Square => ({ r: selected!.r + k * WAYS[way].dr, c: selected!.c + k * WAYS[way].dc });
+  // The arrow for a way: on the first square that way, past the rest of a big piece.
+  const arrowAt = (way: number): Square => besideIt(way, inBody(state.board, selected!, besideIt(way)) ? 2 : 1);
+  const turnBy = new Map(turning ? canTurn.map((way) => [squareKey(arrowAt(way)), way]) : []);
   const marksFor = (moves: Move[]) => moves.flatMap((m) =>
     // Everything that a blast takes is marked, and any of those squares sets it off.
     (m.kind === "powerBlast" ? m.blown! : [m.to, ...(m.more ?? []), ...(m.also ?? []).map((x) => x.square)].map((square) => ({ square }))).map(({ square }) => ({ square, kind: m.kind !== "teamThrow" && (m.captured || m.cracks || m.target || m.blown || m.promotion) ? "power" as const : "bring" as const })));
@@ -162,7 +164,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
     if (moves.length) setPowerOn(i);
   };
   const selectedTargets = powerOn !== null || (usesNow !== null && !looked) ? powerTargets : lookTargets
-    ?? (isEnemyInspect && selected ? moveTargetsFrom(state, selected, false) : legalFor(selected ?? dragFrom));
+    ?? (selected ? marksFrom(state, selected, isEnemyInspect ? (sq) => moveTargetsFrom(state, sq, false) : legalFor) : legalFor(dragFrom));
   const targetKindBySquare = new Map<string, Marked>(selectedTargets.map((t) => [`${t.square.r},${t.square.c}`, t.kind]));
   const walkToo = new Map(selectedTargets.map((t) => [squareKey(t.square), t.walks]));
   const last = state.history[state.history.length - 1];
@@ -205,16 +207,19 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
 
 
   // ── A piece on two squares or four ──
-  // The square of it that's in hand goes where they tap next, so those squares have the marks. All the
-  // others that it would cover are shaded, and a tap on one of them, such as on an enemy that only its other
-  // half reaches, means the nearest way to get there.
+  // Its foremost square goes where they tap next, so those squares have the marks. All the others that it
+  // would cover are shaded, and a tap on one of them, such as on an enemy that only its other half reaches,
+  // means the nearest way to get there.
   const inHand = new Set(selected ? bodyAt(state.board, selected).map(squareKey) : []);
   const covers = useMemo(() => {
     const out = new Map<string, Square>();
     if (!selected || !state.board[selected.r]?.[selected.c]?.part || disabled || looking || powerOn !== null || (usesNow !== null)) return out;
-    const far = (q: Square) => Math.hypot(q.r - selected.r, q.c - selected.c), moves = state.board[selected.r][selected.c]!.color === state.turn ? legalMovesFrom(state, selected).filter((m) => m.cells && m.kind !== "rotate") : [];
+    const far = (q: Square) => Math.hypot(q.r - selected.r, q.c - selected.c), all = state.board[selected.r][selected.c]!.color === state.turn ? legalMovesFrom(state, selected) : [];
+    const moves = all.filter((m) => m.cells && m.kind !== "rotate");
     for (const m of moves.sort((a, b) => far(a.to) - far(b.to))) for (const q of m.cells!) if (!out.has(squareKey(q)) && !inBody(state.board, selected, q)) out.set(squareKey(q), m.to);
-    for (const m of moves) out.set(squareKey(m.to), m.to);
+    for (const m of moves) out.set(squareKey(markFor(state, selected, m.to)), m.to);
+    // A shot goes where they tap.
+    for (const m of all) if (!m.cells && !isPowerMove(m)) out.delete(squareKey(m.to));
     return out;
   }, [state, selected, disabled, looking, powerOn, usesNow]);
 
@@ -380,13 +385,13 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
   const squareOf = (from: Square, i: number, sq: Square) =>
     POWERS[abilityOf(from, i)!.does].on === "around" && targetKindBySquare.has(squareKey(sq)) ? from : sq;
 
-  const turnIt = (to: Square) => { if (onMove(selected!, to, TURN)) { toast.dismiss(POWER); setSelected(null); } };
+  const turnIt = (way: number) => { if (onMove(selected!, besideIt(way), TURN)) { toast.dismiss(POWER); setSelected(null); } };
   const handleSquareClick = (sq: Square) => {
     if (disabled) {
       if (looksOnly) look(sq);
       return;
     }
-    if (turnBy.has(squareKey(sq))) { turnIt(sq); return; }
+    if (turnBy.has(squareKey(sq))) { turnIt(turnBy.get(squareKey(sq))!); return; }
     // Anywhere else puts its moves back, and turns nothing.
     if (powerOn === TURN) { setPowerOn(null); toast.dismiss(POWER); return; }
     if (looked) {
@@ -433,6 +438,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
         setSelected(null);
         return;
       }
+      // Another square of the same big piece: that one is in hand now.
+      if (powerOn === null && inHand.has(squareKey(sq))) { setSelected(sq); return; }
       // Clicking the partner half of the selected juggernaut keeps it selected.
       if (selectedPartner && selectedPartner.r === sq.r && selectedPartner.c === sq.c) {
         setSelected(sq); return;
@@ -603,8 +610,8 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
                 <span data-label className="absolute top-0.5 left-1 text-[10px] font-semibold opacity-60"
                   style={{ color: light ? "oklch(0.3 0.04 145)" : "oklch(0.92 0.02 85)" }}>{rankLabel}</span>
               )}
-              {markerKind === "move" && <MoveMark kind="move" looking={looking} className={inHand.has(`${r},${c}`) ? "z-[14]" : undefined} />}
-              {(markerKind === "attack" || markerKind === "castle") && <MoveMark kind="attack" looking={looking} className={inHand.has(`${r},${c}`) ? "z-[14]" : undefined} />}
+              {markerKind === "move" && <MoveMark kind="move" looking={looking} />}
+              {(markerKind === "attack" || markerKind === "castle") && <MoveMark kind="attack" looking={looking} />}
               {(markerKind === "ranged" || markerKind === "rangedCapture") && (
                 <ShootMark
                   hit={markerKind === "rangedCapture"}
@@ -697,7 +704,7 @@ export function Board({ state, humanColor, bottom = humanColor, flipped, legalFo
       <FxLayer under runs={fx.runs} rows={rows} cols={cols} turned={turned} registry={state.registry} />
     </div>
   );
-  const turnButtons = turning ? <TurnButtons ways={canTurn.filter((way) => { const q = besideIt(way); return !real(q.r, q.c); })} color={humanColor} turned={turned} onTurn={(way) => turnIt(besideIt(way))} />
+  const turnButtons = turning ? <TurnButtons ways={canTurn.filter((way) => { const q = arrowAt(way); return !real(q.r, q.c); })} color={humanColor} turned={turned} onTurn={turnIt} />
     : canTurn.length > 0 ? <TurnButton onPick={() => pickPower(TURN)} /> : null;
   return (
     <div className="relative w-full board-width">

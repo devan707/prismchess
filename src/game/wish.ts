@@ -492,10 +492,12 @@ function abilitiesIn(t: string): Line[] {
   return (twins ? out.map((l) => (l.v.then === "mirror" ? twins : l)) : out).filter((l) => { const k = JSON.stringify([l.k, l.v]); return !seen.has(k) && !!seen.add(k); }).filter((l) => powerFrom(l) || l.k === "attack" || l.k === "change").slice(0, MAX_ABILITIES);
 }
 
+/** Other words for moving: "it drives up to 3 squares ahead" says how it moves as well. */
+const GOES = /\b(?:drives?|rolls?|travels?|rides?|glides?|swims?|charges?|rush(?:es)?|march(?:es)?|advances?|races?|dash(?:es)?|sneaks?|swoops?|floats?|goes|go|fly)\b/g;
 /** What a wish says about the things he'd ask. */
 export function saidIn(text: string) {
-  const t = digits(` ${text.toLowerCase()} `);
-  return { moves: waysIn(t).length > 0 || LIKE.some(([r]) => r.test(t.split(/\b(?:that|which|who)\b/)[0])), often: restIn(t) !== undefined, far: !!squaresIn(t) || /\b(anywhere|beside|next to|adjacent|around|nearby|in (?:a|the) (?:line|row))\b/.test(t) };
+  const t = digits(` ${text.toLowerCase()} `), goes = t.replace(GOES, "moves");
+  return { moves: waysIn(goes).length > 0 || LIKE.some(([r]) => r.test(t.split(/\b(?:that|which|who)\b/)[0])), often: restIn(t) !== undefined, far: !!squaresIn(t) || /\b(anywhere|beside|next to|adjacent|around|nearby|in (?:a|the) (?:line|row))\b/.test(t) };
 }
 /** With what's still open asked back. */
 export const withAsks = (s: Spell, text: string): Spell => {
