@@ -11,7 +11,7 @@ import { clarifyRules, FIXED, HAPPENED, readSaid, rulesFor, speak, UNDER_THE_HOO
 import { VOICES, whoIs } from "../src/lib/npc-voices";
 import { npcOf } from "../src/lib/npcs";
 
-const SQL = readFileSync("supabase/migrations/20261231110000_teach_npcs.sql", "utf8");
+const SQL = readFileSync("supabase/migrations/20261231130000_teach_npcs.sql", "utf8");
 const jester = npcOf("jester"), mine = { how: "Like a pirate.", likes: "ships", cold: "land", lines: "Arr.\nAhoy." };
 
 // ── What they're told ──

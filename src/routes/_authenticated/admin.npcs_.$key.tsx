@@ -33,7 +33,7 @@ function Book({ npc }: { npc: Npc }) {
   return (
     <div className="space-y-8 py-2">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted"><AvatarFace avatar={npc.avatar} name={npc.name} /></span>
+        <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted"><AvatarFace npc={npc.key} /></span>
         <div className="min-w-0"><NpcTag /><p className="mt-1 text-sm text-muted-foreground">{npc.job}</p></div>
       </div>
       <Personality npc={npc.key} saved={book.voice} original={book.original} onSaved={load} />

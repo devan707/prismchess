@@ -1,10 +1,10 @@
 import type { NpcKey } from "@/lib/npcs";
 
-/** The Jester and the Blacksmith are he, the Gatekeeper is it. */
+/** The Jester and the Blacksmith are he, the Gatekeeper is she. */
 export const HE_IS: Record<NpcKey, { he: string; He: string; him: string }> = {
   jester: { he: "he", He: "He", him: "him" },
   blacksmith: { he: "he", He: "He", him: "him" },
-  gatekeeper: { he: "it", He: "It", him: "it" },
+  gatekeeper: { he: "she", He: "She", him: "her" },
 };
 /** What went wrong, in the server's words. A failed check of what was typed comes as a list. */
 export function whatWentWrong(e: unknown): string {
