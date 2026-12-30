@@ -426,6 +426,46 @@ export type Database = {
           },
         ]
       }
+      chests: {
+        Row: {
+          created_at: string
+          daily: number
+          extra: number
+          filled_on: string
+          had_part: boolean
+          owed: number
+          put_back: number
+          size: number
+          used: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          daily?: number
+          extra?: number
+          filled_on: string
+          had_part?: boolean
+          owed?: number
+          put_back?: number
+          size?: number
+          used?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          daily?: number
+          extra?: number
+          filled_on?: string
+          had_part?: boolean
+          owed?: number
+          put_back?: number
+          size?: number
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       comment_likes: {
         Row: {
           comment_id: string
@@ -452,6 +492,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      community_chest: {
+        Row: {
+          enough_at: number
+          filled_for: string | null
+          low: boolean
+          low_at: number
+          one: boolean
+          shards: number
+        }
+        ComputedFields: never
+        Insert: {
+          enough_at?: number
+          filled_for?: string | null
+          low?: boolean
+          low_at?: number
+          one?: boolean
+          shards?: number
+        }
+        Update: {
+          enough_at?: number
+          filled_for?: string | null
+          low?: boolean
+          low_at?: number
+          one?: boolean
+          shards?: number
+        }
+        Relationships: []
       }
       creation_plays: {
         Row: {
@@ -492,6 +560,7 @@ export type Database = {
           is_featured: boolean
           is_hidden: boolean
           like_count: number
+          made_with: string[]
           movement_summary: string | null
           name: string
           play_count: number
@@ -499,6 +568,7 @@ export type Database = {
           slug: string
           updated_at: string
           visibility: string
+          wish: string | null
         }
         ComputedFields: never
         Insert: {
@@ -514,6 +584,7 @@ export type Database = {
           is_featured?: boolean
           is_hidden?: boolean
           like_count?: number
+          made_with?: string[]
           movement_summary?: string | null
           name: string
           play_count?: number
@@ -521,6 +592,7 @@ export type Database = {
           slug: string
           updated_at?: string
           visibility?: string
+          wish?: string | null
         }
         Update: {
           author_id?: string
@@ -535,6 +607,7 @@ export type Database = {
           is_featured?: boolean
           is_hidden?: boolean
           like_count?: number
+          made_with?: string[]
           movement_summary?: string | null
           name?: string
           play_count?: number
@@ -542,6 +615,7 @@ export type Database = {
           slug?: string
           updated_at?: string
           visibility?: string
+          wish?: string | null
         }
         Relationships: [
           {
@@ -895,6 +969,31 @@ export type Database = {
           },
         ]
       }
+      friends_brought: {
+        Row: {
+          brought_by: string
+          counts: boolean
+          friend: string
+          joined_at: string
+          played_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          brought_by: string
+          counts?: boolean
+          friend: string
+          joined_at?: string
+          played_at?: string | null
+        }
+        Update: {
+          brought_by?: string
+          counts?: boolean
+          friend?: string
+          joined_at?: string
+          played_at?: string | null
+        }
+        Relationships: []
+      }
       friendships: {
         Row: {
           created_at: string
@@ -936,6 +1035,7 @@ export type Database = {
           id: string
           is_hidden: boolean
           like_count: number
+          liked_it: boolean
           parent_id: string | null
           piece_id: string | null
           reply_to: string | null
@@ -951,6 +1051,7 @@ export type Database = {
           id?: string
           is_hidden?: boolean
           like_count?: number
+          liked_it?: boolean
           parent_id?: string | null
           piece_id?: string | null
           reply_to?: string | null
@@ -965,6 +1066,7 @@ export type Database = {
           id?: string
           is_hidden?: boolean
           like_count?: number
+          liked_it?: boolean
           parent_id?: string | null
           piece_id?: string | null
           reply_to?: string | null
@@ -1137,6 +1239,123 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      gate_holds: {
+        Row: {
+          code: string
+          fix: string
+          held_at: string
+          id: string
+          kind: string
+          maker_id: string | null
+          says: string
+          settled_at: string | null
+          settled_by: string | null
+          status: string
+          target_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          fix?: string
+          held_at?: string
+          id?: string
+          kind: string
+          maker_id?: string | null
+          says?: string
+          settled_at?: string | null
+          settled_by?: string | null
+          status: string
+          target_id: string
+        }
+        Update: {
+          code?: string
+          fix?: string
+          held_at?: string
+          id?: string
+          kind?: string
+          maker_id?: string | null
+          says?: string
+          settled_at?: string | null
+          settled_by?: string | null
+          status?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
+      gifts: {
+        Row: {
+          bonus: number
+          bonus_back: number
+          cents: number
+          charge: string | null
+          given_at: string
+          id: string
+          live: boolean
+          payment: string
+          returned: number
+          shards: number
+          shards_back: number
+          shared: number | null
+          show_name: boolean
+          starts: boolean
+          user_id: string | null
+          weekly: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bonus: number
+          bonus_back?: number
+          cents: number
+          charge?: string | null
+          given_at?: string
+          id?: string
+          live: boolean
+          payment: string
+          returned?: number
+          shards: number
+          shards_back?: number
+          shared?: number | null
+          show_name?: boolean
+          starts?: boolean
+          user_id?: string | null
+          weekly?: string | null
+        }
+        Update: {
+          bonus?: number
+          bonus_back?: number
+          cents?: number
+          charge?: string | null
+          given_at?: string
+          id?: string
+          live?: boolean
+          payment?: string
+          returned?: number
+          shards?: number
+          shards_back?: number
+          shared?: number | null
+          show_name?: boolean
+          starts?: boolean
+          user_id?: string | null
+          weekly?: string | null
+        }
+        Relationships: []
+      }
+      giving_weeks: {
+        Row: {
+          monday: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          monday?: string
+          user_id: string
+        }
+        Update: {
+          monday?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       match_chat_messages: {
         Row: {
@@ -1365,12 +1584,139 @@ export type Database = {
         }
         Relationships: []
       }
+      npc_replies: {
+        Row: {
+          asked_person_at: string | null
+          body: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          draft: string
+          id: string
+          kind: string
+          liked: boolean
+          npc_id: string
+          player_id: string | null
+          post_after: string | null
+          posted_at: string | null
+          status: string
+          target_id: string
+          title: string | null
+          why: string
+        }
+        ComputedFields: never
+        Insert: {
+          asked_person_at?: string | null
+          body?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          draft?: string
+          id?: string
+          kind: string
+          liked?: boolean
+          npc_id: string
+          player_id?: string | null
+          post_after?: string | null
+          posted_at?: string | null
+          status: string
+          target_id: string
+          title?: string | null
+          why?: string
+        }
+        Update: {
+          asked_person_at?: string | null
+          body?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          draft?: string
+          id?: string
+          kind?: string
+          liked?: boolean
+          npc_id?: string
+          player_id?: string | null
+          post_after?: string | null
+          posted_at?: string | null
+          status?: string
+          target_id?: string
+          title?: string | null
+          why?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "npc_replies_npc_id_fkey"
+            columns: ["npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      npcs: {
+        Row: {
+          id: string
+          key: string
+          on_duty: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          key: string
+          on_duty?: boolean
+        }
+        Update: {
+          id?: string
+          key?: string
+          on_duty?: boolean
+        }
+        Relationships: []
+      }
+      paid_drawings: {
+        Row: {
+          created_at: string
+          daily: number
+          extra: number
+          fixes: number
+          id: string
+          redraw: boolean
+          redrawn_at: string | null
+          thumb: boolean
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          daily: number
+          extra: number
+          fixes?: number
+          id: string
+          redraw?: boolean
+          redrawn_at?: string | null
+          thumb?: boolean
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          daily?: number
+          extra?: number
+          fixes?: number
+          id?: string
+          redraw?: boolean
+          redrawn_at?: string | null
+          thumb?: boolean
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       piece_ability_requests: {
         Row: {
           admin_note: string | null
           author_id: string
           created_at: string
+          details: Json | null
           id: string
+          kind: string | null
           piece_id: string | null
           request_text: string
           reviewed_at: string | null
@@ -1383,7 +1729,9 @@ export type Database = {
           admin_note?: string | null
           author_id: string
           created_at?: string
+          details?: Json | null
           id?: string
+          kind?: string | null
           piece_id?: string | null
           request_text: string
           reviewed_at?: string | null
@@ -1395,7 +1743,9 @@ export type Database = {
           admin_note?: string | null
           author_id?: string
           created_at?: string
+          details?: Json | null
           id?: string
+          kind?: string | null
           piece_id?: string | null
           request_text?: string
           reviewed_at?: string | null
@@ -1497,6 +1847,7 @@ export type Database = {
         Row: {
           level: number
           noticed_plays: number
+          played: boolean
           plays: number
           points: number
           sets: string[]
@@ -1510,6 +1861,7 @@ export type Database = {
         Insert: {
           level?: number
           noticed_plays?: number
+          played?: boolean
           plays?: number
           points?: number
           sets?: string[]
@@ -1522,6 +1874,7 @@ export type Database = {
         Update: {
           level?: number
           noticed_plays?: number
+          played?: boolean
           plays?: number
           points?: number
           sets?: string[]
@@ -1678,6 +2031,7 @@ export type Database = {
           is_featured: boolean
           is_hidden: boolean
           like_count: number
+          made_with: string[]
           name: string
           play_count: number
           rating_count: number
@@ -1686,6 +2040,7 @@ export type Database = {
           slug: string
           tutorial: Json | null
           updated_at: string
+          wish: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1700,6 +2055,7 @@ export type Database = {
           is_featured?: boolean
           is_hidden?: boolean
           like_count?: number
+          made_with?: string[]
           name: string
           play_count?: number
           rating_count?: number
@@ -1708,6 +2064,7 @@ export type Database = {
           slug: string
           tutorial?: Json | null
           updated_at?: string
+          wish?: string | null
         }
         Update: {
           author_id?: string
@@ -1721,6 +2078,7 @@ export type Database = {
           is_featured?: boolean
           is_hidden?: boolean
           like_count?: number
+          made_with?: string[]
           name?: string
           play_count?: number
           rating_count?: number
@@ -1729,6 +2087,7 @@ export type Database = {
           slug?: string
           tutorial?: Json | null
           updated_at?: string
+          wish?: string | null
         }
         Relationships: [
           {
@@ -1858,6 +2217,31 @@ export type Database = {
           status?: string
           target_id?: string
           target_type?: string
+        }
+        Relationships: []
+      }
+      shard_packs: {
+        Row: {
+          created_at: string
+          shards: number
+          told: boolean
+          user_id: string
+          what: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          shards: number
+          told?: boolean
+          user_id: string
+          what: string
+        }
+        Update: {
+          created_at?: string
+          shards?: number
+          told?: boolean
+          user_id?: string
+          what?: string
         }
         Relationships: []
       }
@@ -2097,6 +2481,68 @@ export type Database = {
         }
         Relationships: []
       }
+      weekly_gifts: {
+        Row: {
+          cents: number
+          created_at: string
+          id: string
+          live: boolean
+          next_at: string | null
+          state: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cents: number
+          created_at?: string
+          id: string
+          live: boolean
+          next_at?: string | null
+          state: string
+          user_id?: string | null
+        }
+        Update: {
+          cents?: number
+          created_at?: string
+          id?: string
+          live?: boolean
+          next_at?: string | null
+          state?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      wizard_answers: {
+        Row: {
+          created_at: string
+          id: string
+          is_right: boolean
+          made: NonNullable<Json>
+          makes: string
+          wish: string
+          words: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_right?: boolean
+          made: NonNullable<Json>
+          makes: string
+          wish: string
+          words?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_right?: boolean
+          made?: NonNullable<Json>
+          makes?: string
+          wish?: string
+          words?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       variant_play_stats: {
@@ -2127,6 +2573,8 @@ export type Database = {
         Args: { _all_sets?: number; _set?: string; _user: string }
         Returns: Json
       }
+      chest_size: { Args: { _cents: number }; Returns: number }
+      chest_told: { Args: { _user: string }; Returns: undefined }
       claim_ai_call: {
         Args: { _limit: number; _total: number; _who: string }
         Returns: boolean
@@ -2143,6 +2591,8 @@ export type Database = {
         }[]
       }
       cleanup_idle_guests: { Args: Record<PropertyKey, never>; Returns: number }
+      community_low: { Args: Record<PropertyKey, never>; Returns: boolean }
+      community_shards: { Args: Record<PropertyKey, never>; Returns: number }
       count_comments: {
         Args: { _builtin: string; _game: string; _piece: string }
         Returns: undefined
@@ -2204,6 +2654,7 @@ export type Database = {
         Args: { _id: string; _type: string }
         Returns: boolean
       }
+      friend_played: { Args: { _user: string }; Returns: undefined }
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2239,6 +2690,8 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      gift_shards: { Args: { _cents: number }; Returns: number }
+      given_by: { Args: { _user: string }; Returns: number }
       has_accepted_terms: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
@@ -2254,8 +2707,28 @@ export type Database = {
         Args: { _match_id: string; _user_id: string }
         Returns: boolean
       }
+      is_npc: { Args: { _id: string }; Returns: boolean }
+      keep_light: { Args: { _user: string }; Returns: undefined }
+      keep_mistake: {
+        Args: { _made: Json; _makes: string; _wish: string; _words: string }
+        Returns: undefined
+      }
+      keep_visitor_ask: { Args: { _id: string }; Returns: undefined }
+      keep_weekly: {
+        Args: {
+          _cents: number
+          _id: string
+          _live: boolean
+          _next: string
+          _state: string
+          _user: string
+        }
+        Returns: undefined
+      }
       latest_update: { Args: Record<PropertyKey, never>; Returns: Json }
       level_for: { Args: { _points: number }; Returns: number }
+      light_keepers: { Args: { _live: boolean }; Returns: Json }
+      light_of: { Args: { _user: string }; Returns: number }
       log_admin_action: {
         Args: {
           _action: string
@@ -2265,16 +2738,31 @@ export type Database = {
         }
         Returns: string
       }
+      move_given_shards: { Args: { _shards: number }; Returns: number }
       my_ai_credits: { Args: { _user: string }; Returns: number }
+      my_giving: { Args: { _live: boolean; _user: string }; Returns: Json }
+      note_friend: { Args: { _code: string; _user: string }; Returns: boolean }
       notice_plays: {
         Args: { _kind: string; _link: string; _maker: string; _name: string }
         Returns: undefined
+      }
+      offer_redraw: { Args: { _id: string; _user: string }; Returns: boolean }
+      open_chest: { Args: { _user: string }; Returns: Json }
+      paid_shards: { Args: Record<PropertyKey, never>; Returns: number }
+      part_when_low: { Args: Record<PropertyKey, never>; Returns: number }
+      pay_drawing_shards: {
+        Args: { _id: string; _shards: number; _user: string }
+        Returns: Json
       }
       player_page: { Args: { _username: string }; Returns: Json }
       point_sources: { Args: { _user: string }; Returns: Json }
       public_forum_topic: { Args: { _id: string }; Returns: Json }
       public_forum_topics: {
         Args: { _category?: string; _limit?: number; _offset?: number }
+        Returns: Json
+      }
+      put_in_community_chest: {
+        Args: { _shards: number; _user: string }
         Returns: Json
       }
       record_creation_plays: {
@@ -2286,6 +2774,34 @@ export type Database = {
         Returns: Json
       }
       return_ai_credit: { Args: { _user: string }; Returns: number }
+      return_community_shards: { Args: { _shards: number }; Returns: undefined }
+      return_drawing_shards: {
+        Args: { _id: string; _shards?: number; _user: string }
+        Returns: Json
+      }
+      return_free_fix: {
+        Args: { _id: string; _user: string }
+        Returns: undefined
+      }
+      return_free_redraw: {
+        Args: { _id: string; _user: string }
+        Returns: undefined
+      }
+      return_shards: {
+        Args: { _daily: number; _extra: number; _user: string }
+        Returns: Json
+      }
+      return_wrong_ask: { Args: { _id: string; _user: string }; Returns: Json }
+      right_ask: {
+        Args: {
+          _id: string
+          _made: Json
+          _makes: string
+          _user: string
+          _wish: string
+        }
+        Returns: undefined
+      }
       said_since_joined: {
         Args: { _at: string; _match_id: string }
         Returns: boolean
@@ -2294,12 +2810,39 @@ export type Database = {
         Args: { _ids: string[]; _kinds: string[] }
         Returns: undefined
       }
+      settle_gift: {
+        Args: { _all: number; _back: number; _charge: string }
+        Returns: boolean
+      }
       share_active_match: { Args: { _a: string; _b: string }; Returns: boolean }
+      spend_community_shards: { Args: { _shards: number }; Returns: boolean }
+      spend_shards: { Args: { _shards: number; _user: string }; Returns: Json }
       staff_wrote_to_me: { Args: { _thread_id: string }; Returns: boolean }
       take_ai_credit: { Args: { _user: string }; Returns: number }
       take_ai_use: {
         Args: { _day_max: number; _month_max?: number; _what: string }
         Returns: string
+      }
+      take_community_shards: { Args: { _want: number }; Returns: number }
+      take_free_fix: { Args: { _id: string; _user: string }; Returns: boolean }
+      take_free_redraw: {
+        Args: { _id: string; _user: string }
+        Returns: string
+      }
+      take_gift: {
+        Args: {
+          _cents: number
+          _charge: string
+          _id: string
+          _keep: number
+          _live: boolean
+          _payment: string
+          _show: boolean
+          _starts: boolean
+          _user: string
+          _weekly: string
+        }
+        Returns: boolean
       }
       take_rate_limit: {
         Args: { _key: string; _max: number; _seconds: number }
