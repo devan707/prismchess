@@ -852,7 +852,7 @@ function PieceForm({ onSaved, initial, template, onUse, way, onWay, draftKey, dr
         {others.map((i) => card(i))}
 
         {!structure && (adding ? (
-          <section className="space-y-2" id="ability-kinds">
+          <section className={cn(UNDER_BOARD, "space-y-2")} id="ability-kinds">
             <div className="flex items-center justify-between"><h2 className="title-card">What kind of ability?</h2><button type="button" className={QUIET} onClick={() => setAdding(false)}>Close</button></div>
             <KindPicker onPick={addAbility} me={def} />
           </section>
