@@ -11,11 +11,16 @@ export type NewAnswer =
   | { is: "same" }
   /** It was a question, and this is the answer. */
   | { is: "says"; say: string }
+  /** It could mean different things, so they get one question. We have the idea either way. No options: they write it. */
+  | { is: "ask"; id: string; q: string; options: string[] }
   /** That was all for today. */
   | { is: "limit" };
 
 /** Ideas in a day. We pay for looking into them. */
 export const NEW_A_DAY = 3;
+
+/** The question, kept with the request until it's answered. `want` is how it's understood without an answer. */
+export interface Asking { q: string; options: string[]; want: string }
 
 /** What was offered while they were away, kept with the notice that says so. */
 export interface Offer { text: string; spell: Spell; missing?: string; base: Line[] }
