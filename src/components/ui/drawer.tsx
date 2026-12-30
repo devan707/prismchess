@@ -23,7 +23,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-black/80 light:bg-[oklch(0.25_0.06_290/0.5)]", className)}
+    className={cn("fixed inset-0 z-50 bg-black/80 light:bg-[oklch(0.22_0.02_280/0.5)]", className)}
     {...props}
   />
 ));

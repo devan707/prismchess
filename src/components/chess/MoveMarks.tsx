@@ -97,7 +97,7 @@ export function TurnedMark() {
       aria-hidden
       className="pointer-events-none absolute inset-0 block rounded-sm"
       style={{
-        // As in --prism-line, which is black on the light theme.
+        // As in --prism-line, which is deeper on the light theme.
         background: "linear-gradient(100deg, oklch(0.82 0.09 20), oklch(0.88 0.08 85), oklch(0.87 0.08 155), oklch(0.83 0.08 235), oklch(0.81 0.1 310))",
       }}
     />
