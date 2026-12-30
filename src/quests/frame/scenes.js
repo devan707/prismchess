@@ -82,5 +82,5 @@ function landedScene(quest) {
 }
 /** He has his sword back. */
 function armedScene(quest) {
-  hear("sparkle"); return scene(`${portrait(quest.faces.armed)}<h2>${quest.story.armed[0]}</h2><p>${quest.story.armed[1]}</p>`, "moment painted", 3600);
+  hear("gear", .42); return scene(`${portrait(quest.faces.armed)}<h2>${quest.story.armed[0]}</h2><p>${quest.story.armed[1]}</p>`, "moment painted", 3600);
 }
