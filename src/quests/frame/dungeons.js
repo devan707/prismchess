@@ -135,6 +135,7 @@ export const DUNGEONS = [
     id: "the-escape",
     name: "The Escape",
     look: "night",
+    loops: [96, 106.6667, 106.6667],
     goal: "everyone",
     shield: false,
     map: [
@@ -566,6 +567,7 @@ export const DUNGEONS = [
     id: "the-gate",
     name: "The Gate",
     look: "night road field",
+    loops: [96, 96, 88.8889],
     goal: "gate",
     wide: 9,
     // Every word of the story is here and in `words` below, so it can change without touching the game.
