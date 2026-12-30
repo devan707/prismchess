@@ -408,8 +408,9 @@ export function fireDirs(dir: string | undefined): number[] | undefined {
 export function aroundPlaces(dir: string | undefined): number[] | undefined {
   return dir === "orth" ? [3, 2, 0, 1] : dir === "diag" ? [6, 7, 4, 5] : dir === "all" ? [3, 2, 0, 1, 6, 7, 4, 5] : fireDirs(dir);
 }
+/** Those eight places in squares: ahead, then to the left. */
+export const AT = [[0, 1], [0, -1], [-1, 0], [1, 0], [-1, 1], [-1, -1], [1, 1], [1, -1]];
 /** For each of those eight places, all of them with the nearest first: where one that comes along looks for room. */
-const AT = [[0, 1], [0, -1], [-1, 0], [1, 0], [-1, 1], [-1, -1], [1, 1], [1, -1]];
 export const NEAREST: number[][] = AT.map(([f, s]) => AT.map(([g, t], i) => ({ i, d: (f - g) ** 2 + (s - t) ** 2 })).sort((a, b) => a.d - b.d || a.i - b.i).map((x) => x.i));
 const goodWays = (options: MoveOption[] | undefined) =>
   Array.isArray(options) && options.length > 0 && options.length <= 10 && options.every((o) => o?.condition === "none" && Array.isArray(o.steps) && o.steps.every((s) => s?.direction) && !compileOption(o).error);
