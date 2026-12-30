@@ -1,3 +1,4 @@
+import { aboutLines } from "../src/lib/support-about";
 import { beforeEach, expect, test } from "bun:test";
 import { reachLine } from "../src/components/admin/SupportTicket";
 import { whoseTurn } from "../src/lib/prompt-turn";
@@ -78,4 +79,10 @@ test("an answer comes before the cards that ask for something", () => {
   const open = { box: false, card: false };
   expect(whoseTurn({ answer: true, start: true, install: true }, open)).toBe("answer");
   expect(whoseTurn({ answer: true, terms: true }, open)).toBe("terms");
+});
+
+test("the email to the staff says which game and piece it is, with a way there", () => {
+  expect(aboutLines({ game: { name: "Toy Chess", link: "/g/toy", design: null }, piece: { name: "Yo-yo", link: null, def: {} as never } }, "https://x.y"))
+    .toEqual(["About the game: Toy Chess, https://x.y/g/toy", "About the piece: Yo-yo. It's with the message in the game."]);
+  expect(aboutLines({}, "https://x.y")).toEqual([]);
 });

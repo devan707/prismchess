@@ -71,7 +71,6 @@ import { TutorialDialog } from "@/components/TutorialDialog";
 import { learnFromLoss } from "@/game/ai/learn-from-loss";
 import { GameLesson } from "@/components/learn/GameLesson";
 import { lessonFor } from "@/game/lessons";
-import { loadFirstPiece } from "@/lib/first-piece";
 import { noteFinished, notePlaying } from "@/lib/recent-games";
 import { hasSeenTutorial, markTutorialSeen } from "@/lib/tutorial-state";
 import { buildBaseTutorial, type GameTutorial } from "@/game/tutorials";
@@ -447,9 +446,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
       next.pathname !== current.pathname &&
       !(await ask({ title: "Leave this game?", line: "Your moves aren't saved, so you'd start over.", yes: "Leave", no: "Keep playing", danger: true })),
   });
-  // The piece from the first lessons: what they made comes after the game.
-  const [fromLessons] = useState(() => { const f = loadFirstPiece(); return f?.step === 4 && !!f.savedId && f.savedId === loadCurrentMeta()?.savedId; });
-  const handleQuit = () => navigate({ to: fromLessons ? "/learn" : "/lobby" });
+  const handleQuit = () => navigate({ to: "/lobby" });
   const handleNewGame = async () => {
     if (underWay && !(await ask({ title: "Start a new game?", line: "This one ends here.", yes: "New game", no: "Keep playing" }))) return;
     onNewGame();
@@ -594,8 +591,7 @@ function GameView({ humanColor, me, both, turnBoard, setTurnBoard, difficulty, c
                   <EmailAsk audience={askEmail} onClose={() => setAskEmail(null)} />
                 </div>
               )}
-              {fromLessons && !present && <Button asChild variant="secondary" className="w-full"><Link to="/learn">See what you made</Link></Button>}
-              {started && !fromLessons && !present && !firstGame && !askEmail && askedEnough && aboutGame && <ShareMineLine game={ownGame} />}
+              {started && !present && !firstGame && !askEmail && askedEnough && aboutGame && <ShareMineLine game={ownGame} />}
             </div>
             </div>
               <div className="grid shrink-0 grid-cols-2 gap-2 px-5 pb-5">

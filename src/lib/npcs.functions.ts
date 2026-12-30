@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pageOf } from "@/lib/post";
-import { isPrivate, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
+import { isPrivate, staffNote, withNote, wrongInUpdate, wrongWith, type NpcKind, type NpcPost, type Talk } from "@/lib/npc-voice";
 import { FIRST_CHECKED, NPCS, npcById, npcOf, type NpcKey } from "@/lib/npcs";
 import type { NpcRow } from "@/lib/npcs.server";
 
@@ -21,6 +21,8 @@ export interface NpcLine {
   draft: string;
   liked: boolean;
   why: string;
+  /** What the staff said about it. */
+  note: string | null;
   at: string;
   /** When it goes out, or went out. */
   out: string | null;
@@ -63,7 +65,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const gate = await gateLines();
     const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
-      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: r.why, at: r.created_at,
+      id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: staffNote(r.why) ? "" : r.why, note: staffNote(r.why), at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, options: r.options, picked: r.picked, about: about.get(r.id) ?? null,
     });
     return {
@@ -180,22 +182,45 @@ export const switchNpc = createServerFn({ method: "POST" })
 /** The staff let it out, maybe in other words, or throw it away. It goes out a little later, never two at once. */
 export const decideNpc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().max(1000), post: z.boolean() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), body: z.string().trim().max(1000), post: z.boolean(), note: z.string().trim().max(300).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await onlyAdmins(context);
     const { npcDb: db, nextTurn } = await import("@/lib/npcs.server");
-    const { data: row } = await db.from("npc_replies").select("kind, title").eq("id", data.id).maybeSingle();
+    const { data: row } = await db.from("npc_replies").select("kind, title, why").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("That one is gone.");
     const wrong = data.post && (row.kind === "update" ? wrongInUpdate(row.title ?? "", data.body) : wrongWith(data.body, row.kind, [], true));
     if (wrong) throw new Error(wrong);
     const { data: done, error } = await db.from("npc_replies").update({
       // An answer in a conversation goes out at once. The others take turns.
       ...(data.post ? { status: "ready", body: data.body, post_after: row.kind === "message" ? new Date().toISOString() : await nextTurn() } : { status: "dropped" }),
-      decided_by: context.userId, decided_at: new Date().toISOString(),
+      decided_by: context.userId, decided_at: new Date().toISOString(), ...(data.note ? { why: withNote(row.why, data.note) } : {}),
     }).eq("id", data.id).eq("status", "waiting").select("post_after");
     if (error) throw new Error("Couldn't save that. Try again.");
     if (!done?.length) throw new Error("Somebody decided that one already.");
     return { out: (done[0].post_after as string | null) ?? null };
+  });
+
+/** The staff say what's wrong with one that waits, and it's written again at once. */
+export const retryNpc = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2, "Say what's wrong first.").max(300) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    return { body: await (await import("@/lib/npcs.server")).sayAgain(data.id, data.note) };
+  });
+
+/** Something to remember about one that's decided already. It changes what comes next, not this one. */
+export const noteNpc = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), note: z.string().trim().min(2).max(300) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await onlyAdmins(context);
+    const { npcDb: db } = await import("@/lib/npcs.server");
+    const { data: row } = await db.from("npc_replies").select("why").eq("id", data.id).neq("draft", "").maybeSingle();
+    if (!row) throw new Error("That one is gone.");
+    const { error } = await db.from("npc_replies").update({ why: withNote(row.why, data.note) }).eq("id", data.id);
+    if (error) throw new Error("Couldn't save that. Try again.");
+    return { ok: true };
   });
 
 /** Takes one back that hasn't gone out yet. */

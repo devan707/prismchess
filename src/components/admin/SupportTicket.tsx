@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { adminAnswerSupport, adminSetSupportStatus, topicLabel, type adminListSupportMessages } from "@/lib/support.functions";
+
+const SupportAbout = lazy(() => import("@/components/admin/SupportAbout").then((m) => ({ default: m.SupportAbout })));
 
 export type SupportMessage = Awaited<ReturnType<typeof adminListSupportMessages>>[number];
 
@@ -57,6 +59,7 @@ export function SupportTicket({ message: m, onChange }: { message: SupportMessag
         <span className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
       </div>
       <p className="whitespace-pre-wrap break-words">{m.message}</p>
+      {m.tagged && <Suspense fallback={null}><SupportAbout id={m.id} /></Suspense>}
       <p className="text-xs text-muted-foreground">
         {m.username ? <Link to="/u/$username" params={{ username: m.username }} className="underline">@{m.username}</Link> : "Not signed in"}
         {" · "}

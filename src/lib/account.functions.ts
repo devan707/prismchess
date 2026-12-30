@@ -39,6 +39,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     const { resignAs } = await import("@/lib/resign.server");
     for (const m of running ?? []) await resignAs(me, m);
 
+    const { data: wrote } = await db.from("support_messages").select("id").eq("user_id", me);
     const { data: files, error: notDeleted } = await db.rpc("delete_account" as never, { _user: me, _keep_shared: data.keepShared } as never) as { data: string[] | null; error: { message: string } | null };
     if (notDeleted) {
       console.error("[account] not deleted:", notDeleted.message);
@@ -48,6 +49,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     try {
       const { ART_BUCKET } = await import("@/lib/art.server");
       if (files?.length) await db.storage.from(ART_BUCKET).remove(files);
+      await (await import("@/lib/support-about.server")).dropAbout((wrote ?? []).map((w) => w.id));
       const { data: old } = await db.storage.from("avatars").list(me);
       if (old?.length) await db.storage.from("avatars").remove(old.map((f) => `${me}/${f.name}`));
     } catch (e) {

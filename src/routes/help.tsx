@@ -89,7 +89,7 @@ function HelpPage() {
                   <LookSheet trigger={<Button variant="outline">Choose a look</Button>} />
                 )}
                 {step.id === "invent" && (
-                  <Button asChild variant="outline"><Link to="/learn" search={{ again: true }}>Learn in 3 lessons</Link></Button>
+                  <Button asChild variant="outline"><Link to="/pieces/new">Make a piece</Link></Button>
                 )}
               </li>
             ))}

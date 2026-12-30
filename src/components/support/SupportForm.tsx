@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PostingAs } from "@/components/forum/parts";
+import { TagWork, tagsFor, type Tagged } from "@/components/support/TagWork";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -33,6 +34,7 @@ export function SupportForm({ about }: { about?: Topic }) {
   const [topic, setTopic] = useState<Topic>(about ?? "bug");
   const [message, setMessage] = useState("");
   const [replyEmail, setReplyEmail] = useState("");
+  const [tagged, setTagged] = useState<Tagged>({});
   const [website, setWebsite] = useState("");
   const [wantsPost, setWantsPost] = useState(false);
   // Null while they follow the message. Set once someone changes them by hand.
@@ -53,6 +55,7 @@ export function SupportForm({ about }: { about?: Topic }) {
     if (SUPPORT_TOPICS.some((t) => t.value === left.topic)) setTopic(left.topic as Topic);
     setMessage(left.message);
     setReplyEmail(left.replyEmail);
+    setTagged(left.tagged ?? {});
     setWantsPost(left.forum);
     setTitle(left.title);
     setPost(left.post);
@@ -82,7 +85,7 @@ export function SupportForm({ about }: { about?: Topic }) {
     <Link
       to={joinPath(viewer) as never}
       search={{ redirect: "/help" } as never}
-      onClick={() => saveSupportDraft({ topic, message, replyEmail, forum: wantsPost, title, post })}
+      onClick={() => saveSupportDraft({ topic, message, replyEmail, tagged, forum: wantsPost, title, post })}
       className="font-medium underline underline-offset-2"
     >
       {words}
@@ -95,7 +98,7 @@ export function SupportForm({ about }: { about?: Topic }) {
     setError(null);
     try {
       const { id, key } = await send({
-        data: { topic, message, replyEmail, website, keep: canKeep && !hasAccount, openMs: Date.now() - openedAt.current },
+        data: { topic, message, replyEmail, website, tags: topic === "account" ? undefined : await tagsFor(tagged), keep: canKeep && !hasAccount, openMs: Date.now() - openedAt.current },
       });
       const here = !hasAccount && !!key && keepSupportKey(key);
       const mail = !!replyEmail.trim();
@@ -114,6 +117,7 @@ export function SupportForm({ about }: { about?: Topic }) {
   const again = () => {
     setSent(null);
     setMessage("");
+    setTagged({});
     setWantsPost(false);
     setTitle(null);
     setPost(null);
@@ -153,7 +157,7 @@ export function SupportForm({ about }: { about?: Topic }) {
           required
           minLength={5}
           maxLength={3000}
-          placeholder={topic === "copyright" ? "What is your work, and where is the copy? Links help." : "If something broke, tell us which game or piece and what you did."}
+          placeholder={topic === "copyright" ? "What is your work, and where is the copy? Links help." : "If something broke, tell us what you did and what happened."}
         />
         {topic === "copyright" && (
           <p className="text-xs text-muted-foreground">
@@ -163,6 +167,8 @@ export function SupportForm({ about }: { about?: Topic }) {
           </p>
         )}
       </div>
+
+      {topic !== "account" && <TagWork value={tagged} onChange={setTagged} hasAccount={hasAccount} />}
 
       {mayPost && (
         <div className="space-y-3">
