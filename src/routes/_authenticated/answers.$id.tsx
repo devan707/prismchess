@@ -6,8 +6,9 @@ import { AvatarFace } from "@/components/profile/AvatarFace";
 import { NpcTag } from "@/components/social/NpcTag";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Textarea } from "@/components/ui/textarea";
 import { npcOf } from "@/lib/npcs";
-import { askPerson, readNpcAnswer, type NpcAnswer } from "@/lib/npcs.functions";
+import { answerNpcQuestion, askPerson, readNpcAnswer, type NpcAnswer } from "@/lib/npcs.functions";
 import { when } from "@/lib/when";
 
 export const Route = createFileRoute("/_authenticated/answers/$id")({
@@ -59,10 +60,42 @@ function AnswerPage() {
           </div>
           <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{it.body}</p>
         </article>
+        {it.options && !it.person && <Question id={id} options={it.options} picked={it.picked} name={npc.name} onSaid={(picked) => setIt({ ...it, picked })} />}
         {it.person
           ? <p role="status" className="px-1 text-sm text-muted-foreground">A person will read this and answer you.</p>
           : <Button variant="outline" disabled={busy} onClick={person}>Ask a person</Button>}
       </div>
     </AppShell>
+  );
+}
+
+/** The answers to a question about their request: one tap, or their own words. */
+function Question({ id, options, picked, name, onSaid }: { id: string; options: string[]; picked: string | null; name: string; onSaid: (picked: string) => void }) {
+  const [own, setOwn] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (picked) return <p role="status" className="px-1 text-sm">You said: <span className="font-medium [overflow-wrap:anywhere]">{picked}</span>. {name} takes another look and writes to you.</p>;
+  const say = async (answer: string) => {
+    setBusy(true);
+    try {
+      const { ok } = await answerNpcQuestion({ data: { id, answer } });
+      if (ok) onSaid(answer);
+      else toast("Somebody answered this one already. Look in your messages.");
+    } catch {
+      toast.error("That didn't work. Try again.");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-2">
+      {options.map((o) => <Button key={o} variant="outline" disabled={busy} onClick={() => void say(o)} className="h-auto min-h-11 w-full justify-start whitespace-normal py-2.5 text-left">{o}</Button>)}
+      {own === null
+        ? <Button variant="outline" disabled={busy} onClick={() => setOwn("")} className="h-auto min-h-11 w-full justify-start py-2.5 text-left">Something else</Button>
+        : (
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (own.trim()) void say(own.trim()); }}>
+            <Textarea autoFocus aria-label="Your answer" placeholder="What should it do?" rows={3} maxLength={200} value={own} onChange={(e) => setOwn(e.target.value)} />
+            <Button type="submit" disabled={busy || !own.trim()}>Send</Button>
+          </form>
+        )}
+    </div>
   );
 }
