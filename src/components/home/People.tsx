@@ -80,7 +80,7 @@ function PersonCard({ person: p }: { person: Person }) {
   };
   return (
     <div className={CARD}>
-      <Who name={p.name} line={p.line} face={<Avatar author={{ id: null, username: null, avatar_url: null, name: p.name, avatar: p.avatar }} className="h-9 w-9 text-base" />} />
+      <Who name={p.name} line={p.line} face={<Avatar author={{ id: null, username: null, avatar_url: p.avatar_url ?? null, name: p.name, avatar: p.avatar }} className="h-9 w-9 text-base" />} />
       {p.matchId
         ? <Button variant="secondary" className="mt-auto" disabled={busy} onClick={() => playAgain(p.matchId!)} aria-label={`Offer ${p.name} a rematch`}>Rematch</Button>
         : <Button variant="outline" className="mt-auto" disabled={busy} onClick={message} aria-label={`Message ${p.name}`}>Message</Button>}

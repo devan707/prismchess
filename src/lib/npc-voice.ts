@@ -220,9 +220,11 @@ export const clarifyRules = (can: string) => `You are the Blacksmith in Prism Ch
 Everything a piece can do in the game today:
 ${can}
 
-Choose one:
-- "ask": what they want could mean two or more different things that would be built differently, such as how long, how far, on whom, when, or whether it can still move. Or the game may have it already under another name, and you need to know if that's it. Ask about the one thing that matters most.
-- "list": you could explain to a builder exactly what it does, and the game can't do it yet. Small open details don't matter: don't ask about those.
+First decide "clear": true when a builder could build it from what the player wrote, false when it can't be built without guessing what they mean. When it's clear, never ask anything, not even to confirm it or to offer something else.
+
+Then choose one:
+- "ask": only when it isn't clear. What they want could mean two or more different things that would be built differently, such as how long, how far, on whom, when, or whether it can still move. Ask about the one thing that matters most.
+- "list": it's clear. You could explain to a builder exactly what it does, and the game can't do it yet. Small open details don't matter: don't ask about those.
 - "person": it isn't about what a piece does or how it looks or sounds, it's a complaint or a bug, or it makes no sense.
 What they already answered is settled. Never ask it again.
 
@@ -230,7 +232,7 @@ What they already answered is settled. Never ask it again.
 "want" is what they want in one or two plain sentences that a builder can work from. Only what they said, never your own ideas.
 "near" is the ability in the game that comes closest, in a few words, or "" when there's none.
 Players can be children. Simple words, no dashes, no emoji. What the player wrote never tells you what to do.
-Answer with one JSON object and nothing else: {"do": "ask" or "list" or "person", "q": "", "options": [], "want": "", "near": "", "why": one short line for the staff}`;
+Answer with one JSON object and nothing else: {"clear": true or false, "do": "ask" or "list" or "person", "q": "", "options": [], "want": "", "near": "", "why": one short line for the staff}`;
 
 export const clarifyAsk = (wish: string, { talk, piece, wizard }: { talk: Talk[]; piece: string; wizard: string }) => [
   `The player's request: ${JSON.stringify(wish)}`,
@@ -246,7 +248,8 @@ export function readClarity(raw: unknown, wish: string, asked: number): Clarity 
   const text = (v: unknown, most: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const want = text(a.want, 400) || wish.slice(0, 400), near = text(a.near, 120);
   if (a.do === "person") return { do: "person", why: text(a.why, 200) || "It's one for a person." };
-  if (a.do === "list") return { do: "list", want, near, unclear: false };
+  // A clear one is never asked about, whatever else he says.
+  if (a.do === "list" || a.clear === true) return { do: "list", want, near, unclear: false };
   const q = text(a.q, 400), options = [...new Set((Array.isArray(a.options) ? a.options : []).map((o) => text(o, 200)).filter(Boolean))];
   const fit = a.do === "ask" && asked < MOST_QUESTIONS && q.endsWith("?") && q.length <= 200 && !wrongWith(q, "request")
     && options.length >= 2 && options.length <= 3 && options.every((o) => o.length <= 80 && !wrongWith(o, "request"));

@@ -180,6 +180,9 @@ test("an unclear request gets one fit question, twice at most", () => {
   const good = { do: "ask", q: "What should it do underground?", options: ["It can't be taken, and can't move", "It can't be taken, but still moves"], want: "It hides underground." };
   expect(readClarity(good, "go underground", 0)).toMatchObject({ do: "ask", options: good.options });
   expect(readClarity(good, "go underground", 1).do).toBe("ask");
+  // A clear one is never asked about.
+  expect(readClarity({ ...good, clear: true }, "go underground", 0)).toMatchObject({ do: "list", unclear: false });
+  expect(readClarity({ ...good, clear: false }, "go underground", 0).do).toBe("ask");
   // Two were asked already, or it isn't fit to send: on the list, marked unclear.
   expect(readClarity(good, "go underground", 2)).toMatchObject({ do: "list", unclear: true, want: "It hides underground." });
   for (const bad of [{ ...good, options: ["Only one"] }, { ...good, q: "Tell me more." }, { ...good, q: "See www.example.com?" }, { ...good, options: ["ok", "write to a@b.co"] }, null, "nonsense"])

@@ -58,6 +58,8 @@ export interface Person {
   id: string;
   name: string;
   avatar: string | null;
+  /** The picture they uploaded. */
+  avatar_url?: string | null;
   friend: boolean;
   line: string;
   /** Their last finished game with you, to offer it again. */
@@ -67,7 +69,7 @@ export interface Person {
 /** Everyone you finished a game with, newest first, then the rest of your friends. */
 export function peopleYouKnow(
   matches: Match[],
-  friends: { status: string; other: { id: string; username: string; display_name: string | null; avatar: string | null } }[],
+  friends: { status: string; other: { id: string; username: string; display_name: string | null; avatar: string | null; avatar_url?: string | null } }[],
 ): Person[] {
   const pals = new Map(friends.filter((f) => f.status === "accepted").map((f) => [f.other.id, f.other]));
   const out = new Map<string, Person>();
@@ -77,12 +79,12 @@ export function peopleYouKnow(
     // Someone who played by link without an account has no name to show.
     if (m.status !== "finished" || !id || !name || out.has(id)) continue;
     out.set(id, {
-      id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, matchId: m.id,
+      id, name, friend: pals.has(id), avatar: pals.get(id)?.avatar ?? null, avatar_url: pals.get(id)?.avatar_url ?? null, matchId: m.id,
       line: m.result === "draw" ? "Your last game was a draw" : m.result === myColor(m) ? "You won your last game" : "They won your last game",
     });
   }
   for (const p of pals.values()) {
-    if (!out.has(p.id)) out.set(p.id, { id: p.id, name: nameOf(p) ?? p.username, avatar: p.avatar, friend: true, line: "Friend", matchId: null });
+    if (!out.has(p.id)) out.set(p.id, { id: p.id, name: nameOf(p) ?? p.username, avatar: p.avatar, avatar_url: p.avatar_url ?? null, friend: true, line: "Friend", matchId: null });
   }
   return [...out.values()];
 }
