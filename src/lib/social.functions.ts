@@ -495,6 +495,7 @@ export const publishGame = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       // It passed the gate just now, so one the Gatekeeper was holding shows again.
       if (isOwner) await (await import("./gatekeeper.server")).savedAfterHold("game", data.gameId, userId);
+      if (isOwner) await (await import("./piece-credits.server")).tellPieceMakers({ slug: updated.slug, name: data.name }, userId, data.design as unknown as Design);
       if (isAdminEdit) {
         await supabase.rpc("log_admin_action", {
           _action: "published_game.admin_edit",
@@ -540,7 +541,10 @@ export const publishGame = createServerFn({ method: "POST" })
           wish: data.wish ?? null,
         } as never)
         .select("id, slug").single();
-      if (!error) return { ...inserted, updated: false as const };
+      if (!error) {
+        await (await import("./piece-credits.server")).tellPieceMakers({ slug: inserted.slug, name: data.name }, userId, data.design as unknown as Design);
+        return { ...inserted, updated: false as const };
+      }
       if (error.code !== "23505") throw new Error(error.message);
     }
     throw new Error("Could not generate a unique link, please try again.");
@@ -666,7 +670,9 @@ export const getPublishedGame = createServerFn({ method: "POST" })
     }
     // Why the Gatekeeper holds it, for the maker and the staff. Nobody else gets this far.
     const gate = game.is_hidden ? await (await import("./gatekeeper.server")).holdOn("game", game.id) : null;
-    return { game, author, remixedFrom, gate };
+    // Whose pieces it's played with, when they aren't all its maker's own.
+    const credits = await (await import("./piece-credits.server")).pieceCredits(game.author_id, game.design as unknown as Design);
+    return { game, author, remixedFrom, gate, credits };
   });
 
 export const listMyPublishedGames = createServerFn({ method: "GET" })

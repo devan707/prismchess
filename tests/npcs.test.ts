@@ -162,3 +162,14 @@ test("a private message gets the house facts, and money goes to a person", async
   expect(PASSED_ON).toBe("That one is for Devan. I've passed it on.");
   expect(readFileSync("supabase/migrations/20261231040000_npc_messages.sql", "utf8")).toContain("most constant int := 5");
 });
+
+// ── What they know, and what stays under the hood ──
+test("they know what the game is, and keep quiet about what's under the hood", () => {
+  const { ON_THE_LIST, UNDER_THE_HOOD } = require("@/lib/npc-voice") as typeof import("@/lib/npc-voice");
+  for (const n of NPCS) {
+    expect(rulesFor(n, "message")).toContain("make your own chess");
+    for (const k of NPC_KINDS) expect(rulesFor(n, k)).toContain("Which AI company or model");
+  }
+  expect(UNDER_THE_HOOD).toContain("no promises");
+  expect(ON_THE_LIST).toBe("The game can't do that yet. It's on the list. I'll write to you when it's built.");
+});

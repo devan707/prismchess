@@ -25,6 +25,7 @@ const WHERE: Record<NpcPost, string> = {
   message: "To a private message",
   topic: "In the forum", reply: "In the forum, to an answer", game: "Under a game", comment: "Under a game, to an answer", request: "To a request", support: "To a support message",
 };
+const LIST_STATE = { asked: "Asked for", building: "Being built", live: "Built", no_fit: "Doesn't fit" } as const;
 const problem = (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "That didn't work. Try again.");
 const clock = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -59,6 +60,19 @@ function NpcsPage() {
               <ul className="space-y-2">{desk.gate.filter((g) => !g.held).map((g) => <li key={g.id}><Held line={g} onDone={load} /></li>)}</ul>
             </>
           )}
+        </section>
+        <section aria-labelledby="list">
+          <h2 id="list" className="title-section mb-1">Asked for, not built yet</h2>
+          <p className="mb-3 text-sm text-muted-foreground">Only you see this list. The Blacksmith told each player it's on the list, and writes again when it's built.</p>
+          {desk.list.length
+            ? <ul className="space-y-2">{desk.list.map((l) => (
+                <li key={l.id} className="prism-panel space-y-1 rounded-xl border p-3 text-sm">
+                  <p className="text-xs text-muted-foreground">{LIST_STATE[l.state]}{l.piece && `, for ${l.piece}`}{l.by && `, by ${l.by}`}, {when(l.at)}</p>
+                  <p className="[overflow-wrap:anywhere]">{l.asked}</p>
+                  {l.missing && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Missing: {l.missing}</p>}
+                </li>
+              ))}</ul>
+            : <p className="text-sm text-muted-foreground">Nothing on the list.</p>}
         </section>
         {desk.rest.length > 0 && (
           <section aria-labelledby="before">

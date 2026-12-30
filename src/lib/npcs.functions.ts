@@ -35,7 +35,12 @@ export interface NpcDesk {
   rest: NpcLine[];
   /** What the Gatekeeper hides now, and its last private notes to makers. */
   gate: GateLine[];
+  /** What players asked for that the game can't do yet. Only the staff see it. */
+  list: ListLine[];
 }
+/** One thing on the list of what to build. asked: nobody started. building: being built. live: built, and
+ *  the player was or will be told. no_fit: it doesn't fit how pieces work here. */
+export interface ListLine { id: string; state: "asked" | "building" | "live" | "no_fit"; asked: string; missing: string; piece: string | null; by: string | null; at: string }
 /** Something the Gatekeeper hid until it's fixed, or a note it sent about a game that stays shared. */
 export interface GateLine { id: string; held: boolean; what: "piece" | "game"; name: string; by: string | null; says: string; fix: string; at: string; link: string | null }
 
@@ -53,6 +58,7 @@ export const readNpcDesk = createServerFn({ method: "GET" })
     const rows = [...(waiting.data ?? []), ...(rest.data ?? [])] as NpcRow[];
     const about = await whatTheyAnswer(rows);
     const gate = await gateLines();
+    const list = await buildList();
     const line = (r: NpcRow): NpcLine => ({
       id: r.id, npc: npcById(r.npc_id)!.key, kind: r.kind, status: r.status, body: r.body, draft: r.draft, liked: r.liked, why: r.why, at: r.created_at,
       out: r.posted_at ?? r.post_after, asked: !!r.asked_person_at, about: about.get(r.id) ?? null,
@@ -62,8 +68,23 @@ export const readNpcDesk = createServerFn({ method: "GET" })
       waiting: rows.filter((r) => r.status === "waiting").map(line),
       rest: rows.filter((r) => r.status !== "waiting").map(line),
       gate,
+      list,
     };
   });
+
+async function buildList(): Promise<ListLine[]> {
+  const { npcDb: db } = await import("@/lib/npcs.server");
+  const { data } = await db.from("piece_ability_requests").select("id, list_state, list_note, request_text, created_at, author_id, piece:custom_pieces(name)").not("list_state", "is", null)
+    .order("created_at", { ascending: false }).limit(100);
+  const rows = (data ?? []) as unknown as { id: string; list_state: ListLine["state"]; list_note: string | null; request_text: string; created_at: string; author_id: string; piece: { name: string } | null }[];
+  if (!rows.length) return [];
+  const { data: people } = await db.from("profiles").select("id, username, display_name").in("id", [...new Set(rows.map((r) => r.author_id))]);
+  const order = { building: 0, asked: 1, live: 2, no_fit: 3 };
+  return rows.map((r) => {
+    const who = people?.find((p) => p.id === r.author_id);
+    return { id: r.id, state: r.list_state, asked: r.request_text.slice(0, 400), missing: r.list_note ?? "", piece: r.piece?.name ?? null, by: who ? (who.display_name ?? who.username) : null, at: r.created_at };
+  }).sort((a, b) => order[a.state] - order[b.state]);
+}
 
 async function gateLines(): Promise<GateLine[]> {
   const { gateDb: db } = await import("@/lib/gatekeeper.server");
